@@ -8,12 +8,18 @@ public data class EntryTranslations(val key: String, val translations: List<Item
         require(translations.isNotEmpty())
     }
 
-    /** The translation a tap opens; its read, progress and download state are the row's. */
+    /** The translation a tap opens. The row is read or downloaded when any of the translations is. */
     val shown: Item get() = translations.first()
     val itemIds: List<String> get() = translations.map { it.id }
 
     /** The translations' language tags, in translation order, once each (case-insensitive), blanks and nulls left out. */
     val languages: List<String> get() = translations.mapNotNull { it.language?.takeIf(String::isNotBlank) }.distinctBy { it.lowercase() }
+
+    /**
+     * The translations to change when the whole entry is marked finished, or not. An entry is finished once one translation is [done], as its row shows it,
+     * so finishing takes the shown one, and none when one is done already; the other way takes every one that is done.
+     */
+    public fun toMark(finished: Boolean, done: (Item) -> Boolean): List<Item> = if (finished) listOf(shown).takeIf { translations.none(done) }.orEmpty() else translations.filter(done)
 }
 
 /** The key two items share when they are the same entry (same section and number); an entry without a number is its own. */

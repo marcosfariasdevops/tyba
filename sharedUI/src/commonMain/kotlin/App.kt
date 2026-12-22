@@ -107,6 +107,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.BrowseSectionRoute
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.BrowseSourceRoute
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ChannelRoute
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.DataSaverImageLoader
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.DesktopNotifications
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.DesktopUi
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Destination
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.FailedSubscriptionsRoute
@@ -119,6 +120,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalBranding
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalCompactWindow
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalContentGate
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalDesktop
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalDesktopNotifications
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalFloatingLift
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalGridMargin
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalKeymap
@@ -142,7 +144,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.QueueFeedback
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.RemotePlaylistRoute
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.RetryPolicy
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SeriesRoute
-import io.gitlab.marcosfariasdev.tyba.sharedui.core.SettingsCategory
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SettingsRoute
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SettingsSection
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Shell
@@ -158,6 +159,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.WatchControls
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.WindowButtonStrip
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.WindowTitleBar
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.atLeastMedium
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.badgeText
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.host
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.isRail
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.mediaCorrection
@@ -195,11 +197,11 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.reader.ReaderScreen
 import io.gitlab.marcosfariasdev.tyba.sharedui.remoteplaylist.RemotePlaylistScreen
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.a11y_media_downloads_active
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.feed_inbox_badge
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.handoff_from
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.handoff_playing_on
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.nav_browse
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.nav_library
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.updates_unread
 import io.gitlab.marcosfariasdev.tyba.sharedui.series.SeriesScreen
 import io.gitlab.marcosfariasdev.tyba.sharedui.settings.CrashPrompt
 import io.gitlab.marcosfariasdev.tyba.sharedui.settings.SettingsScreen
@@ -331,7 +333,7 @@ fun App(modifier: Modifier = Modifier, desktop: DesktopUi? = null, lock: AppLock
                     overlays,
                     saver = listSaver(
                         save = { listOf(it.lastDestination.name, it.settingsSection?.name) },
-                        restore = { Navigator(navState, overlays, Destination.valueOf(it[0] as String), it[1]?.let { name -> SettingsSection.entries.firstOrNull { s -> s.name == name } }) },
+                        restore = { Navigator(navState, overlays, Destination.valueOf(it[0] as String), it[1]?.let(SettingsSection::of)) },
                     ),
                 ) { Navigator(navState, overlays) }
                 // why: ADR 0012, a tray request or a notice that arrives while locked waits for the unlock instead of being dropped
@@ -345,13 +347,13 @@ fun App(modifier: Modifier = Modifier, desktop: DesktopUi? = null, lock: AppLock
                         }
                     }
                 }
-                // why: the tray's device lines and Connect entry; the request carries a device id for the per-device page to come (#83), which Devices ignores for now
+                // why: the tray's device lines and Connect entry; the section, not the category alone, so a page left open there (Backup) gives way to the paired devices, whose page opens the device asked for
                 desktop?.openDevices?.let { openDevices ->
                     LaunchedEffect(openDevices, lock) {
                         openDevices.collect {
                             untilShown()
                             requestedDevicePage.value = it.deviceId
-                            navigator.openSettings(SettingsCategory.DEVICES)
+                            navigator.openSettings(SettingsSection.PAIRED_DEVICES)
                             if (it.pair) pairFromTray = true
                         }
                     }
@@ -401,7 +403,7 @@ fun App(modifier: Modifier = Modifier, desktop: DesktopUi? = null, lock: AppLock
                 val nowPlaying by player.controller.nowPlaying.collectAsStateWithLifecycle()
                 val activeDownloads by remember(player) { player.downloads.downloads().map { l -> l.count { it.status == DownloadStatus.RUNNING || it.status == DownloadStatus.QUEUED } }.distinctUntilChanged() }.collectAsStateWithLifecycle(0)
                 val deArrow = shellState.deArrow
-                val unreadUpdates = shellState.unreadUpdates
+                val inboxPending = shellState.inboxPending
                 DisposableEffect(player, navigator) {
                     player.showSeries = { navigator.openSeries(SeriesRoute(it.source, it.seriesId, it.title, it.poster)) }
                     onDispose { player.showSeries = {} }
@@ -428,7 +430,7 @@ fun App(modifier: Modifier = Modifier, desktop: DesktopUi? = null, lock: AppLock
                 val request = pairLink?.collectAsStateWithLifecycle()?.value
                 if (pairLink != null && request != null) {
                     DisposableEffect(request) {
-                        navigator.openSettings(SettingsCategory.DEVICES)
+                        navigator.openSettings(SettingsSection.PAIRED_DEVICES)
                         onDispose {}
                     }
                     val pairing by pairingUi.uiState.collectAsStateWithLifecycle()
@@ -509,10 +511,10 @@ fun App(modifier: Modifier = Modifier, desktop: DesktopUi? = null, lock: AppLock
                     }
                     val icon: @Composable (Destination) -> Unit = { d ->
                         val navIcon: @Composable () -> Unit = { NavIcon(d.outlinedIcon, d.icon, navigator.highlighted(d), d.motion) }
-                        if (d == Destination.Library) {
-                            LibraryIcon(navIcon, activeDownloads, unreadUpdates, queueFeedback)
-                        } else {
-                            navIcon()
+                        when (d) {
+                            Destination.Feed -> FeedIcon(navIcon, inboxPending)
+                            Destination.Library -> LibraryIcon(navIcon, activeDownloads, queueFeedback)
+                            else -> navIcon()
                         }
                     }
                     val back = navigator::back
@@ -534,7 +536,7 @@ fun App(modifier: Modifier = Modifier, desktop: DesktopUi? = null, lock: AppLock
                         entry<LibraryRoute> { Tab(tabs, LibraryRoute) { LibraryScreen(onPlay = player::open, onPlayFrom = player::open, onShowPlayer = { player.expanded = true }) } }
                         entry<BrowseRoute> { Tab(tabs, BrowseRoute) { BrowseScreen(search, onPlay = player::open) } }
                         entry<ChannelRoute> { route -> ChannelScreen(route, onPlay = player::open, onBack = back, onOpenPlaylist = navigator::openPlaylist) }
-                        entry<SeriesRoute> { route -> SeriesScreen(route, onPlay = player::open, onBack = back) }
+                        entry<SeriesRoute> { route -> SeriesScreen(route, onPlay = player::open, onBack = back, onPlayFrom = player::open) }
                         entry<MediaLinkRoute> { route -> MediaLinkScreen(route, onPlay = player::open, onBack = back) }
                         entry<RemotePlaylistRoute> { route -> RemotePlaylistScreen(route, onPlay = player::open, onBack = back) }
                         entry<TagRoute> { route -> TagScreen(route, onPlay = player::open, onBack = back) }
@@ -569,7 +571,7 @@ fun App(modifier: Modifier = Modifier, desktop: DesktopUi? = null, lock: AppLock
                     }
                     val branding = remember(shell, deArrow) { shell.branding(deArrow) }
                     val retry = remember(network) { RetryPolicy { s -> network.networkImagesBlocked().first() || (s != null && network.sparesImages(s)) } }
-                    CompositionLocalProvider(LocalKeymap provides keymap, LocalContentGate provides gate, LocalFloatingLift provides player.floatingLift, LocalBranding provides branding, LocalRetryPolicy provides retry, LocalNotices provides notices, LocalQueueFeedback provides queueFeedback, LocalDesktop provides (desktop != null), LocalTray provides (desktop?.tray == true), LocalShell provides shellLayout, LocalGridMargin provides adaptive.windowMargin, LocalCompactWindow provides !adaptive.atLeastMedium, LocalWindowControls provides desktop?.window, LocalTitleLanguages provides titleLanguages) {
+                    CompositionLocalProvider(LocalKeymap provides keymap, LocalContentGate provides gate, LocalFloatingLift provides player.floatingLift, LocalBranding provides branding, LocalRetryPolicy provides retry, LocalNotices provides notices, LocalQueueFeedback provides queueFeedback, LocalDesktop provides (desktop != null), LocalTray provides (desktop?.tray == true), LocalDesktopNotifications provides (desktop?.notifications ?: DesktopNotifications.SERVICE), LocalShell provides shellLayout, LocalGridMargin provides adaptive.windowMargin, LocalCompactWindow provides !adaptive.atLeastMedium, LocalWindowControls provides desktop?.window, LocalTitleLanguages provides titleLanguages) {
                         val label: @Composable (String) -> Unit = { Text(it, maxLines = 1) }
                         NavigationSuiteScaffold(
                             navigationItems = {
@@ -648,11 +650,23 @@ internal fun ExpandedPlayer(player: PlayerUi, titleBar: Boolean, together: Watch
     }
 }
 
+/** The Feed nav icon with the number of [pending] Inbox groups, which its label explains to a screen reader; none at zero. */
+@Composable
+// why: the icon is a stateless vector; one badge variant is alive at a time
+@Suppress("ContentSlotReused")
+private fun FeedIcon(icon: @Composable () -> Unit, pending: Int) {
+    if (pending == 0) return icon()
+    BadgedBox({
+        val label = pluralStringResource(Res.plurals.feed_inbox_badge, pending, pending)
+        Badge(Modifier.semantics { contentDescription = label }) { Text(badgeText(pending)) }
+    }) { icon() }
+}
+
 /** The Library nav icon: bounces and shows "+1" for 1.5 s when something is queued, otherwise the active-downloads badge. */
 @Composable
 // why: the icon is a stateless vector; one badge variant is alive at a time
 @Suppress("ContentSlotReused")
-private fun LibraryIcon(icon: @Composable () -> Unit, activeDownloads: Int, unread: Int, feedback: QueueFeedback) {
+private fun LibraryIcon(icon: @Composable () -> Unit, activeDownloads: Int, feedback: QueueFeedback) {
     var plusOne by remember { mutableStateOf(false) }
     LaunchedEffect(feedback.plusOnes) {
         if (feedback.plusOnes > 0) {
@@ -668,11 +682,6 @@ private fun LibraryIcon(icon: @Composable () -> Unit, activeDownloads: Int, unre
             activeDownloads > 0 -> BadgedBox({
                 val downloads = stringResource(Res.string.a11y_media_downloads_active, activeDownloads)
                 Badge(Modifier.semantics { contentDescription = downloads }) { Text("$activeDownloads") }
-            }) { icon() }
-
-            unread > 0 -> BadgedBox({
-                val label = pluralStringResource(Res.plurals.updates_unread, unread, unread)
-                Badge(Modifier.semantics { contentDescription = label }) { Text(if (unread > 99) "99+" else "$unread") }
             }) { icon() }
 
             else -> icon()

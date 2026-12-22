@@ -93,10 +93,15 @@ internal object Tables {
         Table(
             "subscriptions",
             BackupRole.Mapped(
-                setOf("source", "creatorId", "name", "url", "avatar", "addedAtMillis", "alwaysArchiveSinceMillis", "category", "notify", "kind", "uploadGapMillis", "family", "description", "tags"),
+                setOf("source", "creatorId", "name", "url", "avatar", "addedAtMillis", "alwaysArchiveSinceMillis", "category", "notify", "kind", "uploadGapMillis", "family", "description", "tags", "showInInbox"),
                 mapOf("lastRefreshMillis" to "$REFRESH; a restore keeps the local value (docs/backup.md)", "lastError" to "$REFRESH; a restore keeps the local value (docs/backup.md)"),
             ),
             SyncRole.Synced(SyncType.SUBSCRIPTIONS),
+        ),
+        Table(
+            "follow_states",
+            BackupRole.Mapped(setOf("source", "creatorId", "generation", "baselineComplete", "baselineAtMillis")),
+            SyncRole.Synced(SyncType.SUBSCRIPTIONS, seedTime = "COALESCE(R.baselineAtMillis, 0)"),
         ),
         Table(
             "user_groups",
@@ -228,9 +233,9 @@ internal object Tables {
         Table("part_progress", BackupRole.Mapped(setOf("source", "itemId", "partId", "positionMillis", "durationMillis", "finished", "updatedAtMillis")), SyncRole.Synced(SyncType.HISTORY, seedTime = "R.updatedAtMillis")),
         Table("watch_sessions", BackupRole.Mapped(setOf("source", "itemId", "type", "title", "creatorId", "creatorName", "startedAtMillis", "endedAtMillis", "watchedMillis", "deviceId", "deviceName")), SyncRole.Synced(SyncType.HISTORY, seedTime = "R.endedAtMillis")),
         Table(
-            "updates",
-            BackupRole.Mapped(setOf("source", "itemId", "creatorId", "creatorName", "type", "title", "url", "thumbnail", "thumbnails", "durationSeconds", "publishedAtMillis", "roundAtMillis", "readAtMillis", "episode", "contentRating", "kind")),
-            SyncRole.Synced(SyncType.HISTORY, seedTime = "COALESCE(R.readAtMillis, R.roundAtMillis)"),
+            "inbox_events",
+            BackupRole.Mapped(setOf("source", "itemId", "creatorId", "creatorName", "type", "title", "url", "thumbnail", "thumbnails", "durationSeconds", "publishedAtMillis", "contentRating", "kind", "episode", "entryKey", "subSource", "subCreatorId", "generation", "firstSeenAtMillis", "discovery", "ackAtMillis", "ackOrigin")),
+            SyncRole.Synced(SyncType.HISTORY, seedTime = "COALESCE(R.ackAtMillis, R.firstSeenAtMillis)"),
         ),
         Table(
             "queue",

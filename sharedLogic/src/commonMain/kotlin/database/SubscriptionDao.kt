@@ -44,6 +44,13 @@ public interface SubscriptionDao {
     @Query("UPDATE subscriptions SET notify = :mode WHERE source = :source AND creatorId = :creatorId")
     public suspend fun setNotify(source: String, creatorId: String, mode: NotifyMode)
 
+    /** The follows whose "Show in Inbox" is off, in a fixed order. */
+    @Query("SELECT source, creatorId FROM subscriptions WHERE showInInbox = 0 ORDER BY source, creatorId")
+    public fun observeHiddenFromInbox(): Flow<List<FeedSubscription>>
+
+    @Query("UPDATE subscriptions SET showInInbox = :shown WHERE source = :source AND creatorId = :creatorId")
+    public suspend fun setShowInInbox(source: String, creatorId: String, shown: Boolean)
+
     @Query("DELETE FROM subscriptions")
     public suspend fun deleteAll()
 

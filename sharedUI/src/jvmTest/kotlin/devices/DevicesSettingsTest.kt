@@ -52,8 +52,8 @@ import kotlin.test.assertNull
 @OptIn(ExperimentalTestApi::class)
 class DevicesSettingsTest {
     @Test
-    fun categoryHoldsTheSyncSections() = assertEquals(
-        listOf(SettingsSection.THIS_DEVICE, SettingsSection.PAIRED_DEVICES, SettingsSection.SYNC_DATA, SettingsSection.CONNECTION),
+    fun categoryHoldsTheSyncSectionsThenBackupAndImport() = assertEquals(
+        listOf(SettingsSection.THIS_DEVICE, SettingsSection.PAIRED_DEVICES, SettingsSection.SYNC_DATA, SettingsSection.CONNECTION, SettingsSection.BACKUP, SettingsSection.TRANSFER),
         SettingsCategory.DEVICES.sections,
     )
 

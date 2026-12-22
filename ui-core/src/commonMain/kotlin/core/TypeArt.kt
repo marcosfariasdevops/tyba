@@ -22,9 +22,11 @@ import androidx.compose.material.icons.filled.Headphones
 import androidx.compose.material.icons.filled.Mic
 import androidx.compose.material.icons.filled.Movie
 import androidx.compose.material.icons.filled.MusicNote
+import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Public
 import androidx.compose.material.icons.filled.Sensors
 import androidx.compose.material.icons.outlined.AccountCircle
+import androidx.compose.material.icons.outlined.VideoLibrary
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -47,6 +49,7 @@ import coil3.compose.LocalPlatformContext
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.MemberKey
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.SubscriptionKind
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.FeedKind
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.media_link_kind_channel
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.media_link_reference
@@ -75,6 +78,18 @@ fun PulsingLiveDot() {
     // why: read in the layer, not in composition, so the pulse redraws the dot alone and recomposes nothing each frame (#434)
     Box(Modifier.clearAndSetSemantics {}.size(6.dp).graphicsLayer { alpha = pulse?.value ?: 1f }.background(OnScrim, CircleShape))
 }
+
+/** The icon of one item of this media family, beside its [itemLabel]. */
+val FeedKind.itemIcon: ImageVector
+    get() = when (this) {
+        FeedKind.AUTOMATIC, FeedKind.DYNAMIC, FeedKind.VIDEOS -> Icons.Default.PlayArrow
+        FeedKind.SERIES -> Icons.Outlined.VideoLibrary
+        FeedKind.COMICS -> Icons.AutoMirrored.Filled.MenuBook
+        FeedKind.MUSIC -> Icons.Default.MusicNote
+        FeedKind.PODCASTS -> Icons.Default.Mic
+        FeedKind.BOOKS -> Icons.Default.AutoStories
+        FeedKind.AUDIOBOOKS -> Icons.Default.Headphones
+    }
 
 /** The icon for a media link member's kind and type: a person for a channel, the content type for a series. */
 fun memberTypeIcon(kind: SubscriptionKind, type: ContentType?): ImageVector = when {

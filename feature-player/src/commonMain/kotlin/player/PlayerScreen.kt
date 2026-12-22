@@ -153,11 +153,10 @@ import io.gitlab.marcosfariasdev.tyba.featureplayer.resources.player_aspect_rati
 import io.gitlab.marcosfariasdev.tyba.featureplayer.resources.player_aspect_stretch
 import io.gitlab.marcosfariasdev.tyba.featureplayer.resources.player_brightness
 import io.gitlab.marcosfariasdev.tyba.featureplayer.resources.player_comments
-import io.gitlab.marcosfariasdev.tyba.featureplayer.resources.player_description_collapsed
-import io.gitlab.marcosfariasdev.tyba.featureplayer.resources.player_description_expanded
-import io.gitlab.marcosfariasdev.tyba.featureplayer.resources.player_description_hide
-import io.gitlab.marcosfariasdev.tyba.featureplayer.resources.player_description_show
-import io.gitlab.marcosfariasdev.tyba.featureplayer.resources.player_no_description
+import io.gitlab.marcosfariasdev.tyba.featureplayer.resources.player_details_collapsed
+import io.gitlab.marcosfariasdev.tyba.featureplayer.resources.player_details_expanded
+import io.gitlab.marcosfariasdev.tyba.featureplayer.resources.player_details_hide
+import io.gitlab.marcosfariasdev.tyba.featureplayer.resources.player_details_show
 import io.gitlab.marcosfariasdev.tyba.featureplayer.resources.player_read_by
 import io.gitlab.marcosfariasdev.tyba.featureplayer.resources.player_screenshot
 import io.gitlab.marcosfariasdev.tyba.featureplayer.resources.player_screenshot_failed
@@ -184,7 +183,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.ListEnd
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Bookmark
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.QueueEntry
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ExtensionRepository
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.LinkContext
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.SourceErrorKind
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.diagnoseSourceError
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.keptLanguagesFor
@@ -208,7 +206,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.Avatar
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.BackHandler
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.BookmarkNoteDialog
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ConfirmDialog
-import io.gitlab.marcosfariasdev.tyba.sharedui.core.LinkedText
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalKeymap
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalNotices
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.PlayerUi
@@ -242,6 +239,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberBranded
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberTitleLanguage
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.segmentLabel
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.sourceImageModel
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.sourceLabel
+import io.gitlab.marcosfariasdev.tyba.sharedui.detail.DetailAboutContent
 import io.gitlab.marcosfariasdev.tyba.sharedui.itemdialogs.ChannelListScreen
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.channel_open
@@ -250,6 +249,7 @@ import io.gitlab.marcosfariasdev.tyba.uicore.resources.channel_unsubscribe
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.pickers_auto
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.player_skip
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.player_undo
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.series_open
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.subs_unsub_body
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.subs_unsub_title
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.subs_unsubscribe
@@ -396,8 +396,10 @@ fun PlayerScreen(player: PlayerUi, onCollapse: () -> Unit, modifier: Modifier = 
 
     val votes = rememberUpdatedState(state.votes)
     val upNext = rememberUpdatedState(state.upNext)
+    val installed by remember(extensions) { extensions.installed() }.collectAsStateWithLifecycle(emptyList())
+    val sourceName = rememberUpdatedState(np?.item?.let { sourceLabel(it.source, installed, missing = "") }?.ifEmpty { null })
     val togetherNow = rememberUpdatedState(together)
-    val actionsHost = remember(player, viewModel) { PlayerActionsHost(player::open, { player.controller.engine.state.value.positionMillis }, { togetherNow.value }, scope, notices, viewModel.menu, viewModel.links, viewModel::playerContext, { votes.value }, { upNext.value }) }
+    val actionsHost = remember(player, viewModel) { PlayerActionsHost(player::open, { player.controller.engine.state.value.positionMillis }, { togetherNow.value }, scope, notices, viewModel.menu, viewModel.links, viewModel::playerContext, { votes.value }, { upNext.value }, { sourceName.value }) }
 
     CompositionLocalProvider(LocalPlayerActions provides actionsHost) {
         Box(keys.fillMaxSize()) {
@@ -1136,9 +1138,9 @@ fun playerCreatorAvatar(n: io.gitlab.marcosfariasdev.tyba.sharedlogic.player.Now
     ?: subs.firstOrNull { it.source == n.item.source && it.creatorId == n.item.creatorId }?.avatar
 
 /**
- * Under the video: the title, the channel with views, date and category and, at the row's end, the arrow that shows the description under
- * it (docs/player.md), the actions, then the comments, the only content below (#448). The description starts collapsed while the item has comments below, open when it has
- * none (the source offers none or a switch turned them off). With comment autoload off a "Load comments" button holds their place.
+ * Under the video: the title, the channel with views, date and category and, at the row's end, the arrow that shows the details under it
+ * (docs/player.md: the shared About, with the description and every fact the source gave), the actions, then the comments, the only content below (#448).
+ * The details start collapsed while the item has comments below, open when it has none (the source offers none or a switch turned them off). With comment autoload off a "Load comments" button holds their place.
  * Comments sit in the page's own scroll ([page]), which loads their pages.
  */
 @Composable
@@ -1157,7 +1159,7 @@ fun VideoDetails(
     val subs = channel.subscriptions.orEmpty()
     val host = LocalPlayerActions.current
     val below = comments.below
-    // why: the user's pick wins; until then the description opens by itself only once the item is known to have no comments below
+    // why: the user's pick wins; until then the details open by themselves only once the item is known to have no comments below
     var picked by remember(n.item) { mutableStateOf<Boolean?>(null) }
     val expanded = picked ?: (comments.belowOff != null)
     val reduce = reduceMotion()
@@ -1166,6 +1168,8 @@ fun VideoDetails(
     var confirmUnsub by remember(n.item) { mutableStateOf(false) }
     val d = n.detail
     val titleLanguage = rememberTitleLanguage(titleLanguages, n.item.source, n.item.itemId, d?.item, d, kept)
+    val about = playerDetail(n, onSeek, titleLanguage.text)
+    val aboutShown = showsAbout(n)
     Column(modifier.padding(top = Spacing.md)) {
         Column(Modifier.padding(top = Spacing.xs)) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -1181,15 +1185,15 @@ fun VideoDetails(
             n.relay?.let { Text(stringResource(PlayerRes.string.player_through, it.deviceName), Modifier.testTag("player-through"), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) }
         }
         val toggle: @Composable () -> Unit = {
-            val state = stringResource(if (expanded) PlayerRes.string.player_description_expanded else PlayerRes.string.player_description_collapsed)
-            val label = stringResource(if (expanded) PlayerRes.string.player_description_hide else PlayerRes.string.player_description_show)
+            val state = stringResource(if (expanded) PlayerRes.string.player_details_expanded else PlayerRes.string.player_details_collapsed)
+            val label = stringResource(if (expanded) PlayerRes.string.player_details_hide else PlayerRes.string.player_details_show)
             Tip(label) {
                 IconButton({ picked = !expanded }, Modifier.testTag("details-expand").semantics { stateDescription = state }) {
                     Icon(if (expanded) Icons.Default.ExpandLess else Icons.Default.ExpandMore, label)
                 }
             }
         }
-        // why: docs/ui.md, views, date and category sit under the channel's name; docs/player.md, the description's arrow ends the channel row
+        // why: docs/ui.md, views, date and category sit under the channel's name; docs/player.md, the details' arrow ends the channel row
         val hasFacts = d?.views != null || d?.item?.publishedAtMillis != null || d?.category != null
         val targets = channel.targets
         val primary = targets.singleOrNull()
@@ -1217,18 +1221,18 @@ fun VideoDetails(
                                 FilledTonalButton({ channel.onSubscribing(primary) }) { Text(stringResource(CoreRes.string.channel_subscribe)) }
                             }
                         }
-                        toggle()
+                        if (aboutShown) toggle()
                     }
                 },
                 colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-                modifier = Modifier.testTag("details-channel").clip(MaterialTheme.shapes.large).let { m -> if (openChannel == null) m else m.clickable(onClickLabel = stringResource(CoreRes.string.channel_open), role = Role.Button, onClick = openChannel) },
+                modifier = Modifier.testTag("details-channel").clip(MaterialTheme.shapes.large).let { m -> if (openChannel == null) m else m.clickable(onClickLabel = stringResource(if (n.item.entry == null) CoreRes.string.channel_open else CoreRes.string.series_open), role = Role.Button, onClick = openChannel) },
             )
         } else {
             Row(Modifier.fillMaxWidth().testTag("details-channel"), verticalAlignment = Alignment.CenterVertically) {
                 Box(Modifier.weight(1f)) {
                     if (hasFacts) DetailsFacts(d.views, d.item.publishedAtMillis, d.category, MaterialTheme.typography.bodyMedium, MaterialTheme.colorScheme.onSurfaceVariant, Modifier.padding(vertical = Spacing.sm))
                 }
-                toggle()
+                if (aboutShown) toggle()
             }
         }
         channel.subscribing?.let { t -> SubscribeDialog(channel.groups, t.source, t.creator, onDismiss = { channel.onSubscribing(null) }) { ids, names -> channel.onSubscribe(t, ids, names) } }
@@ -1255,18 +1259,12 @@ fun VideoDetails(
             )
         }
         AnimatedVisibility(
-            expanded,
+            expanded && aboutShown,
             enter = if (reduce) EnterTransition.None else fadeIn() + expandVertically(),
             exit = if (reduce) ExitTransition.None else shrinkVertically() + fadeOut(),
         ) {
             Surface(Modifier.fillMaxWidth().padding(top = Spacing.sm).testTag("details-description"), shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.surfaceContainerLow) {
-                val translated = titleLanguage.text?.description?.let { withoutChapterLines(it, d?.chapters.orEmpty()) }?.takeIf { it.isNotBlank() }
-                val text = translated ?: d?.let { withoutChapterLines(it.description.orEmpty(), it.chapters) }?.takeIf { it.isNotBlank() }
-                when {
-                    text != null -> LinkedText(text, LinkContext(n.item.source, n.item.sourceId), host.links, host.menu, host.open, Modifier.padding(Spacing.md), current = n.item, onSeek = onSeek)
-                    d == null && n.error == null -> DetailsLoading()
-                    else -> Text(stringResource(PlayerRes.string.player_no_description), Modifier.padding(Spacing.md), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
+                if (d == null && n.error == null) DetailsLoading() else DetailAboutContent(about, titled = false, Modifier.padding(horizontal = Spacing.md))
             }
         }
         PlayerActions(n, compact = false, Modifier.padding(vertical = Spacing.sm))

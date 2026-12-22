@@ -16,7 +16,6 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.waitUntilAtLeastOneExists
-import androidx.compose.ui.test.waitUntilDoesNotExist
 import androidx.compose.ui.unit.dp
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.testDatabase
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.KeptLanguagesPref
@@ -79,7 +78,7 @@ globalThis.extension = {
         return lib
     }
 
-    @Test fun pickingALanguageSavesItForTheWorkAndReloadsTheChapters() = runComposeUiTest(420, 900) {
+    @Test fun pickingALanguageSavesItForTheWorkAndReloadsTheChapters() = runComposeUiTest(420, 2000) {
         val lib = seededGraph("""["ja","en","pt-br"]""")
         setContent { TestHost(lib, shell = testShell()) { SeriesScreen(SeriesRoute("c.ext", "m"), {}, onBack = {}, viewModel = remember { testSeriesViewModel(lib, SeriesRoute("c.ext", "m")) }) } }
         waitUntilAtLeastOneExists(hasContentDescription("Chapter en", substring = true), 5_000)
@@ -92,14 +91,14 @@ globalThis.extension = {
         onNodeWithTag("work-language-default").performClick()
     }
 
-    @Test fun aWorkWithOneLanguageHasNoButton() = runComposeUiTest(420, 900) {
+    @Test fun aWorkWithOneLanguageHasNoButton() = runComposeUiTest(420, 2000) {
         val lib = seededGraph("""["ja"]""")
         setContent { TestHost(lib, shell = testShell()) { SeriesScreen(SeriesRoute("c.ext", "m"), {}, onBack = {}, viewModel = remember { testSeriesViewModel(lib, SeriesRoute("c.ext", "m")) }) } }
         waitUntilAtLeastOneExists(hasContentDescription("Chapter", substring = true), 5_000)
         onAllNodesWithContentDescription("Languages").assertCountEquals(0)
     }
 
-    @Test fun movingALanguageUpReordersThePick() = runComposeUiTest(420, 900) {
+    @Test fun movingALanguageUpReordersThePick() = runComposeUiTest(420, 2000) {
         val lib = seededGraph("""["ja","en","pt-br"]""")
         setContent { TestHost(lib, shell = testShell()) { SeriesScreen(SeriesRoute("c.ext", "m"), {}, onBack = {}, viewModel = remember { testSeriesViewModel(lib, SeriesRoute("c.ext", "m")) }) } }
         waitUntilAtLeastOneExists(hasContentDescription("Chapter en", substring = true), 5_000)
@@ -121,7 +120,7 @@ globalThis.extension = {
         assertEquals(45, tags.size)
         val lib = seededGraph(tags.joinToString(",", "[", "]") { "\"$it\"" })
         setContent { TestHost(lib, shell = testShell()) { SeriesScreen(SeriesRoute("c.ext", "m"), {}, onBack = {}, viewModel = remember { testSeriesViewModel(lib, SeriesRoute("c.ext", "m")) }) } }
-        waitUntilAtLeastOneExists(hasContentDescription("Chapter", substring = true), 5_000)
+        waitUntilAtLeastOneExists(hasContentDescription("Languages"), 5_000)
         onNodeWithContentDescription("Languages").performClick()
         val bounds = onNodeWithTag("language-picker").getBoundsInRoot()
         assertTrue((bounds.bottom - bounds.top) <= 900.dp, "picker is ${(bounds.bottom - bounds.top)} tall")
@@ -129,17 +128,18 @@ globalThis.extension = {
         onNodeWithTag("work-language-gl").assertExists()
     }
 
-    @Test fun theSeriesChipCyclesTheHeaderTitleAndDescription() = runComposeUiTest(420, 900) {
+    @Test fun theSeriesChipCyclesTheHeaderTitleAndDescription() = runComposeUiTest(420, 2000) {
         val lib = seededTextGraph()
         setContent { TestHost(lib, shell = testShell()) { SeriesScreen(SeriesRoute("c.ext", "m"), {}, onBack = {}, viewModel = remember { testSeriesViewModel(lib, SeriesRoute("c.ext", "m")) }) } }
         waitUntilAtLeastOneExists(hasText("Translated series"), 5_000)
         waitUntilAtLeastOneExists(hasTestTag("title-language-chip"), 5_000)
         onNodeWithTag("title-language-chip").performClick()
         waitUntilAtLeastOneExists(hasText("Original series"), 5_000)
+        onNodeWithTag("detail-tab-about").performClick()
         waitUntilAtLeastOneExists(hasText("Original description"), 5_000)
     }
 
-    @Test fun moreLanguagesIsInTheOverflowOnACompactPage() = runComposeUiTest(420, 900) {
+    @Test fun moreLanguagesIsInTheOverflowOnACompactPage() = runComposeUiTest(420, 2000) {
         val lib = seededTextGraph()
         setContent { TestHost(lib, shell = testShell()) { SeriesScreen(SeriesRoute("c.ext", "m"), {}, onBack = {}, viewModel = remember { testSeriesViewModel(lib, SeriesRoute("c.ext", "m")) }) } }
         waitUntilAtLeastOneExists(hasTestTag("title-language-chip"), 5_000)
@@ -153,7 +153,7 @@ globalThis.extension = {
         waitUntilAtLeastOneExists(hasText("French series"), 5_000)
     }
 
-    @Test fun moreLanguagesIsAnInlineButtonOnAMediumPage() = runComposeUiTest(700, 900) {
+    @Test fun moreLanguagesIsAnInlineButtonOnAMediumPage() = runComposeUiTest(700, 2000) {
         val lib = seededTextGraph()
         setContent { TestHost(lib, shell = testShell()) { SeriesScreen(SeriesRoute("c.ext", "m"), {}, onBack = {}, viewModel = remember { testSeriesViewModel(lib, SeriesRoute("c.ext", "m")) }) } }
         waitUntilAtLeastOneExists(hasTestTag("title-language-chip"), 5_000)

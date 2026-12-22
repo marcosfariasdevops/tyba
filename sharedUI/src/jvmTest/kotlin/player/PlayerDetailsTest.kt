@@ -57,7 +57,7 @@ import kotlinx.coroutines.runBlocking
 import kotlin.test.Test
 import kotlin.test.assertTrue
 
-/** The video page under the title (#448): no tabs; the description collapses under the title, comments are the only content below. */
+/** The video page under the title (#448): no tabs; the details collapse under the title, comments are the only content below. */
 @OptIn(ExperimentalTestApi::class)
 class PlayerDetailsTest {
     private val item = PlayItem("s", "v", ContentType.VIDEO, "A video", "u")
@@ -105,9 +105,9 @@ class PlayerDetailsTest {
         waitForText("first comment")
         onNodeWithText("The description text").assertDoesNotExist()
         onNodeWithText("Description").assertDoesNotExist()
-        onNodeWithContentDescription("Show description").performClick()
+        onNodeWithContentDescription("Show details").performClick()
         waitForText("The description text")
-        onNodeWithContentDescription("Hide description").performClick()
+        onNodeWithContentDescription("Hide details").performClick()
         waitUntil { runCatching { onNodeWithText("The description text").assertDoesNotExist() }.isSuccess }
     }
 
@@ -117,7 +117,7 @@ class PlayerDetailsTest {
         val row = onNodeWithTag("details-channel").getBoundsInRoot()
         val arrow = onNodeWithTag("details-expand").getBoundsInRoot()
         assertTrue(arrow.right > row.right - 64.dp, "the arrow sits at the row's right end")
-        onNodeWithContentDescription("Show description").performClick()
+        onNodeWithContentDescription("Show details").performClick()
         waitForText("The description text")
         assertTrue(onNodeWithTag("details-description").getBoundsInRoot().top >= row.bottom, "the description opens under the channel row")
     }
@@ -125,7 +125,7 @@ class PlayerDetailsTest {
     @Test fun withCommentsOffTheDescriptionOpensAndNothingIsBelow() = runComposeUiTest {
         show(ui = { CommentsUi(false, false, CommentsMode.OFF, null, null, belowOff = SurfaceOff.GLOBAL_SWITCH) }, fetch = null)
         onNodeWithText("The description text").assertExists()
-        onNodeWithContentDescription("Hide description").assertExists()
+        onNodeWithContentDescription("Hide details").assertExists()
         onNodeWithTag("details-comments").assertDoesNotExist()
     }
 
@@ -150,18 +150,18 @@ class PlayerDetailsTest {
         val lib = testGraph()
         runBlocking { lib.subscriptions.subscribe("s", CreatorRef("UC1", "Alice"), emptySet()) }
         show(lib, now = playing.copy(item = item.copy(creatorId = "UC1", creatorName = "Alice"))) { Page(emptyList()) }
-        waitUntil { runCatching { onNodeWithText("Unsubscribe").assertExists() }.isSuccess }
-        onNodeWithText("Unsubscribe").performClick()
-        waitUntil { runCatching { onNodeWithText("Unsubscribe?").assertExists() }.isSuccess }
-        onAllNodesWithText("Unsubscribe").onLast().performClick()
+        waitUntil { runCatching { onNodeWithText("Unfollow").assertExists() }.isSuccess }
+        onNodeWithText("Unfollow").performClick()
+        waitUntil { runCatching { onNodeWithText("Unfollow?").assertExists() }.isSuccess }
+        onAllNodesWithText("Unfollow").onLast().performClick()
         waitUntil { runBlocking { lib.subscriptions.of("s", "UC1").first() } == null }
-        onNodeWithText("Subscribe").assertExists()
+        onNodeWithText("Follow").assertExists()
     }
 
     @Test fun aMultiChannelItemOpensTheChannelListFromItsControl() = runComposeUiTest {
         val multi = item.copy(creatorId = "UC1", creatorName = "Alice", creators = listOf(CreatorRef("UC1", "Alice"), CreatorRef("UC2", "Bob")))
         show(now = playing.copy(item = multi)) { Page(emptyList()) }
-        onNodeWithText("Subscribe").performClick()
+        onNodeWithText("Follow").performClick()
         waitUntil { runCatching { onNodeWithTag("channel-list-dialog").assertExists() }.isSuccess }
         onNodeWithTag("channel-list-dialog").assertExists()
     }
@@ -169,23 +169,23 @@ class PlayerDetailsTest {
     @Test fun theSubscribeControlOpensTheSubscribeDialogAndFollows() = runComposeUiTest {
         val lib = testGraph()
         show(lib, now = playing.copy(item = item.copy(creatorId = "UC1", creatorName = "Alice"))) { Page(emptyList()) }
-        waitUntil { runCatching { onNodeWithText("Subscribe").assertExists() }.isSuccess }
-        onNodeWithText("Subscribe").performClick()
+        waitUntil { runCatching { onNodeWithText("Follow").assertExists() }.isSuccess }
+        onNodeWithText("Follow").performClick()
         waitUntil { runCatching { onNodeWithTag("subscribe-dialog").assertExists() }.isSuccess }
-        onAllNodesWithText("Subscribe").onLast().performClick()
+        onAllNodesWithText("Follow").onLast().performClick()
         waitUntil { runBlocking { lib.subscriptions.of("s", "UC1").first() } != null }
-        onNodeWithText("Unsubscribe").assertExists()
+        onNodeWithText("Unfollow").assertExists()
     }
 
     @Test fun theDescriptionArrowTogglesWithTheSubscribeControlPresent() = runComposeUiTest {
         val lib = testGraph()
         runBlocking { lib.subscriptions.subscribe("s", CreatorRef("UC1", "Alice"), emptySet()) }
         show(lib, now = playing.copy(item = item.copy(creatorId = "UC1", creatorName = "Alice"))) { Page(emptyList()) }
-        waitUntil { runCatching { onNodeWithText("Unsubscribe").assertExists() }.isSuccess }
-        onNodeWithContentDescription("Show description").performClick()
+        waitUntil { runCatching { onNodeWithText("Unfollow").assertExists() }.isSuccess }
+        onNodeWithContentDescription("Show details").performClick()
         waitForText("The description text")
-        onNodeWithText("Unsubscribe").assertExists()
-        onNodeWithContentDescription("Hide description").performClick()
+        onNodeWithText("Unfollow").assertExists()
+        onNodeWithContentDescription("Hide details").performClick()
         waitUntil { runCatching { onNodeWithText("The description text").assertDoesNotExist() }.isSuccess }
     }
 }

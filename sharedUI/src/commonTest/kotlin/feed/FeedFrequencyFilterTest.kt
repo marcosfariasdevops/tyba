@@ -2,10 +2,12 @@ package io.gitlab.marcosfariasdev.tyba.sharedui.feed
 
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.waitUntilAtLeastOneExists
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.FeedDensity
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.LayoutScreen
@@ -43,10 +45,13 @@ class FeedFrequencyFilterTest : UiTest() {
             lib.feed.refresh()
         }
         setContent { TestHost(lib, shell = testShell(rail = true)) { FeedScreen({}, onOpenSubscriptions = {}) } }
-        waitUntil { onAllNodesWithTag("feed-filter-action").fetchSemanticsNodes().isNotEmpty() }
+        waitUntilAtLeastOneExists(hasTestTag("feed-filter-action"))
         onNodeWithTag("feed-filter-action").performClick()
-        waitUntil { onAllNodesWithTag("feed-filter-frequency-RARELY").fetchSemanticsNodes().isNotEmpty() }
-        onNodeWithTag("feed-filter-frequency-RARELY").performScrollTo().performClick()
+        waitUntilAtLeastOneExists(hasTestTag("feed-filter-pane"))
+        waitUntilAtLeastOneExists(hasTestTag("feed-filter-frequency-RARELY-include"))
+        onNodeWithTag("feed-filter-frequency-RARELY-include").performScrollTo().performClick()
+        onNodeWithTag("feed-filter-apply").performClick()
+        waitUntil { onAllNodesWithTag("feed-filter-pane").fetchSemanticsNodes().isEmpty() }
 
         waitUntil { onAllNodes(hasContentDescription("Daily upload", substring = true)).fetchSemanticsNodes().isEmpty() }
         onNode(hasContentDescription("Rare upload", substring = true)).assertExists()
@@ -69,9 +74,10 @@ class FeedFrequencyFilterTest : UiTest() {
             )
         }
         setContent { TestHost(lib) { FeedScreen({}, onOpenSubscriptions = {}) } }
-        waitUntil { onAllNodesWithTag("feed-filter-action").fetchSemanticsNodes().isNotEmpty() }
+        waitUntilAtLeastOneExists(hasTestTag("feed-filter-action"))
         onNodeWithTag("feed-filter-action").performClick()
-        waitUntil { onAllNodesWithTag("feed-filter-frequency-MONTHLY").fetchSemanticsNodes().isNotEmpty() }
+        waitUntilAtLeastOneExists(hasTestTag("feed-filter-sheet"))
+        waitUntilAtLeastOneExists(hasTestTag("feed-filter-frequency-MONTHLY"))
         onNodeWithTag("feed-filter-frequency-MONTHLY").assertExists()
         onNodeWithTag("feed-filter-frequency-RARELY").assertExists()
         onNodeWithTag("feed-filter-frequency-DAILY").assertDoesNotExist()
@@ -96,9 +102,10 @@ class FeedFrequencyFilterTest : UiTest() {
             )
         }
         setContent { TestHost(lib, shell = testShell(rail = true)) { FeedScreen({}, onOpenSubscriptions = {}) } }
-        waitUntil { onAllNodesWithTag("feed-filter-action").fetchSemanticsNodes().isNotEmpty() }
+        waitUntilAtLeastOneExists(hasTestTag("feed-filter-action"))
         onNodeWithTag("feed-filter-action").performClick()
-        waitUntil { onAllNodesWithTag("feed-filter-frequency-BIWEEKLY").fetchSemanticsNodes().isNotEmpty() }
+        waitUntilAtLeastOneExists(hasTestTag("feed-filter-pane"))
+        waitUntilAtLeastOneExists(hasTestTag("feed-filter-frequency-BIWEEKLY"))
         onNodeWithTag("feed-filter-frequency-BIWEEKLY").assertExists()
         onNodeWithTag("feed-filter-frequency-MONTHLY").assertExists()
         onNodeWithTag("feed-filter-frequency-WEEKLY").assertDoesNotExist()

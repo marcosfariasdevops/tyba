@@ -64,7 +64,7 @@ private const val SYNC_GRACE_MILLIS = 60_000L
 
 // why: BiometricPrompt needs a FragmentActivity
 class MainActivity : FragmentActivity() {
-    private val notifications = registerForActivityResult(ActivityResultContracts.RequestPermission()) {}
+    private val notifications = registerForActivityResult(ActivityResultContracts.RequestPermission()) { backgroundReach?.refresh() }
 
     // why: use the same inboxes as opened links so the dialogs wait for an unlock
     private val scanned = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { r ->
@@ -177,12 +177,17 @@ class MainActivity : FragmentActivity() {
         super.onStart()
         AndroidUploads.inForeground = true
         lock?.back()
-        backgroundReach?.refresh()
         syncOff?.cancel()
         get<SyncHost>().run {
             deviceSyncAllowed.value = true
             onScreen.value = true
         }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        // why: the system's battery dialog only pauses the activity, so its answer is read here and not in onStart
+        backgroundReach?.refresh()
     }
 
     override fun onStop() {

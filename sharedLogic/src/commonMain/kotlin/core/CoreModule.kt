@@ -91,7 +91,8 @@ public fun coreModule(ioDispatcher: CoroutineDispatcher = Dispatchers.IO, defaul
     single { get<TybaDatabase>().externalIds() }
     single { get<TybaDatabase>().bookmarks() }
     single { get<TybaDatabase>().bookHighlights() }
-    single { get<TybaDatabase>().updates() }
+    single { get<TybaDatabase>().followStates() }
+    single { get<TybaDatabase>().inbox() }
     single { get<TybaDatabase>().matches() }
     single { get<TybaDatabase>().tracked() }
     single { get<TybaDatabase>().customCovers() }

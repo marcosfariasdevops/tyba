@@ -33,9 +33,6 @@
     <string name="series_volume_done">已读</string>
     <string name="series_volume_progress">%1$d/%2$d</string>
     <string name="series_volume_finished_count">已读 %1$d</string>
-    <plurals name="series_volume_chapters">
-        <item quantity="other">%1$d 章</item>
-    </plurals>
     <string name="series_volume_download">下载本卷</string>
     <string name="series_volumes">卷</string>
     <string name="series_cover_view">查看封面</string>
@@ -89,9 +86,6 @@
     <plurals name="series_season_download_summary">
         <item quantity="other">%1$d 集 · 第 %2$s 集</item>
     </plurals>
-    <plurals name="series_season_episodes">
-        <item quantity="other">%1$d 集</item>
-    </plurals>
     <string name="series_organize">分组方式…</string>
     <string name="series_volume_organize_over_source">也替换来源的分卷</string>
     <string name="series_season_organize_over_source">也替换来源的分季</string>
@@ -103,4 +97,5 @@
     <string name="series_cover_too_large">该图片超过 10 MB。</string>
     <string name="series_organize_default">默认（%1$s）</string>
     <string name="series_organize_over_source_hint">即使来源自带分组也使用这些分组</string>
+    <string name="series_follow">关注</string>
 </resources>

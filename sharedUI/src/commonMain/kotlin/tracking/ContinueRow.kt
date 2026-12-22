@@ -1,0 +1,132 @@
+package io.gitlab.marcosfariasdev.tyba.sharedui.tracking
+
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.material3.Card
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.HistoryEntry
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TrackedWork
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.CardShape
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.progress
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.toPlayItem
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.ContinueItem
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.HorizontalScrollFrame
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.SectionHeader
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.Spacing
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.Terms
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.Thumbnail
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.entryLabel
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.masked
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.pageProgress
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberThumbnailCandidates
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.sfwBlur
+import io.gitlab.marcosfariasdev.tyba.sharedui.history.historyMeta
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_continue
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_continue_after
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.sfw_blurred
+import org.jetbrains.compose.resources.stringResource
+
+/** What tells [this] from the others in the row. */
+internal val ContinueItem.id: String get() = work?.let { "work/${it.source}/${it.seriesId}" } ?: "item/${last.source}/${last.itemId}"
+
+/**
+ * What to carry on with, the last opened first (docs/library.md); a tap goes to [onContinue]. A card whose item is [blurred] shows no name or art, and
+ * the one whose [id] is [opening] is waiting for its next entry. The row stands in a grid padded by [inset] on each side and reaches over it, so its
+ * cards scroll to the edges of the pane.
+ */
+@Composable
+internal fun ContinueRow(items: List<ContinueItem>, covers: Covers, blurred: (ContinueItem) -> Boolean, opening: String?, inset: Dp, onContinue: (ContinueItem) -> Unit) {
+    val row = rememberLazyListState()
+    Column(
+        Modifier.testTag("continue-row").layout { measurable, constraints ->
+            val over = inset.roundToPx()
+            val width = constraints.maxWidth + 2 * over
+            val placeable = measurable.measure(constraints.copy(minWidth = width, maxWidth = width))
+            layout(constraints.maxWidth, placeable.height) { placeable.place(-over, 0) }
+        },
+    ) {
+        SectionHeader(stringResource(Res.string.tracking_continue), inset + Spacing.xs)
+        HorizontalScrollFrame(row) {
+            LazyRow(state = row, contentPadding = PaddingValues(horizontal = inset + Spacing.xs, vertical = Spacing.xs), horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+                items(items, key = { it.id }) { c ->
+                    ContinueCard(c, c.work?.let { covers[it.source to it.seriesId] }, blurred(c), opening == c.id) { onContinue(c) }
+                }
+            }
+        }
+    }
+}
+
+/** One card: the work's poster, or the item's own square art, then its name, where it stopped and how far that is. */
+@Composable
+private fun ContinueCard(c: ContinueItem, custom: ByteArray?, blurred: Boolean, opening: Boolean, onClick: () -> Unit) {
+    val work = c.work
+    val title = work?.title ?: c.last.title
+    val line = if (work == null) historyMeta(c.last).orEmpty() else entryLine(work, c.last)
+    val blurredLabel = stringResource(CoreRes.string.sfw_blurred)
+    Card(Modifier.width(264.dp)) {
+        Row(
+            Modifier.fillMaxWidth().clickable(onClickLabel = stringResource(Res.string.tracking_continue), role = Role.Button, onClick = onClick).testTag("continue-card").padding(Spacing.sm)
+                .then(if (blurred) Modifier.clearAndSetSemantics { contentDescription = blurredLabel } else Modifier),
+            horizontalArrangement = Arrangement.spacedBy(Spacing.md),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            if (work == null) {
+                Thumbnail(
+                    rememberThumbnailCandidates(c.last.toPlayItem(), CardShape.SQUARE), c.last.type, Modifier.height(ART_HEIGHT), shape = MaterialTheme.shapes.medium, aspect = CardShape.SQUARE.aspect,
+                    itemSource = c.last.source, decorative = true, blurred = blurred, typeBadge = false,
+                )
+            } else {
+                WorkPoster(work, custom, blurred, Modifier.height(ART_HEIGHT))
+            }
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
+                Text(if (blurred) title.masked() else title, Modifier.sfwBlur(blurred), style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                Text(
+                    if (blurred) line.masked() else line,
+                    Modifier.sfwBlur(blurred),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                val bar = Modifier.fillMaxWidth().height(4.dp)
+                val fraction = c.last.progress.fraction?.takeIf { !c.last.finished }
+                if (opening) LinearProgressIndicator(bar.testTag("continue-busy")) else fraction?.let { f -> LinearProgressIndicator({ f }, bar, drawStopIndicator = {}) }
+            }
+        }
+    }
+}
+
+// why: one height for a portrait poster and a square cover, so the cards of a row are as tall
+private val ART_HEIGHT = 84.dp
+
+/** The entry of [work] left open with how far it is, or the entry finished [last]. */
+@Composable
+private fun entryLine(work: TrackedWork, last: HistoryEntry): String {
+    val entry = entryLabel(Terms.of(work.type), last.entry?.section, last.entry?.number) ?: last.title
+    return if (last.finished) stringResource(Res.string.tracking_continue_after, entry) else listOfNotNull(entry, pageProgress(last)).joinToString(" · ")
+}

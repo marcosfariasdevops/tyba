@@ -14,11 +14,15 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.DownloadEntry
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.DownloadKind
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.DownloadStatus
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.ExternalIdOrigin
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.FollowState
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Grant
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Group
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.GroupBan
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.GroupMember
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.HistoryEntry
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.InboxAckOrigin
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.InboxDiscovery
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.InboxEvent
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.MediaLink
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.MediaLinkMember
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.PartProgress
@@ -33,7 +37,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Subscription
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.SubscriptionKind
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TrackedWork
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TrackerRecord
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.UpdateEntry
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.WatchSession
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.categoryGroupId
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.derivedPlaylistId
@@ -148,6 +151,8 @@ public class WrongBackupPassword(cause: Throwable? = null) : BackupRejected("Wro
     val family: String? = null,
     val description: String? = null,
     val tags: String? = null,
+    // why: a backup from before the setting counts as on, whatever this device has
+    val showInInbox: Boolean = true,
 )
 
 @Serializable internal data class BGroup(
@@ -425,7 +430,15 @@ internal fun BSeriesGrouping.toEntity() = SeriesGrouping(source, seriesId, block
     val kind: ItemKind = ItemKind.MEDIA,
 )
 
-@Serializable internal data class BUpdate(
+@Serializable internal data class BFollowState(
+    val source: String,
+    val creatorId: String,
+    val generation: Int = 0,
+    val baselineComplete: Boolean = false,
+    val baselineAtMillis: Long? = null,
+)
+
+@Serializable internal data class BInboxEvent(
     val source: String,
     val itemId: String,
     val creatorId: String,
@@ -433,16 +446,21 @@ internal fun BSeriesGrouping.toEntity() = SeriesGrouping(source, seriesId, block
     val type: ContentType,
     val title: String,
     val url: String,
+    val entryKey: String,
+    val subSource: String,
+    val subCreatorId: String,
+    val generation: Int,
+    val firstSeenAtMillis: Long,
+    val discovery: InboxDiscovery = InboxDiscovery.LEGACY,
     val thumbnail: String? = null,
     val durationSeconds: Long? = null,
     val publishedAtMillis: Long? = null,
-    val roundAtMillis: Long,
-    val readAtMillis: Long? = null,
     @SerialName("episode") val entry: EntryRef? = null,
     val thumbnails: List<SizedImage> = emptyList(),
     val contentRating: ContentRating? = null,
-    /** The item's kind (API 1.24.0); optional so a backup from before it still decodes as MEDIA. */
     val kind: ItemKind = ItemKind.MEDIA,
+    val ackAtMillis: Long? = null,
+    val ackOrigin: InboxAckOrigin? = null,
 )
 
 /** An installed extension, never its code (ADR 0008): restore installs it again from [repoUrl]; [domains] are the ones the user approved. */
@@ -468,13 +486,14 @@ internal class DecodedBackup(val backup: Backup, val tables: List<Present<*>>) {
     val repos: List<BRepo> get() = tables.firstNotNullOfOrNull { (it.value as? BTrust)?.repos }.orEmpty()
 }
 
-internal fun Subscription.toWire() = BSub(source = source, creatorId = creatorId, name = name, url = url, avatar = avatar, addedAtMillis = addedAtMillis, alwaysArchiveSinceMillis = alwaysArchiveSinceMillis, category = category, notify = notify != NotifyMode.NEVER, notifyMode = notify.name, kind = kind.name, uploadGapMillis = uploadGapMillis, family = family, description = description, tags = tags)
+internal fun Subscription.toWire() = BSub(source = source, creatorId = creatorId, name = name, url = url, avatar = avatar, addedAtMillis = addedAtMillis, alwaysArchiveSinceMillis = alwaysArchiveSinceMillis, category = category, notify = notify != NotifyMode.NEVER, notifyMode = notify.name, kind = kind.name, uploadGapMillis = uploadGapMillis, family = family, description = description, tags = tags, showInInbox = showInInbox)
 
 /** [local] is the same subscription on this device: what the backup lacks, or never carries (the last refresh), is kept from it. */
 internal fun BSub.toEntity(local: Subscription? = null) = Subscription(
     source = source, creatorId = creatorId, name = name, url = url, avatar = avatar, addedAtMillis = addedAtMillis, alwaysArchiveSinceMillis = alwaysArchiveSinceMillis, category = category, notify = notifyMode?.let { n -> NotifyMode.entries.firstOrNull { it.name == n } } ?: if (notify) NotifyMode.DEFAULT else NotifyMode.NEVER, kind = SubscriptionKind.entries.firstOrNull { it.name == kind } ?: SubscriptionKind.CHANNEL,
     lastRefreshMillis = local?.lastRefreshMillis, lastError = local?.lastError,
     uploadGapMillis = uploadGapMillis ?: local?.uploadGapMillis, family = family ?: local?.family, description = description ?: local?.description, tags = tags ?: local?.tags.orEmpty(),
+    showInInbox = showInInbox,
 )
 
 internal fun Group.toWire(members: List<GroupMember>, bans: List<GroupBan> = emptyList(), excludes: List<String> = emptyList(), mediaLinks: List<Int> = emptyList()) = BGroup(
@@ -576,8 +595,22 @@ internal fun BPlaylistItem.toEntity(playlistId: Long) = PlaylistEntry(
 
 internal fun QueueEntry.toWire() = BQueueItem(source, itemId, type, title, url, creatorId, creatorName, thumbnail, durationSeconds, current, entry, thumbnails, contentRating, kind)
 internal fun BQueueItem.toEntity(position: Int, current: Boolean = this.current) = QueueEntry(position = position, source = source, itemId = itemId, type = type, title = title, url = url, creatorId = creatorId, creatorName = creatorName, thumbnail = thumbnail, durationSeconds = durationSeconds, current = current, entry = entry, thumbnails = thumbnails, contentRating = contentRating, kind = kind)
-internal fun UpdateEntry.toWire() = BUpdate(source, itemId, creatorId, creatorName, type, title, url, thumbnail, durationSeconds, publishedAtMillis, roundAtMillis, readAtMillis, entry, thumbnails, contentRating, kind)
-internal fun BUpdate.toEntity() = UpdateEntry(source, itemId, creatorId, creatorName, type, title, url, thumbnail, durationSeconds, publishedAtMillis, roundAtMillis, readAtMillis, entry, thumbnails, contentRating, kind)
+
+internal fun FollowState.toWire() = BFollowState(source = source, creatorId = creatorId, generation = generation, baselineComplete = baselineComplete, baselineAtMillis = baselineAtMillis)
+internal fun BFollowState.toEntity() = FollowState(source = source, creatorId = creatorId, generation = generation, baselineComplete = baselineComplete, baselineAtMillis = baselineAtMillis)
+
+internal fun InboxEvent.toWire() = BInboxEvent(
+    source = source, itemId = itemId, creatorId = creatorId, creatorName = creatorName, type = type, title = title, url = url,
+    entryKey = entryKey, subSource = subSource, subCreatorId = subCreatorId, generation = generation, firstSeenAtMillis = firstSeenAtMillis,
+    discovery = discovery, thumbnail = thumbnail, durationSeconds = durationSeconds, publishedAtMillis = publishedAtMillis, entry = entry,
+    thumbnails = thumbnails, contentRating = contentRating, kind = kind, ackAtMillis = ackAtMillis, ackOrigin = ackOrigin,
+)
+internal fun BInboxEvent.toEntity() = InboxEvent(
+    source = source, itemId = itemId, creatorId = creatorId, creatorName = creatorName, type = type, title = title, url = url,
+    entryKey = entryKey, subSource = subSource, subCreatorId = subCreatorId, generation = generation, firstSeenAtMillis = firstSeenAtMillis,
+    discovery = discovery, thumbnail = thumbnail, durationSeconds = durationSeconds, publishedAtMillis = publishedAtMillis, entry = entry,
+    thumbnails = thumbnails, contentRating = contentRating, kind = kind, ackAtMillis = ackAtMillis, ackOrigin = ackOrigin,
+)
 
 internal fun mediaLinksToWire(links: List<MediaLink>, members: List<MediaLinkMember>): List<BMediaLink> {
     val byLink = members.groupBy { it.linkId }

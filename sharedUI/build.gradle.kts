@@ -107,16 +107,25 @@ configurations.matching { it.name.startsWith("jvmTest") }.configureEach { exclud
 // golden run never rides on the other tests' load; `check` runs verifyScreenshots, `recordScreenshots` rewrites the goldens.
 tasks.named<Test>("jvmTest") { filter.excludeTestsMatching("*.screenshots.*") }
 
-fun screenshotTask(name: String, mode: String) = tasks.register<Test>(name) {
-    group = "verification"
+// why: one JVM runs all of this module's UI tests, and Gradle's default heap of 512 MB ran out at about 1800 of them: the worker then hung
+// on an OutOfMemoryError until the job's timeout, with no test named
+tasks.withType<Test>().configureEach { maxHeapSize = "1g" }
+
+// why: a golden waits on the real clock until its screen stops changing (ScreenshotTest.settle), so 300 of them in one JVM took 6 to 10 min
+// (#1505). Each part takes the tests whose names start with its prefixes and Rest takes every other one, so a new test always runs.
+// The configuration cache runs the parts side by side
+val screenshotParts = mapOf("Feed" to listOf("feed"), "Library" to listOf("library", "series"))
+
+fun screenshotPart(name: String, mode: String, select: TestFilter.() -> Unit) = tasks.register<Test>(name) {
     val compilation = kotlin.targets.getByName("jvm").compilations.getByName("test")
     classpath = files(compilation.output.allOutputs, compilation.runtimeDependencyFiles)
     testClassesDirs = compilation.output.classesDirs
-    filter.includeTestsMatching("*.screenshots.*")
+    filter.select()
     // why: run beside jvmTest, the two test JVMs load the runner enough to expose the UI tests' timing races
     mustRunAfter(tasks.named("jvmTest"))
     val dir = layout.projectDirectory.dir("src/jvmTest/screenshots")
-    inputs.dir(dir)
+    // why: the goldens are what a recording writes, one part beside the other, so only the verification reads them as an input
+    if (mode == "verify") inputs.dir(dir) else inputs.file(dir.file("fonts.conf"))
     // why: fixed fonts, zone and locale are what make a golden the same on every machine
     environment("FONTCONFIG_FILE", dir.file("fonts.conf").asFile.path)
     jvmArgs("-Duser.timezone=UTC", "-Duser.language=en", "-Duser.country=US", "-Dfile.encoding=UTF-8")
@@ -125,9 +134,27 @@ fun screenshotTask(name: String, mode: String) = tasks.register<Test>(name) {
     systemProperty("roborazzi.output.dir", layout.buildDirectory.dir("screenshots").get().asFile.path)
     testLogging.showStandardStreams = false
 }
-val recordScreenshots = screenshotTask("recordScreenshots", "record")
-recordScreenshots { outputs.upToDateWhen { false } }
-val verifyScreenshots = screenshotTask("verifyScreenshots", "verify")
+
+fun screenshotTasks(name: String, mode: String): TaskProvider<Task> {
+    val parts = screenshotParts.map { (part, prefixes) ->
+        screenshotPart("$name$part", mode) { prefixes.forEach { includeTestsMatching("*.screenshots.*.$it*") } }
+    }
+    val rest = screenshotPart("${name}Rest", mode) {
+        includeTestsMatching("*.screenshots.*")
+        screenshotParts.values.flatten().forEach { excludeTestsMatching("*.screenshots.*.$it*") }
+    }
+    return tasks.register(name) {
+        group = "verification"
+        dependsOn(parts, rest)
+    }
+}
+screenshotTasks("recordScreenshots", "record")
+// why: a recording writes into the source tree, which is no output of the task, so it must run even when nothing it reads changed
+tasks.withType<Test>().named { it.startsWith("recordScreenshots") }.configureEach {
+    outputs.upToDateWhen { false }
+    outputs.cacheIf { false }
+}
+val verifyScreenshots = screenshotTasks("verifyScreenshots", "verify")
 tasks.named("check") { dependsOn(verifyScreenshots) }
 
 compose.resources {

@@ -24,6 +24,7 @@ import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.getValue
@@ -53,6 +54,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.time.TextLength
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.time.localizedDateTime
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.time.localizedTime
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.updates.BackgroundCheck
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.updates.BackgroundRefreshPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.updates.ChannelUpdate
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.updates.CloseMinimizesPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.updates.NewUploadsPref
@@ -63,9 +65,12 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.ActionRow
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.AdaptiveDialog
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ChoiceRow
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ConfirmButton
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.DesktopNotifications
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ExtensionIcon
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.GroupInset
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.HoldLanding
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalDesktop
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalDesktopNotifications
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalShell
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Section
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SectionHeader
@@ -87,21 +92,34 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberInstalledIcons
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberPref
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.sourceLabel
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.span
+import io.gitlab.marcosfariasdev.tyba.sharedui.devices.BackgroundLimit
+import io.gitlab.marcosfariasdev.tyba.sharedui.devices.BackgroundReach
+import io.gitlab.marcosfariasdev.tyba.sharedui.devices.LocalBackgroundReach
 import io.gitlab.marcosfariasdev.tyba.sharedui.extension.requestedExtensionPage
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.cache_reuse_days
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.cache_reuse_never
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.cache_reuse_weeks
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.devices_battery_ask
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.feed_progress
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.feed_refresh
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.feed_stop
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.notify_close_quits
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.notify_desktop_none
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.notify_desktop_tray
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.notify_every_hours
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.notify_every_minutes
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.notify_for_all
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.notify_for_chosen
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.notify_for_often
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.notify_often_empty
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.notify_refresh_off
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.notify_system_allowed
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.notify_system_blocked
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.notify_system_open
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.refresh_battery_delayed
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.refresh_battery_none
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.refresh_battery_stopped
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.updates_channel_cadence
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.updates_channel_no_cadence
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.updates_channel_slot
@@ -154,16 +172,67 @@ private fun dateTime(millis: Long): String = localizedDateTime(Instant.fromEpoch
 
 @Composable
 private fun NotificationRows(model: SettingsModel) {
+    val shell = LocalShell.current
     val on = rememberPref(model.prefs, NewUploadsPref)
-    val minimizes = rememberPref(model.prefs, CloseMinimizesPref)
+    val refreshes = rememberPref(model.prefs, BackgroundRefreshPref)
     val notifyFor = rememberPref(model.prefs, NotifyForPref)
     val frequent by remember { model.hasFrequentChannels() }.collectAsStateWithLifecycle(true)
     SwitchRow(Setting.notifyUploads, model.prefs)
-    if (!on.value) return
-    ChoiceRow(Setting.notifyFor, model.prefs, NotifyFor.entries.map { it to notifyForLabel(it) })
-    if (notifyFor.value == NotifyFor.OFTEN && !frequent) SettingNote(stringResource(Res.string.notify_often_empty))
-    ChoiceRow(Setting.notifyEvery, model.prefs, BackgroundCheck.entries.map { it to checkLabel(it) })
-    if (LocalDesktop.current && !minimizes.value) SettingNote(stringResource(Res.string.notify_close_quits))
+    LocalBackgroundReach.current?.let { SystemNotificationsRow(it) }
+    if (on.value) {
+        if (LocalDesktop.current) DesktopNotificationsNote()
+        if (!refreshes.value) SettingNote(stringResource(Res.string.notify_refresh_off))
+        ChoiceRow(Setting.notifyFor, model.prefs, NotifyFor.entries.map { it to notifyForLabel(it) })
+        if (notifyFor.value == NotifyFor.OFTEN && !frequent) SettingNote(stringResource(Res.string.notify_often_empty))
+    }
+    SettingRow(Setting.notifyFollows, onClick = shell.nav::openSubscriptions) { Icon(Icons.AutoMirrored.Filled.OpenInNew, null) }
+}
+
+/** Whether Android shows the notifications, and the way to its settings while it blocks them. */
+@Composable
+private fun SystemNotificationsRow(reach: BackgroundReach) {
+    val allowed by reach.notificationsAllowed.collectAsStateWithLifecycle()
+    SettingRow(Setting.notifySystem, stringResource(if (allowed) Res.string.notify_system_allowed else Res.string.notify_system_blocked)) {
+        if (!allowed) TextButton(reach::openNotificationSettings, Modifier.testTag("notify-system-open")) { Text(stringResource(Res.string.notify_system_open)) }
+    }
+}
+
+@Composable
+private fun DesktopNotificationsNote() = when (LocalDesktopNotifications.current) {
+    DesktopNotifications.SERVICE -> Unit
+    DesktopNotifications.TRAY -> SettingNote(stringResource(Res.string.notify_desktop_tray))
+    DesktopNotifications.NONE -> SettingNote(stringResource(Res.string.notify_desktop_none))
+}
+
+/** The checks that run on their own, and what the system does to them. */
+@Composable
+private fun BackgroundRefreshRows(model: SettingsModel) {
+    val on = rememberPref(model.prefs, BackgroundRefreshPref).value
+    val minimizes = rememberPref(model.prefs, CloseMinimizesPref).value
+    SwitchRow(Setting.notifyBackgroundRefresh, model.prefs)
+    ChoiceRow(Setting.notifyEvery, model.prefs, BackgroundCheck.entries.map { it to checkLabel(it) }, enabled = on)
+    if (on) {
+        LocalBackgroundReach.current?.let { BatteryRow(it) }
+        if (LocalDesktop.current && !minimizes) SettingNote(stringResource(Res.string.notify_close_quits))
+    }
+}
+
+/** What Android's battery settings do to the checks; the system asks about a delay in a dialog, and lifts a restriction only on the app's page. */
+@Composable
+private fun BatteryRow(reach: BackgroundReach) {
+    val limit by reach.backgroundLimit.collectAsStateWithLifecycle()
+    val status = when (limit) {
+        BackgroundLimit.NONE -> Res.string.refresh_battery_none
+        BackgroundLimit.DELAYED -> Res.string.refresh_battery_delayed
+        BackgroundLimit.STOPPED -> Res.string.refresh_battery_stopped
+    }
+    SettingRow(Setting.refreshBattery, stringResource(status)) {
+        when (limit) {
+            BackgroundLimit.NONE -> Unit
+            BackgroundLimit.DELAYED -> TextButton(reach::requestBatteryExemption, Modifier.testTag("refresh-battery-fix")) { Text(stringResource(Res.string.devices_battery_ask)) }
+            BackgroundLimit.STOPPED -> TextButton(reach::openAppSettings, Modifier.testTag("refresh-battery-fix")) { Text(stringResource(Res.string.notify_system_open)) }
+        }
+    }
 }
 
 @Composable
@@ -182,18 +251,18 @@ private fun checkLabel(c: BackgroundCheck): String = if (c.minutes < 60) {
     pluralStringResource(Res.plurals.notify_every_hours, (c.minutes / 60).toInt(), (c.minutes / 60).toInt())
 }
 
-/** Library & feed › Notifications. */
+/** Notifications & refresh › Notifications. */
 @Composable
 internal fun NotificationsSection(model: SettingsModel, shown: SettingsSection?) = Section(SettingsSection.NOTIFICATIONS, shown) { NotificationRows(model) }
 
-/** Library & feed › Smart updates, then a card for each source. */
+/** Notifications & refresh › Refresh: now, in the background and smart updates, then a card for each source. */
 @Composable
 internal fun SmartUpdatesSection(model: SettingsModel, shown: SettingsSection?) {
     Section(SettingsSection.UPDATES_SMART, shown) { SmartRows(model) }
     if (shown == null || shown == SettingsSection.UPDATES_SMART) SourceCards(model)
 }
 
-/** Library & feed › Load more as you scroll. */
+/** Notifications & refresh › Load more as you scroll. */
 @Composable
 internal fun AutoloadSection(model: SettingsModel, shown: SettingsSection?) = Section(SettingsSection.AUTOLOAD, shown) { AutoloadRows(model) }
 
@@ -225,6 +294,7 @@ private fun SmartRows(model: SettingsModel) {
                 ?: stringResource(CoreRes.string.updates_refresh_now_hint),
         ) { if (updates.running) model.stopRefresh() else model.refreshLater() }
     }
+    BackgroundRefreshRows(model)
     Box(Modifier.testTag("smart-updates")) {
         SwitchRow(Setting.updatesSmart, model.prefs)
     }
@@ -246,13 +316,14 @@ private const val WEEK_MINUTES = 7 * DAY_MINUTES
 
 @Composable
 private fun SourceCards(model: SettingsModel) {
-    val overview by remember { model.updateOverview() }.collectAsStateWithLifecycle(emptyList())
+    val overview by remember { model.updateOverview() }.collectAsStateWithLifecycle(null)
+    HoldLanding(overview == null)
     val installed = rememberInstalledExtensions(model).orEmpty()
     val icons = rememberInstalledIcons(model)
-    // why: the cards are the Sources subheading of Smart updates, each its own segmented group like Material's grouped lists
+    // why: the cards are the Sources subheading of Refresh, each its own segmented group like Material's grouped lists
     SectionHeader(stringResource(Res.string.updates_section_sources), GroupInset + Spacing.gutter)
-    if (overview.isEmpty()) SettingsGroup { SettingNote(stringResource(Res.string.updates_no_sources)) }
-    overview.forEach { o ->
+    if (overview?.isEmpty() == true) SettingsGroup { SettingNote(stringResource(Res.string.updates_no_sources)) }
+    overview?.forEach { o ->
         SettingsGroup { SourceCard(model, o, sourceLabel(o.source, installed), icons[o.source]) }
     }
 }

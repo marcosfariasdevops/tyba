@@ -2,6 +2,7 @@ package io.gitlab.marcosfariasdev.tyba.sharedui.series
 
 import androidx.lifecycle.SavedStateHandle
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.DownloadManager
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.history.HistoryRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.ItemActions
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.series.SeriesRepository
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.InstalledSourcesUseCase
@@ -15,8 +16,14 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.fixtureOf
 import io.gitlab.marcosfariasdev.tyba.testing.FakeDownloadHost
 import io.gitlab.marcosfariasdev.tyba.testing.TestGraph
 
-/** The series page's ViewModel of [route] over [graph], as Koin builds it at the destination (docs/ui.md): the route is its Koin parameter, [handle] its entry's saved state; [series] stands in for its series repository. */
-internal fun testSeriesViewModel(graph: TestGraph, route: SeriesRoute, handle: SavedStateHandle = SavedStateHandle(), series: SeriesRepository = graph.seriesRepository): SeriesViewModel = SeriesViewModel(
+/** The series page's ViewModel of [route] over [graph], as Koin builds it at the destination (docs/ui.md): the route is its Koin parameter, [handle] its entry's saved state; [series] and [history] stand in for its repositories. */
+internal fun testSeriesViewModel(
+    graph: TestGraph,
+    route: SeriesRoute,
+    handle: SavedStateHandle = SavedStateHandle(),
+    series: SeriesRepository = graph.seriesRepository,
+    history: HistoryRepository = graph.history,
+): SeriesViewModel = SeriesViewModel(
     series,
     graph.subscriptions,
     graph.tracking,
@@ -26,12 +33,15 @@ internal fun testSeriesViewModel(graph: TestGraph, route: SeriesRoute, handle: S
     graph.groups,
     graph.prefs,
     seriesItemStatus(graph),
-    seriesItemActions(graph),
+    seriesItemActions(graph, history),
     LayoutDensityUseCase(graph.prefs),
     InstalledSourcesUseCase(graph.extensions, graph.prefs),
     TitlesChangesUseCase(graph.titles),
     LinkTrustUseCase(graph.linkResolver, graph.gatekeeper),
     TitleLanguagesUseCase(graph.sourceCalls),
+    graph.inbox,
+    history,
+    graph.scope,
     route,
     handle,
 )
@@ -39,4 +49,4 @@ internal fun testSeriesViewModel(graph: TestGraph, route: SeriesRoute, handle: S
 private fun seriesItemStatus(graph: TestGraph) = ItemStatusUseCase(graph.history, graph.artwork, graph.queueRepository)
 
 // why: the menu's download goes to a manager of its own; no test here downloads from an item's menu
-private fun seriesItemActions(graph: TestGraph) = ItemActions(graph.history, graph.channels, graph.playlistRepository, graph.queueRepository, DownloadManager(graph, FakeDownloadHost(manifestsOn = true)))
+private fun seriesItemActions(graph: TestGraph, history: HistoryRepository) = ItemActions(history, graph.channels, graph.playlistRepository, graph.queueRepository, DownloadManager(graph, FakeDownloadHost(manifestsOn = true)))

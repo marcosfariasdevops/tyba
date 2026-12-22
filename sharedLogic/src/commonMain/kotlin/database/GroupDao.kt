@@ -53,9 +53,6 @@ public interface GroupDao {
     @Query("SELECT * FROM user_groups WHERE name = :name COLLATE NOCASE AND id != :exceptId AND autoCategory IS NULL LIMIT 1")
     public suspend fun nameTaken(name: String, exceptId: Long): Group?
 
-    @Query("DELETE FROM group_members WHERE source = :source AND creatorId = :creatorId AND groupId IN (SELECT id FROM user_groups WHERE autoCategory IS NULL)")
-    public suspend fun clearUserGroupsOf(source: String, creatorId: String)
-
     @Query("DELETE FROM group_members WHERE groupId = :groupId AND source = :source AND creatorId = :creatorId")
     public suspend fun removeMember(groupId: Long, source: String, creatorId: String)
 

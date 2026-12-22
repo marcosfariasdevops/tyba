@@ -3,6 +3,7 @@
     <string name="reader_close">Close the reader</string>
     <string name="reader_previous_chapter">Previous chapter</string>
     <string name="reader_next_chapter">Next chapter</string>
+    <string name="reader_info">Information</string>
     <string name="reader_settings">Reading settings</string>
     <string name="reader_mode_vertical">Vertical</string>
     <string name="reader_mode_ltr">Left to right</string>
@@ -53,8 +54,8 @@
     <string name="reader_tap_zones_dismiss">Tap anywhere to close</string>
     <string name="reader_tap_zones_show">Show tap zones</string>
     <string name="reader_settings_close">Close reading settings</string>
-    <string name="reader_saved_for_work">Changes here are saved for this work. Other works follow Settings &gt; Reader.</string>
-    <string name="reader_saved_as_default">This chapter is not part of a work, so changes here set the defaults in Settings &gt; Reader.</string>
+    <string name="reader_saved_for_work">Changes here are saved for this work. Other works follow Settings &gt; Reading.</string>
+    <string name="reader_saved_as_default">This chapter is not part of a work, so changes here set the defaults in Settings &gt; Reading.</string>
     <string name="reader_use_defaults">Use defaults</string>
     <plurals name="reader_missing">
         <item quantity="one">%1$d chapter missing in between</item>

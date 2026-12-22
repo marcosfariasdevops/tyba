@@ -90,6 +90,26 @@ class FeedComicsTest : UiTest() {
         onNodeWithTag("comic-work-rss/w1").assertExists()
     }
 
+    @Test fun automaticKeepsTheGridWhilePodcastsAreFollowedBesideTheComics() = runComposeUiTest(1300, 900) {
+        val lib = seeded(onlyComics = true)
+        val now = System.currentTimeMillis()
+        runBlocking {
+            // why: comics hold 80% of the subscriptions, so Automatic resolves to them, and the cards would leave the podcast out
+            listOf("w3", "w4").forEach { w ->
+                lib.db.subscriptions().upsert(Subscription("rss", w, "Work $w", kind = SubscriptionKind.SERIES))
+                lib.db.feed().upsertAll(listOf(FeedItem("rss", "c$w", w, "Creator", ContentType.COMIC, "Chapter of $w", "c$w", publishedAtMillis = now, fetchedAtMillis = now)))
+            }
+            lib.db.subscriptions().upsert(Subscription("rss", "pod", "Pod"))
+            lib.db.feed().upsertAll(listOf(FeedItem("rss", "p1", "pod", "Pod", ContentType.PODCAST, "A podcast episode", "p1", publishedAtMillis = now, fetchedAtMillis = now)))
+        }
+        setContent { TestHost(lib) { FeedScreen({}, onOpenSubscriptions = {}) } }
+        waitUntilAtLeastOneExists(hasContentDescription("A podcast episode", substring = true))
+        onNodeWithTag("comic-work-rss/w1").assertDoesNotExist()
+
+        onNodeWithTag("feed-media-COMICS").performClick()
+        waitUntilAtLeastOneExists(hasTestTag("comic-work-rss/w1"))
+    }
+
     @Test fun theContinueButtonIsOneLineAndSpeaksTheVolume() = runComposeUiTest(411, 891) {
         val lib = seeded()
         setContent { TestHost(lib) { FeedScreen({}, onOpenSubscriptions = {}) } }
@@ -117,20 +137,22 @@ class FeedComicsTest : UiTest() {
         onNodeWithContentDescription("Chapter 4.0", substring = true).assertExists()
     }
 
-    // why: four adult-rated comic works and a video channel, so Automatic resolves to Comics (at least 80%) and the switcher offers Comics; SFW hides what is adult
-    private fun sfwHidesTheComics(kind: FeedKind): TestGraph = testDatabase().let { db ->
+    // why: four adult-rated comic works, and optionally a video channel; Automatic resolves to Comics (at least 80%), and SFW hides what is adult
+    private fun sfwHidesTheComics(kind: FeedKind, withVideo: Boolean = true): TestGraph = testDatabase().let { db ->
         val lib = testGraph(db)
         val now = System.currentTimeMillis()
         runBlocking {
             (1..4).forEach { n -> db.subscriptions().upsert(Subscription("rss", "w$n", "Work $n", kind = SubscriptionKind.SERIES)) }
-            db.subscriptions().upsert(Subscription("rss", "vid", "Vid"))
+            if (withVideo) db.subscriptions().upsert(Subscription("rss", "vid", "Vid"))
             db.feed().upsertAll(
                 (1..4).map { n ->
                     FeedItem(
                         "rss", "c$n", "w$n", "Creator $n", ContentType.COMIC, "Chapter $n", "c$n", publishedAtMillis = now, fetchedAtMillis = now,
                         entry = EntryRef("w$n", "Work $n", section = 1, number = 1.0), contentRating = ContentRating.EROTICA,
                     )
-                } + FeedItem("rss", "v1", "vid", "Vid", ContentType.VIDEO, "A video upload", "v1", publishedAtMillis = now, fetchedAtMillis = now),
+                } + listOfNotNull(
+                    if (withVideo) FeedItem("rss", "v1", "vid", "Vid", ContentType.VIDEO, "A video upload", "v1", publishedAtMillis = now, fetchedAtMillis = now) else null,
+                ),
             )
             lib.prefs.set(MaxContentRatingPref, ContentRating.PORNOGRAPHIC)
             lib.prefs.set(SfwStylePref, SfwStyle.HIDE)
@@ -148,7 +170,7 @@ class FeedComicsTest : UiTest() {
     }
 
     @Test fun whenSfwHidesEveryComicAutomaticResolvedToComicsSaysSoToo() = runComposeUiTest(1300, 900) {
-        setContent { TestHost(sfwHidesTheComics(FeedKind.AUTOMATIC)) { FeedScreen({}, onOpenSubscriptions = {}) } }
+        setContent { TestHost(sfwHidesTheComics(FeedKind.AUTOMATIC, withVideo = false)) { FeedScreen({}, onOpenSubscriptions = {}) } }
         waitUntilAtLeastOneExists(hasTestTag("gate-empty"))
         onNodeWithText("Everything here is hidden while SFW mode is on.").assertExists()
         onNodeWithText("No new chapters.").assertDoesNotExist()
@@ -158,7 +180,7 @@ class FeedComicsTest : UiTest() {
 
     @Test fun aCardOnScreenReloadsTheTitlesOfItsWorkLikeAChapterRowDoes() {
         val items = listOf(comicItem("a1", "w1"), comicItem("a2", "w1"), comicItem("b1", "w2"), comicItem("c1", "w3"))
-        val works = listOf("w1", "w2", "w3").map { w -> ComicWork(SubKey("rss", w), "Work $w", null, 1, 1, items.first { it.creatorId == w }) }
+        val works = listOf("w1", "w2", "w3").map { w -> items.first { it.creatorId == w }.let { ComicWork(SubKey("rss", w), "Work $w", null, 1, 1, next = it, newest = it) } }
         // why: the grid's keys of a card (work/…) and of a chapter row (source/itemId) are different strings
         val cards = setOf<Any?>(comicWorkKey(works[0]), comicWorkKey(works[2]))
         assertEquals(listOf(SubKey("rss", "w1"), SubKey("rss", "w3")), onScreenChannels(cards, items, works))
@@ -172,7 +194,7 @@ class FeedComicsTest : UiTest() {
             "rss", "a1", "w1", "Creator", ContentType.COMIC, "Secret chapter title", "a1", publishedAtMillis = 1, fetchedAtMillis = 1,
             entry = EntryRef("w1", "Secret Work", section = 1, number = 4.0), contentRating = ContentRating.EROTICA,
         )
-        return ComicWork(SubKey("rss", "w1"), "Secret Work", null, 2, 1, next)
+        return ComicWork(SubKey("rss", "w1"), "Secret Work", null, 2, 1, next, newest = next)
     }
 
     private fun androidx.compose.ui.test.ComposeUiTest.blurredCard(sfwMode: Boolean) {
@@ -198,14 +220,28 @@ class FeedComicsTest : UiTest() {
         onNodeWithContentDescription("Continue from volume 1, chapter 4").assertExists()
     }
 
-    private fun work(key: String, name: String, number: Double) = ComicWork(
-        SubKey("rss", key),
-        name,
-        null,
-        2,
-        1,
-        FeedItem("rss", "c$key", key, "Creator", ContentType.COMIC, "Chapter $number", "c$key", publishedAtMillis = 1, fetchedAtMillis = 1, entry = EntryRef(key, name, section = 1, number = number)),
-    )
+    private fun work(key: String, name: String, number: Double, read: Boolean = false): ComicWork {
+        val chapter = FeedItem("rss", "c$key", key, "Creator", ContentType.COMIC, "Chapter $number", "c$key", publishedAtMillis = 1, fetchedAtMillis = 1, entry = EntryRef(key, name, section = 1, number = number))
+        return ComicWork(SubKey("rss", key), name, null, if (read) 0 else 2, 1, chapter.takeUnless { read }, newest = chapter)
+    }
+
+    @Test fun aWorkReadToTheEndSaysSoAndLinesUpWithAnUnreadOne() = runComposeUiTest(800, 900) {
+        setContent {
+            TestHost(seeded()) {
+                Row(Modifier.fillMaxWidth()) {
+                    ComicWorkCard(work("w1", "Unread", 4.0), {}, {}, Modifier.weight(1f))
+                    ComicWorkCard(work("w2", "Read", 4.0, read = true), {}, {}, Modifier.weight(1f))
+                }
+            }
+        }
+        waitForIdle()
+        onNodeWithTag("comic-read-rss/w2").assertExists()
+        onNodeWithTag("comic-unread-rss/w2", useUnmergedTree = true).assertDoesNotExist()
+        onNodeWithTag("comic-read-rss/w1").assertDoesNotExist()
+        val unread = workBounds("comic-work-rss/w1")
+        val read = workBounds("comic-work-rss/w2")
+        assertEquals((unread.bottom - unread.top).value, (read.bottom - read.top).value, 1f)
+    }
 
     // why: bounds helpers for the two cards in one row: only the long name wraps, yet both titles reserve two lines (#1164)
     private fun ComposeUiTest.workBounds(tag: String) = onNodeWithTag(tag).getBoundsInRoot()

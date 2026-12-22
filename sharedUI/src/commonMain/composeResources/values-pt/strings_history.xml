@@ -6,7 +6,6 @@
     <string name="history_clear_body">Esta ação não pode ser desfeita.</string>
     <string name="history_remove">Remover do histórico</string>
     <string name="history_empty">Nada assistido ainda.</string>
-    <string name="history_no_matches">Nenhum resultado.</string>
     <string name="history_keep_forever">Para sempre</string>
     <string name="history_keep_7">7 dias</string>
     <string name="history_keep_30">30 dias</string>

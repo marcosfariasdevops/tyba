@@ -1,10 +1,8 @@
 package io.gitlab.marcosfariasdev.tyba.sharedui.downloads
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -26,11 +24,12 @@ import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.MenuBook
+import androidx.compose.material.icons.automirrored.filled.Sort
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.DeleteSweep
@@ -42,18 +41,18 @@ import androidx.compose.material.icons.filled.PushPin
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.outlined.PushPin
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.FilterChip
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.adaptive.ExperimentalMaterial3AdaptiveApi
-import androidx.compose.material3.adaptive.layout.PaneAdaptedValue
-import androidx.compose.material3.adaptive.layout.ThreePaneScaffoldValue
-import androidx.compose.material3.adaptive.layout.calculatePaneScaffoldDirective
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
@@ -71,6 +70,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.LayoutScreen
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.DownloadEntry
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.DownloadKind
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.DownloadStatus
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.InstalledExtension
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.DownloadAction
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.SeriesDownloads
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.UNAVAILABLE_ERROR
@@ -79,6 +79,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.chapterRanges
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.downloadKey
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.keptBytes
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.rowActions
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.FeedKind
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.CardShape
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.downloadsChapters
@@ -88,6 +89,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.AppBar
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.BackHandler
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Badge
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.BadgeIcon
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.BarKind
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ConfirmDialog
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.EmptyState
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.GateOrEmpty
@@ -113,7 +115,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.ScrollToTopOnReselect
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SectionBar
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SectionHeader
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SeriesRoute
-import io.gitlab.marcosfariasdev.tyba.sharedui.core.SidePaneScaffold
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Sizes
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SkeletonCard
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Spacing
@@ -124,12 +125,20 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.barScroll
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.gridLayout
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.loadingSkeletons
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.localized
-import io.gitlab.marcosfariasdev.tyba.sharedui.core.paneAdaptiveInfo
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.paneSizeClass
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberBarScroll
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberBarSearch
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberSkeletonDelay
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.sectionHeader
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.sectionNote
+import io.gitlab.marcosfariasdev.tyba.sharedui.filter.FacetFilterBar
+import io.gitlab.marcosfariasdev.tyba.sharedui.filter.FacetFilteredList
+import io.gitlab.marcosfariasdev.tyba.sharedui.filter.FacetFilters
+import io.gitlab.marcosfariasdev.tyba.sharedui.filter.FacetKind
+import io.gitlab.marcosfariasdev.tyba.sharedui.filter.FacetValue
+import io.gitlab.marcosfariasdev.tyba.sharedui.filter.NoMatchState
+import io.gitlab.marcosfariasdev.tyba.sharedui.filter.facetName
+import io.gitlab.marcosfariasdev.tyba.sharedui.filter.quickFamily
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.downloads_again
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.downloads_audio
@@ -146,11 +155,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.downloads_delete_read_n
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.downloads_delete_read_title
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.downloads_delete_title
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.downloads_empty
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.downloads_filter_comics
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.downloads_filter_videos
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.downloads_in_progress
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.downloads_missing
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.downloads_none_in_progress
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.downloads_pages_done
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.downloads_pages_progress
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.downloads_pause
@@ -163,6 +169,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.downloads_queued
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.downloads_resume
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.downloads_resume_all
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.downloads_retry
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.downloads_search
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.downloads_section
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.downloads_section_empty
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.downloads_series_chapters
@@ -170,10 +177,16 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.downloads_series_downlo
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.downloads_series_failed
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.downloads_series_left
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.downloads_series_tile
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.downloads_sort_recent
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.downloads_sort_size
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.downloads_status_active
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.downloads_status_done
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.downloads_status_failed
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.downloads_unavailable
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.downloads_unpin
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_sort
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_sort_title
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
-import io.gitlab.marcosfariasdev.tyba.uicore.resources.common_all
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.common_cancel
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.common_close
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.common_delete
@@ -182,6 +195,7 @@ import io.gitlab.marcosfariasdev.tyba.uicore.resources.downloads_section_archive
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.downloads_section_manual
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.series_open
 import kotlinx.coroutines.launch
+import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.getString
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
@@ -191,20 +205,6 @@ private fun bytes(b: Long): String = if (b >= 1_000_000_000L) localized("%.1f GB
 
 /** A chapter download's progress by pages; null while the page count is unknown. */
 internal fun pagesFraction(done: Int, count: Int?): Float? = count?.takeIf { it > 0 }?.let { (done.toFloat() / it).coerceIn(0f, 1f) }
-
-/** The Downloads page's filter chips. */
-internal enum class DownloadFilter { ALL, COMICS, VIDEOS, IN_PROGRESS }
-
-/** The chips to offer for [rows]: Comics and Videos only when both kinds are there, as either alone would show what All does. */
-internal fun downloadFilters(rows: List<DownloadEntry>): List<DownloadFilter> = if (rows.any { it.type.readable } && rows.any { !it.type.readable }) {
-    DownloadFilter.entries
-} else {
-    listOf(DownloadFilter.ALL, DownloadFilter.IN_PROGRESS)
-}
-
-/** Queued, running or paused: still on its way. */
-internal val DownloadEntry.inProgress: Boolean
-    get() = status == DownloadStatus.QUEUED || status == DownloadStatus.RUNNING || status == DownloadStatus.PAUSED
 
 /** The one button of a chapter row: cancel what is on its way, retry what failed, delete what is done; a chapter the source cannot give is cancelled away. */
 internal fun chapterAction(e: DownloadEntry): DownloadAction = when {
@@ -241,19 +241,31 @@ private fun seriesWords(s: SeriesDownloads) = SeriesWords(
     pluralStringResource(Res.plurals.downloads_series_failed, s.failed, s.failed),
 )
 
-// why: from an expanded page width (docs/ui.md) a series' detail is a supporting pane beside the shelf, shown only while a series is picked
-private val PaneMainOnly = ThreePaneScaffoldValue(PaneAdaptedValue.Expanded, PaneAdaptedValue.Hidden, PaneAdaptedValue.Hidden)
-private val PaneBeside = ThreePaneScaffoldValue(PaneAdaptedValue.Expanded, PaneAdaptedValue.Expanded, PaneAdaptedValue.Hidden)
+private val DownloadSort.label: StringResource get() = when (this) {
+    DownloadSort.RECENT -> Res.string.downloads_sort_recent
+    DownloadSort.TITLE -> Res.string.tracking_sort_title
+    DownloadSort.SIZE -> Res.string.downloads_sort_size
+}
+
+/** What Downloads calls a value of its filters. */
+@Composable
+private fun downloadFacetName(value: FacetValue, installed: List<InstalledExtension>): String = when (value.id.takeIf { value.kind == FacetKind.STATUS }) {
+    DownloadState.ACTIVE.name -> stringResource(Res.string.downloads_status_active)
+    DownloadState.DONE.name -> stringResource(Res.string.downloads_status_done)
+    DownloadState.FAILED.name -> stringResource(Res.string.downloads_status_failed)
+    else -> facetName(value, installed)
+}
 
 /**
- * Library › Downloads (docs/ui.md): the comics as a shelf of series and the videos by kind, filtered by the chips, with a series' chapters beside the shelf or as a page
- * under it. Its state is [viewModel]'s.
+ * Library › Downloads (docs/ui.md): the comics as a shelf of series and the videos by kind, narrowed by the search and the filters, with a series' chapters beside the
+ * shelf or as a page under it. Its state is [viewModel]'s.
  */
 @Composable
 internal fun DownloadsScreen(onPlay: (PlayItem) -> Unit, width: Dp, bar: SectionBar, viewModel: DownloadsViewModel = koinViewModel()) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val events = DownloadsEvents(
-        viewModel::setFilter,
+        viewModel::search,
+        viewModel::sortBy,
         viewModel::select,
         RowEvents(viewModel::pause, viewModel::resume, viewModel::cancel, viewModel::pin, viewModel::askDelete, viewModel.menu),
         SeriesEvents(viewModel::pauseAll, viewModel::resumeAll, viewModel::cancelAll, viewModel::readRows, viewModel::askRead, viewModel::askAll),
@@ -261,7 +273,7 @@ internal fun DownloadsScreen(onPlay: (PlayItem) -> Unit, width: Dp, bar: Section
         viewModel::setDensity,
         viewModel::turnSfwOff,
     )
-    DownloadsContent(state, events, onPlay, width, bar)
+    DownloadsContent(state, viewModel.query, viewModel.filters, events, onPlay, width, bar)
 }
 
 /** What a download row asks of its ViewModel; each is one of [DownloadsViewModel]'s functions. */
@@ -296,7 +308,8 @@ internal class DialogEvents(
 
 /** What the Downloads section asks of its ViewModel. */
 internal class DownloadsEvents(
-    val onFilter: (DownloadFilter) -> Unit,
+    val onQuery: (String) -> Unit,
+    val onSort: (DownloadSort) -> Unit,
     val onSelect: (String?) -> Unit,
     val row: RowEvents,
     val series: SeriesEvents,
@@ -305,48 +318,61 @@ internal class DownloadsEvents(
     val onSfwOff: () -> Unit,
 )
 
-@OptIn(ExperimentalComposeUiApi::class, ExperimentalMaterial3AdaptiveApi::class)
+@OptIn(ExperimentalComposeUiApi::class)
 @Composable
-private fun DownloadsContent(state: DownloadsUiState, events: DownloadsEvents, onPlay: (PlayItem) -> Unit, width: Dp, bar: SectionBar) {
+private fun DownloadsContent(state: DownloadsUiState, query: String, filters: FacetFilters, events: DownloadsEvents, onPlay: (PlayItem) -> Unit, width: Dp, bar: SectionBar) {
     val d = state.density
     val gridState = rememberLazyGridState()
     ScrollToTopOnReselect(LibraryRoute, gridState)
     val selected = state.selected
+    // why: from an expanded page width (docs/ui.md) a series' detail is a supporting pane beside the shelf, shown only while a series is picked
     val wide = paneSizeClass(width).atLeastExpanded
 
     if (!wide && selected != null) {
         BackHandler { events.onSelect(null) }
         SeriesDownloadsPage(selected, onPlay, LocalGridMargin.current, events, onBack = { events.onSelect(null) })
     } else {
-        val scroll = rememberBarScroll()
-        Column(Modifier.fillMaxSize().barScroll(scroll)) {
-            AppBar(bar.title, bar.onBack, scroll = scroll) { ViewAction(LayoutScreen.DOWNLOADS, d, width, events.onDensity) }
+        val search = rememberBarSearch(query, events.onQuery)
+        val scroll = rememberBarScroll(BarKind.Search)
+        Column(Modifier.fillMaxSize()) {
+            AppBar(bar.title, bar.onBack, search = search.spec(stringResource(Res.string.downloads_search)), scroll = scroll) {
+                SortAction(state.sort, events.onSort)
+                ViewAction(LayoutScreen.DOWNLOADS, d, width, events.onDensity)
+            }
             val rows = state.rows
             when {
-                rows == null -> DownloadsLoading(state.filter, gridLayout(d, width))
+                // why: only the Comics filter knows its rows are series tiles before they load; any other filter loads with media cards
+                rows == null -> DownloadsLoading(comics = state.filter.picks.quickFamily == FeedKind.COMICS, gridLayout(d, width))
 
                 rows.isEmpty() -> GateOrEmpty(state.hiddenBy, events.onSfwOff) { EmptyState(Icons.Default.Download, stringResource(Res.string.downloads_empty)) }
 
                 else -> {
-                    val filters = downloadFilters(rows)
-                    val shown = state.filter.takeIf { it in filters } ?: DownloadFilter.ALL
-                    val main: @Composable (Dp) -> Unit = { mainWidth ->
-                        Column(Modifier.fillMaxSize()) {
-                            FilterChips(filters, shown, rows.count { it.inProgress }, events.onFilter)
-                            DownloadsGrid(rows, state.series, state.items, shown, gridLayout(d, mainWidth), gridState, state.cap, state.selectedKey.takeIf { wide }, onPlay, events.row) { events.onSelect(it.key) }
-                        }
-                    }
-                    if (!wide) {
-                        main(width)
+                    val detail: (@Composable () -> Unit)? = if (selected == null) {
+                        null
                     } else {
-                        SidePaneScaffold(
-                            calculatePaneScaffoldDirective(paneAdaptiveInfo(width)).copy(maxHorizontalPartitions = 2),
-                            if (selected != null) PaneBeside else PaneMainOnly,
-                            "downloads",
-                            "downloads-series-pane",
-                            main = { BoxWithConstraints(Modifier.fillMaxSize()) { main(maxWidth) } },
-                            side = { selected?.let { SeriesDownloadsPage(it, onPlay, Spacing.md, events, onClose = { events.onSelect(null) }) } },
-                        )
+                        { SeriesDownloadsPage(selected, onPlay, Spacing.md, events, onClose = { events.onSelect(null) }) }
+                    }
+                    FacetFilteredList(
+                        filters,
+                        state.filter,
+                        width,
+                        "downloads",
+                        name = { downloadFacetName(it, state.installed) },
+                        pane = detail,
+                        paneTag = "downloads-series-pane",
+                    ) { mainWidth ->
+                        // why: only the list moves the bar; a pane scrolling it away would change the pane's own height under the scroll
+                        Column(Modifier.fillMaxSize().barScroll(scroll)) {
+                            FacetFilterBar(filters, state.filter, "downloads") { downloadFacetName(it, state.installed) }
+                            if (state.narrowed && state.shown == ShownDownloads()) {
+                                NoMatchState(Icons.Default.Download, {
+                                    events.onQuery("")
+                                    filters.clear()
+                                })
+                            } else {
+                                DownloadsGrid(rows, state, gridLayout(d, mainWidth), gridState, state.selectedKey.takeIf { wide }, onPlay, events.row) { events.onSelect(it.key) }
+                            }
+                        }
                     }
                 }
             }
@@ -355,13 +381,28 @@ private fun DownloadsContent(state: DownloadsUiState, events: DownloadsEvents, o
     DownloadDialogs(state, events.dialogs)
 }
 
+/** The orders of Downloads, in a menu. */
+@Composable
+private fun SortAction(sort: DownloadSort, onSort: (DownloadSort) -> Unit) {
+    var open by remember { mutableStateOf(false) }
+    Box {
+        IconAction(Icons.AutoMirrored.Filled.Sort, stringResource(Res.string.tracking_sort), { open = true })
+        DropdownMenu(open, { open = false }) {
+            DownloadSort.entries.forEach { s ->
+                DropdownMenuItem({ Text(stringResource(s.label)) }, {
+                    onSort(s)
+                    open = false
+                }, trailingIcon = { if (s == sort) Icon(Icons.Default.Check, null) })
+            }
+        }
+    }
+}
+
 /** Downloads' loading state in the same shape as its grid: portrait series tiles for comics and media cards for videos. */
 @Composable
-private fun DownloadsLoading(filter: DownloadFilter, layout: GridLayout) {
+private fun DownloadsLoading(comics: Boolean, layout: GridLayout) {
     val skeletonShown = rememberSkeletonDelay()
     val margin = LocalGridMargin.current
-    // why: only the Comics filter knows its rows are series tiles before they load; any other filter loads with media cards
-    val comics = filter == DownloadFilter.COMICS
     MediaGrid(layout) {
         if (comics) {
             val perRow = ((layout.width - (margin - Spacing.sm) * 2) / ComicTile).toInt().coerceAtLeast(3)
@@ -417,50 +458,22 @@ private fun DownloadDialogs(state: DownloadsUiState, events: DialogEvents) {
 }
 
 @Composable
-private fun FilterChips(filters: List<DownloadFilter>, selected: DownloadFilter, inProgress: Int, onPick: (DownloadFilter) -> Unit) = Row(
-    Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = LocalGridMargin.current, vertical = Spacing.xs),
-    horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
-    verticalAlignment = Alignment.CenterVertically,
-) {
-    for (f in filters) {
-        FilterChip(f == selected, { onPick(f) }, {
-            Text(
-                when (f) {
-                    DownloadFilter.ALL -> stringResource(CoreRes.string.common_all)
-                    DownloadFilter.COMICS -> stringResource(Res.string.downloads_filter_comics)
-                    DownloadFilter.VIDEOS -> stringResource(Res.string.downloads_filter_videos)
-                    DownloadFilter.IN_PROGRESS -> stringResource(Res.string.downloads_in_progress, inProgress)
-                },
-            )
-        })
-    }
-}
-
-@Composable
 private fun DownloadsGrid(
     rows: List<DownloadEntry>,
-    series: List<SeriesDownloads>,
-    items: Map<String, MediaItemUi>,
-    filter: DownloadFilter,
+    state: DownloadsUiState,
     layout: GridLayout,
-    state: LazyGridState,
-    cap: Long,
+    gridState: LazyGridState,
     selected: String?,
     onPlay: (PlayItem) -> Unit,
     row: RowEvents,
     onOpen: (SeriesDownloads) -> Unit,
 ) {
-    val active = filter == DownloadFilter.IN_PROGRESS
-    val comics = when {
-        filter == DownloadFilter.VIDEOS -> emptyList()
-        active -> series.filter { it.active > 0 }
-        else -> series
-    }
-    val videos = rows.filter { !it.type.readable }
-    // why: with only comics downloaded, two empty video sections would be all noise
-    val showVideos = filter != DownloadFilter.COMICS && (videos.isNotEmpty() || series.isEmpty())
+    val comics = state.shown.series
+    val videos = state.shown.videos
+    // why: with only comics downloaded or left by the filters, two empty video sections would be all noise
+    val showVideos = videos.isNotEmpty() || comics.isEmpty()
     val margin = LocalGridMargin.current
-    MediaGrid(layout, state) {
+    MediaGrid(layout, gridState) {
         if (comics.isNotEmpty()) {
             sectionHeader("section/comics", layout) {
                 pluralStringResource(Res.plurals.downloads_comics_section, comics.size, comics.size, bytes(comics.sumOf { it.bytes }))
@@ -477,19 +490,19 @@ private fun DownloadsGrid(
             }
         }
         if (showVideos) {
-            val kept = keptBytes(videos)
+            // why: a section's bytes are what its downloads take on this device, whatever a filter hides of them
+            val kept = keptBytes(rows.filter { !it.type.readable })
             for ((kind, title) in listOf(DownloadKind.MANUAL to CoreRes.string.downloads_section_manual, DownloadKind.ARCHIVE to CoreRes.string.downloads_section_archive)) {
-                val list = videos.filter { it.kind == kind && (!active || it.inProgress) }
-                if (active && list.isEmpty()) continue
+                val list = videos.filter { it.kind == kind }
+                if (state.narrowed && list.isEmpty()) continue
                 sectionHeader("section/$kind", layout) {
-                    val used = if (kind == DownloadKind.MANUAL) bytes(kept) else stringResource(Res.string.downloads_progress, bytes(archiveUsedBytes(rows)), bytes(cap))
+                    val used = if (kind == DownloadKind.MANUAL) bytes(kept) else stringResource(Res.string.downloads_progress, bytes(archiveUsedBytes(rows)), bytes(state.cap))
                     stringResource(Res.string.downloads_section, stringResource(title), used)
                 }
                 if (list.isEmpty()) sectionNote("empty/$kind", layout) { stringResource(Res.string.downloads_section_empty) }
-                items(list, key = { "${it.source}/${it.itemId}" }, contentType = { "item" }) { e -> DownloadEntryItem(e, items[downloadKey(e.source, e.itemId)], layout, row, onPlay) }
+                items(list, key = { "${it.source}/${it.itemId}" }, contentType = { "item" }) { e -> DownloadEntryItem(e, state.items[downloadKey(e.source, e.itemId)], layout, row, onPlay) }
             }
         }
-        if (active && comics.isEmpty() && videos.none { it.inProgress }) sectionNote("none-active", layout) { stringResource(Res.string.downloads_none_in_progress) }
     }
 }
 

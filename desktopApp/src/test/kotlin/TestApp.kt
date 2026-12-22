@@ -18,6 +18,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.FeedHighlights
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.FeedRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.groups.GroupRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.history.HistoryRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.inbox.InboxRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.medialink.MediaLinkRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.playlists.PlaylistRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.queue.QueueRepository
@@ -26,7 +27,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.stream.StreamRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.subscriptions.SubscriptionRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.TrackerConfig
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.TrackingRepository
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.updates.UpdatesRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.views.SavedViewRepository
 import io.gitlab.marcosfariasdev.tyba.sharedui.App
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.DesktopUi
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.PlayerUi
@@ -51,6 +52,7 @@ internal fun desktopTestAppModule(graph: TestGraph, player: PlayerUi): Module = 
             single<ExtensionRepository> { graph.extensions }
             single<FeedRepository> { graph.feed }
             single<FeedHighlights> { graph.get() }
+            single<InboxRepository> { graph.inbox }
             single<ChannelRepository> { graph.channels }
             single<SubscriptionRepository> { graph.subscriptions }
             single<BackupRepository> { graph.backup }
@@ -61,7 +63,7 @@ internal fun desktopTestAppModule(graph: TestGraph, player: PlayerUi): Module = 
             single<() -> Long>(Clock) { graph.clock }
             single<GroupRepository> { graph.groups }
             single<MediaLinkRepository> { graph.mediaLinkRepository }
-            single<UpdatesRepository> { graph.updates }
+            single<SavedViewRepository> { graph.get() }
             single<BookmarkRepository> { graph.bookmarkRepository }
             single<SeriesRepository> { graph.seriesRepository }
             single<PlaylistRepository> { graph.playlistRepository }

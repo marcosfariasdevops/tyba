@@ -55,7 +55,7 @@ private fun Subscription.drownedByCadence(): Boolean {
     val f = frequency()
     val type = familyType()
     // why: a missing family is an old row and keeps the videos thresholds until a round fills it
-    val videos = type == null || type.feedKind() == FeedKind.VIDEOS
+    val videos = type == null || feedKind(type) == FeedKind.VIDEOS
     return if (videos) f >= UploadFrequency.WEEKLY else f == UploadFrequency.RARELY
 }
 

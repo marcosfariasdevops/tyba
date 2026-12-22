@@ -1,0 +1,28 @@
+<resources>
+    <string name="filter_title">筛选</string>
+    <string name="filter_close">关闭筛选</string>
+    <string name="filter_apply">应用</string>
+    <string name="filter_reset">重置</string>
+    <string name="filter_exclude">排除</string>
+    <string name="filter_excluded">排除：%1$s</string>
+    <string name="filter_included">包含：%1$s</string>
+    <plurals name="filter_applied">
+        <item quantity="one">筛选，已应用 %1$d 个</item>
+        <item quantity="other">筛选，已应用 %1$d 个</item>
+    </plurals>
+    <string name="filter_remove">移除筛选：%1$s</string>
+    <string name="filter_remove_exclusion">移除排除：%1$s</string>
+    <string name="filter_clear">清除筛选</string>
+    <string name="filter_media_custom">自定义</string>
+    <string name="filter_media_more">更多媒体类型</string>
+    <string name="filter_sources">来源</string>
+    <string name="feed_frequency">更新频率</string>
+    <string name="feed_frequency_daily">每天</string>
+    <string name="feed_frequency_few_per_week">每周几次</string>
+    <string name="feed_frequency_weekly">每周</string>
+    <string name="feed_frequency_biweekly">每两周</string>
+    <string name="feed_frequency_monthly">每月</string>
+    <string name="feed_frequency_rarely">很少</string>
+    <string name="filter_status">状态</string>
+    <string name="filter_no_match">没有匹配项</string>
+</resources>

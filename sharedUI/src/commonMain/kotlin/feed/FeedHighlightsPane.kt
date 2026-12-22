@@ -1,6 +1,7 @@
 package io.gitlab.marcosfariasdev.tyba.sharedui.feed
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -15,8 +16,10 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
+import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
@@ -37,13 +40,16 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import coil3.compose.LocalPlatformContext
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.SubKey
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.HighlightEntry
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.HighlightGroup
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.HighlightKind
@@ -58,6 +64,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.Tip
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.masked
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.mediaCorrection
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.sourceImageModel
+import io.gitlab.marcosfariasdev.tyba.sharedui.filter.label
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.feed_also_new_label
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.feed_highlight_counts
@@ -74,23 +81,33 @@ private val MAX_SECTION_ENTRIES = 6
 private val GRID_CELL_WIDTH = 64.dp
 private val PORTRAIT_WIDTH = 56.dp
 private val SQUARE_SIZE = 56.dp
-private val SERIES_WIDTH = 96.dp
 private val VIDEO_AVATAR = 48.dp
 
 /**
  * The Feed's highlights pane (docs/ui.md), the supporting pane beside the grid from the expanded width class: a section per [HighlightGroup], its
- * header (the label and counts, one selectable node) over up to six tiles of its works, or a grid of covers when the pane is narrower than 280 dp.
- * A tap on a header or See all calls [onPick] with its kind; [picked] is the selected one.
+ * header (the label and counts, one button) over up to six tiles of its works, or a grid of covers when the pane is narrower than 280 dp.
+ * A tap on a header or See all calls [onOpen] with its kind, a tap on a tile with its work too. With [older] groups holding entries older than
+ * Recent's window, the last line leads to them ([onOpenInbox]). [list] and [grid] keep the scroll while the filter editor takes the pane.
  */
 @Composable
-internal fun FeedHighlightsPane(groups: List<HighlightGroup>, picked: HighlightKind?, onPick: (HighlightKind) -> Unit, modifier: Modifier = Modifier, alsoNew: Boolean = false) {
+internal fun FeedHighlightsPane(
+    groups: List<HighlightGroup>,
+    onOpen: (HighlightKind, SubKey?) -> Unit,
+    modifier: Modifier = Modifier,
+    alsoNew: Boolean = false,
+    older: Int = 0,
+    onOpenInbox: () -> Unit = {},
+    list: LazyListState = rememberLazyListState(),
+    grid: LazyGridState = rememberLazyGridState(),
+) {
     Surface(
         modifier.fillMaxSize().padding(end = LocalGridMargin.current, bottom = Spacing.lg),
         shape = MaterialTheme.shapes.extraLarge,
         color = MaterialTheme.colorScheme.surfaceContainerLow,
     ) {
         BoxWithConstraints(Modifier.fillMaxSize()) {
-            if (maxWidth < NARROW_PANE_WIDTH) NarrowPane(groups, picked, onPick, alsoNew) else WidePane(groups, picked, onPick, alsoNew)
+            val link: (@Composable () -> Unit)? = if (older > 0) ({ OlderInboxLink(older, onOpenInbox) }) else null
+            if (maxWidth < NARROW_PANE_WIDTH) NarrowPane(groups, grid, onOpen, alsoNew, link) else WidePane(groups, list, onOpen, alsoNew, link)
         }
     }
 }
@@ -105,24 +122,23 @@ private fun PaneTitle(alsoNew: Boolean) {
 }
 
 @Composable
-private fun WidePane(groups: List<HighlightGroup>, picked: HighlightKind?, onPick: (HighlightKind) -> Unit, alsoNew: Boolean) {
-    val list = rememberLazyListState()
+private fun WidePane(groups: List<HighlightGroup>, list: LazyListState, onOpen: (HighlightKind, SubKey?) -> Unit, alsoNew: Boolean, link: (@Composable () -> Unit)?) {
     Box(Modifier.fillMaxSize()) {
         LazyColumn(state = list, modifier = Modifier.fillMaxSize(), contentPadding = PaddingValues(Spacing.sm)) {
             item(key = "title", contentType = "title") { PaneTitle(alsoNew) }
             groups.forEach { group ->
-                item(key = "section-${group.kind}", contentType = "section") { SectionHeader(group, group.kind == picked) { onPick(group.kind) } }
-                items(group.entries.take(MAX_SECTION_ENTRIES), key = { "${group.kind}/${it.key.source}/${it.key.creatorId}" }, contentType = { "work" }) { WorkTile(group.kind, it) }
-                if (group.entries.size > MAX_SECTION_ENTRIES) item(key = "see-all-${group.kind}", contentType = "see-all") { SeeAll(group, onPick) }
+                item(key = "section-${group.kind}", contentType = "section") { SectionHeader(group) { onOpen(group.kind, null) } }
+                items(group.entries.take(MAX_SECTION_ENTRIES), key = { "${group.kind}/${it.key.source}/${it.key.creatorId}" }, contentType = { "work" }) { WorkTile(group.kind, it) { onOpen(group.kind, it.key) } }
+                if (group.entries.size > MAX_SECTION_ENTRIES) item(key = "see-all-${group.kind}", contentType = "see-all") { SeeAll(group) { onOpen(group.kind, null) } }
             }
+            if (link != null) item(key = "older", contentType = "older") { link() }
         }
         ListScrollbar(list, Modifier.align(Alignment.CenterEnd).fillMaxHeight())
     }
 }
 
 @Composable
-private fun NarrowPane(groups: List<HighlightGroup>, picked: HighlightKind?, onPick: (HighlightKind) -> Unit, alsoNew: Boolean) {
-    val grid = rememberLazyGridState()
+private fun NarrowPane(groups: List<HighlightGroup>, grid: LazyGridState, onOpen: (HighlightKind, SubKey?) -> Unit, alsoNew: Boolean, link: (@Composable () -> Unit)?) {
     Box(Modifier.fillMaxSize()) {
         LazyVerticalGrid(
             GridCells.Adaptive(GRID_CELL_WIDTH),
@@ -134,25 +150,25 @@ private fun NarrowPane(groups: List<HighlightGroup>, picked: HighlightKind?, onP
         ) {
             item(key = "title", span = { GridItemSpan(maxLineSpan) }, contentType = "title") { PaneTitle(alsoNew) }
             groups.forEach { group ->
-                item(key = "section-${group.kind}", span = { GridItemSpan(maxLineSpan) }, contentType = "section") { SectionHeader(group, group.kind == picked) { onPick(group.kind) } }
-                items(group.entries.take(MAX_SECTION_ENTRIES), key = { "${group.kind}/${it.key.source}/${it.key.creatorId}" }, span = { GridItemSpan(1) }, contentType = { "work" }) { NarrowCell(group.kind, it) }
-                if (group.entries.size > MAX_SECTION_ENTRIES) item(key = "see-all-${group.kind}", span = { GridItemSpan(maxLineSpan) }, contentType = "see-all") { SeeAll(group, onPick) }
+                item(key = "section-${group.kind}", span = { GridItemSpan(maxLineSpan) }, contentType = "section") { SectionHeader(group) { onOpen(group.kind, null) } }
+                items(group.entries.take(MAX_SECTION_ENTRIES), key = { "${group.kind}/${it.key.source}/${it.key.creatorId}" }, span = { GridItemSpan(1) }, contentType = { "work" }) { NarrowCell(group.kind, it) { onOpen(group.kind, it.key) } }
+                if (group.entries.size > MAX_SECTION_ENTRIES) item(key = "see-all-${group.kind}", span = { GridItemSpan(maxLineSpan) }, contentType = "see-all") { SeeAll(group) { onOpen(group.kind, null) } }
             }
+            if (link != null) item(key = "older", span = { GridItemSpan(maxLineSpan) }, contentType = "older") { link() }
         }
         ListScrollbar(grid, Modifier.align(Alignment.CenterEnd).fillMaxHeight())
     }
 }
 
-// why: the header is one selectable node whose merged text is the label and the counts, as a row card's is, so a screen reader says both and the pick
+// why: the header is one button whose merged text is the label and the counts, as a row card's is, so a screen reader says both
 @Composable
-private fun SectionHeader(group: HighlightGroup, selected: Boolean, onClick: () -> Unit) {
+private fun SectionHeader(group: HighlightGroup, onClick: () -> Unit) {
     Surface(
-        selected,
         onClick,
-        Modifier.fillMaxWidth().padding(top = Spacing.sm).testTag("feed-highlight-section-${group.kind}"),
+        Modifier.fillMaxWidth().padding(top = Spacing.sm).semantics { role = Role.Button }.testTag("feed-highlight-section-${group.kind}"),
         shape = MaterialTheme.shapes.large,
-        color = if (selected) MaterialTheme.colorScheme.secondaryContainer else Color.Transparent,
-        contentColor = if (selected) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onSurface,
+        color = Color.Transparent,
+        contentColor = MaterialTheme.colorScheme.onSurface,
     ) {
         Column(Modifier.padding(horizontal = Spacing.md, vertical = Spacing.sm)) {
             Text(stringResource(group.kind.label), style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -161,17 +177,17 @@ private fun SectionHeader(group: HighlightGroup, selected: Boolean, onClick: () 
                 style = MaterialTheme.typography.bodySmall,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
-                color = if (selected) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
     }
 }
 
 @Composable
-private fun WorkTile(kind: HighlightKind, work: HighlightEntry) {
+private fun WorkTile(kind: HighlightKind, work: HighlightEntry, onClick: () -> Unit) {
     val terms = tileTerms(work)
     Row(
-        Modifier.fillMaxWidth().padding(horizontal = Spacing.md, vertical = Spacing.xs)
+        Modifier.fillMaxWidth().clip(MaterialTheme.shapes.large).clickable(role = Role.Button, onClick = onClick).padding(horizontal = Spacing.md, vertical = Spacing.xs)
             .semantics(mergeDescendants = true) { contentDescription = terms.label }.testTag("feed-highlight-work-${work.key.source}-${work.key.creatorId}"),
         horizontalArrangement = Arrangement.spacedBy(Spacing.md),
         verticalAlignment = Alignment.CenterVertically,
@@ -192,11 +208,11 @@ private fun WorkTile(kind: HighlightKind, work: HighlightEntry) {
 }
 
 @Composable
-private fun NarrowCell(kind: HighlightKind, work: HighlightEntry) {
+private fun NarrowCell(kind: HighlightKind, work: HighlightEntry, onClick: () -> Unit) {
     val terms = tileTerms(work)
     Tip(terms.name) {
         Box(
-            Modifier.fillMaxWidth().semantics(mergeDescendants = true) { contentDescription = terms.label }
+            Modifier.fillMaxWidth().clip(MaterialTheme.shapes.small).clickable(role = Role.Button, onClick = onClick).semantics(mergeDescendants = true) { contentDescription = terms.label }
                 .testTag("feed-highlight-work-${work.key.source}-${work.key.creatorId}"),
         ) {
             HighlightArt(kind, work, Modifier.fillMaxWidth().testTag("feed-highlight-art-${work.key.source}-${work.key.creatorId}"))
@@ -218,31 +234,28 @@ private fun tileTerms(work: HighlightEntry): TileTerms {
 }
 
 @Composable
-private fun SeeAll(group: HighlightGroup, onPick: (HighlightKind) -> Unit) {
+private fun SeeAll(group: HighlightGroup, onClick: () -> Unit) {
     val section = stringResource(group.kind.label)
     val visible = stringResource(Res.string.feed_highlight_see_all, group.entries.size)
     val name = stringResource(Res.string.feed_highlight_see_all_named, section, group.entries.size)
     TextButton(
-        onClick = { onPick(group.kind) },
+        onClick = onClick,
         modifier = Modifier.padding(horizontal = Spacing.md).semantics { contentDescription = name }.testTag("feed-highlight-see-all-${group.kind}"),
     ) { Text(visible) }
 }
 
 private fun Modifier.wideArt(kind: HighlightKind): Modifier = when (kind) {
-    HighlightKind.COMICS, HighlightKind.BOOKS -> width(PORTRAIT_WIDTH)
-    HighlightKind.MUSIC, HighlightKind.PODCASTS -> size(SQUARE_SIZE)
-    HighlightKind.SERIES -> width(SERIES_WIDTH)
+    HighlightKind.SERIES, HighlightKind.COMICS, HighlightKind.BOOKS -> width(PORTRAIT_WIDTH)
+    HighlightKind.MUSIC, HighlightKind.PODCASTS, HighlightKind.AUDIOBOOKS -> size(SQUARE_SIZE)
     HighlightKind.VIDEOS -> size(VIDEO_AVATAR)
 }
 
 @Composable
 private fun HighlightArt(kind: HighlightKind, work: HighlightEntry, modifier: Modifier = Modifier) {
     when (kind) {
-        HighlightKind.COMICS, HighlightKind.BOOKS -> HighlightImage(work.cover, work.key.source, modifier.aspectRatio(CardShape.PORTRAIT.aspect))
+        HighlightKind.SERIES, HighlightKind.COMICS, HighlightKind.BOOKS -> HighlightImage(work.cover, work.key.source, modifier.aspectRatio(CardShape.PORTRAIT.aspect))
 
-        HighlightKind.SERIES -> HighlightImage(work.cover, work.key.source, modifier.aspectRatio(CardShape.LANDSCAPE.aspect))
-
-        HighlightKind.PODCASTS -> HighlightImage(work.cover, work.key.source, modifier.aspectRatio(CardShape.SQUARE.aspect))
+        HighlightKind.PODCASTS, HighlightKind.AUDIOBOOKS -> HighlightImage(work.cover, work.key.source, modifier.aspectRatio(CardShape.SQUARE.aspect))
 
         HighlightKind.MUSIC -> Box(modifier.aspectRatio(CardShape.SQUARE.aspect)) {
             HighlightImage(work.cover, work.key.source, Modifier.fillMaxSize())

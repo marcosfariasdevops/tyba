@@ -8,7 +8,7 @@
     <string name="data_choose_folder">Escolher pasta</string>
     <string name="data_turn_off">Desativar</string>
     <string name="data_last_backup">Último backup: %1$s</string>
-    <string name="data_import_result">Adicionadas %1$d, já inscritas %2$d, grupos %3$d, ignoradas %4$d</string>
+    <string name="data_import_result">Adicionadas %1$d, já seguidas %2$d, grupos %3$d, ignoradas %4$d</string>
     <string name="data_unknown_type">Tipo de arquivo desconhecido</string>
     <string name="data_exported">Exportado</string>
     <string name="data_backed_up">Backup salvo</string>
@@ -37,7 +37,7 @@
     <string name="data_categories_cleared">Categorias limpas</string>
     <string name="data_backup_title">O que incluir no backup</string>
     <string name="data_section_titles_hint">Inscrições, grupos, vínculos de mídia e listas de acompanhamento com suas tags</string>
-    <string name="data_section_history_hint">Histórico, progresso, Novidades e registros de downloads</string>
+    <string name="data_section_history_hint">Histórico, progresso e registros de downloads</string>
     <string name="data_section_playlists_hint">Playlists, pastas, marcadores e a fila</string>
     <string name="data_section_extensions_hint">Repositórios, extensões (instaladas de novo do repositório) e permissões de domínio</string>
     <string name="data_section_settings_hint">As configurações que seus dispositivos compartilham</string>

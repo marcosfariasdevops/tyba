@@ -121,6 +121,8 @@ class PlayerActionsHost(
     val votes: () -> Votes? = { null },
     /** What plays after the playing item, from the player's ViewModel. */
     val upNext: () -> UpNext = { UpNext(emptyList(), false) },
+    /** The playing item's source by its name for people, or null while it is not known. */
+    val sourceName: () -> String? = { null },
 )
 
 val LocalPlayerActions = staticCompositionLocalOf<PlayerActionsHost> { error("PlayerActionsHost not provided") }
@@ -140,7 +142,7 @@ private class Action(
 @Composable
 fun playerVotes(): Votes? = LocalPlayerActions.current.votes()
 
-/** The like count the actions bar and the stats row both show: the source's own, else the RYD one. */
+/** The like count the actions bar and the details both show: the source's own, else the RYD one. */
 fun playerLikes(n: NowPlaying, votes: Votes?): Long? = n.detail?.likes ?: votes?.likes
 
 @Composable

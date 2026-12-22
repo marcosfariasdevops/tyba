@@ -1,6 +1,6 @@
 # Media links
 
-A media link (ADR 0006) joins channels and series from any source and of any type into one page: a header with the members as chips, a Continue row with one button per series that has history, Recent (every member's items, copies shown once from the preferred source), then one tab per member. Members can be followed or not; a group can tick a media link to take in its followed members.
+A media link (ADR 0006) joins channels and series from any source and of any type into one page: a header with the link's name and its actions, Recent (one Continue per series that has history, then every member's items, copies shown once from the preferred source), then one tab per member (its source, Follow, its own page and its items) and About (each followed member's description under its name and source). Members can be followed or not; a group can tick a media link to take in its followed members.
 
 ## Sub-features
 
@@ -17,7 +17,7 @@ A media link (ADR 0006) joins channels and series from any source and of any typ
 - Feed, then `Subscriptions`, then `Suggested links: N`, then `Link`.
 - Subscriptions: a media link is one row (its members are not listed on their own); a click opens its page.
 - Menus of subscription rows, channel and series pages and Browse cards: `Add to media link…`.
-- Page: `More options` then `Add member`; header buttons `Rename`, `Avatar`, the preference button (tag `link-preference`) and `Edit members`.
+- Page: header button `Edit members`; `More options` holds `Add member`, `Rename` and `Avatar` (when two members have one); the preference button (tag `link-preference`) sits under the actions.
 
 ## Driving it with journey.sh
 
@@ -25,10 +25,10 @@ Preconditions:
 
 - `seed showcase`. Searching `Fixture Comic` in Browse finds three works with that title: the comic `cm1` (Fake Channel, chapters 1, 2, 3, 10, 10.5, 11), the video series `sr2` (Fake Channel, S1 E1-3, S2 E1-2, section "Shows") and the mirror comic `fs-cm1` (Fake Sources, chapters 1, 3, 4, 10, 10.5, 12 in Arc 1-3; its card reads "Fixture Comic, Fake Comics"). `clips` finds the unfollowed channel "Fake Channel Clips" (`fc-clips`, Clip 1-4). Following a series stores only its latest section in the Feed (cm1: 10, 10.5, 11; fs-cm1: 10.5, 12; sr2: S2 E1-2), so the only copy is chapter 10.5.
 
-- **Follow.** Search the mirror first, because a source page searches only that source. Commands: `submit Fixture Comic`, `card Fixture Comic, Fake Comics`, `click Add to library`, `click Save`, `click Subscribe`, `expect Plan to read · 0/6 · Following`; then `click Fake Channel`, `click Shows` (sr2) and `click Comics` (cm1), each followed by `card Fixture Comic` and the same three clicks.
+- **Follow.** Search the mirror first, because a source page searches only that source. Commands: `submit Fixture Comic`, `card Fixture Comic, Fake Comics`, `click Follow`, `nth 2 Follow` (the dialog's button), `expect Following`; then `click Fake Channel`, `click Shows` (sr2) and `click Comics` (cm1), each followed by `card Fixture Comic` and the same two clicks.
 - **Suggestion.** Commands: `subscriptions`, `click Suggested links: 3`, `expect Similar titles · 1 shared chapters`. The third pair is sr2 (Video) and cm1 (Comic), both on Fake Channel.
 - **Make the link.** Commands: `nth 3 Link`, `tag link-picker-new`, `expect Media link`.
-- **Unfollowed member.** Commands: `desc More options`, `click Add member`, `clear`, `submit clips`, `click Fake Channel Clips`, `expect-desc Fake Channel Clips, Channel on Fake Channel, Not followed`. The mirror: `click Add member` again, then `tag link-picker-sub` (the only subscription left that matches the name).
+- **Unfollowed member.** Commands: `desc More options`, `click Add member`, `clear`, `submit clips`, `click Fake Channel Clips`, `expect-desc Fake Channel Clips, Channel on Fake Channel, Not followed`. The mirror: `desc More options`, `click Add member` again, then `tag link-picker-sub` (the only subscription left that matches the name).
 - **Recent.** `expect-card Clip 1`, `expect-card Episode 2`, `expect-card Chapter 12`.
 - **Continue.** Commands: `tag link-tab-member 1` (sr2), `card Episode 1, S1 E1`, `hover`, `desc Pause`, `key Escape` (shrinks the player to the mini player), `expect Video · S1 E1`, `desc Close`; then `tag link-tab-member 2`, `card Chapter 1, Vol. 1 Ch. 1`, `key Left`, `desc Close the reader`, `expect Comic · Vol. 1 Ch. 1 · p. 2/6`.
 - **Copies.** Commands: `tag link-tab-recent`, `scroll Chapter 10.5`, `more Chapter 10.5`, `expect Play on Fake Sources`, `click Mark as watched`; the mirror's copy shows the watched mark under `tag link-tab-member 4`, `click Arc 3`. Then `tag link-preference`, `click Prefer Fake Sources`, `expect Plays from Fake Sources`: the single 10.5 card turns to "Vol. 3 Ch. 10.5" and its menu offers `Play on Fake Channel`. The Feed (`chip Comic`) follows the same preference.
@@ -38,8 +38,8 @@ Preconditions:
 
 ## Gotchas
 
-- Every work is titled "Fixture Comic", so tabs, chips and picker rows share that text. Use `tag link-tab-member <n>` (member order: sr2, cm1, clips, mirror), `nth` and `more`, not `click Fixture Comic`. On Subscriptions, though, `click Fixture Comic` opens the media link, because it is the only row with that name once all three works are members.
+- Every work is titled "Fixture Comic", so tabs and picker rows share that text. Use `tag link-tab-member <n>` (member order: sr2, cm1, clips, mirror), `nth` and `more`, not `click Fixture Comic`. On Subscriptions, though, `click Fixture Comic` opens the media link, because it is the only row with that name once all three works are members.
 - Add member's search field is prefilled with the link's name. `clear` empties it before `submit`.
 - A card's More menu stays open and swallows the next click. Spend that click on something harmless (`tag link-tab-recent`).
-- The source label differs by screen: Browse cards say "Fake Comics" (the source), while chips, Subscriptions and the preference menu say "Fake Sources" (the extension).
+- The source label differs by screen: Browse cards say "Fake Comics" (the source), while the link's tabs, Subscriptions and the preference menu say "Fake Sources" (the extension).
 - Playback is the fake engine. A claim about real playback belongs to the user's test of a GitHub release.

@@ -8,6 +8,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsNotSelected
@@ -101,6 +102,36 @@ class OverflowChipRowTest : UiTest() {
         onAllNodesWithText("Category 1").onFirst().assertExists()
         onNodeWithText("Category 12").performClick()
         assertEquals(setOf("Category 12"), picked)
+    }
+
+    @Test fun aRowsOwnMoreChipGetsTheKeysOfTheChipsThatDoNotFitInOrder() = runComposeUiTest {
+        var selected by mutableStateOf("Family 1")
+        var hidden = emptyList<Any>()
+        val names = (1..8).map { "Family $it" }
+        setContent {
+            TestHost(testGraph()) {
+                Box(Modifier.width(360.dp)) {
+                    OverflowChipRow(
+                        listOf(ChipSegment(names.map { n -> RowChip(n, n == selected) { FilterChip(n == selected, { selected = n }, { Text(n) }) } }, 0)),
+                        more = { keys ->
+                            // why: the row also measures the chip with no keys, off screen
+                            if (keys.isNotEmpty()) hidden = keys
+                            FilterChip(false, {}, { Text("More") }, Modifier.testTag("own-more"))
+                        },
+                    )
+                }
+            }
+        }
+        waitForIdle()
+        onNodeWithTag("chips-more").assertDoesNotExist()
+        onNodeWithTag("own-more").assertExists()
+        assertEquals(names.takeLast(hidden.size), hidden)
+
+        selected = "Family 8"
+        waitForIdle()
+
+        onNodeWithText("Family 8").assertExists()
+        assertEquals(false, "Family 8" in hidden)
     }
 
     @Test fun noMoreChipWhenEverythingFits() = runComposeUiTest {

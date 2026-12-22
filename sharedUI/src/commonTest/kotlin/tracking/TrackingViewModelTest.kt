@@ -2,15 +2,29 @@ package io.gitlab.marcosfariasdev.tyba.sharedui.tracking
 
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
+import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentRating
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
+import io.gitlab.marcosfariasdev.tyba.extensionapi.EntryRef
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.HistoryEntry
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TrackStatus
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TrackedWork
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.tagList
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ContentGate
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ContentVisibility
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.HiddenBy
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.SfwModePref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.SfwStyle
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.FeedKind
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.ScoreScale
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.ScoreScaleTypes
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.TrackSort
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.scoreScalePref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.withTags
 import io.gitlab.marcosfariasdev.tyba.sharedui.UiTest
+import io.gitlab.marcosfariasdev.tyba.sharedui.filter.FacetKind
+import io.gitlab.marcosfariasdev.tyba.sharedui.filter.FacetSelection
+import io.gitlab.marcosfariasdev.tyba.sharedui.filter.FacetValue
+import io.gitlab.marcosfariasdev.tyba.sharedui.filter.Polarity
 import io.gitlab.marcosfariasdev.tyba.sharedui.joinViewModels
 import io.gitlab.marcosfariasdev.tyba.sharedui.testGraph
 import io.gitlab.marcosfariasdev.tyba.testing.TestGraph
@@ -48,11 +62,26 @@ class TrackingViewModelTest : UiTest() {
         Dispatchers.resetMain()
     }
 
+    private val cozy = CollectionList(tag = "Cozy")
+
     private fun work(id: String, status: TrackStatus = TrackStatus.CURRENT, vararg tags: String) = TrackedWork("s", id, ContentType.VIDEO, "Work $id", status = status, addedAtMillis = 1, updatedAtMillis = 1).withTags(tags.toList())
 
-    private fun trackingViewModel(graph: TestGraph, handle: SavedStateHandle = SavedStateHandle()) = TrackingViewModel(graph.tracking, graph.artwork, handle, graph.prefs).also { made += it }
+    private fun trackingViewModel(graph: TestGraph, handle: SavedStateHandle = SavedStateHandle()) = TrackingViewModel(graph.tracking, graph.seriesRepository, graph.artwork, graph.extensions, handle, graph.prefs, graph.get()).also { made += it }
 
     private fun TestScope.viewModel(graph: TestGraph, handle: SavedStateHandle = SavedStateHandle()): TrackingViewModel = trackingViewModel(graph, handle).also { vm -> backgroundScope.launch { vm.uiState.collect {} } }
+
+    private val completed = FacetValue(FacetKind.STATUS, TrackStatus.COMPLETED.name)
+
+    private val calm = FacetValue(FacetKind.WORK_TAG, "Calm")
+
+    private val series = FacetSelection().include(mediaFacet(FeedKind.SERIES), collectionFacets)
+
+    /** Picks [facets] in the editor of [list] and applies them. */
+    private fun TrackingViewModel.filterBy(list: CollectionList, vararg facets: Pair<FacetValue, Polarity>) {
+        openEditor(list)
+        facets.forEach { (value, polarity) -> edit(value, polarity) }
+        applyEditor()
+    }
 
     // why: what Android does across process death: the handle's saved state, read back into a new handle
     private fun SavedStateHandle.restored(): SavedStateHandle = SavedStateHandle.createHandle(savedStateProvider().saveState(), null)
@@ -87,38 +116,184 @@ class TrackingViewModelTest : UiTest() {
         assertTrue(vm.uiState.first { it.rows?.singleOrNull()?.tagList?.isEmpty() == true }.rows.orEmpty().single().tagList.isEmpty())
     }
 
-    @Test fun theChipsSortStatsPageAndDialogsAreRestoredFromTheSavedState() = runTest {
+    @Test fun theFiltersSortStatsPageAndDialogsAreRestoredFromTheSavedState() = runTest {
         val graph = testGraph()
         val handle = SavedStateHandle()
         val vm = viewModel(graph, handle)
-        vm.pickType("VIDEO")
-        vm.pickTagStatus("Cozy", TrackStatus.COMPLETED)
+        vm.filterBy(cozy, completed to Polarity.INCLUDE)
+        vm.pickMedia(cozy, FeedKind.SERIES)
+        vm.search(cozy, "work")
+        vm.openEditor(cozy)
+        vm.edit(calm, Polarity.EXCLUDE)
         vm.sortBy(TrackSort.TITLE)
         vm.showStats(true)
         vm.renaming(true)
         vm.deleting(true)
-        val restored = viewModel(graph, handle.restored()).uiState.value
-        assertEquals("VIDEO", restored.typeName)
-        assertEquals("Cozy", restored.tagStatusTag)
-        assertEquals(TrackStatus.COMPLETED.name, restored.tagStatusName)
+        val again = viewModel(graph, handle.restored())
+        val restored = again.uiState.value
+        val applied = series.include(completed, collectionFacets)
+        assertEquals(CollectionFilter(cozy, applied, "work"), restored.filter(cozy))
+        assertEquals(applied.exclude(calm, collectionFacets), restored.draft(cozy))
+        assertEquals("work", again.query(cozy))
         assertEquals(TrackSort.TITLE, restored.sort)
         assertTrue(restored.stats && restored.renaming && restored.deleting)
     }
 
-    @Test fun clearingTheChipsAndClosingTheDialogsResetsThem() = runTest {
+    @Test fun clearingTheFiltersAndClosingTheDialogsResetsThem() = runTest {
         val vm = viewModel(testGraph())
-        vm.pickType("VIDEO")
-        vm.pickTagStatus("Cozy", TrackStatus.PAUSED)
+        vm.filterBy(cozy, completed to Polarity.EXCLUDE)
+        vm.pickMedia(cozy, FeedKind.SERIES)
+        vm.search(cozy, "work")
         vm.showStats(true)
         vm.renaming(true)
-        vm.pickType(null)
-        vm.pickTagStatus("Cozy", null)
+        vm.clearFilters(cozy)
         vm.showStats(false)
         vm.renaming(false)
-        val state = vm.uiState.value
-        assertNull(state.typeName)
-        assertNull(state.tagStatusName)
+        // why: the state follows the repositories, so it shows the picks once the rows are read
+        val state = vm.uiState.first { it.rows != null && it.filter(cozy) == CollectionFilter(cozy) && !it.stats }
+        assertEquals("", vm.query(cozy))
         assertFalse(state.stats || state.renaming || state.deleting)
+    }
+
+    @Test fun theFiltersOfOneListDoNotReachAnotherButItsMediaDoes() = runTest {
+        val vm = viewModel(testGraph())
+        val all = CollectionList()
+        vm.filterBy(all, completed to Polarity.INCLUDE, calm to Polarity.EXCLUDE)
+        vm.pickMedia(all, FeedKind.SERIES)
+        vm.search(all, "work")
+        val picks = series.include(completed, collectionFacets).exclude(calm, collectionFacets)
+        val inAll = vm.uiState.first { it.filter(all) == CollectionFilter(all, picks, "work") }
+        assertEquals(CollectionFilter(cozy, series), inAll.filter(cozy))
+        assertEquals("", vm.query(cozy))
+        vm.filterBy(cozy, completed to Polarity.INCLUDE)
+        val inCozy = vm.uiState.first { it.filter(cozy) == CollectionFilter(cozy, series.include(completed, collectionFacets)) }
+        assertEquals(CollectionFilter(all, series), inCozy.filter(all))
+    }
+
+    @Test fun theEditorStagesItsPicksUntilTheyAreApplied() = runTest {
+        val vm = viewModel(testGraph())
+        val all = CollectionList()
+        vm.filterBy(all, completed to Polarity.INCLUDE)
+        vm.openEditor(all)
+        vm.edit(completed, Polarity.EXCLUDE)
+        vm.edit(calm, Polarity.INCLUDE)
+        vm.edit(calm, null)
+        val open = vm.uiState.first { it.draft(all) == FacetSelection().exclude(completed, collectionFacets) }
+        assertEquals(FacetSelection().include(completed, collectionFacets), open.filter(all).facets)
+        assertNull(open.draft(cozy))
+        vm.closeEditor()
+        val closed = vm.uiState.first { it.draft(all) == null }
+        assertEquals(FacetSelection().include(completed, collectionFacets), closed.filter(all).facets)
+        vm.openEditor(all)
+        vm.resetEditor()
+        assertEquals(FacetSelection(), vm.uiState.first { it.draft(all) != null && it.draft(all) != closed.filter(all).facets }.draft(all))
+        vm.applyEditor()
+        assertNull(vm.uiState.first { it.filter(all) == CollectionFilter() && it.draft == null }.draft(all))
+    }
+
+    @Test fun removingAndClearingChipsKeepTheSearchAndTheQuickMediaPick() = runTest {
+        val vm = viewModel(testGraph())
+        val all = CollectionList()
+        vm.filterBy(all, completed to Polarity.INCLUDE, calm to Polarity.EXCLUDE)
+        vm.pickMedia(all, FeedKind.SERIES)
+        vm.search(all, "work")
+        vm.removeFilter(all, calm)
+        vm.uiState.first { it.filter(all) == CollectionFilter(all, series.include(completed, collectionFacets), "work") }
+        vm.clearApplied(all)
+        vm.uiState.first { it.filter(all) == CollectionFilter(all, series, "work") }
+        vm.filterBy(all, mediaFacet(FeedKind.COMICS) to Polarity.INCLUDE)
+        vm.clearApplied(all)
+        assertEquals("work", vm.uiState.first { it.filter(all) == CollectionFilter(all, query = "work") }.filter(all).query)
+    }
+
+    /** On a wide window the editor is a pane beside the chips. */
+    @Test fun aChipUsedWhileTheEditorIsOpenOutlivesItsApply() = runTest {
+        val vm = viewModel(testGraph())
+        val all = CollectionList()
+        vm.filterBy(all, completed to Polarity.INCLUDE, calm to Polarity.EXCLUDE)
+        vm.openEditor(all)
+        vm.pickMedia(all, FeedKind.SERIES)
+        vm.removeFilter(all, calm)
+        vm.applyEditor()
+        vm.uiState.first { it.draft == null && it.filter(all).facets == series.include(completed, collectionFacets) }
+
+        vm.openEditor(all)
+        vm.edit(calm, Polarity.INCLUDE)
+        vm.clearApplied(all)
+        vm.applyEditor()
+        // why: the edit made in the editor is no chip, so clearing the chips leaves it
+        assertEquals(series.include(calm, collectionFacets), vm.uiState.first { it.draft == null && completed !in it.filter(all).facets.included[FacetKind.STATUS].orEmpty() }.filter(all).facets)
+    }
+
+    private fun opened(finished: Boolean) = HistoryEntry("s", "a-1", ContentType.VIDEO, "E1", "u", lastWatchedAtMillis = 5, finished = finished, entry = EntryRef("a", "Work a", null, null, 1.0))
+
+    @Test fun aSavedWorkInProgressIsOfferedToContinueAndResumesItsEntry() = runTest {
+        val graph = testGraph()
+        graph.tracking.save(work("a"))
+        graph.db.history().upsert(opened(finished = false))
+        val vm = viewModel(graph)
+        val offered = vm.uiState.first { it.continuing.isNotEmpty() }.continuing.single()
+        val saved = checkNotNull(offered.work)
+        assertEquals("a", saved.seriesId)
+        assertEquals("a-1", vm.next(saved)?.itemId)
+    }
+
+    @Test fun aWorkWhoseSourceNamesNoNextEntryResumesNothing() = runTest {
+        val graph = testGraph()
+        graph.tracking.save(work("a"))
+        graph.db.history().upsert(opened(finished = true))
+        val vm = viewModel(graph)
+        val offered = vm.uiState.first { it.continuing.isNotEmpty() }.continuing.single()
+        assertNull(vm.next(checkNotNull(offered.work)))
+    }
+
+    private val erotica = opened(finished = false).copy(contentRating = ContentRating.EROTICA)
+
+    private suspend fun TestScope.stateWithAnAdultWork(): TrackingUiState {
+        val graph = testGraph()
+        listOf(work("a", TrackStatus.CURRENT, "Cozy"), work("b")).forEach { graph.tracking.save(it) }
+        graph.db.history().upsert(erotica)
+        return viewModel(graph).uiState.first { it.rows?.size == 2 && it.continuing.isNotEmpty() && it.ratings.isNotEmpty() }
+    }
+
+    private val openGate = ContentGate(max = ContentRating.PORNOGRAPHIC)
+
+    @Test fun theGateLeavesAHiddenWorkOutOfTheRowsAndOfContinue() = runTest {
+        val state = stateWithAnAdultWork()
+        listOf(openGate.copy(sfwMode = true, style = SfwStyle.HIDE), ContentGate(max = ContentRating.SUGGESTIVE)).forEach { gate ->
+            val shown = state.shown(gate)
+            assertEquals(listOf("b"), shown.rows?.map { it.seriesId })
+            assertTrue(shown.continuing.isEmpty())
+        }
+        assertEquals(HiddenBy.SFW_MODE, state.hiddenBy(openGate.copy(sfwMode = true, style = SfwStyle.HIDE), cozy))
+        assertEquals(HiddenBy.AGE_LIMIT, state.hiddenBy(ContentGate(max = ContentRating.SUGGESTIVE), cozy))
+        assertNull(state.hiddenBy(ContentGate(max = ContentRating.SUGGESTIVE), CollectionList()))
+    }
+
+    @Test fun theGateKeepsABlurredWorkAndSaysSo() = runTest {
+        val state = stateWithAnAdultWork()
+        val gate = openGate.copy(sfwMode = true, style = SfwStyle.BLUR)
+        assertEquals(state, state.shown(gate))
+        assertEquals(setOf("a" to ContentVisibility.BLUR, "b" to ContentVisibility.SHOW), state.rows.orEmpty().map { it.seriesId to state.visibility(gate, it) }.toSet())
+        assertEquals(ContentVisibility.BLUR, state.visibility(gate, state.continuing.single()))
+    }
+
+    @Test fun turningSfwOffWritesThePref() = runTest {
+        val graph = testGraph()
+        graph.prefs.set(SfwModePref, true)
+        viewModel(graph).turnSfwOff()
+        assertFalse(graph.prefs.pref(SfwModePref).first { !it })
+    }
+
+    // why: a saved work can be of any type, and a type with no scale to draw its score in would take the whole list down
+    @Test fun everyTypeHasAScaleAndLivesAndAudiobooksShareTheirFamilys() = runTest {
+        val graph = testGraph()
+        graph.prefs.set(scoreScalePref(ContentType.VIDEO), ScoreScale.FACES_3)
+        graph.prefs.set(scoreScalePref(ContentType.BOOK), ScoreScale.POINT_100)
+        val state = trackingViewModel(graph).uiState.first { it.scaleOf(ContentType.BOOK) == ScoreScale.POINT_100 && it.scaleOf(ContentType.VIDEO) == ScoreScale.FACES_3 }
+        assertEquals(ScoreScale.POINT_100, state.scaleOf(ContentType.AUDIOBOOK))
+        assertEquals(ScoreScale.FACES_3, state.scaleOf(ContentType.LIVE))
+        ContentType.entries.forEach { state.scaleOf(it) }
     }
 
     @Test fun eachTypeHasItsStoredScoreScale() = runTest {

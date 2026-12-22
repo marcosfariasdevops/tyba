@@ -1,5 +1,6 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.distractions
 
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.foldText
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.regexProblem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.userRegexOrNull
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.SubKey
@@ -10,7 +11,7 @@ import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.json.Json
 
 /**
- * One entry of Settings › Distractions › Hidden words (docs/library.md). A plain [text] matches whole words, ignoring case and diacritics;
+ * One entry of Settings › Content & languages › Hide › Hidden words (docs/library.md). A plain [text] matches whole words, ignoring case and diacritics;
  * a [regex] is searched in the text as written, ignoring case. The title is always matched; the channel name too when [inChannel].
  */
 @Serializable
@@ -57,8 +58,8 @@ public class HiddenMatcher(words: List<HiddenWord>) {
             val r = userRegexOrNull(w.text) ?: return@mapNotNull null
             Compiled(w.inChannel) { r.foundIn(it) }
         } else {
-            val needle = fold(w.text.trim())
-            Compiled(w.inChannel) { containsWord(fold(it), needle) }
+            val needle = foldText(w.text.trim())
+            Compiled(w.inChannel) { containsWord(foldText(it), needle) }
         }
     }
 
@@ -82,17 +83,5 @@ private fun containsWord(haystack: String, needle: String): Boolean {
             return true
         }
         from = at + 1
-    }
-}
-
-// why: commonMain has no Unicode normalizer; this folds the Latin letters with diacritics to their base letter, one char to one char
-private const val ACCENTED = "àáâãäåāăąçćĉċčďđèéêëēĕėęěĝğġģĥħìíîïĩīĭįıĵķĺļľŀłñńņňòóôõöøōŏőŕŗřśŝşšţťŧùúûüũūŭůűųŵýÿŷźżž"
-private const val BASE = "aaaaaaaaacccccddeeeeeeeeegggghhiiiiiiiiijklllllnnnnoooooooooorrrsssstttuuuuuuuuuuwyyyzzz"
-
-private fun fold(s: String): String = buildString(s.length) {
-    for (c in s.lowercase()) {
-        if (c in '̀'..'ͯ') continue
-        val i = ACCENTED.indexOf(c)
-        append(if (i >= 0) BASE[i] else c)
     }
 }

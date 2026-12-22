@@ -52,7 +52,7 @@ class HistoryRunsUiTest : UiTest() {
         setContent { TestHost(lib, shell = testShell(expanded = true)) { HistoryScreen({}, 800.dp, SectionBar("History", null), testHistoryViewModel(lib)) } }
         waitUntil(timeoutMillis = 15_000) { onAllNodes(hasText("3 chapters", substring = true), useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty() }
         assertEquals(1, onAllNodes(hasText("Ch. 1–3", substring = true), useUnmergedTree = true).fetchSemanticsNodes().size)
-        assertEquals(1, onAllNodes(hasText("Comic", substring = true), useUnmergedTree = true).fetchSemanticsNodes().size)
+        assertEquals(1, onAllNodes(hasText("Comic"), useUnmergedTree = true).fetchSemanticsNodes().size)
         assertEquals(2, onAllNodesWithTag("card-thumb", useUnmergedTree = true).fetchSemanticsNodes().size)
         onAllNodes(hasContentDescription("Show Chapters"))[0].performClick()
         waitUntil(timeoutMillis = 15_000) { onAllNodes(hasText("Ch. 2", substring = true), useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty() }

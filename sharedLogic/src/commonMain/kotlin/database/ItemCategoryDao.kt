@@ -21,12 +21,12 @@ public interface ItemCategoryDao {
     @Query("SELECT category FROM item_categories WHERE category != '' GROUP BY category ORDER BY COUNT(*) DESC, MIN(rowid)")
     public fun observeMostUsed(): Flow<List<String>>
 
-    /** Non-blank categories of items whose feed row has one of [types], most items first; a tie goes to the one stored first. */
+    /** Non-blank categories of the feed's standalone items of [types], or of its series items when [series], most items first; a tie goes to the one stored first. */
     @Query(
         "SELECT c.category FROM item_categories c JOIN feed_items f ON f.source = c.source AND f.itemId = c.itemId " +
-            "WHERE c.category != '' AND f.type IN (:types) GROUP BY c.category ORDER BY COUNT(*) DESC, MIN(c.rowid)",
+            "WHERE c.category != '' AND CASE WHEN $SERIES_ROW THEN :series ELSE f.type IN (:types) END GROUP BY c.category ORDER BY COUNT(*) DESC, MIN(c.rowid)",
     )
-    public fun observeMostUsedOfTypes(types: List<String>): Flow<List<String>>
+    public fun observeMostUsedOfTypes(types: List<String>, series: Boolean): Flow<List<String>>
 
     @Query(
         "SELECT DISTINCT f.source, f.creatorId, c.category FROM feed_items f " +

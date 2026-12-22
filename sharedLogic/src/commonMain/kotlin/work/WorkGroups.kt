@@ -4,7 +4,6 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.EntryRef
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.FeedItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.HistoryEntry
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Subscription
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.UpdateEntry
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.feedShares
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.time.localDateOf
 import kotlinx.datetime.TimeZone
@@ -46,8 +45,6 @@ public sealed interface WorkBucket<out T> {
 }
 
 public fun FeedItem.workKey(): WorkKey? = WorkKey.of(source, entry)
-
-public fun UpdateEntry.workKey(): WorkKey? = WorkKey.of(source, entry)
 
 public fun HistoryEntry.workKey(): WorkKey? = WorkKey.of(source, entry)
 

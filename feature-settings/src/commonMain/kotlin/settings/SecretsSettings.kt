@@ -59,7 +59,7 @@ fun rememberSecretState(prefs: PrefStore): SecretState {
     return flow.collectAsStateWithLifecycle(initialValue = initial).value
 }
 
-/** The Secrets row of Privacy › App lock: where secrets are stored, a warning without a working store, and the sign-ins to enter again. */
+/** The Secrets row of Privacy & security › App lock: where secrets are stored, a warning without a working store, and the sign-ins to enter again. */
 @Composable
 fun SecretsRow(model: SettingsModel) {
     val prefs = model.prefs
@@ -90,7 +90,7 @@ fun SecretsRow(model: SettingsModel) {
         val groups = SecretGroup.entries.filter { group -> state.unreadable.any { secretGroup(it) == group } }
         val labels = groups.map { stringResource(groupLabel(it)) }
         Box(Modifier.testTag("secrets-unreadable")) {
-            SettingNote(stringResource(SettingsRes.string.secrets_unreadable, labels.joinToString(", ")), MaterialTheme.colorScheme.error)
+            SettingNote(stringResource(SettingsRes.string.secrets_unreadable, labels.joinToString(", ")), color = MaterialTheme.colorScheme.error)
         }
     }
 }

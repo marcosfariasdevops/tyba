@@ -9,6 +9,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.unit.dp
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.FeedDensity
@@ -67,6 +68,27 @@ class PagedTailTest : UiTest() {
         }
         waitForIdle()
         assertTrue(onAllNodesWithTag("slot").fetchSemanticsNodes().isEmpty())
+    }
+
+    @Test fun aFooterThatStaysInViewPullsEachPageOrOneAndThenAsks() {
+        for (once in listOf(false, true)) {
+            runComposeUiTest(400, 800) {
+                val list = FakePaged(20)
+                setContent { TestHost(testGraph()) { PagedFooter(list, once = once) } }
+                waitForIdle()
+                assertEquals(1, list.nearEnds)
+
+                // why: a page that lands ends the loading and offers the next one, with the footer still in view
+                list.end.value = ListEnd.NONE
+                waitForIdle()
+                list.loaded.value = 40
+                list.end.value = ListEnd.AUTO
+                waitForIdle()
+
+                assertEquals(if (once) 1 else 2, list.nearEnds)
+                assertEquals(if (once) 1 else 0, onAllNodesWithText("Load more").fetchSemanticsNodes().size)
+            }
+        }
     }
 
     @Test fun slotCountsAreWholeRowsOfAViewport() {

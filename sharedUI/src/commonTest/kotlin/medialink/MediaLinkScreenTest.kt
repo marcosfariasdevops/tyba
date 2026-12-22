@@ -1,0 +1,317 @@
+package io.gitlab.marcosfariasdev.tyba.sharedui.medialink
+
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.test.ComposeUiTest
+import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.assertIsOn
+import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasScrollToIndexAction
+import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isOff
+import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onFirst
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performCustomAccessibilityActionWithLabel
+import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.test.waitUntilAtLeastOneExists
+import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentRating
+import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.ChannelCacheEntry
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.FeedItem
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Subscription
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.SubscriptionKind
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ContentGate
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.SfwStyle
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.parseUnsignedExtension
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.FeedKind
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.medialink.asMember
+import io.gitlab.marcosfariasdev.tyba.sharedui.TestHost
+import io.gitlab.marcosfariasdev.tyba.sharedui.UiTest
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.ChannelRoute
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalContentGate
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.MediaLinkRoute
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.NavState
+import io.gitlab.marcosfariasdev.tyba.sharedui.detail.ReopenedPage
+import io.gitlab.marcosfariasdev.tyba.sharedui.runComposeUiTest
+import io.gitlab.marcosfariasdev.tyba.sharedui.testGraph
+import io.gitlab.marcosfariasdev.tyba.sharedui.testShell
+import io.gitlab.marcosfariasdev.tyba.testing.TestGraph
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
+import kotlin.test.Test
+import kotlin.test.assertEquals
+
+/** A media link's page (docs/ui.md, ADR 0006): several objects on one page, each told apart by its source, with its own Follow and page, and never merged. */
+@OptIn(ExperimentalTestApi::class)
+class MediaLinkScreenTest : UiTest() {
+    private val alpha = Subscription("rss", "https://h/alpha", "Alpha", description = "Films about lamps.")
+    private val clips = Subscription("other", "clips", "Alpha clips", description = "Lamps, but shorter.")
+    private val stack = NavState()
+
+    private var shownGate by mutableStateOf(ContentGate())
+
+    private lateinit var viewModel: MediaLinkViewModel
+
+    private fun ComposeUiTest.open(gate: ContentGate = ContentGate(), more: suspend TestGraph.(link: Long) -> Unit = {}): Pair<TestGraph, Long> {
+        val graph = testGraph()
+        shownGate = gate
+        val id = runBlocking {
+            graph.db.subscriptions().insertIgnore(listOf(alpha, clips))
+            graph.db.feed().upsertAll(listOf(FeedItem(alpha.source, "a1", alpha.creatorId, alpha.name, ContentType.VIDEO, "Harbour film", "https://h/a1", publishedAtMillis = 1, fetchedAtMillis = 1)))
+            val made = graph.mediaLinkRepository.newMediaLink(alpha.asMember(), clips.asMember())
+            graph.mediaLinkRepository.renameMediaLink(made, "Lamps")
+            graph.more(made)
+            made
+        }
+        viewModel = testMediaLinkViewModel(graph, MediaLinkRoute(id))
+        setContent {
+            TestHost(graph, shell = testShell(stack = stack)) {
+                CompositionLocalProvider(LocalContentGate provides shownGate) {
+                    MediaLinkScreen(MediaLinkRoute(id), {}, onBack = {}, viewModel = remember { viewModel })
+                }
+            }
+        }
+        return graph to id
+    }
+
+    // why: a card is read by one description, a row by its texts
+    private fun entry(title: String) = hasText(title, substring = true) or hasContentDescription(title, substring = true)
+
+    private fun follows(graph: TestGraph) = runBlocking { graph.db.subscriptions().observe().first().map { it.name }.toSet() }
+
+    private fun ComposeUiTest.openMember(n: Int) {
+        waitUntil(timeoutMillis = 5_000) { onAllNodesWithTag("link-tab-member").fetchSemanticsNodes().size > n }
+        onAllNodesWithTag("link-tab-member")[n].performClick()
+        waitUntilAtLeastOneExists(hasTestTag("link-member"), 5_000)
+    }
+
+    @Test fun recentAndEveryMemberAreTabsReadWithTheirSource() = runComposeUiTest(420, 1000) {
+        open()
+        waitUntilAtLeastOneExists(hasTestTag("link-tab-recent"), 5_000)
+        onNodeWithTag("link-tab-recent").assertIsSelected()
+        onAllNodesWithTag("link-tab-member").assertCountEquals(2)
+        onNode(hasTestTag("link-tab-member") and hasContentDescription("Alpha clips, Channel on other")).assertExists()
+        onNodeWithText("Lamps").assertExists()
+    }
+
+    @Test fun theFiltersNarrowRecentByMediaAndSource() = runComposeUiTest(420, 1600) {
+        open { db.feed().upsertAll(listOf(FeedItem(clips.source, "c1", clips.creatorId, clips.name, ContentType.COMIC, "Lamp comic", "https://h/c1", publishedAtMillis = 2, fetchedAtMillis = 1))) }
+        waitUntilAtLeastOneExists(hasTestTag("link-media-COMICS"), 5_000)
+        onNodeWithTag("link-filter-action").performClick()
+        waitUntilAtLeastOneExists(hasTestTag("link-filter-source-other-include"), 5_000)
+        viewModel.filters.cancel()
+        waitForIdle()
+        // why: a card draws its title without semantics and says it in its description
+        waitUntilAtLeastOneExists(hasContentDescription("Harbour film", substring = true), 5_000)
+        viewModel.filters.pickMedia(FeedKind.COMICS)
+        waitUntil(timeoutMillis = 5_000) { onAllNodes(hasContentDescription("Harbour film", substring = true)).fetchSemanticsNodes().isEmpty() }
+        onAllNodes(hasContentDescription("Lamp comic", substring = true)).onFirst().assertExists()
+        viewModel.filters.pickMedia(FeedKind.MUSIC)
+        waitUntilAtLeastOneExists(hasText("Nothing matches", substring = true), 5_000)
+    }
+
+    @Test fun aMemberKeepsAFollowOfItsOwn() = runComposeUiTest(420, 1000) {
+        val (graph, _) = open()
+        openMember(1)
+        onNodeWithText("Channel on other").assertExists()
+        onNodeWithTag("detail-follow").assertIsOn().performClick()
+        waitUntilAtLeastOneExists(hasText("Unfollow"), 5_000)
+        assertEquals(setOf("Alpha", "Alpha clips"), follows(graph))
+        onNodeWithText("Unfollow").performClick()
+        waitUntilAtLeastOneExists(hasTestTag("detail-follow") and isOff(), 5_000)
+        assertEquals(setOf("Alpha"), follows(graph))
+        onAllNodesWithTag("link-tab-member").assertCountEquals(2)
+    }
+
+    @Test fun aMemberOpensItsOwnPage() = runComposeUiTest(420, 1000) {
+        open()
+        openMember(1)
+        onNodeWithText("Go to channel").performClick()
+        waitForIdle()
+        assertEquals(ChannelRoute(clips.source, clips.creatorId, clips.name), stack.shown.lastOrNull())
+    }
+
+    @Test fun aboutKeepsEachMembersDescriptionUnderItsNameAndSource() = runComposeUiTest(420, 1000) {
+        open()
+        waitUntilAtLeastOneExists(hasTestTag("detail-tab-about"), 5_000)
+        onNodeWithTag("detail-tab-about").performClick()
+        waitForIdle()
+        onAllNodesWithTag("detail-part").assertCountEquals(2)
+        onNodeWithText("Films about lamps.").assertExists()
+        onNodeWithText("Alpha clips · other").assertExists()
+        onNodeWithText("Lamps, but shorter.").assertExists()
+        // why: a fact of the whole page would have no member it comes from
+        onNodeWithText("Source").assertDoesNotExist()
+    }
+
+    @Test fun aMemberTheAgeLimitHidesIsLeftOutAndTheOthersStay() = runComposeUiTest(420, 1000) {
+        open(ContentGate(max = ContentRating.SUGGESTIVE, adultSources = setOf(clips.source)))
+        waitUntilAtLeastOneExists(hasTestTag("link-tab-recent"), 5_000)
+        onAllNodesWithTag("link-tab-member").assertCountEquals(1)
+        onNodeWithText("Lamps").assertExists()
+        assertNotTold("Alpha clips")
+    }
+
+    @Test fun anAdultMemberMasksThePageInSfwMode() = runComposeUiTest(420, 1000) {
+        open(ContentGate(sfwMode = true, adultSources = setOf(clips.source)))
+        openMember(1)
+        listOf("Alpha", "Lamps", "other").forEach { assertNotTold(it) }
+        onNodeWithTag("detail-follow").assertExists()
+    }
+
+    /** Adds a followed series of the general source, whose own rating is above its source's default, to the link [open] makes. */
+    private suspend fun TestGraph.addEroticSeries(link: Long) {
+        val series = Subscription("other", "night", "Night lamps", kind = SubscriptionKind.SERIES)
+        db.channelCache().put(ChannelCacheEntry(series.source, series.creatorId, "series", """{"id":"night","title":"Night lamps","url":"https://h/night","contentRating":"erotica"}""", 1))
+        db.subscriptions().insertIgnore(listOf(series))
+        mediaLinkRepository.addToMediaLink(link, series.asMember(ContentType.COMIC))
+    }
+
+    @Test fun aSeriesRatedAboveItsSourceMasksThePage() = runComposeUiTest(420, 1000) {
+        open(ContentGate(sfwMode = true)) { addEroticSeries(it) }
+        waitUntil(timeoutMillis = 5_000) { onAllNodesWithTag("link-tab-member").fetchSemanticsNodes().size == 3 }
+        waitForIdle()
+        listOf("Night lamps", "Alpha", "Lamps").forEach { assertNotTold(it) }
+    }
+
+    @Test fun aSeriesRatedAboveTheAgeLimitIsLeftOut() = runComposeUiTest(420, 1000) {
+        open(ContentGate(max = ContentRating.SUGGESTIVE)) { addEroticSeries(it) }
+        waitUntilAtLeastOneExists(hasTestTag("link-tab-recent"), 5_000)
+        waitForIdle()
+        onAllNodesWithTag("link-tab-member").assertCountEquals(2)
+        assertNotTold("Night lamps")
+    }
+
+    @Test fun aMaskedPageMasksTheRowsOfItsGeneralMembersToo() = runComposeUiTest(420, 1000) {
+        open(ContentGate(sfwMode = true, adultSources = setOf(clips.source)))
+        waitUntilAtLeastOneExists(hasContentDescription("Adult content, blurred", substring = true), 5_000)
+        assertNotTold("Harbour film")
+        assertNotTold("Alpha")
+    }
+
+    @Test fun aMaskedTabStillSaysItsTypeAndThatItFailed() = runComposeUiTest(420, 1000) {
+        open(ContentGate(sfwMode = true, adultSources = setOf(clips.source))) { mediaLinkRepository.addToMediaLink(it, Subscription("t.ext", "c", "Lantern Films").asMember()) }
+        waitUntilAtLeastOneExists(hasTestTag("link-tab-member") and hasContentDescription("Channel, Not followed, Could not load"), 5_000)
+        onAllNodes(hasTestTag("link-tab-member") and hasContentDescription("Channel", substring = true)).assertCountEquals(3)
+        assertNotTold("Lantern Films")
+        assertNotTold("Alpha")
+    }
+
+    @Test fun unfollowingOnAMaskedPageNamesNoOne() = runComposeUiTest(420, 1000) {
+        open(ContentGate(sfwMode = true, adultSources = setOf(clips.source)))
+        openMember(1)
+        onNodeWithTag("detail-follow").performClick()
+        waitUntilAtLeastOneExists(hasText("Unfollow"), 5_000)
+        assertNotTold("Alpha")
+    }
+
+    @Test fun aMaskedPageOffersNoWayToEditTheLink() = runComposeUiTest(420, 1000) {
+        open(ContentGate(sfwMode = true, adultSources = setOf(clips.source)))
+        waitUntilAtLeastOneExists(hasTestTag("link-tab-member"), 5_000)
+        // why: editing the link needs its members' names, avatars and sources, which are what the page masks
+        onNodeWithText("Edit members").assertDoesNotExist()
+        onNodeWithTag("detail-actions").assertDoesNotExist()
+    }
+
+    @Test fun aDialogClosedByTheMaskStaysClosedOnceTheMaskGoes() = runComposeUiTest(420, 1000) {
+        val clear = ContentGate(adultSources = setOf(clips.source))
+        open(clear)
+        waitUntilAtLeastOneExists(hasText("Edit members"), 5_000)
+        onNodeWithText("Edit members").performClick()
+        waitUntilAtLeastOneExists(hasTestTag("link-edit-list"), 5_000)
+
+        runOnIdle { shownGate = clear.copy(sfwMode = true) }
+        waitUntil(timeoutMillis = 5_000) { !viewModel.uiState.value.editing }
+        runOnIdle { shownGate = clear }
+
+        waitUntilAtLeastOneExists(hasText("Edit members"), 5_000)
+        onNodeWithTag("link-edit-list").assertDoesNotExist()
+    }
+
+    @Test fun editMembersLeavesOutAHiddenMemberAndKeepsItsPlace() = runComposeUiTest(420, 1000) {
+        val gamma = Subscription("rss", "https://h/gamma", "Gamma")
+        val (graph, id) = open(ContentGate(sfwMode = true, style = SfwStyle.HIDE, adultSources = setOf(clips.source))) { link ->
+            db.subscriptions().insertIgnore(listOf(gamma))
+            mediaLinkRepository.addToMediaLink(link, gamma.asMember())
+        }
+        waitUntilAtLeastOneExists(hasText("Edit members"), 5_000)
+        onNodeWithText("Edit members").performClick()
+        waitUntilAtLeastOneExists(hasTestTag("link-edit-list"), 5_000)
+        onAllNodesWithTag("link-edit-member").assertCountEquals(2)
+        assertNotTold("Alpha clips")
+
+        onAllNodesWithTag("link-edit-member")[1].performCustomAccessibilityActionWithLabel("Move Gamma up")
+
+        val moved = listOf(gamma, clips, alpha).map { it.creatorId }
+        waitUntil(timeoutMillis = 5_000) { runBlocking { graph.db.mediaLinks().members(id).map { it.refId } } == moved }
+    }
+
+    @Test fun recentLeftFarDownOpensAgainOnTheSameEntry() = runComposeUiTest(420, 1000) {
+        val graph = testGraph()
+        val id = runBlocking {
+            graph.db.subscriptions().insertIgnore(listOf(alpha, clips))
+            graph.db.feed().upsertAll(
+                (10..69).map { FeedItem(alpha.source, "u$it", alpha.creatorId, alpha.name, ContentType.VIDEO, "Upload $it", "https://h/u$it", publishedAtMillis = 1_000L - it, fetchedAtMillis = 1) },
+            )
+            graph.mediaLinkRepository.newMediaLink(alpha.asMember(), clips.asMember())
+        }
+        val page = ReopenedPage()
+        setContent {
+            TestHost(graph) {
+                page.Content { MediaLinkScreen(MediaLinkRoute(id), {}, onBack = {}, viewModel = remember { testMediaLinkViewModel(graph, MediaLinkRoute(id)) }) }
+            }
+        }
+        waitUntilAtLeastOneExists(entry("Upload 10"), 5_000)
+        onNode(hasScrollToIndexAction()).performScrollToNode(entry("Upload 45"))
+        waitForIdle()
+        runOnIdle { page.leave() }
+        waitForIdle()
+        runOnIdle { page.reopen() }
+        waitUntilAtLeastOneExists(entry("Upload 45"), 5_000)
+    }
+
+    /** Adds a followed series of a general source to [link], whose own rating is known only once its source is asked. */
+    private suspend fun TestGraph.addUnreadEroticSeries(link: Long) {
+        val code = """globalThis.extension = { async series(id) { return { id, title: "Night lamps", url: "https://t.test/s", contentRating: "erotica", sections: [] }; } };"""
+        val manifest = """{"id":"t.ext","name":"T","version":"1.0.0","minApi":"2.0.0","audience":"general","domains":["t.test"],"capabilities":["creator"]}"""
+        extensions.installUnsigned(parseUnsignedExtension(manifest.encodeToByteArray(), code.encodeToByteArray()), approved = setOf("t.test"))
+        val night = Subscription("t.ext", "night", "Night lamps", kind = SubscriptionKind.SERIES)
+        db.subscriptions().insertIgnore(listOf(night))
+        mediaLinkRepository.addToMediaLink(link, night.asMember(ContentType.COMIC))
+    }
+
+    @Test fun aSeriesItsOwnTabFindsAboveTheAgeLimitGoesAndRecentShows() = runComposeUiTest(420, 1000) {
+        open(ContentGate(max = ContentRating.SUGGESTIVE)) { addUnreadEroticSeries(it) }
+        waitUntil(timeoutMillis = 5_000) { onAllNodesWithTag("link-tab-member").fetchSemanticsNodes().size == 3 }
+        onAllNodesWithTag("link-tab-member")[2].performClick()
+        waitUntil(timeoutMillis = 10_000) { onAllNodesWithTag("link-tab-member").fetchSemanticsNodes().size == 2 }
+        waitForIdle()
+        onNodeWithTag("link-tab-recent").assertIsSelected()
+        onAllNodesWithTag("link-member").assertCountEquals(0)
+        assertNotTold("Night lamps")
+        onNodeWithText("Lamps").assertExists()
+    }
+
+    @Test fun aSeriesItsOwnTabFindsToBeAdultMasksThePageAndRecentAfterIt() = runComposeUiTest(420, 1000) {
+        open(ContentGate(sfwMode = true)) { addUnreadEroticSeries(it) }
+        openMember(2)
+        waitUntil(timeoutMillis = 10_000) { viewModel.items.value.member?.series != null }
+        waitForIdle()
+        listOf("Night lamps", "Alpha", "Lamps").forEach { assertNotTold(it) }
+        onNodeWithTag("link-tab-recent").performClick()
+        waitForIdle()
+        onNodeWithTag("link-tab-recent").assertIsSelected()
+        listOf("Night lamps", "Alpha", "Lamps").forEach { assertNotTold(it) }
+    }
+
+    private fun ComposeUiTest.assertNotTold(text: String) = onAllNodes(hasText(text, substring = true) or hasContentDescription(text, substring = true), useUnmergedTree = true).assertCountEquals(0)
+}

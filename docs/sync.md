@@ -36,8 +36,12 @@ A removed device stays out: its `sync_removed` row is synced, so every member dr
 
 ## Rows and conflicts
 - SQLite triggers write each changed row's key to `sync_log` with a hybrid timestamp and the writing device. Deletes are tombstones, dropped after 90 days. A peer's row wins on a greater (timestamp, device). Peers pull by a per-device `seq` cursor.
+- Last writer wins has two exceptions, `follow_states` and `inbox_events`. In `follow_states`, with a trusted local log entry, higher `generation` wins; at the same generation a completed baseline beats a pending one; when both are complete the later `baselineAtMillis` wins. A distrusted local entry (timestamp 0) loses to the peer as for other tables. `follow_states` rows seed at `COALESCE(baselineAtMillis, 0)`; `inbox_events` rows seed at `COALESCE(ackAtMillis, firstSeenAtMillis)`.
+- The `inbox_events` merge rule differs from normal later-write: an acknowledgement (`ackAtMillis` set) beats a local pending row (not a local `UNDONE` row), and between two acknowledgements the earlier `ackAtMillis` wins with its origin; equal acknowledgement times and two pending rows follow normal later-write. A cleared row (`ackAtMillis` null) without origin `UNDONE` loses to a local acknowledgement or local `UNDONE` row. Undo is the exception that follows normal later-write: an incoming cleared row with origin `UNDONE` against a local acknowledgement uses the normal `(timestamp, device)` rule, and an incoming acknowledgement against a local `UNDONE` row also uses the normal rule. The merge goes row by row, so after two devices act on two copies of one entry both states can stand; the Inbox then keeps the entry pending, in its reads and when it settles copies ([library](library.md#subscriptions)).
+- A subscription's `notify` and `showInInbox` ("Show in Inbox") are ordinary columns of its row and follow last writer wins. When a peer row lacks `showInInbox`, a new row is stored as on and an existing row keeps its local value.
 - Rows with numeric ids use random 63-bit ids. Devices sync only when their database versions match; protocol 4 is current.
 - Triggers are installed when the database opens and reconciled with the rows when stale. A tombstone is logged before the row goes, and a winning parent re-logs its children. History-like tables seed at their own time. Retention deletes are local and leave no tombstone.
+- `feed_items.firstSeenAtMillis` is stable on one device across refreshes, and a peer's later feed row replaces it like any other column.
 - Rows that only the author rule cannot settle wait at timestamp -1, unsent, until reviewed (see [What each device syncs](#what-each-device-syncs)).
 - User groups, user playlists and playlist folders with the same trimmed, case-insensitive name merge into the row with the smaller id, with children moved and unioned. Bookmarks and media links are not merged by name. An edit racing a same-name merge goes the way of an edit racing a delete.
 - A switch off past the tombstone lifetime cannot trust the local copy, so the type is re-pulled in full.
@@ -54,7 +58,7 @@ flowchart TD
   P --> C["Message.Changes<br/>rows with seq above the cursor"]
   C --> O{"SyncType of the table on?"}
   O -- "no" --> X["Not applied"]
-  O -- "yes" --> R{"Greater (ts, device)<br/>than the local row?"}
+  O -- "yes" --> R{"Greater (ts, device)<br/>than the local row?<br/>follow_states: trusted local log,<br/>then generation, completed<br/>baseline, later baseline"}
   R -- "no" --> K["Local row kept"]
   R -- "yes" --> A["Apply: write the row, or a tombstone<br/>kept 90 days (TOMBSTONE_MAX_AGE_MILLIS)"]
   A --> N{"Last page of the pull?"}
@@ -112,7 +116,7 @@ flowchart TD
 - Removing a device removes it for every member; pairing with it again clears the removal.
 
 ## Check the connection
-Settings > Devices > Check the connection lists, each marked working, warning or failing:
+Settings > Devices, sync & backup > Check the connection lists, each marked working, warning or failing:
 - whether this device listens, and on which port;
 - its LAN and VPN addresses (a VPN gets a warning that discovery rarely crosses it);
 - whether mDNS runs and how many devices it found;
@@ -122,10 +126,11 @@ Any typed address can be tested too.
 
 ## What each device syncs
 - Each device chooses its own data types (these switches never travel; all are on by default): settings, subscriptions and groups, playlists and bookmarks (including book highlights and their notes), history and progress, the queue, extensions, the feed cache, and Handoff (now-playing and taking up a peer's item).
+- [Saved views](library.md#saved-views) travel with the settings, one row per view, so the last edit of each view wins and a peer from before them keeps and passes on the rows.
 - Pause sync stops every exchange on this device while it stays connected; unpausing continues from the stored cursors.
 - A type that is off is neither sent nor applied. Turning it back on re-pulls its tables in full from every member and re-sends this device's changes for those tables. A type off longer than the tombstone lifetime is re-pulled without trusting the local copy.
 - Changing a switch, or Sync now, restarts the connections, and they redial at once.
-- Settings > Devices shows, per peer: online or last seen, last successful sync, changes still to send and to receive, and progress while it catches up. It also shows this device's switches with the row count of each type, the size of the sync log, and Sync now.
+- Settings > Devices, sync & backup shows, per peer: online or last seen, last successful sync, changes still to send and to receive, and progress while it catches up. It also shows this device's switches with the row count of each type, the size of the sync log, and Sync now.
 - Rows a long-off type cannot settle wait for review: one notice per type on the Devices page, with Restore all, Delete all (confirmed) and a per-row Review list. Restore sends the row as a local edit; delete removes it through the triggers, so the delete travels. A peer's later full pull still settles rows it wrote last and no longer has.
 
 What happens when a data type's switch is turned back on.

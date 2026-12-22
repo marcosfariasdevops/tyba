@@ -54,8 +54,9 @@ class LocalBookFormatsTest {
     @Test fun seriesPageReadsAnyFormat() = runBlocking {
         val lib = testGraph()
         val hash = lib.localBooks.importBook(stream(FB2)).hash
-        assertEquals("Fb Book", lib.localBooks.series(hash).title)
-        assertEquals(1, lib.localBooks.series(hash).sections.size)
+        val series = lib.localBooks.work(hash).series
+        assertEquals("Fb Book", series.title)
+        assertEquals(1, series.sections.size)
     }
 
     @Test fun brokenFb2AndBinaryAreRefusedLeavingNothing() = runBlocking {

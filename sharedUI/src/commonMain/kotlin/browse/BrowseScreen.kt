@@ -45,6 +45,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.browse.parseSearchKey
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.browse.searching
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.browse.view
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.DeviceState
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ContentVisibility
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ExtensionRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.sourceKey
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
@@ -75,13 +76,16 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.SfwAction
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SourceBadge
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ViewAction
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.creatorLine
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.masked
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.metaLine
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberSearchSources
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberVisibility
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.searchedKeys
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.shows
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.text
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.title
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.windowMargin
+import io.gitlab.marcosfariasdev.tyba.sharedui.filter.FacetFilters
 import io.gitlab.marcosfariasdev.tyba.sharedui.medialink.AddToMediaLinkScreen
 import io.gitlab.marcosfariasdev.tyba.sharedui.medialink.asMember
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
@@ -112,6 +116,8 @@ internal class BrowseFrameEvents(
     val setSearchDensity: (FeedDensity) -> Unit,
     val setHideSubscribed: (Boolean) -> Unit,
     val turnSfwOff: () -> Unit,
+    /** What narrows the results the search has loaded. */
+    val filters: FacetFilters,
 )
 
 /**
@@ -192,7 +198,7 @@ internal fun BrowseFrame(
                     return@Column
                 }
                 val name = session.only?.let { env.names[it] } ?: if (session.widened) stringResource(Res.string.browse_where_all) else where
-                SearchResults(session, st, view, keys, everything, name, env, ui.searchDensity, events.setSearchDensity, ui.hideSubscribed, events.setHideSubscribed, events.turnSfwOff, extensions = extensions, device = device, prefs = prefs) { source -> shell.nav.openBrowseResults(BrowseResultsRoute(source, st.searched)) }
+                SearchResults(session, st, view, keys, everything, name, env, ui.searchDensity, events.setSearchDensity, ui.hideSubscribed, events.setHideSubscribed, events.turnSfwOff, extensions = extensions, device = device, prefs = prefs, filters = events.filters) { source -> shell.nav.openBrowseResults(BrowseResultsRoute(source, st.searched)) }
             }
         }
     }
@@ -291,20 +297,23 @@ internal fun SourcedEntry(
     val (source, item, sourceId) = sourced
     val key = sourceKey(source, sourceId)
     var linking by remember { mutableStateOf(false) }
-    val seriesMember = if (item.kind == ItemKind.SERIES) sourced.asMember() else null
     val creator = item.creator
     val subscribed = creator != null && env.subs.any { it.source == source && it.creatorId == creator.id }
     val play = remember(item, source, sourceId) { item.toPlayItem(source, sourceId) }
+    // why: the card draws a blurred item's channel masked, so what its menu says of the channel is masked too
+    val masked = rememberVisibility(play) == ContentVisibility.BLUR
+    // why: the media link dialog names the series, so a blurred card does not offer it, as on the detail pages
+    val seriesMember = if (item.kind == ItemKind.SERIES && !masked) sourced.asMember() else null
     MediaEntry(
         env.statuses.of(play), env.menu, { env.onOpen(play) }, layout,
         meta = metaLine(creatorLine(play), item.publishedAtMillis), compactMeta = creatorLine(play),
         actions = listOfNotNull(
             creator?.let {
                 ItemAction(
-                    stringResource(if (subscribed) Res.string.browse_subscribed else Res.string.browse_subscribe, it.name),
+                    stringResource(if (subscribed) Res.string.browse_subscribed else Res.string.browse_subscribe, if (masked) it.name.masked() else it.name),
                     if (subscribed) Icons.Default.Check else Icons.Default.Add,
                     enabled = !subscribed,
-                ) { env.onSubscribe(source to it) }
+                ) { env.onSubscribe(SubscribeRequest(source, it, masked)) }
             },
             seriesMember?.let { ItemAction(stringResource(CoreRes.string.media_link_menu), Icons.Default.Link) { linking = true } },
         ),

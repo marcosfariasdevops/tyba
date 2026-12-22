@@ -3,6 +3,7 @@
     <string name="reader_close">关闭阅读器</string>
     <string name="reader_previous_chapter">上一章</string>
     <string name="reader_next_chapter">下一章</string>
+    <string name="reader_info">信息</string>
     <string name="reader_settings">阅读设置</string>
     <string name="reader_mode_vertical">纵向</string>
     <string name="reader_mode_ltr">从左到右</string>
@@ -53,8 +54,8 @@
     <string name="reader_tap_zones_dismiss">点击任意位置关闭</string>
     <string name="reader_tap_zones_show">显示点击区域</string>
     <string name="reader_settings_close">关闭阅读设置</string>
-    <string name="reader_saved_for_work">此处的更改只保存到这部作品。其他作品沿用“设置 &gt; 阅读器”。</string>
-    <string name="reader_saved_as_default">此章节不属于任何作品，因此此处的更改会修改“设置 &gt; 阅读器”中的默认值。</string>
+    <string name="reader_saved_for_work">此处的更改只保存到这部作品。其他作品沿用“设置 &gt; 阅读”。</string>
+    <string name="reader_saved_as_default">此章节不属于任何作品，因此此处的更改会修改“设置 &gt; 阅读”中的默认值。</string>
     <string name="reader_use_defaults">使用默认设置</string>
     <plurals name="reader_missing">
         <item quantity="one">中间缺少 %1$d 章</item>

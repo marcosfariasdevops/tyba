@@ -7,6 +7,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.GroupBan
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.GroupExclusion
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.GroupMediaLink
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.GroupMember
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.InboxAckOrigin
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.MediaLink
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.MediaLinkMember
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.PlaylistFolder
@@ -40,6 +41,9 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.DEVICE_PREFIX
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefScope
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefStore
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.SecretSettings
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.views.GROUP_FACET
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.views.isSavedViewKey
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.views.withViewFacets
 import kotlinx.serialization.KSerializer
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.builtins.ListSerializer
@@ -197,7 +201,7 @@ internal fun <E, W, K> rowTable(
  */
 internal object BackupTables {
     val all: List<BackupTable<*>> = listOf(
-        subscriptions(), mediaLinks(), groups(),
+        subscriptions(), followStates(), mediaLinks(), groups(),
         rowTable(
             "externalIds", BackupSection.TITLES, "external_ids", BExternalId.serializer(), MergeRule.UNION,
             list = { db.externalIds().list() }, toWire = { BExternalId(it.localKey, it.scheme, it.id, it.origin, it.confirmed) },
@@ -244,7 +248,7 @@ internal object BackupTables {
             list = { db.watchSessions().list() }, toWire = { it.toWire() }, toEntity = { w, _ -> w.toEntity() },
             key = { Triple(it.source, it.itemId, it.startedAtMillis) }, time = null, deleteAll = { db.watchSessions().deleteAll() }, write = { db.watchSessions().insertAll(it) },
         ),
-        updates(),
+        inboxEvents(),
         rowTable(
             "downloads", BackupSection.HISTORY, "downloads", BDownload.serializer(), MergeRule.UNION,
             list = { db.downloads().list() }, toWire = { it.toWire() },
@@ -291,7 +295,13 @@ private fun subscriptions() = backupTable(
     val localSubs = db.subscriptions().list().associateBy { it.key }
     val backupKeys = value.map { SubKey(it.source, it.creatorId) }.toSet()
     // why: deleting every subscription would cascade away the whole feed; only the ones the backup lacks go
-    if (replace) localSubs.values.filter { it.key !in backupKeys }.forEach { db.subscriptions().delete(it.source, it.creatorId) }
+    if (replace) {
+        localSubs.values.filter { it.key !in backupKeys }.forEach {
+            db.subscriptions().delete(it.source, it.creatorId)
+            // why: a backup without inbox events leaves that table alone, and a follow that is gone has nothing pending; what was read stays as history
+            db.inbox().deletePending(it.source, it.creatorId)
+        }
+    }
     for (s in value) {
         val local = localSubs[SubKey(s.source, s.creatorId)]
         val restored = s.toEntity(local)
@@ -379,18 +389,64 @@ private fun groups() = backupTable(
     }
 }
 
-private fun updates() = backupTable(
-    "updates",
-    BackupSection.HISTORY,
-    ListSerializer(BUpdate.serializer()),
-    setOf("updates"),
+private fun followStates() = backupTable(
+    "followStates",
+    BackupSection.TITLES,
+    ListSerializer(BFollowState.serializer()),
+    setOf("follow_states"),
     MergeRule.UNION,
-    export = { db.updates().list().map { it.toWire() } },
+    export = { db.followStates().list().map { it.toWire() } },
 ) { value, replace, _ ->
-    if (replace) db.updates().deleteAll()
-    val have = db.updates().list().associateBy { it.source to it.itemId }
-    // why: a mark read on either device stays read
-    db.updates().upsertAll(value.map { u -> have[u.source to u.itemId]?.let { it.copy(readAtMillis = it.readAtMillis ?: u.readAtMillis) } ?: u.toEntity() })
+    val local = db.followStates().list().associateBy { it.source to it.creatorId }
+    val withFeed = db.feed().subscriptionsWithFeed().mapTo(HashSet()) { it.source to it.creatorId }
+    val rows = value.map { it.toEntity() }.distinctBy { it.source to it.creatorId }.map { restored ->
+        val key = restored.source to restored.creatorId
+        val have = local[key]
+        val generation = maxOf(restored.generation, have?.generation ?: Int.MIN_VALUE)
+        if (have != null && have.generation == generation && have.baselineComplete && key in withFeed) {
+            have
+        } else {
+            // why: a backup has no feed rows, so a completed baseline in it could not tell the restored catalogue from new discoveries
+            restored.copy(generation = generation, baselineComplete = false, baselineAtMillis = null)
+        }
+    }
+    if (replace) db.followStates().deleteAll()
+    db.followStates().upsertAll(rows)
+}
+
+private fun inboxEvents() = backupTable(
+    "inboxEvents",
+    BackupSection.HISTORY,
+    ListSerializer(BInboxEvent.serializer()),
+    setOf("inbox_events"),
+    MergeRule.UNION,
+    export = { db.inbox().list().map { it.toWire() } },
+) { value, replace, _ ->
+    val follows = db.followStates().list().associateBy({ it.source to it.creatorId }, { it.generation })
+    val restored = value.map { it.toEntity() }.filterNot { event ->
+        // why: pending events of an older follow generation must not reappear; acknowledged rows stay as history until retention
+        val generation = follows[event.subSource to event.subCreatorId]
+        event.ackAtMillis == null && generation != null && event.generation < generation
+    }
+    if (replace) {
+        db.inbox().deleteAll()
+        db.inbox().upsertAll(restored)
+    } else {
+        val local = db.inbox().list().associateBy { it.source to it.itemId }
+        val merged = restored.mapNotNull { event ->
+            val have = local[event.source to event.itemId] ?: return@mapNotNull event
+            val localUndone = have.ackAtMillis == null && have.ackOrigin == InboxAckOrigin.UNDONE
+            val keepRestored = when {
+                localUndone -> false
+                event.ackAtMillis == null -> false
+                have.ackAtMillis == null -> true
+                event.ackAtMillis < have.ackAtMillis -> true
+                else -> false
+            }
+            if (keepRestored) event else have
+        }
+        if (merged.isNotEmpty()) db.inbox().upsertAll(merged)
+    }
 }
 
 private fun folders() = backupTable(
@@ -495,11 +551,20 @@ private fun settingsTable(name: String, section: BackupSection) = backupTable(
     MapSerializer(String.serializer(), String.serializer()),
     setOf("settings"),
     MergeRule.BACKUP_WINS,
-    export = { db.settings().list().filter { backupSectionOf(it.key) == section }.associate { it.key to it.value } },
+    export = { exportedSettings(section) },
 ) { value, replace, _ ->
     if (replace) db.settings().list().filter { backupSectionOf(it.key) == section }.forEach { db.settings().delete(it.key) }
     // why: a backup is untrusted input, so only keys of this section are written, never the app lock or the sync identity
     for ((k, v) in value) if (backupSectionOf(k) == section) db.settings().put(Setting(k, v))
+}
+
+// why: a restored group has a new id, so a saved view finds it by name; the file gives the group's name of today, not the one it had when the view was saved
+private suspend fun BackupStores.exportedSettings(section: BackupSection): Map<String, String> {
+    val rows = db.settings().list().filter { backupSectionOf(it.key) == section }
+    val groupNames = if (rows.any { isSavedViewKey(it.key) }) db.groups().list().associate { it.id.toString() to it.name } else emptyMap()
+    return rows.associate { row ->
+        row.key to if (isSavedViewKey(row.key)) row.value.withViewFacets(GROUP_FACET) { f -> groupNames[f.id]?.let { f.copy(name = it) } } else row.value
+    }
 }
 
 /**

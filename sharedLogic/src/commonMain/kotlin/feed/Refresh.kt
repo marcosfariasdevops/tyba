@@ -36,6 +36,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.SourceErrorKind
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.diagnoseSourceError
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.errorText
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.groups.GroupRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.inbox.InboxRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.medialink.Copies
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.medialink.MediaLinkRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.medialink.mediaLinks
@@ -50,7 +51,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.updates.NEW_UPLOAD_MAX_AGE_MIL
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.updates.NewUploadsPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.updates.NotifyFor
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.updates.NotifyForPref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.updates.UpdatesRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.updates.notifies
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.updates.uploadWorks
 import kotlinx.coroutines.CancellationException
@@ -96,24 +96,28 @@ internal class RefreshWrites(private val refresh: Refresh, private val roundAt: 
     private class RefreshRow(val sub: SubKey, val atMillis: Long, val error: String?, val items: List<FeedItem>)
 
     private val batch = WriteBatch<RefreshRow>(refresh.db, subscriptionOf = { it.sub }) { rows -> write(rows) }
-    private var news: Set<SubKey>? = null
-    private var posting: Set<SubKey>? = null
+    private var notifying: Set<SubKey>? = null
 
     suspend fun add(sub: Subscription, fetched: List<FeedItem>, error: String?) = batch.add(RefreshRow(sub.key, refresh.clock(), error, fetched))
 
-    suspend fun flush() = batch.flush()
+    /** Writes what is left and settles the round. */
+    suspend fun flush() {
+        batch.flush()
+        refresh.inbox.settle()
+    }
 
     private suspend fun write(rows: List<RefreshRow>) {
-        val subs = if (news == null || posting == null) refresh.db.subscriptions().list() else emptyList()
-        val channels = news ?: newsChannels(subs).also { news = it }
-        val notifying = posting ?: notifyingChannels(subs).also { posting = it }
+        val channels = notifying ?: notifyingChannels().also { notifying = it }
         val kept = rows.flatMap { it.items }
         val fresh = if (channels.isEmpty()) emptyList() else refresh.copies.onlyFirstCopies(newUploadsAmong(kept, channels))
-        refresh.feedWrites.store(kept) {
+        refresh.feedWrites.store(
+            kept,
+            at = roundAt,
+            checked = rows.filter { it.error == null }.mapTo(HashSet()) { it.sub },
+        ) {
             for (r in rows) refresh.db.subscriptions().setRefreshed(r.sub.source, r.sub.creatorId, r.atMillis, r.error)
         }
-        refresh.updates.record(fresh, roundAt)
-        announce(fresh.filter { SubKey(it.source, it.creatorId) in notifying })
+        announce(fresh)
     }
 
     /**
@@ -133,17 +137,12 @@ internal class RefreshWrites(private val refresh: Refresh, private val roundAt: 
         }.distinctBy { it.source to it.itemId }.sortedByDescending { it.publishedAtMillis }
     }
 
-    /** The channels of [subs] whose new uploads are news by [notifies]: refreshed at least once; says nothing of the notifications switch. */
-    private suspend fun newsChannels(subs: List<Subscription>): Set<SubKey> {
+    /** The channels whose new uploads post a notification by [notifies]: refreshed at least once; none while [NewUploadsPref] is off or nothing posts them. */
+    private suspend fun notifyingChannels(): Set<SubKey> {
+        if (refresh.device.onNewUploads == null || !refresh.prefs.prefValue(NewUploadsPref)) return emptySet()
         val global = refresh.prefs.prefValue(NotifyForPref)
         val tiers = if (global == NotifyFor.OFTEN) watchTiers(refresh.db.history().list(), refresh.clock()) else emptyMap()
-        return subs.filter { it.lastRefreshMillis != null && notifies(global, it.notify, tiers[it.key]?.tier) }.map { it.key }.toSet()
-    }
-
-    /** The channels of [subs] that may post a notification: [newsChannels], empty while [NewUploadsPref] is off or nothing posts them. */
-    private suspend fun notifyingChannels(subs: List<Subscription>): Set<SubKey> {
-        if (refresh.device.onNewUploads == null || !refresh.prefs.prefValue(NewUploadsPref)) return emptySet()
-        return newsChannels(subs)
+        return refresh.db.subscriptions().list().filter { it.lastRefreshMillis != null && notifies(global, it.notify, tiers[it.key]?.tier) }.map { it.key }.toSet()
     }
 
     /** Hands [items] to the platform; a failure to post never fails the refresh. */
@@ -177,7 +176,8 @@ internal class Refresh(
     val deviceSync: SyncService,
     val copies: Copies,
     val feedWrites: FeedWrites,
-    val updates: UpdatesRepository,
+    val rssFeeds: RssFeeds,
+    val inbox: InboxRepository,
     val groups: GroupRepository,
     val seriesFeed: SeriesFeed,
     refreshState: RefreshState,
@@ -368,7 +368,7 @@ internal class Refresh(
 
 // why: a round and a one-subscription refresh fetch uploads the same way; it holds nothing, so each makes its own
 private class Uploads(private val refresh: Refresh) {
-    suspend fun rss(sub: Subscription): List<FeedItem> = refresh.updates.fetchFeed(sub.creatorId).items
+    suspend fun rss(sub: Subscription): List<FeedItem> = refresh.rssFeeds.fetch(sub.creatorId).items
 
     suspend fun of(rt: ExtensionRuntime, sub: Subscription): List<FeedItem> = if (sub.kind == SubscriptionKind.SERIES) refresh.seriesFeed.items(rt, sub, refresh.clock()) else rt.uploads(sub.creatorId).items.map { it.toFeedItem(sub, refresh.clock()) }
 }
