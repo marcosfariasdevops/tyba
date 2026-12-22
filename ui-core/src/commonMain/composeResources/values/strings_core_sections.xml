@@ -1,0 +1,27 @@
+<resources>
+    <string name="series_arcs">Arcs</string>
+    <string name="series_arc_download">Download arc</string>
+    <string name="series_arc_new">New arc</string>
+    <string name="series_arc_edit">Edit arc</string>
+    <string name="series_arc_rename_title">Rename arc</string>
+    <string name="series_arc_delete">Delete arc</string>
+    <string name="series_arc_options">Arc options</string>
+    <string name="series_arc_restore">Restore source arcs</string>
+    <string name="series_arc_restore_body">Your own arcs of this series are deleted and the arcs the source gives are shown again.</string>
+    <string name="series_arc_move">Move to arc</string>
+    <string name="series_arc_organize_over_source">Also over the source's arcs</string>
+    <string name="series_arc_organize_own">Your own arcs are shown instead. Restore the source's arcs to use these groups.</string>
+    <string name="series_parts">Parts</string>
+    <string name="series_part_download">Download part</string>
+    <string name="series_part_new">New part</string>
+    <string name="series_part_edit">Edit part</string>
+    <string name="series_part_rename_title">Rename part</string>
+    <string name="series_part_delete">Delete part</string>
+    <string name="series_part_options">Part options</string>
+    <string name="series_part_restore">Restore source parts</string>
+    <string name="series_part_restore_body">Your own parts of this series are deleted and the parts the source gives are shown again.</string>
+    <string name="series_part_move">Move to part</string>
+    <string name="series_part_organize_over_source">Also over the source's parts</string>
+    <string name="series_part_organize_own">Your own parts are shown instead. Restore the source's parts to use these groups.</string>
+    <string name="series_group_range_hint">Entries in this range join the group. One you moved by hand stays where you put it.</string>
+</resources>
