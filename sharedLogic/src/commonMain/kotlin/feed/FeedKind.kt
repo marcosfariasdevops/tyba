@@ -2,6 +2,7 @@ package io.gitlab.marcosfariasdev.tyba.sharedlogic.feed
 
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ItemKind
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.HeldType
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.HistoryTypeCount
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.SubKey
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Subscription
@@ -68,8 +69,14 @@ public fun ContentType.feedKind(series: Boolean = false): FeedKind = when (this)
 public fun ItemRow.isSeriesMedia(follow: SubscriptionKind?): Boolean = (type == ContentType.VIDEO || type == ContentType.LIVE) &&
     (entry != null || itemKind == ItemKind.SERIES || follow == SubscriptionKind.SERIES)
 
-/** The family this subscription is in when its items are mostly of [type]. */
-public fun Subscription.feedKind(type: ContentType): FeedKind = type.feedKind(series = kind == SubscriptionKind.SERIES)
+/** The family this subscription is in when nothing but its follow and the [type] most of its items have says so. */
+internal fun Subscription.feedKind(type: ContentType): FeedKind = type.feedKind(series = kind == SubscriptionKind.SERIES)
+
+/**
+ * The media families this subscription is offered under: [held], those of its items ([FeedRepository.familiesByFollow]), else the one its stored
+ * family and its kind say while the feed holds none of its items.
+ */
+public fun Subscription.families(held: Set<FeedKind>?): Set<FeedKind> = held ?: familyType()?.let { setOf(feedKind(it)) }.orEmpty()
 
 /**
  * The kinds the switcher offers for [families], the ones the feed holds: Automatic and Dynamic, then each family in a fixed order.
@@ -114,12 +121,31 @@ internal fun historyFamilyCounts(rows: List<HistoryTypeCount>): Map<FeedKind, In
     .groupBy { it.type.feedKind(it.series) }
     .mapValues { (_, types) -> types.sumOf { it.items } }
 
-/** Each subscription's family for [rows]: the one of its most common content type, a tie going to the type of its newest item. */
-internal fun dominantFamilies(rows: List<SubscriptionTypeCount>): Map<SubKey, FeedKind> = rows.groupBy { SubKey(it.source, it.creatorId) }
-    .mapValues { (_, types) -> types.maxWith(compareBy<SubscriptionTypeCount> { it.items }.thenBy { it.newestMillis }).let { it.type.feedKind(it.series) } }
+/** What this row holds: the items of a series, the ones of none, or both. */
+private val SubscriptionTypeCount.held: List<HeldType>
+    get() = listOfNotNull(HeldType(type, series = true).takeIf { series > 0 }, HeldType(type, series = false).takeIf { series < items })
 
-/** The subscriptions per family for [rows]: each subscription counts once, by [dominantFamilies]. */
-internal fun familyCounts(rows: List<SubscriptionTypeCount>): Map<FeedKind, Int> = dominantFamilies(rows).values.groupingBy { it }.eachCount()
+private fun List<SubscriptionTypeCount>.bySubscription(): Map<SubKey, List<SubscriptionTypeCount>> = groupBy { SubKey(it.source, it.creatorId) }
+
+/** The content types each subscription holds items of for [rows], series apart. */
+internal fun heldTypes(rows: List<SubscriptionTypeCount>): Map<SubKey, Set<HeldType>> = rows.bySubscription().mapValues { (_, types) -> types.flatMapTo(HashSet()) { it.held } }
+
+/** The families [rows] hold items of. */
+internal fun heldFamilies(rows: List<SubscriptionTypeCount>): Set<FeedKind> = rows.flatMapTo(HashSet()) { row -> row.held.map { it.type.feedKind(it.series) } }
+
+/**
+ * The families each subscription is offered under for [rows]: the one of its most common content type, a tie going to the type of its newest item.
+ * Series is told per item, so a channel of videos that holds both episodes and standalone videos is in Series and in Videos.
+ */
+internal fun familiesBySubscription(rows: List<SubscriptionTypeCount>): Map<SubKey, Set<FeedKind>> = rows.bySubscription().mapValues { (_, types) ->
+    val main = dominantSubscriptionType(types)?.feedKind()
+    heldFamilies(types.filter { it.type.feedKind() == main })
+}
+
+/** The subscriptions per family for [rows]: each counts once, by its most common content type, as a series when at least half of those items are of one. */
+internal fun familyCounts(rows: List<SubscriptionTypeCount>): Map<FeedKind, Int> = rows.bySubscription().values
+    .map { types -> types.maxWith(compareBy<SubscriptionTypeCount> { it.items }.thenBy { it.newestMillis }).let { it.type.feedKind(series = it.series * 2 >= it.items) } }
+    .groupingBy { it }.eachCount()
 
 /** What the Feed opens on at every app start: the kind left open last ([LAST_USED]) or one fixed kind. */
 public enum class FeedStart {
