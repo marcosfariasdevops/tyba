@@ -25,5 +25,5 @@ public data class FacetValue(val kind: FacetKind, val id: String, val scope: Str
  */
 public data class FacetCapabilities(val include: Boolean = true, val exclude: Boolean = false, val multiInclude: Boolean = true)
 
-/** One chip of a [FacetSelection.summary]. The UI renders an excluded chip with the text "Exclude: <label>", not colour or strike-through only. */
+/** One chip of a [FacetSelection.summary]. The UI renders an excluded chip with the text "No <label>", not colour or strike-through only. */
 public data class FacetChip(val value: FacetValue, val polarity: Polarity, val label: String)

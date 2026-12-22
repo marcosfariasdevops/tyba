@@ -68,7 +68,7 @@ public data class FacetSelection(
 
 /**
  * The chips of this selection: included chips first, then excluded, each side by [FacetKind] order and values sorted by [label].
- * [label] supplies the visible text for each value; an excluded chip shows "Exclude: <label>" in the UI.
+ * [label] supplies the visible text for each value; an excluded chip shows "No <label>" in the UI.
  */
 public fun FacetSelection.summary(label: (FacetValue) -> String): List<FacetChip> = chips(included, Polarity.INCLUDE, label) + chips(excluded, Polarity.EXCLUDE, label)
 

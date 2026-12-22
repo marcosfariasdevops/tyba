@@ -132,6 +132,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.filter.FacetKind
 import io.gitlab.marcosfariasdev.tyba.sharedui.filter.FilterEditorPane
 import io.gitlab.marcosfariasdev.tyba.sharedui.filter.FilterEditorSheet
 import io.gitlab.marcosfariasdev.tyba.sharedui.filter.SavedViewsDialogs
+import io.gitlab.marcosfariasdev.tyba.sharedui.filter.rememberFilterTap
 import io.gitlab.marcosfariasdev.tyba.sharedui.filter.rememberSavedViewsPicker
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_collection
@@ -387,7 +388,8 @@ internal fun TrackingScreen(list: CollectionList, width: Dp, bar: SectionBar, on
     }
     // why: the editor stands beside the list only where this pane is wide enough for both, whatever the window's width
     val wide = paneSizeClass(width).atLeastExpanded
-    val editor: @Composable () -> Unit = { CollectionFilterPanel(offers, draft ?: filter.facets, type, state.installed, viewModel::edit) }
+    var tap by rememberFilterTap(draft != null)
+    val editor: @Composable () -> Unit = { CollectionFilterPanel(offers, draft ?: filter.facets, tap, type, state.installed, viewModel::edit) }
     Column(Modifier.fillMaxSize()) {
         AppBar(title, bar.onBack, filters = filters, search = search.spec(stringResource(Res.string.tracking_search, title)), scroll = scroll) {
             var sorting by remember { mutableStateOf(false) }
@@ -490,14 +492,14 @@ internal fun TrackingScreen(list: CollectionList, width: Dp, bar: SectionBar, on
                 "$COLLECTION_TAG-filter-pane",
                 Modifier.fillMaxSize(),
                 main = body,
-                side = { FilterEditorPane(COLLECTION_TAG, viewModel::applyEditor, viewModel::resetEditor, viewModel::closeEditor) { editor() } },
+                side = { FilterEditorPane(COLLECTION_TAG, tap, { tap = it }, viewModel::applyEditor, viewModel::resetEditor, viewModel::closeEditor) { editor() } },
             )
         } else {
             body()
         }
     }
     if (views != null) SavedViewsDialogs(views)
-    if (!wide && draft != null) FilterEditorSheet(COLLECTION_TAG, viewModel::applyEditor, viewModel::resetEditor, viewModel::closeEditor) { editor() }
+    if (!wide && draft != null) FilterEditorSheet(COLLECTION_TAG, tap, { tap = it }, viewModel::applyEditor, viewModel::resetEditor, viewModel::closeEditor) { editor() }
     if (tag != null && state.renaming) {
         PlaylistNameDialog(
             stringResource(Res.string.tracking_tag_rename),
