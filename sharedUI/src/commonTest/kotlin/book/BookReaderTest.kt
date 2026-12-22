@@ -10,7 +10,12 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.click
+import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
@@ -62,6 +67,7 @@ import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlin.io.encoding.Base64
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
@@ -152,6 +158,29 @@ class BookReaderTest : UiTest() {
         open(item("b1", SOURCE))
         waitForText("Body text of the entry")
         assertTrue(onAllNodesWithText("Hello Book").fetchSemanticsNodes().isNotEmpty())
+    }
+
+    @Test fun aBookThatIsNotOnThisDeviceStillHasItsInfoAndClosingItKeepsTheReader() = runComposeUiTest(400, 800) {
+        mount(testGraph())
+        open(item("absent"))
+        // why: the open runs on the IO dispatcher, so the message arrives on a real thread
+        waitUntil(timeoutMillis = 20_000) { onAllNodesWithTag("book-message").fetchSemanticsNodes().isNotEmpty() }
+        onNodeWithTag("reader-info-open").performClick()
+        waitForIdle()
+        onNodeWithTag("detail-title").assertTextEquals("Row title")
+        onNode(hasText("Close") and hasClickAction() and hasAnyAncestor(hasTestTag("reader-info"))).performClick()
+        waitUntil(timeoutMillis = 5_000) { onAllNodesWithTag("reader-info").fetchSemanticsNodes().isEmpty() }
+        assertNotNull(ui.readingBook)
+    }
+
+    @Test fun anOpenBookStatesTheAuthorItsFileNames() = runComposeUiTest(400, 800) {
+        val graph = testGraph()
+        writeBook(graph, "info", "a.xhtml" to "<p>Starting passage</p>")
+        mount(graph)
+        open(item("info"))
+        waitForText("Starting passage")
+        onNodeWithTag("reader-info-open").performClick()
+        waitForText("Ann Author")
     }
 
     @Test fun findJumpsToAnotherChapterAndJumpBackRestoresTheOriginalPage() = runComposeUiTest(400, 800) {
