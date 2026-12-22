@@ -57,7 +57,7 @@ The costs this skill avoids, in order: CI rounds spent on code that does not com
 
    As soon as two pull requests wait for the same full gate, open one preview of them merged together, with the repo's command if it has one (`scripts/dev/preview.sh`). You own it, and close it after its answer (AG-04).
 
-8. **Next wave.** The user merges; you never merge. Hand over approved pull requests together, not one by one, and not while the integration branch's gate runs (AG-03, AG-08). Start wave n+1 from the updated integration branch once the wave it overlaps with has merged. Done when every wave has run.
+8. **Next wave.** The user merges, or you do where the repo's rules or the user give the merges to the coordinator; an agent never does. Hand over (or merge) approved pull requests together, not one by one, and not while the integration branch's gate runs (AG-03, AG-08). Start wave n+1 from the updated integration branch once the wave it overlaps with has merged. Done when every wave has run.
 
 9. **Report.** One table: issue, pull request, CI, review, anything left undone or decided by an agent, and the harness problems the agents reported. Done when the user has it.
 
@@ -72,5 +72,5 @@ On "stop": stop every agent and the watcher at once, then list for each unit wha
 - Before marking it ready: the repo's format command, a compile of each touched module and the tests it added or changed pass locally, through the repo's build wrapper or lock if it has one. Not the whole suite when CI is the gate.
 - Pushes once per round of fixes, since a newer push usually cancels the running CI job (AG-01).
 - After removing or renaming a name, searches the whole tree for the old one, imports included, before the push.
-- Starts no full run of its own without asking the coordinator who runs that proof already; cancels its own runs that no one waits for (AG-06).
+- Starts no full run, recording or preview of its own: it names the need in its report, and the coordinator checks who runs that proof already. Cancels its own runs that no one waits for (AG-06).
 - Where the repo keeps CI off unfinished work, pushes still unfinished, reports and stops; the coordinator resumes it with the review findings, it applies them in one push and marks the pull request ready. Elsewhere it marks the pull request ready, reports and stops. It never polls CI; the coordinator resumes it on a failure.
