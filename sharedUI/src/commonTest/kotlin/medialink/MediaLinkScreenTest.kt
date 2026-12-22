@@ -182,15 +182,30 @@ class MediaLinkScreenTest : UiTest() {
         assertNotTold("Alpha")
     }
 
+    /** Adds a followed series of a general source to [link], whose own rating is known only once its source is asked. */
+    private suspend fun TestGraph.addUnreadEroticSeries(link: Long) {
+        val code = """globalThis.extension = { async series(id) { return { id, title: "Night lamps", url: "https://t.test/s", contentRating: "erotica", sections: [] }; } };"""
+        val manifest = """{"id":"t.ext","name":"T","version":"1.0.0","minApi":"2.0.0","audience":"general","domains":["t.test"],"capabilities":["creator"]}"""
+        extensions.installUnsigned(parseUnsignedExtension(manifest.encodeToByteArray(), code.encodeToByteArray()), approved = setOf("t.test"))
+        val night = Subscription("t.ext", "night", "Night lamps", kind = SubscriptionKind.SERIES)
+        db.subscriptions().insertIgnore(listOf(night))
+        mediaLinkRepository.addToMediaLink(link, night.asMember(ContentType.COMIC))
+    }
+
+    @Test fun aSeriesItsOwnTabFindsAboveTheAgeLimitGoesAndRecentShows() = runComposeUiTest(420, 1000) {
+        open(ContentGate(max = ContentRating.SUGGESTIVE)) { addUnreadEroticSeries(it) }
+        waitUntil(timeoutMillis = 5_000) { onAllNodesWithTag("link-tab-member").fetchSemanticsNodes().size == 3 }
+        onAllNodesWithTag("link-tab-member")[2].performClick()
+        waitUntil(timeoutMillis = 10_000) { onAllNodesWithTag("link-tab-member").fetchSemanticsNodes().size == 2 }
+        waitForIdle()
+        onNodeWithTag("link-tab-recent").assertIsSelected()
+        onAllNodesWithTag("link-member").assertCountEquals(0)
+        assertNotTold("Night lamps")
+        onNodeWithText("Lamps").assertExists()
+    }
+
     @Test fun aSeriesItsOwnTabFindsToBeAdultMasksThePageAndRecentAfterIt() = runComposeUiTest(420, 1000) {
-        open(ContentGate(sfwMode = true)) { link ->
-            val code = """globalThis.extension = { async series(id) { return { id, title: "Night lamps", url: "https://t.test/s", contentRating: "erotica", sections: [] }; } };"""
-            val manifest = """{"id":"t.ext","name":"T","version":"1.0.0","minApi":"2.0.0","audience":"general","domains":["t.test"],"capabilities":["creator"]}"""
-            extensions.installUnsigned(parseUnsignedExtension(manifest.encodeToByteArray(), code.encodeToByteArray()), approved = setOf("t.test"))
-            val night = Subscription("t.ext", "night", "Night lamps", kind = SubscriptionKind.SERIES)
-            db.subscriptions().insertIgnore(listOf(night))
-            mediaLinkRepository.addToMediaLink(link, night.asMember(ContentType.COMIC))
-        }
+        open(ContentGate(sfwMode = true)) { addUnreadEroticSeries(it) }
         openMember(2)
         waitUntil(timeoutMillis = 10_000) { viewModel.items.value.member?.series != null }
         waitForIdle()
