@@ -380,6 +380,35 @@ class FeedViewModelTest : UiTest() {
         assertEquals(MediaChipState.Single(FeedKind.COMICS), vm.uiState.first { it.highlight != null && it.mode == FeedMode.INBOX }.mediaChip)
     }
 
+    @Test fun aChannelOfEpisodesAndVideosOpensEachHighlightOnItsOwnEntries() = runTest {
+        db.subscriptions().upsert(Subscription("rss", "hourly", "Hourly", uploadGapMillis = HOUR))
+        db.subscriptions().upsert(Subscription("rss", "mixed", "Mixed", uploadGapMillis = 30 * DAY))
+        graph.publish(
+            listOf(
+                item("h", "Hourly upload", 4, creator = "hourly"),
+                item("v", "A standalone video", 3, creator = "mixed"),
+                item("e1", "First episode", 1, creator = "mixed").copy(entry = EntryRef("saga", "The Saga", number = 1.0)),
+                item("e2", "Second episode", 2, creator = "mixed").copy(entry = EntryRef("saga", "The Saga", number = 2.0)),
+            ),
+        )
+        val vm = viewModel()
+        val shown = vm.uiState.first { it.highlights.size == 2 && it.mediaChoices.size == 3 }
+        assertEquals(listOf(HighlightKind.SERIES to 2, HighlightKind.VIDEOS to 1), shown.highlights.map { it.kind to it.items })
+
+        vm.openHighlight(HighlightKind.SERIES)
+
+        val series = vm.uiState.first { it.highlight?.kind == HighlightKind.SERIES && it.mode == FeedMode.INBOX }
+        assertEquals(MediaChipState.Single(FeedKind.SERIES), series.mediaChip)
+        assertEquals(listOf("The Saga" to 2), vm.inboxGroups.first { groups -> groups.sumOf { it.pendingCount } == 2 }.map { it.title to it.pendingCount })
+
+        vm.selectMode(FeedMode.RECENT)
+        vm.openHighlight(HighlightKind.VIDEOS)
+
+        // why: the hourly channel is a video channel the highlight leaves out
+        assertEquals(MediaChipState.Custom, vm.uiState.first { it.highlight?.kind == HighlightKind.VIDEOS && it.mode == FeedMode.INBOX }.mediaChip)
+        assertEquals(listOf(setOf(FeedKind.VIDEOS)), vm.inboxGroups.first { groups -> groups.sumOf { it.pendingCount } == 1 }.map { it.families })
+    }
+
     @Test fun oneWorkOfAHighlightOpensTheInboxOnItAlone() = runTest {
         seedDrowned()
         db.subscriptions().upsert(Subscription("rss", "monthly", "Monthly", uploadGapMillis = 30 * DAY))
