@@ -144,7 +144,7 @@ fun main() {
     // why: in-process queue while the app is open; unfinished rows resume at the next launch (grill §8)
     koin.get<DownloadManager>().apply {
         // why: scripts/dev/hot.sh runs the app on a seeded library; the start-up refresh and the download queue would rewrite its rows and reach the network
-        if (System.getenv("TYBA_FIXTURE") == "1") koin.get<AppStartup>().skip() else start()
+        if (fixtureRun) koin.get<AppStartup>().skip() else start()
         watchPlayback(controller, scope, clock)
     }
     val player = koin.get<PlayerUi>()
