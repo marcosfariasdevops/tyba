@@ -1,5 +1,6 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.medialink
 
+import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentRating
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Item
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.FeedItem
@@ -31,9 +32,10 @@ public data class RecentItem(val item: FeedItem, val member: MemberKey, val othe
 
 /**
  * A member on the page. [loading]: an unfollowed member whose first page is being fetched. [error]: that fetch failed; null when it
- * worked, and always for followed and reference members.
+ * worked, and always for followed and reference members. [rating]: a series' own age rating as last read from its source; null when it is
+ * not known, and for a channel, which has none, so its source's default counts.
  */
-public data class MemberState(val view: MemberView, val loading: Boolean, val error: String?)
+public data class MemberState(val view: MemberView, val loading: Boolean, val error: String?, val rating: ContentRating? = null)
 
 internal class Fetched(val items: List<FeedItem>, val error: String?)
 
@@ -44,6 +46,7 @@ internal fun page(
     d: Distractions,
     order: List<String>,
     continues: List<MemberContinue>,
+    ratings: Map<MemberKey, ContentRating> = emptyMap(),
 ): MediaLinkPage {
     val bySub = uploads.groupBy { SubKey(it.source, it.creatorId) }
     val members = view.members.map { m ->
@@ -57,7 +60,7 @@ internal fun page(
     val states = view.members.map { m ->
         val f = if (m.followed || m.key.isReference) null else fetched[m.key]
         val pending = !m.followed && !m.key.isReference && f == null
-        MemberState(m, loading = pending, error = f?.error)
+        MemberState(m, loading = pending, error = f?.error, rating = ratings[m.key])
     }
     return MediaLinkPage(view, continues.filter { c -> view.members.any { it.key == c.key } }, recent(members, order, view.link.preferredSource), states)
 }

@@ -52,7 +52,8 @@ class DetailModel(
  * Who or what the page is about. [title] is shown whole; [sourceName] is the source's name for people (`sourceLabel`).
  *
  * [source] (the source key) and [rating] decide what the content gate does with the whole page, so a screen never hides or masks anything
- * itself. An object of several sources (a media link) has a null [source], which counts as a general one, and passes the strictest rating of its members.
+ * itself. An object of several sources (a media link) has a null [source], which counts as a general one, so nothing stands in for a rating it does not
+ * pass: it passes the strictest of what its members count as, each its own rating or else its source's default (`ContentGate.effective`).
  *
  * A null [rating] is the source's default, so for a general source it means safe. While the detail that carries the rating loads, pass the
  * rating already stored for it, or [ratingPending] when there is none: in SFW mode the page is then masked and its rows get the strictest

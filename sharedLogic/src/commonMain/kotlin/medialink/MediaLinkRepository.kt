@@ -2,6 +2,7 @@ package io.gitlab.marcosfariasdev.tyba.sharedlogic.medialink
 
 import androidx.room.immediateTransaction
 import androidx.room.useWriterConnection
+import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentRating
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.CreatorRef
 import io.gitlab.marcosfariasdev.tyba.extensionapi.CreatorTab
@@ -253,7 +254,15 @@ internal class RoomMediaLinkRepository(
         // why: combine takes at most five typed flows, so the six are joined in two typed triples, with no cast from an Array<Any?>
         val shown = combine(link, mediaLinkUploads(id), fetched, ::Triple)
         val around = combine(channelRepository.distractions(), sourceOrder(), continues, ::Triple)
-        combine(shown, around) { (view, uploads, got), (d, order, next) -> view?.let { page(it, uploads, got, d, order, next) } }.distinctUntilChanged().collect { send(it) }
+        combine(shown, around) { (view, uploads, got), (d, order, next) -> view?.let { page(it, uploads, got, d, order, next, seriesRatings(it)) } }.distinctUntilChanged().collect { send(it) }
+    }
+
+    // why: read with each answer, so the page never shows a series by its source's default and then by its own rating; a fetch or a refresh stores the header first
+    private suspend fun seriesRatings(view: MediaLinkView): Map<MemberKey, ContentRating> = buildMap {
+        for (key in view.members.map { it.key }) {
+            if (key.kind != SubscriptionKind.SERIES || key.isReference) continue
+            sourceCalls.read(CacheEntry.series(key.source, key.refId))?.value?.contentRating?.let { put(key, it) }
+        }
     }
 
     /** An unfollowed member's first page: a channel's first uploads page, a series' latest section's first page; never throws. */

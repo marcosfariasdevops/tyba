@@ -43,6 +43,7 @@ import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -175,6 +176,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.detail.DetailActionRow
 import io.gitlab.marcosfariasdev.tyba.sharedui.detail.DetailActions
 import io.gitlab.marcosfariasdev.tyba.sharedui.detail.DetailArt
 import io.gitlab.marcosfariasdev.tyba.sharedui.detail.DetailContents
+import io.gitlab.marcosfariasdev.tyba.sharedui.detail.DetailFact
+import io.gitlab.marcosfariasdev.tyba.sharedui.detail.DetailFactKind
 import io.gitlab.marcosfariasdev.tyba.sharedui.detail.DetailFollow
 import io.gitlab.marcosfariasdev.tyba.sharedui.detail.DetailIdentity
 import io.gitlab.marcosfariasdev.tyba.sharedui.detail.DetailModel
@@ -265,12 +268,8 @@ fun MediaLinkScreen(route: MediaLinkRoute, onPlay: (PlayItem) -> Unit, onBack: (
     MediaLinkContent(state, items, events, route, onPlay, onBack, prefs)
 }
 
-/** The members' strictest default rating, by their sources' audience; null when all are general. */
-private fun ContentGate.strictest(members: List<MemberState>): ContentRating? = when {
-    members.any { it.view.key.source in adultSources } -> ContentRating.EROTICA
-    members.any { it.view.key.source in mixedSources } -> ContentRating.SUGGESTIVE
-    else -> null
-}
+/** The strictest of what [members] count as, each its own rating or else its source's default; null with no members. */
+private fun ContentGate.strictest(members: List<MemberState>): ContentRating? = members.maxOfOrNull { effective(it.view.key.source, it.rating) }
 
 @Composable
 private fun MediaLinkContent(state: MediaLinkUiState, items: MediaLinkItems, events: MediaLinkEvents, route: MediaLinkRoute, onPlay: (PlayItem) -> Unit, onBack: () -> Unit, prefs: PrefStore? = null) {
@@ -278,9 +277,11 @@ private fun MediaLinkContent(state: MediaLinkUiState, items: MediaLinkItems, eve
     val link = page?.link
     val gate = LocalContentGate.current
     // why: the page passes its strictest member's rating, so a member the gate hides is left out rather than hiding the others with it
-    val members = remember(page, gate) { page?.members.orEmpty().filter { gate.shows(it.view.key.source, null) } }
+    val members = remember(page, gate) { page?.members.orEmpty().filter { gate.shows(it.view.key.source, it.rating) } }
     val rating = gate.strictest(members.ifEmpty { page?.members.orEmpty() })
     val blurred = gate.visibility("", rating) == ContentVisibility.BLUR
+    // why: a row says who made it, so while the page masks its members' names an unrated row of a general member goes by the page's rating too
+    val rowGate = remember(gate, members, blurred) { if (blurred) gate.copy(adultSources = gate.adultSources + members.map { it.view.key.source }) else gate }
     val density = items.density
     val sources = items.sources
     val extensions = sources.installed.orEmpty()
@@ -344,7 +345,8 @@ private fun MediaLinkContent(state: MediaLinkUiState, items: MediaLinkItems, eve
                 overflow = overflow,
             )
         },
-        about = if (parts.isEmpty()) null else DetailAbout(parts = parts),
+        // why: the rating is the strictest member's, which the page goes by; as a fact with no owner it would read as every member's
+        about = if (parts.isEmpty()) null else DetailAbout(facts = listOf(DetailFact(DetailFactKind.RATING, "")), parts = parts),
         notice = link?.let { linkNotice(it, members, state.error.takeUnless { state.editing }, extensions, events.onPreferred) },
     )
     val recent = stringResource(SubscriptionsRes.string.media_link_recent)
@@ -400,22 +402,24 @@ private fun MediaLinkContent(state: MediaLinkUiState, items: MediaLinkItems, eve
                 EmptyState(Icons.Default.LinkOff, stringResource(SubscriptionsRes.string.media_link_gone))
             }
         } else {
-            DetailPage(
-                model,
-                "link",
-                onSfwOff = events.onSfwOff,
-                bar = { title ->
-                    AppBar(title, onBack = onBack, scroll = scroll) {
-                        // why: the View button is only for the card grids
-                        if (series == null) ViewAction(LayoutScreen.CHANNEL, density, width, events.onDensity)
-                    }
-                    LoadingBar(state.loading || members.any { it.loading } || channel?.state?.loading == true)
-                },
-                modifier = Modifier.barScroll(scroll),
-                contents = contents,
-                refreshing = state.refreshing,
-                onRefresh = events.onRefresh,
-            )
+            CompositionLocalProvider(LocalContentGate provides rowGate) {
+                DetailPage(
+                    model,
+                    "link",
+                    onSfwOff = events.onSfwOff,
+                    bar = { title ->
+                        AppBar(title, onBack = onBack, scroll = scroll) {
+                            // why: the View button is only for the card grids
+                            if (series == null) ViewAction(LayoutScreen.CHANNEL, density, width, events.onDensity)
+                        }
+                        LoadingBar(state.loading || members.any { it.loading } || channel?.state?.loading == true)
+                    },
+                    modifier = Modifier.barScroll(scroll),
+                    contents = contents,
+                    refreshing = state.refreshing,
+                    onRefresh = events.onRefresh,
+                )
+            }
         }
     }
 
