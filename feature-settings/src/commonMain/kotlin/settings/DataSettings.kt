@@ -146,17 +146,22 @@ import kotlin.time.Instant
 
 private suspend fun folder(prefs: PrefStore): PlatformFile? = prefs.prefValue(AutoBackupFolderPref)?.let { PlatformFile.fromBookmarkData(BookmarkData(Base64.decode(it))) }
 
-/** Library & feed › Subscriptions: add a feed, import, export, categories and the failed ones. */
+/** Feed & library › Subscriptions: the failed ones, adding a feed and categories. */
 @Composable
 @NonRestartableComposable
 fun SubscriptionsSection(model: SettingsModel, shown: SettingsSection?, slots: SettingsSlots) = DataSettings(model, SettingsSection.SUBSCRIPTIONS, shown, slots)
 
-/** Downloads & data › Backup. */
+/** Devices, sync & backup › Import and export, a page of its own: subscriptions from and to a file. */
+@Composable
+@NonRestartableComposable
+fun TransferSection(model: SettingsModel, shown: SettingsSection?, slots: SettingsSlots) = DataSettings(model, SettingsSection.TRANSFER, shown, slots)
+
+/** Devices, sync & backup › Backup, a page of its own. */
 @Composable
 @NonRestartableComposable
 fun BackupSection(model: SettingsModel, shown: SettingsSection?, slots: SettingsSlots) = DataSettings(model, SettingsSection.BACKUP, shown, slots)
 
-// why: opening a file from either section can lead to an import, a restore, a Mihon backup or a password, so both carry the same file actions and dialogs; [section] is the one drawn
+// why: opening a file from any of these sections can lead to an import, a restore, a Mihon backup or a password, so all carry the same file actions and dialogs; [section] is the one drawn
 @Composable
 private fun DataSettings(model: SettingsModel, section: SettingsSection, shown: SettingsSection?, slots: SettingsSlots) {
     val scope = rememberCoroutineScope()
@@ -307,8 +312,6 @@ private fun DataSettings(model: SettingsModel, section: SettingsSection, shown: 
             var adding by remember { mutableStateOf(false) }
             ActionRow(Setting.dataAddFeed, stringResource(SettingsRes.string.data_add_feed_action), !ops.busy) { adding = true }
             if (adding) AddFeedDialog(model) { adding = false }
-            ActionRow(Setting.dataImport, stringResource(SettingsRes.string.data_choose_file), !ops.busy) { importer.launch() }
-            ActionRow(Setting.dataExport, stringResource(SettingsRes.string.data_export_action), !ops.busy) { opmlSaver.launch("tyba-subscriptions", defaultExtension = "opml") }
             ChoiceRow(
                 Setting.dataCategoryMode,
                 listOf(
@@ -336,6 +339,13 @@ private fun DataSettings(model: SettingsModel, section: SettingsSection, shown: 
                     onDismiss = { confirmClear = false },
                 )
             }
+        }
+    }
+
+    if (section == SettingsSection.TRANSFER) {
+        Section(SettingsSection.TRANSFER, shown) {
+            ActionRow(Setting.dataImport, stringResource(SettingsRes.string.data_choose_file), !ops.busy) { importer.launch() }
+            ActionRow(Setting.dataExport, stringResource(SettingsRes.string.data_export_action), !ops.busy) { opmlSaver.launch("tyba-subscriptions", defaultExtension = "opml") }
         }
     }
 

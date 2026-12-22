@@ -3,12 +3,22 @@ package io.gitlab.marcosfariasdev.tyba.sharedui.settings
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.MutableState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.runtime.withFrameNanos
+import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.SettingsRes
+import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.net_off
+import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.net_on
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.TunnelOnPref
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.GroupInset
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalDesktop
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalPageScroll
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalSettingFocus
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.NavRow
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SectionHeader
@@ -18,6 +28,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.SettingsModel
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SettingsSection
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Spacing
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SubPage
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberPref
 import org.jetbrains.compose.resources.stringResource
 
 /** The pages a section opens in place of its category's page (docs/ui.md), besides the sections that are pages of their own. */
@@ -35,33 +46,33 @@ object InPlace {
  */
 val LocalOpenPage = staticCompositionLocalOf<MutableState<String?>> { mutableStateOf(null) }
 
-/** A category drawn as its sections (docs/ui.md): the inline ones under their headers, then a tile for each that is a page of its own. [section] is the one a link or a search hit opened. */
+/**
+ * A category drawn as its sections (docs/ui.md): the inline ones under their headers, then a tile for each that is a page of its own. [section] is the one a link or a
+ * search hit opened. The Devices category's inline sections are one page of the devices feature, which draws the tiles after them.
+ */
 @Composable
 fun SectionsPage(model: SettingsModel, category: SettingsCategory, section: SettingsSection?, slots: SettingsSlots) {
     val desktop = LocalDesktop.current
     val open = rememberSaveable(section) { mutableStateOf(section?.takeIf { it.page != null }?.name) }
     val back = { open.value = null }
-    // why: picking a search hit for a page that was open before keeps [section] unchanged, so the saveable above does not reset; the new target reopens it
+    // why: picking a search hit in the category that shows keeps [section] unchanged when it was the last one opened, so the saveable above does not reset; the new target opens its page, or closes the one over it
     val target = LocalSettingFocus.current.target
     DisposableEffect(target) {
-        target?.section?.takeIf { it.page != null && it.category == category }?.let { open.value = it.name }
+        target?.section?.takeIf { it.category == category }?.let { s -> open.value = s.name.takeIf { s.page != null } }
         onDispose {}
     }
+    KeepCategoryPlace(open.value != null)
     CompositionLocalProvider(LocalOpenPage provides open) {
         val page = open.value
         when {
             page == null -> {
-                val sections = category.sections.filter { desktop || !it.desktopOnly }
-                sections.filter { it.page == null }.forEach { SectionContent(model, it, null, slots) }
-                val pages = sections.filter { it.page != null }
-                if (pages.isNotEmpty()) {
-                    category.pagesTitle?.let { SectionHeader(stringResource(it), GroupInset + Spacing.gutter) }
-                    SettingsGroup {
-                        pages.forEach { s ->
-                            val tile = checkNotNull(s.page)
-                            NavRow(stringResource(s.title), stringResource(tile.hint), tile.icon) { open.value = s.name }
-                        }
-                    }
+                val tiles: @Composable () -> Unit = { PageTiles(model, category) { open.value = it.name } }
+                if (category == SettingsCategory.DEVICES) {
+                    // why: a device's own page takes the place of the whole category, so the devices feature decides whether the tiles show
+                    slots.devices(tiles)
+                } else {
+                    category.sections.filter { it.page == null && (desktop || !it.desktopOnly) }.forEach { SectionContent(model, it, null, slots) }
+                    tiles()
                 }
             }
 
@@ -74,11 +85,58 @@ fun SectionsPage(model: SettingsModel, category: SettingsCategory, section: Sett
                 back,
             )
 
-            else -> SettingsSection.entries.firstOrNull { it.name == page }?.let { s ->
+            else -> SettingsSection.of(page)?.let { s ->
                 SubPage(stringResource(s.title), back) { SectionContent(model, s, s, slots) }
             }
         }
     }
+}
+
+/**
+ * Starts a page at its top when [pageOpen] turns true and gives the category's page its place back when it closes.
+ * why: both are drawn in the one scrolling column of the category, and the tiles that open a page sit at the category's end
+ */
+@Composable
+private fun KeepCategoryPlace(pageOpen: Boolean) {
+    val scroll = LocalPageScroll.current ?: return
+    val focus = LocalSettingFocus.current
+    var place by rememberSaveable { mutableIntStateOf(0) }
+    var wasOpen by rememberSaveable { mutableStateOf(pageOpen) }
+    // why: read before the page is measured, as a page shorter than the category pulls the scroll up
+    DisposableEffect(pageOpen) {
+        if (pageOpen && !wasOpen) place = scroll.value
+        onDispose {}
+    }
+    LaunchedEffect(pageOpen) {
+        if (pageOpen == wasOpen) return@LaunchedEffect
+        wasOpen = pageOpen
+        if (pageOpen) {
+            scroll.scrollTo(0)
+        } else if (focus.target == null) {
+            // why: the category's page is measured in this frame, and the scroll cannot go past what was measured
+            withFrameNanos {}
+            scroll.scrollTo(place)
+        }
+    }
+}
+
+/** The tiles of [category]'s sections that are pages of their own, under its [SettingsCategory.pagesTitle]. */
+@Composable
+private fun PageTiles(model: SettingsModel, category: SettingsCategory, onOpen: (SettingsSection) -> Unit) {
+    val desktop = LocalDesktop.current
+    val pages = category.sections.filter { desktop || !it.desktopOnly }.mapNotNull { s -> s.page?.let { s to it } }
+    if (pages.isEmpty()) return
+    category.pagesTitle?.let { SectionHeader(stringResource(it), GroupInset + Spacing.gutter) }
+    SettingsGroup {
+        pages.forEach { (section, page) -> NavRow(stringResource(section.title), page.hint?.let { stringResource(it) } ?: pageState(model, section), page.icon) { onOpen(section) } }
+    }
+}
+
+/** What the tile of a page with no hint of its own says: WireGuard's, whether the tunnel is on. */
+@Composable
+private fun pageState(model: SettingsModel, section: SettingsSection): String? = when (section) {
+    SettingsSection.WIREGUARD -> stringResource(if (rememberPref(model.prefs, TunnelOnPref).value) SettingsRes.string.net_on else SettingsRes.string.net_off)
+    else -> null
 }
 
 /**
@@ -108,7 +166,13 @@ fun SectionContent(model: SettingsModel, section: SettingsSection, shown: Settin
 
         SettingsSection.SUBSCRIPTIONS -> SubscriptionsSection(model, shown, slots)
 
+        SettingsSection.TRANSFER -> TransferSection(model, shown, slots)
+
         SettingsSection.FEED -> FeedSection(model, shown)
+
+        SettingsSection.LIBRARY -> LibraryDefaultsSection(model, shown)
+
+        SettingsSection.TRACKING -> TrackingDefaultsSection(model, shown)
 
         SettingsSection.NOTIFICATIONS -> slots.notifications(model, shown)
 
@@ -146,6 +210,8 @@ fun SectionContent(model: SettingsModel, section: SettingsSection, shown: Settin
 
         SettingsSection.LAYOUT -> LayoutSection(model, shown)
 
+        SettingsSection.SCREEN_LAYOUTS -> ScreenLayoutsSection(model, shown)
+
         SettingsSection.LANGUAGE -> AppLanguageSection(model, shown)
 
         SettingsSection.ACCESSIBILITY -> AccessibilitySettings(model, shown)
@@ -157,10 +223,16 @@ fun SectionContent(model: SettingsModel, section: SettingsSection, shown: Settin
 
         SettingsSection.SEARCH_KEYS, SettingsSection.INSTALLED, SettingsSection.SOURCE_ORDER, SettingsSection.REPOS, SettingsSection.AVAILABLE, SettingsSection.MANUAL_INSTALL -> slots.sources(section)
 
-        // why: the Devices category is one page of the devices feature and Privacy draws its sections on one page, so SettingsScreen's CategoryContent draws both and their sections never come through here
-        SettingsSection.THIS_DEVICE, SettingsSection.PAIRED_DEVICES, SettingsSection.SYNC_DATA, SettingsSection.CONNECTION,
-        SettingsSection.APP_LOCK, SettingsSection.SEARCH_PRIVACY, SettingsSection.NETWORK, SettingsSection.WIREGUARD,
-        -> error("$section is drawn by SettingsScreen")
+        // why: these are one page of the devices feature (SectionsPage), so they never come through here one by one
+        SettingsSection.THIS_DEVICE, SettingsSection.PAIRED_DEVICES, SettingsSection.SYNC_DATA, SettingsSection.CONNECTION -> error("$section is drawn with its whole category")
+
+        SettingsSection.APP_LOCK -> AppLockSection(model, shown, slots)
+
+        SettingsSection.SEARCH_PRIVACY -> SearchPrivacySection(model, shown)
+
+        SettingsSection.NETWORK -> NetworkSection(model, shown)
+
+        SettingsSection.WIREGUARD -> WireGuardRows(model)
 
         SettingsSection.ABOUT -> AboutSettings(shown, slots.readAbout)
     }

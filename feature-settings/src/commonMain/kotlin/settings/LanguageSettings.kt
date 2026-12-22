@@ -71,7 +71,7 @@ fun AppLanguageSection(model: SettingsModel, shown: SettingsSection?) {
     }
 }
 
-/** Watching & listening › Audio language. */
+/** Playback › Audio language. */
 @Composable
 fun AudioLanguageSection(model: SettingsModel, shown: SettingsSection?) = Section(SettingsSection.AUDIO, shown) {
     val audio = rememberPref(model.prefs, AudioLanguagePref)
@@ -81,7 +81,7 @@ fun AudioLanguageSection(model: SettingsModel, shown: SettingsSection?) = Sectio
     LanguageRow(Setting.playbackAudio, CONTENT_LANGUAGES, current, extras = extras, modifier = Modifier.testTag("audio-language")) { audio.set(it) }
 }
 
-/** Watching & listening › Subtitles. */
+/** Playback › Subtitles. */
 @Composable
 fun CaptionsLanguageSection(model: SettingsModel, shown: SettingsSection?) = Section(SettingsSection.CAPTIONS, shown) {
     val captions = rememberPref(model.prefs, CaptionsLanguagePref)

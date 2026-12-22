@@ -59,7 +59,7 @@ fun rememberSecretState(prefs: PrefStore): SecretState {
     return flow.collectAsStateWithLifecycle(initialValue = initial).value
 }
 
-/** The Secrets row of Privacy › App lock: where secrets are stored, a warning without a working store, and the sign-ins to enter again. */
+/** The Secrets row of Privacy & security › App lock: where secrets are stored, a warning without a working store, and the sign-ins to enter again. */
 @Composable
 fun SecretsRow(model: SettingsModel) {
     val prefs = model.prefs

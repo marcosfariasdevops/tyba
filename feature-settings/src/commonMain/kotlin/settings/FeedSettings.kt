@@ -1,10 +1,16 @@
 package io.gitlab.marcosfariasdev.tyba.sharedui.settings
 
+import androidx.compose.foundation.layout.Box
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.SettingsRes
 import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.feed_start_last_used
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.FeedStart
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.series.EpisodeBlockPresets
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ChoiceRow
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.GroupSizeRow
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.LibrarySection
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Section
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Setting
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SettingsModel
@@ -18,10 +24,17 @@ import io.gitlab.marcosfariasdev.tyba.uicore.resources.feed_kind_videos
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
 
-/** Library & feed › Feed: the type the Feed opens on. */
+/** Feed & library › Feed: the type the Feed opens on. */
 @Composable
 fun FeedSection(model: SettingsModel, shown: SettingsSection?) = Section(SettingsSection.FEED, shown) {
     ChoiceRow(Setting.feedStart, model.prefs, FeedStart.entries.map { it to stringResource(it.label) })
+}
+
+/** Feed & library › Library: the section it opens on, and how many episodes a series' groups hold. */
+@Composable
+fun LibraryDefaultsSection(model: SettingsModel, shown: SettingsSection?) = Section(SettingsSection.LIBRARY, shown) {
+    Box(Modifier.testTag("library-start")) { ChoiceRow(Setting.libraryStart, model.prefs, LibrarySection.entries.map { it to stringResource(it.label) }) }
+    GroupSizeRow(Setting.seriesEpisodesPerGroup, model.prefs, EpisodeBlockPresets)
 }
 
 private val FeedStart.label: StringResource

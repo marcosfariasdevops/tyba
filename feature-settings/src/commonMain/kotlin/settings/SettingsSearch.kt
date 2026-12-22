@@ -48,7 +48,7 @@ fun rememberSettingTexts(): List<SettingText> {
                 getString(e.title),
                 e.searchHint?.let { getString(it) },
                 getString(e.section.category.title),
-                if (e.section.category.sections.size > 1) getString(e.section.title) else null,
+                if (e.section.named) getString(e.section.title) else null,
                 e.help?.let { getString(it) },
             )
         }

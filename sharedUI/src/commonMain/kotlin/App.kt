@@ -332,7 +332,7 @@ fun App(modifier: Modifier = Modifier, desktop: DesktopUi? = null, lock: AppLock
                     overlays,
                     saver = listSaver(
                         save = { listOf(it.lastDestination.name, it.settingsSection?.name) },
-                        restore = { Navigator(navState, overlays, Destination.valueOf(it[0] as String), it[1]?.let { name -> SettingsSection.entries.firstOrNull { s -> s.name == name } }) },
+                        restore = { Navigator(navState, overlays, Destination.valueOf(it[0] as String), it[1]?.let(SettingsSection::of)) },
                     ),
                 ) { Navigator(navState, overlays) }
                 // why: ADR 0012, a tray request or a notice that arrives while locked waits for the unlock instead of being dropped

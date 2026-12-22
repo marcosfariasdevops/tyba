@@ -1,7 +1,7 @@
 <resources>
     <string name="feed_stop">停止</string>
     <string name="feed_refresh">刷新</string>
-    <string name="feed_empty_no_subs">还没有订阅。请在“订阅”中添加，或在 设置 › 数据与备份 中导入。</string>
+    <string name="feed_empty_no_subs">还没有订阅。请在“订阅”中添加，或在 设置 › 设备、同步与备份 中导入。</string>
     <plurals name="feed_empty_recent">
         <item quantity="one">最近 %1$d 天没有新内容。</item>
         <item quantity="other">最近 %1$d 天没有新内容。</item>

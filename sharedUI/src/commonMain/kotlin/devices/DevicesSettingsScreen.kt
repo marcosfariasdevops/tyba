@@ -8,13 +8,15 @@ import org.koin.compose.viewmodel.koinViewModel
 
 /**
  * Settings › Devices as the page Settings draws through the slot the app shell passes: [DevicesSettings] over [DevicesViewModel] and
- * [PairingViewModel], taken from the graph. [onJoinWatch] opens Watch together's link entry, from App.
+ * [PairingViewModel], taken from the graph. [onJoinWatch] opens Watch together's link entry, from App; [pages] are the tiles
+ * of the category's other pages.
  */
 @Composable
 internal fun DevicesSettingsScreen(
     onJoinWatch: () -> Unit,
     devicesViewModel: DevicesViewModel = koinViewModel(),
     pairingViewModel: PairingViewModel = koinViewModel(),
+    pages: @Composable () -> Unit = {},
 ) {
     val devices by devicesViewModel.uiState.collectAsStateWithLifecycle()
     // why: collected by the dialog that reads it, so nothing runs for the pairing flow while no dialog is open
@@ -41,5 +43,5 @@ internal fun DevicesSettingsScreen(
             onJoinWatch,
         )
     }
-    DevicesSettings(devices, events, pairing, pairingViewModel.events, null)
+    DevicesSettings(devices, events, pairing, pairingViewModel.events, null, pages)
 }

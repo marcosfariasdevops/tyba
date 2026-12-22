@@ -54,11 +54,11 @@ fun audioQualityOptions(): List<Pair<AudioQuality, String>> = listOf(
 @Composable
 private fun <T> withSame(options: List<Pair<T, String>>): List<Pair<T?, String>> = listOf<Pair<T?, String>>(null to stringResource(SettingsRes.string.datasaver_same)) + options
 
-/** Downloads & data › Image quality. */
+/** Downloads & storage › Image quality. */
 @Composable
 fun ImagesSection(model: SettingsModel, shown: SettingsSection?) = Section(SettingsSection.IMAGES, shown) { ImageRows(model) }
 
-/** Downloads & data › On mobile data. */
+/** Downloads & storage › On mobile data. */
 @Composable
 fun MeteredSection(model: SettingsModel, shown: SettingsSection?) = Section(SettingsSection.METERED, shown) { MeteredRows(model) }
 

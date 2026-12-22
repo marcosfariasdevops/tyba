@@ -1,7 +1,7 @@
 <resources>
     <string name="feed_stop">Stop</string>
     <string name="feed_refresh">Refresh</string>
-    <string name="feed_empty_no_subs">No subscriptions yet. Add some in Subscriptions, or import them in Settings › Data &amp; backup.</string>
+    <string name="feed_empty_no_subs">No subscriptions yet. Add some in Subscriptions, or import them in Settings › Devices, sync &amp; backup.</string>
     <plurals name="feed_empty_recent">
         <item quantity="one">Nothing new in the last %1$d day.</item>
         <item quantity="other">Nothing new in the last %1$d days.</item>

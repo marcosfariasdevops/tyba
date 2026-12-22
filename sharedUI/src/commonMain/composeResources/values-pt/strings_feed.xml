@@ -1,7 +1,7 @@
 <resources>
     <string name="feed_stop">Parar</string>
     <string name="feed_refresh">Atualizar</string>
-    <string name="feed_empty_no_subs">Nenhuma inscrição ainda. Adicione em Inscrições ou importe em Configurações › Dados e backup.</string>
+    <string name="feed_empty_no_subs">Nenhuma inscrição ainda. Adicione em Inscrições ou importe em Configurações › Dispositivos, sincronização e backup.</string>
     <plurals name="feed_empty_recent">
         <item quantity="one">Nada de novo no último %1$d dia.</item>
         <item quantity="other">Nada de novo nos últimos %1$d dias.</item>
