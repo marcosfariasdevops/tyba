@@ -170,6 +170,8 @@ internal fun testBookReaderViewModel(graph: TestGraph, item: PlayItem): BookRead
     graph.prefs,
     graph.ioDispatcher,
     graph.scope,
+    LinkTrustUseCase(graph.linkResolver, graph.gatekeeper),
+    testItemActions(graph),
 )
 
 /** Settings' ViewModel over [graph], as Koin builds it at the destination (docs/ui.md); a test hands its pages [SettingsViewModel.model]. */
@@ -214,6 +216,8 @@ internal fun testReaderViewModel(graph: TestGraph, chapter: PlayItem, startPage:
     graph.watchTogether,
     graph.prefs,
     graph.scope,
+    LinkTrustUseCase(graph.linkResolver, graph.gatekeeper),
+    testItemActions(graph),
     ReaderOpen(chapter, startPage),
 )
 

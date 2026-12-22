@@ -57,7 +57,7 @@ import kotlinx.coroutines.runBlocking
 import kotlin.test.Test
 import kotlin.test.assertTrue
 
-/** The video page under the title (#448): no tabs; the description collapses under the title, comments are the only content below. */
+/** The video page under the title (#448): no tabs; the details collapse under the title, comments are the only content below. */
 @OptIn(ExperimentalTestApi::class)
 class PlayerDetailsTest {
     private val item = PlayItem("s", "v", ContentType.VIDEO, "A video", "u")
@@ -105,9 +105,9 @@ class PlayerDetailsTest {
         waitForText("first comment")
         onNodeWithText("The description text").assertDoesNotExist()
         onNodeWithText("Description").assertDoesNotExist()
-        onNodeWithContentDescription("Show description").performClick()
+        onNodeWithContentDescription("Show details").performClick()
         waitForText("The description text")
-        onNodeWithContentDescription("Hide description").performClick()
+        onNodeWithContentDescription("Hide details").performClick()
         waitUntil { runCatching { onNodeWithText("The description text").assertDoesNotExist() }.isSuccess }
     }
 
@@ -117,7 +117,7 @@ class PlayerDetailsTest {
         val row = onNodeWithTag("details-channel").getBoundsInRoot()
         val arrow = onNodeWithTag("details-expand").getBoundsInRoot()
         assertTrue(arrow.right > row.right - 64.dp, "the arrow sits at the row's right end")
-        onNodeWithContentDescription("Show description").performClick()
+        onNodeWithContentDescription("Show details").performClick()
         waitForText("The description text")
         assertTrue(onNodeWithTag("details-description").getBoundsInRoot().top >= row.bottom, "the description opens under the channel row")
     }
@@ -125,7 +125,7 @@ class PlayerDetailsTest {
     @Test fun withCommentsOffTheDescriptionOpensAndNothingIsBelow() = runComposeUiTest {
         show(ui = { CommentsUi(false, false, CommentsMode.OFF, null, null, belowOff = SurfaceOff.GLOBAL_SWITCH) }, fetch = null)
         onNodeWithText("The description text").assertExists()
-        onNodeWithContentDescription("Hide description").assertExists()
+        onNodeWithContentDescription("Hide details").assertExists()
         onNodeWithTag("details-comments").assertDoesNotExist()
     }
 
@@ -182,10 +182,10 @@ class PlayerDetailsTest {
         runBlocking { lib.subscriptions.subscribe("s", CreatorRef("UC1", "Alice"), emptySet()) }
         show(lib, now = playing.copy(item = item.copy(creatorId = "UC1", creatorName = "Alice"))) { Page(emptyList()) }
         waitUntil { runCatching { onNodeWithText("Unsubscribe").assertExists() }.isSuccess }
-        onNodeWithContentDescription("Show description").performClick()
+        onNodeWithContentDescription("Show details").performClick()
         waitForText("The description text")
         onNodeWithText("Unsubscribe").assertExists()
-        onNodeWithContentDescription("Hide description").performClick()
+        onNodeWithContentDescription("Hide details").performClick()
         waitUntil { runCatching { onNodeWithText("The description text").assertDoesNotExist() }.isSuccess }
     }
 }
