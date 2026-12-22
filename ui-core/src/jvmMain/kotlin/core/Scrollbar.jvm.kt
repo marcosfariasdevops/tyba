@@ -38,12 +38,17 @@ private class RowsScrollbarAdapter(private val state: LazyGridState, private val
 
     override suspend fun scrollTo(scrollOffset: Double) {
         val by = scrollOffset - this.scrollOffset
-        if (abs(by) <= viewportSize) {
-            state.scrollBy(by.toFloat())
-        } else {
-            val to = scrollOffset.coerceIn(0.0, maxOf(0.0, contentSize - viewportSize))
-            val row = (to / rowSize).toInt().coerceIn(rowStarts.indices)
-            state.scrollToItem(rowStarts[row], (to - row * rowSize).toInt().coerceAtLeast(0))
+        when {
+            // why: the size is a guess from the rows in view, and a last row taller than them would stay out of reach of a thumb at the track's end
+            scrollOffset >= contentSize - viewportSize - 1 -> state.scrollToItem(maxOf(0, state.layoutInfo.totalItemsCount - 1))
+
+            abs(by) <= viewportSize -> state.scrollBy(by.toFloat())
+
+            else -> {
+                val to = scrollOffset.coerceAtLeast(0.0)
+                val row = (to / rowSize).toInt().coerceIn(rowStarts.indices)
+                state.scrollToItem(rowStarts[row], (to - row * rowSize).toInt().coerceAtLeast(0))
+            }
         }
     }
 }

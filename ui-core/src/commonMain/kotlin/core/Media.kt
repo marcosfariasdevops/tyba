@@ -8,6 +8,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.indication
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.layout.Arrangement
@@ -95,6 +96,8 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.ToggleButton
 import androidx.compose.material3.ToggleButtonDefaults
 import androidx.compose.material3.ToggleButtonShapes
+import androidx.compose.material3.TooltipAnchorPosition
+import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
@@ -140,6 +143,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.coerceAtLeast
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.compose.AsyncImage
@@ -1123,7 +1127,7 @@ fun MediaCard(
         // why: a portrait or square card reserves both title lines so cards in a row end at the same height; a landscape card, a card in a single column (largeAvatar) and one in a justified row, whose artwork lines up, keep their one-line minimum
         Text(if (blurred) title.masked() else title, Modifier.weight(1f).clearAndSetSemantics {}.sfwBlur(blurred), style = titleStyle, minLines = if (shape == CardShape.LANDSCAPE || largeAvatar || cell != null) 1 else 2, maxLines = 2, overflow = TextOverflow.Ellipsis)
         if (!compact) {
-            CardMenuSlot(stringResource(CoreRes.string.common_more), { menuState.atButton = true }) {
+            CardMenuSlot(stringResource(CoreRes.string.common_more), cell?.inset ?: Spacing.sm, { menuState.atButton = true }) {
                 ItemMenu(menuState.atButton, { menuState.atButton = false }, item, menu, actions, queueActions, creatorLink, copies = copies)
             }
         }
@@ -1168,11 +1172,25 @@ fun MediaCard(
     channelsDialog?.let { ChannelListScreen(it, onDismiss = { channelsDialog = null }) }
 }
 
-/** A grid card's menu button beside its title, with [menu] anchored to it. */
+private val MENU_SLOT = 20.dp
+private val MENU_TARGET = 48.dp
+private val MENU_STATE_LAYER = 40.dp
+
+/** How far under the top of its title a grid card's menu button takes taps. */
+internal val CardMenuReach: Dp = (MENU_SLOT + MENU_TARGET) / 2
+
+/** A grid card's menu button beside its title, with [menu] anchored to it; [inset] is the room between the slot's end and the card's edge. */
 // why: the slot is one title line tall, so the 48dp button lines up with the title without stretching the card
 @Composable
-internal fun CardMenuSlot(label: String, onClick: () -> Unit, menu: @Composable () -> Unit) = Box(Modifier.padding(start = Spacing.xs).size(width = 20.dp, height = 20.dp), contentAlignment = Alignment.Center) {
-    IconAction(Icons.Default.MoreVert, label, onClick, Modifier.requiredSize(48.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+internal fun CardMenuSlot(label: String, inset: Dp, onClick: () -> Unit, menu: @Composable () -> Unit) = Box(Modifier.padding(start = Spacing.xs).size(MENU_SLOT), contentAlignment = Alignment.Center) {
+    val interaction = remember { MutableInteractionSource() }
+    // why: the card's shape cuts what sticks out of it, so the button moves in by that much while its icon and state layer stay on the artwork's edge
+    val shift = ((MENU_TARGET - MENU_SLOT) / 2 - inset).coerceAtLeast(0.dp)
+    Tip(label, TooltipAnchorPosition.Below) {
+        Box(Modifier.offset(x = -shift).requiredSize(MENU_TARGET).clickable(interaction, indication = null, role = Role.Button, onClick = onClick), contentAlignment = Alignment.Center) {
+            Icon(Icons.Default.MoreVert, label, Modifier.offset(x = shift).indication(interaction, ripple(bounded = false, radius = MENU_STATE_LAYER / 2)), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+    }
     menu()
 }
 

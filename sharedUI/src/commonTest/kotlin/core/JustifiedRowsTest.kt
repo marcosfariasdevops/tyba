@@ -107,6 +107,20 @@ class JustifiedRowsTest {
         }
     }
 
+    /** A pane dragged nearly shut leaves the grid no width, and a card must still take a slot and have a size. */
+    @Test fun aGridWithNoRoomStillGivesEveryCardASizeAndASlot() {
+        val aspects = mixed(12)
+        val picked = rowRule(GridLayout(FeedDensity(columns = 3), 0.dp), 0.dp, compactWindow = false)
+        for (width in listOf((-40).dp, 0.dp, 1.dp, 20.dp)) {
+            for (rule in listOf(rule, phone, picked)) {
+                val plan = justifiedPlan(aspects, width, rule)
+                assertEquals(aspects.size, plan.cells.size)
+                assertTrue(plan.cells.all { it.width > 0.dp && it.height > 0.dp }, "$width $rule")
+                for (slots in listOf(0, 1, 7)) assertTrue(aspects.indices.all { plan.span(slots, it) >= 1 }, "$width in $slots slots")
+            }
+        }
+    }
+
     @Test fun aDayThatStartsMidRowIsNamedOverItsFirstCard() {
         val plan = justifiedPlan(listOf(LANDSCAPE, PORTRAIT, SQUARE, LANDSCAPE), wide, rule, dayStarts = setOf(0, 3))
         assertTrue(plan.cells.all { it.labelled })

@@ -975,11 +975,11 @@ class FeedViewModelTest : UiTest() {
         assertEquals(listOf(HighlightKind.PODCASTS, HighlightKind.VIDEOS), state.highlights.map { it.kind })
     }
 
-    @Test fun theStripsChannelClearsWhenThePicksChange() = runTest {
+    @Test fun aViewsChannelClearsWhenThePicksChange() = runTest {
         seed(item("a", "A", 1))
         val handle = SavedStateHandle()
         val vm = viewModel(handle)
-        vm.pick("rss/c1")
+        vm.openChannelView(graph.get(), "rss/c1")
         assertEquals("rss/c1", vm.uiState.first { it.channel != null }.channel)
         assertEquals("rss/c1", viewModel(handle.restored()).uiState.first { it.channel != null }.channel)
         vm.select(FeedFilter(types = setOf(ContentType.VIDEO)))
@@ -1561,26 +1561,23 @@ class FeedViewModelTest : UiTest() {
         assertFalse(viewModel().uiState.first { it.items != null }.hideWatched)
     }
 
-    @Test fun aPickedChannelReadsItsOwnPagesAndTheStripKeepsTheOthers() = runTest {
+    @Test fun aViewsChannelReadsItsOwnPagesUntilItsChipIsRemoved() = runTest {
         db.subscriptions().upsert(Subscription("rss", "quiet", "Quiet"))
         db.subscriptions().upsert(Subscription("rss", "loud", "Loud"))
         // why: the quiet channel's entry is older than a whole page of the loud one's, so only the query can find it
         db.feed().upsertAll(List(FEED_PAGE + 5) { n -> item("l$n", "Loud $n", 1_000L + n, creator = "loud") } + item("q", "Quiet upload", 1, creator = "quiet") + item("q2", "Quiet again", DAY - 1, creator = "quiet"))
         val vm = viewModel()
-        val all = vm.uiState.first { it.items?.size == FEED_PAGE }
-        assertEquals(setOf("quiet", "loud"), all.strip.mapTo(HashSet()) { it.creatorId })
+        vm.uiState.first { it.items?.size == FEED_PAGE }
 
-        vm.pick("rss/quiet")
+        vm.openChannelView(graph.get(), "rss/quiet")
 
         val picked = vm.uiState.first { it.items?.size == 2 }
         assertEquals(listOf("Quiet again", "Quiet upload"), picked.items.orEmpty().map { it.title })
         assertTrue(picked.narrowed)
-        assertEquals(setOf("quiet", "loud"), picked.strip.mapTo(HashSet()) { it.creatorId })
 
-        vm.pick(null)
+        vm.removeApplied(AppliedChoice.Channel("rss/quiet"))
 
-        val back = vm.uiState.first { it.items?.size == FEED_PAGE }
-        assertEquals(setOf("quiet", "loud"), back.strip.mapTo(HashSet()) { it.creatorId })
+        assertNull(vm.uiState.first { it.items?.size == FEED_PAGE }.channel)
     }
 
     @Test fun aTypeFeedRestsOnlyTheMediaPicksOfTheAppliedList() = runTest {
@@ -1674,7 +1671,7 @@ class FeedViewModelTest : UiTest() {
                 it.offeredSources.toSet() == setOf("comicA", "comicB", "vid") && it.frequencies == listOf(UploadFrequency.DAILY, UploadFrequency.WEEKLY) && it.selection == picked
         }
         vm.search("comic")
-        vm.pick("comicA/ca0")
+        vm.openChannelView(graph.get(), "comicA/ca0", picked)
         val expectedApplied = setOf(
             AppliedChoice.Group(groupId, excluded = false),
             AppliedChoice.Source("vid"),

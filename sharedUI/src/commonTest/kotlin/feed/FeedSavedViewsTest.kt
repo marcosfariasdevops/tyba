@@ -119,8 +119,8 @@ class FeedSavedViewsTest : UiTest() {
         seed()
         val vm = viewModel()
         vm.loaded()
-        vm.pickMedia(FeedKind.COMICS)
-        vm.pick("rss/c2")
+        vm.openChannelView(stored, "rss/c2", FeedFilter(types = setOf(ContentType.COMIC)))
+        vm.savedViews.first { it.active?.name == "rss/c2" }
         vm.hideWatched(true)
         val id = vm.saved("Comics")
         assertFalse(vm.savedViews.first { it.active != null }.changed)

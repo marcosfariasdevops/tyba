@@ -9,6 +9,7 @@ import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onLast
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextReplacement
@@ -30,6 +31,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.UiTest
 import io.gitlab.marcosfariasdev.tyba.sharedui.filter.FacetKind
 import io.gitlab.marcosfariasdev.tyba.sharedui.runComposeUiTest
 import io.gitlab.marcosfariasdev.tyba.sharedui.testGraph
+import io.gitlab.marcosfariasdev.tyba.sharedui.testShell
 import io.gitlab.marcosfariasdev.tyba.sharedui.textDialogWidth
 import io.gitlab.marcosfariasdev.tyba.testing.TestGraph
 import kotlinx.coroutines.flow.first
@@ -37,7 +39,7 @@ import kotlinx.coroutines.runBlocking
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
-/** docs/ui.md: the Feed's saved views are picked, saved and managed from one button, and a view that lost its picks shows no items. */
+/** docs/ui.md: the Feed's saved views are picked, saved and managed from one menu, behind a button or, on a compact window, in the bar's overflow menu, and a view that lost its picks shows no items. */
 @OptIn(ExperimentalTestApi::class)
 class FeedViewsUiTest : UiTest() {
     private val now = System.currentTimeMillis()
@@ -58,9 +60,9 @@ class FeedViewsUiTest : UiTest() {
 
     private fun item(type: ContentType) = hasContentDescription("${type.name} upload", substring = true)
 
-    private fun ComposeUiTest.open(graph: TestGraph) {
-        setContent { TestHost(graph) { FeedScreen({}, onOpenSubscriptions = {}) } }
-        waitUntilAtLeastOneExists(hasTestTag("feed-views-action"), 10_000)
+    private fun ComposeUiTest.open(graph: TestGraph, compact: Boolean = true) {
+        setContent { TestHost(graph, shell = testShell(expanded = !compact)) { FeedScreen({}, onOpenSubscriptions = {}) } }
+        waitUntilAtLeastOneExists(hasTestTag("feed-filter-action"), 10_000)
     }
 
     private fun ComposeUiTest.click(tag: String) {
@@ -68,8 +70,15 @@ class FeedViewsUiTest : UiTest() {
         onNodeWithTag(tag).performClick()
     }
 
-    private fun ComposeUiTest.pickInMenu(label: String) {
-        click("feed-views-action")
+    private fun ComposeUiTest.pickInMenu(label: String, compact: Boolean = true) {
+        if (compact) {
+            onNodeWithTag("feed-views-action").assertDoesNotExist()
+            onNodeWithContentDescription("More options").performClick()
+            waitUntilAtLeastOneExists(hasText("Saved views"), 10_000)
+            onNode(hasText("Saved views") and hasClickAction()).performClick()
+        } else {
+            click("feed-views-action")
+        }
         waitUntilAtLeastOneExists(hasText(label), 10_000)
         onNode(hasText(label) and hasClickAction()).performClick()
     }
@@ -119,8 +128,8 @@ class FeedViewsUiTest : UiTest() {
         val graph = seeded()
         val first = graph.saved("Podcasts", ViewFacet(FacetKind.MEDIA.name, ContentType.PODCAST.name))
         val second = graph.saved("Videos", ViewFacet(FacetKind.MEDIA.name, ContentType.VIDEO.name))
-        open(graph)
-        pickInMenu("Manage views")
+        open(graph, compact = false)
+        pickInMenu("Manage views", compact = false)
         click("feed-view-more-$first")
         waitUntilAtLeastOneExists(hasText("Rename view"), 10_000)
         onNode(hasText("Rename view") and hasClickAction()).performClick()
@@ -142,5 +151,14 @@ class FeedViewsUiTest : UiTest() {
         onAllNodes(hasText("Delete") and hasClickAction()).onLast().performClick()
         waitUntilDoesNotExist(hasTestTag("feed-view-row-$first"), 10_000)
         assertEquals(listOf(second), graph.views.views(ViewSurface.FEED).value.map { it.id })
+    }
+
+    /** On a wider window the button has the room, so the overflow menu does not name the views a second time. */
+    @Test fun aWiderWindowKeepsTheButtonAlone() = runComposeUiTest(1300, 900) {
+        open(seeded(), compact = false)
+        onNodeWithTag("feed-views-action").assertExists()
+        onNodeWithContentDescription("More options").performClick()
+        waitUntilAtLeastOneExists(hasText("Refresh all"), 10_000)
+        onNode(hasText("Saved views") and hasClickAction()).assertDoesNotExist()
     }
 }
