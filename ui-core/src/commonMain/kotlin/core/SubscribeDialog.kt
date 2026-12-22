@@ -53,7 +53,7 @@ import org.jetbrains.compose.resources.stringResource
 
 /**
  * The Subscribe dialog over [model], the user's groups (null while they load): [onConfirm] gets the ticked group ids and the new group names, then the
- * dialog closes. [series] words it for following a series (ADR 0019).
+ * dialog closes. [series] words it for following a series (ADR 0019), and [masked] leaves out whom it is about, over a page the content gate blurs.
  */
 @Composable
 fun SubscribeDialog(
@@ -62,6 +62,7 @@ fun SubscribeDialog(
     creator: CreatorRef,
     onDismiss: () -> Unit,
     series: Boolean = false,
+    masked: Boolean = false,
     onConfirm: suspend (Set<Long>, List<String>) -> Unit,
 ) {
     val scope = rememberCoroutineScope()
@@ -83,7 +84,7 @@ fun SubscribeDialog(
         }
     }
     AdaptiveDialog(
-        stringResource(if (series) CoreRes.string.series_follow_title else CoreRes.string.subscribe_title, creator.name),
+        stringResource(if (series) CoreRes.string.series_follow_title else CoreRes.string.subscribe_title, if (masked) creator.name.masked() else creator.name),
         onDismiss,
         confirmButton = {
             ConfirmButton(stringResource(if (series) CoreRes.string.series_follow else CoreRes.string.subscribe_confirm), Icons.Default.Check, {
