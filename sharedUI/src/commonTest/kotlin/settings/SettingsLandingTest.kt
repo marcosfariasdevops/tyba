@@ -204,8 +204,10 @@ class SettingsLandingTest : UiTest() {
             Box(Modifier.size(10.dp).focusRequester(keyboard).focusTarget())
             if (loaded) SettingRow(Setting.updatesChannels)
         }
-        runOnIdle { keyboard.requestFocus() }
         hit(Setting.updatesChannels)
+        // why: the hit opens the page, so only then is there something on it to focus
+        runOnIdle { keyboard.requestFocus() }
+        waitForIdle()
         assertEquals(Setting.updatesChannels.id, focus.target?.id)
         onNodeWithTag("settings-detail-pane").input()
         waitForIdle()
