@@ -446,7 +446,7 @@ globalThis.extension = {
         on(scope) { shelf.rest("v1", 3) }
         assertEquals(true, shelf.until { it.open?.loadingRest == true }.open?.more)
         held.complete(Unit)
-        val open = assertNotNull(shelf.until { it.open?.loadingRest == false && it.open?.chapters?.size == 5 }.open)
+        val open = assertNotNull(shelf.until { it.open?.loadingRest == false && it.open.chapters.size == 5 }.open)
         assertEquals(3, asked)
         assertEquals(true, open.more)
     }
