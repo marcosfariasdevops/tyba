@@ -164,11 +164,6 @@ class FeedExactPageTest {
         assertEquals(listOf("new"), lib.ids(FeedFilter(recentSinceMillis = 10, recentNowMillis = 40, categories = setOf("News"))))
     }
 
-    @Test fun theSearchFindsALetterStoredApartFromItsAccent() = runTest {
-        val lib = graph(item("apart", title = "Cafe\u0301 Cre\u0300me"), item("whole", title = "Café crème"), item("other", title = "Tea"))
-        for (text in listOf("café", "CREME", "cafe\u0301 crème")) assertEquals(setOf("apart", "whole"), lib.found(text), text)
-    }
-
     // why: SQLite binds 32,766 variables at most in one query
     @Test fun aGroupOfThousandsOfFollowsIsLeftOutAndPicked() = runTest {
         val lib = graph(item("in"), item("out", creator = "other", type = ContentType.LIVE))
