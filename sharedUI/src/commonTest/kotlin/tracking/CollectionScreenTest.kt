@@ -171,7 +171,10 @@ class CollectionScreenTest : UiTest() {
         val gone = saved("Old list", "Gone")
         open(graph, wide = false)
         fun pick(id: String) {
-            onNodeWithTag("collection-views-action").performClick()
+            // why: a phone's quick row has no room for the button
+            onNodeWithTag("collection-views-action").assertDoesNotExist()
+            onNodeWithTag("collection-more").performClick()
+            onNode(hasText("Saved views") and hasClickAction()).performClick()
             waitUntilAtLeastOneExists(hasTestTag("collection-view-$id"), 10_000)
             onNodeWithTag("collection-view-$id").performClick()
         }
@@ -191,6 +194,23 @@ class CollectionScreenTest : UiTest() {
         onNode(hasText("Open the default") and hasClickAction()).performClick()
         waitUntilAtLeastOneExists(card("Beta"), 10_000)
         onNodeWithTag("collection-views-active").assertDoesNotExist()
+    }
+
+    @Test fun aWiderWindowHasTheSavedViewsBesideTheFiltersAlone() = runComposeUiTest(1300, 900) {
+        open(library())
+        onNodeWithTag("collection-views-action").assertExists()
+        onNodeWithTag("collection-more").performClick()
+        onNode(hasText("Statistics") and hasClickAction()).assertExists()
+        onNode(hasText("Saved views") and hasClickAction()).assertDoesNotExist()
+    }
+
+    @Test fun onlyAllWorksHasSavedViewsInItsOverflow() = runComposeUiTest(400, 900) {
+        val bar = SectionBar("In progress", null)
+        setContent { TestHost(library(), shell = testShell()) { TrackingScreen(CollectionList(TrackStatus.CURRENT), 400.dp, bar, {}, {}) } }
+        waitUntilAtLeastOneExists(card("Alpha"), 10_000)
+        onNodeWithTag("collection-more").performClick()
+        onNode(hasText("Statistics") and hasClickAction()).assertExists()
+        onNode(hasText("Saved views")).assertDoesNotExist()
     }
 
     @Test fun theSearchFiltersTheWorksInPlace() = runComposeUiTest(1300, 900) {
