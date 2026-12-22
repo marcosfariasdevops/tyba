@@ -224,8 +224,9 @@ public class SeriesShelf internal constructor(
     }
 
     /**
-     * Loads every page source volume [id] has left, one after another (at most [WALK_TO_END_MAX_PAGES]), saying so meanwhile ([ShelfVolume.loadingRest]);
-     * a failure stops it, keeps what was loaded and sets its error.
+     * Loads the pages source volume [id] has left, one after another, saying so meanwhile ([ShelfVolume.loadingRest]). A failure stops it, keeps what was
+     * loaded and sets its error. One call loads at most [WALK_TO_END_MAX_PAGES] pages, so a source that never ends does not hold the page; the volume then
+     * still says it has [more][ShelfVolume.more], and another call goes on from there.
      */
     public fun rest(id: String): Unit = rest(id, WALK_TO_END_MAX_PAGES)
 
