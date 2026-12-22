@@ -26,6 +26,9 @@ on:
         description: Restore no cache
         type: boolean
         default: false
+    secrets:
+      GRADLE_ENCRYPTION_KEY:
+        required: false
 
 # why: a newer push to a pull request makes the running job's result stale. A push to dev or master runs to the end: the release
 # gate waits for the run of the tagged commit, which a later push must not cancel
@@ -112,15 +115,19 @@ jobs:
         run: '"$RUNNER_TEMP/gitleaks" git --no-banner --redact .'
       # why: on a pull request each of these passes at once when it changes nothing they read (ADR 0016); a push runs them in full
       - name: docs
+        # why: in a benchmark these read an old tree with this branch's CI files, so one may fail; the jobs must be measured all the same
+        continue-on-error: ${{ env.FIXED_COMMIT != '' }}
         env:
           BASE_REF: ${{ inputs.base-ref || github.base_ref }}
         run: sh scripts/check/docs.sh ${BASE_REF:+"origin/$BASE_REF"}
       - name: agents
+        continue-on-error: ${{ env.FIXED_COMMIT != '' }}
         run: sh scripts/check/agents.sh
       # why: scripts/check/fast.sh (the pre-push hook) pins the ktlint jar by checksum; a ktlint bump that misses the pin fails here
       - name: ktlint pin
         run: sh scripts/check/fast.sh --pin
       - name: affected-test
+        continue-on-error: ${{ env.FIXED_COMMIT != '' }}
         env:
           BASE_REF: ${{ inputs.base-ref || github.base_ref }}
         run: |
@@ -139,6 +146,7 @@ jobs:
       - name: desktop-paths-test
         run: sh scripts/ci/desktop-paths-test.sh
       - name: nightly-test
+        continue-on-error: ${{ env.FIXED_COMMIT != '' }}
         env:
           BASE_REF: ${{ inputs.base-ref || github.base_ref }}
         run: |
@@ -148,6 +156,7 @@ jobs:
             sh scripts/ci/nightly-test.sh
           fi
       - name: dev-scripts-test
+        continue-on-error: ${{ env.FIXED_COMMIT != '' }}
         env:
           BASE_REF: ${{ inputs.base-ref || github.base_ref }}
         run: |

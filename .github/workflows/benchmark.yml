@@ -43,5 +43,6 @@ jobs:
       base: ${{ inputs.base }}
       base-ref: ${{ inputs.gate == 'light' && 'milestone/benchmark' || 'benchmark' }}
       cold: ${{ inputs.cold }}
-    # why: only GRADLE_ENCRYPTION_KEY, without which no configuration cache entry of dev can be read
-    secrets: inherit
+    # why: without this key no configuration cache entry of dev can be read; the jobs get no other secret
+    secrets:
+      GRADLE_ENCRYPTION_KEY: ${{ secrets.GRADLE_ENCRYPTION_KEY }}
