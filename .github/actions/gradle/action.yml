@@ -123,7 +123,12 @@ runs:
           ~/.gradle/caches/*/dependencies-accessors
           ~/.gradle/wrapper/dists
         key: ${{ env.GRADLE_HOME_KEY }}
-        restore-keys: gradle-home-
+        # why: until dev's first push with this file, dev holds one home per job, and the newest may be a small one (pitest's, 614 MB in run
+        # 51071889471), so a job asks for its own old one first. No shared home matches the first two lines: they go once dev has it
+        restore-keys: |
+          gradle-home-${{ github.job }}-
+          gradle-home-tests-
+          gradle-home-
         lookup-only: ${{ inputs.home != 'true' }}
     - if: ${{ inputs.cache == 'true' }}
       shell: bash
