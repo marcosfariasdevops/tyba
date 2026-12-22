@@ -817,6 +817,7 @@ internal class FeedViewModel(
 
     /** Hides the finished items in this view, or shows them, whatever the preference every view starts from says. */
     fun hideWatched(on: Boolean) {
+        editDraft { it.withHideWatched(on) }
         setHideFinished(on)
         refilter(selection.value)
     }
@@ -889,10 +890,7 @@ internal class FeedViewModel(
 
             is AppliedChoice.Channel -> pick(null)
 
-            AppliedChoice.HideWatched -> {
-                editDraft { it.withHideWatched(false) }
-                hideWatched(false)
-            }
+            AppliedChoice.HideWatched -> hideWatched(false)
 
             else -> {
                 inDraft { withoutApplied(it, choice) }
