@@ -151,9 +151,10 @@ class MediaLinkViewModel(
     private val refreshing = MutableStateFlow(false)
     private val reload = MutableStateFlow(0)
     private val error = MutableStateFlow<String?>(null)
+    private val attempts = MutableStateFlow(0)
 
     // why: one collection of the page, which fetches the unfollowed members, with the history of its Continue items riding on each answer
-    private val loaded: Flow<Pair<MediaLinkPage?, Map<String, HistoryEntry>>> = mediaLinks.mediaLinkPage(id).flatMapLatest { p ->
+    private val loaded: Flow<Pair<MediaLinkPage?, Map<String, HistoryEntry>>> = attempts.flatMapLatest { mediaLinks.mediaLinkPage(id) }.flatMapLatest { p ->
         progressOf(p?.continues.orEmpty()).onStart { emit(emptyMap()) }.map { p to it }
     }
 
@@ -258,9 +259,11 @@ class MediaLinkViewModel(
         addingMember.value = show
     }
 
-    /** Fetches every followed member again, and the open member's own page. */
+    /** Fetches every followed member again, the unfollowed ones when one of them failed, and the open member's own page. */
     fun refresh() {
         reload.value += 1
+        // why: the page fetches an unfollowed member once per collection, so one that failed is tried again only by collecting the page anew
+        if (uiState.value.page?.members.orEmpty().any { it.error != null }) attempts.value += 1
         if (refreshing.value) return
         val members = uiState.value.page?.link?.followed.orEmpty()
         refreshing.value = true

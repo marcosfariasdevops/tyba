@@ -18,6 +18,7 @@
     <string name="media_link_failed">无法关联：%1$s</string>
     <string name="media_link_part_of">在媒体关联 %1$s 中</string>
     <string name="media_link_member_label">%1$s，%3$s 上的%2$s</string>
+    <string name="media_link_member_on">%2$s 上的%1$s</string>
     <string name="media_link_avatar">头像</string>
     <string name="media_link_unlink">从媒体关联中移除</string>
     <string name="media_link_unlink_title">将 %1$s 从此媒体关联中移除？</string>

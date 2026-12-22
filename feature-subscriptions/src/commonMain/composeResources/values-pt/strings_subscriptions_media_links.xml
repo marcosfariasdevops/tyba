@@ -18,6 +18,7 @@
     <string name="media_link_failed">Não foi possível vincular: %1$s</string>
     <string name="media_link_part_of">No vínculo de mídia %1$s</string>
     <string name="media_link_member_label">%1$s, %2$s em %3$s</string>
+    <string name="media_link_member_on">%1$s em %2$s</string>
     <string name="media_link_avatar">Foto</string>
     <string name="media_link_unlink">Remover do vínculo de mídia</string>
     <string name="media_link_unlink_title">Remover %1$s deste vínculo de mídia?</string>
