@@ -6,12 +6,15 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.EntryRef
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.FeedItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.FeedMatch
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.HistoryEntry
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.ItemCategory
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.MediaLink
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.SubKey
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Subscription
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.key
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.distractions.HiddenWord
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.distractions.HiddenWordsPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.MaxContentRatingPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.groups.CategoryMode
 import io.gitlab.marcosfariasdev.tyba.testing.TestGraph
 import io.gitlab.marcosfariasdev.tyba.testing.testGraph
 import kotlinx.coroutines.flow.first
@@ -97,6 +100,48 @@ class FeedExactPageTest {
 
         lib.db.history().insertAll(listOf(HistoryEntry("a", "best", ContentType.VIDEO, "The match", "https://x/best", lastWatchedAtMillis = 1, finished = true)))
         assertEquals(emptyList(), lib.ids(FeedFilter(hideFinished = true)), "the copy of a finished video stays hidden with it")
+    }
+
+    @Test fun ofThreeCopiesTheBestOneThePicksKeepIsListedOnce() = runTest {
+        val lib = graph(
+            item("best", at = 9, title = "The match"),
+            item("m1", creator = "c2", source = "b", at = 8, title = "The match, mirrored"),
+            item("m2", creator = "c3", source = "c", at = 7, title = "The match, mirrored"),
+            item("after", creator = "c3", source = "c", at = 1, title = "Another, mirrored"),
+        )
+        val link = lib.db.mediaLinks().insert(MediaLink(name = "All three"))
+        lib.db.matches().insertAll(
+            listOf("a" to "best", "b" to "m1", "c" to "m2").map { (source, id) ->
+                FeedMatch(source, id, link, "g", preferred = id == "best", preferredSource = "a", preferredItemId = "best")
+            },
+        )
+        val mirrors = lib.groups.create("Mirrors", members = listOf(SubKey("b", "c2"), SubKey("c", "c3")))
+        val first = lib.groups.create("First", members = listOf(SubKey("a", "c1")))
+        lib.db.itemCategories().putAll(listOf(ItemCategory("b", "m1", "News"), ItemCategory("c", "m2", "News"), ItemCategory("c", "after", "News")))
+        lib.groups.setCategoryMode(CategoryMode.VIDEO)
+
+        assertEquals(listOf("best", "after"), lib.ids())
+        for (filter in listOf(FeedFilter(sources = setOf("b", "c")), FeedFilter(groupId = mirrors), FeedFilter(excludedGroups = setOf(first)), FeedFilter(categories = setOf("News")))) {
+            assertEquals(listOf("m1", "after"), lib.ids(filter), "$filter")
+            assertEquals(listOf("m1"), lib.ids(filter, limit = 1), "$filter")
+        }
+        assertEquals(setOf("m1", "after"), lib.found("mirrored"))
+        assertEquals(listOf("m2", "after"), lib.ids(FeedFilter(sources = setOf("c"))))
+    }
+
+    // why: SQLite binds 32,766 variables at most in one query
+    @Test fun aGroupOfThousandsOfFollowsIsLeftOutAndPicked() = runTest {
+        val lib = graph(item("in"), item("out", creator = "other", type = ContentType.LIVE))
+        val many = (1..9_000).map { Subscription("a", "x$it", "Channel $it") }
+        lib.db.subscriptions().insertIgnore(many)
+        val big = lib.groups.create("Big", types = setOf(ContentType.LIVE, ContentType.COMIC), members = many.map { it.key } + SubKey("a", "other"))
+
+        assertEquals(listOf("in"), lib.ids(FeedFilter(excludedGroups = setOf(big))))
+        assertEquals(listOf("out"), lib.ids(FeedFilter(groupId = big)))
+    }
+
+    @Test fun aLongPastedWordFindsNothingInsteadOfFailing() = runTest {
+        assertEquals(emptySet(), graph(item("one")).found("a".repeat(5_000)))
     }
 
     @Test fun aSearchFindsEveryWordInTitleChannelOrSeriesWhateverTheAccents() = runTest {

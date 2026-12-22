@@ -96,6 +96,7 @@ class FeedScrollTest : UiTest() {
         setContent { TestHost(lib) { FeedScreen({}, onOpenSubscriptions = {}, onSearchSources = { sent += it }) } }
         val field = hasSetTextAction()
         onAllNodes(field).onLast().performTextInput("video 7")
+        waitUntil(timeoutMillis = 10_000) { onAllNodes(card("Video 0")).fetchSemanticsNodes().isEmpty() }
         onNode(card("Video 7")).assertExists()
         onAllNodes(field).onLast().performTextReplacement("video 7x")
         onAllNodes(hasText("Search your sources")).onLast().performClick()

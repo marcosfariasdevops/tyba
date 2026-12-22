@@ -30,7 +30,12 @@ class FeedQueryPlanTest {
     private fun bind(sql: String, flags: Map<String, String>) = Regex(":(\\w+)").replace(sql) { m ->
         when (val name = m.groupValues[1]) {
             "limit" -> "50"
+
             "text" -> "''"
+
+            // why: these lists come as one JSON array each
+            "members", "memberCreators", "excludedGroupMembers" -> "'[\"x\"]'"
+
             else -> flags[name] ?: "'x'"
         }
     }
