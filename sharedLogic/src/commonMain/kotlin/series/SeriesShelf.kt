@@ -242,13 +242,15 @@ public class SeriesShelf internal constructor(
 
     /** Retries the full walk when volumes need it and it failed, independently of any volume page. */
     public fun retryWalk() {
-        if (raw.value.walk == ShelfWalk.FAILED && needsWalk(raw.value)) startWalk()
+        if (raw.value.walk == ShelfWalk.FAILED && needsWalk(raw.value)) startWalk(retry = true)
     }
 
     /** Retries what failed of volume [id]'s page: its own page and the walk of every chapter. */
     public fun retryAll(id: String) {
+        val asked = raw.value.pages[id]?.error != null
         retry(id)
-        retryWalk()
+        // why: the page is on its way again, so the walk waits for it instead of asking once more
+        if (raw.value.walk == ShelfWalk.FAILED && needsWalk(raw.value)) startWalk(retry = !asked)
     }
 
     // why: a pending page belongs to this page and reload generation; a refresh or replacement must win
@@ -337,13 +339,13 @@ public class SeriesShelf internal constructor(
         raw.update { it.copy(pages = it.pages + (id to page)) }
     }
 
-    private fun startWalk(): Job {
+    private fun startWalk(retry: Boolean = false): Job {
         walkJob?.cancel()
         // why: a reload keeps the volumes it already has while the chapters are walked again
         raw.update { if (it.walked != null) it.copy(walkError = null, walkErrorCause = null) else it.copy(walk = ShelfWalk.WALKING, walkError = null, walkErrorCause = null) }
         val job = scope.launch {
             runCatchingExceptions {
-                val all = everyChapter()
+                val all = everyChapter(retry)
                 raw.update { it.copy(walk = ShelfWalk.DONE, walked = all, walkError = null, walkErrorCause = null) }
             }.onFailure { e ->
                 raw.update { it.copy(walk = ShelfWalk.FAILED, walked = null, walkError = e.errorText(), walkErrorCause = e) }
@@ -353,11 +355,12 @@ public class SeriesShelf internal constructor(
         return job
     }
 
-    // why: a single section's first page is on the page already, so the walk goes on from it and a work that fits one page is not asked for twice
-    private suspend fun everyChapter(): List<Item> {
+    // why: a single section's first page is on the page already, so the walk goes on from it and a work that fits one page is not asked for twice; one
+    // that failed fails the walk too, and only a [retry] asks for it again
+    private suspend fun everyChapter(retry: Boolean): List<Item> {
         val only = series.sections.singleOrNull() ?: return entries.allChapters(source, series)
         val last = raw.value.pages[only.id]
-        fetch(only, retry = last != null && last.generation == generation && last.error != null && !last.continuationFailed).join()
+        fetch(only, retry = retry && last != null && last.generation == generation && last.error != null && !last.continuationFailed).join()
         val page = raw.value.pages[only.id]?.takeIf { it.generation == generation } ?: return entries.allChapters(source, series)
         if (!page.continuationFailed) page.errorCause?.let { throw it }
         return page.walk.rest().items

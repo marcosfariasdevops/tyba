@@ -235,10 +235,7 @@ private fun about(route: SeriesRoute, state: SeriesUiState, body: SeriesBody, ti
         myTags = tracked?.tagList.orEmpty(),
         libraryEntry = tracked?.let { work -> { LibraryEntry(work, state.settings.scale) { events.show(SeriesDialog.EDIT) } } },
         onOpenSource = series?.url?.takeIf { route.source != LOCAL_SOURCE && it.isNotBlank() }?.let { url ->
-            {
-                uri.openWeb(url)
-                Unit
-            }
+            { uri.openWeb(url) }
         },
     )
 }
