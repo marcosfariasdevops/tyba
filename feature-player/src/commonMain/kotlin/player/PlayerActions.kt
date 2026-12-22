@@ -142,7 +142,7 @@ private class Action(
 @Composable
 fun playerVotes(): Votes? = LocalPlayerActions.current.votes()
 
-/** The like count the actions bar and the stats row both show: the source's own, else the RYD one. */
+/** The like count the actions bar and the details both show: the source's own, else the RYD one. */
 fun playerLikes(n: NowPlaying, votes: Votes?): Long? = n.detail?.likes ?: votes?.likes
 
 @Composable

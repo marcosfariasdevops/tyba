@@ -172,7 +172,10 @@ fun MusicPlayer(player: PlayerUi, n: NowPlaying, es: EngineState, queue: PlayerQ
 @Composable
 private fun BoxScope.Backdrop(n: NowPlaying) {
     val context = LocalPlatformContext.current
-    AsyncImage(rememberBranded(n.item).thumbnail?.let { sourceImageModel(context, it, n.item.source) }, null, Modifier.matchParentSize().blur(60.dp).mediaCorrection(), contentScale = ContentScale.Crop)
+    // why: a blur over the whole window costs its layer on every frame, also with no artwork under it
+    rememberBranded(n.item).thumbnail?.let { art ->
+        AsyncImage(sourceImageModel(context, art, n.item.source), null, Modifier.matchParentSize().blur(60.dp).mediaCorrection(), contentScale = ContentScale.Crop)
+    }
     Box(Modifier.matchParentSize().background(Brush.verticalGradient(listOf(Color.Black.copy(alpha = 0.35f), Color.Black.copy(alpha = 0.75f)))))
 }
 
