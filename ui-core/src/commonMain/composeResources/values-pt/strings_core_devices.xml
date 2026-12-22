@@ -1,5 +1,5 @@
 <resources>
-    <string name="settings_devices_hint">Sincronizar com seus outros dispositivos</string>
+    <string name="settings_devices_hint">Pareamento, sincronização, backup, importar e exportar</string>
     <string name="devices_section_this">Este dispositivo</string>
     <string name="devices_section_paired">Seus dispositivos</string>
     <string name="devices_sync">Sincronizar com meus dispositivos</string>

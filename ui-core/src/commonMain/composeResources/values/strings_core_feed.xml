@@ -17,6 +17,8 @@
     <string name="feed_view">View</string>
     <string name="feed_start">Open the Feed on</string>
     <string name="feed_start_hint">The type the Feed shows when the app starts. A type picked in the Feed lasts until the app closes.</string>
+    <string name="feed_recent_window">Recent shows the last</string>
+    <string name="feed_recent_window_hint">How far back Recent and its highlights go in the Feed</string>
     <string name="feed_kind_automatic">Automatic</string>
     <string name="feed_kind_all">All</string>
     <string name="feed_kind_videos">Videos</string>

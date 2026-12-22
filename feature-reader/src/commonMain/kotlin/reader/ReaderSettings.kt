@@ -224,7 +224,7 @@ val VolumeKeys.label: StringResource get() = when (this) {
     VolumeKeys.INVERTED -> ReaderRes.string.reader_volume_keys_inverted
 }
 
-// why: the same groups show in the reader sheet and in Settings > Reader (docs/reader.md).
+// why: the same groups show in the reader sheet and in Settings > Reading (docs/reader.md).
 enum class ReaderTab(val title: StringResource) {
     READING(CoreRes.string.reader_tab_reading),
     LAYOUT(CoreRes.string.reader_tab_layout),

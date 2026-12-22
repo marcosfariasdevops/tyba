@@ -167,7 +167,7 @@ class ReaderViewModel(
     /** The pages of [item], to fetch the first ones of the next chapter ahead; null when they cannot be had. */
     suspend fun pagesOf(item: PlayItem): Pages? = neighbour { series.chapterPages(item.source, item.itemId) }
 
-    /** Drops the work's own reader settings, so it follows Settings › Reader again. */
+    /** Drops the work's own reader settings, so it follows Settings › Reading again. */
     fun resetToDefaults() {
         val seriesId = ref?.seriesId ?: return
         viewModelScope.launch { workReader.reset(chapter.source, seriesId) }

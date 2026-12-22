@@ -76,7 +76,7 @@ internal data class ExtensionPageUi(
 )
 
 /**
- * What Settings › Extensions draws (docs/ui.md). [installed] is null until the first query answers, so the first frame is not "none installed";
+ * What Settings › Sources & extensions draws (docs/ui.md). [installed] is null until the first query answers, so the first frame is not "none installed";
  * [page] is the page open below the entry page and [openId] the extension whose own page is open, with [extension] its settings. [sources], [keys],
  * [sourceOrder] (null while it loads) and [titlesGlobal] are what the entry page, the source order page and the pages' rows show.
  */
@@ -95,7 +95,7 @@ internal data class ExtensionsUiState(
 )
 
 /**
- * Settings › Extensions' state over [extensions] (docs/ui.md): the repos, the installed extensions and their domain grants, and which page is open.
+ * Settings › Sources & extensions' state over [extensions] (docs/ui.md): the repos, the installed extensions and their domain grants, and which page is open.
  * The open page and extension live in [handle], so they survive process death.
  */
 @OptIn(ExperimentalCoroutinesApi::class)

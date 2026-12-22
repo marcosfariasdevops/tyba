@@ -54,8 +54,8 @@
     <string name="reader_tap_zones_dismiss">Toque em qualquer lugar para fechar</string>
     <string name="reader_tap_zones_show">Mostrar zonas de toque</string>
     <string name="reader_settings_close">Fechar as configurações de leitura</string>
-    <string name="reader_saved_for_work">As mudanças aqui ficam salvas para esta obra. As outras seguem Configurações &gt; Leitor.</string>
-    <string name="reader_saved_as_default">Este capítulo não faz parte de uma obra, então as mudanças aqui alteram o padrão em Configurações &gt; Leitor.</string>
+    <string name="reader_saved_for_work">As mudanças aqui ficam salvas para esta obra. As outras seguem Configurações &gt; Leitura.</string>
+    <string name="reader_saved_as_default">Este capítulo não faz parte de uma obra, então as mudanças aqui alteram o padrão em Configurações &gt; Leitura.</string>
     <string name="reader_use_defaults">Usar o padrão</string>
     <plurals name="reader_missing">
         <item quantity="one">%1$d capítulo faltando no meio</item>

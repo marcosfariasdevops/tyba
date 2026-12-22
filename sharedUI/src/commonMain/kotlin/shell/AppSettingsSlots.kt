@@ -33,7 +33,7 @@ internal fun rememberSettingsSlots(lock: LockUi?, onJoinWatch: () -> Unit): Sett
             readAbout = { Res.readBytes("files/about/$it").decodeToString() },
             readerDefaults = { model, shown -> ReaderDefaultsSettings(model, shown) },
             sources = { section -> ExtensionSettingsScreen(section) },
-            devices = { DevicesSettingsScreen(join) },
+            devices = { pages -> DevicesSettingsScreen(join, pages = pages) },
             lockRows = { model -> LockSettingsRows(model, lock) },
             mihonImport = { preview, onDismiss, onDone -> MihonImportScreen(preview, onDismiss, onDone) },
             mihonNotImported = { result, onDismiss -> MihonNotImportedDialog(result, onDismiss) },

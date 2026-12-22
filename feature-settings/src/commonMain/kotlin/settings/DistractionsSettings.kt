@@ -21,7 +21,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.label
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberPref
 import org.jetbrains.compose.resources.stringResource
 
-/** Content & filters › Hide: what the feed, the player and search leave out. */
+/** Content & languages › Hide: what the feed, the player and search leave out. */
 @Composable
 fun DistractionsSettings(model: SettingsModel, shown: SettingsSection?) {
     Section(SettingsSection.DISTRACTIONS, shown) {
@@ -34,7 +34,7 @@ fun DistractionsSettings(model: SettingsModel, shown: SettingsSection?) {
     }
 }
 
-/** Content & filters › Content rating. */
+/** Content & languages › Content rating. */
 @Composable
 fun RatingSection(model: SettingsModel, shown: SettingsSection?) = Section(SettingsSection.RATING, shown) {
     Box(Modifier.testTag("age-rating")) { ChoiceRow(Setting.ageRating, model.prefs, ContentRating.entries.map { it to stringResource(it.label) }) }

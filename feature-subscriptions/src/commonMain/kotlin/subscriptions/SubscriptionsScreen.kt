@@ -118,7 +118,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.NotifyMenuItems
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.OverflowChipRow
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.RefreshBox
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.RowChip
-import io.gitlab.marcosfariasdev.tyba.sharedui.core.SettingsCategory
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.SettingsSection
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Sizes
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Spacing
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ViewAction
@@ -266,7 +266,7 @@ private fun SubscriptionsContent(state: SubscriptionsUiState, events: Subscripti
                 when {
                     loaded == null || rows == null || visible == null -> {}
 
-                    subs.isEmpty() && rows.isEmpty() -> EmptyState(Icons.Outlined.Subscriptions, stringResource(SubscriptionsRes.string.subs_empty), actionLabel = stringResource(CoreRes.string.nav_settings), onAction = { shell.nav.openSettings(SettingsCategory.DATA) })
+                    subs.isEmpty() && rows.isEmpty() -> EmptyState(Icons.Outlined.Subscriptions, stringResource(SubscriptionsRes.string.subs_empty), actionLabel = stringResource(CoreRes.string.nav_settings), onAction = { shell.nav.openSettings(SettingsSection.TRANSFER) })
 
                     visible.isEmpty() -> EmptyState(Icons.AutoMirrored.Outlined.Label, stringResource(SubscriptionsRes.string.subs_group_empty), actionLabel = stringResource(CoreRes.string.subs_manage_groups), onAction = onManageGroups)
 

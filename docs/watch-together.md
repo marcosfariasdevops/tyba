@@ -5,7 +5,7 @@ A watch session connects people following the same media. The creating device li
 ## Using a session
 
 1. Open a video or live stream, music track, comic chapter or book. Choose **Watch together** from its overflow menu. The invite sheet shows a QR code, a copyable link and the expiry time. Choose **New invite** for each additional guest.
-2. On another device, open **Settings > Devices > Join a watch session**. Paste or type the invite link, or scan the QR code on Android. Android can also open an invite from another app. Confirm the named host before connecting.
+2. On another device, open **Settings > Devices, sync & backup > Join a watch session**. Paste or type the invite link, or scan the QR code on Android. Android can also open an invite from another app. Confirm the named host before connecting.
 3. Compare the six-digit code on both devices. The guest confirms that the codes match and the device that created the session accepts the request. The app then opens the session item. Everyone needs access to it on their own device. For an imported book, each reader needs to import the same file.
 4. Open the participants sheet from the session chip in the player or reader. It shows each person's readiness (`Loading`, `Ready`, `Buffering`, `Paused` or `Failed` with a reason) and marks the current host. When playback is held, the chip names a participant who is loading, buffering or paused.
 5. The host can open a guest's menu to change their permissions, make them host or remove them. **Only I control playback** clears guest permissions. A guest can choose **Request control**. The host sees the request next to the guest's name and can grant playback control, make them host or decline from that guest's menu.

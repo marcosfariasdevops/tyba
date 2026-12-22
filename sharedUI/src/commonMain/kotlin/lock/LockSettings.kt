@@ -54,7 +54,7 @@ private fun timeoutOptions(): List<Pair<LockTimeout, String>> = listOf(
 private enum class SetupFor { TURN_ON, CHANGE }
 
 /**
- * Settings › Privacy › App lock: the switch, the timeout, changing the secret and locking now; Settings draws them through the slot the app
+ * Settings › Privacy & security › App lock: the switch, the timeout, changing the secret and locking now; Settings draws them through the slot the app
  * shell passes. [ui] is App's app lock, null where the platform has none.
  */
 @Composable

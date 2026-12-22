@@ -142,7 +142,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.QueueFeedback
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.RemotePlaylistRoute
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.RetryPolicy
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SeriesRoute
-import io.gitlab.marcosfariasdev.tyba.sharedui.core.SettingsCategory
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SettingsRoute
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SettingsSection
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Shell
@@ -332,7 +331,7 @@ fun App(modifier: Modifier = Modifier, desktop: DesktopUi? = null, lock: AppLock
                     overlays,
                     saver = listSaver(
                         save = { listOf(it.lastDestination.name, it.settingsSection?.name) },
-                        restore = { Navigator(navState, overlays, Destination.valueOf(it[0] as String), it[1]?.let { name -> SettingsSection.entries.firstOrNull { s -> s.name == name } }) },
+                        restore = { Navigator(navState, overlays, Destination.valueOf(it[0] as String), it[1]?.let(SettingsSection::of)) },
                     ),
                 ) { Navigator(navState, overlays) }
                 // why: ADR 0012, a tray request or a notice that arrives while locked waits for the unlock instead of being dropped
@@ -346,13 +345,13 @@ fun App(modifier: Modifier = Modifier, desktop: DesktopUi? = null, lock: AppLock
                         }
                     }
                 }
-                // why: the tray's device lines and Connect entry; the request carries a device id for the per-device page to come (#83), which Devices ignores for now
+                // why: the tray's device lines and Connect entry; the section, not the category alone, so a page left open there (Backup) gives way to the paired devices, whose page opens the device asked for
                 desktop?.openDevices?.let { openDevices ->
                     LaunchedEffect(openDevices, lock) {
                         openDevices.collect {
                             untilShown()
                             requestedDevicePage.value = it.deviceId
-                            navigator.openSettings(SettingsCategory.DEVICES)
+                            navigator.openSettings(SettingsSection.PAIRED_DEVICES)
                             if (it.pair) pairFromTray = true
                         }
                     }
@@ -429,7 +428,7 @@ fun App(modifier: Modifier = Modifier, desktop: DesktopUi? = null, lock: AppLock
                 val request = pairLink?.collectAsStateWithLifecycle()?.value
                 if (pairLink != null && request != null) {
                     DisposableEffect(request) {
-                        navigator.openSettings(SettingsCategory.DEVICES)
+                        navigator.openSettings(SettingsSection.PAIRED_DEVICES)
                         onDispose {}
                     }
                     val pairing by pairingUi.uiState.collectAsStateWithLifecycle()

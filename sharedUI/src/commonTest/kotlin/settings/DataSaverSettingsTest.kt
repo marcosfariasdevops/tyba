@@ -47,7 +47,7 @@ import kotlin.test.assertTrue
 @OptIn(ExperimentalTestApi::class)
 class DataSaverSettingsTest : UiTest() {
     @Test
-    fun downloadsAndDataHoldImagesAndMetered() = assertTrue(SettingsCategory.DATA.sections.containsAll(listOf(SettingsSection.IMAGES, SettingsSection.METERED)))
+    fun downloadsAndStorageHoldImagesAndMetered() = assertTrue(SettingsCategory.DOWNLOADS.sections.containsAll(listOf(SettingsSection.IMAGES, SettingsSection.METERED)))
 
     private fun str(r: StringResource) = runBlocking { getString(r) }
 

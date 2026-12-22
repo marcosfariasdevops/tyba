@@ -25,7 +25,7 @@ import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
-/** DevicesViewModel over a test library's sync service, host and prefs (docs/ui.md): what Settings › Devices shows, and the open device in its SavedStateHandle. */
+/** DevicesViewModel over a test library's sync service, host and prefs (docs/ui.md): what Settings › Devices, sync & backup shows, and the open device in its SavedStateHandle. */
 @OptIn(ExperimentalCoroutinesApi::class)
 class DevicesViewModelTest : UiTest() {
     // why: viewModelScope runs on Main, which the JVM test classpath has none of

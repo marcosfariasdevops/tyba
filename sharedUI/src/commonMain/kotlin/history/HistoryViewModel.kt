@@ -49,7 +49,7 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.datetime.TimeZone
 
-/** Whether history recording is paused (Settings › History), which History says above its list. */
+/** Whether history recording is paused (Settings › Feed & library › History), which History says above its list. */
 // why: this one flow is all of the settings History reads, so the ViewModel takes it and not the whole PrefStore, and a test fakes it with a lambda
 internal fun interface HistoryPaused {
     fun observe(): Flow<Boolean>
