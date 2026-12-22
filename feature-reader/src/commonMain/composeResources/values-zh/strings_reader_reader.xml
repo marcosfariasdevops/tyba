@@ -3,6 +3,7 @@
     <string name="reader_close">关闭阅读器</string>
     <string name="reader_previous_chapter">上一章</string>
     <string name="reader_next_chapter">下一章</string>
+    <string name="reader_info">信息</string>
     <string name="reader_settings">阅读设置</string>
     <string name="reader_mode_vertical">纵向</string>
     <string name="reader_mode_ltr">从左到右</string>

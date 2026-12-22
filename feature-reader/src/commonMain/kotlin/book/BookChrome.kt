@@ -75,8 +75,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.Spacing
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Tip
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.WatchControls
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.WatchSessionChip
-import io.gitlab.marcosfariasdev.tyba.sharedui.core.WatchStartOverflow
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.WindowButtonStrip
+import io.gitlab.marcosfariasdev.tyba.sharedui.reader.ReaderMore
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.book_row_percent
 import org.jetbrains.compose.resources.stringResource
@@ -86,7 +86,7 @@ private const val STATUS_ALPHA = 0.6f
 /** The share of [length] that [offset] has read, 0 to 100. */
 fun bookPercent(offset: Int, length: Int): Int = if (length <= 0) 0 else (offset.coerceIn(0, length).toLong() * 100 / length).toInt()
 
-/** The top bar over a book (docs/ui.md overlays, docs/reader.md, docs/reader.md): back, the work and the chapter, jump-back and fullscreen. */
+/** The top bar over a book (docs/ui.md overlays, docs/reader.md, docs/reader.md): back, the work and the chapter, jump-back, fullscreen and Info. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun BookTopBar(
@@ -102,6 +102,7 @@ fun BookTopBar(
     onFind: (() -> Unit)? = null,
     bookmarked: Boolean? = null,
     onBookmark: () -> Unit = {},
+    onInfo: (() -> Unit)? = null,
     onWatch: (() -> Unit)? = null,
     together: WatchControls = WatchControls.None,
 ) {
@@ -144,7 +145,7 @@ fun BookTopBar(
                         Modifier.testTag("book-fullscreen"),
                     )
                 }
-                onWatch?.let { WatchStartOverflow(it) }
+                ReaderMore(onInfo, onWatch)
             },
             colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent),
             windowInsets = WindowInsets.systemBars.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal),

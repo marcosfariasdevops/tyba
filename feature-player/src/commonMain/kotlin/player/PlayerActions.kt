@@ -121,6 +121,8 @@ class PlayerActionsHost(
     val votes: () -> Votes? = { null },
     /** What plays after the playing item, from the player's ViewModel. */
     val upNext: () -> UpNext = { UpNext(emptyList(), false) },
+    /** The playing item's source by its name for people, or null while it is not known. */
+    val sourceName: () -> String? = { null },
 )
 
 val LocalPlayerActions = staticCompositionLocalOf<PlayerActionsHost> { error("PlayerActionsHost not provided") }
