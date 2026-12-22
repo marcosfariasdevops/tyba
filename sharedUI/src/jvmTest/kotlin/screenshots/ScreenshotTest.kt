@@ -565,8 +565,10 @@ class ScreenshotTest {
     @Test fun librarySavedViews() = everyClass("library-saved-views", { graph, thumbs ->
         seedCollection(graph, thumbs)
         val views = graph.get<SavedViewRepository>()
-        views.create(ViewSurface.COLLECTION, "Calm nights", ViewQuery(listOf(ViewFacet(FacetKind.WORK_TAG.name, "Cozy")), sort = "TITLE"))
-        views.create(ViewSurface.COLLECTION, "Old reading list", ViewQuery(listOf(ViewFacet(FacetKind.WORK_TAG.name, "Reading club"))))
+        val calm = views.create(ViewSurface.COLLECTION, "Calm nights", ViewQuery(listOf(ViewFacet(FacetKind.WORK_TAG.name, "Cozy")), sort = "TITLE"))
+        val old = views.create(ViewSurface.COLLECTION, "Old reading list", ViewQuery(listOf(ViewFacet(FacetKind.WORK_TAG.name, "Reading club"))))
+        // why: the fixed clock makes both the same age, and then their random ids would order them
+        views.reorder(ViewSurface.COLLECTION, listOf(calm, old))
     }) {
         open(s(Res.string.nav_library))
         clickTag("collection-views-action")
@@ -589,9 +591,11 @@ class ScreenshotTest {
     /** Two views of the Feed, which opens on the first, one of [first]. */
     private suspend fun seedFeedViews(graph: TestGraph, first: ViewFacet = ViewFacet(FacetKind.MEDIA.name, ContentType.VIDEO.name)) {
         val views = graph.get<SavedViewRepository>()
-        val id = views.create(ViewSurface.FEED, "Morning", ViewQuery(listOf(first), mode = "RECENT"))
-        views.create(ViewSurface.FEED, "Long reads", ViewQuery(listOf(ViewFacet(FacetKind.SOURCE.name, "old-site", name = "Old site")), mode = "RECENT"))
-        views.setStartView(ViewSurface.FEED, id)
+        val morning = views.create(ViewSurface.FEED, "Morning", ViewQuery(listOf(first), mode = "RECENT"))
+        val long = views.create(ViewSurface.FEED, "Long reads", ViewQuery(listOf(ViewFacet(FacetKind.SOURCE.name, "old-site", name = "Old site")), mode = "RECENT"))
+        // why: the fixed clock makes both the same age, and then their random ids would order them
+        views.reorder(ViewSurface.FEED, listOf(morning, long))
+        views.setStartView(ViewSurface.FEED, morning)
     }
 
     @Test fun libraryFilterEditor() = everyClass("library-filter-editor", ::seedCollection) {
