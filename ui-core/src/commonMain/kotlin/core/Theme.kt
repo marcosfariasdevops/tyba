@@ -219,10 +219,6 @@ object Sizes {
 
 val Scrim = Color(0xC7000000)
 val OnScrim = Color.White
-val LiveRed = Color(0xFFD7334A)
-
-// why: white on LiveRed is under 7:1
-val LiveBadge: Color @Composable get() = if (LocalAccessibility.current.highContrast) Color.Black else LiveRed.appCorrected
 
 /** WCAG 2 contrast ratio, lighter over darker. */
 fun contrastRatio(a: Color, b: Color): Double {

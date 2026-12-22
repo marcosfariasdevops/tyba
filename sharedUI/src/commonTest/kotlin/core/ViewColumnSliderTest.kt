@@ -40,7 +40,7 @@ class ViewColumnSliderTest : UiTest() {
                 val view = runBlocking { getString(CoreRes.string.feed_view) }
                 val title = runBlocking { getString(CoreRes.string.layout_columns_title) }
                 val count = runBlocking { getString(CoreRes.string.layout_columns, 2) }
-                setContent { TestHost(lib) { ViewAction(screen, FeedDensity(columns = 2), 360.dp) { runBlocking { lib.prefs.set(screen.pref, it) } } } }
+                setContent { TestHost(lib) { ViewAction(screen, FeedDensity(columns = 2), 360.dp, { runBlocking { lib.prefs.set(screen.pref, it) } }) } }
                 onNodeWithContentDescription(view).performClick()
                 onNodeWithText(title).assertExists(screen.name)
                 onNodeWithText(count).assertExists(screen.name)
@@ -53,7 +53,7 @@ class ViewColumnSliderTest : UiTest() {
         val lib = testGraph()
         val view = runBlocking { getString(CoreRes.string.feed_view) }
         val title = runBlocking { getString(CoreRes.string.layout_columns_title) }
-        setContent { TestHost(lib) { ViewAction(LayoutScreen.FEED, FeedDensity.LIST, 360.dp) {} } }
+        setContent { TestHost(lib) { ViewAction(LayoutScreen.FEED, FeedDensity.LIST, 360.dp, {}) } }
         onNodeWithContentDescription(view).performClick()
         onNodeWithText(title).assertDoesNotExist()
     }
@@ -66,7 +66,7 @@ class ViewColumnSliderTest : UiTest() {
         setContent {
             TestHost(lib) {
                 val d by remember { lib.prefs.density(LayoutScreen.FEED) }.collectAsState(FeedDensity.AUTO)
-                ViewAction(LayoutScreen.FEED, d, 360.dp) { runBlocking { lib.prefs.set(LayoutScreen.FEED.pref, it) } }
+                ViewAction(LayoutScreen.FEED, d, 360.dp, { runBlocking { lib.prefs.set(LayoutScreen.FEED.pref, it) } })
             }
         }
         onNodeWithContentDescription(view).performClick()

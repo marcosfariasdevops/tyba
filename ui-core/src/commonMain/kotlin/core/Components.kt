@@ -413,7 +413,7 @@ fun SkeletonBlock(modifier: Modifier = Modifier, shape: Shape = MaterialTheme.sh
 
 // why: same shape and colour as [Thumbnail] before its image arrives, so the card fills in without a jump
 @Composable
-fun ThumbnailSkeleton(modifier: Modifier, shape: Shape, aspect: Float = CardShape.LANDSCAPE.aspect) = Box(modifier.aspectRatio(aspect).testTag("skeleton-thumb").background(MaterialTheme.colorScheme.surfaceContainerHighest, shape))
+fun ThumbnailSkeleton(modifier: Modifier, shape: Shape, aspect: Float = CardShape.LANDSCAPE.aspect, height: Dp? = null) = Box(modifier.then(if (height == null) Modifier.aspectRatio(aspect) else Modifier.height(height)).testTag("skeleton-thumb").background(MaterialTheme.colorScheme.surfaceContainerHighest, shape))
 
 @Composable
 @ReadOnlyComposable
@@ -458,7 +458,7 @@ fun SkeletonRow(thumbnail: Dp = Sizes.rowThumbnail, large: Boolean = false, shap
         Modifier.fillMaxWidth().padding(start = if (large) Spacing.sm else LocalGridMargin.current, end = Spacing.xs, top = Spacing.sm, bottom = Spacing.sm),
         verticalAlignment = if (large) Alignment.Top else Alignment.CenterVertically,
     ) {
-        ThumbnailSkeleton(Modifier.width(rowThumbnailWidth(thumbnail, shape)), if (large) MaterialTheme.shapes.large else MaterialTheme.shapes.medium, shape.aspect)
+        ThumbnailSkeleton(Modifier.width(rowThumbnailWidth(thumbnail, shape)), MaterialTheme.shapes.medium, shape.aspect)
         Column(Modifier.weight(1f).padding(start = if (large) Spacing.lg else Spacing.md, end = Spacing.xs, top = if (large) Spacing.xs else 0.dp)) {
             SkeletonLines(if (large) type.titleMedium else type.titleSmall, Modifier, 1f, 0.6f)
             SkeletonLines(if (large) type.bodyMedium else type.bodySmall, Modifier.padding(top = if (large) Spacing.xs else 2.dp), 0.5f)
@@ -469,11 +469,11 @@ fun SkeletonRow(thumbnail: Dp = Sizes.rowThumbnail, large: Boolean = false, shap
 
 /** Measures like [MediaCard]; keep in step when MediaCard changes. */
 @Composable
-fun SkeletonCard(large: Boolean = false, shape: CardShape = CardShape.LANDSCAPE) {
+fun SkeletonCard(large: Boolean = false, shape: CardShape = CardShape.LANDSCAPE, cell: JustifiedCell? = null) {
     val type = MaterialTheme.typography
-    Column(Modifier.padding(Spacing.sm)) {
-        ThumbnailSkeleton(Modifier.fillMaxWidth(), MaterialTheme.shapes.large, shape.aspect)
-        if (shape == CardShape.LANDSCAPE) {
+    Column(Modifier.padding(horizontal = cell?.inset ?: Spacing.sm, vertical = Spacing.sm)) {
+        ThumbnailSkeleton(Modifier.fillMaxWidth(), MaterialTheme.shapes.medium, shape.aspect, cell?.height)
+        if (shape == CardShape.LANDSCAPE || cell != null) {
             SkeletonLines(if (large) type.titleMedium else type.titleSmall, Modifier.padding(top = Spacing.sm), 1f)
         } else {
             SkeletonLines(if (large) type.titleMedium else type.titleSmall, Modifier.padding(top = Spacing.sm), 1f, 0.6f)

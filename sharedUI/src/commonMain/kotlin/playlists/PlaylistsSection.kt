@@ -395,7 +395,7 @@ internal fun CollectionCard(
 fun CollectionCardSkeleton(modifier: Modifier = Modifier) {
     val type = MaterialTheme.typography
     Column(modifier.testTag("collection-card-skeleton").clearAndSetSemantics {}.padding(Spacing.sm)) {
-        ThumbnailSkeleton(Modifier.fillMaxWidth(), MaterialTheme.shapes.large, CardShape.LANDSCAPE.aspect)
+        ThumbnailSkeleton(Modifier.fillMaxWidth(), MaterialTheme.shapes.medium, CardShape.LANDSCAPE.aspect)
         Row(Modifier.padding(top = Spacing.sm)) {
             Column(Modifier.weight(1f)) {
                 SkeletonLines(type.titleMedium, Modifier, 1f)

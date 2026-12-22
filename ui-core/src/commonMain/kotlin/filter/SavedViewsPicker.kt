@@ -138,7 +138,7 @@ fun SavedViewsButton(picker: SavedViewsPicker, modifier: Modifier = Modifier) {
     val on = picker.views.active != null
     Box(modifier) {
         IconAction(
-            if (on) Icons.Default.Bookmarks else Icons.Outlined.Bookmarks,
+            picker.icon,
             stringResource(CoreRes.string.views_title),
             { open = true },
             Modifier.testTag("${picker.tag}-views-action"),
@@ -171,8 +171,15 @@ fun ActiveViewChip(picker: SavedViewsPicker, modifier: Modifier = Modifier) {
     }
 }
 
+/** The saved views as an entry of a bar's overflow menu, in place of [SavedViewsButton] where the quick row has no room for it; [onClick] opens [SavedViewsMenu]. */
 @Composable
-private fun SavedViewsMenu(picker: SavedViewsPicker, open: Boolean, onClose: () -> Unit) {
+fun SavedViewsItem(picker: SavedViewsPicker, onClick: () -> Unit) = OverflowItem(stringResource(CoreRes.string.views_title), picker.icon, onClick = onClick)
+
+private val SavedViewsPicker.icon: ImageVector get() = if (views.active != null) Icons.Default.Bookmarks else Icons.Outlined.Bookmarks
+
+/** Default, the views of [picker] and what saves and manages them. */
+@Composable
+fun SavedViewsMenu(picker: SavedViewsPicker, open: Boolean, onClose: () -> Unit) {
     val views = picker.views
     val active = views.active
     fun act(action: () -> Unit) {

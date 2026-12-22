@@ -3,17 +3,19 @@ package io.gitlab.marcosfariasdev.tyba.sharedui.core
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ExpandLess
@@ -21,7 +23,6 @@ import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -33,7 +34,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -67,13 +70,13 @@ class WorkGroupUi(
     val poster: String? = null,
     val cover: ByteArray? = null,
     val progress: Float? = primary.status.progress,
-    val badge: String? = null,
     val source: SourceBadge? = null,
 )
 
 /**
- * One card for entries of a work (History, Feed and Updates): cover in the series' shape with the badge of its media family, title, count line, numbers line,
- * progress bar and an expand button; tapping opens the work and the overflow menu is the primary entry's.
+ * One card for entries of a work (History, Feed and Updates): cover in the series' shape with the badge of its media family and its progress, title, count line,
+ * numbers line and an expand button; tapping opens the work and the overflow menu is the primary entry's. In a justified row [cell] sizes the artwork, and
+ * the count line is the expand button.
  */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -89,6 +92,7 @@ fun WorkGroupCard(
     queueActions: Boolean = true,
     creatorLink: Boolean = true,
     copies: List<FeedItem> = emptyList(),
+    cell: JustifiedCell? = null,
 ) {
     val item = group.primary.item
     val visibility = rememberVisibility(item)
@@ -117,28 +121,20 @@ fun WorkGroupCard(
         )
 
     val artwork: @Composable (Modifier) -> Unit = { m ->
-        Box(m) {
-            Thumbnail(
-                candidates,
-                group.contentType,
-                Modifier.fillMaxWidth().testTag("card-thumb"),
-                shape = if (layout.list && !layout.cardRows) MaterialTheme.shapes.medium else MaterialTheme.shapes.large,
-                badge = group.badge,
-                source = group.source,
-                aspect = artShape.aspect,
-                itemSource = item.source,
-                decorative = true,
-                pinned = group.cover,
-                blurred = blurred,
-                typeBadge = false,
-            )
-            BadgeBox(Modifier.align(Alignment.BottomStart).padding(Spacing.sm), color = Scrim) {
-                Row(horizontalArrangement = Arrangement.spacedBy(3.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Icon(family.itemIcon, null, Modifier.size(14.dp), tint = OnScrim)
-                    Text(stringResource(family.itemLabel), style = type.labelSmall, color = OnScrim)
-                }
-            }
-        }
+        Thumbnail(
+            candidates,
+            group.contentType,
+            m.testTag("card-thumb"),
+            progress = group.progress?.coerceIn(0f, 1f),
+            badge = stringResource(family.itemLabel),
+            source = group.source,
+            aspect = artShape.aspect,
+            itemSource = item.source,
+            decorative = true,
+            pinned = group.cover,
+            blurred = blurred,
+            height = cell?.height,
+        )
     }
 
     val text: @Composable (Modifier) -> Unit = { m ->
@@ -147,33 +143,27 @@ fun WorkGroupCard(
                 if (blurred) group.title.masked() else group.title,
                 Modifier.sfwBlur(blurred),
                 style = if (layout.large) type.titleMedium else type.titleSmall,
-                minLines = if (artShape == CardShape.LANDSCAPE) 1 else 2,
+                minLines = if (artShape == CardShape.LANDSCAPE || cell != null) 1 else 2,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
             )
-            Text(group.countLine, Modifier.padding(top = 2.dp), style = type.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            if (group.numbersLine.isNotEmpty()) {
-                Text(
-                    if (blurred) group.numbersLine.masked() else group.numbersLine,
-                    Modifier.padding(top = 2.dp).sfwBlur(blurred),
-                    style = type.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
-            group.progress?.let { p ->
-                LinearProgressIndicator(
-                    { p.coerceIn(0f, 1f) },
-                    Modifier.fillMaxWidth().padding(top = Spacing.xs).height(Sizes.progressBar),
-                    trackColor = MaterialTheme.colorScheme.surfaceContainerHighest,
-                    gapSize = 0.dp,
-                    drawStopIndicator = {},
-                )
+            if (cell == null) {
+                Text(group.countLine, Modifier.padding(top = 2.dp), style = type.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                if (group.numbersLine.isNotEmpty()) {
+                    Text(
+                        if (blurred) group.numbersLine.masked() else group.numbersLine,
+                        Modifier.padding(top = 2.dp).sfwBlur(blurred),
+                        style = type.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
             }
         }
     }
 
+    val itemMenu: @Composable () -> Unit = { ItemMenu(menuOpen, { menuOpen = false }, item, menu, actions, queueActions, creatorLink, copies = copies) }
     val controls: @Composable () -> Unit = {
         Row(verticalAlignment = Alignment.Top) {
             IconButton(onToggleExpanded, Modifier.size(40.dp)) {
@@ -183,7 +173,7 @@ fun WorkGroupCard(
                 IconButton({ menuOpen = true }, Modifier.size(40.dp)) {
                     Icon(Icons.Default.MoreVert, stringResource(CoreRes.string.common_more), tint = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
-                ItemMenu(menuOpen, { menuOpen = false }, item, menu, actions, queueActions, creatorLink, copies = copies)
+                itemMenu()
             }
         }
     }
@@ -196,6 +186,17 @@ fun WorkGroupCard(
                 controls()
             }
         }
+    } else if (cell != null) {
+        // why: the count line's target ends the card, in place of the padding under a single card's text
+        Column(clickable.padding(start = cell.inset, top = Spacing.sm, end = cell.inset)) {
+            artwork(Modifier.fillMaxWidth())
+            // why: on a narrow cover the count line runs under the menu button, so a one-line title still clears that button's target
+            Row(Modifier.fillMaxWidth().padding(top = Spacing.sm).heightIn(min = CardMenuReach)) {
+                text(Modifier.weight(1f))
+                CardMenuSlot(stringResource(CoreRes.string.common_more), cell.inset, { menuOpen = true }, itemMenu)
+            }
+            CountToggle(group, expanded, blurred, cell.roomy, onToggleExpanded)
+        }
     } else {
         Column(clickable.padding(Spacing.sm)) {
             artwork(Modifier.fillMaxWidth())
@@ -207,6 +208,23 @@ fun WorkGroupCard(
     }
 }
 
+/** The count line of a [group] in a justified row, which shows and hides its entries: a cover there is too narrow for a second button beside the menu. */
+@Composable
+private fun CountToggle(group: WorkGroupUi, expanded: Boolean, blurred: Boolean, roomy: Boolean, onToggle: () -> Unit) {
+    val style = MaterialTheme.typography.bodySmall
+    val line = with(LocalDensity.current) { style.lineHeight.toDp() }
+    val numbers = group.numbersLine.takeIf { roomy && it.isNotEmpty() }?.let { if (blurred) it.masked() else it }
+    Row(
+        Modifier.heightIn(min = 48.dp).widthIn(min = 48.dp).clip(MaterialTheme.shapes.small)
+            .clickable(onClickLabel = if (expanded) group.collapseLabel else group.expandLabel, role = Role.Button, onClick = onToggle)
+            // why: the line stays right under the title, and the rest of the 48dp target is below it, clear of the title and the menu
+            .padding(top = 2.dp),
+    ) {
+        Text(listOfNotNull(group.countLine, numbers).joinToString(" · "), Modifier.weight(1f, fill = false), style = style, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Icon(if (expanded) Icons.Default.ExpandLess else Icons.Default.ExpandMore, if (expanded) group.collapseLabel else group.expandLabel, Modifier.size(line), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
+
 /** Measures like [WorkGroupCard] in a grid: the cover with its type-badge area, two title lines, the count and numbers lines, and the controls. */
 @Composable
 fun WorkGroupCardSkeleton(modifier: Modifier = Modifier, shape: CardShape = CardShape.LANDSCAPE) {
@@ -215,7 +233,7 @@ fun WorkGroupCardSkeleton(modifier: Modifier = Modifier, shape: CardShape = Card
     val interaction = remember { MutableInteractionSource() }
     Column(modifier.testTag("work-group-skeleton").clip(container).contrastOutline(container).background(hoverTone(interaction)).clearAndSetSemantics {}.padding(Spacing.sm)) {
         Box {
-            ThumbnailSkeleton(Modifier.fillMaxWidth(), MaterialTheme.shapes.large, shape.aspect)
+            ThumbnailSkeleton(Modifier.fillMaxWidth(), MaterialTheme.shapes.medium, shape.aspect)
             SkeletonBlock(Modifier.align(Alignment.BottomStart).padding(Spacing.sm).size(width = 64.dp, height = 20.dp))
         }
         Row(Modifier.fillMaxWidth().padding(top = Spacing.sm)) {

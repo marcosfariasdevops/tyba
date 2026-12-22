@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -14,7 +15,9 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.grid.itemsIndexed
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
@@ -55,6 +58,8 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.RectangleShape
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.Dp
@@ -69,6 +74,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.InboxEvent
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.InstalledExtension
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.SubKey
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Subscription
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.SubscriptionKind
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ContentVisibility
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ExtensionRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.HiddenBy
@@ -113,6 +119,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.GateOrEmpty
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.GridLayout
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.IconAction
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ItemMenuEvents
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.JustifiedCell
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.JustifiedSlot
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalCompactWindow
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalDesktop
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalNotices
@@ -133,9 +141,11 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.SourceRecovery
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Spacing
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Terms
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ViewAction
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.ViewSwitch
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.WorkGroupCard
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.WorkGroupUi
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.atLeastExpanded
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.atLeastMedium
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.barScroll
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.count
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.creatorLine
@@ -144,23 +154,28 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.entryCountText
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.entryRangesText
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.gridLayout
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.itemLabel
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.justifiedPlan
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.loadingSkeletons
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.masked
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.metaLine
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.pagedTail
-import io.gitlab.marcosfariasdev.tyba.sharedui.core.paneAdaptiveInfo
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberBarScroll
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberBarSearch
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberSkeletonDelay
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.rowRule
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.sectionHeader
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.showsSlots
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.sourceLabel
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.titleRes
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.trailingSlotCount
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.windowMargin
 import io.gitlab.marcosfariasdev.tyba.sharedui.filter.BlockedViewState
 import io.gitlab.marcosfariasdev.tyba.sharedui.filter.FilterEditorPane
 import io.gitlab.marcosfariasdev.tyba.sharedui.filter.FilterEditorSheet
 import io.gitlab.marcosfariasdev.tyba.sharedui.filter.SavedViewNotice
 import io.gitlab.marcosfariasdev.tyba.sharedui.filter.SavedViewsDialogs
+import io.gitlab.marcosfariasdev.tyba.sharedui.filter.SavedViewsItem
+import io.gitlab.marcosfariasdev.tyba.sharedui.filter.SavedViewsMenu
 import io.gitlab.marcosfariasdev.tyba.sharedui.filter.label
 import io.gitlab.marcosfariasdev.tyba.sharedui.filter.rememberSavedViewsPicker
 import io.gitlab.marcosfariasdev.tyba.sharedui.medialink.copyExtras
@@ -169,6 +184,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.dlmenu_card_body
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.dlmenu_card_later
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.dlmenu_card_on
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.dlmenu_card_title
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.feed_also_new_hint
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.feed_also_new_label
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.feed_empty_all_watched
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.feed_empty_comics
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.feed_empty_filtered
@@ -216,6 +233,8 @@ import org.koin.compose.viewmodel.koinViewModel
 // why: the next page is asked for this many grid entries before the end, so scrolling rarely reaches the bottom first
 private const val LOAD_AHEAD = 40
 
+private const val LOADING_CARDS = 12
+
 /**
  * The Feed destination (docs/ui.md): the subscriptions' items by day, filtered by the media chips, the filter editor and the search,
  * beside the Inbox of pending groups, all [viewModel]'s; an item's tap
@@ -233,6 +252,8 @@ internal fun FeedScreen(onPlay: (PlayItem) -> Unit, onOpenSubscriptions: () -> U
     val inbox = state.mode == FeedMode.INBOX
     val saved by viewModel.savedViews.collectAsStateWithLifecycle()
     val views = rememberSavedViewsPicker(saved, viewModel.viewEvents, "feed")
+    // why: on a compact window the button would take a family's room in the quick row
+    val viewsInOverflow = !LocalShell.current.window.atLeastMedium
     // why: read only while the Inbox shows; null until its groups load
     val inboxGroups = if (inbox) viewModel.inboxGroups.collectAsStateWithLifecycle(null).value else null
     // why: a highlight's one work is named only while a group shows its name, so the chip tells nothing the content gate masks
@@ -258,7 +279,6 @@ internal fun FeedScreen(onPlay: (PlayItem) -> Unit, onOpenSubscriptions: () -> U
     val presented = state.presented
     // why: a type feed picked in Settings fixes the media itself; its chip shows it, and picking any chip goes back to Automatic
     val typedFamily = state.kind.takeIf { it.isFamily }
-    val alsoNew = state.alsoNew
     val searched = search.query.trim()
     val items = state.items
     val feedEnd = state.end
@@ -278,7 +298,6 @@ internal fun FeedScreen(onPlay: (PlayItem) -> Unit, onOpenSubscriptions: () -> U
     val inboxListState = rememberLazyListState(inboxScroll.first, inboxScroll.second)
     // why: held here, so the highlights keep their place while the filter editor takes the pane
     val highlightsList = rememberLazyListState()
-    val highlightsGrid = rememberLazyGridState()
     LaunchedEffect(gridState) {
         snapshotFlow { gridState.firstVisibleItemIndex to gridState.firstVisibleItemScrollOffset }.collect { (index, offset) ->
             viewModel.saveScrollPosition(index, offset, FeedMode.RECENT)
@@ -298,12 +317,14 @@ internal fun FeedScreen(onPlay: (PlayItem) -> Unit, onOpenSubscriptions: () -> U
     val filtersOpen = draft != null
     if (inbox) ScrollToTopOnReselect(FeedRoute, inboxListState) else ScrollToTopOnReselect(FeedRoute, gridState)
     // why: true while the reader sits at the newest items or asked for new ones; then newer items that land scroll into view
+    val newestKeys by rememberUpdatedState(listOfNotNull(items?.firstOrNull()?.let { FeedCell.One(it) }, state.workGroups.firstOrNull()?.cells(emptyList())?.first()).map { it.key })
     var followNewest by remember { mutableStateOf(gridState.firstVisibleItemIndex == 0) }
     LaunchedEffect(gridState) {
         // why: the first item's key is read too, so a jump that starts and ends between two frames (scrollToItem) still lands here; items that land
         // above keep the same first item (the grid holds its place by key), so they leave it as it was
-        snapshotFlow { gridState.isScrollInProgress to gridState.layoutInfo.visibleItemsInfo.firstOrNull()?.key }.filter { (scrolling, _) -> !scrolling }.collect {
-            followNewest = gridState.firstVisibleItemIndex <= gridState.layoutInfo.maxSpan
+        snapshotFlow { gridState.isScrollInProgress to gridState.layoutInfo.visibleItemsInfo.firstOrNull()?.key }.filter { (scrolling, _) -> !scrolling }.collect { (_, first) ->
+            // why: under a day's header the newest card is the second item, while in rows of one card the second item is already older
+            followNewest = gridState.firstVisibleItemIndex == 0 || first in newestKeys
         }
     }
     val imports = state.imports
@@ -369,13 +390,11 @@ internal fun FeedScreen(onPlay: (PlayItem) -> Unit, onOpenSubscriptions: () -> U
             meta = metaLine(creator, item.publishedAtMillis),
             compactMeta = creator,
             actions = extras.actions,
-            source = extras.source,
+            source = extras.source.takeIf { state.manySources },
             creatorAvatar = avatar,
             copies = extras.copies,
         )
     }
-    val strip = remember(state.strip, avatars) { stripChannels(state.strip, avatars) }
-    val channelFilter = state.channel
     // why: the editor draws and edits the draft, never the committed selection the list reads
     val staged = if (draft == null) filter else state.selection.withFacets(draft).within(state.choices)
     fun edit(next: FeedFilter) = viewModel.editDraft { it.withFilter(next) }
@@ -396,396 +415,415 @@ internal fun FeedScreen(onPlay: (PlayItem) -> Unit, onOpenSubscriptions: () -> U
     val showTypes = !state.kind.isFamily
     val editor: @Composable () -> Unit = { FeedFilterPanel(staged, narrowing, showTypes, frequencies, viewModel::inspect, ::edit) }
     val margin = LocalShell.current.window.windowMargin
-    BoxWithConstraints(
-        modifier.fillMaxSize().testTag("feed-main-pane"),
-    ) {
-        val width = maxWidth
-        val scroll = rememberBarScroll(BarKind.Search)
-        Column(Modifier.fillMaxSize()) {
-            val toSources = stringResource(Res.string.feed_search_sources)
-            AppBar(
-                stringResource(CoreRes.string.nav_feed),
-                scroll = scroll,
-                filters = {
-                    Column {
-                        FeedModeTabs(state.mode, pending, viewModel::selectMode)
-                        if (subs == null) {
-                            ChipBarSkeleton()
-                        } else if (subs.isNotEmpty()) {
-                            FeedQuickRow(
-                                choices = state.mediaChoices,
-                                chip = typedFamily?.let { MediaChipState.Single(it) } ?: state.mediaChip,
-                                onPickMedia = viewModel::pickMedia,
-                                applied = applied.size,
-                                filtersOpen = filtersOpen,
-                                onToggleFilters = { if (filtersOpen) viewModel.cancelDraft() else viewModel.openEditor() },
-                                views = views,
-                            )
-                            FeedActiveFilters(
-                                applied = applied,
-                                installed = installed,
-                                groups = state.choices?.groups.orEmpty(),
-                                subscriptions = subs,
-                                onRemove = viewModel::removeApplied,
-                                onClear = viewModel::clearApplied,
-                                views = views,
-                            )
-                            SavedViewNotice(saved)
-                        }
-                    }
-                },
-                search = search.spec(
-                    stringResource(Res.string.feed_search),
-                    trailing = if (searched.isEmpty()) null else ({ IconAction(Icons.Default.TravelExplore, toSources, { onSearchSources(searched) }, tint = MaterialTheme.colorScheme.primary) }),
-                ),
-            ) {
-                SfwAction(state.sfw, viewModel::setSfw)
-                BarAction(Icons.Outlined.Subscriptions, stringResource(CoreRes.string.nav_subscriptions), onOpenSubscriptions)
-                // why: touch layouts refresh by pulling and only show Stop while a round runs; a mouse cannot pull
-                if (refreshing) {
-                    BarAction(Icons.Default.Stop, stringResource(Res.string.feed_stop), viewModel::stopRefresh)
-                } else if (LocalDesktop.current) {
-                    BarAction(Icons.Default.Refresh, stringResource(Res.string.feed_refresh), ::refresh)
-                }
-                // why: the Inbox is a list of its own, so the View button's layouts belong to Recent
-                if (!inbox) {
-                    if (comics) {
-                        ViewAction(LayoutScreen.FEED_COMICS, density, width, viewModel::setComicsDensity)
-                    } else {
-                        ViewAction(LayoutScreen.FEED, density, width, viewModel::setDensity)
-                    }
-                }
-                OverflowAction { close ->
-                    OverflowItem(stringResource(Res.string.feed_refresh_all), Icons.Default.Refresh, enabled = !refreshing) {
-                        close()
-                        refresh(RefreshMode.ALL)
-                    }
-                }
-            }
-            RefreshStrips(viewModel.updates, installed) { shell.nav.openSettings(SettingsSection.UPDATES_SMART) }
-            FeedRecoveryNotices(failures, subs.orEmpty(), viewModel::refreshSubscription, extensions, device)
-            if (archiveOffer && !inbox) {
-                ArchiveBanner(
-                    onEnable = viewModel::acceptArchiveOffer,
-                    onLater = viewModel::declineArchiveOffer,
-                )
-            }
-            if (LocalCompactWindow.current && !inbox && !saved.blocked && strip.isNotEmpty()) {
-                FeedChannelStrip(
-                    strip,
-                    channelFilter,
-                    onSelect = viewModel::pick,
-                    onOpen = { shell.nav.openChannel(ChannelRoute(it.source, it.creatorId, it.name, it.avatar)) },
-                    onAll = onOpenSubscriptions,
-                )
-            }
-            // why: below the expanded width class only (the pane takes over from it)
-            if (highlighted && !expandedWindow) {
-                FeedHighlightsRow(state.highlights, viewModel::openHighlight, alsoNew = alsoNew)
-            }
-            // why: the highlights' pane ends with this line itself, so it shows here where there is no pane or the editor has it
-            if (!inbox && !saved.blocked && state.olderInbox > 0 && !(highlighted && expandedWindow && !filtersOpen)) {
-                OlderInboxLink(state.olderInbox, viewModel::openOlder, Modifier.padding(horizontal = Spacing.sm))
-            }
-            // why: the grid sits in the main pane when the highlights are a pane beside it, so its layout follows the pane's own width
-            val inboxBody: @Composable () -> Unit = {
-                val today by remember(zone) { viewModel.todayChanges(zone) }.collectAsStateWithLifecycle(remember(zone) { viewModel.today(zone) })
-                val inboxSettled by viewModel.inboxSettled.collectAsStateWithLifecycle(searched.isEmpty())
-                val scopeName = inboxScopeName(searched, typedFamily ?: (state.mediaChip as? MediaChipState.Single)?.family, applied, state)
-                RefreshBox(refreshing, ::refresh) {
-                    FeedInbox(
-                        viewModel.inboxActs,
-                        groups = inboxGroups,
-                        list = inboxListState,
-                        scope = scopeName,
-                        settled = inboxSettled,
-                        state,
-                        today,
-                        zone,
-                        onPlay,
-                        opened = openInboxGroups,
-                        onToggle = { id -> openInboxGroups = if (id in openInboxGroups) openInboxGroups - id else openInboxGroups + id },
-                        ask = olderAsk,
-                        onAsk = { olderAsk = it },
-                    ) {
-                        // why: the badge counts every pending group, so an empty list with a count above zero is the search's or the filters' doing
-                        when {
-                            subs != null && subs.isEmpty() ->
-                                EmptyState(Icons.Outlined.Subscriptions, stringResource(Res.string.feed_empty_no_subs), actionLabel = stringResource(Res.string.feed_empty_open_subscriptions), onAction = onOpenSubscriptions)
-
-                            pending > 0 && searched.isNotEmpty() ->
-                                EmptyState(Icons.Default.Search, stringResource(Res.string.feed_search_empty, searched))
-
-                            // why: a highlight opens on what it held, so an empty scope is one the user got through
-                            pending > 0 && state.highlight != null ->
-                                EmptyState(Icons.Default.DoneAll, stringResource(Res.string.feed_inbox_caught_up), actionLabel = stringResource(CoreRes.string.filter_clear), onAction = viewModel::clearFilters)
-
-                            pending > 0 ->
-                                EmptyState(Icons.Default.FilterList, stringResource(Res.string.feed_empty_filtered), actionLabel = stringResource(CoreRes.string.filter_clear), onAction = viewModel::clearFilters)
-
-                            else -> GateOrEmpty(rememberHiddenBy(StoredList.Inbox, viewModel::hiddenBy), { viewModel.setSfw(false) }) {
-                                EmptyState(Icons.Default.DoneAll, stringResource(Res.string.feed_inbox_caught_up))
-                            }
-                        }
-                    }
-                }
-            }
-            val recentBody: @Composable (Dp) -> Unit = { gridWidth ->
-                RefreshBox(refreshing, ::refresh) {
-                    val current = items
-                    val cards = comics && !density.list
-                    val layout = if (cards) comicsGridLayout(density, gridWidth) else gridLayout(density, gridWidth)
-                    // why: the gate is asked about the rows the pager reads (the kind's types included), not the saved picks, or a hidden kind reads as "nothing new"
-                    val feedList = StoredList.Feed(state.listFilter, state.limit, searched)
-                    // why: a search or a strip's channel narrows to a list of results, so the shelves give way to the grid while either is set
-                    // why: the shelves are read off the pager's pages, so the Feed's filters apply to them as to the grid
-                    // why: cards the content gate hides are dropped here, so a shelf of only hidden cards leaves no header and all-empty shelves fall to the empty state
-                    val shelves = state.shelves.takeIf { presented == FeedKind.MUSIC && searched.isEmpty() && channelFilter == null && !subs.isNullOrEmpty() }.orEmpty().withoutHiddenCards()
-                    val open = shelves.firstOrNull { it.shelf == state.shelf }
-                    BackHandler(enabled = open != null) { viewModel.openShelf(null) }
-                    if (open != null) {
-                        MediaGrid(layout, gridState, margin) {
-                            sectionHeader("shelf/${open.shelf}", layout, trailing = { TextButton({ viewModel.openShelf(null) }, Modifier.testTag("music-back")) { Text(stringResource(Res.string.music_shelf_back)) } }) { stringResource(open.shelf.label) }
-                            items(open.items, key = { "${it.source}/${it.itemId}" }, contentType = { "item" }) { item -> feedEntry(item, layout) }
-                            pagedTail(pager, more, feedEnd, 1 + open.items.size, layout, shape = presented.loadShape())
-                        }
-                    } else if (shelves.isNotEmpty()) {
-                        MusicShelves(shelves, state.statuses, margin, pager, onPlay, viewModel::openShelf, onOpenArtist = { artist ->
-                            shell.nav.openChannel(ChannelRoute(artist.source, artist.creatorId, artist.name, artist.avatar))
-                        })
-                    } else {
-                        when (feedView(current, subs, state.narrowed || searched.isNotEmpty(), state.hideWatched)) {
-                            FeedView.LOADING -> {
-                                val skeletonShown = rememberSkeletonDelay()
-                                val kind = presented
-                                when {
-                                    kind == FeedKind.MUSIC && searched.isEmpty() && channelFilter == null ->
-                                        if (skeletonShown.value) MusicShelvesSkeleton(Modifier.fillMaxSize())
-
-                                    kind == FeedKind.MUSIC -> MediaGrid(layout, margin = margin) {
-                                        loadingSkeletons(layout, shape = kind.loadShape(), delay = skeletonShown)
-                                    }
-
-                                    kind == FeedKind.COMICS && cards -> MediaGrid(layout, margin = margin) {
-                                        items(12, key = { "skeleton$it" }, contentType = { "skeleton" }) { if (skeletonShown.value) ComicWorkCardSkeleton() }
-                                    }
-
-                                    kind == FeedKind.COMICS -> MediaGrid(layout, margin = margin) {
-                                        loadingSkeletons(layout, shape = kind.loadShape(), delay = skeletonShown)
-                                    }
-
-                                    // why: groups are only known once items arrive and most cells of the grid are plain media cards, so it loads with them
-                                    else -> MediaGrid(layout, margin = margin) {
-                                        loadingSkeletons(layout, shape = kind.loadShape(), delay = skeletonShown)
-                                    }
-                                }
-                            }
-
-                            FeedView.NO_SUBSCRIPTIONS ->
-                                EmptyState(Icons.Outlined.Subscriptions, stringResource(Res.string.feed_empty_no_subs), actionLabel = stringResource(Res.string.feed_empty_open_subscriptions), onAction = onOpenSubscriptions)
-
-                            FeedView.FILTERED_EMPTY -> GateOrEmpty(rememberHiddenBy(feedList, viewModel::hiddenBy), { viewModel.setSfw(false) }) {
-                                if (searched.isNotEmpty()) {
-                                    EmptyState(Icons.Default.Search, stringResource(Res.string.feed_search_empty, searched), actionLabel = stringResource(Res.string.feed_search_sources), onAction = { onSearchSources(searched) })
-                                } else {
-                                    EmptyState(Icons.Default.FilterList, stringResource(Res.string.feed_empty_filtered), actionLabel = stringResource(CoreRes.string.filter_clear), onAction = viewModel::clearFilters)
-                                }
-                            }
-
-                            FeedView.ALL_WATCHED ->
-                                EmptyState(Icons.Default.VisibilityOff, stringResource(Res.string.feed_empty_all_watched), actionLabel = stringResource(Res.string.feed_show_watched), onAction = { viewModel.hideWatched(false) })
-
-                            FeedView.NO_ITEMS -> GateOrEmpty(rememberHiddenBy(feedList, viewModel::hiddenBy), { viewModel.setSfw(false) }) {
-                                EmptyState(
-                                    if (comics) Icons.AutoMirrored.Outlined.MenuBook else Icons.Outlined.Subscriptions,
-                                    if (comics) stringResource(Res.string.feed_empty_comics) else pluralStringResource(Res.plurals.feed_empty_recent, state.window.days, state.window.days),
-                                    actionLabel = stringResource(Res.string.feed_refresh),
-                                    onAction = ::refresh,
+    // why: only the pane beside the list has edges of its own; alone, the list fills the card the shell draws
+    val beside = expandedWindow && (filtersOpen || highlighted)
+    val paneShape = if (beside) MaterialTheme.shapes.large else RectangleShape
+    val main: @Composable () -> Unit = {
+        BoxWithConstraints(Modifier.fillMaxSize()) {
+            // why: the bar, the chips and the grid sit in the main pane, so their layout follows the pane's own width
+            val width = maxWidth
+            val scroll = rememberBarScroll(BarKind.Search)
+            Column(Modifier.fillMaxSize()) {
+                val toSources = stringResource(Res.string.feed_search_sources)
+                AppBar(
+                    stringResource(CoreRes.string.nav_feed),
+                    scroll = scroll,
+                    filters = {
+                        Column {
+                            FeedModeTabs(state.mode, pending, viewModel::selectMode)
+                            if (subs == null) {
+                                ChipBarSkeleton()
+                            } else if (subs.isNotEmpty()) {
+                                FeedQuickRow(
+                                    choices = state.mediaChoices,
+                                    chip = typedFamily?.let { MediaChipState.Single(it) } ?: state.mediaChip,
+                                    onPickMedia = viewModel::pickMedia,
+                                    applied = applied.size,
+                                    filtersOpen = filtersOpen,
+                                    onToggleFilters = { if (filtersOpen) viewModel.cancelDraft() else viewModel.openEditor() },
+                                    views = views.takeUnless { viewsInOverflow },
                                 )
+                                FeedActiveFilters(
+                                    applied = applied,
+                                    installed = installed,
+                                    groups = state.choices?.groups.orEmpty(),
+                                    subscriptions = subs,
+                                    onRemove = viewModel::removeApplied,
+                                    onClear = viewModel::clearApplied,
+                                    views = views,
+                                )
+                                SavedViewNotice(saved)
                             }
+                        }
+                    },
+                    search = search.spec(
+                        stringResource(Res.string.feed_search),
+                        trailing = if (searched.isEmpty()) null else ({ IconAction(Icons.Default.TravelExplore, toSources, { onSearchSources(searched) }, tint = MaterialTheme.colorScheme.primary) }),
+                    ),
+                ) {
+                    SfwAction(state.sfw, viewModel::setSfw)
+                    BarAction(Icons.Outlined.Subscriptions, stringResource(CoreRes.string.nav_subscriptions), onOpenSubscriptions)
+                    // why: touch layouts refresh by pulling and only show Stop while a round runs; a mouse cannot pull
+                    if (refreshing) {
+                        BarAction(Icons.Default.Stop, stringResource(Res.string.feed_stop), viewModel::stopRefresh)
+                    } else if (LocalDesktop.current) {
+                        BarAction(Icons.Default.Refresh, stringResource(Res.string.feed_refresh), ::refresh)
+                    }
+                    // why: the Inbox is a list of its own, so the View button's layouts belong to Recent
+                    if (!inbox) {
+                        // why: a picked media type has no Also new to show or hide
+                        val alsoNewSwitch: @Composable () -> Unit = {
+                            if (!state.kind.isFamily) ViewSwitch(stringResource(Res.string.feed_also_new_label), stringResource(Res.string.feed_also_new_hint), state.alsoNew, Modifier.testTag("feed-also-new-switch"), viewModel::showAlsoNew)
+                        }
+                        if (comics) {
+                            ViewAction(LayoutScreen.FEED_COMICS, density, width, viewModel::setComicsDensity, alsoNewSwitch)
+                        } else {
+                            ViewAction(LayoutScreen.FEED, density, width, viewModel::setDensity, alsoNewSwitch)
+                        }
+                    }
+                    Box {
+                        var viewsOpen by remember { mutableStateOf(false) }
+                        OverflowAction { close ->
+                            if (viewsInOverflow && !subs.isNullOrEmpty()) {
+                                SavedViewsItem(views) {
+                                    close()
+                                    viewsOpen = true
+                                }
+                            }
+                            OverflowItem(stringResource(Res.string.feed_refresh_all), Icons.Default.Refresh, enabled = !refreshing) {
+                                close()
+                                refresh(RefreshMode.ALL)
+                            }
+                        }
+                        SavedViewsMenu(views, viewsOpen) { viewsOpen = false }
+                    }
+                }
+                RefreshStrips(viewModel.updates, installed) { shell.nav.openSettings(SettingsSection.UPDATES_SMART) }
+                FeedRecoveryNotices(failures, subs.orEmpty(), viewModel::refreshSubscription, extensions, device)
+                if (archiveOffer && !inbox) {
+                    ArchiveBanner(
+                        onEnable = viewModel::acceptArchiveOffer,
+                        onLater = viewModel::declineArchiveOffer,
+                    )
+                }
+                // why: below the expanded width class only (the pane takes over from it)
+                if (highlighted && !expandedWindow) {
+                    FeedHighlightsRow(state.highlights, viewModel::openHighlight)
+                }
+                // why: the highlights' pane ends with this line itself, so it shows here where there is no pane or the editor has it
+                if (!inbox && !saved.blocked && state.olderInbox > 0 && !(highlighted && expandedWindow && !filtersOpen)) {
+                    OlderInboxLink(state.olderInbox, viewModel::openOlder, Modifier.padding(horizontal = Spacing.sm))
+                }
+                val inboxBody: @Composable () -> Unit = {
+                    val today by remember(zone) { viewModel.todayChanges(zone) }.collectAsStateWithLifecycle(remember(zone) { viewModel.today(zone) })
+                    val inboxSettled by viewModel.inboxSettled.collectAsStateWithLifecycle(searched.isEmpty())
+                    val scopeName = inboxScopeName(searched, typedFamily ?: (state.mediaChip as? MediaChipState.Single)?.family, applied, state)
+                    RefreshBox(refreshing, ::refresh) {
+                        FeedInbox(
+                            viewModel.inboxActs,
+                            groups = inboxGroups,
+                            list = inboxListState,
+                            scope = scopeName,
+                            settled = inboxSettled,
+                            state,
+                            today,
+                            zone,
+                            onPlay,
+                            opened = openInboxGroups,
+                            onToggle = { id -> openInboxGroups = if (id in openInboxGroups) openInboxGroups - id else openInboxGroups + id },
+                            ask = olderAsk,
+                            onAsk = { olderAsk = it },
+                        ) {
+                            // why: the badge counts every pending group, so an empty list with a count above zero is the search's or the filters' doing
+                            when {
+                                subs != null && subs.isEmpty() ->
+                                    EmptyState(Icons.Outlined.Subscriptions, stringResource(Res.string.feed_empty_no_subs), actionLabel = stringResource(Res.string.feed_empty_open_subscriptions), onAction = onOpenSubscriptions)
 
-                            FeedView.ITEMS -> if (current != null) {
-                                val today by remember(zone) { viewModel.todayChanges(zone) }.collectAsStateWithLifecycle(remember(zone) { viewModel.today(zone) })
-                                if (cards) {
-                                    val works = state.works
-                                    // why: with more pages to come the grid stays, so its tail asks for them; only a feed read to its end with no chapter says so
-                                    if (works.isEmpty() && !more) {
-                                        EmptyState(Icons.AutoMirrored.Outlined.MenuBook, stringResource(Res.string.feed_empty_comics), actionLabel = stringResource(Res.string.feed_refresh), onAction = ::refresh)
-                                    } else {
-                                        MediaGrid(layout, gridState, margin) {
-                                            comicWorkCards(works, onOpen = { w -> shell.nav.openWork(w, subs?.firstOrNull { it.source == w.key.source && it.creatorId == w.key.creatorId }) }, onContinue = { onPlay(it.toPlayItem()) })
-                                            pagedTail(pager, more, feedEnd, works.size, layout, shape = CardShape.PORTRAIT)
+                                pending > 0 && searched.isNotEmpty() ->
+                                    EmptyState(Icons.Default.Search, stringResource(Res.string.feed_search_empty, searched))
+
+                                // why: a highlight opens on what it held, so an empty scope is one the user got through
+                                pending > 0 && state.highlight != null ->
+                                    EmptyState(Icons.Default.DoneAll, stringResource(Res.string.feed_inbox_caught_up), actionLabel = stringResource(CoreRes.string.filter_clear), onAction = viewModel::clearFilters)
+
+                                pending > 0 ->
+                                    EmptyState(Icons.Default.FilterList, stringResource(Res.string.feed_empty_filtered), actionLabel = stringResource(CoreRes.string.filter_clear), onAction = viewModel::clearFilters)
+
+                                else -> GateOrEmpty(rememberHiddenBy(StoredList.Inbox, viewModel::hiddenBy), { viewModel.setSfw(false) }) {
+                                    EmptyState(Icons.Default.DoneAll, stringResource(Res.string.feed_inbox_caught_up))
+                                }
+                            }
+                        }
+                    }
+                }
+                val recentBody: @Composable (Dp) -> Unit = { gridWidth ->
+                    RefreshBox(refreshing, ::refresh) {
+                        val current = items
+                        val cards = comics && !density.list
+                        val layout = if (cards) comicsGridLayout(density, gridWidth) else gridLayout(density, gridWidth)
+                        // why: the gate is asked about the rows the pager reads (the kind's types included), not the saved picks, or a hidden kind reads as "nothing new"
+                        val feedList = StoredList.Feed(state.listFilter, state.limit, searched)
+                        // why: a search or a view's channel narrows to a list of results, so the shelves give way to the grid while either is set
+                        // why: the shelves are read off the pager's pages, so the Feed's filters apply to them as to the grid
+                        // why: cards the content gate hides are dropped here, so a shelf of only hidden cards leaves no header and all-empty shelves fall to the empty state
+                        val shelves = state.shelves.takeIf { presented == FeedKind.MUSIC && searched.isEmpty() && state.channel == null && !subs.isNullOrEmpty() }.orEmpty().withoutHiddenCards()
+                        val open = shelves.firstOrNull { it.shelf == state.shelf }
+                        BackHandler(enabled = open != null) { viewModel.openShelf(null) }
+                        if (open != null) {
+                            MediaGrid(layout, gridState, margin) {
+                                sectionHeader("shelf/${open.shelf}", layout, trailing = { TextButton({ viewModel.openShelf(null) }, Modifier.testTag("music-back")) { Text(stringResource(Res.string.music_shelf_back)) } }) { stringResource(open.shelf.label) }
+                                items(open.items, key = { "${it.source}/${it.itemId}" }, contentType = { "item" }) { item -> feedEntry(item, layout) }
+                                pagedTail(pager, more, feedEnd, 1 + open.items.size, layout, shape = presented.loadShape())
+                            }
+                        } else if (shelves.isNotEmpty()) {
+                            MusicShelves(shelves, state.statuses, margin, pager, onPlay, viewModel::openShelf, onOpenArtist = { artist ->
+                                shell.nav.openChannel(ChannelRoute(artist.source, artist.creatorId, artist.name, artist.avatar))
+                            })
+                        } else {
+                            when (feedView(current, subs, state.narrowed || searched.isNotEmpty(), state.hideWatched)) {
+                                FeedView.LOADING -> {
+                                    val skeletonShown = rememberSkeletonDelay()
+                                    val kind = presented
+                                    when {
+                                        kind == FeedKind.MUSIC && searched.isEmpty() && state.channel == null ->
+                                            if (skeletonShown.value) MusicShelvesSkeleton(Modifier.fillMaxSize())
+
+                                        kind == FeedKind.MUSIC -> MediaGrid(layout, margin = margin) {
+                                            loadingSkeletons(layout, shape = kind.loadShape(), delay = skeletonShown)
+                                        }
+
+                                        kind == FeedKind.COMICS && cards -> MediaGrid(layout, margin = margin) {
+                                            items(12, key = { "skeleton$it" }, contentType = { "skeleton" }) { if (skeletonShown.value) ComicWorkCardSkeleton() }
+                                        }
+
+                                        kind == FeedKind.COMICS -> MediaGrid(layout, margin = margin) {
+                                            loadingSkeletons(layout, shape = kind.loadShape(), delay = skeletonShown)
+                                        }
+
+                                        // why: groups are only known once items arrive and most cells of the grid are plain media cards, so it loads with them
+                                        else -> {
+                                            val shape = kind.loadShape()
+                                            val rowWidth = gridWidth - margin * 2
+                                            val plan = if (layout.justified) justifiedPlan(List(LOADING_CARDS) { shape.aspect }, rowWidth, rowRule(layout, rowWidth, LocalCompactWindow.current, LocalDensity.current.fontScale)) else null
+                                            MediaGrid(layout, margin = margin, plan = plan) {
+                                                loadingSkeletons(layout, LOADING_CARDS, shape, delay = skeletonShown, plan = plan)
+                                            }
                                         }
                                     }
-                                } else {
-                                    val itemCard: @Composable (FeedItem) -> Unit = { item ->
-                                        val play = remember(item) { item.toPlayItem() }
-                                        val followed = item.source to item.creatorId
-                                        val series = item.isSeriesMedia(followKinds[followed])
-                                        // why: the Comics feed's rows and a series' entries draw the work's cover; a tap and the menu act on the entry as it is, so what they store keeps its own thumbnail
-                                        val cover = when {
-                                            comics -> avatars[followed]
-                                            series -> state.art.poster(item.source, item.entry?.seriesId ?: item.creatorId)
-                                            else -> null
-                                        }
-                                        val ui = remember(play, state.statuses) { state.statuses.of(play) }
-                                        val extras = copyExtras(item.source, item.itemId, matches, installed, icons, onPlay)
-                                        val creator = creatorLine(play, extras.copies)
-                                        val open = remember(play, onPlay) { { onPlay(play) } }
-                                        val avatar = remember(avatars[followed]) { CreatorAvatar(avatars[followed]) }
-                                        val shape = cardShape(item.type, if (series) ItemKind.SERIES else item.itemKind)
-                                        val badge = badgeFamily(item, series, presented)?.let { stringResource(it.itemLabel) }
-                                        MediaEntry(
-                                            ui,
-                                            viewModel.menu,
-                                            open,
-                                            layout,
-                                            meta = metaLine(if (comics) item.entry?.seriesTitle ?: creator else creator, item.publishedAtMillis),
-                                            compactMeta = creator,
-                                            actions = extras.actions,
-                                            source = extras.source,
-                                            creatorAvatar = if (comics) null else avatar,
-                                            badge = badge,
-                                            shape = shape,
-                                            art = cover,
-                                            copies = extras.copies,
-                                        )
+                                }
+
+                                FeedView.NO_SUBSCRIPTIONS ->
+                                    EmptyState(Icons.Outlined.Subscriptions, stringResource(Res.string.feed_empty_no_subs), actionLabel = stringResource(Res.string.feed_empty_open_subscriptions), onAction = onOpenSubscriptions)
+
+                                FeedView.FILTERED_EMPTY -> GateOrEmpty(rememberHiddenBy(feedList, viewModel::hiddenBy), { viewModel.setSfw(false) }) {
+                                    if (searched.isNotEmpty()) {
+                                        EmptyState(Icons.Default.Search, stringResource(Res.string.feed_search_empty, searched), actionLabel = stringResource(Res.string.feed_search_sources), onAction = { onSearchSources(searched) })
+                                    } else {
+                                        EmptyState(Icons.Default.FilterList, stringResource(Res.string.feed_empty_filtered), actionLabel = stringResource(CoreRes.string.filter_clear), onAction = viewModel::clearFilters)
                                     }
-                                    if (comics) {
-                                        val days = remember(current, today, state.recentNow) { groupByDay(current, today, zone) { it.recentAtMillis(state.recentNow) } }
-                                        MediaGrid(layout, gridState, margin) {
-                                            days.forEach { (day, dayItems) ->
-                                                sectionHeader("day/$day", layout) { dayLabel(day) }
-                                                items(dayItems, key = { "${it.source}/${it.itemId}" }, contentType = { "item" }) { item -> itemCard(item) }
+                                }
+
+                                FeedView.ALL_WATCHED ->
+                                    EmptyState(Icons.Default.VisibilityOff, stringResource(Res.string.feed_empty_all_watched), actionLabel = stringResource(Res.string.feed_show_watched), onAction = { viewModel.hideWatched(false) })
+
+                                FeedView.NO_ITEMS -> GateOrEmpty(rememberHiddenBy(feedList, viewModel::hiddenBy), { viewModel.setSfw(false) }) {
+                                    EmptyState(
+                                        if (comics) Icons.AutoMirrored.Outlined.MenuBook else Icons.Outlined.Subscriptions,
+                                        if (comics) stringResource(Res.string.feed_empty_comics) else pluralStringResource(Res.plurals.feed_empty_recent, state.window.days, state.window.days),
+                                        actionLabel = stringResource(Res.string.feed_refresh),
+                                        onAction = ::refresh,
+                                    )
+                                }
+
+                                FeedView.ITEMS -> if (current != null) {
+                                    val today by remember(zone) { viewModel.todayChanges(zone) }.collectAsStateWithLifecycle(remember(zone) { viewModel.today(zone) })
+                                    if (cards) {
+                                        val works = state.works
+                                        // why: with more pages to come the grid stays, so its tail asks for them; only a feed read to its end with no chapter says so
+                                        if (works.isEmpty() && !more) {
+                                            EmptyState(Icons.AutoMirrored.Outlined.MenuBook, stringResource(Res.string.feed_empty_comics), actionLabel = stringResource(Res.string.feed_refresh), onAction = ::refresh)
+                                        } else {
+                                            MediaGrid(layout, gridState, margin) {
+                                                comicWorkCards(works, onOpen = { w -> shell.nav.openWork(w, subs?.firstOrNull { it.source == w.key.source && it.creatorId == w.key.creatorId }) }, onContinue = { onPlay(it.toPlayItem()) })
+                                                pagedTail(pager, more, feedEnd, works.size, layout, shape = CardShape.PORTRAIT)
                                             }
-                                            pagedTail(pager, more, feedEnd, days.sumOf { 1 + it.second.size }, layout, shape = CardShape.PORTRAIT)
                                         }
                                     } else {
-                                        val buckets = state.workGroups
-                                        val days = remember(buckets, today, state.recentNow) { groupByDay(buckets, today, zone) { bucket -> bucket.entries.first().recentAtMillis(state.recentNow) } }
-                                        MediaGrid(layout, gridState, margin) {
-                                            days.forEach { (day, dayBuckets) ->
-                                                sectionHeader("day/$day", layout) { dayLabel(day) }
-                                                val shown = dayBuckets.flatMap { bucket ->
-                                                    when (bucket) {
-                                                        is WorkBucket.Single -> listOf(FeedCell.One(bucket.item))
-
-                                                        is WorkBucket.Group -> {
-                                                            val key = feedGroupKey(bucket)
-                                                            if (key in expandedGroups) listOf(FeedCell.Many(bucket)) + bucket.entries.map { FeedCell.One(it) } else listOf(FeedCell.Many(bucket))
-                                                        }
-                                                    }
-                                                }
-                                                items(shown, key = { it.key }, contentType = { "item" }) { cell ->
-                                                    when (cell) {
-                                                        is FeedCell.One -> itemCard(cell.item)
-
-                                                        is FeedCell.Many -> {
-                                                            val entries = cell.bucket.entries
-                                                            val first = entries.first()
-                                                            val firstPlay = remember(first) { first.toPlayItem() }
-                                                            val firstUi = remember(firstPlay, state.statuses) { state.statuses.of(firstPlay) }
-                                                            val terms = Terms.of(first.type)
-                                                            val term = stringResource(terms.entry.titleRes())
-                                                            val seriesId = first.entry?.seriesId.orEmpty()
-                                                            val groupMenu = remember(viewModel.menu, entries) {
-                                                                ItemMenuEvents(
-                                                                    offered = { _, ctx -> viewModel.menu.offered(firstPlay, ctx) },
-                                                                    offeredNow = { _, ctx -> viewModel.menu.offeredNow(firstPlay, ctx) },
-                                                                    perform = { _, offer ->
-                                                                        var feedback: ItemFeedback? = null
-                                                                        for (entry in entries) feedback = viewModel.menu.perform(entry.toPlayItem(), offer) ?: feedback
-                                                                        feedback
-                                                                    },
-                                                                    markUnwatched = viewModel.menu.markUnwatched,
-                                                                )
-                                                            }
-                                                            WorkGroupCard(
-                                                                WorkGroupUi(
-                                                                    key = cell.key,
-                                                                    title = first.entry?.seriesTitle?.takeIf { it.isNotBlank() } ?: first.title,
-                                                                    contentType = first.type,
-                                                                    primary = firstUi,
-                                                                    countLine = entryCountText(terms.entry, entries.size),
-                                                                    numbersLine = entryRangesText(terms, entries.map { it.entry?.number }),
-                                                                    expandLabel = stringResource(CoreRes.string.entries_show, term),
-                                                                    collapseLabel = stringResource(CoreRes.string.entries_hide, term),
-                                                                    poster = state.art.poster(first.source, seriesId),
-                                                                    cover = state.art.cover(first.source, seriesId),
-                                                                ),
-                                                                groupMenu,
-                                                                layout,
-                                                                { onPlay(entries.minWith(feedReadingOrder).toPlayItem()) },
-                                                                cell.key in expandedGroups,
-                                                                { expandedGroups = if (cell.key in expandedGroups) expandedGroups - cell.key else expandedGroups + cell.key },
-                                                            )
-                                                        }
-                                                    }
-                                                }
+                                        val itemCard: @Composable (FeedItem, JustifiedCell?) -> Unit = { item, place ->
+                                            val play = remember(item) { item.toPlayItem() }
+                                            val followed = item.source to item.creatorId
+                                            val series = item.isSeriesMedia(followKinds[followed])
+                                            // why: the Comics feed's rows and a series' entries draw the work's cover; a tap and the menu act on the entry as it is, so what they store keeps its own thumbnail
+                                            val cover = when {
+                                                comics -> avatars[followed]
+                                                series -> state.art.poster(item.source, item.entry?.seriesId ?: item.creatorId)
+                                                else -> null
                                             }
-                                            pagedTail(
-                                                pager,
-                                                more,
-                                                feedEnd,
-                                                days.sumOf { 1 + it.second.size },
+                                            val ui = remember(play, state.statuses) { state.statuses.of(play) }
+                                            val extras = copyExtras(item.source, item.itemId, matches, installed, icons, onPlay)
+                                            val creator = creatorLine(play, extras.copies)
+                                            val open = remember(play, onPlay) { { onPlay(play) } }
+                                            val avatar = remember(avatars[followed]) { CreatorAvatar(avatars[followed]) }
+                                            val shape = item.cardShape(series)
+                                            val badge = badgeFamily(item, series, presented)?.let { stringResource(it.itemLabel) }
+                                            MediaEntry(
+                                                ui,
+                                                viewModel.menu,
+                                                open,
                                                 layout,
-                                                // why: the tail matches the first load's shape for the same kind
-                                                shape = presented.loadShape(),
+                                                meta = metaLine(if (comics) item.entry?.seriesTitle ?: creator else creator, item.publishedAtMillis),
+                                                compactMeta = creator,
+                                                actions = extras.actions,
+                                                source = extras.source.takeIf { state.manySources },
+                                                creatorAvatar = if (comics) null else avatar,
+                                                badge = badge,
+                                                shape = shape,
+                                                art = cover,
+                                                copies = extras.copies,
+                                                cell = place,
                                             )
                                         }
+                                        if (comics) {
+                                            val days = remember(current, today, state.recentNow) { groupByDay(current, today, zone) { it.recentAtMillis(state.recentNow) } }
+                                            MediaGrid(layout, gridState, margin) {
+                                                days.forEach { (day, dayItems) ->
+                                                    sectionHeader("day/$day", layout) { dayLabel(day) }
+                                                    items(dayItems, key = { "${it.source}/${it.itemId}" }, contentType = { "item" }) { item -> itemCard(item, null) }
+                                                }
+                                                pagedTail(pager, more, feedEnd, days.sumOf { 1 + it.second.size }, layout, shape = CardShape.PORTRAIT)
+                                            }
+                                        } else {
+                                            val buckets = state.workGroups
+                                            val days = remember(buckets, today, state.recentNow) { groupByDay(buckets, today, zone) { bucket -> bucket.entries.first().recentAtMillis(state.recentNow) } }
+                                            val sections = remember(days, expandedGroups) { days.map { (day, shown) -> day to shown.flatMap { it.cells(expandedGroups) } } }
+                                            val cellCard: @Composable (FeedCell, JustifiedCell?) -> Unit = { cell, place ->
+                                                when (cell) {
+                                                    is FeedCell.One -> itemCard(cell.item, place)
+
+                                                    is FeedCell.Many -> {
+                                                        val entries = cell.bucket.entries
+                                                        val first = entries.first()
+                                                        val firstPlay = remember(first) { first.toPlayItem() }
+                                                        val firstUi = remember(firstPlay, state.statuses) { state.statuses.of(firstPlay) }
+                                                        val terms = Terms.of(first.type)
+                                                        val term = stringResource(terms.entry.titleRes())
+                                                        val seriesId = first.entry?.seriesId.orEmpty()
+                                                        val groupMenu = remember(viewModel.menu, entries) {
+                                                            ItemMenuEvents(
+                                                                offered = { _, ctx -> viewModel.menu.offered(firstPlay, ctx) },
+                                                                offeredNow = { _, ctx -> viewModel.menu.offeredNow(firstPlay, ctx) },
+                                                                perform = { _, offer ->
+                                                                    var feedback: ItemFeedback? = null
+                                                                    for (entry in entries) feedback = viewModel.menu.perform(entry.toPlayItem(), offer) ?: feedback
+                                                                    feedback
+                                                                },
+                                                                markUnwatched = viewModel.menu.markUnwatched,
+                                                            )
+                                                        }
+                                                        WorkGroupCard(
+                                                            WorkGroupUi(
+                                                                key = cell.key,
+                                                                title = first.entry?.seriesTitle?.takeIf { it.isNotBlank() } ?: first.title,
+                                                                contentType = first.type,
+                                                                primary = firstUi,
+                                                                countLine = entryCountText(terms.entry, entries.size),
+                                                                numbersLine = entryRangesText(terms, entries.map { it.entry?.number }),
+                                                                expandLabel = stringResource(CoreRes.string.entries_show, term),
+                                                                collapseLabel = stringResource(CoreRes.string.entries_hide, term),
+                                                                poster = state.art.poster(first.source, seriesId),
+                                                                cover = state.art.cover(first.source, seriesId),
+                                                            ),
+                                                            groupMenu,
+                                                            layout,
+                                                            { onPlay(entries.minWith(feedReadingOrder).toPlayItem()) },
+                                                            cell.key in expandedGroups,
+                                                            { expandedGroups = if (cell.key in expandedGroups) expandedGroups - cell.key else expandedGroups + cell.key },
+                                                            cell = place,
+                                                        )
+                                                    }
+                                                }
+                                            }
+                                            // why: the tail matches the first load's shape for the same kind
+                                            val tailShape = presented.loadShape()
+                                            if (layout.justified) {
+                                                val feedCells = remember(sections) { sections.flatMap { it.second } }
+                                                val dayStarts = remember(sections) { sections.runningFold(0) { at, (_, shown) -> at + shown.size }.zip(sections) { at, (day, _) -> at to day }.toMap() }
+                                                val slots = if (showsSlots(more, feedEnd)) trailingSlotCount(layout) else 0
+                                                val compactWindow = LocalCompactWindow.current
+                                                val fontScale = LocalDensity.current.fontScale
+                                                val rowWidth = gridWidth - margin * 2
+                                                // why: a layout is a new object at every recomposition, so the plan is kept by the rule read from it
+                                                val rule = rowRule(layout, rowWidth, compactWindow, fontScale)
+                                                val plan = remember(feedCells, followKinds, dayStarts, slots, tailShape, rowWidth, rule) {
+                                                    // why: the tail's slots are cells too, so they complete the last row the way the next page's cards will
+                                                    justifiedPlan(feedCells.map { it.shape(followKinds).aspect } + List(slots) { tailShape.aspect }, rowWidth, rule, dayStarts.keys)
+                                                }
+                                                MediaGrid(layout, gridState, margin, plan) {
+                                                    itemsIndexed(feedCells, key = { _, cell -> cell.key }, span = { i, _ -> GridItemSpan(plan.span(maxLineSpan, i)) }, contentType = { _, _ -> "item" }) { i, cell ->
+                                                        JustifiedSlot(plan.cells[i], dayStarts[i]?.let { dayLabel(it) }) { cellCard(cell, plan.cells[i]) }
+                                                    }
+                                                    pagedTail(pager, more, feedEnd, feedCells.size, layout, tailShape, plan = plan)
+                                                }
+                                            } else {
+                                                MediaGrid(layout, gridState, margin) {
+                                                    sections.forEach { (day, shown) ->
+                                                        sectionHeader("day/$day", layout) { dayLabel(day) }
+                                                        items(shown, key = { it.key }, contentType = { "item" }) { cell -> cellCard(cell, null) }
+                                                    }
+                                                    pagedTail(pager, more, feedEnd, sections.sumOf { 1 + it.second.size }, layout, tailShape)
+                                                }
+                                            }
+                                        }
                                     }
                                 }
                             }
                         }
                     }
                 }
-            }
-            // why: only the list moves the bar; a side pane scrolling it away would change the pane's own height under the scroll
-            val body: @Composable (Dp) -> Unit = { bodyWidth ->
+                // why: only the list moves the bar; a side pane scrolling it away would change the pane's own height under the scroll
                 Box(Modifier.fillMaxSize().barScroll(scroll)) {
                     when {
                         saved.blocked -> BlockedViewState(views)
                         inbox -> inboxBody()
-                        else -> recentBody(bodyWidth)
+                        else -> recentBody(width)
                     }
                 }
             }
-            if (expandedWindow) {
-                // why: the highlights show as Material's supporting pane from the expanded width class, the grid in the main pane, resized on the same anchors as every side pane;
-                // the scaffold stays when the groups come and go (the pane hides in the Unified layout) and while the filter panel takes the side pane, so the grid keeps its state
-                SidePaneScaffold(
-                    calculatePaneScaffoldDirective(paneAdaptiveInfo(width)).copy(maxHorizontalPartitions = 2),
-                    if (filtersOpen || highlighted) SidePaneBeside else SidePaneMainOnly,
-                    "feed-grid",
-                    if (filtersOpen) "feed-filter-pane" else "feed-highlights-pane",
-                    Modifier.fillMaxSize(),
-                    main = { BoxWithConstraints(Modifier.fillMaxSize()) { body(maxWidth) } },
-                    side = {
-                        if (filtersOpen) {
-                            FilterEditorPane(
-                                "feed",
-                                onApply = viewModel::applyDraft,
-                                onReset = viewModel::resetDraft,
-                                onCancel = viewModel::cancelDraft,
-                            ) { editor() }
-                        } else {
-                            FeedHighlightsPane(
-                                state.highlights,
-                                viewModel::openHighlight,
-                                alsoNew = alsoNew,
-                                older = state.olderInbox,
-                                onOpenInbox = viewModel::openOlder,
-                                list = highlightsList,
-                                grid = highlightsGrid,
-                            )
-                        }
-                    },
-                )
-            } else {
-                body(width)
-            }
         }
     }
+    // why: the highlights show as Material's supporting pane from the expanded width class, resized on the same anchors as every side pane; the scaffold
+    // stays when the groups come and go, while the filter panel takes the side pane and in a narrower window, so the list keeps its state
+    SidePaneScaffold(
+        calculatePaneScaffoldDirective(shell.window).copy(maxHorizontalPartitions = if (expandedWindow) 2 else 1, horizontalPartitionSpacerSize = Spacing.sm),
+        if (beside) SidePaneBeside else SidePaneMainOnly,
+        "feed-grid",
+        if (filtersOpen) "feed-filter-pane" else "feed-highlights-pane",
+        modifier.fillMaxSize().background(if (beside) MaterialTheme.colorScheme.surfaceContainer else MaterialTheme.colorScheme.surface).testTag("feed-main-pane"),
+        main = { Surface(Modifier.fillMaxSize(), shape = paneShape, content = main) },
+        side = {
+            if (filtersOpen) {
+                FilterEditorPane(
+                    "feed",
+                    onApply = viewModel::applyDraft,
+                    onReset = viewModel::resetDraft,
+                    onCancel = viewModel::cancelDraft,
+                    margin = PaddingValues(),
+                    shape = paneShape,
+                ) { editor() }
+            } else {
+                Surface(Modifier.fillMaxSize(), shape = paneShape) {
+                    FeedHighlightsPane(
+                        state.highlights,
+                        viewModel::openHighlight,
+                        onOpenInbox = viewModel::openOlder,
+                        onHide = { viewModel.showAlsoNew(false) },
+                        older = state.olderInbox,
+                        list = highlightsList,
+                    )
+                }
+            }
+        },
+    )
     SavedViewsDialogs(views)
     if (!expandedWindow && filtersOpen) {
         FilterEditorSheet(
@@ -1012,27 +1050,39 @@ private fun ArchiveBanner(onEnable: () -> Unit, onLater: () -> Unit) {
 @Composable
 private fun rememberHiddenBy(list: StoredList, hiddenBy: (StoredList) -> Flow<HiddenBy?>): HiddenBy? = remember(list) { hiddenBy(list) }.collectAsStateWithLifecycle(null).value
 
+/** Recent mixes shapes in justified rows; a list, and one card per row, keep columns of one width. */
+private val GridLayout.justified: Boolean get() = !list && (density.columns == null || columns > 1)
+
+/** One card of Recent's mixed grid: an entry on its own or the group of a work's entries. */
 private sealed interface FeedCell {
     val key: String
 
+    /** The artwork's shape, given what each followed creator is ([followKinds]). */
+    fun shape(followKinds: Map<Pair<String, String>, SubscriptionKind>): CardShape
+
     data class One(val item: FeedItem) : FeedCell {
         override val key: String get() = "${item.source}/${item.itemId}"
+
+        override fun shape(followKinds: Map<Pair<String, String>, SubscriptionKind>): CardShape = item.cardShape(item.isSeriesMedia(followKinds[item.source to item.creatorId]))
     }
 
     data class Many(val bucket: WorkBucket.Group<FeedItem>) : FeedCell {
         override val key: String get() = feedGroupKey(bucket)
+
+        override fun shape(followKinds: Map<Pair<String, String>, SubscriptionKind>): CardShape = cardShape(bucket.entries.first().type, ItemKind.SERIES)
     }
 }
 
-/** The family a card in a list of [presented] names on its artwork, null when the artwork says it already. */
-internal fun badgeFamily(item: FeedItem, series: Boolean, presented: FeedKind): FeedKind? {
-    // why: square art, a live and a video's length say what they are, and a whole series' thumbnail has the series badge by itself; two
-    // covers of the same shape need the word, unless the whole list is one family
-    val family = item.type.feedKind(series)
-    val whole = item.itemKind == ItemKind.SERIES
-    val portrait = cardShape(item.type, if (series) ItemKind.SERIES else item.itemKind) == CardShape.PORTRAIT
-    return family.takeIf { portrait && !presented.isFamily && !(whole && family == FeedKind.SERIES) }
+/** The cards of this bucket: a group whose key is [expanded] shows its entries after its own card. */
+private fun WorkBucket<FeedItem>.cells(expanded: List<String>): List<FeedCell> = when (this) {
+    is WorkBucket.Single -> listOf(FeedCell.One(item))
+    is WorkBucket.Group -> listOf(FeedCell.Many(this)) + if (feedGroupKey(this) in expanded) entries.map { FeedCell.One(it) } else emptyList()
 }
+
+private fun FeedItem.cardShape(series: Boolean): CardShape = cardShape(type, if (series) ItemKind.SERIES else itemKind)
+
+/** The family a card in a list of [presented] names on its artwork; null for a plain video, and where the whole list is one family. */
+internal fun badgeFamily(item: FeedItem, series: Boolean, presented: FeedKind): FeedKind? = item.type.feedKind(series).takeIf { it != FeedKind.VIDEOS && !presented.isFamily }
 
 private fun feedGroupKey(bucket: WorkBucket.Group<FeedItem>): String = bucket.entries.first().let { "group/${it.source}/${it.itemId}" }
 

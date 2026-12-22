@@ -274,9 +274,9 @@ class FeedFilterPanelTest : UiTest() {
             lib.publish(more.map { upload(now, it, it) })
         }
         setContent { TestHost(lib, shell = testShell(rail = true)) { FeedScreen({}, onOpenSubscriptions = {}) } }
-        waitUntilAtLeastOneExists(hasTestTag("feed-highlight-section-PODCASTS"))
+        waitUntilAtLeastOneExists(hasTestTag("feed-highlight-work-rss-pod"))
         onNode(hasScrollToIndexAction() and hasAnyAncestor(hasTestTag("feed-highlights-pane"))).performScrollToIndex(3)
-        waitUntil { onAllNodesWithTag("feed-highlight-section-PODCASTS").fetchSemanticsNodes().isEmpty() }
+        waitUntil { onAllNodesWithTag("feed-highlight-work-rss-pod").fetchSemanticsNodes().isEmpty() }
         openEditor(expanded = true)
         waitUntilAtLeastOneExists(hasTestTag("feed-filter-pane"))
         waitUntil { onAllNodesWithTag("feed-highlights-pane").fetchSemanticsNodes().isEmpty() }
@@ -286,7 +286,7 @@ class FeedFilterPanelTest : UiTest() {
         waitUntilAtLeastOneExists(hasTestTag("feed-highlights-pane"))
         waitUntil { onAllNodesWithTag("feed-filter-pane").fetchSemanticsNodes().isEmpty() }
         waitForIdle()
-        onNodeWithTag("feed-highlight-section-PODCASTS").assertDoesNotExist()
+        onNodeWithTag("feed-highlight-work-rss-pod").assertDoesNotExist()
     }
 
     @Test fun closingTheFilterPaneInTheUnifiedLayoutLeavesOnlyTheGrid() = runComposeUiTest(1440, 900) {

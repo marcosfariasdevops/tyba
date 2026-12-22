@@ -79,12 +79,4 @@ class ReduceMotionTest : UiTest() {
             }
         }
     }
-
-    @Test fun liveDotComposes() {
-        for (reduce in listOf(true, false)) {
-            runComposeUiTest {
-                setContent { TestHost(testGraph(), Accessibility(reduceMotion = reduce)) { PulsingLiveDot() } }
-            }
-        }
-    }
 }

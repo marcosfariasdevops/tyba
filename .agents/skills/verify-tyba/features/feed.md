@@ -10,6 +10,7 @@ The Feed is the home screen: uploads from every subscription, filtered by group 
 - `feed-type-filter`: a type row such as `Podcast` (test tag `feed-filter-type-PODCAST`) narrows to that content type.
 - `feed-source-filter`: the source rows (test tag `feed-filter-source-<source>`) have checkboxes; the panel stays open while you tick several.
 - `feed-view`: `View` opens the layout options, the same as every screen's (a bottom sheet on a one-pane window, a menu under the button from expanded).
+- `feed-also-new`: from expanded, the Also new pane (test tag `feed-highlights-pane`) with a card per work, its close button (`feed-highlights-close`) and the switch in `View` that brings it back (`feed-also-new-switch`); below expanded, the same cards in a row (`feed-highlights`).
 - `feed-overflow`: `More options` opens the bar's menu with Refresh all.
 - `feed-item-menu`: a card's `More` menu.
 
