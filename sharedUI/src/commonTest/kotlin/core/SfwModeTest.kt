@@ -1,7 +1,6 @@
 package io.gitlab.marcosfariasdev.tyba.sharedui.core
 
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
@@ -10,9 +9,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
@@ -59,6 +59,8 @@ import kotlinx.coroutines.runBlocking
 import org.jetbrains.compose.resources.getString
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
 
 /** docs/ui.md: the SFW toggle in the top bar, its rows in Settings > Content rating, and the blur over a rated item. */
 @OptIn(ExperimentalTestApi::class)
@@ -161,22 +163,28 @@ class SfwModeTest : UiTest() {
     @Test
     fun aBlurredCardWithItsCoverBesideShowsNeitherItsCreatorNorItsChapter() = runComposeUiTest {
         val graph = testGraph()
-        val gate = ContentGate(max = ContentRating.PORNOGRAPHIC, sfwMode = true, style = SfwStyle.BLUR)
+        var name by mutableStateOf("")
+        var sfw by mutableStateOf(true)
         setContent {
             TestHost(graph) {
-                CompositionLocalProvider(LocalContentGate provides gate) {
-                    Column {
-                        for (name in listOf("iiii", "WWWW")) {
-                            val item = PlayItem("a", "1", ContentType.COMIC, "Title", "u", "c", name, contentRating = ContentRating.EROTICA)
-                            Box(Modifier.size(400.dp, 340.dp).testTag(name)) { MediaCard(MediaItemUi(item), NoMenu, {}, beside = listOf(CardFact(Icons.Default.Check, name))) }
-                        }
-                    }
+                CompositionLocalProvider(LocalContentGate provides ContentGate(max = ContentRating.PORNOGRAPHIC, sfwMode = sfw, style = SfwStyle.BLUR)) {
+                    val item = PlayItem("a", "1", ContentType.COMIC, "Title", "u", "c", name, contentRating = ContentRating.EROTICA)
+                    Box(Modifier.size(400.dp, 340.dp).testTag("card")) { MediaCard(MediaItemUi(item), NoMenu, {}, beside = listOf(CardFact(Icons.Default.Check, name))) }
                 }
             }
         }
-        // why: these lines have no semantics to look for, so two cards that differ only in them must be drawn the same
-        val (thin, wide) = listOf("iiii", "WWWW").map { tag -> onNodeWithTag(tag).captureToImage().toPixelMap().let { image -> (0 until image.width).flatMap { x -> (0 until image.height).map { y -> image[x, y] } } } }
-        assertEquals(thin, wide)
+
+        fun drawn(shown: String): IntArray {
+            name = shown
+            waitForIdle()
+            val image = onNodeWithTag("card").captureToImage()
+            return IntArray(image.width * image.height).also { image.readPixels(it) }
+        }
+
+        // why: these lines have no semantics to look for, so a card must be drawn the same whatever they say. One card in one place: a blur is not drawn the same in two places. The arrays stay out of the message, which would be megabytes long
+        assertTrue(drawn("iiii").contentEquals(drawn("WWWW")), "a blurred card shows its creator or its chapter")
+        sfw = false
+        assertFalse(drawn("iiii").contentEquals(drawn("WWWW")), "the pixels do not tell two names apart")
     }
 
     @Test
