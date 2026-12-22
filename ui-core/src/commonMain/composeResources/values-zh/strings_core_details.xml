@@ -19,7 +19,9 @@
     <string name="detail_tags">类型与标签</string>
     <string name="detail_my_tags">我的标签</string>
     <string name="detail_library_entry">你的媒体库记录</string>
+    <string name="detail_about_work">关于 %1$s</string>
     <string name="detail_fact_original_title">原标题</string>
+    <string name="detail_fact_work">所属作品</string>
     <string name="detail_fact_creator">创作者</string>
     <string name="detail_fact_narrator">朗读者</string>
     <string name="detail_fact_type">媒体类型</string>

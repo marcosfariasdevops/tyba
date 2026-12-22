@@ -32,6 +32,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.label
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.typeLabel
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.about_title
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.detail_about_work
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.detail_library_entry
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.detail_my_tags
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.detail_tags
@@ -42,7 +43,7 @@ import org.jetbrains.compose.resources.stringResource
 /**
  * The About of a detail page (docs/ui.md): the synopsis with its links, each joined object's own, the facts, the source's tags, the user's library entry and own tags, and
  * the way to the source. A part with nothing in it has no heading, and what is known only by name is plain text: only what opens something looks
- * like a control. With [titled] the synopsis has the About heading, for where no tab names it. [DetailPage] draws it; the player's details can draw it alone.
+ * like a control. With [titled] the synopsis has the About heading, for where no tab names it; one about the object's work names that work instead. [DetailPage] draws it; the player's details can draw it alone.
  *
  * It reads the content gate itself and draws nothing for a hidden or blurred object, whose synopsis, tags and facts would tell what it is.
  */
@@ -53,7 +54,11 @@ fun DetailAboutContent(model: DetailModel, titled: Boolean, modifier: Modifier =
     // why: a line of text past about 60 characters is hard to follow, so a wide page keeps a column
     Column(modifier.widthIn(max = Sizes.textMax).padding(bottom = Spacing.lg).testTag("detail-about")) {
         about.synopsis?.takeIf { it.text.isNotBlank() }?.let { s ->
-            if (titled) SectionHeader(stringResource(CoreRes.string.about_title), inset = 0.dp)
+            if (s.work != null) {
+                SectionHeader(stringResource(CoreRes.string.detail_about_work, s.work), inset = 0.dp)
+            } else if (titled) {
+                SectionHeader(stringResource(CoreRes.string.about_title), inset = 0.dp)
+            }
             Synopsis(s, "detail-synopsis")
         }
         about.parts.filter { it.synopsis.text.isNotBlank() }.forEach { p ->

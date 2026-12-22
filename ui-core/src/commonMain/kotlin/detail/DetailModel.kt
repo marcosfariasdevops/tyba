@@ -27,6 +27,7 @@ import io.gitlab.marcosfariasdev.tyba.uicore.resources.detail_fact_status
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.detail_fact_subscribers
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.detail_fact_type
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.detail_fact_views
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.detail_fact_work
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.detail_fact_year
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.langrows_languages
 import org.jetbrains.compose.resources.StringResource
@@ -208,6 +209,8 @@ class DetailSynopsis(
     val menu: ItemMenuEvents,
     val current: PlayItem? = null,
     val onSeek: ((Long) -> Unit)? = null,
+    /** The work [text] describes when it is not the page's own object, as in a chapter's Info; the heading names it. */
+    val work: String? = null,
     val onPlay: (PlayItem) -> Unit,
 )
 
@@ -222,6 +225,9 @@ class DetailFact(val kind: DetailFactKind, val value: String, val onOpen: (() ->
 /** The facts a page can state, in the order it lists them. */
 enum class DetailFactKind(val label: StringResource) {
     ORIGINAL_TITLE(CoreRes.string.detail_fact_original_title),
+
+    /** The work one publication is an entry of, with its place in it. */
+    WORK(CoreRes.string.detail_fact_work),
     CREATOR(CoreRes.string.detail_fact_creator),
     NARRATOR(CoreRes.string.detail_fact_narrator),
     TYPE(CoreRes.string.detail_fact_type),

@@ -1,9 +1,12 @@
 package io.gitlab.marcosfariasdev.tyba.sharedui.screenshots
 
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusManager
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.platform.LocalDensity
@@ -40,6 +43,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.ThemeMode
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.ThemeModePref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.ThemePalette
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.ThemePalettePref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.LOCAL_SOURCE
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.ChannelCacheEntry
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.FeedItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.FollowState
@@ -59,11 +63,15 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.SfwModePref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.SfwStyle
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.FeedStart
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.FeedStartPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.toPlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.medialink.asMember
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.EngineState
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.withTags
+import io.gitlab.marcosfariasdev.tyba.sharedui.NoMenu
 import io.gitlab.marcosfariasdev.tyba.sharedui.TestApp
 import io.gitlab.marcosfariasdev.tyba.sharedui.TestHost
+import io.gitlab.marcosfariasdev.tyba.sharedui.book.BookReaderScreen
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.AppBar
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ChannelRoute
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.DesktopUi
@@ -76,6 +84,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.StartSectionPref
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.TybaDark
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.TybaLight
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.TybaTheme
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.WatchControls
 import io.gitlab.marcosfariasdev.tyba.sharedui.detail.DetailModel
 import io.gitlab.marcosfariasdev.tyba.sharedui.detail.DetailPage
 import io.gitlab.marcosfariasdev.tyba.sharedui.detail.richDetail
@@ -83,6 +92,17 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.detail.rows
 import io.gitlab.marcosfariasdev.tyba.sharedui.detail.sparseDetail
 import io.gitlab.marcosfariasdev.tyba.sharedui.medialink.MediaLinkScreen
 import io.gitlab.marcosfariasdev.tyba.sharedui.medialink.testMediaLinkViewModel
+import io.gitlab.marcosfariasdev.tyba.sharedui.player.MusicPlayer
+import io.gitlab.marcosfariasdev.tyba.sharedui.player.OpenVideoDetails
+import io.gitlab.marcosfariasdev.tyba.sharedui.player.PlayerActionsTestHost
+import io.gitlab.marcosfariasdev.tyba.sharedui.player.emptyQueue
+import io.gitlab.marcosfariasdev.tyba.sharedui.player.richPlaying
+import io.gitlab.marcosfariasdev.tyba.sharedui.reader.InfoWork
+import io.gitlab.marcosfariasdev.tyba.sharedui.reader.ReaderInfoDialog
+import io.gitlab.marcosfariasdev.tyba.sharedui.reader.ReaderInfoEvents
+import io.gitlab.marcosfariasdev.tyba.sharedui.reader.infoChapter
+import io.gitlab.marcosfariasdev.tyba.sharedui.reader.infoSeries
+import io.gitlab.marcosfariasdev.tyba.sharedui.reader.readerDetail
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.nav_browse
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.nav_library
@@ -525,13 +545,13 @@ class ScreenshotTest {
 
     // why: the detail page's contract (docs/ui.md) is no destination, and a creator's or a media link's page is drawn without the way to it, so these shots draw the page alone over fixture data; medium is 700 dp, inside the medium class
     @OptIn(DelicateCoilApi::class)
-    private fun pageShot(
+    private fun sceneShot(
         name: String,
         widths: List<Width> = Width.entries,
         gate: ContentGate = ContentGate(),
         seed: suspend (TestGraph, Thumbs) -> Unit = { _, _ -> },
         steps: ComposeUiTest.() -> Unit = {},
-        page: @Composable (TestGraph, Thumbs) -> Unit,
+        scene: @Composable (TestGraph, Thumbs) -> Unit,
     ) = widths.forEach { w ->
         listOf(false, true).forEach { dark ->
             val thumbs = Thumbs(File(work, "thumbs"))
@@ -544,7 +564,9 @@ class ScreenshotTest {
                     CompositionLocalProvider(LocalDensity provides Density(1f), LocalContentGate provides gate) {
                         focus = LocalFocusManager.current
                         TestHost(fixture.graph, shell = testShell(rail = w != Width.COMPACT, large = w == Width.EXPANDED)) {
-                            TybaTheme(colors = if (dark) TybaDark else TybaLight) { Surface { page(fixture.graph, thumbs) } }
+                            TybaTheme(colors = if (dark) TybaDark else TybaLight) {
+                                Surface { scene(fixture.graph, thumbs) }
+                            }
                         }
                     }
                 }
@@ -558,7 +580,7 @@ class ScreenshotTest {
         }
     }
 
-    private fun detailShot(name: String, widths: List<Width> = Width.entries, gate: ContentGate = ContentGate(), steps: ComposeUiTest.() -> Unit = {}, model: (LinkEvents, Thumbs) -> DetailModel) = pageShot(name, widths, gate, steps = steps) { graph, thumbs ->
+    private fun detailShot(name: String, widths: List<Width> = Width.entries, gate: ContentGate = ContentGate(), steps: ComposeUiTest.() -> Unit = {}, model: (LinkEvents, Thumbs) -> DetailModel) = sceneShot(name, widths, gate, steps = steps) { graph, thumbs ->
         val shown = remember { model(testLinkEvents(graph), thumbs) }
         DetailPage(shown, "detail", {}, { AppBar(it, onBack = {}) }, contents = rows())
     }
@@ -607,7 +629,7 @@ class ScreenshotTest {
         graph.history.recordProgress(street[1].toPlayItem(), 7, 24, live = false)
     }
 
-    private fun channelShot(name: String, route: ChannelRoute, widths: List<Width> = Width.entries, steps: ComposeUiTest.() -> Unit = {}) = pageShot(name, widths, seed = ::seedLanterns, steps = steps) { graph, _ ->
+    private fun channelShot(name: String, route: ChannelRoute, widths: List<Width> = Width.entries, steps: ComposeUiTest.() -> Unit = {}) = sceneShot(name, widths, seed = ::seedLanterns, steps = steps) { graph, _ ->
         ChannelScreen(route, {}, onBack = {}, onOpenPlaylist = {}, viewModel = remember { testChannelViewModel(graph, route) })
     }
 
@@ -623,7 +645,7 @@ class ScreenshotTest {
     /** A source with no channel pages: the stored feed. */
     @Test fun channelLocal() = channelShot("channel-local", ChannelRoute("rss", "https://pier.example.org/feed", "The Pier Journal")) { waitForTag("channel-notice") }
 
-    private fun linkShot(name: String, widths: List<Width> = Width.entries, steps: ComposeUiTest.() -> Unit) = pageShot(
+    private fun linkShot(name: String, widths: List<Width> = Width.entries, steps: ComposeUiTest.() -> Unit) = sceneShot(
         name,
         widths,
         seed = { graph, thumbs ->
@@ -648,6 +670,34 @@ class ScreenshotTest {
         waitForTag("link-tab-member")
         onAllNodesWithTag("link-tab-member").onFirst().performClick()
         waitForTag("link-member")
+    }
+
+    /** Info over a reader (docs/reader.md): a sheet on compact, a dialog above. */
+    @Composable
+    private fun InfoScene(graph: TestGraph, item: PlayItem, work: InfoWork) {
+        val events = remember { ReaderInfoEvents(testLinkEvents(graph), NoMenu) {} }
+        Box(Modifier.fillMaxSize()) { ReaderInfoDialog(readerDetail(item, work, "Fixture Comics", events, {}), {}, {}, {}) }
+    }
+
+    @Test fun readerInfo() = sceneShot("reader-info") { graph, thumbs -> InfoScene(graph, infoChapter, InfoWork(infoSeries(thumbs.thumb(5)))) }
+
+    @Test fun readerInfoSparse() = sceneShot("reader-info-sparse", listOf(Width.COMPACT, Width.MEDIUM)) { graph, _ -> InfoScene(graph, PlayItem("t.ext", "z", ContentType.COMIC, "Untitled zine", ""), InfoWork()) }
+
+    @Test fun playerDetails() = sceneShot("player-details", listOf(Width.COMPACT, Width.MEDIUM)) { graph, _ -> OpenVideoDetails(graph, richPlaying()) }
+
+    // why: About has a card of its own only on a large window
+    @Test fun musicAbout() = sceneShot("music-about", listOf(Width.EXPANDED)) { graph, _ ->
+        PlayerActionsTestHost(graph) { MusicPlayer(remember { testPlayerUi(graph) }, richPlaying(type = ContentType.MUSIC), EngineState(), emptyQueue()) {} }
+    }
+
+    /** The book reader with no book to draw: its message under the bar with Back and Info. */
+    @Test fun bookNotOnDevice() = sceneShot(
+        "book-not-on-device",
+        listOf(Width.COMPACT, Width.EXPANDED),
+        steps = { waitUntil(timeoutMillis = 10_000) { onAllNodesWithTag("book-message").fetchSemanticsNodes().isNotEmpty() } },
+    ) { graph, _ ->
+        val player = remember { testPlayerUi(graph).apply { readingBook = PlayItem(LOCAL_SOURCE, "absent", ContentType.BOOK, "Tides", "") } }
+        BookReaderScreen(player, WatchControls.None)
     }
 
     @Test fun browse() = every("browse") { open(s(Res.string.nav_browse)) }
