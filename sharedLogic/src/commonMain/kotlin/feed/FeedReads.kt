@@ -17,6 +17,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ContentVisibility
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.groups.CategoryMode
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.groups.GroupRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefStore
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.flow.Flow
@@ -32,6 +33,10 @@ import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.transform
+import kotlinx.coroutines.withContext
+import kotlinx.serialization.builtins.ListSerializer
+import kotlinx.serialization.builtins.serializer
+import kotlinx.serialization.json.Json
 
 // why: FeedRepository.items and ContentGatekeeper.hiddenBy read the same rows, the second one without the gate
 internal class FeedReads(
@@ -39,6 +44,8 @@ internal class FeedReads(
     private val groupRepository: GroupRepository,
     private val channelRepository: ChannelRepository,
     private val prefs: PrefStore,
+    /** [DefaultDispatcher][io.gitlab.marcosfariasdev.tyba.sharedlogic.core.DefaultDispatcher], for matching the rows in memory. */
+    private val defaultDispatcher: CoroutineDispatcher,
 ) {
     /** The rows [FeedRepository.items] would list if the content gate dropped none. */
     fun beforeGate(filter: FeedFilter, limit: Int, text: String): Flow<List<FeedItem>> = page(filter, limit, text, flowOf(ContentGate()))
@@ -66,7 +73,7 @@ internal class FeedReads(
         val search = TextSearch(text)
         return combine(scope, mode, channelRepository.distractions(), prefs.pref(HideWatchedPref), gate) { g, m, d, w, shown -> FeedInputs(g, m, d, filter.hideFinished ?: w, shown) }.distinctUntilChanged()
             .flatMapLatest { (g, m, d, w, shown) ->
-                filled(limit, { it.passes(d, shown) }) { n -> query(filter, search, g, m, d, w, n) }
+                filled(limit, { rows -> withContext(defaultDispatcher) { rows.filter { it.passes(d, shown) } } }) { n -> query(filter, search, g, m, d, w, n) }
             }
     }
 
@@ -80,36 +87,36 @@ internal class FeedReads(
         when {
             categories.isEmpty() && excludedCategories.isEmpty() -> if (since != null && now != null) {
                 dao.observeFilteredRecent(
-                    noGroup, allChannels, members, memberSources, memberCreators, groupSources.isEmpty(), groupSources, groupTypes.isEmpty(), groupTypes, excludedGroupMembers.isEmpty(), excludedGroupMembers,
+                    noGroup, allChannels, members, memberSources, memberCreators, groupSources.isEmpty(), groupSources, groupTypes.isEmpty(), groupTypes, noExcludedGroup, excludedGroupMembers,
                     anyType, types, series, anyExcludedType, excludedTypes, excludedSeries, sources.isEmpty(), sources, showShorts, showLives, showMembersOnly, showWatched, frequencies.isEmpty(), frequencies, excludedFrequencies.isEmpty(), excludedFrequencies, anyText, textPattern, since, now, limit,
                 )
             } else {
                 dao.observeFiltered(
-                    noGroup, allChannels, members, memberSources, memberCreators, groupSources.isEmpty(), groupSources, groupTypes.isEmpty(), groupTypes, excludedGroupMembers.isEmpty(), excludedGroupMembers,
+                    noGroup, allChannels, members, memberSources, memberCreators, groupSources.isEmpty(), groupSources, groupTypes.isEmpty(), groupTypes, noExcludedGroup, excludedGroupMembers,
                     anyType, types, series, anyExcludedType, excludedTypes, excludedSeries, sources.isEmpty(), sources, showShorts, showLives, showMembersOnly, showWatched, frequencies.isEmpty(), frequencies, excludedFrequencies.isEmpty(), excludedFrequencies, anyText, textPattern, limit,
                 )
             }
 
             mode == CategoryMode.CHANNEL -> if (since != null && now != null) {
                 dao.observeFilteredByChannelCategoryRecent(
-                    noGroup, allChannels, members, memberSources, memberCreators, groupSources.isEmpty(), groupSources, groupTypes.isEmpty(), groupTypes, excludedGroupMembers.isEmpty(), excludedGroupMembers,
+                    noGroup, allChannels, members, memberSources, memberCreators, groupSources.isEmpty(), groupSources, groupTypes.isEmpty(), groupTypes, noExcludedGroup, excludedGroupMembers,
                     anyType, types, series, anyExcludedType, excludedTypes, excludedSeries, sources.isEmpty(), sources, showShorts, showLives, showMembersOnly, showWatched, frequencies.isEmpty(), frequencies, excludedFrequencies.isEmpty(), excludedFrequencies, anyText, textPattern, categories.isEmpty(), categories, excludedCategories.isEmpty(), excludedCategories, since, now, limit,
                 )
             } else {
                 dao.observeFilteredByChannelCategory(
-                    noGroup, allChannels, members, memberSources, memberCreators, groupSources.isEmpty(), groupSources, groupTypes.isEmpty(), groupTypes, excludedGroupMembers.isEmpty(), excludedGroupMembers,
+                    noGroup, allChannels, members, memberSources, memberCreators, groupSources.isEmpty(), groupSources, groupTypes.isEmpty(), groupTypes, noExcludedGroup, excludedGroupMembers,
                     anyType, types, series, anyExcludedType, excludedTypes, excludedSeries, sources.isEmpty(), sources, showShorts, showLives, showMembersOnly, showWatched, frequencies.isEmpty(), frequencies, excludedFrequencies.isEmpty(), excludedFrequencies, anyText, textPattern, categories.isEmpty(), categories, excludedCategories.isEmpty(), excludedCategories, limit,
                 )
             }
 
             else -> if (since != null && now != null) {
                 dao.observeFilteredByItemCategoryRecent(
-                    noGroup, allChannels, members, memberSources, memberCreators, groupSources.isEmpty(), groupSources, groupTypes.isEmpty(), groupTypes, excludedGroupMembers.isEmpty(), excludedGroupMembers,
+                    noGroup, allChannels, members, memberSources, memberCreators, groupSources.isEmpty(), groupSources, groupTypes.isEmpty(), groupTypes, noExcludedGroup, excludedGroupMembers,
                     anyType, types, series, anyExcludedType, excludedTypes, excludedSeries, sources.isEmpty(), sources, showShorts, showLives, showMembersOnly, showWatched, frequencies.isEmpty(), frequencies, excludedFrequencies.isEmpty(), excludedFrequencies, anyText, textPattern, categories.isEmpty(), categories, excludedCategories.isEmpty(), excludedCategories, since, now, limit,
                 )
             } else {
                 dao.observeFilteredByItemCategory(
-                    noGroup, allChannels, members, memberSources, memberCreators, groupSources.isEmpty(), groupSources, groupTypes.isEmpty(), groupTypes, excludedGroupMembers.isEmpty(), excludedGroupMembers,
+                    noGroup, allChannels, members, memberSources, memberCreators, groupSources.isEmpty(), groupSources, groupTypes.isEmpty(), groupTypes, noExcludedGroup, excludedGroupMembers,
                     anyType, types, series, anyExcludedType, excludedTypes, excludedSeries, sources.isEmpty(), sources, showShorts, showLives, showMembersOnly, showWatched, frequencies.isEmpty(), frequencies, excludedFrequencies.isEmpty(), excludedFrequencies, anyText, textPattern, categories.isEmpty(), categories, excludedCategories.isEmpty(), excludedCategories, limit,
                 )
             }
@@ -135,17 +142,17 @@ private fun FeedItem.passes(d: Distractions, gate: ContentGate): Boolean = gate.
 
 /**
  * Hidden words and the content gate match in memory, not in SQL, so the page is kept full by reading more rows: [limit], then double that,
- * and so on until [limit] items pass [keeps] or SQL has no more rows. Nothing is emitted for a read that came up short, so a page under
+ * and so on until [limit] items are [kept] or SQL has no more rows. Nothing is emitted for a read that came up short, so a page under
  * [limit] always means the end of the list.
  */
 @OptIn(ExperimentalCoroutinesApi::class)
-private fun filled(limit: Int, keeps: (FeedItem) -> Boolean, query: (Int) -> Flow<List<FeedItem>>): Flow<List<FeedItem>> = flow {
+private fun filled(limit: Int, kept: suspend (List<FeedItem>) -> List<FeedItem>, query: (Int) -> Flow<List<FeedItem>>): Flow<List<FeedItem>> = flow {
     val fetch = MutableStateFlow(limit)
     emitAll(
         fetch.flatMapLatest { n ->
             query(n).transform { rows ->
-                val kept = rows.filter(keeps)
-                if (kept.size >= limit || rows.size < n) emit(kept.take(limit)) else fetch.value = n * 2
+                val found = kept(rows)
+                if (found.size >= limit || rows.size < n) emit(found.take(limit)) else fetch.value = n * 2
             }
         },
     )
@@ -153,18 +160,21 @@ private fun filled(limit: Int, keeps: (FeedItem) -> Boolean, query: (Int) -> Flo
 
 private data class FeedInputs(val scope: GroupScope, val mode: CategoryMode, val distractions: Distractions, val hideWatched: Boolean, val gate: ContentGate)
 
+private fun List<String>.toJsonArray(): String = Json.encodeToString(ListSerializer(String.serializer()), this)
+
 // why: the DAO takes a flag per set, because an empty set means "any" and not "none"; this maps the filter to them once
 private class FeedArgs(filter: FeedFilter, text: TextSearch, scope: GroupScope, d: Distractions, hideWatched: Boolean) {
     private val group = scope.group
 
     val noGroup = group == null && !scope.picked
     val allChannels = !scope.picked && (group?.allChannels ?: true)
-    val members = scope.members
-    val memberSources = members.map { it.substringBefore(Char(31)) }.distinct()
-    val memberCreators = members.map { it.substringAfter(Char(31)) }.distinct()
+    val members = scope.members.toJsonArray()
+    val memberSources = scope.members.map { it.substringBefore(Char(31)) }.distinct()
+    val memberCreators = scope.members.map { it.substringAfter(Char(31)) }.distinct().toJsonArray()
     val groupSources = group?.sources.orEmpty().toList()
     val groupTypes = group?.types.orEmpty().map { it.name }
-    val excludedGroupMembers = scope.excludedMembers
+    val noExcludedGroup = scope.excludedMembers.isEmpty()
+    val excludedGroupMembers = scope.excludedMembers.toJsonArray()
     val types = filter.types.map { it.name }
     val series = filter.series
     val anyType = types.isEmpty() && !series

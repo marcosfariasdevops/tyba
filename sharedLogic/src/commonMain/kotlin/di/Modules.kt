@@ -170,7 +170,7 @@ public val repositoryModule: Module get() = module {
     single { WorkLanguages(get(), get()) }
     single { Copies(get(), get(), get()) }
     single { InboxRecorder(get()) }
-    single<InboxRepository> { RoomInboxRepository(get(), get(), get(), get(BackgroundScope), get(Clock)) }
+    single<InboxRepository> { RoomInboxRepository(get(), get(), get(), get(BackgroundScope), get(DefaultDispatcher), get(Clock)) }
     single { SeriesFeed(get(), get(Clock), get(), get(), get(), get(), get()) }
     single<SeriesRepository> { RoomSeriesRepository(get(), get(Clock), get(), get(), get(), get(), get(), get(), get(), get()) }
     single<MediaLinkRepository> { RoomMediaLinkRepository(get(), get(Clock), get(), get(), get(), get(), get(), get(), get(DefaultDispatcher)) }
@@ -199,7 +199,7 @@ public val repositoryModule: Module get() = module {
         )
     }
     single { FeedWrites(get(), get(), get(), get(), get(Clock)) }
-    single { FeedReads(get(), get(), get(), get()) }
+    single { FeedReads(get(), get(), get(), get(), get(DefaultDispatcher)) }
     single<ChannelRepository> { RoomChannelRepository(get(), get(), get(), get(), get(), get(), get(Clock)) }
     single<GroupRepository> { RoomGroupRepository(get(), get(), get(), get(), get(), get(BackgroundScope), get(), get(Clock)) }
     single<FeedRepository> { RoomFeedRepository(get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get(BackgroundScope), get(Clock)) }

@@ -13,6 +13,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.LayoutScreen
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.pref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.ListEnd
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.PagedList
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.TYPING_PAUSE_MILLIS
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.FeedItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.HeldType
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.InstalledExtension
@@ -89,12 +90,14 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.filter.FacetSelection
 import io.gitlab.marcosfariasdev.tyba.sharedui.filter.facetSelectionOf
 import io.gitlab.marcosfariasdev.tyba.sharedui.filter.toLines
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.flatMapLatest
@@ -429,21 +432,27 @@ internal class FeedViewModel(
         scope?.filter() ?: picked.mediaOf(kinds.kind).inInbox(grouped, mode)
     }.distinctUntilChanged()
 
-    private val inboxFilter: Flow<InboxFilter> = combine(inboxPicks, handle.getStateFlow(QUERY_INBOX, "")) { picks, text -> picks.copy(text = text.trim()) }.distinctUntilChanged()
+    // why: each letter typed goes through every pending entry, so the search waits for a pause; an emptied field and the picks do not
+    @OptIn(FlowPreview::class)
+    private val inboxText: Flow<String> = handle.getStateFlow(QUERY_INBOX, "").map { it.trim() }.distinctUntilChanged().debounce { if (it.isEmpty()) 0L else TYPING_PAUSE_MILLIS }
+
+    private val inboxView = inbox.view(combine(inboxPicks, inboxText) { picks, text -> picks.copy(text = text) })
 
     /** The pending Inbox groups with the entries that pass the search and the media of the picked feed with the picks both tabs share, or the highlight's scope; newest group first. */
-    val inboxGroups: Flow<List<InboxGroup>> = inboxFilter.flatMapLatest { inbox.pendingGroups(it) }
+    val inboxGroups: Flow<List<InboxGroup>> = inboxView.groups
 
     /** What the Inbox's rows read and do under the same picks. */
-    val inboxActs = InboxActs(inbox, viewModelScope, inboxFilter)
+    val inboxActs = InboxActs(inbox, inboxView, viewModelScope)
 
     /** The number of pending Inbox groups, never narrowed by local filters. */
     val inboxBadge: Flow<Int> = inbox.pendingGroupCount()
 
+    private val unsearched = inbox.view(inboxPicks)
+
     // why: the line that shows it opens the Inbox under the same picks and an empty search, so it counts the groups the Inbox then lists; Recent alone shows it
     private val olderInbox: Flow<Int> = recentShown.flatMapLatest { shown ->
         if (!shown) return@flatMapLatest emptyFlow()
-        combine(inboxPicks.flatMapLatest { inbox.pendingGroups(it) }, recentNow, recentWindow) { pending, now, window ->
+        combine(unsearched.groups, recentNow, recentWindow) { pending, now, window ->
             val cutoff = recentCutoff(now, window)
             pending.count { it.oldestPendingAtMillis < cutoff }
         }

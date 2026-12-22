@@ -47,9 +47,6 @@ public data class InboxFilter(
     /** Whether this can leave an entry out. */
     internal val narrows: Boolean get() = copy(text = text.trim()) != InboxFilter()
 
-    /** Whether an entry can pass or not by its item's own category. */
-    internal val readsCategories: Boolean get() = categories.isNotEmpty() || excludedCategories.isNotEmpty()
-
     // why: the same rules as the picks of FeedDao, so the Inbox and Recent agree on what a pick keeps
     internal fun accepts(copy: InboxCopyRow): Boolean = acceptsMedia(copy.part.type, copy.part.videoSeries) &&
         acceptsFollow(SubKey(copy.part.subSource, copy.part.subCreatorId), copy.part.type) &&
