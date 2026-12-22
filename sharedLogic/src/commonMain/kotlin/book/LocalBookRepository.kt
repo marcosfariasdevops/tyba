@@ -45,6 +45,12 @@ import kotlin.uuid.Uuid
 /** A book file brought in from this device: its content [hash] (the series id), its [title], and whether the same bytes were already imported. */
 public data class ImportedBook(val hash: String, val title: String, val alreadyThere: Boolean)
 
+/** A line of a local book's table of contents. [offset] is where it starts in the book's text, which is also where the reader opens. */
+public data class BookContentsEntry(val title: String, val depth: Int, val offset: Int)
+
+/** What the page of a local book shows: its [series] and the [contents] its file lists, empty when it lists none. */
+public data class LocalBook(val series: Series, val contents: List<BookContentsEntry> = emptyList())
+
 /**
  * Books opened from this device and the reader's files (docs/reader.md): the copies of local books in [BooksDir], the book file
  * cache, opening any book entry, and the fonts imported for the reader. A local book's work is a tracked row of [LOCAL_SOURCE].
@@ -58,8 +64,8 @@ public interface LocalBookRepository {
      */
     public suspend fun importBook(input: Source, fileName: String? = null): ImportedBook
 
-    /** The series page of a local book: from the copy when it is there, else from the tracked row's title with no sections. */
-    public suspend fun series(hash: String): Series
+    /** The page of a local book: from the copy when it is there, else from the tracked row's title with no sections and no contents. */
+    public suspend fun work(hash: String): LocalBook
 
     /** The one entry of a local book. */
     public suspend fun entry(hash: String): Item
@@ -174,12 +180,12 @@ internal class RoomLocalBookRepository(
         }
     }
 
-    override suspend fun series(hash: String): Series {
+    override suspend fun work(hash: String): LocalBook {
         val file = file(hash)
         val format = formatOfCopy(file)
         val doc = if (file.isFile() && format != null) withContext(ioDispatcher) { runCatching { openBookFile(file, format).use { it.document } }.getOrNull() } else null
-        if (doc == null) return Series(id = hash, title = tracked.get(LOCAL_SOURCE, hash)?.title.orEmpty(), url = "", type = ContentType.BOOK, sections = emptyList())
-        return Series(
+        if (doc == null) return LocalBook(Series(id = hash, title = tracked.get(LOCAL_SOURCE, hash)?.title.orEmpty(), url = "", type = ContentType.BOOK, sections = emptyList()))
+        val series = Series(
             id = hash,
             title = doc.title,
             url = "",
@@ -189,6 +195,7 @@ internal class RoomLocalBookRepository(
             type = ContentType.BOOK,
             sections = listOf(Section(id = "book", title = doc.title, number = 1, entryCount = 1)),
         )
+        return LocalBook(series, doc.toc.map { BookContentsEntry(it.title, it.depth, doc.offsetOf(BookPosition(it.chapter, it.block))) })
     }
 
     override suspend fun entry(hash: String): Item {

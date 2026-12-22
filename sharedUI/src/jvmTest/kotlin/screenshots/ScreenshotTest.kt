@@ -93,6 +93,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.LibrarySection
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LinkEvents
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalContentGate
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.MediaLinkRoute
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.RemotePlaylistRoute
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SettingsCategory
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SettingsSection
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.StartSectionPref
@@ -122,6 +123,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.reader.ReaderInfoEvents
 import io.gitlab.marcosfariasdev.tyba.sharedui.reader.infoChapter
 import io.gitlab.marcosfariasdev.tyba.sharedui.reader.infoSeries
 import io.gitlab.marcosfariasdev.tyba.sharedui.reader.readerDetail
+import io.gitlab.marcosfariasdev.tyba.sharedui.remoteplaylist.RemotePlaylistScreen
+import io.gitlab.marcosfariasdev.tyba.sharedui.remoteplaylist.testRemotePlaylistViewModel
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.nav_browse
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.nav_library
@@ -153,6 +156,7 @@ import io.gitlab.marcosfariasdev.tyba.uicore.resources.views_manage
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
+import okio.Buffer
 import okio.Path.Companion.toOkioPath
 import org.jetbrains.compose.resources.getString
 import java.io.File
@@ -693,6 +697,77 @@ class ScreenshotTest {
         serve(graph, source, "Harbor Shows", id, series, sections)
     }
 
+    private fun saved(source: String, id: String, title: String, type: ContentType, cover: String, status: TrackStatus, progress: Int) = TrackedWork(
+        source, id, type, title, "https://fake-tube.example.com/$id", cover, status, null, progress, null, addedAtMillis = NOW - 86_400_000L, updatedAtMillis = NOW - 86_400_000L,
+    )
+
+    /** An album of two sides, one song of it a guest's. */
+    private suspend fun seedAlbum(graph: TestGraph, thumbs: Thumbs) {
+        val id = "hs-album"
+        val title = "Songs for a Slipway"
+        val url = "https://fake-tube.example.com/$id"
+        graph.db.tracked().upsert(saved("harbor.songs", id, title, ContentType.MUSIC, thumbs.square(2), TrackStatus.CURRENT, 0))
+        val songs = listOf("Low Orbit", "Saltwater Radio", "Paper Lanterns", "The Tide Is a Clock", "Northbound", "Amber Hours")
+        fun song(side: Int, n: Int): String {
+            val artist = if (n == 3) """{"id":"guest","name":"Mira Vale"}""" else """{"id":"fleet","name":"The Quiet Fleet"}"""
+            return """{"id":"$id-$side-$n","type":"music","title":"${songs[(side * 3 + n) % 6]}","url":"$url/$side/$n","durationSeconds":${160 + side * 23 + n * 17},"creator":$artist,"entry":{"seriesId":"$id","seriesTitle":"$title","sectionId":"d$side","section":$side,"number":$n}}"""
+        }
+        val series = """{"id":"$id","title":"$title","url":"$url","type":"music","poster":"${thumbs.square(2)}","year":2022,"genres":["Folk","Ambient"],"ongoing":false,"creator":{"id":"fleet","name":"The Quiet Fleet"},"description":"Recorded in one night in a boathouse, with the doors open.","sections":[{"id":"d1","title":"Side one","number":1},{"id":"d2","title":"Side two","number":2}]}"""
+        serve(graph, "harbor.songs", "Harbor Songs", id, series, (1..2).associate { d -> "d$d" to """{"items":[${(1..6).joinToString(",") { song(d, it) }}]}""" })
+    }
+
+    /** A followed podcast, newest first: two episodes new, one part heard and the oldest two heard. */
+    private suspend fun seedPodcast(graph: TestGraph, thumbs: Thumbs) {
+        val id = "hr-show"
+        val title = "Dockside Radio"
+        val source = "harbor.radio"
+        val url = "https://fake-tube.example.com/$id"
+        val day = 86_400_000L
+        val follow = publisher(id, title, thumbs.square(4)).copy(source = source, kind = SubscriptionKind.SERIES)
+        fun ref(n: Int) = EntryRef(id, title, "all", null, n.toDouble())
+        graph.db.subscriptions().insertIgnore(listOf(follow))
+        graph.db.followStates().upsertAll(listOf(FollowState(source, id, baselineComplete = true, baselineAtMillis = NOW - 60 * day)))
+        graph.db.inbox().insertIgnore((5..6).map { n -> pending(follow, "$id-$n", ContentType.PODCAST, "Episode $n", thumbs.square(4), NOW - (7 - n) * day, ref(n)) })
+        graph.db.tracked().upsert(saved(source, id, title, ContentType.PODCAST, thumbs.square(4), TrackStatus.CURRENT, 2))
+        graph.db.history().insertAll(
+            (1..3).map { n ->
+                HistoryEntry(source, "$id-$n", ContentType.PODCAST, "Episode $n", "$url/$n", positionMillis = if (n == 3) 1_120_000 else 2_700_000, durationMillis = 2_700_000, finished = n < 3, lastWatchedAtMillis = NOW - (5 - n) * day, entry = ref(n))
+            },
+        )
+        val names = listOf("What the tide left on the pier", "A ferry with no passengers", "The last lamp keeper", "Salt, rope and other tools", "Who names the storms", "A map drawn from memory")
+        val episodes = (6 downTo 1).joinToString(",") { n -> """{"id":"$id-$n","type":"podcast","title":"${names[n - 1]}","url":"$url/$n","durationSeconds":2700,"publishedAtMillis":${NOW - (7 - n) * day},"entry":{"seriesId":"$id","seriesTitle":"$title","sectionId":"all","number":$n}}""" }
+        val series = """{"id":"$id","title":"$title","url":"$url","type":"podcast","poster":"${thumbs.square(4)}","year":2023,"genres":["Stories"],"ongoing":true,"creator":{"id":"hr-host","name":"Ines Calder"},"description":"One harbor, one microphone, and everyone who passes by.","sections":[{"id":"all","title":"Episodes"}]}"""
+        serve(graph, source, "Harbor Radio", id, series, mapOf("all" to """{"items":[$episodes]}"""))
+    }
+
+    /** An audiobook of eight chapters, the third part heard. */
+    private suspend fun seedAudiobook(graph: TestGraph, thumbs: Thumbs) {
+        val id = "hb-book"
+        val title = "The Keeper of Tests"
+        val source = "harbor.audiobooks"
+        val url = "https://fake-tube.example.com/$id"
+        fun ref(n: Int) = EntryRef(id, title, "all", null, n.toDouble())
+        graph.db.tracked().upsert(saved(source, id, title, ContentType.AUDIOBOOK, thumbs.square(6), TrackStatus.CURRENT, 2))
+        graph.db.history().insertAll(
+            (1..3).map { n ->
+                HistoryEntry(source, "$id-$n", ContentType.AUDIOBOOK, "Chapter $n", "$url/$n", positionMillis = if (n == 3) 754_000 else 1_860_000, durationMillis = 1_860_000, finished = n < 3, lastWatchedAtMillis = NOW - (5 - n) * 3_600_000L, entry = ref(n))
+            },
+        )
+        val names = listOf("The red lamp", "Green by morning", "A quiet harness", "What the clock knew", "The flaky bridge", "Two keepers", "An honest assertion", "Lights out")
+        val chapters = names.mapIndexed { i, name -> """{"id":"$id-${i + 1}","type":"audiobook","title":"$name","url":"$url/${i + 1}","durationSeconds":${if (i < 3) 1_860 else 1_500 + i * 60},"narrators":["Nora Finch"],"entry":{"seriesId":"$id","seriesTitle":"$title","sectionId":"all","number":${i + 1}}}""" }
+        val series = """{"id":"$id","title":"$title","url":"$url","type":"audiobook","poster":"${thumbs.square(6)}","year":2020,"genres":["Mystery"],"ongoing":false,"creator":{"id":"hb-author","name":"Mara Fielding"},"description":"Somebody has to stay awake until every light on the coast is green.","sections":[{"id":"all","title":"Chapters"}]}"""
+        serve(graph, source, "Harbor Audiobooks", id, series, mapOf("all" to """{"items":[${chapters.joinToString(",")}]}"""))
+    }
+
+    /** A book imported on this device and read a third of the way in. */
+    private suspend fun seedLocalBook(graph: TestGraph) {
+        val text = listOf("Before the season" to 0, "Spring tides" to 0, "Reading the water" to 1, "Ropes and knots" to 1, "Summer fog" to 0, "Bells and horns" to 1, "The autumn log" to 0, "Winter lamps" to 0)
+            .joinToString("\n\n") { (name, depth) -> "${"#".repeat(depth + 2)} $name\n\n${"The keeper writes down what the harbor does. ".repeat(20)}" }
+        val hash = graph.localBooks.importBook(Buffer().writeUtf8("# The Harbor Almanac\n\n$text"), "almanac.md").hash
+        val contents = graph.localBooks.work(hash).contents
+        graph.history.recordProgress(graph.localBooks.entry(hash).toPlayItem(LOCAL_SOURCE), contents[3].offset + 200L, contents.last().offset + 900L, live = false)
+    }
+
     // why: a phone's page starts with the header, so the entries below it are not composed until the page scrolls to them
     private fun ComposeUiTest.scrollPageTo(m: SemanticsMatcher) {
         val page = hasScrollToNodeAction() and (hasAnyDescendant(hasTestTag("detail-header")) or hasAnyDescendant(hasTestTag("volume-shelf")))
@@ -733,6 +808,55 @@ class ScreenshotTest {
         openWork("The Lighthouse Ledger")
         scrollPageTo(hasTestTag("volume-see-all"))
         clickTag("volume-see-all")
+    }
+
+    /** An album: its sides beside About, and songs led by their number. */
+    @Test fun seriesAlbum() = everyClass("series-album", ::seedAlbum) { openWork("Songs for a Slipway") }
+
+    /** A podcast: how much there is, the episode to go on with, and what is new. */
+    @Test fun seriesPodcast() = everyClass("series-podcast", ::seedPodcast) { openWork("Dockside Radio") }
+
+    /** An audiobook in chapters. */
+    @Test fun seriesAudiobook() = everyClass("series-audiobook", ::seedAudiobook) { openWork("The Keeper of Tests") }
+
+    /** A book on this device: its own table of contents, with the line being read. */
+    @Test fun localBook() = everyClass("local-book", { graph, _ -> seedLocalBook(graph) }) {
+        openWork("The Harbor Almanac")
+        waitForTag("book-contents-row")
+    }
+
+    /** A playlist of the user's, left in its second item. */
+    @Test fun playlist() = everyClass(
+        "playlist",
+        { graph, _ ->
+            graph.prefs.set(StartSectionPref, LibrarySection.PLAYLISTS)
+            val id = graph.db.playlists().list().first { it.name == "Retro computing" }.id
+            val second = graph.playlistRepository.playlistItems(id).first()[1].entry.toPlayItem()
+            graph.history.recordProgress(second, 200_000, (second.durationSeconds ?: 600) * 1000, live = false)
+        },
+    ) {
+        open(s(Res.string.nav_library))
+        val row = hasContentDescription("Retro computing, ", substring = true)
+        waitUntil(timeoutMillis = 10_000) { onAllNodes(row).fetchSemanticsNodes().isNotEmpty() }
+        onNode(row).performClick()
+        waitForTag("detail-primary")
+    }
+
+    /** A source's playlist before it is saved. */
+    @Test fun remotePlaylist() = sceneShot(
+        "remote-playlist",
+        listOf(Width.COMPACT, Width.EXPANDED),
+        seed = { graph, thumbs ->
+            val names = listOf("Splicing a wet rope", "Knots that hold", "Knots that let go", "A net in one evening", "Painting below the waterline", "Oars from scrap wood")
+            val items = names.mapIndexed { i, name -> """{"id":"r$i","type":"video","title":"$name","url":"https://fake-tube.example.com/r$i","thumbnail":"${thumbs.thumb(i)}","durationSeconds":${420 + i * 61}}""" }.joinToString(",")
+            val manifest = """{"id":"harbor.lists","name":"Harbor Lists","version":"1.0.0","minApi":"2.0.0","audience":"general","domains":["fake-tube.example.com"],"capabilities":["detail"]}"""
+            val code = "globalThis.extension = { async playlist() { return { items: [$items] }; } };"
+            graph.extensions.installUnsigned(parseUnsignedExtension(manifest.encodeToByteArray(), code.encodeToByteArray()), approved = setOf("fake-tube.example.com"))
+        },
+        steps = { waitUntil(timeoutMillis = 10_000) { onAllNodes(hasContentDescription("Splicing a wet rope", substring = true)).fetchSemanticsNodes().isNotEmpty() } },
+    ) { graph, _ ->
+        val route = remember { RemotePlaylistRoute("harbor.lists", "ropes", "Rope work for beginners", itemCount = 6, creatorId = "tamsin", creatorName = "Tamsin at the Dock") }
+        RemotePlaylistScreen(route, {}, {}, remember { testRemotePlaylistViewModel(graph, route) })
     }
 
     // why: from expanded About sits under the header, which series-volumes already shows

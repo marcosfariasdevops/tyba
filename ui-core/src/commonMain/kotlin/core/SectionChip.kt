@@ -52,7 +52,8 @@ internal fun SectionChip(b: SeriesBody, st: ShelfState, v: ShelfVolume, actions:
             { b.shelf?.open(v.id) },
             {
                 Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
-                    GroupName(b, v, blurred, Modifier.widthIn(max = CHIP_NAME_MAX), maxLines = 1)
+                    // why: a block named by two sections differs from the next one at its end, which one line would cut
+                    GroupName(b, v, blurred, Modifier.widthIn(max = CHIP_NAME_MAX), maxLines = 2)
                     watched?.let { Text(it, style = MaterialTheme.typography.bodySmall, maxLines = 1) }
                 }
             },
