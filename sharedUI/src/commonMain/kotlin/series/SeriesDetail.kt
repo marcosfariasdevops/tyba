@@ -190,7 +190,7 @@ private fun primary(state: SeriesUiState, body: SeriesBody, play: (PlayItem) -> 
 }
 
 /** The entries that could be opened first are still on their way. */
-private val SeriesBody.loadingEntries: Boolean get() {
+internal val SeriesBody.loadingEntries: Boolean get() {
     val st = shelfState
     return when {
         info == null -> true

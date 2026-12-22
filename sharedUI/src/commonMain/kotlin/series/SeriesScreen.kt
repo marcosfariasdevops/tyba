@@ -245,6 +245,7 @@ internal fun SeriesScreen(route: SeriesRoute, onPlay: (PlayItem) -> Unit, onBack
         val contents = DetailContents(
             stringResource(body.terms.entry.titleRes()),
             { w -> if (body.shelved) shelfLayout(w) else gridLayout(settings.density, w) },
+            loading = body.loadingEntries,
         ) { layout, rating ->
             if (loadRecovery != null) {
                 item(key = "load-recovery", span = { GridItemSpan(maxLineSpan) }, contentType = "note") {
