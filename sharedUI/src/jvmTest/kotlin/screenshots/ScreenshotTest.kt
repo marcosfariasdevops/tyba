@@ -566,9 +566,9 @@ class ScreenshotTest {
 
     @Test fun playerDetails() = sceneShot("player-details", listOf(Width.COMPACT, Width.MEDIUM)) { graph, _ -> OpenVideoDetails(graph, richPlaying()) }
 
-    // why: the music page on compact opens on the cover, with About in the queue's sheet; from expanded About is a tab beside the queue, and a card from large
-    @Test fun musicAbout() = sceneShot("music-about", listOf(Width.EXPANDED)) { graph, thumbs ->
-        PlayerActionsTestHost(graph) { MusicPlayer(remember { testPlayerUi(graph) }, richPlaying(type = ContentType.MUSIC).let { n -> n.copy(item = n.item.copy(thumbnail = thumbs.square(2))) }, EngineState(), emptyQueue()) {} }
+    // why: About has a card of its own only on a large window. The track has no artwork, as the page blurs it over the whole window and that scene never settled
+    @Test fun musicAbout() = sceneShot("music-about", listOf(Width.EXPANDED)) { graph, _ ->
+        PlayerActionsTestHost(graph) { MusicPlayer(remember { testPlayerUi(graph) }, richPlaying(type = ContentType.MUSIC), EngineState(), emptyQueue()) {} }
     }
 
     @Test fun browse() = every("browse") { open(s(Res.string.nav_browse)) }

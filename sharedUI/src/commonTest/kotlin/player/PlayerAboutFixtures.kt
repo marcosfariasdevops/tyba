@@ -23,9 +23,9 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.creatorChannels
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.CommentsMode
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.NowPlaying
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.SurfaceOff
-import io.gitlab.marcosfariasdev.tyba.sharedui.NoMenu
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalNotices
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.WatchControls
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.menuEvents
 import io.gitlab.marcosfariasdev.tyba.sharedui.testItemActions
 import io.gitlab.marcosfariasdev.tyba.sharedui.testLinkEvents
 import io.gitlab.marcosfariasdev.tyba.testing.TestGraph
@@ -55,7 +55,7 @@ internal fun PlayerActionsTestHost(graph: TestGraph, content: @Composable () -> 
     val notices = LocalNotices.current
     val actions = remember(graph) { testItemActions(graph) }
     val links = remember(graph) { testLinkEvents(graph) }
-    val host = PlayerActionsHost({}, { 0L }, { WatchControls.None }, scope, notices, NoMenu, links, actions::player, sourceName = { "Fixture Tube" })
+    val host = PlayerActionsHost({}, { 0L }, { WatchControls.None }, scope, notices, remember(actions) { actions.menuEvents() }, links, actions::player, sourceName = { "Fixture Tube" })
     CompositionLocalProvider(LocalPlayerActions provides host, content = content)
 }
 
