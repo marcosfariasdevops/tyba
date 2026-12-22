@@ -277,6 +277,9 @@ internal fun FeedScreen(onPlay: (PlayItem) -> Unit, onOpenSubscriptions: () -> U
         }
     }
     var expandedGroups by rememberSaveable { mutableStateOf(emptyList<String>()) }
+    // why: held here, since the Inbox is drawn anew after a visit to Recent and when a resize moves it into or out of the panes
+    var openInboxGroups by rememberSaveable { mutableStateOf(emptyList<String>()) }
+    var olderAsk by rememberSaveable { mutableStateOf<String?>(null) }
     // why: the draft lives in the ViewModel, so the editor stays open with the same edits when a resize swaps the sheet for the pane
     val draft = state.draft
     val filtersOpen = draft != null
@@ -463,7 +466,7 @@ internal fun FeedScreen(onPlay: (PlayItem) -> Unit, onOpenSubscriptions: () -> U
             }
             // why: the pane ends with this line itself, so it shows here only where there is no pane
             if (!inbox && state.olderInbox > 0 && !(highlighted && expandedWindow)) {
-                OlderInboxLink(state.olderInbox, { viewModel.selectMode(FeedMode.INBOX) }, Modifier.padding(horizontal = Spacing.sm))
+                OlderInboxLink(state.olderInbox, viewModel::openOlder, Modifier.padding(horizontal = Spacing.sm))
             }
             // why: the grid sits in the main pane when the highlights are a pane beside it, so its layout follows the pane's own width
             val inboxBody: @Composable () -> Unit = {
@@ -479,6 +482,10 @@ internal fun FeedScreen(onPlay: (PlayItem) -> Unit, onOpenSubscriptions: () -> U
                         today,
                         zone,
                         onPlay,
+                        opened = openInboxGroups,
+                        onToggle = { id -> openInboxGroups = if (id in openInboxGroups) openInboxGroups - id else openInboxGroups + id },
+                        ask = olderAsk,
+                        onAsk = { olderAsk = it },
                     ) {
                         // why: the badge counts every pending group, so an empty list with a count above zero is the search's or the filters' doing
                         when {
@@ -730,7 +737,7 @@ internal fun FeedScreen(onPlay: (PlayItem) -> Unit, onOpenSubscriptions: () -> U
                                 viewModel::openHighlight,
                                 alsoNew = alsoNew,
                                 older = state.olderInbox,
-                                onOpenInbox = { viewModel.selectMode(FeedMode.INBOX) },
+                                onOpenInbox = viewModel::openOlder,
                                 list = highlightsList,
                                 grid = highlightsGrid,
                             )
@@ -785,12 +792,22 @@ internal fun FeedScreen(onPlay: (PlayItem) -> Unit, onOpenSubscriptions: () -> U
 @Composable
 private fun inboxScopeName(searched: String, family: Family?, applied: List<AppliedChoice>, state: FeedUiState): String? {
     val query = if (searched.isEmpty()) null else stringResource(Res.string.feed_inbox_scope_search, searched)
-    val media = family?.let { stringResource(it.label) }
+    // why: a highlight's own chip names its scope, also when the scope is a whole family
+    val media = if (state.highlight == null) family?.let { stringResource(it.label) } else null
     val picks = appliedLabels(applied, state.installed, state.choices?.groups.orEmpty(), state.subscriptions.orEmpty())
     return (listOfNotNull(query, media) + picks).joinToString(", ").ifEmpty { null }
 }
 
-/** The Inbox with its [acts]: each tells how many entries it marked seen, with an undo. */
+/** What [FeedInbox]'s "older than" question is about when it is every listed group, not one group's id. */
+private const val EVERY_GROUP = ""
+
+/** The kind the Inbox's notices go by, so the undo of the latest act replaces the one before. */
+private const val INBOX_NOTICE = "inbox"
+
+/**
+ * The Inbox with its [acts]: each tells how many entries it marked seen, with an undo. [opened] holds the ids of the open groups; [ask] is what
+ * the "older than" question is open for: a group's id, [EVERY_GROUP] or null while it is closed.
+ */
 @Composable
 private fun FeedInbox(
     acts: InboxActs,
@@ -801,15 +818,17 @@ private fun FeedInbox(
     today: LocalDate,
     zone: TimeZone,
     onPlay: (PlayItem) -> Unit,
+    opened: List<String>,
+    onToggle: (String) -> Unit,
+    ask: String?,
+    onAsk: (String?) -> Unit,
     empty: @Composable () -> Unit,
 ) {
     val notices = LocalNotices.current
-    var opened by rememberSaveable { mutableStateOf(emptyList<String>()) }
-    var older by remember { mutableStateOf<OlderAsk?>(null) }
     val marked: suspend (AckToken) -> Unit = { token ->
         // why: a refresh or another device can settle the entries first, and then there is nothing to undo
         if (token.entries > 0) {
-            notices.showSuspending(getPluralString(Res.plurals.feed_inbox_marked, token.entries, token.entries), getString(CoreRes.string.player_undo)) { acts.undo(token) }
+            notices.showLatest(INBOX_NOTICE, getPluralString(Res.plurals.feed_inbox_marked, token.entries, token.entries), getString(CoreRes.string.player_undo)) { acts.undo(token) }
         }
     }
     fun open(event: InboxEvent) {
@@ -822,12 +841,12 @@ private fun FeedInbox(
         expanded = opened,
         scope = scope,
         events = InboxEvents(
-            onToggle = { id -> opened = if (id in opened) opened - id else opened + id },
+            onToggle = onToggle,
             onOpen = ::open,
             onSeen = { acts.markSeen(it, marked) },
             onOpenFirst = { acts.openFirst(it.key, ::open) },
             onGroupSeen = { acts.markGroupsSeen(setOf(it.key), done = marked) },
-            onOlder = { older = OlderAsk(it) },
+            onOlder = { onAsk(it?.key?.id ?: EVERY_GROUP) },
             onAllSeen = { acts.markGroupsSeen(groups.orEmpty().mapTo(HashSet()) { it.key }, done = marked) },
         ),
         entries = acts::entries,
@@ -837,22 +856,22 @@ private fun FeedInbox(
         zone = zone,
         empty = empty,
     )
-    older?.let { ask ->
-        val asked = ask.group?.let { listOf(it) } ?: groups.orEmpty()
-        val title = ask.group?.let { if (it.visibility == ContentVisibility.SHOW) it.title else it.title.masked() }
+    val asked = if (ask == null) null else groups?.filter { ask == EVERY_GROUP || it.key.id == ask }
+    val close by rememberUpdatedState { onAsk(null) }
+    // why: a refresh or another device can settle what the question was about; left open, it would come back with the group
+    LaunchedEffect(asked?.isEmpty()) { if (asked?.isEmpty() == true) close() }
+    if (!asked.isNullOrEmpty()) {
+        val title = if (ask == EVERY_GROUP) null else asked.first().let { if (it.visibility == ContentVisibility.SHOW) it.title else it.title.masked() }
         OlderThanDialog(
             title ?: scope,
-            asked.minOfOrNull { it.oldestPendingAtMillis } ?: Long.MAX_VALUE,
+            asked.minOf { it.oldestPendingAtMillis },
             today,
             zone,
             onPick = { cutoff -> acts.markGroupsSeen(asked.mapTo(HashSet()) { it.key }, cutoff, marked) },
-            onDismiss = { older = null },
+            onDismiss = close,
         )
     }
 }
-
-/** An open "older than" question: over one [group], or over every listed one for null. */
-private class OlderAsk(val group: InboxGroup?)
 
 private fun ChipInspect.toScopeTag(): ScopeTag = when (this) {
     is ChipInspect.UserGroup -> ScopeTag.Group(group.id)

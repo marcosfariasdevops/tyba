@@ -100,7 +100,6 @@ import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.onStart
-import kotlinx.coroutines.flow.shareIn
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.datetime.DateTimeUnit
@@ -164,11 +163,17 @@ private fun ContentType.family(): Family? = when (this) {
     ContentType.PODCAST, ContentType.BOOK, ContentType.AUDIOBOOK -> null
 }
 
+// why: a follow with no items in the feed yet has only its stored family to go by
+private fun Subscription.storedType(): ContentType? = ContentType.entries.firstOrNull { it.name == family }
+
 internal fun mediaChip(selection: FeedFilter): MediaChipState {
     if (selection.types.isEmpty() && selection.excludedTypes.isEmpty()) return MediaChipState.All
     val family = Family.entries.firstOrNull { it.types == selection.types }
     return if (selection.excludedTypes.isEmpty() && family != null) MediaChipState.Single(family) else MediaChipState.Custom
 }
+
+/** The chip while a highlight's [scope] stands in for the picks: the family whose [follows] it holds, all and only them, else Custom; never All, since a scope narrows the Inbox. */
+private fun mediaChip(scope: HighlightScope, follows: Map<Family, Set<SubKey>>): MediaChipState = Family.entries.firstOrNull { follows[it] == scope.follows }?.let { MediaChipState.Single(it) } ?: MediaChipState.Custom
 
 /**
  * What the Feed draws (docs/ui.md). [items] is null until the first query answers, so the first frame is a skeleton; [subscriptions] likewise;
@@ -221,7 +226,7 @@ internal data class FeedUiState(
     val highlights: List<HighlightGroup> = emptyList(),
     /** What the picked highlight narrows the Inbox to, in place of the other picks; null when none is. */
     val highlight: HighlightScope? = null,
-    /** How many pending Inbox groups hold an entry older than [window], which neither Recent nor the highlights show. */
+    /** How many of the groups the Inbox lists under these picks hold an entry older than [window], which neither Recent nor the highlights show. */
     val olderInbox: Int = 0,
     /** Recent's window. */
     val window: RecentWindow = RecentWindowPref.default,
@@ -356,12 +361,13 @@ internal class FeedViewModel(
         // why: Automatic is a presentation preference only; in the All view its offers stay the whole Feed's, not the resolved family's
         val scope = if (kind == FeedKind.AUTOMATIC) FeedKind.DYNAMIC else effective
         val mediaFamilies = Family.entries.filter { family -> followed.any { it in family.types } }
-        FeedKinds(kinds, kind, resolved, offeredFrequencies(scope, subs), offeredSources(scope, subs, types), mediaFamilies)
+        val follows = mediaFamilies.associateWith { family -> subs.filter { it.showInInbox && (types[it.key] ?: it.storedType())?.family() == family }.mapTo(HashSet()) { it.key } }
+        FeedKinds(kinds, kind, resolved, offeredFrequencies(scope, subs), offeredSources(scope, subs, types), follows)
     }.stateIn(
         viewModelScope,
         SharingStarted.WhileSubscribed(STOP_AFTER_MILLIS),
         startKind(prefs.prefState(FeedKindPref).value, prefs.prefState(FeedStartPref).value, picked.value).let { kind ->
-            FeedKinds(emptyList(), kind, FeedKind.DYNAMIC, offeredFrequencies(kind.shown(FeedKind.DYNAMIC), emptyList()), emptyList(), emptyList())
+            FeedKinds(emptyList(), kind, FeedKind.DYNAMIC, offeredFrequencies(kind.shown(FeedKind.DYNAMIC), emptyList()), emptyList(), emptyMap())
         },
     )
 
@@ -431,14 +437,16 @@ internal class FeedViewModel(
     /** What the Inbox's rows read and do under the same picks. */
     val inboxActs = InboxActs(inbox, viewModelScope, inboxFilter)
 
-    private val allPending = inbox.pendingGroups().shareIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_AFTER_MILLIS), replay = 1)
-
     /** The number of pending Inbox groups, never narrowed by local filters. */
-    val inboxBadge: Flow<Int> = allPending.map { it.size }.distinctUntilChanged()
+    val inboxBadge: Flow<Int> = inbox.pendingGroupCount()
 
-    private val olderInbox: Flow<Int> = combine(allPending, recentNow, recentWindow) { pending, now, window ->
-        val cutoff = recentCutoff(now, window)
-        pending.count { it.oldestPendingAtMillis < cutoff }
+    // why: the line that shows it opens the Inbox under the same picks, so it counts the groups the Inbox then lists; Recent alone shows it
+    private val olderInbox: Flow<Int> = recentShown.flatMapLatest { shown ->
+        if (!shown) return@flatMapLatest emptyFlow()
+        combine(inboxGroups, recentNow, recentWindow) { pending, now, window ->
+            val cutoff = recentCutoff(now, window)
+            pending.count { it.oldestPendingAtMillis < cutoff }
+        }
     }.onStart { emit(0) }
 
     private val inboxPart = combine(highlightGroups, highlight, olderInbox) { groups, scope, older -> InboxPart(groups, scope, older) }
@@ -454,7 +462,7 @@ internal class FeedViewModel(
     private val listPart = combine(pager.items, pager.end, pager.more, feedKinds, shelves) { items, end, more, kinds, shelves ->
         // why: saved with each page so a restored process asks for as many items as were shown
         handle[LIMIT] = pager.limit
-        ListPart(items, end, more, pager.limit, kinds.kinds, kinds.kind, kinds.resolved, kinds.frequencies, kinds.offeredSources, kinds.families, shelves)
+        ListPart(items, end, more, pager.limit, kinds.kinds, kinds.kind, kinds.resolved, kinds.frequencies, kinds.offeredSources, kinds.follows, shelves)
     }
 
     // why: the chips follow the explicit kind the list shows (Automatic stays on All), so a stale pick drops through within
@@ -512,9 +520,8 @@ internal class FeedViewModel(
             installed = s.installed,
             selection = s.selection,
             mode = shown.recent.mode,
-            mediaChoices = listOf(MediaChoice(null)) + l.families.map { MediaChoice(it) },
-            // why: a highlight's scope takes the place of the media facet too, so every medium of its subscriptions shows
-            mediaChip = if (shown.recent.mode == FeedMode.INBOX && f.inbox.scope != null) MediaChipState.All else mediaChip(s.selection),
+            mediaChoices = listOf(MediaChoice(null)) + l.follows.keys.map { MediaChoice(it) },
+            mediaChip = f.inbox.scope?.takeIf { shown.recent.mode == FeedMode.INBOX }?.let { mediaChip(it, l.follows) } ?: mediaChip(s.selection),
             draft = v.draft,
             choices = s.choices,
             hideWatched = f.hideWatched,
@@ -557,7 +564,7 @@ internal class FeedViewModel(
             selection = selection.value,
             mode = mode.value,
             mediaChoices = listOf(MediaChoice(null)),
-            mediaChip = mediaChip(selection.value),
+            mediaChip = highlight.value?.let { mediaChip(it, emptyMap()) } ?: mediaChip(selection.value),
             draft = draftState.value,
             hideWatched = hidden.value,
             highlight = highlight.value,
@@ -734,6 +741,11 @@ internal class FeedViewModel(
         val follows = if (work == null) shown else shown.filterTo(HashSet()) { it == work }
         if (follows.isEmpty()) return
         setHighlight(HighlightScope(kind, follows, work))
+        openOlder()
+    }
+
+    /** Opens the Inbox under the picks both tabs share; its own search starts empty, so it lists every group [FeedUiState.olderInbox] counts. */
+    fun openOlder() {
         handle[QUERY_INBOX] = ""
         selectMode(FeedMode.INBOX)
     }
@@ -1026,9 +1038,9 @@ internal class FeedViewModel(
 
     private data class FeedFamilies(val followed: Set<ContentType>, val families: Map<FeedKind?, Int>, val consumed: Map<FeedKind?, Int>, val subs: List<Subscription>, val types: Map<SubKey, ContentType?>)
 
-    private class ListPart(val items: List<FeedItem>?, val end: ListEnd, val more: Boolean, val limit: Int, val kinds: List<FeedKind>, val kind: FeedKind, val resolved: FeedKind, val frequencies: List<UploadFrequency>, val offeredSources: List<String>, val families: List<Family>, val shelves: List<MusicShelfContent>)
+    private class ListPart(val items: List<FeedItem>?, val end: ListEnd, val more: Boolean, val limit: Int, val kinds: List<FeedKind>, val kind: FeedKind, val resolved: FeedKind, val frequencies: List<UploadFrequency>, val offeredSources: List<String>, val follows: Map<Family, Set<SubKey>>, val shelves: List<MusicShelfContent>)
 
-    private class FeedKinds(val kinds: List<FeedKind>, val kind: FeedKind, val resolved: FeedKind, val frequencies: List<UploadFrequency>, val offeredSources: List<String>, val families: List<Family> = emptyList()) {
+    private class FeedKinds(val kinds: List<FeedKind>, val kind: FeedKind, val resolved: FeedKind, val frequencies: List<UploadFrequency>, val offeredSources: List<String>, val follows: Map<Family, Set<SubKey>>) {
         val effective: FeedKind get() = kind.shown(resolved)
 
         val scope: FeedKind get() = if (kind == FeedKind.AUTOMATIC) FeedKind.DYNAMIC else effective
