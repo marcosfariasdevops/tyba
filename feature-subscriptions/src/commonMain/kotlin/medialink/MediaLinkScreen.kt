@@ -315,6 +315,8 @@ private fun MediaLinkContent(state: MediaLinkUiState, items: MediaLinkItems, eve
     val face = members.firstOrNull { it.view.key == link?.avatarMember }?.view
     val faces = members.map { it.view }.filter { it.avatar != null }
     val overflow = listOfNotNull(
+        // why: a second labelled button pushes the menu to a line of its own on a phone and in the pane
+        DetailAction(stringResource(SubscriptionsRes.string.media_link_add_member), Icons.Default.PersonAdd) { events.onAddingMember(true) },
         DetailAction(stringResource(SubscriptionsRes.string.media_link_rename), Icons.Default.Edit) { events.onRenaming(true) },
         if (faces.size > 1) DetailAction(stringResource(SubscriptionsRes.string.media_link_avatar), Icons.Default.AccountCircle) { pickingAvatar = true } else null,
     )
@@ -338,15 +340,12 @@ private fun MediaLinkContent(state: MediaLinkUiState, items: MediaLinkItems, eve
             DetailActions()
         } else {
             DetailActions(
-                secondary = listOf(
-                    DetailAction(stringResource(SubscriptionsRes.string.media_link_edit_members), Icons.Default.Group) { events.onEditing(true) },
-                    DetailAction(stringResource(SubscriptionsRes.string.media_link_add_member), Icons.Default.PersonAdd) { events.onAddingMember(true) },
-                ),
+                secondary = listOf(DetailAction(stringResource(SubscriptionsRes.string.media_link_edit_members), Icons.Default.Group) { events.onEditing(true) }),
                 overflow = overflow,
             )
         },
-        // why: the rating is the strictest member's, which the page goes by; as a fact with no owner it would read as every member's
-        about = if (parts.isEmpty()) null else DetailAbout(facts = listOf(DetailFact(DetailFactKind.RATING, "")), parts = parts),
+        // why: as facts with no owner, the strictest member's rating would read as every member's, and the sources as the link's own
+        about = if (parts.isEmpty()) null else DetailAbout(facts = listOf(DetailFact(DetailFactKind.RATING, ""), DetailFact(DetailFactKind.SOURCE, "")), parts = parts),
         notice = link?.let { linkNotice(it, members, state.error.takeUnless { state.editing }, extensions, events.onPreferred) },
     )
     val recent = stringResource(SubscriptionsRes.string.media_link_recent)
