@@ -127,9 +127,12 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberSkeletonDelay
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.sfwBlur
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.sfwScrim
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.sourceImageModel
+import io.gitlab.marcosfariasdev.tyba.sharedui.filter.BlockedViewState
 import io.gitlab.marcosfariasdev.tyba.sharedui.filter.FacetKind
 import io.gitlab.marcosfariasdev.tyba.sharedui.filter.FilterEditorPane
 import io.gitlab.marcosfariasdev.tyba.sharedui.filter.FilterEditorSheet
+import io.gitlab.marcosfariasdev.tyba.sharedui.filter.SavedViewsDialogs
+import io.gitlab.marcosfariasdev.tyba.sharedui.filter.rememberSavedViewsPicker
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_collection
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_completed
@@ -333,6 +336,9 @@ internal fun TrackingScreen(list: CollectionList, width: Dp, bar: SectionBar, on
     val all = remember(state.rows, list) { state.rows.orEmpty().collection(CollectionFilter(list)) }
     val filter = state.filter(list)
     val draft = state.draft(list)
+    val saved by viewModel.savedViews.collectAsStateWithLifecycle()
+    // why: a status or a tag is a list of its own already, so only All works has saved views
+    val views = rememberSavedViewsPicker(saved, viewModel.viewEvents, COLLECTION_TAG).takeIf { list == CollectionList() }
     val offers = remember(list, all, filter.facets, draft) { collectionOffers(list, all, listOfNotNull(filter.facets, draft)) }
     val margin = LocalGridMargin.current
     if (state.stats) return TrackingStatsPage(state.rows.orEmpty().collection(CollectionFilter(list.copy(status = null), filter.facets.clear(FacetKind.STATUS))), state::scaleOf) { viewModel.showStats(false) }
@@ -373,6 +379,7 @@ internal fun TrackingScreen(list: CollectionList, width: Dp, bar: SectionBar, on
                 onToggleFilters = { if (draft == null) viewModel.openEditor(list) else viewModel.closeEditor() },
                 onRemove = { viewModel.removeFilter(list, it) },
                 onClear = { viewModel.clearApplied(list) },
+                views = views,
             )
         }
     }
@@ -433,6 +440,8 @@ internal fun TrackingScreen(list: CollectionList, width: Dp, bar: SectionBar, on
                     }
                 }
 
+                views?.views?.blocked == true -> BlockedViewState(views)
+
                 shown.isEmpty() -> Column(Modifier.fillMaxSize()) {
                     if (continuing.isNotEmpty()) Box(Modifier.padding(horizontal = margin - Spacing.xs)) { continueRow() }
                     if (all.isEmpty()) {
@@ -485,6 +494,7 @@ internal fun TrackingScreen(list: CollectionList, width: Dp, bar: SectionBar, on
             body()
         }
     }
+    if (views != null) SavedViewsDialogs(views)
     if (!wide && draft != null) FilterEditorSheet(COLLECTION_TAG, viewModel::applyEditor, viewModel::resetEditor, viewModel::closeEditor) { editor() }
     if (tag != null && state.renaming) {
         PlaylistNameDialog(

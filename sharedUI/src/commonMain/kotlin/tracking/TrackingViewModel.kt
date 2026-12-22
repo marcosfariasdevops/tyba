@@ -30,16 +30,26 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.ScoreScaleTypes
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.TrackSort
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.TrackingRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.scoreScalePref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.views.SavedViewRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.views.ViewQuery
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.views.ViewSurface
 import io.gitlab.marcosfariasdev.tyba.sharedui.filter.FacetKind
 import io.gitlab.marcosfariasdev.tyba.sharedui.filter.FacetSelection
 import io.gitlab.marcosfariasdev.tyba.sharedui.filter.FacetValue
 import io.gitlab.marcosfariasdev.tyba.sharedui.filter.Polarity
+import io.gitlab.marcosfariasdev.tyba.sharedui.filter.SavedViewsEvents
+import io.gitlab.marcosfariasdev.tyba.sharedui.filter.SavedViewsUi
+import io.gitlab.marcosfariasdev.tyba.sharedui.filter.StoredViews
 import io.gitlab.marcosfariasdev.tyba.sharedui.filter.facetSelectionOf
+import io.gitlab.marcosfariasdev.tyba.sharedui.filter.savedViewsUi
 import io.gitlab.marcosfariasdev.tyba.sharedui.filter.toLines
+import io.gitlab.marcosfariasdev.tyba.sharedui.filter.toViewFacets
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
@@ -111,13 +121,38 @@ internal data class TrackingUiState(
  * filters with their editor's draft, the search, the sort, the Statistics page and the rename and delete dialogs of a tag. All of it but the rows lives in
  * [handle], so it survives process death, and no filter writes a preference. Which list is open stays with Library's selection.
  */
-internal class TrackingViewModel(private val tracking: TrackingRepository, private val series: SeriesRepository, artwork: ArtworkRepository, extensions: ExtensionRepository, handle: SavedStateHandle, private val prefs: PrefStore) : ViewModel() {
+internal class TrackingViewModel(
+    private val tracking: TrackingRepository,
+    private val series: SeriesRepository,
+    artwork: ArtworkRepository,
+    extensions: ExtensionRepository,
+    handle: SavedStateHandle,
+    private val prefs: PrefStore,
+    private val views: SavedViewRepository,
+) : ViewModel() {
+    /** What the picker of All works' saved views does (docs/ui.md). */
+    val viewEvents: SavedViewsEvents = object : SavedViewsEvents(views, ViewSurface.COLLECTION, viewModelScope) {
+        override fun open(id: String?) = openView(id)
+
+        override fun now(search: Boolean): ViewQuery = viewNow(search)
+
+        override fun shown(id: String) {
+            activeView.value = id
+        }
+    }
+
+    private val startView = views.startView(ViewSurface.COLLECTION)
+
+    // why: each state below takes the view the collection opens with only while the handle holds none, so a restored collection stays as the user left it
+    private val start = viewEvents.stored.value.firstOrNull { it.id == startView.value }
+    private val activeView = handle.getMutableStateFlow(VIEW, start?.id.orEmpty())
+
     // why: one value holds the list a pick belongs to and the picks, so a pick and the list it was made in never part
-    private val picked = handle.getMutableStateFlow(PICKS, saved(CollectionFilter()))
+    private val picked = handle.getMutableStateFlow(PICKS, saved(start?.query?.collectionFilter() ?: CollectionFilter()))
 
     // why: empty is a closed editor, since an open one names its list even with no pick
     private val draftLines = handle.getMutableStateFlow(DRAFT, ArrayList<String>())
-    private val sort = handle.getMutableStateFlow(SORT, TrackSort.UPDATED.name)
+    private val sort = handle.getMutableStateFlow(SORT, (start?.query?.collectionSort() ?: TrackSort.UPDATED).name)
     private val stats = handle.getMutableStateFlow(STATS, false)
     private val renaming = handle.getMutableStateFlow(RENAMING, false)
     private val deleting = handle.getMutableStateFlow(DELETING, false)
@@ -153,6 +188,21 @@ internal class TrackingViewModel(private val tracking: TrackingRepository, priva
         ),
     )
 
+    private val place = uiState.map { it.rows to it.installed }.distinctUntilChanged().map { (rows, installed) -> CollectionPlace(rows, installed) }
+
+    /** The saved views of All works and the one it shows (docs/ui.md). */
+    val savedViews: StateFlow<SavedViewsUi> = combine(combine(viewEvents.stored, startView, activeView, ::StoredViews), place, picked, sort) { stored, place, lines, order ->
+        val now = filterOf(lines).over(CollectionList())
+        savedViewsUi(
+            stored,
+            place::fit,
+            shows = { view -> (view?.query ?: ViewQuery()).shows(now, sortOf(order)) },
+            picks = now.facets.toViewFacets(),
+            canSave = true,
+            search = now.query,
+        )
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_AFTER_MILLIS), SavedViewsUi())
+
     /** The text in [list]'s search field. */
     fun query(list: CollectionList): String = typed.over(list).query
 
@@ -168,11 +218,36 @@ internal class TrackingViewModel(private val tracking: TrackingRepository, priva
     /** Takes the pick [value] off [list]. */
     fun removeFilter(list: CollectionList, value: FacetValue) = narrow(list, typed.over(list).facets.clear(value))
 
-    /** Takes every pick that has a chip of its own off [list]: not the search, nor a single media family, which the quick chips show. */
-    fun clearApplied(list: CollectionList) = narrow(list, typed.over(list).facets.let { if (it.singleFamily == null) FacetSelection() else it.only(FacetKind.MEDIA) })
+    /** Takes every pick that has a chip of its own off [list], with the saved view they came from: not the search, nor a single media family, which the quick chips show. */
+    fun clearApplied(list: CollectionList) {
+        leaveView(list)
+        narrow(list, typed.over(list).facets.let { if (it.singleFamily == null) FacetSelection() else it.only(FacetKind.MEDIA) })
+    }
 
-    /** Takes every filter and the search off [list]. */
-    fun clearFilters(list: CollectionList) = keep(CollectionFilter(list))
+    /** Takes every filter, the saved view and the search off [list]. */
+    fun clearFilters(list: CollectionList) {
+        leaveView(list)
+        keep(CollectionFilter(list))
+    }
+
+    private fun leaveView(list: CollectionList) {
+        if (list == CollectionList()) activeView.value = ""
+    }
+
+    private fun openView(id: String?) {
+        val query = if (id == null) ViewQuery() else viewEvents.stored.value.firstOrNull { it.id == id }?.query ?: return
+        closeEditor()
+        activeView.value = id.orEmpty()
+        keep(query.collectionFilter())
+        sortBy(query.collectionSort())
+    }
+
+    private fun viewNow(search: Boolean): ViewQuery {
+        val now = typed.over(CollectionList())
+        val sources = uiState.value.installed.associate { it.id to it.name }
+        val facets = now.facets.toViewFacets { value -> sources[value.id].takeIf { value.kind == FacetKind.SOURCE } }
+        return ViewQuery(facets, sort = sort.value, text = now.query.trim().takeIf { search && it.isNotEmpty() })
+    }
 
     /** Opens the filter editor of [list] on what narrows it now. */
     fun openEditor(list: CollectionList) = stage(typed.over(list).copy(query = ""))
@@ -244,8 +319,13 @@ internal class TrackingViewModel(private val tracking: TrackingRepository, priva
         viewModelScope.launch { tracking.setStatus(work.source, work.seriesId, status) }
     }
 
-    /** Renames tag [from] to [to] on every work; the caller moves its selection once this returns. */
-    suspend fun renameTag(from: String, to: String) = tracking.renameTag(from, to)
+    /** Renames tag [from] to [to] on every work and in the saved views that pick it; the caller moves its selection once this returns. */
+    suspend fun renameTag(from: String, to: String) {
+        tracking.renameTag(from, to)
+        views.renameFacet(ViewSurface.COLLECTION, FacetKind.WORK_TAG.name, from, to)
+        // why: a pick of the old name would match no work, and read as a change to the view that picks the new one
+        keep(typed.copy(facets = typed.facets.renamed(FacetValue(FacetKind.WORK_TAG, from), to)))
+    }
 
     /** Takes tag [name] off every work; the caller moves its selection once this returns. */
     suspend fun deleteTag(name: String) = tracking.deleteTag(name)
@@ -257,6 +337,7 @@ internal class TrackingViewModel(private val tracking: TrackingRepository, priva
     private data class Dialogs(val stats: Boolean, val renaming: Boolean, val deleting: Boolean)
 
     private companion object {
+        const val VIEW = "view"
         const val PICKS = "filter"
         const val DRAFT = "draft"
         const val SORT = "sort"
