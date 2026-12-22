@@ -2,6 +2,7 @@ package io.gitlab.marcosfariasdev.tyba.sharedui.remoteplaylist
 
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.DownloadManager
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.ItemActions
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.ContentGateUseCase
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.InstalledSourcesUseCase
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ItemStatusUseCase
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LayoutDensityUseCase
@@ -17,6 +18,7 @@ internal fun testRemotePlaylistViewModel(graph: TestGraph, route: RemotePlaylist
     remoteItemActions(graph),
     LayoutDensityUseCase(graph.prefs),
     InstalledSourcesUseCase(graph.extensions, graph.prefs),
+    ContentGateUseCase(graph.prefs, graph.gatekeeper),
     graph.prefs,
     graph.history,
     route,
