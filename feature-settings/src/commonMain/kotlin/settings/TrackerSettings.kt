@@ -137,10 +137,13 @@ private fun TrackerRow(model: SettingsModel, service: TrackerService, setting: S
     }
 }
 
-/** Library & feed › Tracking: the AniList and MyAnimeList accounts, automatic tracking and the score scale of each type. */
+/** Integrations & trackers › Trackers: the AniList and MyAnimeList accounts. */
 @Composable
-fun TrackersSection(model: SettingsModel, shown: SettingsSection?) = Section(SettingsSection.TRACKERS, shown) {
-    TrackerRows(model)
+fun TrackersSection(model: SettingsModel, shown: SettingsSection?) = Section(SettingsSection.TRACKERS, shown) { TrackerRows(model) }
+
+/** Feed & library › Tracking: automatic tracking and the score scale of each type, which hold with or without a tracker. */
+@Composable
+fun TrackingDefaultsSection(model: SettingsModel, shown: SettingsSection?) = Section(SettingsSection.TRACKING, shown) {
     SwitchRow(Setting.trackingAuto, model.prefs)
     // why: a plain label, not a heading: ScreensSemanticsTest counts one heading per section
     Text(stringResource(SettingsRes.string.tracking_scale), Modifier.padding(start = Spacing.gutter, top = Spacing.lg, bottom = Spacing.xs), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)

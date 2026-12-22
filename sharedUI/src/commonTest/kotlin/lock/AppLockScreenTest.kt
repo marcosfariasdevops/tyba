@@ -83,7 +83,7 @@ class AppLockScreenTest : UiTest() {
     }
 
     @Test
-    fun privacyCategoryHoldsTheLockSearchNetworkAndWireGuard() = assertEquals(listOf(SettingsSection.APP_LOCK, SettingsSection.SEARCH_PRIVACY, SettingsSection.NETWORK, SettingsSection.WIREGUARD), SettingsCategory.PRIVACY.sections)
+    fun privacyCategoryHoldsTheLockAndSearch() = assertEquals(listOf(SettingsSection.APP_LOCK, SettingsSection.SEARCH_PRIVACY), SettingsCategory.PRIVACY.sections)
 
     @Test
     fun wrongPinThenRightPinUnlocks() = runComposeUiTest {

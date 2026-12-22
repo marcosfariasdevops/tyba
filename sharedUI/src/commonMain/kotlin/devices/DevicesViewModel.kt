@@ -44,7 +44,7 @@ import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
-/** What this device's sync is doing and may do (Settings › Devices › This device). */
+/** What this device's sync is doing and may do (Settings › Devices, sync & backup › This device). */
 @Immutable
 internal data class NetworkUiState(
     val reachable: Boolean = false,
@@ -62,7 +62,7 @@ internal data class DevicePageState(val addresses: List<KnownAddress> = emptyLis
 internal data class SyncReviewState(val rows: List<ReviewRow> = emptyList(), val me: String? = null, val names: Map<String, String> = emptyMap())
 
 /**
- * What Settings › Devices draws (docs/ui.md). [overview] is null until the first answer; [open] is the id of the device whose page is open, null for the list.
+ * What Settings › Devices, sync & backup draws (docs/ui.md). [overview] is null until the first answer; [open] is the id of the device whose page is open, null for the list.
  */
 @Immutable
 internal data class DevicesUiState(
@@ -82,7 +82,7 @@ internal data class DevicesUiState(
 )
 
 /**
- * Settings › Devices over [sync], [host], [networkPolicy] and [prefs] (docs/ui.md): this device's card, its network policy, the paired devices, one device's page and the rows to review.
+ * Settings › Devices, sync & backup over [sync], [host], [networkPolicy] and [prefs] (docs/ui.md): this device's card, its network policy, the paired devices, one device's page and the rows to review.
  * The open device lives in [handle], so it survives process death. The state starts from the stored settings, so the first frame never shows a default (sync Off) for a moment.
  */
 @OptIn(ExperimentalCoroutinesApi::class)

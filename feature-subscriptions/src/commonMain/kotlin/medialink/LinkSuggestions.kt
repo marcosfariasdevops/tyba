@@ -234,7 +234,7 @@ private fun SuggestionRow(s: LinkSuggestion, sources: InstalledSources, extensio
 }
 
 /**
- * Settings › Extensions › Source order: the order copies of one video are picked in ([order], `MediaLinkRepository.sourceOrder`, null while it
+ * Settings › Sources & extensions › Source order: the order copies of one video are picked in ([order], `MediaLinkRepository.sourceOrder`, null while it
  * loads), dragged by each row's grip; Move up and Move down are the same change without dragging. [onReorder] stores a new order
  * (`setSourceOrder`); [sources] names the sources and draws their icons.
  */

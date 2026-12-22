@@ -15,7 +15,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material.icons.filled.VpnKey
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
@@ -64,7 +63,6 @@ import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.net_doh_unfilter
 import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.net_doh_with_proxy
 import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.net_hint
 import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.net_off
-import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.net_on
 import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.net_proxy_host
 import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.net_proxy_login_hint
 import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.net_proxy_password
@@ -143,7 +141,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.TunnelFreeOnlyPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.TunnelImport
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.TunnelOnPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.TunnelProviderPref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.TunnelProviders
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.TunnelRelaysPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.TunnelServer
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.TunnelServersPref
@@ -170,13 +167,14 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.GroupInset
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.IconAction
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalQrScanner
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalShell
-import io.gitlab.marcosfariasdev.tyba.sharedui.core.NavRow
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.Section
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SectionHeader
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Setting
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SettingNote
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SettingRow
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SettingsGroup
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SettingsModel
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.SettingsSection
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Spacing
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SwitchRow
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.host
@@ -191,12 +189,15 @@ import io.gitlab.marcosfariasdev.tyba.uicore.resources.net_proxy_hint
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.net_tunnel_add_mullvad
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.net_tunnel_add_mullvad_hint
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.net_tunnel_import
-import io.gitlab.marcosfariasdev.tyba.uicore.resources.net_wireguard_title
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
 
+/** Network: the proxy and DNS-over-HTTPS; the tunnel is [WireGuardRows], a page of its own. */
 @Composable
-fun NetworkRows(model: SettingsModel, onOpenWireGuard: () -> Unit) {
+fun NetworkSection(model: SettingsModel, shown: SettingsSection?) = Section(SettingsSection.NETWORK, shown) { NetworkRows(model) }
+
+@Composable
+private fun NetworkRows(model: SettingsModel) {
     val scope = rememberCoroutineScope()
     val proxyAddress = rememberPref(model.prefs, ProxyPref).value
     val proxyUser = rememberPref(model.prefs, ProxyUserPref).value
@@ -247,8 +248,6 @@ fun NetworkRows(model: SettingsModel, onOpenWireGuard: () -> Unit) {
         }
     }
     if (NetworkSettings(proxy, doh).proxyOverridesDoh) SettingNote(stringResource(SettingsRes.string.net_doh_with_proxy))
-    val tunnelOn = rememberPref(model.prefs, TunnelOnPref).value
-    NavRow(stringResource(CoreRes.string.net_wireguard_title), stringResource(if (tunnelOn) SettingsRes.string.net_on else SettingsRes.string.net_off), Icons.Default.VpnKey, onOpenWireGuard)
     if (editProxy) {
         ProxyDialog(proxy, { editProxy = false }) { next ->
             editProxy = false
@@ -263,7 +262,7 @@ fun NetworkRows(model: SettingsModel, onOpenWireGuard: () -> Unit) {
     }
 }
 
-/** Privacy › WireGuard: the tunnel's rows in three groups, Tunnel (on, source, accounts, import), Server (where to connect) and Rotation. */
+/** Network › WireGuard: the tunnel's rows in three groups, Tunnel (on, source, accounts, import), Server (where to connect) and Rotation. */
 @Composable
 fun WireGuardRows(model: SettingsModel) {
     val scope = rememberCoroutineScope()

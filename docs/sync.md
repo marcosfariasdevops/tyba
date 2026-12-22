@@ -116,7 +116,7 @@ flowchart TD
 - Removing a device removes it for every member; pairing with it again clears the removal.
 
 ## Check the connection
-Settings > Devices > Check the connection lists, each marked working, warning or failing:
+Settings > Devices, sync & backup > Check the connection lists, each marked working, warning or failing:
 - whether this device listens, and on which port;
 - its LAN and VPN addresses (a VPN gets a warning that discovery rarely crosses it);
 - whether mDNS runs and how many devices it found;
@@ -129,7 +129,7 @@ Any typed address can be tested too.
 - Pause sync stops every exchange on this device while it stays connected; unpausing continues from the stored cursors.
 - A type that is off is neither sent nor applied. Turning it back on re-pulls its tables in full from every member and re-sends this device's changes for those tables. A type off longer than the tombstone lifetime is re-pulled without trusting the local copy.
 - Changing a switch, or Sync now, restarts the connections, and they redial at once.
-- Settings > Devices shows, per peer: online or last seen, last successful sync, changes still to send and to receive, and progress while it catches up. It also shows this device's switches with the row count of each type, the size of the sync log, and Sync now.
+- Settings > Devices, sync & backup shows, per peer: online or last seen, last successful sync, changes still to send and to receive, and progress while it catches up. It also shows this device's switches with the row count of each type, the size of the sync log, and Sync now.
 - Rows a long-off type cannot settle wait for review: one notice per type on the Devices page, with Restore all, Delete all (confirmed) and a per-row Review list. Restore sends the row as a local edit; delete removes it through the triggers, so the delete travels. A peer's later full pull still settles rows it wrote last and no longer has.
 
 What happens when a data type's switch is turned back on.

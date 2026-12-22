@@ -10,7 +10,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.WatchTier
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.WeeklySlot
 
 /**
- * One source as Settings > Updates shows it: subscriptions per watch tier, calls and refusals in the last 24 h,
+ * One source as Settings > Notifications & refresh shows it: subscriptions per watch tier, calls and refusals in the last 24 h,
  * its rate limit and the gap Auto keeps now ([autoGapMillis], 0 = full speed), heavy load and the stored [stats].
  */
 public data class SourceOverview(

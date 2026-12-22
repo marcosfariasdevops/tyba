@@ -110,7 +110,7 @@ internal fun CheckLine(mark: Mark, title: String, detail: String? = null, modifi
     }
 }
 
-/** Settings › Devices › Check the connection (docs/sync.md): what works between this device and its group, and what does not. [state] and [events] are [PairingViewModel]'s. */
+/** Settings › Devices, sync & backup › Check the connection (docs/sync.md): what works between this device and its group, and what does not. [state] and [events] are [PairingViewModel]'s. */
 @Composable
 internal fun NetworkCheckDialog(state: NetworkCheckUiState, events: PairingEvents, onDismiss: () -> Unit) {
     val port = state.port

@@ -71,6 +71,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.LibrarySection
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LinkEvents
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalContentGate
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.MediaLinkRoute
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.SettingsCategory
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.StartSectionPref
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.TybaDark
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.TybaLight
@@ -99,12 +100,12 @@ import io.gitlab.marcosfariasdev.tyba.testing.plus
 import io.gitlab.marcosfariasdev.tyba.testing.publish
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.about_changelog
-import io.gitlab.marcosfariasdev.tyba.uicore.resources.about_title
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.feed_view
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.layout_list
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.nav_back
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.nav_settings
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.nav_subscriptions
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.settings_section_screen_layouts
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import okio.Path.Companion.toOkioPath
@@ -657,9 +658,30 @@ class ScreenshotTest {
 
     @Test fun changelog() = every("settings-changelog") {
         open(s(CoreRes.string.nav_settings))
-        // why: About is the last category, below the fold of the overview and the side list
-        onAllNodes(hasText(s(CoreRes.string.about_title)) and hasClickAction()).onFirst().performScrollTo().performClick()
-        waitForIdle()
+        category(SettingsCategory.ABOUT)
         open(s(CoreRes.string.about_changelog))
+    }
+
+    // why: the later categories are below the fold of the overview and the side list
+    private fun ComposeUiTest.category(category: SettingsCategory) {
+        onAllNodes(hasText(s(category.title)) and hasClickAction()).onFirst().performScrollTo().performClick()
+        waitForIdle()
+    }
+
+    @Test fun settingsLibrary() = everyClass("settings-library") {
+        open(s(CoreRes.string.nav_settings))
+        category(SettingsCategory.LIBRARY)
+    }
+
+    @Test fun settingsNetwork() = everyClass("settings-network") {
+        open(s(CoreRes.string.nav_settings))
+        category(SettingsCategory.NETWORK)
+    }
+
+    @Test fun settingsScreenLayouts() = everyClass("settings-screen-layouts") {
+        open(s(CoreRes.string.nav_settings))
+        category(SettingsCategory.APPEARANCE)
+        onAllNodes(hasText(s(CoreRes.string.settings_section_screen_layouts)) and hasClickAction()).onFirst().performScrollTo().performClick()
+        waitForIdle()
     }
 }

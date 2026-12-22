@@ -48,10 +48,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.ThemeMode
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.ThemePalette
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.UiLayout
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.pref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.series.EpisodeBlockPresets
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ChoiceRow
-import io.gitlab.marcosfariasdev.tyba.sharedui.core.GroupSizeRow
-import io.gitlab.marcosfariasdev.tyba.sharedui.core.LibrarySection
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalDesktop
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalTray
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Section
@@ -96,13 +93,16 @@ private val LayoutScreen.catalogueEntry: Setting
 @Composable
 fun ThemeSection(model: SettingsModel, shown: SettingsSection?) = Section(SettingsSection.THEME, shown) { ThemeRows(model) }
 
-/** Appearance & accessibility › Layout: the interface, the start section, closing the window, and each screen's layout. */
+/** Appearance & accessibility › Layout: the interface and closing the window. */
 @Composable
 fun LayoutSection(model: SettingsModel, shown: SettingsSection?) = Section(SettingsSection.LAYOUT, shown) {
     InterfaceRow(model)
-    LibraryStartRow(model)
     if (LocalDesktop.current) CloseRow(model)
-    GroupSizeRow(Setting.seriesEpisodesPerGroup, model.prefs, EpisodeBlockPresets)
+}
+
+/** Appearance & accessibility › Screen layouts, a page of its own: the grid or list of each screen, and its columns. */
+@Composable
+fun ScreenLayoutsSection(model: SettingsModel, shown: SettingsSection?) = Section(SettingsSection.SCREEN_LAYOUTS, shown) {
     SettingNote(stringResource(CoreRes.string.appearance_layout_hint))
     LayoutScreen.entries.forEach { LayoutRow(model, it) }
 }
@@ -135,17 +135,6 @@ private fun ThemeRows(model: SettingsModel) {
 private fun CloseRow(model: SettingsModel) {
     val hint = if (LocalTray.current) SettingsRes.string.close_minimizes_tray_hint else CoreRes.string.close_minimizes_hint
     Box(Modifier.testTag("close-minimizes")) { SwitchRow(Setting.closeMinimizes, model.prefs, hint = stringResource(hint)) }
-}
-
-@Composable
-private fun LibraryStartRow(model: SettingsModel) {
-    Box(Modifier.testTag("library-start")) {
-        ChoiceRow(
-            Setting.libraryStart,
-            model.prefs,
-            LibrarySection.entries.map { it to stringResource(it.label) },
-        )
-    }
 }
 
 @Composable

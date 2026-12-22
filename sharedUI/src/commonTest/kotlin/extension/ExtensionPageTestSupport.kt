@@ -14,7 +14,7 @@ import org.jetbrains.compose.resources.getString
 internal const val EXTENSIONS_WAIT = 10_000L
 
 /**
- * Opens the page of the installed extension [name] from Settings › Extensions › Installed, already on screen. The list and the page come from the
+ * Opens the page of the installed extension [name] from Settings › Sources & extensions › Installed, already on screen. The list and the page come from the
  * database through ExtensionsViewModel, whose scope runs on the real Main dispatcher and not the test's clock, so this waits for the row, then the page.
  */
 @OptIn(ExperimentalTestApi::class)
