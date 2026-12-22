@@ -145,6 +145,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.ViewSwitch
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.WorkGroupCard
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.WorkGroupUi
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.atLeastExpanded
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.atLeastMedium
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.barScroll
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.count
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.creatorLine
@@ -173,6 +174,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.filter.FilterEditorPane
 import io.gitlab.marcosfariasdev.tyba.sharedui.filter.FilterEditorSheet
 import io.gitlab.marcosfariasdev.tyba.sharedui.filter.SavedViewNotice
 import io.gitlab.marcosfariasdev.tyba.sharedui.filter.SavedViewsDialogs
+import io.gitlab.marcosfariasdev.tyba.sharedui.filter.SavedViewsItem
+import io.gitlab.marcosfariasdev.tyba.sharedui.filter.SavedViewsMenu
 import io.gitlab.marcosfariasdev.tyba.sharedui.filter.label
 import io.gitlab.marcosfariasdev.tyba.sharedui.filter.rememberSavedViewsPicker
 import io.gitlab.marcosfariasdev.tyba.sharedui.medialink.copyExtras
@@ -249,6 +252,8 @@ internal fun FeedScreen(onPlay: (PlayItem) -> Unit, onOpenSubscriptions: () -> U
     val inbox = state.mode == FeedMode.INBOX
     val saved by viewModel.savedViews.collectAsStateWithLifecycle()
     val views = rememberSavedViewsPicker(saved, viewModel.viewEvents, "feed")
+    // why: on a compact window the button would take a family's room in the quick row
+    val viewsInOverflow = !LocalShell.current.window.atLeastMedium
     // why: read only while the Inbox shows; null until its groups load
     val inboxGroups = if (inbox) viewModel.inboxGroups.collectAsStateWithLifecycle(null).value else null
     // why: a highlight's one work is named only while a group shows its name, so the chip tells nothing the content gate masks
@@ -436,7 +441,7 @@ internal fun FeedScreen(onPlay: (PlayItem) -> Unit, onOpenSubscriptions: () -> U
                                     applied = applied.size,
                                     filtersOpen = filtersOpen,
                                     onToggleFilters = { if (filtersOpen) viewModel.cancelDraft() else viewModel.openEditor() },
-                                    views = views,
+                                    views = views.takeUnless { viewsInOverflow },
                                 )
                                 FeedActiveFilters(
                                     applied = applied,
@@ -476,11 +481,21 @@ internal fun FeedScreen(onPlay: (PlayItem) -> Unit, onOpenSubscriptions: () -> U
                             ViewAction(LayoutScreen.FEED, density, width, viewModel::setDensity, alsoNewSwitch)
                         }
                     }
-                    OverflowAction { close ->
-                        OverflowItem(stringResource(Res.string.feed_refresh_all), Icons.Default.Refresh, enabled = !refreshing) {
-                            close()
-                            refresh(RefreshMode.ALL)
+                    Box {
+                        var viewsOpen by remember { mutableStateOf(false) }
+                        OverflowAction { close ->
+                            if (viewsInOverflow && !subs.isNullOrEmpty()) {
+                                SavedViewsItem(views) {
+                                    close()
+                                    viewsOpen = true
+                                }
+                            }
+                            OverflowItem(stringResource(Res.string.feed_refresh_all), Icons.Default.Refresh, enabled = !refreshing) {
+                                close()
+                                refresh(RefreshMode.ALL)
+                            }
                         }
+                        SavedViewsMenu(views, viewsOpen) { viewsOpen = false }
                     }
                 }
                 RefreshStrips(viewModel.updates, installed) { shell.nav.openSettings(SettingsSection.UPDATES_SMART) }
