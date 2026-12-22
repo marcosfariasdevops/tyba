@@ -3,6 +3,7 @@ package io.gitlab.marcosfariasdev.tyba.sharedui.core
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.TextStyle
@@ -17,6 +18,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.series.VolumeTitle
 
 /** The content gate blurs the page of this series, so its groups show no written name, no count or progress and no cover to open (docs/ui.md, "Detail pages"). */
 @Composable
+@ReadOnlyComposable
 internal fun SeriesBody.blurred(): Boolean = LocalContentGate.current.visibility(source, rating) == ContentVisibility.BLUR
 
 /** Group [v]'s name. On a [blurred] page one that somebody wrote is masked, for a screen reader too; one made from a number ("Season 2") tells nothing and stays. */

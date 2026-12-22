@@ -796,8 +796,8 @@ class MigrationTest {
             )
         }
         val db = Room.databaseBuilder<TybaDatabase>(file.toString()).tyba()
+        val lib = testGraph(db = db, clock = { 200L })
         try {
-            val lib = testGraph(db = db, clock = { 200L })
             val sub = assertNotNull(db.subscriptions().get("manga", "show"))
             val entry = EntryRef("series-1", "Show", sectionId = "s1", section = 1, number = 12.0)
             val translation = FeedItem(
@@ -812,6 +812,7 @@ class MigrationTest {
             assertEquals(listOf("u-chapter"), db.inbox().list().map { it.itemId })
             assertEquals("manga:series-1:s1/1:12.0", db.inbox().list().single().entryKey)
         } finally {
+            lib.stop()
             db.close()
             file.deleteQuietly()
         }
@@ -827,8 +828,8 @@ class MigrationTest {
             )
         }
         val db = Room.databaseBuilder<TybaDatabase>(file.toString()).tyba()
+        val lib = testGraph(db = db, clock = { 200L })
         try {
-            val lib = testGraph(db = db, clock = { 200L })
             val entry = EntryRef("series-1", "Show", sectionId = "s1", section = 1, number = 12.0)
             lib.history.recordProgress(
                 PlayItem("manga", "u-chapter", ContentType.COMIC, "Ch 12", "http://u-chapter", entry = entry),
@@ -841,6 +842,7 @@ class MigrationTest {
             assertNotNull(event.ackAtMillis)
             assertEquals(InboxAckOrigin.CONSUMED, event.ackOrigin)
         } finally {
+            lib.stop()
             db.close()
             file.deleteQuietly()
         }

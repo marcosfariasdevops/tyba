@@ -82,7 +82,9 @@ import io.ktor.http.HttpStatusCode
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancelAndJoin
 import okio.FileSystem
 import okio.Path
 import org.koin.core.Koin
@@ -110,6 +112,12 @@ public class TestGraph(public val koin: Koin) {
 
     /** [BackgroundScope]. */
     public val scope: CoroutineScope by lazy { koin.get(BackgroundScope) }
+
+    /** Ends the work on [scope] and waits for it; a test that closes [db] calls this first. */
+    // why: closing the DB under a running repository flow crashes SQLite natively (SIGSEGV) and fails later work with "Connection pool is closed", which the next runTest of the same JVM reports as its own failure
+    public suspend fun stop() {
+        scope.coroutineContext[Job]?.cancelAndJoin()
+    }
 
     /** [Clock]. */
     public val clock: () -> Long by lazy { koin.get(Clock) }
