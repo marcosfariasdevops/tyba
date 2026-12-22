@@ -304,7 +304,7 @@ abstract class UiShots(private val sizeName: String, private val w: Int, private
             openSubscriptions()
         }
         shot("settings-data-category-mode") {
-            settings("Data & backup")
+            settings("Feed & library")
             click("Categorize automatically")
         }
         shot("subscriptions") { openSubscriptions() }
@@ -511,44 +511,39 @@ abstract class UiShots(private val sizeName: String, private val w: Int, private
         }
         if (sizeName == "phone") {
             shot("settings-playback-captions") {
-                settings("Language")
-                onAllNodes(hasText("Preferred language") and hasClickAction()).onLast().performClick()
+                settings("Playback")
+                onAllNodes(hasText("Preferred language") and hasClickAction()).onLast().performScrollTo().performClick()
                 settle()
             }
         }
-        shot("settings-integrations") { settings("YouTube extras") }
+        shot("settings-integrations") { settings("Integrations & trackers") }
         shot("settings-integrations-on") { e ->
             e.seed(setting(IntegrationSwitch.SPONSORBLOCK.pref, true), setting(IntegrationSwitch.DEARROW.pref, true))
-            settings("YouTube extras")
+            settings("Integrations & trackers", page = "SponsorBlock")
         }
         shot("settings-integrations-colour") {
-            settings("YouTube extras")
+            settings("Integrations & trackers", page = "SponsorBlock")
             clickDesc("Colour of Sponsor")
         }
-        shot("settings-downloads") { settings("Downloads") }
-        shot("settings-extensions") { settings("Extensions") }
-        // why: wide-only so the three stay distinct from their category's shot; they scroll to the section that was a page of its own
+        shot("settings-downloads") { settings("Downloads & storage") }
+        shot("settings-extensions") { settings("Sources & extensions") }
         if (sizeName != "phone") {
-            listOf(
-                Triple("settings-integrations-dearrow", "YouTube extras", "DeArrow"),
-                Triple("settings-downloads-location", "Downloads", "Location"),
-                Triple("settings-extensions-installed", "Extensions", "Installed"),
-            ).forEach { (name, category, section) ->
-                shot(name) {
-                    settings(category)
-                    scrollToText(section)
-                }
+            shot("settings-integrations-dearrow") { settings("Integrations & trackers", page = "DeArrow") }
+            shot("settings-downloads-location") {
+                settings("Downloads & storage")
+                scrollToText("Location")
             }
+            shot("settings-extensions-installed") { settings("Sources & extensions", page = "Installed") }
         }
-        shot("settings-data") { settings("Data & backup") }
-        shot("settings-devices") { settings("Devices") }
+        shot("settings-data") { settings("Devices, sync & backup", page = "Backup") }
+        shot("settings-devices") { settings("Devices, sync & backup") }
         shot("settings-devices-on") { e ->
             prefs(setting(io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncOnPref, true))(this, e)
-            settings("Devices")
+            settings("Devices, sync & backup")
         }
         shot("settings-devices-pair") { e ->
             prefs(setting(io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncOnPref, true))(this, e)
-            settings("Devices")
+            settings("Devices, sync & backup")
             click("Pair a device")
             expectText("Or its address or pairing link")
         }
@@ -567,16 +562,16 @@ abstract class UiShots(private val sizeName: String, private val w: Int, private
         }
         shot("settings-devices-paired") { e ->
             e.seed(setting(io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncOnPref, true), pairedPhone)
-            settings("Devices")
+            settings("Devices, sync & backup")
         }
         shot("settings-devices-page") { e ->
             e.seed(setting(io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncOnPref, true), pairedPhone)
-            settings("Devices")
+            settings("Devices, sync & backup")
             click("Pixel 8")
         }
         shot("settings-devices-help") { e ->
             e.seed(setting(io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncOnPref, true))
-            settings("Devices")
+            settings("Devices, sync & backup")
             clickDesc("Help: What this device syncs")
         }
         if (sizeName != "desktop") {
@@ -587,23 +582,23 @@ abstract class UiShots(private val sizeName: String, private val w: Int, private
             }
         }
         shot("settings-devices-firewall") {
-            settings("Devices")
+            settings("Devices, sync & backup")
             click("Devices can't find each other?")
             expectText("Other devices reach this one on:")
         }
         if (sizeName == "desktop") {
             shot("settings-shortcuts") {
-                settings("Keyboard shortcuts")
+                settings("Appearance & accessibility", page = "Keyboard shortcuts")
                 expectText("Reset all shortcuts")
             }
             shot("settings-shortcuts-recording") {
-                settings("Keyboard shortcuts")
+                settings("Appearance & accessibility", page = "Keyboard shortcuts")
                 onNodeWithTag("key-add-ToggleMute").performScrollTo().performClick()
                 settle()
                 expectText("Press keys…")
             }
             shot("settings-shortcuts-conflict") {
-                settings("Keyboard shortcuts")
+                settings("Appearance & accessibility", page = "Keyboard shortcuts")
                 onNodeWithTag("key-add-GoFeed").performScrollTo().performClick()
                 settle()
                 onNodeWithTag("key-recorder").performKeyInput {
@@ -615,13 +610,13 @@ abstract class UiShots(private val sizeName: String, private val w: Int, private
                 expectText("Replace")
             }
         }
-        shot("settings-about") { settings("About") }
+        shot("settings-about") { settings("About & diagnostics") }
         shot("settings-about-changelog") {
-            settings("About")
+            settings("About & diagnostics")
             click("What's new")
         }
         shot("settings-about-libraries") {
-            settings("About")
+            settings("About & diagnostics")
             click("Open source projects")
         }
         shot("mini-player") { e -> e.ui.controller.open(item("rss", "p1")) }
@@ -653,7 +648,7 @@ abstract class UiShots(private val sizeName: String, private val w: Int, private
             "empty-history" to { library("History") },
             "empty-downloads" to { library("Downloads") },
             "empty-browse" to { click("Browse") },
-            "empty-settings-extensions" to { settings("Extensions") },
+            "empty-settings-extensions" to { settings("Sources & extensions") },
         ).forEach { (name, steps) -> shot(name, seed = false, steps = steps) }
         shot("channel") { channel() }
         listOf("Shorts", "Live", "Playlists", "Community").forEach { tab -> shot("channel-${tab.lowercase()}") { channel(tab) } }
@@ -824,28 +819,27 @@ abstract class UiShots(private val sizeName: String, private val w: Int, private
         }
         shot("settings-integrations-ryd") { e ->
             e.seed(setting(IntegrationSwitch.RYD.pref, true))
-            settings("YouTube extras")
-            scrollToText("Return YouTube Dislike")
+            settings("Integrations & trackers", page = "Return YouTube Dislike")
             expectText("Show dislike counts")
         }
         shot("settings-extension-page") {
-            settings("Extensions")
+            settings("Sources & extensions", page = "Installed")
             click("Fake Channel")
             expectText("Can reach")
         }
         shot("settings-extension-instances") {
-            settings("Extensions")
+            settings("Sources & extensions", page = "Installed")
             click("Fake Live")
             expectText("mirror-one.example.net")
         }
         shot("settings-extensions-no-instances-section") {
-            settings("Extensions")
+            settings("Sources & extensions", page = "Installed")
             check(onAllNodes(hasText("Instances")).fetchSemanticsNodes().isEmpty()) { "Instances section still on the list" }
         }
-        shot("settings-language") { settings("Language") }
+        shot("settings-language") { settings("Content & languages") }
         if (sizeName != "phone") {
             shot("settings-extensions-manual") {
-                settings("Extensions")
+                settings("Sources & extensions", page = "Add extension")
                 scrollToText("Install manually")
             }
         }
@@ -853,11 +847,11 @@ abstract class UiShots(private val sizeName: String, private val w: Int, private
         shot("feed-zh", steps = prefs(language("zh-CN")))
         shot("settings-extensions-pt-br") { e ->
             prefs(language("pt-BR"))(this, e)
-            settings("Extensões", label = "Configurações")
+            settings("Fontes e extensões", label = "Configurações", page = "Adicionar extensão")
             expectText("Instalar manualmente")
         }
         shot("settings-language-switch") {
-            settings("Language")
+            settings("Appearance & accessibility")
             click("System default")
             click("简体中文")
             settle()
