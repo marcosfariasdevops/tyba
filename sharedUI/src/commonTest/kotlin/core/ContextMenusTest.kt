@@ -44,6 +44,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.subscriptions.GroupsScreen
 import io.gitlab.marcosfariasdev.tyba.sharedui.subscriptions.testGroupsViewModel
 import io.gitlab.marcosfariasdev.tyba.sharedui.testGraph
 import io.gitlab.marcosfariasdev.tyba.sharedui.testShell
+import io.gitlab.marcosfariasdev.tyba.sharedui.tracking.CollectionList
 import io.gitlab.marcosfariasdev.tyba.sharedui.tracking.TrackingScreen
 import io.gitlab.marcosfariasdev.tyba.sharedui.tracking.label
 import io.gitlab.marcosfariasdev.tyba.testing.TestGraph
@@ -148,7 +149,7 @@ class ContextMenusTest : UiTest() {
     @Test fun aTrackedWorkCardOpensItsStatusMenuOnARightClick() = check(
         TrackStatus.entries.map { s(it.label(ContentType.VIDEO)) },
         { lib, _ -> lib.tracking.save(TrackedWork("x", "a", ContentType.VIDEO, "Alpha", status = TrackStatus.CURRENT, addedAtMillis = 1, updatedAtMillis = 1)) },
-        { _, _ -> TrackingScreen(TrackStatus.CURRENT, null, 800.dp, SectionBar("Library", null), onTag = {}) },
+        { _, _ -> TrackingScreen(CollectionList(TrackStatus.CURRENT), 800.dp, SectionBar("Library", null), onPlay = {}, onTag = {}) },
         // why: the tracked list loads on its own
         { waitUntilAtLeastOneExists(hasTestTag("tracked-card"), 10_000) },
         { onNodeWithTag("tracked-card") },

@@ -11,6 +11,7 @@ import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isRoot
 import androidx.compose.ui.test.onAllNodesWithTag
@@ -34,18 +35,25 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.ThemeMode
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.ThemeModePref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.ThemePalette
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.ThemePalettePref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.ChannelCacheEntry
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.FeedItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.FollowState
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.HistoryEntry
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.InboxDiscovery
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.InboxEvent
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Subscription
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.SubscriptionKind
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TrackStatus
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TrackedWork
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.testDatabase
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.FeedStart
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.FeedStartPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.toPlayItem
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.withTags
 import io.gitlab.marcosfariasdev.tyba.sharedui.TestApp
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.DesktopUi
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.LibrarySection
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.StartSectionPref
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.nav_browse
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.nav_library
@@ -62,6 +70,7 @@ import io.gitlab.marcosfariasdev.tyba.uicore.resources.about_changelog
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.about_title
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.feed_view
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.layout_list
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.nav_back
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.nav_settings
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.nav_subscriptions
 import kotlinx.coroutines.runBlocking
@@ -385,7 +394,78 @@ class ScreenshotTest {
         waitForIdle()
     }
 
-    @Test fun library() = every("library") { open(s(Res.string.nav_library)) }
+    /** Saved works of several families, lists and tags, three of them opened; the pages of two are cached, so they open with no extension. */
+    private suspend fun seedCollection(graph: TestGraph, thumbs: Thumbs) {
+        val hour = 3_600_000L
+        fun work(n: Int, id: String, title: String, type: ContentType, status: TrackStatus, progress: Int, total: Int?, score: Int? = null, vararg tags: String) = TrackedWork(
+            COMICS_SOURCE, id, type, title, "https://fake-tube.example.com/$id", thumbs.thumb(n), status, score, progress, total, addedAtMillis = NOW - n * hour, updatedAtMillis = NOW - n * hour,
+        ).withTags(tags.toList())
+        listOf(
+            work(0, "cw-show", "Harbor Lights", ContentType.VIDEO, TrackStatus.CURRENT, 3, 12, 80, "Cozy"),
+            work(1, "cw-comic", "Lantern Street", ContentType.COMIC, TrackStatus.CURRENT, 11, null, null, "Cozy"),
+            work(2, "cw-book", "A Field Guide to Fixtures", ContentType.BOOK, TrackStatus.REPEATING, 1, 1, 90),
+            work(3, "cw-anime", "Paper Moon Station: the long way back to the pier", ContentType.VIDEO, TrackStatus.COMPLETED, 24, 24, 95, "Best adaptations"),
+            work(4, "cw-planned", "Night Shift", ContentType.COMIC, TrackStatus.PLANNED, 0, 40),
+            work(5, "cw-audio", "The Keeper of Tests", ContentType.AUDIOBOOK, TrackStatus.PAUSED, 2, 9),
+            work(6, "cw-dropped", "Static on Channel Nine", ContentType.VIDEO, TrackStatus.DROPPED, 1, 10, 40),
+        ).forEach { graph.db.tracked().upsert(it) }
+        fun opened(id: String, title: String, n: Int, type: ContentType, name: String, hoursAgo: Int, position: Long, length: Long, finished: Boolean = false) = HistoryEntry(
+            COMICS_SOURCE, "$id-$n", type, name, "https://fake-tube.example.com/$id/$n", positionMillis = position, durationMillis = length, finished = finished,
+            lastWatchedAtMillis = NOW - hoursAgo * hour, entry = EntryRef(id, title, "s1", 1, n.toDouble()),
+        )
+        graph.db.history().insertAll(
+            listOf(
+                opened("cw-show", "Harbor Lights", 4, ContentType.VIDEO, "The long way to the pier", 1, 700_000, 1_500_000),
+                opened("cw-comic", "Lantern Street", 11, ContentType.COMIC, "Chapter 11", 2, 23, 24, finished = true),
+                opened("cw-book", "A Field Guide to Fixtures", 1, ContentType.BOOK, "A Field Guide to Fixtures", 3, 120_000, 400_000),
+            ),
+        )
+        graph.db.subscriptions().insertIgnore(listOf(publisher("cw-comic", "Lantern Street", thumbs.thumb(1)).copy(kind = SubscriptionKind.SERIES)))
+        suspend fun cache(id: String, key: String, json: String) = graph.db.channelCache().put(ChannelCacheEntry(COMICS_SOURCE, id, key, json, NOW))
+        listOf(Triple("cw-show", "Harbor Lights", 0), Triple("cw-comic", "Lantern Street", 1)).forEach { (id, title, cover) ->
+            val type = if (id == "cw-comic") "comic" else "video"
+            cache(id, "series", """{"id":"$id","title":"$title","url":"https://fake-tube.example.com/$id","type":"$type","poster":"${thumbs.thumb(cover)}","year":2024,"genres":["Mystery","Slice of life"],"description":"Two keepers and one lamp, on a pier that nobody visits.","sections":[{"id":"s1","title":"Part 1","number":1,"entryCount":4}]}""")
+            val entries = (1..4).joinToString(",") { n -> """{"id":"$id-$n","type":"$type","title":"Entry $n","url":"https://fake-tube.example.com/$id/$n","thumbnail":"${thumbs.thumb(n)}","entry":{"seriesId":"$id","seriesTitle":"$title","sectionId":"s1","section":1,"number":$n}}""" }
+            cache(id, "season:s1", """{"items":[$entries]}""")
+        }
+    }
+
+    private fun ComposeUiTest.openWork(title: String) {
+        open(s(Res.string.nav_library))
+        waitUntil(timeoutMillis = 10_000) { onAllNodes(hasTestTag("tracked-card") and hasContentDescription(title)).fetchSemanticsNodes().isNotEmpty() }
+        onNode(hasTestTag("tracked-card") and hasContentDescription(title)).performScrollTo().performClick()
+        waitForIdle()
+    }
+
+    /** All works: the Continue row, the filters and the grid. */
+    @Test fun library() = everyClass("library", ::seedCollection) {
+        open(s(Res.string.nav_library))
+        waitUntil(timeoutMillis = 10_000) { onAllNodesWithTag("continue-row").fetchSemanticsNodes().isNotEmpty() }
+    }
+
+    @Test fun libraryNoMatches() = everyClass("library-no-matches", ::seedCollection) {
+        open(s(Res.string.nav_library))
+        clickTag("collection-status")
+        clickTag("collection-status-DROPPED")
+        clickTag("collection-tag")
+        clickTag("collection-tag-Cozy")
+    }
+
+    /** The list of statuses, tags and sections, a pane of its own on a phone. */
+    @Test fun librarySections() = listOf(false, true).forEach { dark ->
+        shot(Width.COMPACT, dark, "library-sections", ::seedCollection) {
+            open(s(Res.string.nav_library))
+            open(s(CoreRes.string.nav_back), description = true)
+        }
+    }
+
+    @Test fun libraryHistory() = every("library-history", seedMore = { graph, _ -> graph.prefs.set(StartSectionPref, LibrarySection.HISTORY) }) { open(s(Res.string.nav_library)) }
+
+    /** Saved and not followed: the page offers Follow beside the list. */
+    @Test fun seriesSaved() = everyClass("series-saved", ::seedCollection) { openWork("Harbor Lights") }
+
+    /** Saved and followed. */
+    @Test fun seriesFollowed() = everyClass("series-followed", ::seedCollection) { openWork("Lantern Street") }
 
     @Test fun browse() = every("browse") { open(s(Res.string.nav_browse)) }
 
