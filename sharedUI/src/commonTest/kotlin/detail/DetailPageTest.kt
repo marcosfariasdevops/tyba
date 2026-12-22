@@ -215,6 +215,20 @@ class DetailPageTest : UiTest() {
         assertEquals(top, topOf("Row 41"), 1f)
     }
 
+    @Test fun contentsScrolledUnderAPickedAboutKeepTheirRowAcrossAResize() = runComposeUiTest(1300, 1000) {
+        val resize = resizable(420)
+        onNodeWithTag("detail-tab-about").performClick()
+        resize(1300)
+        onNode(contentsGrid).performScrollToIndex(40)
+        waitForIdle()
+        val top = topOf("Row 41")
+        resize(420)
+        onNodeWithTag("detail-tab-about").assertIsSelected()
+        onNodeWithText("Row 41").assertDoesNotExist()
+        resize(1300)
+        assertEquals(top, topOf("Row 41"), 1f)
+    }
+
     private fun sections(vararg all: DetailSection) = DetailSections(all.toList(), all.first().key) { calls.made += "section $it" }
 
     private fun twoSections() = sections(DetailSection("videos", "Videos"), DetailSection("live", "Live", description = "Live, on Fixture Comics"))
@@ -272,14 +286,16 @@ class DetailPageTest : UiTest() {
         assertEquals(top, topOf("Row 40"), 1f)
     }
 
+    /** Leaves a page [from] wide with item [index] of its contents at the top, comes back to it [to] wide and expects the same row there. */
     // why: Compose's StateRestorationTester is not implemented on Skiko, so the test saves through a registry of its own (NavStateTest)
-    @Test fun aPageSavedWideAndRestoredNarrowKeepsItsRow() = runComposeUiTest(1300, 1000) {
+    // why: [whileLoading] scrolls the loading rows, which picks another place, so the row is not where the page goes back to
+    private fun ComposeUiTest.leftAndRestored(from: Int, to: Int, index: Int, loading: Boolean = false, whileLoading: (() -> Unit)? = null) {
         val graph = testGraph()
         var saved: Map<String, List<Any?>> = emptyMap()
         var showing by mutableStateOf(true)
-        var width by mutableIntStateOf(1300)
+        var width by mutableIntStateOf(from)
+        var contents by mutableStateOf(rows(100))
         lateinit var registry: SaveableStateRegistry
-        val contents = rows(100)
         setContent {
             TestHost(graph) {
                 val model = remember { richDetail(testLinkEvents(graph), calls) }
@@ -292,18 +308,43 @@ class DetailPageTest : UiTest() {
             }
         }
         waitForIdle()
-        val top = topOf("Row 1")
-        onNode(contentsGrid).performScrollToIndex(40)
+        onNode(contentsGrid).performScrollToIndex(index)
+        waitForIdle()
+        val top = topOf("Row 41")
         runOnIdle {
             saved = registry.performSave()
             showing = false
         }
         runOnIdle {
-            width = 420
+            width = to
+            if (loading) contents = rows(if (whileLoading == null) 3 else 30, loading = true)
             showing = true
         }
         waitForIdle()
+        if (loading) {
+            onNodeWithText("Row 41").assertDoesNotExist()
+            whileLoading?.invoke()
+            waitForIdle()
+            runOnIdle { contents = rows(100) }
+            waitForIdle()
+        }
+        if (whileLoading != null) {
+            onNodeWithText("Row 41").assertDoesNotExist()
+            return
+        }
         assertEquals(top, topOf("Row 41"), 1f)
+    }
+
+    @Test fun aPageSavedWideAndRestoredNarrowKeepsItsRow() = runComposeUiTest(1300, 1000) { leftAndRestored(from = 1300, to = 420, index = 40) }
+
+    @Test fun aPageSavedNarrowAndRestoredWideKeepsItsRow() = runComposeUiTest(1300, 1000) { leftAndRestored(from = 420, to = 1300, index = 42) }
+
+    @Test fun aPageRestoredWhileItsContentsLoadReturnsToItsRow() = runComposeUiTest(1300, 1000) { leftAndRestored(from = 420, to = 420, index = 42, loading = true) }
+
+    @Test fun aPageScrolledWhileItsContentsLoadStaysWhereItWasScrolledTo() = runComposeUiTest(1300, 1000) {
+        leftAndRestored(from = 420, to = 420, index = 42, loading = true) {
+            onNode(contentsGrid).performSemanticsAction(SemanticsActions.ScrollBy) { it(0f, -300f) }
+        }
     }
 
     @Test fun theBarTakesTheTitleOnceThePanesHeaderIsScrolledAway() = runComposeUiTest(1300, 500) {
@@ -565,6 +606,12 @@ class DetailPageTest : UiTest() {
     // why: the host drops what a source lists above the age limit, so only SFW mode masks things the user does have
     @Test fun outsideSfwModeALoadingPageIsNotMasked() = runComposeUiTest(420, 1000) {
         show(rows { handed += it }, ContentGate(max = ContentRating.SUGGESTIVE)) { pending() }
+        onNodeWithTag("detail-title").assertTextEquals("Lantern Street")
+        assertEquals(setOf<ContentRating?>(null), handed.toSet())
+    }
+
+    @Test fun anAgeLimitThatLeavesSfwModeNothingToMaskNeedsNoGuess() = runComposeUiTest(420, 1000) {
+        show(rows { handed += it }, blurs().copy(max = ContentRating.SUGGESTIVE)) { pending() }
         onNodeWithTag("detail-title").assertTextEquals("Lantern Street")
         assertEquals(setOf<ContentRating?>(null), handed.toSet())
     }

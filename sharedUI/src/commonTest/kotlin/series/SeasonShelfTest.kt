@@ -3,6 +3,7 @@ package io.gitlab.marcosfariasdev.tyba.sharedui.series
 import androidx.compose.runtime.remember
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
@@ -60,7 +61,7 @@ globalThis.extension = {
         )
     }
 
-    @Test fun theSeasonsAreAShelfAndPickingOneListsItsEpisodes() = runComposeUiTest(420, 900) {
+    @Test fun theSeasonsAreAShelfAndPickingOneListsItsEpisodes() = runComposeUiTest(420, 2000) {
         val lib = seededGraph()
         setContent { TestHost(lib, shell = testShell()) { SeriesScreen(SeriesRoute("v.ext", "a"), {}, onBack = {}, viewModel = remember { testSeriesViewModel(lib, SeriesRoute("v.ext", "a")) }) } }
         waitUntilAtLeastOneExists(hasContentDescription("Episode 1-2", substring = true), 5_000)
@@ -72,7 +73,7 @@ globalThis.extension = {
         onNodeWithTag("volume-s2").assertIsSelected()
     }
 
-    @Test fun itOpensOnTheSeasonBeingWatchedAndCountsWhatIsWatched() = runComposeUiTest(420, 900) {
+    @Test fun itOpensOnTheSeasonBeingWatchedAndCountsWhatIsWatched() = runComposeUiTest(420, 2000) {
         val lib = seededGraph()
         watched(2, 1, finished = true)
         watched(2, 2, finished = false)
@@ -82,24 +83,18 @@ globalThis.extension = {
         waitUntilAtLeastOneExists(hasText("1/3"), 5_000)
     }
 
-    @Test fun theOnlySeasonIsStillAShelf() = runComposeUiTest(420, 900) {
+    @Test fun theOnlySeasonIsNamedByItsHeadingWithoutAShelf() = runComposeUiTest(420, 2000) {
         val lib = seededGraph(oneSeasonCode)
         setContent { TestHost(lib, shell = testShell()) { SeriesScreen(SeriesRoute("v.ext", "a"), {}, onBack = {}, viewModel = remember { testSeriesViewModel(lib, SeriesRoute("v.ext", "a")) }) } }
         waitUntilAtLeastOneExists(hasContentDescription("Episode 1-3", substring = true), 5_000)
-        waitUntilAtLeastOneExists(hasTestTag("volume-volume:1"), 5_000)
-        onNodeWithTag("volume-volume:1").assertIsSelected()
+        waitUntilAtLeastOneExists(hasText("Season 1"), 5_000)
+        onNodeWithTag("volume-shelf").assertDoesNotExist()
     }
 
-    @Test fun oneSeasonOnAWidePageUsesThePanes() = runComposeUiTest(1300, 900) {
-        val lib = seededGraph(oneSeasonCode)
-        setContent { TestHost(lib, shell = testShell(rail = true, large = true)) { SeriesScreen(SeriesRoute("v.ext", "a"), {}, onBack = {}, viewModel = remember { testSeriesViewModel(lib, SeriesRoute("v.ext", "a")) }) } }
-        waitUntilAtLeastOneExists(hasTestTag("volume-panes"), 5_000)
-    }
-
-    @Test fun onAWidePageTheSeasonsAndTheEpisodesArePanesSideBySide() = runComposeUiTest(1300, 900) {
+    @Test fun onAWidePageTheSeasonsAndTheEpisodesShareTheMainPane() = runComposeUiTest(1300, 900) {
         val lib = seededGraph()
         setContent { TestHost(lib, shell = testShell(rail = true, large = true)) { SeriesScreen(SeriesRoute("v.ext", "a"), {}, onBack = {}, viewModel = remember { testSeriesViewModel(lib, SeriesRoute("v.ext", "a")) }) } }
-        waitUntilAtLeastOneExists(hasTestTag("volume-panes"), 5_000)
-        waitUntilAtLeastOneExists(hasText("Seasons"), 5_000)
+        waitUntilAtLeastOneExists(hasContentDescription("Episode 1-1", substring = true), 5_000)
+        waitUntilAtLeastOneExists(hasTestTag("volume-s2") and hasAnyAncestor(hasTestTag("series-main-pane")), 5_000)
     }
 }

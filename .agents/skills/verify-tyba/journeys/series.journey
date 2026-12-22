@@ -20,7 +20,7 @@ click Add to library
 expect Score
 shot library-dialog
 click Save
-expect Plan to watch · 0/7
+expect Plan to watch
 click Follow
 expect Follow Fixture Show
 shot follow-dialog

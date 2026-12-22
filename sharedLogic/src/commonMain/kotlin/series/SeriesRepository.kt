@@ -2,6 +2,7 @@ package io.gitlab.marcosfariasdev.tyba.sharedlogic.series
 
 import androidx.room.immediateTransaction
 import androidx.room.useWriterConnection
+import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentRating
 import io.gitlab.marcosfariasdev.tyba.extensionapi.EntryRef
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Item
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Page
@@ -34,6 +35,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.failed
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.groups.GroupRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.groups.saved
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.progress
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.readable
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.toPlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.medialink.mediaLinks
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.medialink.page
@@ -59,6 +61,9 @@ import kotlin.uuid.Uuid
 public interface SeriesRepository {
     /** The series' header, from the cache while fresh (docs/network.md), else from the source and stored. A failed call never throws: see [SeriesInfo.error]. */
     public suspend fun info(source: String, seriesId: String): SeriesInfo
+
+    /** The rating of the series' cached header, however old, for the content gate to go by while [info] loads; null when it has none or was never loaded. */
+    public suspend fun storedRating(source: String, seriesId: String): ContentRating?
 
     /** The cached first page of a section's entries, translations of a chapter in the reading-language order, or null. */
     public suspend fun cachedSectionEntries(source: String, seriesId: String, sectionId: String, series: Series? = null): Page<Item>?
@@ -214,6 +219,8 @@ internal class RoomSeriesRepository(
         }
     }
 
+    override suspend fun storedRating(source: String, seriesId: String): ContentRating? = sourceCalls.read(CacheEntry.series(source, seriesId))?.value?.contentRating
+
     override suspend fun cachedSectionEntries(source: String, seriesId: String, sectionId: String, series: Series?): Page<Item>? {
         if (source == LOCAL_SOURCE) return localEntries(seriesId)
         val page = sourceCalls.read(CacheEntry.section(source, seriesId, sectionId))?.value ?: return null
@@ -263,7 +270,9 @@ internal class RoomSeriesRepository(
         if (!last.finished) return SeriesContinue(last.toPlayItem(), resume = true)
         val ref = last.entry ?: return null
         val next = runCatchingExceptions {
-            nextEntry(last.source, ref, last.itemId)
+            // why: only a chapter opens in the reader, whose rules pass some over; an episode is stepped to in the player, which has none
+            val visit = if (last.type.readable) chapterVisit(last.source, ref.seriesId) else ChapterVisit(languageOrder(last.source, ref.seriesId))
+            nextEntry(last.source, ref, last.itemId, visit)
         }.getOrElse { e ->
             println("(tyba.series) continue after ${last.itemId} failed: ${e.errorText()}")
             null

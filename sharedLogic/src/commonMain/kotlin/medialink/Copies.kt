@@ -66,9 +66,9 @@ private fun followedMembers(members: List<MediaLinkMember>, kinds: Map<SubKey, S
 
 /**
  * Shares [entry] with every other copy of its item (ADR 0006): a video copy gets its position and finished mark; an entry copy (matched by
- * number) gets only a finished mark, as a row at position 0 when it has none. The history repository and [Copies] both run it.
+ * number) gets only a finished mark, as a row at position 0 when it has none, and [recount] is told its work. The history repository and [Copies] both run it.
  */
-internal suspend fun shareHistoryWithCopies(entry: HistoryEntry, history: HistoryDao, matches: MatchDao, tracking: TrackingRepository) {
+internal suspend fun shareHistoryWithCopies(entry: HistoryEntry, history: HistoryDao, matches: MatchDao, recount: suspend (source: String, seriesId: String) -> Unit) {
     for (c in matches.copiesOf(entry.source, entry.itemId)) {
         val ref = c.entry
         if (ref == null) {
@@ -79,7 +79,7 @@ internal suspend fun shareHistoryWithCopies(entry: HistoryEntry, history: Histor
         val row = history.get(c.source, c.itemId)
         if (row?.finished == true) continue
         history.upsert(row?.copy(finished = true) ?: entry.forCopy(c).copy(positionMillis = 0, finished = true))
-        tracking.recountTracked(c.source, ref.seriesId)
+        recount(c.source, ref.seriesId)
     }
 }
 
@@ -149,7 +149,7 @@ internal class Copies(
      * Shares [entry] with every other copy of its item (ADR 0006): a video copy gets its position and finished mark; an entry copy (matched by
      * number) gets only a finished mark, as a row at position 0 when it has none.
      */
-    suspend fun shareWithCopies(entry: HistoryEntry): Unit = shareHistoryWithCopies(entry, db.history(), db.matches(), tracking)
+    suspend fun shareWithCopies(entry: HistoryEntry): Unit = shareHistoryWithCopies(entry, db.history(), db.matches(), tracking::recountTracked)
 
     /**
      * Of [fresh] news, the first copies: an item that [copyGroups] matches with an item the feed already has (or an earlier kept one of [fresh])

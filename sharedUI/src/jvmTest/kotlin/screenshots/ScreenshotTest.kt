@@ -13,13 +13,17 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.click
+import androidx.compose.ui.test.hasAnyDescendant
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasScrollToNodeAction
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isRoot
+import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onLast
@@ -27,6 +31,8 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performMouseInput
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.unit.Density
 import coil3.ImageLoader
 import coil3.PlatformContext
@@ -61,6 +67,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ContentGate
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.MaxContentRatingPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.SfwModePref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.SfwStyle
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.parseUnsignedExtension
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.FeedStart
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.FeedStartPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
@@ -542,6 +549,88 @@ class ScreenshotTest {
 
     /** Saved and followed. */
     @Test fun seriesFollowed() = everyClass("series-followed", ::seedCollection) { openWork("Lantern Street") }
+
+    /** A long comic followed and saved: eight volumes, two read, the newest chapters waiting in the Inbox and one chapter in two languages. */
+    private suspend fun seedLongComic(graph: TestGraph, thumbs: Thumbs) {
+        val id = "lc-comic"
+        val title = "The Lighthouse Ledger"
+        val source = "harbor.comics"
+        val follow = publisher(id, title, thumbs.thumb(3)).copy(source = source, kind = SubscriptionKind.SERIES)
+        val day = 86_400_000L
+        fun ref(n: Int) = EntryRef(id, title, "v${(n + 4) / 5}", (n + 4) / 5, n.toDouble())
+        graph.db.subscriptions().insertIgnore(listOf(follow))
+        graph.db.followStates().upsertAll(listOf(FollowState(follow.source, id, baselineComplete = true, baselineAtMillis = NOW - 30 * day)))
+        graph.db.inbox().insertIgnore((14..15).map { n -> pending(follow, "$id-$n", ContentType.COMIC, "Chapter $n", thumbs.thumb(3), NOW - (16 - n) * day, ref(n)) })
+        graph.db.tracked().upsert(
+            TrackedWork(source, id, ContentType.COMIC, title, "https://fake-tube.example.com/$id", thumbs.thumb(3), TrackStatus.CURRENT, null, 11, null, addedAtMillis = NOW - 9 * day, updatedAtMillis = NOW - day, notes = "Reread volume 2 before the finale.")
+                .withTags(listOf("Cozy", "Lighthouses")),
+        )
+        graph.db.history().insertAll(
+            (1..11).map { n ->
+                HistoryEntry(source, "$id-$n", ContentType.COMIC, "Chapter $n", "https://fake-tube.example.com/$id/$n", positionMillis = if (n == 11) 6 else 23, durationMillis = 24, finished = n < 11, lastWatchedAtMillis = NOW - (12 - n) * day, entry = ref(n))
+            },
+        )
+        val names = listOf("The keeper's first night", "Salt on the stairs", "A lamp for nobody", "What the fog left behind", "The long way to the pier")
+        val sections = (1..8).joinToString(",") { v -> """{"id":"v$v","title":"Volume $v","number":$v,"entryCount":5,"thumbnail":"${thumbs.thumb(v + 2)}"}""" }
+        val series = """{"id":"$id","title":"$title","url":"https://fake-tube.example.com/$id","type":"comic","sectionLabel":"volume","poster":"${thumbs.thumb(3)}","year":2019,"genres":["Mystery","Slice of life"],"ongoing":true,"languages":["en","pt-br"],"creator":{"id":"lc-author","name":"Mara Fielding"},"description":"Two keepers and one lamp, on a pier that nobody visits, and a ledger that names every ship before it sinks.","sections":[$sections]}"""
+        val volumes = (1..8).associate { v ->
+            val entries = (v * 5 - 4..v * 5).flatMap { n -> if (n == 12) listOf(n to "en", n to "pt-br") else listOf(n to "en") }.joinToString(",") { (n, language) ->
+                """{"id":"$id-$n${if (language == "en") "" else "-pt"}","type":"comic","title":"${names[(n - 1) % 5]}","url":"https://fake-tube.example.com/$id/$n","language":"$language","group":"Harbor Scans","publishedAtMillis":${NOW - (16 - minOf(n, 15)) * day},"entry":{"seriesId":"$id","seriesTitle":"$title","sectionId":"v$v","section":$v,"number":$n}}"""
+            }
+            "v$v" to """{"items":[$entries]}"""
+        }
+        // why: the cache draws the page at once and the source answers with the same, so the shot holds no recovery card and does not wait on the JS runtime
+        (volumes.mapKeys { "season:${it.key}" } + ("series" to series)).forEach { (key, json) -> graph.db.channelCache().put(ChannelCacheEntry(source, id, key, json, NOW)) }
+        val code = "const volumes = {${volumes.entries.joinToString(",") { (k, v) -> "\"$k\": $v" }}}; globalThis.extension = { async series() { return $series; }, async section(id, volume) { return volumes[volume]; } };"
+        val manifest = """{"id":"$source","name":"Harbor Comics","version":"1.0.0","minApi":"2.0.0","audience":"general","domains":["fake-tube.example.com"],"capabilities":["detail"]}"""
+        graph.extensions.installUnsigned(parseUnsignedExtension(manifest.encodeToByteArray(), code.encodeToByteArray()), approved = setOf("fake-tube.example.com"))
+    }
+
+    // why: a phone's page starts with the header, so the entries below it are not composed until the page scrolls to them
+    private fun ComposeUiTest.scrollPageTo(m: SemanticsMatcher) {
+        val page = hasScrollToNodeAction() and (hasAnyDescendant(hasTestTag("detail-header")) or hasAnyDescendant(hasTestTag("volume-shelf")))
+        waitUntil(timeoutMillis = 10_000) { onAllNodes(page).fetchSemanticsNodes().isNotEmpty() }
+        onAllNodes(page).onFirst().performScrollToNode(m)
+        waitForIdle()
+    }
+
+    /** A comic page: what to continue, the shelf of volumes and the chosen one's chapters, read, part read and new. */
+    @Test fun seriesVolumes() = everyClass("series-volumes", ::seedLongComic) { openWork("The Lighthouse Ledger") }
+
+    /** The search, filters and order over the chapters. */
+    @Test fun seriesTools() = everyClass("series-tools", ::seedLongComic) {
+        openWork("The Lighthouse Ledger")
+        scrollPageTo(hasTestTag("volume-tools"))
+        clickTag("volume-tools")
+        scrollPageTo(hasTestTag("entry-tools"))
+        clickTag("entry-newest")
+    }
+
+    /** Picked chapters and the bar that acts on them. */
+    @Test fun seriesSelection() = everyClass("series-selection", ::seedLongComic) {
+        openWork("The Lighthouse Ledger")
+        val row = hasContentDescription("The keeper's first night", substring = true)
+        scrollPageTo(row)
+        onNode(row).performTouchInput { longClick() }
+        waitForIdle()
+    }
+
+    /** The list a long shelf opens as. */
+    @Test fun seriesVolumePicker() = everyClass("series-volume-picker", ::seedLongComic) {
+        openWork("The Lighthouse Ledger")
+        scrollPageTo(hasTestTag("volume-see-all"))
+        clickTag("volume-see-all")
+    }
+
+    // why: from expanded About sits under the header, which series-volumes already shows
+    @Test fun seriesAbout() = listOf(Width.COMPACT, Width.MEDIUM).forEach { w ->
+        listOf(false, true).forEach { dark ->
+            shot(w, dark, "series-about", ::seedLongComic, if (w == Width.MEDIUM) 700 else w.dp) {
+                openWork("The Lighthouse Ledger")
+                clickTag("detail-tab-about")
+            }
+        }
+    }
 
     // why: the detail page's contract (docs/ui.md) is no destination, and a creator's or a media link's page is drawn without the way to it, so these shots draw the page alone over fixture data; medium is 700 dp, inside the medium class
     @OptIn(DelicateCoilApi::class)

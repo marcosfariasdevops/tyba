@@ -23,6 +23,7 @@ import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.Stable
@@ -33,6 +34,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.onSizeChanged
@@ -60,6 +62,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.masked
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.paneSizeClass
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.about_title
+import kotlinx.coroutines.flow.first
 import org.jetbrains.compose.resources.stringResource
 
 /** The two halves of a detail page on one pane. */
@@ -75,11 +78,14 @@ class DetailContents(
     /**
      * The rows, with their own section tabs, empty and error states and paging. The page draws them also while the content gate blurs it, so
      * every row goes through the gate (`MediaEntry`, `withoutHidden`) with its own rating, or `rating` when it has none: the page's, and the strictest
-     * while that one loads ([DetailIdentity.ratingPending]). Keys starting with "detail-" are the page's.
+     * while that one loads ([DetailIdentity.ratingPending]). Until it has loaded draw loading rows: with SFW mode set to hide, unrated rows would drop out and
+     * leave the gate's empty state, which is not true yet. Keys starting with "detail-" are the page's.
      */
     val items: LazyGridScope.(layout: GridLayout, rating: ContentRating?) -> Unit,
     /** The contents' own tabs, when their tabs are what the page is about (a creator's Videos and Live, a media link's members); null for contents with none. */
     val sections: DetailSections? = null,
+    /** [items] are only the loading rows so far. Once they are the real ones, a page the user comes back to returns to the row it was left at. */
+    val loading: Boolean = false,
 )
 
 /**
@@ -117,6 +123,10 @@ class DetailPageState internal constructor(
 ) {
     val tab: DetailTab get() = picked.value
 
+    // why: loading rows are fewer than the real ones, and a grid shorter than its restored place forgets it
+    private var left: Pair<Int, Int>? = null
+    private var settled = false
+
     fun select(tab: DetailTab) {
         if (tab == picked.value) return
         val from = gridOf(picked.value)
@@ -138,6 +148,26 @@ class DetailPageState internal constructor(
      */
     // why: a grid left alone holds its place by the first item's key, which hides the header above that row, and a restored grid has only the index
     internal fun arrange(beside: Boolean, lead: Int) {
+        shift(beside, lead)
+        if (left == null) left = contentsGrid.firstVisibleItemIndex to contentsGrid.firstVisibleItemScrollOffset
+    }
+
+    /** Forgets the row the page was left at once the contents are scrolled: whoever scrolls the loading rows has picked another place. */
+    // why: a request to scroll, as the page's own are, is not a scroll in progress; a drag, a wheel or a key is
+    internal suspend fun settleOnScroll() {
+        snapshotFlow { contentsGrid.isScrollInProgress }.first { it }
+        settled = true
+    }
+
+    /** Puts the contents back at the row the page was left at, once, when their real rows are in. */
+    internal fun settle() {
+        if (settled) return
+        settled = true
+        val (index, offset) = left ?: return
+        if (index > contentsGrid.firstVisibleItemIndex) contentsGrid.requestScrollToItem(index, offset)
+    }
+
+    private fun shift(beside: Boolean, lead: Int) {
         val was = wide.value
         if (was == beside) return
         wide.value = beside
@@ -172,7 +202,8 @@ fun rememberDetailPageState(): DetailPageState {
  * - below expanded, one column: [model]'s header, then primary tabs for [contents] (shown first) and About. With only one of the two there are no tabs.
  * - from expanded, [HeaderBeside]: header and About in the supporting pane, [contents] in the main pane, each with its own scroll and no tabs but the contents' own.
  * Contents with tabs of their own ([DetailContents.sections]) share that one row with About.
- * Without [contents] the page stays one column at every width.
+ * Without [contents] the page stays one column at every width. A page whose contents are still to load passes them from its first composition, with
+ * loading rows and [DetailContents.loading]: null meanwhile, it would show another layout and lose the row it was left at.
  *
  * A screen adopts it by mapping its state to a [DetailModel] and its list to [DetailContents], and drawing its `AppBar` in [bar] with the title
  * it is given: empty while any of the header shows, then the title, masked when the gate blurs it. The bar holds Back, View and what
@@ -206,7 +237,11 @@ fun DetailPage(
     // why: only the rows the narrow list has and the wide one lacks move a row's place, and the sections' tabs are in both
     val lead = TABS_INDEX + (if (contents != null && (about != null || ownTabs)) 1 else 0) - (if (ownTabs) 1 else 0)
     // why: runs before the grid is measured, so the contents never show at the other layout's place
-    SideEffect { state.arrange(beside, lead) }
+    SideEffect {
+        state.arrange(beside, lead)
+        if (contents?.loading == false) state.settle()
+    }
+    LaunchedEffect(state) { state.settleOnScroll() }
     Column(Modifier.fillMaxSize()) {
         bar(
             when {

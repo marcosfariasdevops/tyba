@@ -288,6 +288,8 @@ class SkeletonShapeTest : UiTest() {
             art = null,
             entries = listOf(chapter).byEntry(emptyList()),
         )
+        // why: a shelf shows from two volumes on
+        val other = shelfVolume.copy(volume = Volume("v2", VolumeKind.SOURCE, "Volume 2", 2, emptyList()), title = VolumeTitle.Named("Volume 2"))
         val section = Section("v1", "Volume 1", 1, 1)
         val series = Series("m", "Manga", "https://x/m", type = ContentType.COMIC, sections = listOf(section))
         return SeriesBody(
@@ -304,7 +306,7 @@ class SkeletonShapeTest : UiTest() {
             more = {},
             retry = {},
             shelf = null,
-            shelfState = ShelfState(volumes = listOf(shelfVolume), open = shelfVolume),
+            shelfState = ShelfState(volumes = listOf(shelfVolume, other), open = shelfVolume),
             gate = ContentGate(),
             items = SeriesItemsUi(ItemStatuses.EMPTY, NoMenu, {}, emptyMap()) { _, _, _ -> },
         )
