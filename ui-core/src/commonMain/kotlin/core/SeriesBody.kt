@@ -147,6 +147,9 @@ class SeriesBody(
     /** The first openable entry of the shelf or of the first section, what Play starts with nothing to continue (unavailable entries are passed over). */
     val first: PlayItem? get() =
         if (shelved) shelfState?.first?.toPlayItem(source) else sections.firstOrNull()?.let { pages[it.id] }?.items?.firstOrNull { it.unavailable == null }
+
+    /** The first section, which Play starts, has not answered yet: it may not be the one on screen. */
+    val awaitsFirst: Boolean get() = !shelved && sections.firstOrNull()?.let { pages[it.id] == null } == true
 }
 
 /** Makes the sections holder of a series in the caller's scope: `SeriesRepository.sections`, handed down from a destination's ViewModel. */

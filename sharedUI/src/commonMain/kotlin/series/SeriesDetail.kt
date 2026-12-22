@@ -246,9 +246,6 @@ private fun primary(state: SeriesUiState, body: SeriesBody, isLocal: Boolean, pl
     ) { play(item) }
 }
 
-/** The first section, which the button starts, is not the one on screen and its entries have not answered yet. */
-private val SeriesBody.awaitsFirst: Boolean get() = !shelved && sections.firstOrNull()?.let { pages[it.id] == null } == true
-
 private val SeriesBody.hasEntries: Boolean get() = if (shelved) shelfState?.volumes.orEmpty().any { it.chapters.isNotEmpty() } else page?.items?.isNotEmpty() == true
 
 /** Entries finished: every one the shelf knows, or of a series without a shelf the listed ones. */
