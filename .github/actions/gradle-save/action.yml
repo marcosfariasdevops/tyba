@@ -72,4 +72,5 @@ runs:
         else
           sh scripts/ci/caches.sh superseded "${GRADLE_BUILD_KEY%-*}-" "$GRADLE_BUILD_KEY"
           sh scripts/ci/caches.sh superseded "gradle-config-$JOB-" "$GRADLE_CONFIG_KEY"
+          case $GRADLE_BUILD_KEY in gradle-pr-*) sh scripts/ci/caches.sh retired "gradle-build-$JOB-" ;; esac
         fi

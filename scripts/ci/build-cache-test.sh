@@ -43,6 +43,24 @@ expect "a pull request leaves out its base's entries" ceg
 run pull-request "" ""
 expect "a pull request that used nothing keeps its own" cdg
 
+# task <letter> <task> <modified>: an entry as Gradle packs it
+task() {
+    printf 'gradleVersion=9\nidentity=%s\n' "$2" > "$tmp/METADATA"
+    tar czf "$tmp/cache/$(entry "$1")" -C "$tmp" METADATA
+    touch -m -d "$3" "$tmp/cache/$(entry "$1")"
+}
+rm -rf "$tmp/cache"
+mkdir "$tmp/cache"
+task a '\:convention\:compileKotlin' 2026-01-01
+task b '\:convention\:compileKotlin' 2026-01-02
+task c '\:convention\:detektMain' 2026-01-01
+task d '\:sharedUI\:compileKotlinJvm' 2026-01-02
+sh scripts/ci/build-cache.sh start
+sleep 0.05
+task e '\:sharedUI\:compileKotlinJvm' 2026-01-03
+sh scripts/ci/build-cache.sh trim > /dev/null
+expect "the newest outputs of build-logic stay" bce
+
 rm -rf "$tmp/cache"
 sh scripts/ci/build-cache.sh base
 sh scripts/ci/build-cache.sh start

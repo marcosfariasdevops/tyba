@@ -3,13 +3,16 @@
 # Usage:
 #   sh scripts/ci/caches.sh superseded <prefix> <key>  deletes the entries of <prefix> on $REF created before this run ($RUN_ID) started,
 #                                                      once <key> is in the list
+#   sh scripts/ci/caches.sh retired <prefix>           deletes the entries of <prefix> on $REF, a pull request's, created before this run
 #   sh scripts/ci/caches.sh sweep                      deletes the Gradle entries, over a day old, of refs that keep none
 #   sh scripts/ci/caches.sh check                      fails when dev misses an entry or the total passes CACHE_LIMIT_MB (default 8000)
 # GH_REPO names the repository.
 set -eu
 
+# why: a failed call must not read as a repository without caches
 all() {
-    gh api --paginate "repos/$GH_REPO/actions/caches?per_page=100" --jq '.actions_caches[]'
+    gh api --paginate "repos/$GH_REPO/actions/caches?per_page=100" --jq '.actions_caches[]' || {
+        echo "::error::caches: cannot list the caches, see the error above; nothing was checked or deleted" >&2; return 1; }
 }
 
 # Best effort: a cache that cannot be deleted (a fork's read-only token, one already gone) must not fail a job
@@ -33,19 +36,32 @@ superseded() {
     printf '%s' "$list" | jq -r --arg k "$2" --arg t "$start" '.[] | select(.key != $k and .createdAt < $t) | "\(.id) \(.key)"' | delete
 }
 
+# why: a pull request opened before #1544 holds gradle-build- entries of its own, and a restore looks at its own ref first, so they would
+# stand in for its base's until it closes. The first run after it saves without what they hold, so the next one builds that again, once
+retired() {
+    case $REF in refs/pull/*) ;; *) echo "caches: $REF is no pull request, nothing deleted"; return 0 ;; esac
+    start=$(gh api "repos/$GH_REPO/actions/runs/$RUN_ID" --jq .run_started_at) || {
+        echo "::warning::caches: cannot read this run's start, nothing deleted"; return 0; }
+    list=$(gh cache list --ref "$REF" --key "$1" --limit 100 --json id,key,createdAt) || {
+        echo "::warning::caches: cannot list $1, nothing deleted"; return 0; }
+    printf '%s' "$list" | jq -r --arg t "$start" '.[] | select(.createdAt < $t) | "\(.id) \(.key)"' | delete
+}
+
 # why: master reads dev's entries and a branch's run by hand saves none, so what they hold is left over from before #1544 or from a
 # changed workflow; a pull request closed with a conflict gets no cache-cleanup run
 sweep() {
     open=$(gh pr list --state open --limit 500 --json number --jq '[.[] | "refs/pull/\(.number)/merge"]')
     before=$(date -u -d '1 day ago' +%Y-%m-%dT%H:%M:%SZ)
-    all | jq -r --argjson open "$open" --arg t "$before" 'select((.key | startswith("gradle-")) and .created_at < $t
+    list=$(all) || return 1
+    printf '%s' "$list" | jq -r --argjson open "$open" --arg t "$before" 'select((.key | startswith("gradle-")) and .created_at < $t
         and .ref != "refs/heads/dev" and (.ref | startswith("refs/heads/milestone/") | not) and (.ref as $r | $open | index($r) | not))
         | "\(.id) \(.key)"' | delete
 }
 
 check() {
     limit=${CACHE_LIMIT_MB:-8000}
-    list=$(all | jq -s .)
+    list=$(all) || return 1
+    list=$(printf '%s' "$list" | jq -s .)
     failed=0
     for prefix in gradle-home- android-sdk- gradle-build-configure- gradle-build-static- gradle-build-tests- gradle-build-android-tests- \
         gradle-build-goldens- gradle-build-lint-; do
@@ -67,7 +83,8 @@ check() {
 
 case ${1:-} in
     superseded) superseded "$2" "$3" ;;
+    retired) retired "$2" ;;
     sweep) sweep ;;
     check) check ;;
-    *) echo "usage: $0 superseded <prefix> <key> | sweep | check" >&2; exit 2 ;;
+    *) echo "usage: $0 superseded <prefix> <key> | retired <prefix> | sweep | check" >&2; exit 2 ;;
 esac

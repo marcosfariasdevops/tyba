@@ -98,8 +98,8 @@ runs:
     # wrapper. The accessors are here because a configuration cache entry points at them and is discarded without them (#554). This file is
     # in the key so a change to the paths saves a new entry instead of hitting one that lacks them
     # why: one entry for every job (#1544). The five per-job homes of dev held 10.3 GB of files, 2.7 GB of them distinct, and took 5.8 GB of
-    # the quota compressed; one home with what every job uses takes 1.45 GB and restores in seconds (run 51062362782). A key that misses
-    # restores dev's last home, and the job fetches what it lacks
+    # the quota compressed; one home with what every job uses takes 1.45 GB. Restoring those of 0.99 to 1.31 GB took 9 to 28 s
+    # (run 51062362782). A key that misses restores dev's last home, and the job fetches what it lacks
     # why: every job restores the Gradle home, but only ci.yml's gradle-home job on a push to dev saves it (../gradle-save, #771): at about 1 GB
     # per job a pull request's entries pushed the repository past its 10 GB, and GitHub's least-recently-used eviction then left dev cold, so
     # every job fetched from Maven Central at once and met HTTP 429. Every other run restores dev's entry (the default branch's caches are

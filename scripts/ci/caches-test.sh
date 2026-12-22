@@ -14,7 +14,7 @@ case "$1 $2" in
     'cache delete') echo "$3" >> "$FAKE/deleted"; [ ! -f "$FAKE/delete-fails" ] ;;
     'pr list') echo '["refs/pull/7/merge"]' ;;
     'api repos/o/r/actions/runs/1') echo 2026-01-02T00:00:00Z ;;
-    'api --paginate') cat "$FAKE/all" ;;
+    'api --paginate') [ ! -f "$FAKE/api-fails" ] || { echo "HTTP 403: rate limit" >&2; exit 1; }; cat "$FAKE/all" ;;
     *) echo "unexpected gh $*" >&2; exit 2 ;;
 esac
 EOF
@@ -44,6 +44,9 @@ expect "a failed delete does not fail the job" "1 2" superseded gradle-home- gra
 rm "$tmp/delete-fails"
 touch "$tmp/list-fails"
 expect "a failed list deletes nothing" "" superseded gradle-home- gradle-home-new
+rm "$tmp/list-fails"
+expect "retired entries of dev stay" "" retired gradle-build-lint-
+REF=refs/pull/7/merge expect "a pull request's retired entries go" "1 2" retired gradle-build-lint-
 
 now=$(date -u +%Y-%m-%dT%H:%M:%SZ) old=2026-01-01T00:00:00Z
 # cache <id> <ref> <key> <created> <MB>
@@ -71,6 +74,11 @@ checked bad "missing entries" "dev has no gradle-build-static- entry"
     cache 2 refs/heads/dev android-sdk-a $old 281
     for job in configure static tests android-tests goldens lint; do cache 3 refs/heads/dev "gradle-build-$job-a" $old 100; done
 } > "$tmp/all"
+touch "$tmp/api-fails"
+checked bad "a failed call says so" "cannot list the caches"
+! grep -q 'dev has no' "$tmp/out" || { echo "FAIL a failed call reads as missing entries"; failed=1; }
+if sh scripts/ci/caches.sh sweep > /dev/null 2>&1; then echo "FAIL sweep passes a failed call"; failed=1; fi
+rm "$tmp/api-fails"
 checked ok "everything is there" "total: 2381 MB"
 checked bad "over the limit" "2381 MB pass the limit of 2000 MB" 2000
 sed -i s,refs/heads/dev,refs/heads/master, "$tmp/all"
