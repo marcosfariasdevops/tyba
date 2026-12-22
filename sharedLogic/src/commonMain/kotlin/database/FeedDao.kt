@@ -28,17 +28,8 @@ internal const val RECENT_CLAUSE = " AND ((f.publishedAtMillis BETWEEN :recentSi
 /** How [FeedDao] matches a subscription against the `members` keys of a group: source and creator id joined by char 31. */
 internal fun SubKey.feedKey(): String = "$source${Char(31)}$creatorId"
 
-private const val STORED_TEXTS = "(f.title || char(10) || f.creatorName || char(10) || COALESCE(json_extract(f.episode, '$.seriesTitle'), ''))"
-
-// why: SQLite cannot fold Unicode, so the marks a letter can be stored apart from are taken out one by one: those of the letters TextSearch folds
-private const val WITHOUT_MARKS = "replace(replace(replace(replace(replace(replace(replace(replace(replace(" +
-    "replace(replace(replace(replace(replace(replace(replace(replace($STORED_TEXTS" +
-    ", char(768), ''), char(769), ''), char(770), ''), char(771), ''), char(772), ''), char(774), '')" +
-    ", char(775), ''), char(776), ''), char(777), ''), char(778), ''), char(779), ''), char(780), '')" +
-    ", char(795), ''), char(803), ''), char(806), ''), char(807), ''), char(808), '')"
-
-// why: the words of a search are looked for in these texts together, as TextSearch does in Kotlin; few titles hold a mark apart, and only they pay for it
-private const val ROW_TEXTS = "(CASE WHEN $STORED_TEXTS GLOB '*[' || char(768) || '-' || char(879) || ']*' THEN $WITHOUT_MARKS ELSE $STORED_TEXTS END)"
+// why: the words of a search are looked for in these texts together, as TextSearch does in Kotlin
+private const val ROW_TEXTS = "(f.title || char(10) || f.creatorName || char(10) || COALESCE(json_extract(f.episode, '$.seriesTitle'), ''))"
 
 // why: a flag per set, because an empty set means "any" and not "none"; a group's members come computed in Kotlin (rule, adds and bans,
 // docs/library.md), already with their linked subscriptions (docs/library.md)
