@@ -49,7 +49,7 @@
     <string name="notify_system_open">Abrir configurações</string>
     <string name="notify_desktop_tray">Neste sistema o Tyba só consegue avisar enquanto a janela está escondida na bandeja. Com Minimizar ao fechar (Aparência › Layout) ligado, fechar a janela a esconde lá.</string>
     <string name="notify_desktop_none">Este sistema não tem um serviço que mostre notificações, então o Tyba não consegue avisar. As novidades continuam chegando a Recentes e Pendentes.</string>
-    <string name="notify_refresh_off">A atualização em segundo plano está desligada, então só uma atualização que começa com o Tyba aberto pode avisar você.</string>
+    <string name="notify_refresh_off">A atualização em segundo plano (Notificações e atualização › Atualização) está desligada, então você só recebe um aviso se uma atualização terminar enquanto você está fora do Tyba.</string>
     <string name="refresh_battery_none">O Android não impõe limites</string>
     <string name="refresh_battery_delayed">O Android pode adiar as verificações para poupar bateria, então uma novidade pode chegar depois do intervalo definido aqui</string>
     <string name="refresh_battery_stopped">O Android restringe o uso de bateria do Tyba, então nada é verificado em segundo plano. Com o app aberto, ele continua atualizando.</string>

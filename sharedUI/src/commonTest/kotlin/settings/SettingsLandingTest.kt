@@ -14,6 +14,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.focusTarget
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.test.ComposeUiTest
@@ -57,6 +58,7 @@ import org.jetbrains.compose.resources.getString
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 /** A search hit lands on the row of its setting (docs/ui.md): each setting has a place on its page that takes the hit. */
 @OptIn(ExperimentalTestApi::class)
@@ -198,16 +200,18 @@ class SettingsLandingTest : UiTest() {
     private fun endsTheWait(input: SemanticsNodeInteraction.() -> Unit) = runComposeUiTest(1300, 900) {
         var loaded by mutableStateOf(false)
         val keyboard = FocusRequester()
+        var focused by mutableStateOf(false)
         open(desktop = true) {
             HoldLanding(!loaded)
             // why: a key goes to what has the focus, and a focus target takes it in touch mode too
-            Box(Modifier.size(10.dp).focusRequester(keyboard).focusTarget())
+            Box(Modifier.size(10.dp).focusRequester(keyboard).onFocusChanged { focused = it.isFocused }.focusTarget())
             if (loaded) SettingRow(Setting.updatesChannels)
         }
         hit(Setting.updatesChannels)
         // why: the hit opens the page, so only then is there something on it to focus
         runOnIdle { keyboard.requestFocus() }
         waitForIdle()
+        assertTrue(focused)
         assertEquals(Setting.updatesChannels.id, focus.target?.id)
         onNodeWithTag("settings-detail-pane").input()
         waitForIdle()
