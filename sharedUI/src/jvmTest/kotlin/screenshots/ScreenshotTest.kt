@@ -836,10 +836,15 @@ class ScreenshotTest {
         },
     ) {
         open(s(Res.string.nav_library))
-        val row = hasContentDescription("Retro computing, ", substring = true)
-        waitUntil(timeoutMillis = 10_000) { onAllNodes(row).fetchSemanticsNodes().isNotEmpty() }
-        onNode(row).performClick()
+        // why: the medium pane fits one card per row, so the fourth playlist is composed only once the grid scrolls to it
+        val grid = hasScrollToNodeAction() and hasAnyDescendant(hasTestTag("playlist-card"))
+        waitUntil(timeoutMillis = 10_000) { onAllNodes(grid).fetchSemanticsNodes().isNotEmpty() }
+        val card = hasTestTag("playlist-card") and hasContentDescription("Retro computing, ", substring = true)
+        onNode(grid).performScrollToNode(card)
+        onNode(card).performClick()
         waitForTag("detail-primary")
+        // why: the pointer stays where the card was, and which of the page's rows shows as hovered there differs between runs
+        onAllNodes(isRoot()).onFirst().performMouseInput { moveTo(Offset.Zero) }
     }
 
     /** A source's playlist before it is saved. */
