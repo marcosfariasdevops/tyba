@@ -123,8 +123,8 @@ class TrackingViewModelTest : UiTest() {
         vm.clearFilters(cozy)
         vm.showStats(false)
         vm.renaming(false)
-        val state = vm.uiState.value
-        assertEquals(CollectionFilter(tag = "Cozy"), state.filter(cozy))
+        // why: the state follows the repositories, so it shows the picks once the rows are read
+        val state = vm.uiState.first { it.rows != null && it.filter(cozy) == CollectionFilter(tag = "Cozy") && !it.stats }
         assertEquals("", vm.query(cozy))
         assertFalse(state.stats || state.renaming || state.deleting)
     }
@@ -135,12 +135,12 @@ class TrackingViewModelTest : UiTest() {
         vm.pickStatus(all, TrackStatus.COMPLETED)
         vm.pickTag(all, "Cozy")
         vm.search(all, "work")
-        assertEquals(CollectionFilter(TrackStatus.COMPLETED, "Cozy", query = "work"), vm.uiState.value.filter(all))
-        assertEquals(CollectionFilter(tag = "Cozy"), vm.uiState.value.filter(cozy))
+        val inAll = vm.uiState.first { it.filter(all) == CollectionFilter(TrackStatus.COMPLETED, "Cozy", query = "work") }
+        assertEquals(CollectionFilter(tag = "Cozy"), inAll.filter(cozy))
         assertEquals("", vm.query(cozy))
         vm.pickStatus(cozy, TrackStatus.PAUSED)
-        assertEquals(CollectionFilter(TrackStatus.PAUSED, "Cozy"), vm.uiState.value.filter(cozy))
-        assertEquals(CollectionFilter(), vm.uiState.value.filter(all))
+        val inCozy = vm.uiState.first { it.filter(cozy) == CollectionFilter(TrackStatus.PAUSED, "Cozy") }
+        assertEquals(CollectionFilter(), inCozy.filter(all))
     }
 
     private fun opened(finished: Boolean) = HistoryEntry("s", "a-1", ContentType.VIDEO, "E1", "u", lastWatchedAtMillis = 5, finished = finished, entry = EntryRef("a", "Work a", null, null, 1.0))
