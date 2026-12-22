@@ -76,6 +76,7 @@ expect "it measures the branch" gh_called 'workflow run benchmark.yml --ref ci/1
 expect "a small case is the light gate, cold" gh_called '*-f base=50a912456dc268c4f4491dab1246cf559813b093 -f gate=light -f cold=true *'
 expect "a full case is the full gate, warm" gh_called '*-f base=954d62996e9f3f3360d0270a11783d5e7813a860 -f gate=full -f cold=false *'
 expect "it says which run it started" has "$out" "started 101: small cold 1"
+expect "a cold run has no misses to count" has "$out" "| small | cold | 2 | 1 (1 to 1) | 1 (1 to 1) | - | - |"
 expect "the table covers both" has "$out" "| full | warm | 2 |"
 # why: small takes 2 of the 6 jobs and full takes 6, so full must wait for small to end
 expect "it waits before going over the limit" [ "$(sed -n '/^workflow run/=' "$FAKE_GH/calls" | sed -n 2p)" -gt "$(sed -n '/^run list/=' "$FAKE_GH/calls" | head -1)" ]

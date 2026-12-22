@@ -91,6 +91,8 @@ table() {
         def median: sort | length as $n | if $n == 0 then null elif $n % 2 == 1 then .[($n - 1) / 2] else (.[$n / 2 - 1] + .[$n / 2]) / 2 end;
         def min1: . / 60 * 10 | round / 10;
         def spread: if length == 0 then "-" else "\(median | min1) (\(min | min1) to \(max | min1))" end;
+        # why: a cold run asks for no cache, which is not the same as missing none
+        def misses: if .[0].cache == "cold" then "-" else (map(.misses) | median) end;
         def share: if .tasks == 0 then "-" else "\(.cached) of \(.tasks)" end;
         # why: a job is created when the jobs it needs have ended, so walking back from the last job to end gives the chain that sets the
         # time, and its waits are the part of it that was a queue. It holds for any order of the jobs
@@ -108,11 +110,10 @@ table() {
           | map(.wall = .took - .queue) | sort_by(.case, .cache, .run)) as $runs
         | ($runs | map(select(.ok)) | group_by([.case, .cache])) as $groups
         | (["Case", "Cache", "Green runs", "Wall, min", "Runner minutes", "Cache misses", "Tasks from cache"] | row), "|---|---|---|---|---|---|---|",
-          ($groups[] | [.[0].case, .[0].cache, length, (map(.wall) | spread), (map(.minutes) | spread), (map(.misses) | median),
-            ({ cached: (map(.cached) | median), tasks: (map(.tasks) | median) } | share)] | row),
+          ($groups[] | [.[0].case, .[0].cache, length, (map(.wall) | spread), (map(.minutes) | spread), misses, ({ cached: (map(.cached) | median), tasks: (map(.tasks) | median) } | share)] | row),
           "", (["Case", "Cache", "Job", "Time, min", "Cache misses", "Tasks from cache"] | row), "|---|---|---|---|---|---|",
           ($groups[] | [.[].jobs[]] | group_by(.job) | sort_by(-(map(.end - .start) | median))[]
-            | [.[0].case, .[0].cache, .[0].job, (map(.end - .start) | spread), (map(.misses) | median),
+            | [.[0].case, .[0].cache, .[0].job, (map(.end - .start) | spread), misses,
               ({ cached: (map(.cached) | median), tasks: (map(.tasks) | median) } | share)] | row),
           "", (["Run", "Case", "Cache", "Result", "Wall, min", "Waited for runners, s", "Runner minutes", "Caches of dev at"] | row), "|---|---|---|---|---|---|---|---|",
           ($runs[] | [.run, .case, .cache, (if .ok then "green" elif .attempt > 1 then "attempt \(.attempt), left out" else ([.jobs[] | select(.conclusion != "success") | "\(.job) \(.conclusion)"] | join(", ")) end),
