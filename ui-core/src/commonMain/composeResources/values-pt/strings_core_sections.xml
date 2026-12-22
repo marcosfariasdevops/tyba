@@ -1,0 +1,27 @@
+<resources>
+    <string name="series_arcs">Arcos</string>
+    <string name="series_arc_download">Baixar arco</string>
+    <string name="series_arc_new">Novo arco</string>
+    <string name="series_arc_edit">Editar arco</string>
+    <string name="series_arc_rename_title">Renomear arco</string>
+    <string name="series_arc_delete">Excluir arco</string>
+    <string name="series_arc_options">Opções do arco</string>
+    <string name="series_arc_restore">Restaurar arcos da fonte</string>
+    <string name="series_arc_restore_body">Seus arcos desta série são excluídos e os arcos da fonte voltam a aparecer.</string>
+    <string name="series_arc_move">Mover para o arco</string>
+    <string name="series_arc_organize_over_source">Também sobre os arcos da fonte</string>
+    <string name="series_arc_organize_own">Seus próprios arcos aparecem no lugar. Restaure os arcos da fonte para usar estes grupos.</string>
+    <string name="series_parts">Partes</string>
+    <string name="series_part_download">Baixar parte</string>
+    <string name="series_part_new">Nova parte</string>
+    <string name="series_part_edit">Editar parte</string>
+    <string name="series_part_rename_title">Renomear parte</string>
+    <string name="series_part_delete">Excluir parte</string>
+    <string name="series_part_options">Opções da parte</string>
+    <string name="series_part_restore">Restaurar partes da fonte</string>
+    <string name="series_part_restore_body">Suas partes desta série são excluídas e as partes da fonte voltam a aparecer.</string>
+    <string name="series_part_move">Mover para a parte</string>
+    <string name="series_part_organize_over_source">Também sobre as partes da fonte</string>
+    <string name="series_part_organize_own">Suas próprias partes aparecem no lugar. Restaure as partes da fonte para usar estes grupos.</string>
+    <string name="series_group_range_hint">Os itens desse intervalo entram no grupo. Um item que você moveu à mão fica onde você o pôs.</string>
+</resources>
