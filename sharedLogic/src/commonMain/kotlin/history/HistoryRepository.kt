@@ -6,6 +6,7 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ListeningProgress
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Part
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.pref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.TextSearch
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.runCatchingExceptions
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.HistoryEntry
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.ItemKey
@@ -39,6 +40,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncService
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.ThisDevice
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.withoutSyncDeletes
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.TrackingRepository
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.SharingStarted
@@ -47,6 +49,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.datetime.TimeZone
@@ -97,7 +100,7 @@ public interface HistoryRepository {
 
     public suspend fun resumePosition(item: PlayItem): Long
 
-    /** Newest first; [query] matches the title case-insensitively (blank = all); [device] keeps the items it watched (docs/sync.md). */
+    /** Newest first; [query] is a [TextSearch] over the title, the series and the creator (blank = all); [device] keeps the items it watched (docs/sync.md). */
     public fun entries(query: String = "", device: DeviceFilter = DeviceFilter.All): Flow<List<HistoryEntry>>
 
     /** "source/itemId" -> entry, for the feed's watched marks. */
@@ -194,6 +197,8 @@ public class RoomHistoryRepository(
     private val sourceCalls: SourceCalls,
     /** [BackgroundScope][io.gitlab.marcosfariasdev.tyba.sharedlogic.core.BackgroundScope]. */
     private val scope: CoroutineScope,
+    /** [DefaultDispatcher][io.gitlab.marcosfariasdev.tyba.sharedlogic.core.DefaultDispatcher], for searching the entries in memory. */
+    private val defaultDispatcher: CoroutineDispatcher,
     /** [Clock][io.gitlab.marcosfariasdev.tyba.sharedlogic.core.Clock]. */
     private val clock: () -> Long,
 ) : HistoryRepository {
@@ -267,7 +272,8 @@ public class RoomHistoryRepository(
 
     // shortcut: search filters in memory over the whole table; move to SQL LIKE if history grows past a few thousand rows
     override fun entries(query: String, device: DeviceFilter): Flow<List<HistoryEntry>> {
-        val rows = gatekeeper.gated(db.history().observe()).map { all -> if (query.isBlank()) all else all.filter { it.title.contains(query.trim(), ignoreCase = true) } }
+        val search = TextSearch(query)
+        val rows = gatekeeper.gated(db.history().observe()).map { all -> all.filter { search.matches(it.title, it.entry?.seriesTitle, it.creatorName) } }.flowOn(defaultDispatcher)
         if (device == DeviceFilter.All) return rows
         return combine(rows, db.watchSessions().observeItemDevices()) { all, sessions -> filterHistory(all, sessions, device) }
     }

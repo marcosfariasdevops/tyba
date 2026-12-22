@@ -61,6 +61,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.icon
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.lastCardShapePref
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.loadingSkeletons
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.majorityCardShape
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.masked
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.pagedTail
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberPref
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.title
@@ -71,6 +72,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.browse_no_results
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.browse_pair
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.browse_results_in
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.browse_sections
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.browse_source_no_search
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.browse_subscribed
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.distractions_explore_hidden
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.explore_empty
@@ -83,16 +85,19 @@ import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.koinInject
 
+/** A card's ask to follow [creator] of [source]; [masked] when the content gate blurs the card, whose channel nothing may name then. */
+internal data class SubscribeRequest(val source: String, val creator: CreatorRef, val masked: Boolean)
+
 /** The Subscribe flow of a card's action: returns what opens it, and draws its dialog over [ui]'s groups; confirming runs [subscribe]. */
 @Composable
-internal fun rememberSubscribe(ui: BrowseUiState, subscribe: suspend (String, CreatorRef, Set<Long>, List<String>) -> Unit): (Pair<String, CreatorRef>) -> Unit {
-    var to by remember { mutableStateOf<Pair<String, CreatorRef>?>(null) }
+internal fun rememberSubscribe(ui: BrowseUiState, subscribe: suspend (String, CreatorRef, Set<Long>, List<String>) -> Unit): (SubscribeRequest) -> Unit {
+    var to by remember { mutableStateOf<SubscribeRequest?>(null) }
     val scope = rememberCoroutineScope()
     val notices = LocalNotices.current
-    to?.let { (source, creator) ->
-        SubscribeDialog(ui.groups, source, creator, { to = null }) { ticked, pending ->
+    to?.let { (source, creator, masked) ->
+        SubscribeDialog(ui.groups, source, creator, { to = null }, masked = masked) { ticked, pending ->
             subscribe(source, creator, ticked, pending)
-            scope.launch { notices.show(getString(Res.string.browse_subscribed, creator.name)) }
+            scope.launch { notices.show(getString(Res.string.browse_subscribed, if (masked) creator.name.masked() else creator.name)) }
         }
     }
     return { to = it }
@@ -100,7 +105,7 @@ internal fun rememberSubscribe(ui: BrowseUiState, subscribe: suspend (String, Cr
 
 /** What the cards of a pushed Browse page need: the subscriptions, the sources' names and icons, the Browse layout, and what a card's menu and tap ([onPlay]) do. */
 @Composable
-internal fun rememberShelfEnv(ui: BrowseUiState, menu: ItemMenuEvents, width: androidx.compose.ui.unit.Dp, onPlay: (PlayItem) -> Unit, onSubscribe: (Pair<String, CreatorRef>) -> Unit, prefs: PrefStore? = null): ShelfEnv {
+internal fun rememberShelfEnv(ui: BrowseUiState, menu: ItemMenuEvents, width: androidx.compose.ui.unit.Dp, onPlay: (PlayItem) -> Unit, onSubscribe: (SubscribeRequest) -> Unit, prefs: PrefStore? = null): ShelfEnv {
     val browse = ui.sources.browseSources.orEmpty()
     val texts = LocalExtensionTexts.current
     // why: by source key; a plain extension id also resolves, for items listed without a source id
@@ -109,7 +114,7 @@ internal fun rememberShelfEnv(ui: BrowseUiState, menu: ItemMenuEvents, width: an
 }
 
 @Composable
-private fun SourcePageHeader(name: String, icon: ByteArray?, subtitle: String?, onBack: () -> Unit) {
+private fun SourcePageHeader(name: String, icon: ByteArray?, subtitle: String?, searchable: Boolean, onBack: () -> Unit) {
     Row(Modifier.fillMaxWidth().padding(horizontal = Spacing.xs, vertical = Spacing.xs), verticalAlignment = Alignment.CenterVertically) {
         IconAction(Icons.AutoMirrored.Filled.ArrowBack, stringResource(CoreRes.string.nav_back), onBack)
         ExtensionIcon(name, icon, 40.dp)
@@ -117,6 +122,8 @@ private fun SourcePageHeader(name: String, icon: ByteArray?, subtitle: String?, 
         Column(Modifier.weight(1f)) {
             Text(name, style = MaterialTheme.typography.titleLarge, maxLines = 1)
             if (subtitle != null) Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            // why: the bar has no search field then, and nothing else says that it is the source that cannot
+            if (!searchable) Text(stringResource(Res.string.browse_source_no_search), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 }
@@ -153,7 +160,7 @@ internal fun BrowseSourceScreen(session: BrowseViewModel, route: BrowseSourceRou
         where = name,
         title = name,
         onPlay = onPlay,
-        header = { SourcePageHeader(name, icons[route.source], subtitle, onBack) },
+        header = { SourcePageHeader(name, icons[route.source], subtitle, searchable || source == null, onBack) },
         extensions = extensions,
         device = device,
         prefs = prefs,
@@ -271,6 +278,7 @@ internal fun BrowseResultsScreen(session: BrowseViewModel, route: BrowseResultsR
         written.value = true
         if (lastShape.value != majority) prefs.set(lastCardShapePref("search/${route.source}"), majority)
     }
+    val grid = rememberLazyGridState()
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val width = maxWidth
         val env = rememberShelfEnv(ui, session.menu, width, onPlay, subscribe, prefs)
@@ -305,9 +313,19 @@ internal fun BrowseResultsScreen(session: BrowseViewModel, route: BrowseResultsR
 
                 else -> {
                     val shown = list.withoutHiddenSourced()
-                    MediaGrid(layout, rememberLazyGridState()) {
-                        sourcedItems(shown, layout, env, showSource = false)
-                        pagedTail(search, more, end, shown.size, layout, shape = majorityCardShape(shown.map { it.item.cardShape }) ?: shape)
+                    FilteredResults(shown, listOf(route.source), env.names, session.resultsFilters, width) { results, mainWidth ->
+                        val mainLayout = gridLayout(env.density, mainWidth)
+                        MediaGrid(mainLayout, grid) {
+                            if (results.narrowed) {
+                                item(key = "head", span = { GridItemSpan(maxLineSpan) }, contentType = "head") { LoadedCount(results, Modifier.padding(start = mainLayout.inset, top = Spacing.sm)) }
+                            }
+                            sourcedItems(results.rows, mainLayout, env, showSource = false)
+                            if (results.narrowed) {
+                                if (more) narrowedTail(end, search::loadMore)
+                            } else {
+                                pagedTail(search, more, end, shown.size, mainLayout, shape = majorityCardShape(shown.map { it.item.cardShape }) ?: shape)
+                            }
+                        }
                     }
                 }
             }

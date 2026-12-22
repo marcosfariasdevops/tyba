@@ -3,7 +3,6 @@ package io.gitlab.marcosfariasdev.tyba.sharedui.library
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.unit.Dp
 import androidx.lifecycle.SavedStateHandle
-import io.gitlab.marcosfariasdev.tyba.extensionapi.CreatorRef
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.FeedDensity
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.LayoutScreen
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.pref
@@ -14,6 +13,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.ItemActions
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefStore
 import io.gitlab.marcosfariasdev.tyba.sharedui.browse.BrowseViewModel
 import io.gitlab.marcosfariasdev.tyba.sharedui.browse.ShelfEnv
+import io.gitlab.marcosfariasdev.tyba.sharedui.browse.SubscribeRequest
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ContentGateUseCase
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.InstalledSourcesUseCase
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ItemMenuEvents
@@ -98,7 +98,7 @@ internal fun shelfEnv(
     density: FeedDensity = FeedDensity.AUTO,
     prefs: PrefStore? = null,
     // why: last, so the tests' trailing lambda stays the subscribe action
-    onSubscribe: (Pair<String, CreatorRef>) -> Unit = {},
+    onSubscribe: (SubscribeRequest) -> Unit = {},
 ): ShelfEnv = ShelfEnv(width, subs, names, icons, density, ItemMenuEvents({ _, _ -> emptyFlow() }, { _, _ -> emptyList() }, { _, _ -> null }, { _, _ -> }), {}, ItemStatuses(), onSubscribe, prefs)
 
 /** Settings › Sources & extensions' ViewModel over [graph], as Koin builds it (docs/ui.md), with [handle] as its saved state. */

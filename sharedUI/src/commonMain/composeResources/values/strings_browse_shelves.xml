@@ -34,4 +34,9 @@
     <string name="browse_results_in">“%1$s” in %2$s</string>
     <string name="browse_where_all">all sources</string>
     <string name="browse_type_audiobook">Audiobooks</string>
+    <string name="browse_source_no_search">This source has no search</string>
+    <plurals name="browse_results_loaded">
+        <item quantity="one">Showing %1$d of %2$d loaded result</item>
+        <item quantity="other">Showing %1$d of %2$d loaded results</item>
+    </plurals>
 </resources>

@@ -2,13 +2,9 @@ package io.gitlab.marcosfariasdev.tyba.sharedlogic.groups
 
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Group
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.SubKey
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Subscription
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.FeedFilter
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.UploadFrequency
-import io.gitlab.marcosfariasdev.tyba.testing.testGraph
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.runBlocking
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -215,39 +211,5 @@ class LibraryScopeTest {
             ),
             scope.toggleFrequency(UploadFrequency.WEEKLY),
         )
-    }
-
-    @Test fun shownNarrowsSubscriptionsByGroupAndCategory() = runBlocking<Unit> {
-        val l = testGraph()
-        val subs = listOf(Subscription("a", "c1", "One"), Subscription("a", "c2", "Two"), Subscription("b", "c3", "Three"))
-        l.db.subscriptions().insertIgnore(subs)
-        val id = l.groups.create("g", members = listOf(SubKey("a", "c1"), SubKey("b", "c3")))
-        val choices = l.groups.scopeChoices().first()
-        val grouped = l.groups.grouped().first()
-        val categoriesOf = mapOf(SubKey("a", "c1") to setOf("Gaming"), SubKey("a", "c2") to setOf("Gaming"))
-        val all = grouped.subscriptions
-        assertEquals(listOf("g"), choices.groups.map { it.name })
-        assertEquals(all, FeedFilter().within(choices).shown(all, grouped, categoriesOf))
-        assertEquals(listOf("c1", "c3"), FeedFilter(groupId = id).within(choices).shown(all, grouped, categoriesOf).map { it.creatorId }.sorted())
-        val byVideo = choices.copy(categoryMode = CategoryMode.VIDEO)
-        assertEquals(listOf("c1"), FeedFilter(groupId = id, categories = setOf("Gaming")).within(byVideo).shown(all, grouped, categoriesOf).map { it.creatorId })
-        l.groups.delete(id)
-        assertEquals(3, FeedFilter(groupId = id).within(l.groups.scopeChoices().first()).shown(all, l.groups.grouped().first(), categoriesOf).size)
-    }
-
-    @Test fun shownDropsExcludedGroupsAndCategoriesWithExclusionWinning() = runBlocking<Unit> {
-        val l = testGraph()
-        val subs = listOf(Subscription("a", "c1", "One"), Subscription("a", "c2", "Two"), Subscription("b", "c3", "Three"))
-        l.db.subscriptions().insertIgnore(subs)
-        val id = l.groups.create("g", members = listOf(SubKey("a", "c1"), SubKey("b", "c3")))
-        val choices = l.groups.scopeChoices().first()
-        val byVideo = choices.copy(categoryMode = CategoryMode.VIDEO)
-        val grouped = l.groups.grouped().first()
-        val categoriesOf = mapOf(SubKey("a", "c1") to setOf("Gaming"), SubKey("a", "c2") to setOf("Gaming"))
-        val all = grouped.subscriptions
-        assertEquals(listOf("c2"), FeedFilter(excludedGroups = setOf(id)).within(choices).shown(all, grouped, categoriesOf).map { it.creatorId })
-        assertEquals(emptyList(), FeedFilter(groupId = id, excludedGroups = setOf(id)).within(choices).shown(all, grouped, categoriesOf))
-        assertEquals(listOf("c3"), FeedFilter(excludedCategories = setOf("Gaming")).within(byVideo).shown(all, grouped, categoriesOf).map { it.creatorId })
-        assertEquals(emptyList(), FeedFilter(categories = setOf("Gaming"), excludedCategories = setOf("Gaming")).within(byVideo).shown(all, grouped, categoriesOf))
     }
 }

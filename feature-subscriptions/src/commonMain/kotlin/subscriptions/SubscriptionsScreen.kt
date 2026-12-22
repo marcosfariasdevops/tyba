@@ -36,7 +36,6 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -66,15 +65,14 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.gitlab.marcosfariasdev.tyba.featuresubscriptions.resources.SubscriptionsRes
-import io.gitlab.marcosfariasdev.tyba.featuresubscriptions.resources.groups_media_links
 import io.gitlab.marcosfariasdev.tyba.featuresubscriptions.resources.subs_always_archive
 import io.gitlab.marcosfariasdev.tyba.featuresubscriptions.resources.subs_always_archive_on
 import io.gitlab.marcosfariasdev.tyba.featuresubscriptions.resources.subs_empty
 import io.gitlab.marcosfariasdev.tyba.featuresubscriptions.resources.subs_failed_badge
-import io.gitlab.marcosfariasdev.tyba.featuresubscriptions.resources.subs_group_empty
 import io.gitlab.marcosfariasdev.tyba.featuresubscriptions.resources.subs_groups_menu
 import io.gitlab.marcosfariasdev.tyba.featuresubscriptions.resources.subs_groups_none
 import io.gitlab.marcosfariasdev.tyba.featuresubscriptions.resources.subs_groups_title
+import io.gitlab.marcosfariasdev.tyba.featuresubscriptions.resources.subs_search
 import io.gitlab.marcosfariasdev.tyba.featuresubscriptions.resources.subs_source_missing
 import io.gitlab.marcosfariasdev.tyba.featuresubscriptions.resources.subs_upload_gap
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.FeedDensity
@@ -85,7 +83,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.SubKey
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Subscription
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.SubscriptionKind
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.key
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.FeedFilter
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.failed
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.includes
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.sourceLimitRetryAt
@@ -93,15 +90,14 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.medialink.LinkSuggestion
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.medialink.MediaLinkView
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.medialink.SubscriptionRow
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.medialink.asMember
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.medialink.subscriptionRows
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.medialink.subscriptionsOnScreen
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.updates.NotifyMode
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.AppBar
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Avatar
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.BarAction
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.BarKind
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ChipChannelsDialog
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ChipInspect
-import io.gitlab.marcosfariasdev.tyba.sharedui.core.ChipSegment
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ConfirmButton
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ConfirmDialog
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.EmptyState
@@ -115,9 +111,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalShell
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.MediaLinkRoute
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.MemberIcons
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.NotifyMenuItems
-import io.gitlab.marcosfariasdev.tyba.sharedui.core.OverflowChipRow
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.RefreshBox
-import io.gitlab.marcosfariasdev.tyba.sharedui.core.RowChip
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SettingsSection
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Sizes
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Spacing
@@ -125,15 +119,22 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.ViewAction
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.barScroll
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.categoryIcon
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.categoryLabelOrSourceName
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.chipInspectable
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.clockTime
-import io.gitlab.marcosfariasdev.tyba.sharedui.core.groupSegment
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.label
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.onSecondaryClick
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberBarScroll
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberBarSearch
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.sourceLabel
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.span
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.text
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.title
+import io.gitlab.marcosfariasdev.tyba.sharedui.filter.FacetFilterBar
+import io.gitlab.marcosfariasdev.tyba.sharedui.filter.FacetFilteredList
+import io.gitlab.marcosfariasdev.tyba.sharedui.filter.FacetFilters
+import io.gitlab.marcosfariasdev.tyba.sharedui.filter.FacetKind
+import io.gitlab.marcosfariasdev.tyba.sharedui.filter.FacetValue
+import io.gitlab.marcosfariasdev.tyba.sharedui.filter.NoMatchState
 import io.gitlab.marcosfariasdev.tyba.sharedui.medialink.AddToMediaLinkScreen
 import io.gitlab.marcosfariasdev.tyba.sharedui.medialink.SuggestedLinksDialog
 import io.gitlab.marcosfariasdev.tyba.sharedui.medialink.SuggestedLinksEntry
@@ -143,8 +144,7 @@ import io.gitlab.marcosfariasdev.tyba.uicore.resources.channel_open
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.common_cancel
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.common_more
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.common_save
-import io.gitlab.marcosfariasdev.tyba.uicore.resources.groups_categories
-import io.gitlab.marcosfariasdev.tyba.uicore.resources.groups_title
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.groups_channels
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.media_link_menu
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.media_link_open
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.nav_settings
@@ -161,23 +161,22 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.viewmodel.koinViewModel
 
-/** Subscriptions (docs/ui.md): the channels and media links, narrowed by the scope bar and the media link chip. Its state is [viewModel]'s. */
+/** Subscriptions (docs/ui.md): the channels and media links, narrowed by the search and the filters. Its state is [viewModel]'s. */
 @Composable
 fun SubscriptionsScreen(onManageGroups: () -> Unit, onBack: () -> Unit, modifier: Modifier = Modifier, viewModel: SubscriptionsViewModel = koinViewModel()) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val events = SubscriptionsEvents(
-        viewModel::setLinksOnly, viewModel::selectScope, viewModel::openGroups, viewModel::closeGroups, viewModel::saveGroups, viewModel::pickLink,
+        viewModel::search, viewModel::openGroups, viewModel::closeGroups, viewModel::saveGroups, viewModel::pickLink,
         viewModel::showSuggestions, viewModel::askUnsubscribe, viewModel::unsubscribe, viewModel::toggleAlwaysArchive,
         viewModel::inspect, viewModel::setDensity, viewModel::refresh, viewModel::setNotify, viewModel::setShowInInbox,
         viewModel::dismissSuggestion, viewModel::onScreen,
     )
-    SubscriptionsContent(state, events, onManageGroups, onBack, modifier)
+    SubscriptionsContent(state, viewModel.query, viewModel.filters, events, onManageGroups, onBack, modifier)
 }
 
 /** What Subscriptions asks of its ViewModel; each is one of [SubscriptionsViewModel]'s functions. */
 class SubscriptionsEvents(
-    val onLinksOnly: (Boolean) -> Unit,
-    val onScope: (FeedFilter) -> Unit,
+    val onQuery: (String) -> Unit,
     val onGroups: (List<SubKey>, Long?) -> Unit,
     val onCloseGroups: () -> Unit,
     val onSaveGroups: (List<SubKey>, Set<Long>, Long?) -> Unit,
@@ -197,29 +196,32 @@ class SubscriptionsEvents(
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun SubscriptionsContent(state: SubscriptionsUiState, events: SubscriptionsEvents, onManageGroups: () -> Unit, onBack: () -> Unit, modifier: Modifier) {
+private fun SubscriptionsContent(
+    state: SubscriptionsUiState,
+    query: String,
+    filters: FacetFilters,
+    events: SubscriptionsEvents,
+    onManageGroups: () -> Unit,
+    onBack: () -> Unit,
+    modifier: Modifier,
+) {
     // why: null until loaded, so the first frame is not "no subscriptions"
     val loaded = state.subscriptions
-    val filter = state.scope
-    val groups = filter.groups
+    val groups = state.choices?.groups
     val memberships = state.memberships
     val extensions = state.sources.installed.orEmpty()
     val grouped = state.grouped
     val categoriesOf = state.categoriesOf
     val shell = LocalShell.current
-    val links = state.links
     val suggestions = state.suggestions
     val d = state.density
     val gridState = rememberLazyGridState()
-    val linksOnly = state.linksOnly
 
     val subs = loaded.orEmpty()
-    val shown = filter.shown(subs, grouped, categoriesOf)
-    val rows = remember(shown, links) { links?.let { subscriptionRows(shown, it, unfiltered = shown.size == subs.size) } }
+    val rows = state.rows
+    val facetLabel: @Composable (FacetValue) -> String = { subscriptionFacetName(it, groups.orEmpty(), extensions) }
     // why: under heavy load (after a big import) avatars come only for the channels on screen, once scrolling settles
-    val hasLinks = !links?.links.isNullOrEmpty()
-    val visible = if (linksOnly) rows?.filterIsInstance<SubscriptionRow.Linked>() else rows
-    val latestRows by rememberUpdatedState(visible.orEmpty())
+    val latestRows by rememberUpdatedState(rows)
     LaunchedEffect(gridState) {
         snapshotFlow { gridState.layoutInfo.visibleItemsInfo.map { it.key } }.distinctUntilChanged().collectLatest { keys ->
             delay(300)
@@ -230,104 +232,95 @@ private fun SubscriptionsContent(state: SubscriptionsUiState, events: Subscripti
 
     BoxWithConstraints(modifier.fillMaxSize()) {
         val width = maxWidth
-        val scroll = rememberBarScroll()
-        Column(Modifier.fillMaxSize().barScroll(scroll)) {
-            AppBar(
-                stringResource(CoreRes.string.nav_subscriptions),
-                onBack,
-                scroll = scroll,
-                filters = {
-                    if (hasLinks || !groups.isNullOrEmpty() || filter.categories.isNotEmpty()) {
-                        OverflowChipRow(
-                            listOfNotNull(
-                                if (!hasLinks) {
-                                    null
-                                } else {
-                                    ChipSegment(
-                                        listOf(
-                                            RowChip("links", linksOnly, pinned = true) {
-                                                FilterChip(linksOnly, { events.onLinksOnly(!linksOnly) }, { Text(stringResource(SubscriptionsRes.string.groups_media_links)) }, Modifier.testTag("subs-filter-links"))
-                                            },
-                                        ),
-                                        divider = true,
-                                    )
-                                },
-                                if (groups.isNullOrEmpty()) null else groupSegment(groups, filter.selection.groupId, stringResource(CoreRes.string.groups_title), onInspect = { events.onInspect(ChipInspect.UserGroup(it)) }) { events.onScope(filter.selectGroup(it)) },
-                                categorySegment(filter.categories, filter.selection.categories, stringResource(CoreRes.string.groups_categories), onInspect = { events.onInspect(ChipInspect.AutoCategory(it)) }) { events.onScope(filter.toggleCategory(it)) },
-                            ),
-                        )
-                    }
-                },
-            ) {
+        val search = rememberBarSearch(query, events.onQuery)
+        val scroll = rememberBarScroll(BarKind.Search)
+        Column(Modifier.fillMaxSize()) {
+            AppBar(stringResource(CoreRes.string.nav_subscriptions), onBack, search = search.spec(stringResource(SubscriptionsRes.string.subs_search)), scroll = scroll) {
                 ViewAction(LayoutScreen.SUBSCRIPTIONS, d, width, events.onSetDensity)
                 BarAction(Icons.AutoMirrored.Outlined.Label, stringResource(CoreRes.string.subs_manage_groups), onManageGroups)
             }
-            RefreshBox(state.refreshing, events.onRefresh) {
-                when {
-                    loaded == null || rows == null || visible == null -> {}
+            FacetFilteredList(
+                filters,
+                state.filter,
+                width,
+                "subs",
+                name = facetLabel,
+                rowModifier = { value -> Modifier.inspectable(value, groups.orEmpty(), events.onInspect) },
+            ) { mainWidth ->
+                // why: only the list moves the bar; the editor's pane scrolling it away would change the pane's own height under the scroll
+                Column(Modifier.fillMaxSize().barScroll(scroll)) {
+                    FacetFilterBar(filters, state.filter, "subs", name = facetLabel)
+                    RefreshBox(state.refreshing, events.onRefresh) {
+                        when {
+                            loaded == null -> {}
 
-                    subs.isEmpty() && rows.isEmpty() -> EmptyState(Icons.Outlined.Subscriptions, stringResource(SubscriptionsRes.string.subs_empty), actionLabel = stringResource(CoreRes.string.nav_settings), onAction = { shell.nav.openSettings(SettingsSection.TRANSFER) })
+                            rows.isEmpty() && !state.narrowed -> EmptyState(Icons.Outlined.Subscriptions, stringResource(SubscriptionsRes.string.subs_empty), actionLabel = stringResource(CoreRes.string.nav_settings), onAction = { shell.nav.openSettings(SettingsSection.TRANSFER) })
 
-                    visible.isEmpty() -> EmptyState(Icons.AutoMirrored.Outlined.Label, stringResource(SubscriptionsRes.string.subs_group_empty), actionLabel = stringResource(CoreRes.string.subs_manage_groups), onAction = onManageGroups)
+                            rows.isEmpty() -> NoMatchState(Icons.Outlined.Subscriptions, {
+                                events.onQuery("")
+                                filters.clear()
+                            })
 
-                    else -> {
-                        // why: a row pads itself by the window margin; a cell insets by 8dp, so its grid pads by the rest
-                        val edge = if (d.list) 0.dp else maxOf(0.dp, LocalGridMargin.current - Spacing.sm)
-                        Box(Modifier.fillMaxSize()) {
-                            LazyVerticalGrid(
-                                GridCells.Fixed(LayoutScreen.SUBSCRIPTIONS.columnsFor(d, width.value.toInt(), LocalCompactWindow.current)),
-                                Modifier.fillMaxSize(),
-                                gridState,
-                                contentPadding = PaddingValues(start = edge, top = Spacing.sm, end = edge, bottom = Spacing.lg),
-                            ) {
-                                if (suggestions.isNotEmpty()) item(key = "suggested", span = { GridItemSpan(maxLineSpan) }) { SuggestedLinksEntry(suggestions.size) { events.onSuggestions(true) } }
-                                items(visible, key = { it.key }) { row ->
-                                    var menu by remember { mutableStateOf(false) }
-                                    when (row) {
-                                        is SubscriptionRow.Single -> {
-                                            val sub = row.subscription
-                                            val status = sub.sourceLimitRetryAt()?.let { stringResource(CoreRes.string.updates_retry, clockTime(it)) }
-                                                ?: sourceLabel(sub.source, extensions, stringResource(SubscriptionsRes.string.subs_source_missing, sub.source)) +
-                                                sub.uploadGapMillis?.let { " · " + stringResource(SubscriptionsRes.string.subs_upload_gap, span(it)) }.orEmpty()
-                                            val label = if (sub.kind == SubscriptionKind.SERIES) stringResource(CoreRes.string.series_badge) + " · " + status else status
-                                            val open = { shell.nav.openSubscription(sub) }
-                                            val gestures = Modifier.menuGestures({ menu = true }, open)
-                                            Box {
-                                                if (d.list) {
-                                                    ChannelRow(sub, label, categoriesOf[sub.key], gestures)
-                                                } else {
-                                                    // why: the cell's ripple follows its rounded shape, so the clip comes before the gestures
-                                                    ChannelCell(sub, label, categoriesOf[sub.key], Modifier.clip(MaterialTheme.shapes.large).then(gestures))
+                            else -> {
+                                // why: a row pads itself by the window margin; a cell insets by 8dp, so its grid pads by the rest
+                                val edge = if (d.list) 0.dp else maxOf(0.dp, LocalGridMargin.current - Spacing.sm)
+                                Box(Modifier.fillMaxSize()) {
+                                    LazyVerticalGrid(
+                                        GridCells.Fixed(LayoutScreen.SUBSCRIPTIONS.columnsFor(d, mainWidth.value.toInt(), LocalCompactWindow.current)),
+                                        Modifier.fillMaxSize(),
+                                        gridState,
+                                        contentPadding = PaddingValues(start = edge, top = Spacing.sm, end = edge, bottom = Spacing.lg),
+                                    ) {
+                                        if (suggestions.isNotEmpty()) item(key = "suggested", span = { GridItemSpan(maxLineSpan) }) { SuggestedLinksEntry(suggestions.size) { events.onSuggestions(true) } }
+                                        items(rows, key = { it.key }) { row ->
+                                            var menu by remember { mutableStateOf(false) }
+                                            when (row) {
+                                                is SubscriptionRow.Single -> {
+                                                    val sub = row.subscription
+                                                    val status = sub.sourceLimitRetryAt()?.let { stringResource(CoreRes.string.updates_retry, clockTime(it)) }
+                                                        ?: sourceLabel(sub.source, extensions, stringResource(SubscriptionsRes.string.subs_source_missing, sub.source)) +
+                                                        sub.uploadGapMillis?.let { " · " + stringResource(SubscriptionsRes.string.subs_upload_gap, span(it)) }.orEmpty()
+                                                    val label = if (sub.kind == SubscriptionKind.SERIES) stringResource(CoreRes.string.series_badge) + " · " + status else status
+                                                    val open = { shell.nav.openSubscription(sub) }
+                                                    val gestures = Modifier.menuGestures({ menu = true }, open)
+                                                    Box {
+                                                        if (d.list) {
+                                                            ChannelRow(sub, label, categoriesOf[sub.key], gestures)
+                                                        } else {
+                                                            // why: the cell's ripple follows its rounded shape, so the clip comes before the gestures
+                                                            ChannelCell(sub, label, categoriesOf[sub.key], Modifier.clip(MaterialTheme.shapes.large).then(gestures))
+                                                        }
+                                                        ChannelMenu(menu, { menu = false }, sub, { events.onGroups(listOf(sub.key), null) }, { events.onPickLink(sub.key) }, { events.onAskUnsubscribe(sub) }, { events.onAlwaysArchive(sub) }, state.newUploads, { mode -> events.onNotify(sub, mode) }) { on -> events.onShowInInbox(sub, on) }
+                                                    }
                                                 }
-                                                ChannelMenu(menu, { menu = false }, sub, { events.onGroups(listOf(sub.key), null) }, { events.onPickLink(sub.key) }, { events.onAskUnsubscribe(sub) }, { events.onAlwaysArchive(sub) }, state.newUploads, { mode -> events.onNotify(sub, mode) }) { on -> events.onShowInInbox(sub, on) }
-                                            }
-                                        }
 
-                                        is SubscriptionRow.Linked -> {
-                                            val c = row.link
-                                            val open = { shell.nav.openMediaLink(MediaLinkRoute(c.id, c.name)) }
-                                            Box {
-                                                MediaLinkEntry(state.sources, c, d.list, (if (d.list) Modifier else Modifier.clip(MaterialTheme.shapes.large)).menuGestures({ menu = true }, open))
-                                                DropdownMenu(menu, { menu = false }) {
-                                                    DropdownMenuItem({ Text(stringResource(CoreRes.string.media_link_open)) }, {
-                                                        menu = false
-                                                        open()
-                                                    }, leadingIcon = { Icon(Icons.Default.Person, null) })
-                                                    DropdownMenuItem(
-                                                        { Text(stringResource(SubscriptionsRes.string.subs_groups_menu)) },
-                                                        {
-                                                            menu = false
-                                                            events.onGroups(emptyList(), c.id)
-                                                        },
-                                                        leadingIcon = { Icon(Icons.AutoMirrored.Outlined.Label, null) },
-                                                    )
+                                                is SubscriptionRow.Linked -> {
+                                                    val c = row.link
+                                                    val open = { shell.nav.openMediaLink(MediaLinkRoute(c.id, c.name)) }
+                                                    Box {
+                                                        MediaLinkEntry(state.sources, c, d.list, (if (d.list) Modifier else Modifier.clip(MaterialTheme.shapes.large)).menuGestures({ menu = true }, open))
+                                                        DropdownMenu(menu, { menu = false }) {
+                                                            DropdownMenuItem({ Text(stringResource(CoreRes.string.media_link_open)) }, {
+                                                                menu = false
+                                                                open()
+                                                            }, leadingIcon = { Icon(Icons.Default.Person, null) })
+                                                            DropdownMenuItem(
+                                                                { Text(stringResource(SubscriptionsRes.string.subs_groups_menu)) },
+                                                                {
+                                                                    menu = false
+                                                                    events.onGroups(emptyList(), c.id)
+                                                                },
+                                                                leadingIcon = { Icon(Icons.AutoMirrored.Outlined.Label, null) },
+                                                            )
+                                                        }
+                                                    }
                                                 }
                                             }
                                         }
                                     }
+                                    ListScrollbar(gridState, Modifier.align(Alignment.CenterEnd).fillMaxHeight())
                                 }
                             }
-                            ListScrollbar(gridState, Modifier.align(Alignment.CenterEnd).fillMaxHeight())
                         }
                     }
                 }
@@ -386,7 +379,18 @@ private fun SubscriptionsContent(state: SubscriptionsUiState, events: Subscripti
     }
 }
 
-// why: a 120dp card fits about four icons; the names are in the chips above, so the icons carry them as descriptions
+/** Opens the channels of the group or category [value] on a long press or a right click of its row in the filters; any other value has none to show. */
+@Composable
+private fun Modifier.inspectable(value: FacetValue, groups: List<Group>, onInspect: (ChipInspect?) -> Unit): Modifier {
+    val target = when (value.kind) {
+        FacetKind.GROUP -> groups.firstOrNull { groupFacet(it.id) == value }?.let { ChipInspect.UserGroup(it) }
+        FacetKind.SOURCE_CATEGORY -> ChipInspect.AutoCategory(value.id)
+        else -> null
+    } ?: return this
+    return chipInspectable(target, stringResource(CoreRes.string.groups_channels)) { onInspect(target) }
+}
+
+// why: a 120dp card fits about four icons; the names are in the filters, so the icons carry them as descriptions
 @Composable
 private fun CategoryIcons(categories: Set<String>) {
     Row(Modifier.padding(top = Spacing.xs), horizontalArrangement = Arrangement.spacedBy(Spacing.xs)) {

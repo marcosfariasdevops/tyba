@@ -16,6 +16,7 @@ import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isOff
 import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -31,6 +32,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.SubscriptionKind
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ContentGate
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.SfwStyle
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.parseUnsignedExtension
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.FeedKind
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.medialink.asMember
 import io.gitlab.marcosfariasdev.tyba.sharedui.TestHost
 import io.gitlab.marcosfariasdev.tyba.sharedui.UiTest
@@ -99,6 +101,22 @@ class MediaLinkScreenTest : UiTest() {
         onAllNodesWithTag("link-tab-member").assertCountEquals(2)
         onNode(hasTestTag("link-tab-member") and hasContentDescription("Alpha clips, Channel on other")).assertExists()
         onNodeWithText("Lamps").assertExists()
+    }
+
+    @Test fun theFiltersNarrowRecentByMediaAndSource() = runComposeUiTest(420, 1600) {
+        open { db.feed().upsertAll(listOf(FeedItem(clips.source, "c1", clips.creatorId, clips.name, ContentType.COMIC, "Lamp comic", "https://h/c1", publishedAtMillis = 2, fetchedAtMillis = 1))) }
+        waitUntilAtLeastOneExists(hasTestTag("link-media-COMICS"), 5_000)
+        onNodeWithTag("link-filter-action").performClick()
+        waitUntilAtLeastOneExists(hasTestTag("link-filter-source-other-include"), 5_000)
+        viewModel.filters.cancel()
+        waitForIdle()
+        // why: a card draws its title without semantics and says it in its description
+        waitUntilAtLeastOneExists(hasContentDescription("Harbour film", substring = true), 5_000)
+        viewModel.filters.pickMedia(FeedKind.COMICS)
+        waitUntil(timeoutMillis = 5_000) { onAllNodes(hasContentDescription("Harbour film", substring = true)).fetchSemanticsNodes().isEmpty() }
+        onAllNodes(hasContentDescription("Lamp comic", substring = true)).onFirst().assertExists()
+        viewModel.filters.pickMedia(FeedKind.MUSIC)
+        waitUntilAtLeastOneExists(hasText("Nothing matches", substring = true), 5_000)
     }
 
     @Test fun aMemberKeepsAFollowOfItsOwn() = runComposeUiTest(420, 1000) {

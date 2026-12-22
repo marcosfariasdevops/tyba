@@ -1,6 +1,7 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.history
 
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
+import io.gitlab.marcosfariasdev.tyba.extensionapi.EntryRef
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.pref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.HistoryEntry
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.row
@@ -51,6 +52,17 @@ class HistoryTest {
         assertEquals(0, lib.history.resumePosition(item()))
         lib.history.recordProgress(item(), 1_000, 100_000, live = false)
         assertFalse(lib.db.history().get("rss", "a")!!.finished)
+    }
+
+    @Test fun theSearchFindsTheTitleTheSeriesAndTheCreatorWithoutAccents() = runTest {
+        val lib = testGraph()
+        lib.db.history().upsert(HistoryEntry("s", "a", ContentType.VIDEO, "Café culture", "u", creatorName = "Ana Björk", lastWatchedAtMillis = 1))
+        lib.db.history().upsert(HistoryEntry("s", "b", ContentType.COMIC, "Chapter 3", "u", lastWatchedAtMillis = 2, entry = EntryRef("x", "Pokémon", null, 1, 3.0)))
+        suspend fun found(query: String) = lib.history.entries(query).first().map { it.itemId }
+        assertEquals(listOf("a"), found("CAFE cult"))
+        assertEquals(listOf("a"), found("bjork"))
+        assertEquals(listOf("b"), found("pokemon 3"))
+        assertEquals(emptyList(), found("pokemon cafe"))
     }
 
     @Test fun pausedRecordsNothing() = runTest {

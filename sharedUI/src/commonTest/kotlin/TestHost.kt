@@ -32,6 +32,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.concurrent.concurrentSet
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.BackgroundScope
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.CacheDir
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.Clock
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.DefaultDispatcher
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.IoDispatcher
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TybaDatabase
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.testDatabase
@@ -316,6 +317,8 @@ internal fun testAppModule(graph: TestGraph, player: PlayerUi): Module = module 
     single { graph.watchTogether }
     single { graph.workReader }
     single<CoroutineDispatcher>(IoDispatcher) { graph.ioDispatcher }
+    // why: inline, as Main is in these tests, so a click shows what it changed without a wait
+    single<CoroutineDispatcher>(DefaultDispatcher) { Dispatchers.Unconfined }
     single<CoroutineScope>(BackgroundScope) { graph.scope }
     single { graph.networkPolicy }
     single(CacheDir) { graph.cacheDir }

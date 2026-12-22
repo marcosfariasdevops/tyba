@@ -96,6 +96,7 @@ public val repositoryModule: Module get() = module {
             gatekeeper = get(),
             sourceCalls = get(),
             scope = get(BackgroundScope),
+            defaultDispatcher = get(DefaultDispatcher),
             clock = get(Clock),
         )
     }

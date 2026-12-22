@@ -58,7 +58,8 @@ private fun comicsFrequency(gapMillis: Long): UploadFrequency = when {
     else -> UploadFrequency.RARELY
 }
 
-internal fun Subscription.frequency(): UploadFrequency = uploadFrequency(uploadGapMillis?.takeIf { it > 0 }, familyType(), kind)
+/** How often this subscription uploads, as the filters of the Feed and of Subscriptions count it. */
+public fun Subscription.frequency(): UploadFrequency = uploadFrequency(uploadGapMillis?.takeIf { it > 0 }, familyType(), kind)
 
 internal const val PAUSED_GAP_MULTIPLE: Long = 3
 

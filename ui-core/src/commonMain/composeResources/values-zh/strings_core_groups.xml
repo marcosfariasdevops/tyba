@@ -6,7 +6,6 @@
     <string name="groups_kept_notice">你编辑过的分组已保留为你自己的分组</string>
     <string name="groups_reason_matched">已匹配</string>
     <string name="groups_reason_added">已添加</string>
-    <string name="groups_has_rule">有规则</string>
     <string name="groups_title">分组</string>
     <string name="groups_content_types">内容类型</string>
     <string name="groups_categories">分类</string>

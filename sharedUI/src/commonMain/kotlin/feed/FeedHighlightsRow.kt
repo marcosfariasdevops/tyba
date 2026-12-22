@@ -33,7 +33,6 @@ import coil3.compose.AsyncImage
 import coil3.compose.LocalPlatformContext
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.HighlightGroup
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.HighlightKind
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.UploadFrequency
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.CardShape
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalGridMargin
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Spacing
@@ -41,12 +40,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.mediaCorrection
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.sourceImageModel
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.feed_also_new_label
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.feed_frequency_biweekly
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.feed_frequency_daily
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.feed_frequency_few_per_week
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.feed_frequency_monthly
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.feed_frequency_rarely
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.feed_frequency_weekly
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.feed_highlight_audiobooks
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.feed_highlight_books
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.feed_highlight_comics
@@ -158,14 +151,4 @@ internal val HighlightKind.label: StringResource
         HighlightKind.PODCASTS -> Res.string.feed_highlight_podcasts
         HighlightKind.MUSIC -> Res.string.feed_highlight_music
         HighlightKind.VIDEOS -> Res.string.feed_highlight_videos
-    }
-
-internal val UploadFrequency.label: StringResource
-    get() = when (this) {
-        UploadFrequency.DAILY -> Res.string.feed_frequency_daily
-        UploadFrequency.FEW_PER_WEEK -> Res.string.feed_frequency_few_per_week
-        UploadFrequency.WEEKLY -> Res.string.feed_frequency_weekly
-        UploadFrequency.BIWEEKLY -> Res.string.feed_frequency_biweekly
-        UploadFrequency.MONTHLY -> Res.string.feed_frequency_monthly
-        UploadFrequency.RARELY -> Res.string.feed_frequency_rarely
     }
