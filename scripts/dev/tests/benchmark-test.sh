@@ -55,6 +55,22 @@ sed -i 's/7bf6dfd6809c4067c977a20e0d9a56e501cdd30b/1234567890c4067c977a20e0d9a56
 out=$(sh "$benchmark" table 1 2 2>&1) || true
 expect "caches of two commits of dev are said" has "$out" "different commits of dev (12345678 7bf6dfd6)"
 
+# A job that waits while a longer one runs does not hold the run up
+a_run 7 'benchmark full cold 7 s' "$(job 71 checks success 0 1),$(job 72 tests success 1 13),$(job 73 lint success 11 14 10)"
+out=$(sh "$benchmark" table 7 2>&1) || true
+expect "the wall time is the longest chain of jobs" has "$out" "| 7 | full | cold | green | 13 | 60 | 16 |"
+
+# A run whose log cannot be read is left out whole, not counted by the jobs read before it
+new_repo
+a_run 9 'benchmark small warm 9 s' "$(job 92 compile success 1 7)"
+a_run 8 'benchmark small warm 8 s' "$(job 81 checks success 0 1),$(job 82 compile success 1 3)"
+gh_rule 0 '*jobs/92/logs' "$warm_log"
+gh_rule 1 '*jobs/82/logs' 'echo rate limit >&2'
+out=$(sh "$benchmark" table 9 8 2>&1) && code=0 || code=$?
+expect "a run read in part exits 1" [ "$code" = 1 ]
+expect "it is named" has "$out" "left out run 8"
+expect "and is in no median" has "$out" "| small | warm | 1 | 6 (6 to 6) |"
+
 # run: dispatches each case, finds it by its name and waits under the job limit
 new_repo
 cat > "$FAKE_GH/dispatch" <<'EOF'

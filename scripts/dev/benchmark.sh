@@ -58,15 +58,15 @@ jobs_of() {
     title=$(jq -r .displayTitle "$work/run")
     attempt=$(jq -r .attempt "$work/run")
     keep "$1/jobs-$attempt" api "repos/{owner}/{repo}/actions/runs/$1/jobs?per_page=100" || { echo "benchmark.sh: no jobs for $1" >&2; return 1; }
-    jq -c '.jobs[] | select(.conclusion != "skipped")' "$store/$1/jobs-$attempt" > "$work/jobs"
+    jq -c '.jobs[] | select(.conclusion != "skipped")' "$store/$1/jobs-$attempt" > "$work/jobs" || return 1
     while IFS= read -r job; do
-        id=$(printf '%s' "$job" | jq -r .id)
+        job_id=$(printf '%s' "$job" | jq -r .id)
         case $(printf '%s' "$job" | jq -r .name) in
             # why: these run no Gradle and restore no cache, so their logs are not worth a request
             'gate / checks' | 'gate / check') : > "$work/log" ;;
             # why: --allow-escape-sequences, or gh refuses to print a log with colours
-            *) keep "$1/$id.log" api --allow-escape-sequences "repos/{owner}/{repo}/actions/jobs/$id/logs" || { echo "benchmark.sh: no log for job $id of $1" >&2; return 1; }
-                cp "$store/$1/$id.log" "$work/log" ;;
+            *) keep "$1/$job_id.log" api --allow-escape-sequences "repos/{owner}/{repo}/actions/jobs/$job_id/logs" || { echo "benchmark.sh: no log for job $job_id of $1" >&2; return 1; }
+                cp "$store/$1/$job_id.log" "$work/log" ;;
         esac
         # the lines read: "Cache not found for input keys: ...", "Cache restored from key: gradle-build-<job>-<sha>" and
         # "315 actionable tasks: 302 executed, 9 from cache, 4 up-to-date"
@@ -78,7 +78,7 @@ jobs_of() {
         printf '%s' "$job" | jq -c --argjson log "$log" --arg run "$1" --arg title "$title" --argjson attempt "$attempt" '
             ($title | split(" ") | if .[0] == "benchmark" then . else [] end) as $t
             | { run: $run, attempt: $attempt, case: ($t[1] // "?"), cache: ($t[2] // "?"), job: (.name | sub("^gate / "; "")), conclusion,
-                start: (.started_at | fromdate), end: (.completed_at | fromdate), created: (.created_at | fromdate) } + $log'
+                start: (.started_at | fromdate), end: (.completed_at | fromdate), created: (.created_at | fromdate) } + $log' || return 1
     done < "$work/jobs"
 }
 
@@ -86,7 +86,10 @@ table() {
     : > "$work/all"
     missing=0
     # why: one run that cannot be read must not cost the table of the others
-    for id in "$@"; do jobs_of "$id" >> "$work/all" || missing=1; done
+    for id in "$@"; do
+        # why: whole or not at all, or a run read in part would count as a short green one
+        if jobs_of "$id" > "$work/one" && [ -s "$work/one" ]; then cat "$work/one" >> "$work/all"; else missing=1; echo "benchmark.sh: left out run $id" >&2; fi
+    done
     jq -rs '
         def median: sort | length as $n | if $n == 0 then null elif $n % 2 == 1 then .[($n - 1) / 2] else (.[$n / 2 - 1] + .[$n / 2]) / 2 end;
         def min1: . / 60 * 10 | round / 10;
@@ -94,20 +97,19 @@ table() {
         # why: a cold run asks for no cache, which is not the same as missing none
         def misses: if .[0].cache == "cold" then "-" else (map(.misses) | median) end;
         def share: if .tasks == 0 then "-" else "\(.cached) of \(.tasks)" end;
-        # why: a job is created when the jobs it needs have ended, so walking back from the last job to end gives the chain that sets the
-        # time, and its waits are the part of it that was a queue. It holds for any order of the jobs
-        def queued($jobs): . as $j | (.start - .created) + ([$jobs[] | select(.job != $j.job and .end <= $j.created + 2 and .start < $j.start)]
-          | if length == 0 then 0 else (max_by(.end) | queued($jobs)) end);
+        # why: a job is created when the jobs it needs have ended, so those that ended by then come before it. The longest chain of job
+        # times is what the run takes when no job waits for a runner, for any order of the jobs; the rest of its time was waiting
+        def chain($jobs): . as $j | (.end - .start) + ([$jobs[] | select(.job != $j.job and .start < $j.start and .end <= $j.created + 2) | chain($jobs)] | max // 0);
         def row: "| " + (map(tostring) | join(" | ")) + " |";
         . as $jobs
         | ($jobs | group_by(.run) | map({
             run: .[0].run, case: .[0].case, cache: .[0].cache, jobs: .,
             ok: (.[0].attempt == 1 and all(.[]; .conclusion == "success")), attempt: .[0].attempt,
-            queue: (. as $all | max_by(.end) | queued($all)), took: ((map(.end) | max) - (map(.created) | min)),
+            wall: (. as $all | map(chain($all)) | max), took: ((map(.end) | max) - (map(.created) | min)),
             minutes: (map(.end - .start) | add),
             misses: (map(.misses) | add), tasks: (map(.tasks) | add), cached: (map(.cached) | add),
             from: (map(.from) | map(select(. != "")) | unique | join(" ")) })
-          | map(.wall = .took - .queue) | sort_by(.case, .cache, .run)) as $runs
+          | map(.waited = .took - .wall) | sort_by(.case, .cache, .run)) as $runs
         | ($runs | map(select(.ok)) | group_by([.case, .cache])) as $groups
         | (["Case", "Cache", "Green runs", "Wall, min", "Runner minutes", "Cache misses", "Tasks from cache"] | row), "|---|---|---|---|---|---|---|",
           ($groups[] | [.[0].case, .[0].cache, length, (map(.wall) | spread), (map(.minutes) | spread), misses, ({ cached: (map(.cached) | median), tasks: (map(.tasks) | median) } | share)] | row),
@@ -115,9 +117,9 @@ table() {
           ($groups[] | [.[].jobs[]] | group_by(.job) | sort_by(-(map(.end - .start) | median))[]
             | [.[0].case, .[0].cache, .[0].job, (map(.end - .start) | spread), misses,
               ({ cached: (map(.cached) | median), tasks: (map(.tasks) | median) } | share)] | row),
-          "", (["Run", "Case", "Cache", "Result", "Wall, min", "Waited for runners, s", "Runner minutes", "Caches of dev at"] | row), "|---|---|---|---|---|---|---|---|",
+          "", (["Run", "Case", "Cache", "Result", "Wall, min", "Waited, s", "Runner minutes", "Caches of dev at"] | row), "|---|---|---|---|---|---|---|---|",
           ($runs[] | [.run, .case, .cache, (if .ok then "green" elif .attempt > 1 then "attempt \(.attempt), left out" else ([.jobs[] | select(.conclusion != "success") | "\(.job) \(.conclusion)"] | join(", ")) end),
-            (.wall | min1), .queue, (.minutes | min1), (if .from == "" then "none" else .from end)] | row)
+            (.wall | min1), .waited, (.minutes | min1), (if .from == "" then "none" else .from end)] | row)
     ' "$work/all"
     # why: warm runs restore what dev holds at that moment, so runs on both sides of a push to dev do not compare
     if [ "$(jq -r 'select(.from != "").from' "$work/all" | sort -u | wc -l)" -gt 1 ]; then
