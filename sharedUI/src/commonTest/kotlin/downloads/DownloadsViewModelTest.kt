@@ -12,9 +12,13 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.DownloadKind
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.DownloadStatus
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.FakeDownloads
 import io.gitlab.marcosfariasdev.tyba.sharedui.UiTest
+import io.gitlab.marcosfariasdev.tyba.sharedui.filter.FacetKind
+import io.gitlab.marcosfariasdev.tyba.sharedui.filter.FacetValue
+import io.gitlab.marcosfariasdev.tyba.sharedui.filter.Polarity
 import io.gitlab.marcosfariasdev.tyba.sharedui.joinViewModels
 import io.gitlab.marcosfariasdev.tyba.sharedui.library.sectionContentGate
 import io.gitlab.marcosfariasdev.tyba.sharedui.library.sectionDensity
+import io.gitlab.marcosfariasdev.tyba.sharedui.library.sectionInstalledSources
 import io.gitlab.marcosfariasdev.tyba.sharedui.library.sectionItemActions
 import io.gitlab.marcosfariasdev.tyba.sharedui.library.sectionItemStatus
 import io.gitlab.marcosfariasdev.tyba.sharedui.testGraph
@@ -63,6 +67,7 @@ class DownloadsViewModelTest : UiTest() {
         handle,
         graph.prefs,
         sectionItemStatus(graph),
+        sectionInstalledSources(graph),
         sectionDensity(graph),
         sectionContentGate(graph),
         sectionItemActions(graph),
@@ -85,11 +90,28 @@ class DownloadsViewModelTest : UiTest() {
         assertEquals(5L, state.cap)
     }
 
-    @Test fun theFilterIsKeptInTheSavedState() = runTest {
-        val repo = FakeDownloads(listOf(chapter("1", 1.0)))
+    @Test fun theFiltersTheSearchAndTheOrderAreKeptInTheSavedState() = runTest {
+        val repo = FakeDownloads(listOf(chapter("1", 1.0), chapter("2", 2.0, DownloadStatus.QUEUED)))
         val handle = SavedStateHandle()
-        viewModel(repo, handle).setFilter(DownloadFilter.IN_PROGRESS)
-        assertEquals(DownloadFilter.IN_PROGRESS, viewModel(repo, handle.restored()).uiState.first { it.rows != null }.filter)
+        val active = FacetValue(FacetKind.STATUS, DownloadState.ACTIVE.name)
+        viewModel(repo, handle).run {
+            filters.toggleEditor()
+            filters.edit(active, Polarity.INCLUDE)
+            filters.apply()
+            search("series a")
+            sortBy(DownloadSort.SIZE)
+        }
+        val restored = viewModel(repo, handle.restored())
+        val state = restored.uiState.first { it.rows != null }
+        assertEquals("series a", restored.query)
+        assertEquals(setOf(active), state.filter.picks.included[FacetKind.STATUS])
+        assertEquals(DownloadSort.SIZE, state.sort)
+        assertTrue(state.narrowed)
+    }
+
+    @Test fun theFiltersOfferOnlyWhatTheRowsTellApart() = runTest {
+        val state = viewModel(FakeDownloads(listOf(chapter("1", 1.0), chapter("2", 2.0, DownloadStatus.FAILED)))).uiState.first { it.rows != null }
+        assertEquals(mapOf(FacetKind.STATUS to listOf("DONE", "FAILED")), state.filter.offers.mapValues { (_, values) -> values.map { it.id } })
     }
 
     @Test fun anOpenSeriesIsKeptInTheSavedStateAndClosesWhenItsLastChapterGoes() = runTest {
