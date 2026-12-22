@@ -34,4 +34,12 @@
     <string name="settings_backup_hint">创建、恢复、自动备份</string>
     <string name="settings_pages_integrations">第三方集成</string>
     <string name="settings_pages_backup">备份与文件</string>
+    <string name="settings_scope_synced">同步</string>
+    <string name="settings_scope_device">仅此设备</string>
+    <string name="settings_shows_each_source">在每个来源的页面上</string>
+    <string name="settings_shows_each_extension">在每个扩展的页面上</string>
+    <string name="settings_shows_once_hidden">隐藏频道后显示</string>
+    <string name="settings_shows_once_followed">关注内容后显示</string>
+    <string name="settings_shows_once_removed">从存档中移除项目后显示</string>
+    <string name="settings_shows_once_server">添加服务商账号或服务器文件后显示</string>
 </resources>

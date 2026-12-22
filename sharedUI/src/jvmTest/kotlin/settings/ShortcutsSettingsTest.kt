@@ -120,7 +120,7 @@ class ShortcutsSettingsTest {
         onNodeWithTag("shortcut-refusal").assertExists()
         onNodeWithText("Ctrl+Q already does “Quit”.").assertExists()
         assertEquals(Keymap.Default, graph.keymap())
-        onNodeWithText("Replace").performClick()
+        onNodeWithText("Replace").performScrollTo().performClick()
         waitUntil { graph.keymap().keys(Shortcut.Quit).isEmpty() }
         assertEquals(listOf(KeyCombo("1", ctrl = true), KeyCombo("q", ctrl = true)), graph.keymap().keys(Shortcut.GoFeed))
     }

@@ -169,6 +169,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalQrScanner
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalShell
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Section
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SectionHeader
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.SectionScopeLine
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Setting
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SettingNote
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SettingRow
@@ -178,6 +179,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.SettingsSection
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Spacing
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SwitchRow
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.host
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.landsOn
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberPref
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.common_cancel
@@ -332,6 +334,7 @@ fun WireGuardRows(model: SettingsModel) {
     val unavailable = state is TunnelState.Unavailable
     val usable = (source == TunnelSource.FILES && servers.isNotEmpty()) || (source == TunnelSource.PROVIDER && account != null)
 
+    SectionScopeLine(SettingsSection.WIREGUARD)
     SectionHeader(stringResource(SettingsRes.string.net_wireguard_tunnel), WireGuardHeaderInset, help = stringResource(SettingsRes.string.net_tunnel_help), learnMore = LocalShell.current.nav::openTunnelInfo)
     SettingsGroup {
         Box(Modifier.testTag("tunnel-switch")) { SwitchRow(Setting.netTunnel, model.prefs, enabled = !unavailable && usable, supporting = tunnelWarning) }
@@ -344,7 +347,7 @@ fun WireGuardRows(model: SettingsModel) {
         }
         if (status != null) {
             Box(Modifier.testTag("tunnel-status")) {
-                SettingNote(status.first, if (status.second) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant)
+                SettingNote(status.first, color = if (status.second) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
         if (on && proxySet) SettingNote(stringResource(SettingsRes.string.net_tunnel_over_proxy))
@@ -376,7 +379,7 @@ fun WireGuardRows(model: SettingsModel) {
                     enabled = !adding,
                 ) { windscribePicker.launch() }
             }
-            addFailure?.let { SettingNote(failureText(it), MaterialTheme.colorScheme.error) }
+            addFailure?.let { SettingNote(failureText(it), color = MaterialTheme.colorScheme.error) }
         } else {
             val title = when (account) {
                 is MullvadAccount -> stringResource(SettingsRes.string.net_tunnel_provider_mullvad, account.deviceName)
@@ -390,7 +393,7 @@ fun WireGuardRows(model: SettingsModel) {
             SettingRow(Setting.netTunnelProvider, subtitle, title = title) {
                 IconAction(Icons.Default.Delete, stringResource(SettingsRes.string.net_tunnel_provider_remove), { confirmRemove = true }, Modifier.testTag("tunnel-provider-remove"))
             }
-            if (removeFailed) SettingNote(stringResource(SettingsRes.string.net_tunnel_provider_remove_failed), MaterialTheme.colorScheme.error)
+            if (removeFailed) SettingNote(stringResource(SettingsRes.string.net_tunnel_provider_remove_failed), color = MaterialTheme.colorScheme.error)
         }
         ActionRow(Setting.netTunnelImport, stringResource(CoreRes.string.net_tunnel_import), enabled = !unavailable) { picker.launch() }
         Row(Modifier.fillMaxWidth().padding(horizontal = Spacing.gutter), horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
@@ -403,9 +406,9 @@ fun WireGuardRows(model: SettingsModel) {
                 Text(stringResource(SettingsRes.string.net_tunnel_import_qr_image))
             }
         }
-        if (noQr) SettingNote(stringResource(SettingsRes.string.net_tunnel_qr_none), MaterialTheme.colorScheme.error)
+        if (noQr) SettingNote(stringResource(SettingsRes.string.net_tunnel_qr_none), color = MaterialTheme.colorScheme.error)
         invalid.forEach { (name, problem) ->
-            SettingNote(stringResource(SettingsRes.string.net_tunnel_invalid, name, problemText(problem)), MaterialTheme.colorScheme.error)
+            SettingNote(stringResource(SettingsRes.string.net_tunnel_invalid, name, problemText(problem)), color = MaterialTheme.colorScheme.error)
         }
     }
 
@@ -431,7 +434,7 @@ fun WireGuardRows(model: SettingsModel) {
             if (account is WindscribeAccount) SwitchRow(Setting.netTunnelFreePlan, model.prefs)
         }
         if (servers.isNotEmpty()) {
-            Column(Modifier.selectableGroup().testTag("tunnel-servers")) {
+            Column(Modifier.landsOn(Setting.netTunnelServers).selectableGroup().testTag("tunnel-servers")) {
                 servers.forEachIndexed { i, server ->
                     TunnelServerRow(server, source == TunnelSource.FILES && i == current, i, {
                         scope.launch {

@@ -147,7 +147,7 @@ fun DownloadLocationSection(model: SettingsModel, shown: SettingsSection?) {
             LinearWavyProgressIndicator(Modifier.fillMaxWidth())
             SettingNote(stringResource(SettingsRes.string.dlset_moving))
         }
-        error?.let { SettingNote(stringResource(SettingsRes.string.dlset_move_failed, it), MaterialTheme.colorScheme.error) }
+        error?.let { SettingNote(stringResource(SettingsRes.string.dlset_move_failed, it), color = MaterialTheme.colorScheme.error) }
     }
 
     pending?.let { loc ->
