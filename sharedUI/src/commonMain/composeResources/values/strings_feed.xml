@@ -17,7 +17,7 @@
     <string name="feed_frequency_monthly">Monthly</string>
     <string name="feed_frequency_rarely">Rarely</string>
     <string name="feed_hide_watched">Hide finished</string>
-    <string name="feed_hide_watched_help">Hides items you finished: a video or episode watched to the end or marked watched, a comic chapter or book read to the end, an audiobook's last part. Live streams never count as finished. Your choice holds in this view and changes no setting. Every view starts from Hide finished in Recent, in Settings › Feed &amp; library.</string>
+    <string name="feed_hide_watched_help">Hides items you finished: a video or episode watched to the end or marked watched, a comic chapter or book read to the end, an audiobook's last part. Live streams never count as finished. Your choice holds in this view and changes no setting. The list starts from Hide finished in Recent, in Settings › Feed &amp; library, unless a saved view holds its own choice.</string>
     <string name="feed_hide_watched_same">Same as in Settings</string>
     <string name="feed_hide_watched_here_hides">Only in this view. Settings shows finished items.</string>
     <string name="feed_hide_watched_here_shows">Only in this view. Settings hides finished items.</string>
