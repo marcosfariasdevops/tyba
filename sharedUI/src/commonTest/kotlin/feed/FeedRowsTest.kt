@@ -11,7 +11,6 @@ import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertIsDisplayed
-import androidx.compose.ui.test.assertWidthIsAtLeast
 import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasAnyDescendant
@@ -111,7 +110,13 @@ class FeedRowsTest : UiTest() {
         setContent { TestHost(lib) { FeedScreen({}, onOpenSubscriptions = {}) } }
         waitUntilAtLeastOneExists(hasContentDescription("Card comic", substring = true))
         val more = onNode(hasClickAction() and hasAnyDescendant(hasContentDescription("More")) and hasAnyAncestor(hasContentDescription("Card comic", substring = true)), useUnmergedTree = true)
-        more.assertWidthIsAtLeast(48.dp).assertHeightIsAtLeast(48.dp).performClick()
+        // why: these bounds are cut by the card's shape, as its taps are
+        val target = more.fetchSemanticsNode().boundsInRoot
+        with(density) {
+            assertTrue(target.width.toDp() >= 48.dp, "$target")
+            assertTrue(target.height.toDp() >= 48.dp, "$target")
+        }
+        more.performClick()
         waitUntilAtLeastOneExists(isPopup() or isDialog())
     }
 
@@ -127,6 +132,26 @@ class FeedRowsTest : UiTest() {
 
         onNode(hasText("3 episodes", substring = true)).performClick()
         waitUntil { onAllNodes(hasContentDescription("Card e2", substring = true)).fetchSemanticsNodes().isEmpty() }
+    }
+
+    /** A cover beside a video on a phone is so narrow that its count line runs under the menu button. */
+    @Test fun aNarrowGroupsCountLineLeavesItsTitleAndMenuAlone() = runComposeUiTest(360, 900) {
+        val episodes = (1..3).map { item("e$it", ContentType.VIDEO, it * 1_000L).copy(entry = EntryRef("saga", "Saga", number = it.toDouble())) }
+        val lib = library(episodes + mixed.first().copy(publishedAtMillis = now - 9_000))
+        setContent { TestHost(lib) { FeedScreen({}, onOpenSubscriptions = {}) } }
+        waitUntilAtLeastOneExists(hasText("3 episodes", substring = true))
+        val count = onNode(hasText("3 episodes", substring = true)).fetchSemanticsNode().boundsInRoot
+        val more = onNode(hasClickAction() and hasAnyDescendant(hasContentDescription("More")) and !hasAnyDescendant(hasTestTag("card-thumb")) and !hasAnyAncestor(hasContentDescription("Card video", substring = true)), useUnmergedTree = true)
+        val title = onNode(hasText("Saga"), useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
+        val menu = more.fetchSemanticsNode().boundsInRoot
+        with(density) { assertTrue(count.height.toDp() >= 48.dp && menu.width.toDp() >= 48.dp, "$count $menu") }
+        assertTrue(count.right > menu.left, "the count line runs under the menu here")
+        assertTrue(count.top >= title.bottom, "$count is clear of the title $title")
+        assertTrue(count.top >= menu.bottom, "$count is clear of the menu $menu")
+
+        more.performClick()
+        waitUntilAtLeastOneExists(isPopup() or isDialog())
+        onNode(hasContentDescription("Card e2", substring = true)).assertDoesNotExist()
     }
 
     @Test fun scrollingToTheEndOfTheRowsLoadsTheNextPage() = runComposeUiTest(824, 900) {
@@ -166,6 +191,28 @@ class FeedRowsTest : UiTest() {
         art("n30").assertIsDisplayed()
 
         wide = false
+        waitForIdle()
+
+        art("n30").assertIsDisplayed()
+    }
+
+    @Test fun aPaneDraggedNearlyShutKeepsTheGridItsPlace() = runComposeUiTest(1100, 900) {
+        val lib = library(List(60) { item("n$it", if (it % 3 == 0) ContentType.COMIC else ContentType.VIDEO, it * 1_000L) })
+        var width by mutableStateOf(1100.dp)
+        setContent {
+            TestHost(lib, shell = testShell(rail = true)) {
+                Box(Modifier.width(width)) { FeedScreen({}, onOpenSubscriptions = {}) }
+            }
+        }
+        waitUntilAtLeastOneExists(hasContentDescription("Card n0", substring = true))
+        onNode(hasScrollToIndexAction() and !hasAnyAncestor(hasTestTag("feed-highlights"))).performScrollToIndex(30)
+        waitForIdle()
+
+        for (narrow in listOf(40.dp, 8.dp)) {
+            width = narrow
+            waitForIdle()
+        }
+        width = 1100.dp
         waitForIdle()
 
         art("n30").assertIsDisplayed()

@@ -32,6 +32,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.isTraversalGroup
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.Dp
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.chips_more_filter_one
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.chips_more_filters
@@ -88,15 +89,21 @@ private sealed interface Slot {
 
 /**
  * The chips of [segments] on one line; the ones that do not fit go behind a More chip that opens all of them, or [overflow], in a popup.
- * [more] draws that chip and what it opens itself, from the [RowChip.key] of each chip the row has no room for.
+ * [more] draws that chip and what it opens itself, from the [RowChip.key] of each chip the row has no room for. [endMargin] is the room kept after the last chip.
  */
 @Composable
-fun OverflowChipRow(segments: List<ChipSegment>, modifier: Modifier = Modifier, more: (@Composable (hidden: List<Any>) -> Unit)? = null, overflow: (@Composable () -> Unit)? = null) {
+fun OverflowChipRow(
+    segments: List<ChipSegment>,
+    modifier: Modifier = Modifier,
+    endMargin: Dp = LocalGridMargin.current,
+    more: (@Composable (hidden: List<Any>) -> Unit)? = null,
+    overflow: (@Composable () -> Unit)? = null,
+) {
     val flat = segments.flatMapIndexed { si, seg -> seg.chips.map { si to it } }
     val dividers = segments.indices.filter { segments[it].divider }.toSet()
     val hasActive = flat.any { (_, chip) -> chip.selected && !chip.pinned }
     val trigger: @Composable (List<Any>) -> Unit = more ?: { hidden -> MoreFilters(hidden.size, hasActive, segments, overflow) }
-    SubcomposeLayout(modifier.fillMaxWidth().clipToBounds().semantics { isTraversalGroup = true }.padding(horizontal = LocalGridMargin.current)) { c ->
+    SubcomposeLayout(modifier.fillMaxWidth().clipToBounds().semantics { isTraversalGroup = true }.padding(start = LocalGridMargin.current, end = endMargin)) { c ->
         val loose = Constraints(maxHeight = c.maxHeight)
         val spacing = Spacing.sm.roundToPx()
         val collapsible = flat.filter { (si, chip) -> segments[si].collapseRank != null && !chip.pinned && !chip.selected }.map { (_, chip) -> chip.key }
