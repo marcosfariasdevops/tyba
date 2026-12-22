@@ -15,13 +15,16 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.HiddenBy
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.SfwModePref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.SfwStyle
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.FeedKind
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.CollectionFilter
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.ScoreScale
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.ScoreScaleTypes
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.TrackSort
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.scoreScalePref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.withTags
 import io.gitlab.marcosfariasdev.tyba.sharedui.UiTest
+import io.gitlab.marcosfariasdev.tyba.sharedui.filter.FacetKind
+import io.gitlab.marcosfariasdev.tyba.sharedui.filter.FacetSelection
+import io.gitlab.marcosfariasdev.tyba.sharedui.filter.FacetValue
+import io.gitlab.marcosfariasdev.tyba.sharedui.filter.Polarity
 import io.gitlab.marcosfariasdev.tyba.sharedui.joinViewModels
 import io.gitlab.marcosfariasdev.tyba.sharedui.testGraph
 import io.gitlab.marcosfariasdev.tyba.testing.TestGraph
@@ -63,9 +66,22 @@ class TrackingViewModelTest : UiTest() {
 
     private fun work(id: String, status: TrackStatus = TrackStatus.CURRENT, vararg tags: String) = TrackedWork("s", id, ContentType.VIDEO, "Work $id", status = status, addedAtMillis = 1, updatedAtMillis = 1).withTags(tags.toList())
 
-    private fun trackingViewModel(graph: TestGraph, handle: SavedStateHandle = SavedStateHandle()) = TrackingViewModel(graph.tracking, graph.seriesRepository, graph.artwork, handle, graph.prefs).also { made += it }
+    private fun trackingViewModel(graph: TestGraph, handle: SavedStateHandle = SavedStateHandle()) = TrackingViewModel(graph.tracking, graph.seriesRepository, graph.artwork, graph.extensions, handle, graph.prefs).also { made += it }
 
     private fun TestScope.viewModel(graph: TestGraph, handle: SavedStateHandle = SavedStateHandle()): TrackingViewModel = trackingViewModel(graph, handle).also { vm -> backgroundScope.launch { vm.uiState.collect {} } }
+
+    private val completed = FacetValue(FacetKind.STATUS, TrackStatus.COMPLETED.name)
+
+    private val calm = FacetValue(FacetKind.WORK_TAG, "Calm")
+
+    private val series = FacetSelection().include(mediaFacet(FeedKind.SERIES), collectionFacets)
+
+    /** Picks [facets] in the editor of [list] and applies them. */
+    private fun TrackingViewModel.filterBy(list: CollectionList, vararg facets: Pair<FacetValue, Polarity>) {
+        openEditor(list)
+        facets.forEach { (value, polarity) -> edit(value, polarity) }
+        applyEditor()
+    }
 
     // why: what Android does across process death: the handle's saved state, read back into a new handle
     private fun SavedStateHandle.restored(): SavedStateHandle = SavedStateHandle.createHandle(savedStateProvider().saveState(), null)
@@ -104,16 +120,20 @@ class TrackingViewModelTest : UiTest() {
         val graph = testGraph()
         val handle = SavedStateHandle()
         val vm = viewModel(graph, handle)
-        vm.pickFamily(FeedKind.SERIES)
-        vm.pickStatus(cozy, TrackStatus.COMPLETED)
+        vm.filterBy(cozy, completed to Polarity.INCLUDE)
+        vm.pickMedia(cozy, FeedKind.SERIES)
         vm.search(cozy, "work")
+        vm.openEditor(cozy)
+        vm.edit(calm, Polarity.EXCLUDE)
         vm.sortBy(TrackSort.TITLE)
         vm.showStats(true)
         vm.renaming(true)
         vm.deleting(true)
         val again = viewModel(graph, handle.restored())
         val restored = again.uiState.value
-        assertEquals(CollectionFilter(TrackStatus.COMPLETED, "Cozy", FeedKind.SERIES, "work"), restored.filter(cozy))
+        val applied = series.include(completed, collectionFacets)
+        assertEquals(CollectionFilter(cozy, applied, "work"), restored.filter(cozy))
+        assertEquals(applied.exclude(calm, collectionFacets), restored.draft(cozy))
         assertEquals("work", again.query(cozy))
         assertEquals(TrackSort.TITLE, restored.sort)
         assertTrue(restored.stats && restored.renaming && restored.deleting)
@@ -121,8 +141,8 @@ class TrackingViewModelTest : UiTest() {
 
     @Test fun clearingTheFiltersAndClosingTheDialogsResetsThem() = runTest {
         val vm = viewModel(testGraph())
-        vm.pickFamily(FeedKind.SERIES)
-        vm.pickStatus(cozy, TrackStatus.PAUSED)
+        vm.filterBy(cozy, completed to Polarity.EXCLUDE)
+        vm.pickMedia(cozy, FeedKind.SERIES)
         vm.search(cozy, "work")
         vm.showStats(true)
         vm.renaming(true)
@@ -130,23 +150,60 @@ class TrackingViewModelTest : UiTest() {
         vm.showStats(false)
         vm.renaming(false)
         // why: the state follows the repositories, so it shows the picks once the rows are read
-        val state = vm.uiState.first { it.rows != null && it.filter(cozy) == CollectionFilter(tag = "Cozy") && !it.stats }
+        val state = vm.uiState.first { it.rows != null && it.filter(cozy) == CollectionFilter(cozy) && !it.stats }
         assertEquals("", vm.query(cozy))
         assertFalse(state.stats || state.renaming || state.deleting)
     }
 
-    @Test fun theFiltersOfOneListDoNotReachAnother() = runTest {
+    @Test fun theFiltersOfOneListDoNotReachAnotherButItsMediaDoes() = runTest {
         val vm = viewModel(testGraph())
         val all = CollectionList()
-        vm.pickStatus(all, TrackStatus.COMPLETED)
-        vm.pickTag(all, "Cozy")
+        vm.filterBy(all, completed to Polarity.INCLUDE, calm to Polarity.EXCLUDE)
+        vm.pickMedia(all, FeedKind.SERIES)
         vm.search(all, "work")
-        val inAll = vm.uiState.first { it.filter(all) == CollectionFilter(TrackStatus.COMPLETED, "Cozy", query = "work") }
-        assertEquals(CollectionFilter(tag = "Cozy"), inAll.filter(cozy))
+        val picks = series.include(completed, collectionFacets).exclude(calm, collectionFacets)
+        val inAll = vm.uiState.first { it.filter(all) == CollectionFilter(all, picks, "work") }
+        assertEquals(CollectionFilter(cozy, series), inAll.filter(cozy))
         assertEquals("", vm.query(cozy))
-        vm.pickStatus(cozy, TrackStatus.PAUSED)
-        val inCozy = vm.uiState.first { it.filter(cozy) == CollectionFilter(TrackStatus.PAUSED, "Cozy") }
-        assertEquals(CollectionFilter(), inCozy.filter(all))
+        vm.filterBy(cozy, completed to Polarity.INCLUDE)
+        val inCozy = vm.uiState.first { it.filter(cozy) == CollectionFilter(cozy, series.include(completed, collectionFacets)) }
+        assertEquals(CollectionFilter(all, series), inCozy.filter(all))
+    }
+
+    @Test fun theEditorStagesItsPicksUntilTheyAreApplied() = runTest {
+        val vm = viewModel(testGraph())
+        val all = CollectionList()
+        vm.filterBy(all, completed to Polarity.INCLUDE)
+        vm.openEditor(all)
+        vm.edit(completed, Polarity.EXCLUDE)
+        vm.edit(calm, Polarity.INCLUDE)
+        vm.edit(calm, null)
+        val open = vm.uiState.first { it.draft(all) == FacetSelection().exclude(completed, collectionFacets) }
+        assertEquals(FacetSelection().include(completed, collectionFacets), open.filter(all).facets)
+        assertNull(open.draft(cozy))
+        vm.closeEditor()
+        val closed = vm.uiState.first { it.draft(all) == null }
+        assertEquals(FacetSelection().include(completed, collectionFacets), closed.filter(all).facets)
+        vm.openEditor(all)
+        vm.resetEditor()
+        assertEquals(FacetSelection(), vm.uiState.first { it.draft(all) != null && it.draft(all) != closed.filter(all).facets }.draft(all))
+        vm.applyEditor()
+        assertNull(vm.uiState.first { it.filter(all) == CollectionFilter() && it.draft == null }.draft(all))
+    }
+
+    @Test fun removingAndClearingChipsKeepTheSearchAndTheQuickMediaPick() = runTest {
+        val vm = viewModel(testGraph())
+        val all = CollectionList()
+        vm.filterBy(all, completed to Polarity.INCLUDE, calm to Polarity.EXCLUDE)
+        vm.pickMedia(all, FeedKind.SERIES)
+        vm.search(all, "work")
+        vm.removeFilter(all, calm)
+        vm.uiState.first { it.filter(all) == CollectionFilter(all, series.include(completed, collectionFacets), "work") }
+        vm.clearApplied(all)
+        vm.uiState.first { it.filter(all) == CollectionFilter(all, series, "work") }
+        vm.filterBy(all, mediaFacet(FeedKind.COMICS) to Polarity.INCLUDE)
+        vm.clearApplied(all)
+        assertEquals("work", vm.uiState.first { it.filter(all) == CollectionFilter(all, query = "work") }.filter(all).query)
     }
 
     private fun opened(finished: Boolean) = HistoryEntry("s", "a-1", ContentType.VIDEO, "E1", "u", lastWatchedAtMillis = 5, finished = finished, entry = EntryRef("a", "Work a", null, null, 1.0))
