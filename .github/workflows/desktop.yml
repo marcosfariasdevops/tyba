@@ -2,8 +2,9 @@ name: desktop
 
 # Builds the Windows MSI and the macOS DMGs with Compose's nativeDistributions (jpackage), each on a runner of its own OS, since jpackage
 # packages only for the OS it runs on (ADR 0001). release.yml calls it with upload, which attaches the packages to the tag's GitHub
-# release; a pull request or a push to dev that changes desktop package inputs builds them too, so a broken package shows before a release, and
-# keeps them as a short-lived Actions artifact.
+# release. A pull request or a push to dev builds them only when it changes how they are packaged, and every night builds them from dev,
+# which is where a Kotlin change that breaks a package shows (docs/testing.md, Desktop packages). Those runs keep the packages as a
+# short-lived Actions artifact.
 on:
   workflow_call:
     inputs:
@@ -11,93 +12,50 @@ on:
         description: Attach the packages to the GitHub release of the tag that runs the caller
         type: boolean
         default: false
+  # why: dev is the default branch, so the schedule builds dev. In this workflow, not a job of nightly.yml, so a failure
+  # has its own run and issue (nightly-report.yml) and is not lost among the fuzzing findings. Off the full hour, when GitHub delays schedules most
+  schedule:
+    - cron: '23 3 * * *'
+  # why: builds the packages of a branch on request, for a Kotlin change that could break one (gh workflow run desktop.yml --ref <branch>)
+  workflow_dispatch:
   # why: a pull request into a milestone branch runs the light gate (ADR 0024); the milestone's pull request into dev builds the packages
+  # when the milestone changed the packaging
   pull_request:
     branches-ignore: ['milestone/**']
+    # why: only what decides how a package is made. macOS runners are scarce, none of the first 32 red runs came from a Kotlin change, and
+    # the nightly run builds the rest (#1549)
     paths:
-      - 'desktopApp/**'
-      - 'ui-core/**'
-      - 'feature-reader/**'
-      - 'feature-player/**'
-      - 'feature-subscriptions/**'
-      - 'feature-settings/**'
-      - 'sharedUI/**'
-      - 'sharedLogic/**'
-      - 'extension-api/**'
-      - 'build-logic/**'
-      - 'config/compose/**'
+      - 'desktopApp/build.gradle.kts'
+      - 'desktopApp/proguard-rules.pro'
       - 'packaging/**'
+      - 'build-logic/**'
+      - 'gradle/**'
+      - 'build.gradle.kts'
+      - 'settings.gradle.kts'
+      - 'gradle.properties'
       - 'scripts/ci/jdk.sh'
       - 'scripts/release/**'
-      - 'build.gradle.kts'
-      - 'gradle.properties'
-      - 'gradle/**'
-      - 'CHANGELOG.md'
-      - 'LICENSE'
-      - 'settings.gradle.kts'
-      - '.github/actions/gradle/**'
       - '.github/workflows/desktop.yml'
-      - '.github/workflows/release.yml'
-      - '!desktopApp/src/test/**'
-      - '!ui-core/src/androidMain/**'
-      - '!ui-core/src/*Test/**'
-      - '!feature-reader/src/androidMain/**'
-      - '!feature-reader/src/*Test/**'
-      - '!feature-player/src/androidMain/**'
-      - '!feature-player/src/*Test/**'
-      - '!feature-subscriptions/src/androidMain/**'
-      - '!feature-settings/src/androidMain/**'
-      - '!feature-subscriptions/src/*Test/**'
-      - '!feature-settings/src/*Test/**'
-      - '!sharedUI/src/androidMain/**'
-      - '!sharedUI/src/*Test/**'
-      - '!sharedLogic/src/androidMain/**'
-      - '!sharedLogic/src/*Test/**'
-      - '!extension-api/src/*Test/**'
+      - '!packaging/flatpak/**'
+      - '!build-logic/convention/src/test/**'
       - '!**/AGENTS.md'
   push:
     branches: [dev]
     # why: the same list as pull_request
     paths:
-      - 'desktopApp/**'
-      - 'ui-core/**'
-      - 'feature-reader/**'
-      - 'feature-player/**'
-      - 'feature-subscriptions/**'
-      - 'feature-settings/**'
-      - 'sharedUI/**'
-      - 'sharedLogic/**'
-      - 'extension-api/**'
-      - 'build-logic/**'
-      - 'config/compose/**'
+      - 'desktopApp/build.gradle.kts'
+      - 'desktopApp/proguard-rules.pro'
       - 'packaging/**'
+      - 'build-logic/**'
+      - 'gradle/**'
+      - 'build.gradle.kts'
+      - 'settings.gradle.kts'
+      - 'gradle.properties'
       - 'scripts/ci/jdk.sh'
       - 'scripts/release/**'
-      - 'build.gradle.kts'
-      - 'gradle.properties'
-      - 'gradle/**'
-      - 'CHANGELOG.md'
-      - 'LICENSE'
-      - 'settings.gradle.kts'
-      - '.github/actions/gradle/**'
       - '.github/workflows/desktop.yml'
-      - '.github/workflows/release.yml'
-      - '!desktopApp/src/test/**'
-      - '!ui-core/src/androidMain/**'
-      - '!ui-core/src/*Test/**'
-      - '!feature-reader/src/androidMain/**'
-      - '!feature-reader/src/*Test/**'
-      - '!feature-player/src/androidMain/**'
-      - '!feature-player/src/*Test/**'
-      - '!feature-subscriptions/src/androidMain/**'
-      - '!feature-settings/src/androidMain/**'
-      - '!feature-subscriptions/src/*Test/**'
-      - '!feature-settings/src/*Test/**'
-      - '!sharedUI/src/androidMain/**'
-      - '!sharedUI/src/*Test/**'
-      - '!sharedLogic/src/androidMain/**'
-      - '!sharedLogic/src/*Test/**'
-      - '!extension-api/src/*Test/**'
+      - '!packaging/flatpak/**'
+      - '!build-logic/convention/src/test/**'
       - '!**/AGENTS.md'
 
 # why: a newer push to a pull request makes the older packages moot; a release run (workflow_call) is never cancelled
@@ -169,7 +127,9 @@ jobs:
   # why: only this job writes, and only when release.yml asks; the package jobs keep the read-only token
   upload:
     needs: package
-    if: ${{ inputs.upload }}
+    # why: a macOS job GitHub finds no runner for must not hold back the packages that built (#1549, release 0.14.0). The run stays red, and
+    # rerunning its failed jobs builds the missing package and runs this again, which replaces the files
+    if: ${{ !cancelled() && inputs.upload }}
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     permissions:

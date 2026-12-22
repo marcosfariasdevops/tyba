@@ -6,6 +6,7 @@
 #   sh scripts/ci/nightly.sh changed <job> <module>...  prints run=true|false: whether a module changed since <job> last passed
 #   sh scripts/ci/nightly.sh passed <job>               records HEAD as the commit <job> last passed
 #   sh scripts/ci/nightly.sh pitest                     runs the PIT groups that changed, the longest waiting first, within the budget
+#   sh scripts/ci/nightly.sh report <workflow> <conclusion> <run id>  opens, comments on or closes the workflow's issue (needs gh and GH_REPO)
 # NIGHTLY_STATE (default $RUNNER_TEMP/tyba-nightly) holds the state; NIGHTLY_FORCE=1 runs every job and group whatever changed;
 # PIT_BUDGET_MINUTES (default 20) bounds the pitest command and PIT_GROUPS (names separated by spaces, default all) limits it; NIGHTLY_HEAD (default HEAD) is the commit changed compares, for the tests.
 set -eu
@@ -98,6 +99,33 @@ END
     [ -z "$failed" ] || { echo "pitest failed:$failed"; exit 1; }
 }
 
+# why: GitHub tells only the account that last changed the cron line, and red nights went unread for a week (#1549). One open issue per
+# workflow, assigned to the owner: a red night opens it or comments on it, a green one closes it
+report() {
+    title="The nightly run of $1 fails"
+    url="https://github.com/$GH_REPO/actions/runs/$3"
+    # why: no pipe after gh, which would hide its failure and open a second issue
+    issue=$(gh issue list --label nightly --state open --json number,title --jq "map(select(.title == \"$title\"))[0].number // empty")
+    # why: any other conclusion is red, cancelled and timed_out too: nothing says dev is good, and a job over its time limit is cancelled
+    if [ "$2" = success ]; then
+        [ -z "$issue" ] || gh issue close "$issue" --comment "Green again: $url"
+        return
+    fi
+    jobs=$(gh api "repos/$GH_REPO/actions/runs/$3/jobs?per_page=100" \
+        --jq '.jobs[] | select(.conclusion != "success" and .conclusion != "skipped") | "- \(.name): \(.conclusion)"')
+    body="Not green on dev ($2): $url
+
+$jobs
+
+A job that is cancelled with no steps got no runner from GitHub: \`gh run rerun $3 --failed\`. A green nightly run closes this issue."
+    if [ -n "$issue" ]; then
+        gh issue comment "$issue" --body "$body"
+    else
+        gh label create nightly --color d93f0b --description "Opened and closed by the nightly report" --force
+        gh issue create --title "$title" --label nightly --assignee "${GH_REPO%%/*}" --body "$body"
+    fi
+}
+
 case ${1:-} in
     changed)
         shift
@@ -105,5 +133,6 @@ case ${1:-} in
         ;;
     passed) passed "$2" ;;
     pitest) pitest ;;
-    *) echo "usage: $0 changed <job> <module>... | passed <job> | pitest" >&2; exit 2 ;;
+    report) report "$2" "$3" "$4" ;;
+    *) echo "usage: $0 changed <job> <module>... | passed <job> | pitest | report <workflow> <conclusion> <run id>" >&2; exit 2 ;;
 esac

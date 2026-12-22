@@ -41,7 +41,7 @@ touches() {
         # why: only coverageRatchet reads the floors, and only detekt (build-logic's too, #756) reads its config (#545)
         config/coverage/floors.properties) echo ratchet ;;
         config/detekt/*) echo detekt ;;
-        scripts/* | docs/* | packaging/* | .agents/* | .claude/* | .codex/* | .github/workflows/nightly.yml | .github/workflows/release.yml | .github/workflows/pr-agent.yml | .github/workflows/review.yml | .github/workflows/record-screenshots.yml | .github/workflows/benchmark.yml) echo none ;;
+        scripts/* | docs/* | packaging/* | .agents/* | .claude/* | .codex/* | .github/workflows/nightly.yml | .github/workflows/nightly-report.yml | .github/workflows/release.yml | .github/workflows/pr-agent.yml | .github/workflows/review.yml | .github/workflows/record-screenshots.yml | .github/workflows/benchmark.yml) echo none ;;
         # why: GitHub's own files: the issue templates and any Markdown under .github (pull request template, an action's README); no
         # workflow reads them (#545)
         .github/ISSUE_TEMPLATE/* | .github/*.md) echo none ;;
