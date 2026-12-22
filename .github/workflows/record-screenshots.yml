@@ -7,6 +7,10 @@ name: record-screenshots
 # (a fork's refs/pull/<n>/head, say) would run untrusted code that could poison the default branch's caches
 on:
   workflow_dispatch:
+    inputs:
+      scenes:
+        description: Test functions of ScreenshotTest to record, separated by spaces, such as feedManageViews playlist; empty for all
+        default: ''
 
 permissions:
   contents: read
@@ -43,8 +47,10 @@ jobs:
             sudo apt-get install -y -qq --no-install-recommends $LIBS >/dev/null
           fi
       - name: record
-        # why: one part's failed scene must not keep the other parts from recording
-        run: ./gradlew :sharedUI:recordScreenshots --continue
+        # why: the names reach the shell only as this variable, and the script takes none that is not in the source (#1548)
+        env:
+          SCENES: ${{ inputs.scenes }}
+        run: sh scripts/ci/record-scenes.sh
       - name: goldens
         # why: a failed scene keeps its old PNG, and the others are worth more than a second full run
         if: success() || failure()
