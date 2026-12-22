@@ -1,0 +1,231 @@
+package io.gitlab.marcosfariasdev.tyba.sharedui.detail
+
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Immutable
+import androidx.compose.ui.graphics.vector.ImageVector
+import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentRating
+import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
+import io.gitlab.marcosfariasdev.tyba.extensionapi.EntryTerm
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.LinkContext
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.CardShape
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.updates.NotifyMode
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.ItemMenuEvents
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.LinkEvents
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.detail_fact_category
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.detail_fact_creator
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.detail_fact_duration
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.detail_fact_entries
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.detail_fact_likes
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.detail_fact_narrator
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.detail_fact_original_title
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.detail_fact_published
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.detail_fact_rating
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.detail_fact_source
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.detail_fact_status
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.detail_fact_subscribers
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.detail_fact_type
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.detail_fact_views
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.detail_fact_year
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.langrows_languages
+import org.jetbrains.compose.resources.StringResource
+
+/**
+ * What a detail page shows (docs/ui.md, "Detail pages"): a work or collection, a creator or publisher, or one publication. A screen maps its
+ * own state to it and hands it to [DetailPage]. What the source or the app does not know stays null or empty and is not drawn; nothing is
+ * filled in for it. A capability the object lacks (follow, download) is a null in [actions], not a disabled button.
+ */
+@Immutable
+class DetailModel(
+    val identity: DetailIdentity,
+    val actions: DetailActions = DetailActions(),
+    /** The user's own progress, never the unread or the Inbox count; null while nothing is known. */
+    val progress: DetailProgress? = null,
+    /** The page's About; null for an object with nothing to say beyond its header. */
+    val about: DetailAbout? = null,
+    /** What only this surface has under its actions: a source's error with its recovery, a media link's members. Not drawn while the content gate blurs the page. */
+    val notice: (@Composable () -> Unit)? = null,
+)
+
+/**
+ * Who or what the page is about. [title] is shown whole; [sourceName] is the source's name for people (`sourceLabel`).
+ *
+ * [source] (the source key) and [rating] decide what the content gate does with the whole page, so a screen never hides or masks anything
+ * itself. An object of several sources (a media link) has a null [source], which counts as a general one, and passes the strictest rating of its members.
+ *
+ * A null [rating] is the source's default, so for a general source it means safe. While the detail that carries the rating loads, pass the
+ * rating already stored for it, or [ratingPending] when there is none: in SFW mode the page is then masked and its rows get the strictest
+ * rating. Once the load ends, with a rating or without, or with an error, [ratingPending] is false.
+ */
+@Immutable
+class DetailIdentity(
+    val title: String,
+    val source: String?,
+    /** Null where the surface already shows it (the player) or there is none. */
+    val art: DetailArt? = null,
+    val rating: ContentRating? = null,
+    val ratingPending: Boolean = false,
+    val sourceName: String? = null,
+    val creators: List<DetailCreator> = emptyList(),
+    val type: ContentType? = null,
+    val year: Int? = null,
+    val status: PublicationStatus? = null,
+    /** The title in the work's own language, for About. */
+    val originalTitle: String? = null,
+    /** A wide decorative image over the header; one that does not load leaves no space. */
+    val banner: String? = null,
+)
+
+/** Whether the publisher still adds to a work; not the user's own status, which is [DetailSave.status]. */
+enum class PublicationStatus { ONGOING, COMPLETE }
+
+/** Someone who made it; [onOpen] opens their page when the source has one. */
+@Immutable
+class DetailCreator(val name: String, val onOpen: (() -> Unit)? = null)
+
+/** The art beside the title. */
+sealed interface DetailArt {
+    /** A cover or a frame in [shape] (`cardShape`): [pinned] is the user's own image, [onOpen] the cover viewer. */
+    @Immutable
+    class Cover(val candidates: List<String>, val type: ContentType, val shape: CardShape, val pinned: ByteArray? = null, val onOpen: (() -> Unit)? = null) : DetailArt
+
+    /** A creator's round avatar; without an image, the title's initial. */
+    @Immutable
+    class Portrait(val imageUrl: String? = null) : DetailArt
+
+    /** A playlist's first covers. */
+    @Immutable
+    class Collage(val thumbnails: List<String?>) : DetailArt
+}
+
+/**
+ * What the user can do. The parts are independent: saving never follows, following never saves, and the bell belongs to a follow.
+ * [primary] is the page's one filled button. [secondary] are labelled buttons in order of use (Download, Shuffle, Hide): a header shows at most
+ * three labelled buttons with Save and Follow, two below medium, and puts the rest first in the overflow, before [overflow].
+ */
+@Immutable
+class DetailActions(
+    val primary: DetailPrimary? = null,
+    val save: DetailSave? = null,
+    val follow: DetailFollow? = null,
+    val secondary: List<DetailAction> = emptyList(),
+    val overflow: List<DetailAction> = emptyList(),
+)
+
+/** The main action and, when it cannot run, why. */
+sealed interface DetailPrimary {
+    /**
+     * Opens an entry. [step] and [type] pick the words (Start reading, Continue watching, Listen again). [target] is the entry's short label
+     * (`entryLabel`: "Ch. 12"), never its title, so the button stays short; [resume] says where it resumes and shows under the button.
+     * [label] replaces the words where they do not fit ("Play all"); like every action's label it never names the object, its creator or an entry.
+     * A null [type] is for mixed contents, which play.
+     */
+    @Immutable
+    class Ready(
+        val step: DetailStep,
+        val type: ContentType?,
+        val target: String? = null,
+        val resume: String? = null,
+        val label: String? = null,
+        val onClick: () -> Unit,
+    ) : DetailPrimary
+
+    /** The entry to open is not known yet. */
+    data object Loading : DetailPrimary
+
+    /** Finding it failed: [message] and a button that tries again. */
+    @Immutable
+    class Failed(val message: String?, val onRetry: () -> Unit) : DetailPrimary
+
+    /** Nothing here can be opened: said in words, with no button. */
+    @Immutable
+    class Unavailable(val reason: String? = null) : DetailPrimary
+}
+
+/** Where the user stands with what the primary action opens. [AGAIN] is only for something finished. */
+enum class DetailStep { OPEN, START, CONTINUE, AGAIN }
+
+/** Save to the library: [status] is the library's own word for where the work is ("Reading"), null while it is not saved. Not [enabled] while it cannot run yet (the work still loads, a save is running). */
+@Immutable
+class DetailSave(val status: String?, val enabled: Boolean = true, val onClick: () -> Unit)
+
+/** Follow for new publications. [bell] shows only while [followed]. */
+@Immutable
+class DetailFollow(val followed: Boolean, val onChange: (Boolean) -> Unit, val bell: DetailBell? = null)
+
+/** How a follow notifies, and whether the Inbox shows it (`NotifyBellAction`). */
+@Immutable
+class DetailBell(val mode: NotifyMode, val onMode: (NotifyMode) -> Unit, val inInbox: Boolean, val onInbox: (Boolean) -> Unit)
+
+/** One more action: a button or an overflow row. [label] shows also on a page the content gate blurs, so it says what the action does ("Download chapters") and never names the object, its creator or an entry. */
+@Immutable
+class DetailAction(val label: String, val icon: ImageVector, val enabled: Boolean = true, val onClick: () -> Unit)
+
+/**
+ * How far the user is. With [term], [finished] entries of [total] ("Finished: 3 of 12 chapters"); without it, a position in one publication
+ * (seconds, pages) that only the bar shows, with [location] as its words ("12:30 of 40:00"). An unknown [total] draws no bar and no percent.
+ */
+@Immutable
+class DetailProgress(val finished: Int, val total: Int? = null, val term: EntryTerm? = null, val location: String? = null) {
+    // why: a source that counts fewer entries than the user finished does not know the total, so it gives no share of it
+    val knownTotal: Int? get() = total?.takeIf { it > 0 && it >= finished }
+
+    /** The finished share, or null while the total is unknown. */
+    val fraction: Float? get() = knownTotal?.let { finished.coerceAtLeast(0).toFloat() / it }
+}
+
+/** Everything else known about it. The identity's own facts are added by the page; an empty part has no heading. */
+@Immutable
+class DetailAbout(
+    val synopsis: DetailSynopsis? = null,
+    val facts: List<DetailFact> = emptyList(),
+    /** The source's genres and tags. */
+    val tags: List<DetailTag> = emptyList(),
+    /** The user's own tags. */
+    val myTags: List<String> = emptyList(),
+    /** The user's library entry: status, score, notes, dates. */
+    val libraryEntry: (@Composable () -> Unit)? = null,
+    /** Opens it at its source. */
+    val onOpenSource: (() -> Unit)? = null,
+)
+
+/** The full description, and what its links need (`LinkedText`). With [onSeek] (the player's details) its timestamps seek [current], the item that plays. */
+@Immutable
+class DetailSynopsis(
+    val text: String,
+    val context: LinkContext,
+    val links: LinkEvents,
+    val menu: ItemMenuEvents,
+    val current: PlayItem? = null,
+    val onSeek: ((Long) -> Unit)? = null,
+    val onPlay: (PlayItem) -> Unit,
+)
+
+/** A genre or tag of the source; [onOpen] lists its works when the source gives the tag an id and can list it. */
+@Immutable
+class DetailTag(val name: String, val onOpen: (() -> Unit)? = null)
+
+/** One labelled row; [value] is already in words. A screen's fact replaces the identity's own of the same [kind]. */
+@Immutable
+class DetailFact(val kind: DetailFactKind, val value: String, val onOpen: (() -> Unit)? = null)
+
+/** The facts a page can state, in the order it lists them. */
+enum class DetailFactKind(val label: StringResource) {
+    ORIGINAL_TITLE(CoreRes.string.detail_fact_original_title),
+    CREATOR(CoreRes.string.detail_fact_creator),
+    NARRATOR(CoreRes.string.detail_fact_narrator),
+    TYPE(CoreRes.string.detail_fact_type),
+    CATEGORY(CoreRes.string.detail_fact_category),
+    YEAR(CoreRes.string.detail_fact_year),
+    PUBLISHED(CoreRes.string.detail_fact_published),
+    STATUS(CoreRes.string.detail_fact_status),
+    ENTRIES(CoreRes.string.detail_fact_entries),
+    DURATION(CoreRes.string.detail_fact_duration),
+    LANGUAGES(CoreRes.string.langrows_languages),
+    RATING(CoreRes.string.detail_fact_rating),
+    SUBSCRIBERS(CoreRes.string.detail_fact_subscribers),
+    VIEWS(CoreRes.string.detail_fact_views),
+    LIKES(CoreRes.string.detail_fact_likes),
+    SOURCE(CoreRes.string.detail_fact_source),
+}
