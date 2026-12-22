@@ -249,28 +249,29 @@ internal fun SeriesScreen(route: SeriesRoute, onPlay: (PlayItem) -> Unit, onBack
         val contents = DetailContents(
             stringResource(body.terms.entry.titleRes()),
             { w -> if (body.shelved) shelfLayout(w) else gridLayout(settings.density, w) },
+            items = { layout, rating ->
+                if (loadRecovery != null) {
+                    item(key = "load-recovery", span = { GridItemSpan(maxLineSpan) }, contentType = "note") {
+                        SourceRecovery(loadRecovery.first, loadRecovery.second, extensions, device, Modifier.padding(horizontal = layout.inset, vertical = Spacing.sm))
+                    }
+                }
+                if (isLocal && !hasCopy) {
+                    item(key = "not-here", span = { GridItemSpan(maxLineSpan) }, contentType = "empty") {
+                        EmptyState(
+                            Icons.Default.AutoStories,
+                            stringResource(Res.string.local_not_here),
+                            Modifier.heightIn(max = 320.dp),
+                            actionLabel = stringResource(Res.string.local_open_file),
+                            onAction = openBookFile,
+                            actionIcon = Icons.Default.AutoStories,
+                        )
+                    }
+                } else {
+                    seriesBody(body, layout, volumeActions, rating, onPlay)
+                }
+            },
             loading = body.loadingEntries,
-        ) { layout, rating ->
-            if (loadRecovery != null) {
-                item(key = "load-recovery", span = { GridItemSpan(maxLineSpan) }, contentType = "note") {
-                    SourceRecovery(loadRecovery.first, loadRecovery.second, extensions, device, Modifier.padding(horizontal = layout.inset, vertical = Spacing.sm))
-                }
-            }
-            if (isLocal && !hasCopy) {
-                item(key = "not-here", span = { GridItemSpan(maxLineSpan) }, contentType = "empty") {
-                    EmptyState(
-                        Icons.Default.AutoStories,
-                        stringResource(Res.string.local_not_here),
-                        Modifier.heightIn(max = 320.dp),
-                        actionLabel = stringResource(Res.string.local_open_file),
-                        onAction = openBookFile,
-                        actionIcon = Icons.Default.AutoStories,
-                    )
-                }
-            } else {
-                seriesBody(body, layout, volumeActions, rating, onPlay)
-            }
-        }
+        )
         DetailPage(
             detail,
             "series",

@@ -1,11 +1,14 @@
 package io.gitlab.marcosfariasdev.tyba.sharedui.detail
 
 import androidx.compose.foundation.ScrollState
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyGridScope
@@ -14,6 +17,7 @@ import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.PrimaryScrollableTabRow
 import androidx.compose.material3.PrimaryTabRow
 import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
@@ -31,11 +35,16 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentRating
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.FeedDensity
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ContentVisibility
@@ -46,6 +55,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.HeaderBeside
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalContentGate
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.MediaGrid
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.RefreshBox
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.Spacing
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.atLeastExpanded
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.gridLayout
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.masked
@@ -65,8 +75,6 @@ class DetailContents(
     val label: String,
     /** The grid for a main column of this width (`gridLayout(density, width)`). */
     val layout: @Composable (width: Dp) -> GridLayout,
-    /** [items] are only the loading rows so far. Once they are the real ones, a page the user comes back to returns to the row it was left at. */
-    val loading: Boolean = false,
     /**
      * The rows, with their own section tabs, empty and error states and paging. The page draws them also while the content gate blurs it, so
      * every row goes through the gate (`MediaEntry`, `withoutHidden`) with its own rating, or `rating` when it has none: the page's, and the strictest
@@ -74,6 +82,30 @@ class DetailContents(
      * leave the gate's empty state, which is not true yet. Keys starting with "detail-" are the page's.
      */
     val items: LazyGridScope.(layout: GridLayout, rating: ContentRating?) -> Unit,
+    /** The contents' own tabs, when their tabs are what the page is about (a creator's Videos and Live, a media link's members); null for contents with none. */
+    val sections: DetailSections? = null,
+    /** [items] are only the loading rows so far. Once they are the real ones, a page the user comes back to returns to the row it was left at. */
+    val loading: Boolean = false,
+)
+
+/**
+ * The contents' own tabs, [selected] by key, in one row with About, so a page has no tab row under another. They stay from expanded, where About is
+ * in the supporting pane; a single section only names the contents' tab. The rows are always the selected section's.
+ */
+@Immutable
+class DetailSections(val all: List<DetailSection>, val selected: String, val onSelect: (key: String) -> Unit)
+
+/**
+ * One tab of the contents. [description] is read in place of [label] and [mark] where the label alone does not tell two apart; [mark] is drawn
+ * before the label (a source's icon). The page draws both also while the content gate blurs it, so a label that names someone comes masked.
+ */
+@Immutable
+class DetailSection(
+    val key: String,
+    val label: String,
+    val description: String? = null,
+    val tag: String = "detail-section",
+    val mark: (@Composable () -> Unit)? = null,
 )
 
 /**
@@ -168,7 +200,8 @@ fun rememberDetailPageState(): DetailPageState {
 /**
  * The one layout of a detail page (docs/ui.md, "Detail pages"), from its own width:
  * - below expanded, one column: [model]'s header, then primary tabs for [contents] (shown first) and About. With only one of the two there are no tabs.
- * - from expanded, [HeaderBeside]: header and About in the supporting pane, [contents] in the main pane, each with its own scroll and no tabs.
+ * - from expanded, [HeaderBeside]: header and About in the supporting pane, [contents] in the main pane, each with its own scroll and no tabs but the contents' own.
+ * Contents with tabs of their own ([DetailContents.sections]) share that one row with About.
  * Without [contents] the page stays one column at every width. A page whose contents are still to load passes them from its first composition, with
  * loading rows and [DetailContents.loading]: null meanwhile, it would show another layout and lose the row it was left at.
  *
@@ -200,9 +233,12 @@ fun DetailPage(
     val grid = if (about != null && contents != null && state.tab == DetailTab.ABOUT) state.aboutGrid else state.contentsGrid
     var paneHeader by remember { mutableIntStateOf(0) }
     val headerGone by remember(state, grid, beside) { derivedStateOf { if (beside) paneHeader in 1..state.paneScroll.value else grid.firstVisibleItemIndex > 0 } }
+    val ownTabs = contents?.sections.needTabs()
+    // why: only the rows the narrow list has and the wide one lacks move a row's place, and the sections' tabs are in both
+    val lead = TABS_INDEX + (if (contents != null && (about != null || ownTabs)) 1 else 0) - (if (ownTabs) 1 else 0)
     // why: runs before the grid is measured, so the contents never show at the other layout's place
     SideEffect {
-        state.arrange(beside, lead = if (about != null && contents != null) TABS_INDEX + 1 else TABS_INDEX)
+        state.arrange(beside, lead)
         if (contents?.loading == false) state.settle()
     }
     LaunchedEffect(state) { state.settleOnScroll() }
@@ -244,14 +280,14 @@ fun DetailPage(
 @Composable
 private fun DetailColumn(model: DetailModel, about: DetailAbout?, contents: DetailContents?, width: Dp, beside: Boolean, state: DetailPageState, onSfwOff: () -> Unit) {
     val inColumn = about != null && !beside
-    val tabs = inColumn && contents != null
+    val tabs = contents != null && (inColumn || contents.sections.needTabs())
     val showsAbout = inColumn && (contents == null || state.tab == DetailTab.ABOUT)
     val shown = contents.takeUnless { showsAbout }
     val rating = LocalContentGate.current.ratingOf(model.identity)
     val layout = shown?.layout?.invoke(width) ?: gridLayout(FeedDensity(list = true), width, multiColumnList = false)
-    MediaGrid(layout, if (tabs && showsAbout) state.aboutGrid else state.contentsGrid) {
+    MediaGrid(layout, if (contents != null && showsAbout) state.aboutGrid else state.contentsGrid) {
         if (!beside) item(key = "detail-header", span = { GridItemSpan(maxLineSpan) }, contentType = "detail-header") { DetailHeader(model, width, layout.inset, onSfwOff) }
-        if (tabs) item(key = "detail-tabs", span = { GridItemSpan(maxLineSpan) }, contentType = "detail-tabs") { DetailTabs(state.tab, contents.label, state::select) }
+        if (tabs) item(key = "detail-tabs", span = { GridItemSpan(maxLineSpan) }, contentType = "detail-tabs") { DetailTabs(contents, about = inColumn, state, layout.inset) }
         if (showsAbout) {
             item(key = "detail-about", span = { GridItemSpan(maxLineSpan) }, contentType = "detail-about") {
                 DetailAboutContent(model, titled = !tabs, Modifier.padding(horizontal = layout.inset))
@@ -261,8 +297,52 @@ private fun DetailColumn(model: DetailModel, about: DetailAbout?, contents: Deta
     }
 }
 
+// why: one section is the contents, so it shares two even tabs with About as any other page does, and needs none without it
+private fun DetailSections?.needTabs() = this != null && all.size > 1
+
+/** One row of tabs: the contents' [DetailSections], or the contents under one name, then About when it is in this column ([about]). */
 @Composable
-private fun DetailTabs(tab: DetailTab, contentsLabel: String, onPick: (DetailTab) -> Unit) = PrimaryTabRow(tab.ordinal, Modifier.fillMaxWidth().selectableGroup()) {
+private fun DetailTabs(contents: DetailContents, about: Boolean, state: DetailPageState, inset: Dp) {
+    val sections = contents.sections
+    if (sections == null || !sections.needTabs()) return ContentsAndAboutTabs(state.tab, sections?.all?.singleOrNull()?.label ?: contents.label, state::select)
+    val showsAbout = about && state.tab == DetailTab.ABOUT
+    val open = if (showsAbout) sections.all.size else sections.all.indexOfFirst { it.key == sections.selected }.coerceAtLeast(0)
+    PrimaryScrollableTabRow(open, Modifier.testTag("detail-sections"), minTabWidth = 0.dp, edgePadding = (inset - Spacing.md).coerceAtLeast(0.dp)) {
+        sections.all.forEachIndexed { i, s ->
+            val description = s.description
+            SectionTab(
+                i == open,
+                {
+                    state.select(DetailTab.CONTENTS)
+                    sections.onSelect(s.key)
+                },
+                if (description == null) Modifier.testTag(s.tag) else Modifier.testTag(s.tag).semantics { contentDescription = description },
+            ) {
+                // why: the description says what the label and the mark show, so they are not read again
+                Row(if (description == null) Modifier else Modifier.clearAndSetSemantics {}, horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
+                    s.mark?.invoke()
+                    SectionLabel(s.label)
+                }
+            }
+        }
+        if (about) SectionTab(showsAbout, { state.select(DetailTab.ABOUT) }, Modifier.testTag("detail-tab-about")) { SectionLabel(stringResource(CoreRes.string.about_title)) }
+    }
+}
+
+@Composable
+private fun SectionTab(selected: Boolean, onClick: () -> Unit, modifier: Modifier, content: @Composable () -> Unit) = Tab(
+    selected,
+    onClick,
+    modifier.height(48.dp),
+    selectedContentColor = MaterialTheme.colorScheme.primary,
+    unselectedContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+) { Box(Modifier.padding(horizontal = Spacing.md)) { content() } }
+
+@Composable
+private fun SectionLabel(text: String) = Text(text, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleSmall)
+
+@Composable
+private fun ContentsAndAboutTabs(tab: DetailTab, contentsLabel: String, onPick: (DetailTab) -> Unit) = PrimaryTabRow(tab.ordinal, Modifier.fillMaxWidth().selectableGroup()) {
     DetailTab.entries.forEach { t ->
         Tab(
             selected = t == tab,

@@ -26,18 +26,19 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.PlaylistPlay
 import androidx.compose.material.icons.filled.Link
+import androidx.compose.material.icons.filled.Visibility
+import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material.icons.outlined.VideoLibrary
-import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.PrimaryScrollableTabRow
+import androidx.compose.material3.SecondaryScrollableTabRow
 import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -48,21 +49,20 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import coil3.compose.AsyncImage
-import coil3.compose.LocalPlatformContext
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.CreatorRef
 import io.gitlab.marcosfariasdev.tyba.extensionapi.CreatorTab
@@ -91,28 +91,26 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.channels.uploads
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.channels.view
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.ListEnd
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ContentGate
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ContentVisibility
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.HiddenBy
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.LinkContext
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.CardShape
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.cardShape
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.toPlayItem
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.medialink.MediaLinkView
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.medialink.asMember
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.playlists.PREVIEW_COUNT
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.playlists.PlaylistRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefStore
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.AppBar
-import io.gitlab.marcosfariasdev.tyba.sharedui.core.Avatar
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Badge
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.BadgeIcon
-import io.gitlab.marcosfariasdev.tyba.sharedui.core.BarKind
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ChannelRoute
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ConfirmDialog
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.EmptyState
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.GateOrEmpty
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.GridLayout
-import io.gitlab.marcosfariasdev.tyba.sharedui.core.HeaderBeside
-import io.gitlab.marcosfariasdev.tyba.sharedui.core.HeaderDescription
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ItemMenuEvents
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ItemStatuses
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LinkEvents
@@ -124,17 +122,12 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.MediaEntry
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.MediaGrid
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.MediaLinkRoute
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Mosaic
-import io.gitlab.marcosfariasdev.tyba.sharedui.core.NotifyBellAction
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.OnScrim
-import io.gitlab.marcosfariasdev.tyba.sharedui.core.OverflowAction
-import io.gitlab.marcosfariasdev.tyba.sharedui.core.OverflowItem
-import io.gitlab.marcosfariasdev.tyba.sharedui.core.RefreshBox
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.RemotePlaylistRoute
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Sizes
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Spacing
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SubscribeDialog
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ViewAction
-import io.gitlab.marcosfariasdev.tyba.sharedui.core.atLeastMedium
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.barScroll
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.compactCount
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.contrastOutline
@@ -146,30 +139,43 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.label
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.lastCardShapePref
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.loadingSkeletons
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.majorityCardShape
-import io.gitlab.marcosfariasdev.tyba.sharedui.core.mediaCorrection
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.masked
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.moreSkeletons
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.openWeb
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.pagedFooter
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.pagedTail
-import io.gitlab.marcosfariasdev.tyba.sharedui.core.paneSizeClass
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.relativeTime
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberBarScroll
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberPref
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.sectionHeader
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.shows
-import io.gitlab.marcosfariasdev.tyba.sharedui.core.sourceImageModel
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.sourceLabel
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.span
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.text
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.title
+import io.gitlab.marcosfariasdev.tyba.sharedui.detail.DetailAbout
+import io.gitlab.marcosfariasdev.tyba.sharedui.detail.DetailAction
+import io.gitlab.marcosfariasdev.tyba.sharedui.detail.DetailActions
+import io.gitlab.marcosfariasdev.tyba.sharedui.detail.DetailArt
+import io.gitlab.marcosfariasdev.tyba.sharedui.detail.DetailBell
+import io.gitlab.marcosfariasdev.tyba.sharedui.detail.DetailContents
+import io.gitlab.marcosfariasdev.tyba.sharedui.detail.DetailFollow
+import io.gitlab.marcosfariasdev.tyba.sharedui.detail.DetailIdentity
+import io.gitlab.marcosfariasdev.tyba.sharedui.detail.DetailModel
+import io.gitlab.marcosfariasdev.tyba.sharedui.detail.DetailPage
+import io.gitlab.marcosfariasdev.tyba.sharedui.detail.DetailSection
+import io.gitlab.marcosfariasdev.tyba.sharedui.detail.DetailSections
+import io.gitlab.marcosfariasdev.tyba.sharedui.detail.DetailSynopsis
+import io.gitlab.marcosfariasdev.tyba.sharedui.detail.DetailTag
 import io.gitlab.marcosfariasdev.tyba.sharedui.medialink.AddToMediaLinkScreen
 import io.gitlab.marcosfariasdev.tyba.sharedui.medialink.asMember
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.a11y_sr_loading
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.channel_failed
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.channel_load_more
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.channel_playlist_count
-import io.gitlab.marcosfariasdev.tyba.uicore.resources.channel_subscribe
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.channel_tab_empty
-import io.gitlab.marcosfariasdev.tyba.uicore.resources.channel_unsubscribe
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.error_try_again
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.hidden_channels_hide
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.hidden_channels_unhide
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.media_link_menu
@@ -206,42 +212,24 @@ private fun CreatorTab.declaredType(): ContentType? = when (this) {
 @Composable
 private fun SkeletonBox(modifier: Modifier) = Box(modifier.background(MaterialTheme.colorScheme.surfaceContainerHigh, MaterialTheme.shapes.small))
 
-@Composable
-@ReadOnlyComposable
-private fun lineDp(style: TextStyle) = with(LocalDensity.current) { style.lineHeight.toDp() }
-
-/** Same outer padding and bar heights as the real header, so nothing moves when it arrives. */
-@Composable
-private fun ChannelHeaderSkeleton(inset: Dp, compact: Boolean) {
-    val t = MaterialTheme.typography
-    Column(Modifier.padding(horizontal = inset, vertical = Spacing.sm)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            SkeletonBox(Modifier.size(Sizes.avatarLarge).clip(CircleShape))
-            Column(Modifier.weight(1f).padding(horizontal = Spacing.md)) {
-                SkeletonBox(Modifier.fillMaxWidth(0.5f).height(lineDp(t.headlineSmall)))
-                SkeletonBox(Modifier.padding(top = 2.dp).fillMaxWidth(0.3f).height(lineDp(t.bodyMedium)))
-                SkeletonBox(Modifier.padding(top = 2.dp).fillMaxWidth(0.2f).height(lineDp(t.bodySmall)))
-            }
-            if (!compact) SkeletonBox(Modifier.size(width = 112.dp, height = 40.dp).clip(CircleShape))
-        }
-        if (compact) SkeletonBox(Modifier.padding(top = Spacing.sm).size(width = 112.dp, height = 40.dp).clip(CircleShape))
-    }
-}
-
 /**
- * A channel's page (docs/ui.md): its header, subscription and dialogs are [viewModel]'s; its uploads tabs are [rememberChannelBody]'s, shared with
- * a media link's channel tab. An item's tap goes to [onPlay].
+ * A channel's page (docs/ui.md, "Detail pages"): its identity, Follow with its bell, Hide, About and dialogs are [viewModel]'s; its uploads are
+ * [rememberChannelBody]'s, shared with a media link's channel tab, and their tabs are the page's own. An item's tap goes to [onPlay].
  */
 @Composable
 fun ChannelScreen(route: ChannelRoute, onPlay: (PlayItem) -> Unit, onBack: () -> Unit, onOpenPlaylist: (RemotePlaylistRoute) -> Unit, viewModel: ChannelViewModel = koinViewModel(parameters = channelParameters(route))) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val info = state.info
     val sub = state.subscription
+    // why: a page opened from a link knows no name until its header loads
+    val name = info?.name ?: sub?.name ?: route.name ?: stringResource(CoreRes.string.a11y_sr_loading)
+    val avatar = info?.avatar ?: sub?.avatar ?: route.avatar
     val density = state.density
-    val extensions = state.sources.installed.orEmpty()
-    val linkedIn = state.linkedIn
+    // why: DetailPage masks the page itself; a dialog opened over it has to mask the name too
+    val blurred = LocalContentGate.current.visibility(route.source, null) == ContentVisibility.BLUR
+    val nav = LocalShell.current.nav
+    val uri = LocalUriHandler.current
     val prefs = koinInject<PrefStore>()
-    val shell = LocalShell.current
     val body = rememberChannelBody(viewModel.holder, state.local, route.source, route.creatorId, route.name, route.avatar, info, prefs)
     val remote = body.remote
     val items = remember(state.statuses, state.hiddenBy, onPlay) { ChannelItemsUi(state.statuses, viewModel.menu, viewModel.links, state.hiddenBy, { viewModel.setSfw(false) }, viewModel.playlistArt, onPlay) }
@@ -256,120 +244,133 @@ fun ChannelScreen(route: ChannelRoute, onPlay: (PlayItem) -> Unit, onBack: () ->
             viewModel.refreshLocal()
         }
     }
+    val retry: () -> Unit = {
+        viewModel.reload()
+        refresh()
+    }
+
+    val hide = when {
+        info == null -> null
+        state.canHide -> DetailAction(stringResource(CoreRes.string.hidden_channels_hide), Icons.Default.VisibilityOff) { viewModel.hide(info.name) }
+        state.hidden -> DetailAction(stringResource(CoreRes.string.hidden_channels_unhide), Icons.Default.Visibility) { viewModel.unhide() }
+        else -> null
+    }
+    val text = (info?.description ?: sub?.description)?.takeIf { it.isNotBlank() }
+    // why: a followed feed's address is its file, so only a source's own channel has a page to open
+    val url = if (info?.hasUploads == true) info.url?.takeIf { it.isNotBlank() } else null
+    val openSource: (() -> Unit)? = if (url == null) null else ({ uri.openWeb(url) })
+    // why: About waits for the header, as the uploads' tabs beside it do, so the tab row arrives once and whole
+    val about = if (info == null || (text == null && url == null && info.tags.isEmpty())) {
+        null
+    } else {
+        DetailAbout(
+            text?.let { DetailSynopsis(it, LinkContext(route.source), viewModel.links, viewModel.menu, onPlay = onPlay) },
+            tags = info.tags.map { DetailTag(it) },
+            onOpenSource = openSource,
+        )
+    }
+    val model = DetailModel(
+        DetailIdentity(
+            name,
+            route.source,
+            DetailArt.Portrait(avatar),
+            sourceName = sourceLabel(route.source, state.sources.installed.orEmpty()),
+            banner = info?.banner,
+            summary = info?.subscribers?.let { stringResource(SubscriptionsRes.string.channel_subscribers, compactCount(it)) },
+        ),
+        DetailActions(
+            // why: until the header or the subscription is known, Follow would show the wrong half of its two states
+            follow = if (info == null && sub == null) {
+                null
+            } else {
+                DetailFollow(
+                    sub != null,
+                    { follow -> if (follow) viewModel.showSubscribe(true) else viewModel.askUnsubscribe(true) },
+                    sub?.let { s -> DetailBell(s.notify, { mode -> viewModel.setNotify(s, mode) }, s.showInInbox) { on -> viewModel.setShowInInbox(s, on) } },
+                )
+            },
+            secondary = listOfNotNull(hide),
+            overflow = listOf(DetailAction(stringResource(CoreRes.string.media_link_menu), Icons.Default.Link) { viewModel.showLinking(true) }),
+        ),
+        about = about,
+        notice = channelNotice(info, state.linkedIn, retry) { l -> nav.openMediaLink(MediaLinkRoute(l.id, l.name)) },
+    )
+    val uploads = DetailContents(
+        stringResource(SubscriptionsRes.string.channel_uploads),
+        { gridLayout(density, it) },
+        { layout, _ -> channelBody(body, layout, layout.width, items, onPlay, onOpenPlaylist, ownTabs = false) },
+        channelSections(body),
+    )
 
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val width = maxWidth
-        // why: docs/ui.md, the page can be a detail pane, so the header's layout follows the page's own size class
-        val compactPage = !paneSizeClass(width).atLeastMedium
-        val scroll = rememberBarScroll(BarKind.Medium)
-        Column(Modifier.fillMaxSize().barScroll(scroll)) {
-            AppBar(info?.name ?: route.name.orEmpty(), onBack = onBack, scroll = scroll, flexible = true) {
-                sub?.let { s -> NotifyBellAction(s.notify, { mode -> viewModel.setNotify(s, mode) }, s.showInInbox) { on -> viewModel.setShowInInbox(s, on) } }
-                ViewAction(LayoutScreen.CHANNEL, density, width, viewModel::setDensity)
-                OverflowAction { close ->
-                    OverflowItem(stringResource(CoreRes.string.media_link_menu), Icons.Default.Link) {
-                        close()
-                        viewModel.showLinking(true)
-                    }
-                }
-            }
-            LoadingBar(tabs?.loading == true)
-            val d = density
-            val header: @Composable (Dp, Dp, Boolean, Boolean) -> Unit = header@{ inset, headerWidth, compact, beside ->
-                val c = info
-                if (c == null) return@header ChannelHeaderSkeleton(inset, compact)
-                val name = c.name
-                val sourceName = sourceLabel(route.source, extensions)
-                val bannerHeight = ((headerWidth - inset * 2) / 6).coerceAtMost(120.dp)
-                val subButton: @Composable () -> Unit = {
-                    if (sub == null) {
-                        FilledTonalButton({ viewModel.showSubscribe(true) }) {
-                            Text(stringResource(CoreRes.string.channel_subscribe))
-                        }
-                    } else {
-                        OutlinedButton({ viewModel.askUnsubscribe(true) }) { Text(stringResource(CoreRes.string.channel_unsubscribe)) }
-                    }
-                }
-                val hideButton: @Composable () -> Unit = {
-                    if (state.canHide) {
-                        TextButton({ viewModel.hide(c.name) }) { Text(stringResource(CoreRes.string.hidden_channels_hide)) }
-                    } else if (state.hidden) {
-                        TextButton({ viewModel.unhide() }) { Text(stringResource(CoreRes.string.hidden_channels_unhide)) }
-                    }
-                }
-                Column(Modifier.padding(horizontal = inset, vertical = Spacing.sm)) {
-                    c.banner?.let {
-                        Box(Modifier.padding(bottom = Spacing.md).fillMaxWidth().height(bannerHeight).clip(MaterialTheme.shapes.large).background(MaterialTheme.colorScheme.surfaceContainerHigh)) {
-                            AsyncImage(sourceImageModel(LocalPlatformContext.current, it, route.source), null, Modifier.fillMaxSize().mediaCorrection(), contentScale = ContentScale.Crop)
-                        }
-                    }
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Avatar(name, c.avatar ?: route.avatar, Sizes.avatarLarge, source = route.source)
-                        Column(Modifier.weight(1f).padding(horizontal = Spacing.md)) {
-                            Text(name, Modifier.semantics { heading() }, style = MaterialTheme.typography.headlineSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            c.subscribers?.let {
-                                Text(stringResource(SubscriptionsRes.string.channel_subscribers, compactCount(it)), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            }
-                            Text(sourceName, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            linkedIn?.let { l ->
-                                Text(
-                                    stringResource(SubscriptionsRes.string.media_link_part_of, l.name),
-                                    Modifier.clickable(onClickLabel = stringResource(CoreRes.string.media_link_open), role = Role.Button) { shell.nav.openMediaLink(MediaLinkRoute(l.id, l.name)) },
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.primary,
-                                )
-                            }
-                        }
-                        if (!compact) {
-                            subButton()
-                            hideButton()
-                        }
-                    }
-                    if (compact) {
-                        Row(Modifier.padding(top = Spacing.sm)) {
-                            subButton()
-                            hideButton()
-                        }
-                    }
-                    c.description?.takeIf { it.isNotBlank() }?.let { HeaderDescription(it, LinkContext(route.source), viewModel.links, viewModel.menu, onPlay, startExpanded = beside) }
-                    c.error?.let { Text(stringResource(CoreRes.string.channel_failed, it), Modifier.padding(top = Spacing.sm), color = MaterialTheme.colorScheme.error) }
-                    if (!c.hasUploads) {
-                        Text(
-                            stringResource(SubscriptionsRes.string.channel_local_note),
-                            Modifier.padding(top = Spacing.sm),
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                }
-            }
-            HeaderBeside(width, "channel", { inset, w -> header(inset, w, true, true) }) { mainWidth, beside ->
-                val layout = gridLayout(d, mainWidth)
-                RefreshBox(refreshing, refresh) {
-                    MediaGrid(layout) {
-                        if (!beside) item(key = "header", span = { GridItemSpan(maxLineSpan) }, contentType = "header") { header(layout.inset, mainWidth, compactPage, false) }
-                        channelBody(body, layout, mainWidth, items, onPlay, onOpenPlaylist)
-                    }
-                }
-            }
-        }
+        val scroll = rememberBarScroll()
+        DetailPage(
+            model,
+            "channel",
+            onSfwOff = { viewModel.setSfw(false) },
+            bar = { title ->
+                AppBar(title, onBack = onBack, scroll = scroll) { ViewAction(LayoutScreen.CHANNEL, density, width, viewModel::setDensity) }
+                LoadingBar(tabs?.loading == true)
+            },
+            modifier = Modifier.barScroll(scroll),
+            contents = uploads,
+            refreshing = refreshing,
+            onRefresh = refresh,
+        )
     }
 
-    if (state.linking) AddToMediaLinkScreen(sub?.asMember() ?: ChannelRoute(route.source, route.creatorId, info?.name ?: route.name, info?.avatar ?: route.avatar).asMember()) { viewModel.showLinking(false) }
+    if (state.linking) AddToMediaLinkScreen(sub?.asMember() ?: ChannelRoute(route.source, route.creatorId, info?.name ?: route.name, avatar).asMember()) { viewModel.showLinking(false) }
     if (state.subscribing) {
         val creator = CreatorRef(route.creatorId, info?.name ?: route.name.orEmpty(), info?.avatar ?: route.avatar)
         SubscribeDialog(state.grouped, route.source, creator, { viewModel.showSubscribe(false) }) { ticked, pending -> viewModel.subscribe(creator, ticked, pending) }
     }
     if (state.confirmUnsub) {
-        val name = info?.name ?: route.name.orEmpty()
         ConfirmDialog(
             title = stringResource(CoreRes.string.subs_unsub_title),
-            text = stringResource(CoreRes.string.subs_unsub_body, name),
+            text = stringResource(CoreRes.string.subs_unsub_body, if (blurred) name.masked() else name),
             confirmLabel = stringResource(CoreRes.string.subs_unsubscribe),
             destructive = true,
             onConfirm = viewModel::unsubscribe,
             onDismiss = { viewModel.askUnsubscribe(false) },
         )
+    }
+}
+
+/** [b]'s tabs from its source as the channel page's own; null while they are unknown and for the stored feed, which is one list. */
+@Composable
+private fun channelSections(b: ChannelBody): DetailSections? {
+    if (!b.remote) return null
+    return DetailSections(b.tabs.map { DetailSection(it.name, it.label()) }, b.tab?.name.orEmpty()) { key -> b.tabs.firstOrNull { it.name == key }?.let(b.select) }
+}
+
+/** What went wrong with the header ([onRetry]), that the source has no page for the channel, and the media link it is in ([onOpenLink]); null when there is none of these. */
+private fun channelNotice(info: ChannelInfo?, linkedIn: MediaLinkView?, onRetry: () -> Unit, onOpenLink: (MediaLinkView) -> Unit): (@Composable () -> Unit)? {
+    val error = info?.error
+    val local = info?.hasUploads == false
+    if (error == null && !local && linkedIn == null) return null
+    return { ChannelNotice(error, local, linkedIn, onRetry, onOpenLink) }
+}
+
+@Composable
+private fun ChannelNotice(error: String?, local: Boolean, linkedIn: MediaLinkView?, onRetry: () -> Unit, onOpenLink: (MediaLinkView) -> Unit) = Column(Modifier.testTag("channel-notice")) {
+    error?.let {
+        Text(
+            stringResource(CoreRes.string.channel_failed, it),
+            Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.error,
+        )
+        TextButton(onRetry) { Text(stringResource(CoreRes.string.error_try_again)) }
+    }
+    if (local) Text(stringResource(SubscriptionsRes.string.channel_local_note), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    linkedIn?.let { l ->
+        val open = stringResource(CoreRes.string.media_link_open)
+        TextButton({ onOpenLink(l) }, Modifier.semantics { onClick(open, null) }) {
+            Icon(Icons.Default.Link, null, Modifier.size(ButtonDefaults.IconSize))
+            Spacer(Modifier.width(ButtonDefaults.IconSpacing))
+            Text(stringResource(SubscriptionsRes.string.media_link_part_of, l.name))
+        }
     }
 }
 
@@ -463,7 +464,10 @@ class PlaylistArt(val peek: (source: String, playlistId: String) -> List<String?
 /** The playlist mosaics over this repository. */
 fun PlaylistRepository.playlistArt(): PlaylistArt = PlaylistArt(thumbnailCache::peek, ::playlistThumbnails)
 
-/** [b]'s tab row and items, as rows of a [MediaGrid] [mainWidth] wide, drawn from a ViewModel's [items]. */
+/**
+ * [b]'s tab row and items, as rows of a [MediaGrid] [mainWidth] wide, drawn from a ViewModel's [items]. The channel page has the tabs in its own
+ * row, so it passes no [ownTabs]; under a media link's member tabs they are secondary ones.
+ */
 fun LazyGridScope.channelBody(
     b: ChannelBody,
     layout: GridLayout,
@@ -471,6 +475,7 @@ fun LazyGridScope.channelBody(
     items: ChannelItemsUi,
     open: (PlayItem) -> Unit,
     onOpenPlaylist: (RemotePlaylistRoute) -> Unit,
+    ownTabs: Boolean = true,
 ) {
     // why: a list is capped per column, a card grid only loses its edge padding
     val gridWidth = if (layout.list) minOf(mainWidth, Sizes.listMax * layout.columns) else mainWidth - Spacing.sm * 2
@@ -482,10 +487,12 @@ fun LazyGridScope.channelBody(
             }
         }
 
+        !ownTabs -> Unit
+
         b.uploads == ChannelUploads.LOCAL -> sectionHeader("uploads", layout) { stringResource(SubscriptionsRes.string.channel_uploads) }
 
         b.tabs.size > 1 -> item(key = "tabs", span = { GridItemSpan(maxLineSpan) }, contentType = "tabs") {
-            PrimaryScrollableTabRow(
+            SecondaryScrollableTabRow(
                 b.tabs.indexOf(b.tab).coerceAtLeast(0),
                 minTabWidth = 0.dp,
                 edgePadding = (layout.inset - Spacing.md).coerceAtLeast(0.dp),
@@ -497,7 +504,7 @@ fun LazyGridScope.channelBody(
                             Modifier.padding(horizontal = Spacing.md),
                             maxLines = 1,
                             style = MaterialTheme.typography.titleSmall,
-                            color = if (t == b.tab) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                            color = if (t == b.tab) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
                 }

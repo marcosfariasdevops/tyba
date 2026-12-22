@@ -144,9 +144,8 @@ class DetailPageTest : UiTest() {
     }
 
     /** Shows a page [from] wide and returns the way to give it another width. */
-    private fun ComposeUiTest.resizable(from: Int): (Int) -> Unit {
+    private fun ComposeUiTest.resizable(from: Int, contents: DetailContents = rows(100)): (Int) -> Unit {
         val graph = testGraph()
-        val contents = rows(100)
         var width by mutableIntStateOf(from)
         setContent {
             TestHost(graph) {
@@ -214,6 +213,63 @@ class DetailPageTest : UiTest() {
         assertEquals(top, topOf("Row 41"), 1f)
         resize(1300)
         assertEquals(top, topOf("Row 41"), 1f)
+    }
+
+    private fun sections(vararg all: DetailSection) = DetailSections(all.toList(), all.first().key) { calls.made += "section $it" }
+
+    private fun twoSections() = sections(DetailSection("videos", "Videos"), DetailSection("live", "Live", description = "Live, on Fixture Comics"))
+
+    @Test fun contentsWithTabsOfTheirOwnShareOneRowWithAbout() = runComposeUiTest(420, 1000) {
+        show(rows(sections = twoSections())) { richDetail(it, calls) }
+        onNodeWithTag("detail-tab-contents").assertDoesNotExist()
+        onAllNodesWithTag("detail-section").assertCountEquals(2)
+        onAllNodesWithTag("detail-section")[0].assertIsSelected()
+        onNodeWithTag("detail-tab-about").performClick()
+        waitForIdle()
+        onNodeWithTag("detail-tab-about").assertIsSelected()
+        onNodeWithTag("detail-synopsis").assertExists()
+        onAllNodesWithTag("detail-section")[1].performClick()
+        waitForIdle()
+        assertEquals(listOf("section live"), calls.made)
+        onNodeWithTag("detail-synopsis").assertDoesNotExist()
+        onNodeWithText("Row 1").assertExists()
+    }
+
+    @Test fun fromExpandedTheContentsKeepTheirOwnTabsAndNoAboutTab() = runComposeUiTest(1300, 900) {
+        show(rows(sections = twoSections())) { richDetail(it, calls) }
+        onAllNodes(hasTestTag("detail-section") and hasAnyAncestor(hasTestTag("t-main-pane"))).assertCountEquals(2)
+        onNodeWithTag("detail-tab-about").assertDoesNotExist()
+        onNode(hasTestTag("detail-synopsis") and hasAnyAncestor(hasTestTag("t-header-pane"))).assertExists()
+    }
+
+    @Test fun aSectionWithADescriptionIsReadByItAlone() = runComposeUiTest(420, 1000) {
+        show(rows(sections = twoSections())) { richDetail(it, calls) }
+        onNodeWithContentDescription("Live, on Fixture Comics").assertExists()
+        onNodeWithText("Live").assertDoesNotExist()
+    }
+
+    @Test fun aSingleSectionOnlyNamesTheContentsTab() = runComposeUiTest(420, 1000) {
+        show(rows(sections = sections(DetailSection("videos", "Videos")))) { richDetail(it, calls) }
+        onNodeWithTag("detail-section").assertDoesNotExist()
+        onNodeWithTag("detail-tab-contents").assertTextEquals("Videos")
+    }
+
+    @Test fun aSingleSectionWithNoAboutNeedsNoTabs() = runComposeUiTest(420, 1000) {
+        show(rows(sections = sections(DetailSection("videos", "Videos")))) { sparseDetail() }
+        onNodeWithTag("detail-tab-contents").assertDoesNotExist()
+        onNodeWithTag("detail-section").assertDoesNotExist()
+        onNodeWithText("Row 1").assertExists()
+    }
+
+    @Test fun contentsWithTabsOfTheirOwnKeepTheirRowAcrossAResize() = runComposeUiTest(1300, 1000) {
+        val resize = resizable(1300, rows(100, sections = twoSections()))
+        onNode(contentsGrid).performScrollToIndex(40)
+        waitForIdle()
+        val top = topOf("Row 40")
+        resize(420)
+        assertEquals(top, topOf("Row 40"), 1f)
+        resize(1300)
+        assertEquals(top, topOf("Row 40"), 1f)
     }
 
     @Test fun contentsScrolledUnderAPickedAboutKeepTheirRowAcrossAResize() = runComposeUiTest(1300, 1000) {
@@ -462,6 +518,27 @@ class DetailPageTest : UiTest() {
         show(contents = null) { DetailModel(DetailIdentity("Both channels", source = null)) }
         onNodeWithTag("detail-title").assertTextEquals("Both channels")
         onNodeWithTag("detail-cover").assertDoesNotExist()
+    }
+
+    @Test fun aSummarySaysWhatTheOtherFieldsCannot() = runComposeUiTest(420, 1000) {
+        show(contents = null) { DetailModel(DetailIdentity("Both channels", source = null, summary = "Media link")) }
+        onNodeWithText("Media link").assertExists()
+    }
+
+    @Test fun aBlurredPageLeavesItsSummaryOut() = runComposeUiTest(420, 1000) {
+        show(contents = null, gate = blurs()) { DetailModel(DetailIdentity("Both channels", source = null, rating = ContentRating.EROTICA, summary = "1.2K subscribers")) }
+        onNodeWithTag("detail-title").assertExists()
+        assertEquals(0, count("subscribers"))
+    }
+
+    @Test fun eachJoinedObjectSaysItsOwnDescriptionUnderItsName() = runComposeUiTest(420, 2000) {
+        show(contents = null) { links ->
+            fun part(title: String, text: String) = DetailPart(title, DetailSynopsis(text, LinkContext("t.ext"), links, NoMenu) {})
+            DetailModel(DetailIdentity("Both channels", source = null), about = DetailAbout(parts = listOf(part("Alpha · RSS", "Films about lamps."), part("Beta · Fixture Comics", "Comics about lamps."), part("Gamma · RSS", " "))))
+        }
+        onAllNodesWithTag("detail-part").assertCountEquals(2)
+        listOf("Alpha · RSS", "Films about lamps.", "Beta · Fixture Comics", "Comics about lamps.").forEach { onNodeWithText(it).assertExists() }
+        onNodeWithText("Gamma · RSS").assertDoesNotExist()
     }
 
     // why: every word the model holds that says what the object is, by any semantics a screen reader or a test can read
