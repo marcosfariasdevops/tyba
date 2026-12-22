@@ -56,6 +56,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.ConfirmButton
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ConfirmDialog
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ErrorNote
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ExtensionIcon
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.HoldLanding
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.IconAction
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalContentGate
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalSettingFocus
@@ -168,7 +169,8 @@ internal fun ExtensionSettingsScreen(section: SettingsSection? = null, viewModel
         onDispose {}
     }
     // why: a search hit in the section that already shows leaves [section] as it was, so the hit itself opens its page over the one the user moved to
-    val hit = LocalSettingFocus.current.target?.section?.takeIf { it.category == SettingsCategory.SOURCES }
+    val focus = LocalSettingFocus.current
+    val hit = focus.target?.section?.takeIf { it.category == SettingsCategory.SOURCES }
     DisposableEffect(hit) {
         if (hit != null) {
             viewModel.openExtension(null)
@@ -196,6 +198,16 @@ internal fun ExtensionSettingsScreen(section: SettingsSection? = null, viewModel
         val (offers, bad) = offersFrom(previews)
         offered = offers
         mismatched = bad
+    }
+
+    // why: the hit's page is there only once the stored page follows it and the installed extensions are read
+    HoldLanding(hit != null && (installedList == null || openId != null || page != pageOf(hit)))
+    // why: Back from the page a search hit opened returns to its results; one opened from the entry page since then returns there
+    val leave = {
+        val results = focus.toResults.takeIf { page != null && page == pageOf(section) }
+        viewModel.openPage(null)
+        results?.invoke()
+        Unit
     }
 
     // why: Settings > Notifications & refresh links to an extension's rate limit, which lives on its page, so the link leaves the id here; Back from that page returns to the Installed list
@@ -276,7 +288,7 @@ internal fun ExtensionSettingsScreen(section: SettingsSection? = null, viewModel
                 SearchKeysSection(null, state.sources.browseSources, state.keys, viewModel::setSearchTrigger)
             }
 
-            ExtPage.INSTALLED -> SubPage(stringResource(CoreRes.string.ext_installed_title), { viewModel.openPage(null) }) {
+            ExtPage.INSTALLED -> SubPage(stringResource(CoreRes.string.ext_installed_title), leave) {
                 SettingsGroup(Modifier.padding(vertical = Spacing.sm)) {
                     if (r.busy) LinearWavyProgressIndicator(Modifier.fillMaxWidth().padding(horizontal = Spacing.gutter))
                     r.error?.let { ErrorNote(it, stringResource(CoreRes.string.common_failed, errorSummary(it)), r.retry, "ext-action-error") }
@@ -301,9 +313,9 @@ internal fun ExtensionSettingsScreen(section: SettingsSection? = null, viewModel
                 }
             }
 
-            ExtPage.SOURCE_ORDER -> SubPage(stringResource(CoreRes.string.source_order_title), { viewModel.openPage(null) }) { SourceOrderSection(SettingsSection.SOURCE_ORDER, state.sourceOrder, state.sources, viewModel::setSourceOrder) }
+            ExtPage.SOURCE_ORDER -> SubPage(stringResource(CoreRes.string.source_order_title), leave) { SourceOrderSection(SettingsSection.SOURCE_ORDER, state.sourceOrder, state.sources, viewModel::setSourceOrder) }
 
-            ExtPage.REPOS -> SubPage(stringResource(CoreRes.string.ext_repos_title), { viewModel.openPage(null) }) {
+            ExtPage.REPOS -> SubPage(stringResource(CoreRes.string.ext_repos_title), leave) {
                 SettingsGroup(Modifier.padding(vertical = Spacing.sm)) {
                     InputRow(input, { input = it }, stringResource(Res.string.ext_repo_url_label), stringResource(Res.string.ext_add_repo), enabled = !r.busy) {
                         message = null
@@ -328,7 +340,7 @@ internal fun ExtensionSettingsScreen(section: SettingsSection? = null, viewModel
                 }
             }
 
-            ExtPage.ADD -> SubPage(stringResource(CoreRes.string.ext_add_title), { viewModel.openPage(null) }) {
+            ExtPage.ADD -> SubPage(stringResource(CoreRes.string.ext_add_title), leave) {
                 Section(SettingsSection.AVAILABLE, null) {
                     val gate = LocalContentGate.current
                     val available = remember(offered, installed, gate) {

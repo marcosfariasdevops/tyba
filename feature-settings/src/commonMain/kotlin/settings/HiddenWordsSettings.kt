@@ -20,7 +20,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.SettingsRes
 import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.hidden_words_add
 import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.hidden_words_channel
@@ -43,6 +42,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.Spacing
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.TrailingIcon
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.groupTile
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.landsOn
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberPref
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.hidden_channels_hint
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.hidden_channels_title
@@ -55,8 +55,8 @@ import org.jetbrains.compose.resources.stringResource
 @Composable
 fun HiddenWordsSettings(model: SettingsModel) {
     val scope = rememberCoroutineScope()
-    val words by remember(model) { model.prefs.pref(HiddenWordsPref) }.collectAsStateWithLifecycle(emptyList())
-    val channels by remember(model) { model.prefs.pref(HiddenChannelsPref) }.collectAsStateWithLifecycle(emptyList())
+    val words = rememberPref(model.prefs, HiddenWordsPref).value
+    val channels = rememberPref(model.prefs, HiddenChannelsPref).value
     var text by remember { mutableStateOf("") }
     var regex by remember { mutableStateOf(false) }
     var inChannel by remember { mutableStateOf(false) }

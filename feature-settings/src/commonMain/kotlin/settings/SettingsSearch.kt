@@ -62,7 +62,7 @@ private val MARKS = Regex("\\p{M}+")
 // why: "Downloads & data" and "Wi-Fi" are searched by their words, whatever stands between them
 private val BETWEEN_WORDS = Regex("[\\s\\p{P}\\p{S}]+")
 
-/** The settings that hold every word of [query], the best answer first and otherwise in the order of the pages. */
+/** The settings that hold every word of [query], the best answer first; equal answers keep the order of [texts]. */
 fun searchSettings(query: String, texts: List<SettingText>): List<SettingText> {
     val phrase = searchKey(query).trim()
     val words = phrase.split(BETWEEN_WORDS).filter { it.isNotEmpty() }

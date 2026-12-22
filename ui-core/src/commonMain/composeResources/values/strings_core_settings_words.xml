@@ -17,7 +17,7 @@
     <string name="settings_words_reader_display">Reader, manga, comics, brightness, background, full screen</string>
     <string name="settings_words_reader_books">Reader, ebooks, e-books, EPUB, novels, font, text size</string>
     <string name="settings_words_feed">Library &amp; feed, Updates, Inbox, home, recent, new, latest</string>
-    <string name="settings_words_library">collection, saved, series, seasons, episodes, chapters per volume</string>
+    <string name="settings_words_library">Appearance &amp; accessibility, Layout, collection, saved, series, seasons, episodes, chapters per volume</string>
     <string name="settings_words_subscriptions">Library &amp; feed, follows, following, channels, creators, groups, RSS, Atom</string>
     <string name="settings_words_tracking">Library &amp; feed, progress, score, rating, stars, status</string>
     <string name="settings_words_history">Library &amp; feed, recently watched, watched, read, retention, clear, delete</string>

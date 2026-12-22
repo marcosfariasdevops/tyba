@@ -16,7 +16,7 @@
     <string name="settings_words_reader_display">Leitor, mangá, quadrinhos, brilho, fundo, tela cheia</string>
     <string name="settings_words_reader_books">Leitor, ebooks, livros digitais, EPUB, romances, fonte, tamanho do texto</string>
     <string name="settings_words_feed">Biblioteca e feed, Novidades, Pendentes, inbox, caixa de entrada, início, recentes, novos</string>
-    <string name="settings_words_library">coleção, salvos, séries, temporadas, episódios, capítulos por volume</string>
+    <string name="settings_words_library">Aparência e acessibilidade, Layout, coleção, salvos, séries, temporadas, episódios, capítulos por volume</string>
     <string name="settings_words_subscriptions">Biblioteca e feed, seguindo, canais, criadores, grupos, RSS, Atom</string>
     <string name="settings_words_tracking">Biblioteca e feed, progresso, nota, avaliação, estrelas, status</string>
     <string name="settings_words_history">Biblioteca e feed, vistos recentemente, assistidos, lidos, retenção, limpar, apagar</string>
@@ -38,9 +38,9 @@
     <string name="settings_words_dearrow">Assistir e ouvir, clickbait, caça-cliques, títulos, miniaturas, YouTube</string>
     <string name="settings_words_ryd">Assistir e ouvir, Return YouTube Dislike, não gostei, dislikes, curtidas, votos, YouTube</string>
     <string name="settings_words_aniskip">Assistir e ouvir, pular, abertura, encerramento, introdução, créditos, anime</string>
-    <string name="settings_words_archive">Downloads e dados, downloads automáticos, offline, salvar, regras, armazenamento, espaço em disco</string>
-    <string name="settings_words_manual">Downloads e dados, offline, salvar, qualidade do download, formato, variantes</string>
-    <string name="settings_words_chapters">Downloads e dados, offline, mangá, quadrinhos, livros, salvar</string>
+    <string name="settings_words_archive">Downloads e dados, downloads automáticos, offline, salvar, guardar, regras, armazenamento, espaço em disco</string>
+    <string name="settings_words_manual">Downloads e dados, offline, salvar, guardar, qualidade do download, formato, variantes</string>
+    <string name="settings_words_chapters">Downloads e dados, offline, mangá, quadrinhos, livros, salvar, guardar</string>
     <string name="settings_words_location">Downloads e dados, pasta, diretório, caminho, cartão SD, armazenamento, disco</string>
     <string name="settings_words_images">Downloads e dados, capas, miniaturas, fotos, economia de dados</string>
     <string name="settings_words_metered">Downloads e dados, economia de dados, dados móveis, celular, Wi-Fi, roaming</string>

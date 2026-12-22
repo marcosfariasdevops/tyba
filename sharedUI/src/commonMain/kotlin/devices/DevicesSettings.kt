@@ -76,6 +76,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.localAddresses
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.localNetwork
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ChoiceRow
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ConfirmButton
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.HoldLanding
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.IconAction
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalQrScanner
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalSettingFocus
@@ -222,6 +223,7 @@ internal fun DevicesSettings(
         if (hit != null && state.open != null) events.onClose()
         onDispose {}
     }
+    HoldLanding(hit != null && state.open != null)
     val overview = state.overview
     val open = overview?.peers?.firstOrNull { it.device.id == state.open }
     if (open != null) return DevicePage(open, state, events)

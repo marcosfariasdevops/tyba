@@ -30,6 +30,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
@@ -55,6 +56,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.BarKind
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.CategoryGroup
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.GroupInset
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.InnerPage
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.LandingAnnouncement
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ListDetail
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalInnerPage
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalSettingFocus
@@ -75,7 +77,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberBarSearch
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.windowMargin
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.nav_settings
-import kotlinx.coroutines.delay
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.viewmodel.koinViewModel
 
@@ -132,42 +133,40 @@ fun SettingsScreen(
     val window = LocalShell.current.window
     val margin = window.windowMargin
     val inner = remember { InnerPage() }
+    val multiPane = listDetailTwoPane(window)
+    var from by remember { mutableStateOf<SearchHit?>(null) }
+    // why: Back from a hit returns to its results, so a person who opened the wrong one does not type again; on one pane they lie over the list
+    val select = { picked: SettingsSection? ->
+        val hit = from
+        if (picked == null && hit != null) {
+            from = null
+            focus.target = null
+            if (!multiPane) onSection(null)
+            scroll.show()
+            search.reopen(hit.query)
+        } else {
+            onSection(picked)
+        }
+    }
+    SideEffect { focus.toResults = if (from == null) null else ({ select(null) }) }
     // why: a link that names a section other than its category's first (Navigator.openSettings(section)) lands on its header; a search hit lands on its row instead
     LaunchedEffect(section) {
+        // why: the user went elsewhere, so Back no longer returns to the results
+        if (from?.section != section) from = null
         // why: the user went elsewhere before the hit landed, so nothing there may take it
         if (focus.target?.section != section) focus.target = null
         val landing = section?.takeIf { focus.target == null && it.landsOnHeader }
         // why: set to null too, so a header that never showed is not landed on once the user has moved to another section
-        focus.section = landing
-        if (landing != null) {
-            delay(4_000)
-            if (focus.section == landing) focus.section = null
-        }
+        if (landing == null) focus.section = null else focus.landOnHeader(landing)
     }
     val categories = SettingsCategory.entries
     val pick = { hit: SettingText ->
+        from = SearchHit(search.query, hit.setting.section)
         search.close()
         focus.seek(hit.setting)
         onSection(hit.setting.section)
     }
-    // why: a row that does not show now (its switch is off) is not there to land on, so the hit goes to the setting that shows it, else to the header of its section
-    focus.target?.let { target ->
-        LaunchedEffect(target) {
-            // why: a page may read what it shows from the database first
-            delay(1_500)
-            if (focus.landed !== target) {
-                val under = target.under
-                if (under != null) {
-                    focus.seek(under)
-                    return@LaunchedEffect
-                }
-                if (target.section.landsOnHeader) focus.section = target.section
-            }
-            delay(2_500)
-            if (focus.section == target.section) focus.section = null
-            if (focus.target === target) focus.target = null
-        }
-    }
+    FollowHit(focus)
 
     val searchSpec = search.spec(stringResource(SettingsRes.string.settings_search), fieldModifier = searchField, clearOnCollapse = true) {
         // why: the results are this view's content, a list of rows to pick from, so it scrolls like a page
@@ -175,67 +174,94 @@ fun SettingsScreen(
             SettingsSearchResults(search.query, pick)
         }
     }
-    val multiPane = listDetailTwoPane(window)
     inner.inAppBar = !multiPane
     // why: on one pane the list leaves the composition while a page shows, so its place is kept here for Back to return to
     val listScroll = rememberScrollState()
 
     CompositionLocalProvider(LocalSettingFocus provides focus, LocalInnerPage provides inner) {
-        // why: on one pane the search bar is only in the list pane, so only that pane drives its scroll; a page above it would hand the bar every drag it never laid out to absorb
-        Column(Modifier.fillMaxSize().barScroll(scroll.takeIf { multiPane })) {
-            // why: on two panes the bar spans both, holding the search whose results open over the page; on one pane the list pane has the bar
-            if (multiPane) {
-                AppBar(title, onBack, search = searchSpec, scroll = scroll)
-                // why: the panes start as far under the search bar as the Feed's chips do (12dp with the bar's own 4dp)
-                Spacer(Modifier.height(Spacing.sm))
-            }
-            ListDetail(
-                selected = section,
-                // why: the app owns which category is open (deep links, restore)
-                onSelect = { onSection(it) },
-                tag = "settings",
-                listWidth = Sizes.settingsNav,
-                anchors = SettingsPaneAnchors,
-                info = window,
-                list = {
-                    Column(Modifier.fillMaxSize().barScroll(scroll.takeIf { !multiPane })) {
-                        if (!multiPane) AppBar(title, onBack, search = searchSpec, scroll = scroll)
-                        // why: with no category chosen yet two panes show the first one, as Android's own settings do, rather than an empty page; one pane shows the list
-                        val category = (section ?: SettingsSection.entries.first()).category
-                        if (multiPane) {
-                            CategoryList(categories, category, listScroll, Modifier.padding(start = margin - Spacing.md, end = Spacing.sm)) { c ->
-                                if (c != category) onSection(c.sections.first())
-                            }
-                        } else {
-                            SettingsPage(scroll = listScroll) {
-                                CategoryGroup.entries.forEach { group ->
-                                    SettingsGroup(Modifier.padding(vertical = Spacing.sm)) {
-                                        categories.filter { it.group == group }.forEach { c ->
-                                            SettingRow(stringResource(c.title), stringResource(c.hint), onClick = { onSection(c.sections.first()) }, leading = { CategoryIcon(c.icon) })
+        Box {
+            // why: on one pane the search bar is only in the list pane, so only that pane drives its scroll; a page above it would hand the bar every drag it never laid out to absorb
+            Column(Modifier.fillMaxSize().barScroll(scroll.takeIf { multiPane })) {
+                // why: on two panes the bar spans both, holding the search whose results open over the page; on one pane the list pane has the bar
+                if (multiPane) {
+                    AppBar(title, onBack, search = searchSpec, scroll = scroll)
+                    // why: the panes start as far under the search bar as the Feed's chips do (12dp with the bar's own 4dp)
+                    Spacer(Modifier.height(Spacing.sm))
+                }
+                ListDetail(
+                    selected = section,
+                    // why: the app owns which category is open (deep links, restore)
+                    onSelect = select,
+                    tag = "settings",
+                    listWidth = Sizes.settingsNav,
+                    anchors = SettingsPaneAnchors,
+                    info = window,
+                    backOnTwoPanes = from != null,
+                    list = {
+                        Column(Modifier.fillMaxSize().barScroll(scroll.takeIf { !multiPane })) {
+                            if (!multiPane) AppBar(title, onBack, search = searchSpec, scroll = scroll)
+                            // why: with no category chosen yet two panes show the first one, as Android's own settings do, rather than an empty page; one pane shows the list
+                            val category = (section ?: SettingsSection.entries.first()).category
+                            if (multiPane) {
+                                CategoryList(categories, category, listScroll, Modifier.padding(start = margin - Spacing.md, end = Spacing.sm)) { c ->
+                                    if (c != category) onSection(c.sections.first())
+                                }
+                            } else {
+                                SettingsPage(scroll = listScroll) {
+                                    CategoryGroup.entries.forEach { group ->
+                                        SettingsGroup(Modifier.padding(vertical = Spacing.sm)) {
+                                            categories.filter { it.group == group }.forEach { c ->
+                                                SettingRow(stringResource(c.title), stringResource(c.hint), onClick = { onSection(c.sections.first()) }, leading = { CategoryIcon(c.icon) })
+                                            }
                                         }
                                     }
                                 }
                             }
                         }
-                    }
-                },
-                detail = { picked, pane ->
-                    val category = (picked ?: SettingsSection.entries.first()).category
-                    // why: the page sits in its own rounded pane, as Android 16's and Mihon's list-detail settings do
-                    val rounded = if (multiPane) {
-                        Modifier.padding(end = margin, bottom = Spacing.md).clip(MaterialTheme.shapes.extraLarge).background(MaterialTheme.colorScheme.surfaceContainerLow)
-                    } else {
-                        Modifier
-                    }
-                    Column(Modifier.fillMaxSize().then(rounded)) {
-                        if (!multiPane) AppBar(inner.title ?: stringResource(category.title), inner.back ?: pane.back)
-                        // why: one call for both layouts, so a resize that adds or drops the list pane keeps the open page and its place; another category starts at its top
-                        key(category) {
-                            SettingsPage(stringResource(category.title).takeIf { multiPane }) { CategoryContent(model, category, section, slots, onSection) }
+                    },
+                    detail = { picked, pane ->
+                        val category = (picked ?: SettingsSection.entries.first()).category
+                        // why: the page sits in its own rounded pane, as Android 16's and Mihon's list-detail settings do
+                        val rounded = if (multiPane) {
+                            Modifier.padding(end = margin, bottom = Spacing.md).clip(MaterialTheme.shapes.extraLarge).background(MaterialTheme.colorScheme.surfaceContainerLow)
+                        } else {
+                            Modifier
                         }
-                    }
-                },
-            )
+                        Column(Modifier.fillMaxSize().then(rounded)) {
+                            if (!multiPane) AppBar(inner.title ?: stringResource(category.title), inner.back ?: pane.back)
+                            // why: one call for both layouts, so a resize that adds or drops the list pane keeps the open page and its place; another category starts at its top
+                            key(category) {
+                                DisposableEffect(focus) {
+                                    focus.page = category
+                                    onDispose { if (focus.page == category) focus.page = null }
+                                }
+                                SettingsPage(stringResource(category.title).takeIf { multiPane }) { CategoryContent(model, category, section, slots, onSection) }
+                            }
+                        }
+                    },
+                )
+            }
+            LandingAnnouncement()
+        }
+    }
+}
+
+/** The search a page was opened from: its [query], and the [section] its hit opened. */
+private class SearchHit(val query: String, val section: SettingsSection)
+
+/** Takes a hit whose row does not show now (its switch is off), which is not there to land on, to the setting that shows it, else to the header of its section. */
+@Composable
+private fun FollowHit(focus: SettingFocus) {
+    val target = focus.target ?: return
+    LaunchedEffect(target) {
+        focus.awaitRow(target)
+        if (focus.landed === target) return@LaunchedEffect
+        val under = target.under
+        if (under != null) {
+            focus.seek(under)
+        } else {
+            if (target.section.landsOnHeader) focus.landOnHeader(target.section)
+            if (focus.target === target) focus.target = null
         }
     }
 }

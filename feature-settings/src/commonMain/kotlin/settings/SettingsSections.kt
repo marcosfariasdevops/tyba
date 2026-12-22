@@ -53,7 +53,7 @@ internal val SettingsSection.landsOnHeader: Boolean get() = page == null && this
 /**
  * A category drawn as its sections (docs/ui.md): the inline ones under their headers, then a tile for each that is a page of its own. [section] is the one a link, a
  * search hit or a tile opened, and the only record of the page that is open, so a link always wins over the page left open; Back from it returns to the category's first
- * section through [onSection]. The Devices category's inline sections are one page of the devices feature, which draws the tiles after them.
+ * section through [onSection], or to the results of the search that opened it. The Devices category's inline sections are one page of the devices feature, which draws the tiles after them.
  */
 @Composable
 fun SectionsPage(model: SettingsModel, category: SettingsCategory, section: SettingsSection?, slots: SettingsSlots, onSection: (SettingsSection) -> Unit) {
@@ -62,7 +62,8 @@ fun SectionsPage(model: SettingsModel, category: SettingsCategory, section: Sett
     // why: keyed by the section, so a page saved under one section does not come back over another that a link opened while Settings was away
     val open = key(section) { rememberSaveable { mutableStateOf<String?>(null) } }
     // why: a search hit in the section that already shows leaves [section] unchanged, so the hit itself closes the page over its row
-    val target = LocalSettingFocus.current.target
+    val focus = LocalSettingFocus.current
+    val target = focus.target
     DisposableEffect(target) {
         if (target != null) open.value = null
         onDispose {}
@@ -72,7 +73,7 @@ fun SectionsPage(model: SettingsModel, category: SettingsCategory, section: Sett
         val back = { open.value = null }
         val page = open.value
         when {
-            shownPage != null -> SubPage(stringResource(shownPage.title), { onSection(category.sections.first()) }) { SectionContent(model, shownPage, shownPage, slots) }
+            shownPage != null -> SubPage(stringResource(shownPage.title), { focus.toResults?.invoke() ?: onSection(category.sections.first()) }) { SectionContent(model, shownPage, shownPage, slots) }
 
             page == null -> {
                 val tiles: @Composable () -> Unit = { PageTiles(model, category, onSection) }
