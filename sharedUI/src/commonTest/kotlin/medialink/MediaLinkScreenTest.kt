@@ -1,7 +1,10 @@
 package io.gitlab.marcosfariasdev.tyba.sharedui.medialink
 
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertCountEquals
@@ -16,6 +19,7 @@ import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performCustomAccessibilityActionWithLabel
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.waitUntilAtLeastOneExists
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentRating
@@ -25,6 +29,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.FeedItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Subscription
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.SubscriptionKind
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ContentGate
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.SfwStyle
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.parseUnsignedExtension
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.medialink.asMember
 import io.gitlab.marcosfariasdev.tyba.sharedui.TestHost
@@ -50,10 +55,13 @@ class MediaLinkScreenTest : UiTest() {
     private val clips = Subscription("other", "clips", "Alpha clips", description = "Lamps, but shorter.")
     private val stack = NavState()
 
+    private var shownGate by mutableStateOf(ContentGate())
+
     private lateinit var viewModel: MediaLinkViewModel
 
     private fun ComposeUiTest.open(gate: ContentGate = ContentGate(), more: suspend TestGraph.(link: Long) -> Unit = {}): Pair<TestGraph, Long> {
         val graph = testGraph()
+        shownGate = gate
         val id = runBlocking {
             graph.db.subscriptions().insertIgnore(listOf(alpha, clips))
             graph.db.feed().upsertAll(listOf(FeedItem(alpha.source, "a1", alpha.creatorId, alpha.name, ContentType.VIDEO, "Harbour film", "https://h/a1", publishedAtMillis = 1, fetchedAtMillis = 1)))
@@ -65,7 +73,7 @@ class MediaLinkScreenTest : UiTest() {
         viewModel = testMediaLinkViewModel(graph, MediaLinkRoute(id))
         setContent {
             TestHost(graph, shell = testShell(stack = stack)) {
-                CompositionLocalProvider(LocalContentGate provides gate) {
+                CompositionLocalProvider(LocalContentGate provides shownGate) {
                     MediaLinkScreen(MediaLinkRoute(id), {}, onBack = {}, viewModel = remember { viewModel })
                 }
             }
@@ -194,6 +202,39 @@ class MediaLinkScreenTest : UiTest() {
         // why: editing the link needs its members' names, avatars and sources, which are what the page masks
         onNodeWithText("Edit members").assertDoesNotExist()
         onNodeWithTag("detail-actions").assertDoesNotExist()
+    }
+
+    @Test fun aDialogClosedByTheMaskStaysClosedOnceTheMaskGoes() = runComposeUiTest(420, 1000) {
+        val clear = ContentGate(adultSources = setOf(clips.source))
+        open(clear)
+        waitUntilAtLeastOneExists(hasText("Edit members"), 5_000)
+        onNodeWithText("Edit members").performClick()
+        waitUntilAtLeastOneExists(hasTestTag("link-edit-list"), 5_000)
+
+        runOnIdle { shownGate = clear.copy(sfwMode = true) }
+        waitUntil(timeoutMillis = 5_000) { !viewModel.uiState.value.editing }
+        runOnIdle { shownGate = clear }
+
+        waitUntilAtLeastOneExists(hasText("Edit members"), 5_000)
+        onNodeWithTag("link-edit-list").assertDoesNotExist()
+    }
+
+    @Test fun editMembersLeavesOutAHiddenMemberAndKeepsItsPlace() = runComposeUiTest(420, 1000) {
+        val gamma = Subscription("rss", "https://h/gamma", "Gamma")
+        val (graph, id) = open(ContentGate(sfwMode = true, style = SfwStyle.HIDE, adultSources = setOf(clips.source))) { link ->
+            db.subscriptions().insertIgnore(listOf(gamma))
+            mediaLinkRepository.addToMediaLink(link, gamma.asMember())
+        }
+        waitUntilAtLeastOneExists(hasText("Edit members"), 5_000)
+        onNodeWithText("Edit members").performClick()
+        waitUntilAtLeastOneExists(hasTestTag("link-edit-list"), 5_000)
+        onAllNodesWithTag("link-edit-member").assertCountEquals(2)
+        assertNotTold("Alpha clips")
+
+        onAllNodesWithTag("link-edit-member")[1].performCustomAccessibilityActionWithLabel("Move Gamma up")
+
+        val moved = listOf(gamma, clips, alpha).map { it.creatorId }
+        waitUntil(timeoutMillis = 5_000) { runBlocking { graph.db.mediaLinks().members(id).map { it.refId } } == moved }
     }
 
     @Test fun recentLeftFarDownOpensAgainOnTheSameEntry() = runComposeUiTest(420, 1000) {
