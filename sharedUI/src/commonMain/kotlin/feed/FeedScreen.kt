@@ -42,6 +42,7 @@ import androidx.compose.material3.adaptive.layout.calculatePaneScaffoldDirective
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -859,7 +860,8 @@ private fun FeedInbox(
     val asked = if (ask == null) null else groups?.filter { ask == EVERY_GROUP || it.key.id == ask }
     val close by rememberUpdatedState { onAsk(null) }
     // why: a refresh or another device can settle what the question was about; left open, it would come back with the group
-    LaunchedEffect(asked?.isEmpty()) { if (asked?.isEmpty() == true) close() }
+    val settled = asked?.isEmpty() == true
+    SideEffect(settled) { if (settled) close() }
     if (!asked.isNullOrEmpty()) {
         val title = if (ask == EVERY_GROUP) null else asked.first().let { if (it.visibility == ContentVisibility.SHOW) it.title else it.title.masked() }
         OlderThanDialog(
