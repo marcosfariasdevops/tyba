@@ -37,7 +37,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Subscription
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.SubscriptionKind
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TrackedWork
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TrackerRecord
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.UpdateEntry
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.WatchSession
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.categoryGroupId
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.derivedPlaylistId
@@ -431,26 +430,6 @@ internal fun BSeriesGrouping.toEntity() = SeriesGrouping(source, seriesId, block
     val kind: ItemKind = ItemKind.MEDIA,
 )
 
-@Serializable internal data class BUpdate(
-    val source: String,
-    val itemId: String,
-    val creatorId: String,
-    val creatorName: String,
-    val type: ContentType,
-    val title: String,
-    val url: String,
-    val thumbnail: String? = null,
-    val durationSeconds: Long? = null,
-    val publishedAtMillis: Long? = null,
-    val roundAtMillis: Long,
-    val readAtMillis: Long? = null,
-    @SerialName("episode") val entry: EntryRef? = null,
-    val thumbnails: List<SizedImage> = emptyList(),
-    val contentRating: ContentRating? = null,
-    /** The item's kind (API 1.24.0); optional so a backup from before it still decodes as MEDIA. */
-    val kind: ItemKind = ItemKind.MEDIA,
-)
-
 @Serializable internal data class BFollowState(
     val source: String,
     val creatorId: String,
@@ -616,8 +595,6 @@ internal fun BPlaylistItem.toEntity(playlistId: Long) = PlaylistEntry(
 
 internal fun QueueEntry.toWire() = BQueueItem(source, itemId, type, title, url, creatorId, creatorName, thumbnail, durationSeconds, current, entry, thumbnails, contentRating, kind)
 internal fun BQueueItem.toEntity(position: Int, current: Boolean = this.current) = QueueEntry(position = position, source = source, itemId = itemId, type = type, title = title, url = url, creatorId = creatorId, creatorName = creatorName, thumbnail = thumbnail, durationSeconds = durationSeconds, current = current, entry = entry, thumbnails = thumbnails, contentRating = contentRating, kind = kind)
-internal fun UpdateEntry.toWire() = BUpdate(source, itemId, creatorId, creatorName, type, title, url, thumbnail, durationSeconds, publishedAtMillis, roundAtMillis, readAtMillis, entry, thumbnails, contentRating, kind)
-internal fun BUpdate.toEntity() = UpdateEntry(source, itemId, creatorId, creatorName, type, title, url, thumbnail, durationSeconds, publishedAtMillis, roundAtMillis, readAtMillis, entry, thumbnails, contentRating, kind)
 
 internal fun FollowState.toWire() = BFollowState(source = source, creatorId = creatorId, generation = generation, baselineComplete = baselineComplete, baselineAtMillis = baselineAtMillis)
 internal fun BFollowState.toEntity() = FollowState(source = source, creatorId = creatorId, generation = generation, baselineComplete = baselineComplete, baselineAtMillis = baselineAtMillis)

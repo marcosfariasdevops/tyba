@@ -1,7 +1,4 @@
 <resources>
     <string name="nav_browse">浏览</string>
     <string name="nav_library">媒体库</string>
-    <string name="feed_view_close">关闭视图选项</string>
-    <string name="common_search">搜索</string>
-    <string name="layout_title">布局</string>
 </resources>

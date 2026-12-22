@@ -233,11 +233,6 @@ internal object Tables {
         Table("part_progress", BackupRole.Mapped(setOf("source", "itemId", "partId", "positionMillis", "durationMillis", "finished", "updatedAtMillis")), SyncRole.Synced(SyncType.HISTORY, seedTime = "R.updatedAtMillis")),
         Table("watch_sessions", BackupRole.Mapped(setOf("source", "itemId", "type", "title", "creatorId", "creatorName", "startedAtMillis", "endedAtMillis", "watchedMillis", "deviceId", "deviceName")), SyncRole.Synced(SyncType.HISTORY, seedTime = "R.endedAtMillis")),
         Table(
-            "updates",
-            BackupRole.Mapped(setOf("source", "itemId", "creatorId", "creatorName", "type", "title", "url", "thumbnail", "thumbnails", "durationSeconds", "publishedAtMillis", "roundAtMillis", "readAtMillis", "episode", "contentRating", "kind")),
-            SyncRole.Synced(SyncType.HISTORY, seedTime = "COALESCE(R.readAtMillis, R.roundAtMillis)"),
-        ),
-        Table(
             "inbox_events",
             BackupRole.Mapped(setOf("source", "itemId", "creatorId", "creatorName", "type", "title", "url", "thumbnail", "thumbnails", "durationSeconds", "publishedAtMillis", "contentRating", "kind", "episode", "entryKey", "subSource", "subCreatorId", "generation", "firstSeenAtMillis", "discovery", "ackAtMillis", "ackOrigin")),
             SyncRole.Synced(SyncType.HISTORY, seedTime = "COALESCE(R.ackAtMillis, R.firstSeenAtMillis)"),
