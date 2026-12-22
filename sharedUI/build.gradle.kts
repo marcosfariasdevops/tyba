@@ -107,6 +107,9 @@ configurations.matching { it.name.startsWith("jvmTest") }.configureEach { exclud
 // golden run never rides on the other tests' load; `check` runs verifyScreenshots, `recordScreenshots` rewrites the goldens.
 tasks.named<Test>("jvmTest") { filter.excludeTestsMatching("*.screenshots.*") }
 
+// why: one JVM runs every UI test of the module and each test's graph stays reachable to the end (TestHost's fixture map), which outgrew Gradle's default of 512 MB
+tasks.withType<Test>().configureEach { maxHeapSize = "1g" }
+
 fun screenshotTask(name: String, mode: String) = tasks.register<Test>(name) {
     group = "verification"
     val compilation = kotlin.targets.getByName("jvm").compilations.getByName("test")
