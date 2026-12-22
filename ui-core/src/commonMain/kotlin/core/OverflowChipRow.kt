@@ -149,8 +149,10 @@ private fun RowDivider() = VerticalDivider(Modifier.padding(horizontal = Spacing
 @Composable
 private fun MoreFilters(count: Int, active: Boolean, segments: List<ChipSegment>, overflow: (@Composable () -> Unit)?) {
     var open by remember { mutableStateOf(false) }
-    MoreChip(count, open, active) { open = true }
-    if (open) ChipPopup({ open = false }) { if (overflow != null) overflow() else FilterChips(segments) }
+    Box {
+        MoreChip(count, open, active) { open = true }
+        if (open) ChipPopup({ open = false }) { if (overflow != null) overflow() else FilterChips(segments) }
+    }
 }
 
 @Composable

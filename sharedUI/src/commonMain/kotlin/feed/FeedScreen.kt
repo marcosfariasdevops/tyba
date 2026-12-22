@@ -3,6 +3,7 @@ package io.gitlab.marcosfariasdev.tyba.sharedui.feed
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -385,7 +386,7 @@ internal fun FeedScreen(onPlay: (PlayItem) -> Unit, onOpenSubscriptions: () -> U
     ) {
         val width = maxWidth
         val scroll = rememberBarScroll(BarKind.Search)
-        Column(Modifier.fillMaxSize().barScroll(scroll)) {
+        Column(Modifier.fillMaxSize()) {
             val toSources = stringResource(Res.string.feed_search_sources)
             AppBar(
                 stringResource(CoreRes.string.nav_feed),
@@ -722,7 +723,8 @@ internal fun FeedScreen(onPlay: (PlayItem) -> Unit, onOpenSubscriptions: () -> U
                     }
                 }
             }
-            val body: @Composable (Dp) -> Unit = { bodyWidth -> if (inbox) inboxBody() else recentBody(bodyWidth) }
+            // why: only the list moves the bar; a side pane scrolling it away would change the pane's own height under the scroll
+            val body: @Composable (Dp) -> Unit = { bodyWidth -> Box(Modifier.fillMaxSize().barScroll(scroll)) { if (inbox) inboxBody() else recentBody(bodyWidth) } }
             if (expandedWindow) {
                 // why: the highlights show as Material's supporting pane from the expanded width class, the grid in the main pane, resized on the same anchors as every side pane;
                 // the scaffold stays when the groups come and go (the pane hides in the Unified layout) and while the filter panel takes the side pane, so the grid keeps its state
