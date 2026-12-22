@@ -61,8 +61,8 @@ class SettingScopeTest : UiTest() {
         onAllNodesWithText(s(CoreRes.string.settings_scope_device), useUnmergedTree = true).assertCountEquals(device)
     }
 
-    // why: its five sections sync and each header says so; keeping the screen on is the one row that stays here
-    @Test fun aHeaderSaysItForItsRowsAndARowForItself() = labels(SettingsCategory.PLAYBACK, synced = 5, device = 1)
+    // why: four of its sections sync and the gestures stay here, each said by its header; keeping the screen on is the one row that stays here in a section that syncs
+    @Test fun aHeaderSaysItForItsRowsAndARowForItself() = labels(SettingsCategory.PLAYBACK, synced = 4, device = 2)
 
     // why: the only section of its page has no header, so the line over the rows says it, and the proxy that it stays here
     @Test fun aSectionWithNoHeaderSaysItOverItsRows() = labels(SettingsCategory.NETWORK, synced = 1, device = 1)
