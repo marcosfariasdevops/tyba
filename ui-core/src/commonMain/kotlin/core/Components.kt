@@ -275,10 +275,11 @@ fun AppBar(
     val titleContent: @Composable () -> Unit = {
         Row(verticalAlignment = Alignment.CenterVertically) {
             if (subtitle == null) {
-                Text(title, Modifier.semantics { heading() }, maxLines = if (flexible) 2 else 1, overflow = TextOverflow.Ellipsis)
+                // why: a page whose content shows the title passes none, and an empty heading is a stop with no name for a screen reader
+                if (title.isNotEmpty()) Text(title, Modifier.semantics { heading() }, maxLines = if (flexible) 2 else 1, overflow = TextOverflow.Ellipsis)
             } else {
                 Column {
-                    Text(title, Modifier.semantics { heading() }, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    if (title.isNotEmpty()) Text(title, Modifier.semantics { heading() }, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
             }
