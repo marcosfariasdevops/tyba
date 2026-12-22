@@ -1,6 +1,8 @@
 package io.gitlab.marcosfariasdev.tyba.sharedui.screenshots
 
+import androidx.compose.material3.Surface
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.remember
 import androidx.compose.ui.focus.FocusManager
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.platform.LocalDensity
@@ -27,6 +29,7 @@ import coil3.annotation.DelicateCoilApi
 import coil3.request.ImageRequest
 import com.github.takahirom.roborazzi.RoborazziOptions
 import io.github.takahirom.roborazzi.captureRoboImage
+import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentRating
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.EntryRef
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ReleaseKind
@@ -41,17 +44,33 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.InboxEvent
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Subscription
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.SubscriptionKind
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.testDatabase
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ContentGate
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.SfwStyle
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.FeedStart
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.FeedStartPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.toPlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedui.TestApp
+import io.gitlab.marcosfariasdev.tyba.sharedui.TestHost
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.AppBar
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.DesktopUi
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.LinkEvents
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalContentGate
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.TybaDark
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.TybaLight
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.TybaTheme
+import io.gitlab.marcosfariasdev.tyba.sharedui.detail.DetailModel
+import io.gitlab.marcosfariasdev.tyba.sharedui.detail.DetailPage
+import io.gitlab.marcosfariasdev.tyba.sharedui.detail.richDetail
+import io.gitlab.marcosfariasdev.tyba.sharedui.detail.rows
+import io.gitlab.marcosfariasdev.tyba.sharedui.detail.sparseDetail
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.nav_browse
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.nav_library
 import io.gitlab.marcosfariasdev.tyba.sharedui.runDesktopComposeUiTest
 import io.gitlab.marcosfariasdev.tyba.sharedui.testFixture
+import io.gitlab.marcosfariasdev.tyba.sharedui.testLinkEvents
 import io.gitlab.marcosfariasdev.tyba.sharedui.testPlayerUi
+import io.gitlab.marcosfariasdev.tyba.sharedui.testShell
 import io.gitlab.marcosfariasdev.tyba.testing.Showcase
 import io.gitlab.marcosfariasdev.tyba.testing.TestGraph
 import io.gitlab.marcosfariasdev.tyba.testing.Thumbs
@@ -335,6 +354,44 @@ class ScreenshotTest {
         waitUntil(timeoutMillis = 10_000) { onAllNodesWithTag("feed-filter-type-VIDEO-include").fetchSemanticsNodes().isNotEmpty() }
         onNodeWithTag("feed-filter-type-VIDEO-include").performScrollTo().performClick()
         waitForIdle()
+    }
+
+    // why: the detail page's contract (docs/ui.md) is no destination, so its shots draw it over fixture data; medium is 700 dp, inside the medium class
+    private fun detailShot(name: String, widths: List<Width> = Width.entries, gate: ContentGate = ContentGate(), steps: ComposeUiTest.() -> Unit = {}, model: (LinkEvents, Thumbs) -> DetailModel) = widths.forEach { w ->
+        listOf(false, true).forEach { dark ->
+            val thumbs = Thumbs(File(work, "thumbs"))
+            val fixture = testFixture()
+            runDesktopComposeUiTest(if (w == Width.MEDIUM) 700 else w.dp, w.height) {
+                setContent {
+                    CompositionLocalProvider(LocalDensity provides Density(1f), LocalContentGate provides gate) {
+                        focus = LocalFocusManager.current
+                        TestHost(fixture.graph, shell = testShell(rail = w != Width.COMPACT, large = w == Width.EXPANDED)) {
+                            TybaTheme(colors = if (dark) TybaDark else TybaLight) {
+                                val shown = remember { model(testLinkEvents(fixture.graph), thumbs) }
+                                Surface { DetailPage(shown, "detail", {}, { AppBar(it, onBack = {}) }, contents = rows()) }
+                            }
+                        }
+                    }
+                }
+                waitForIdle()
+                warmThumbnails(thumbs)
+                steps()
+                settle("$name ${w.label} dark=$dark")
+                onAllNodes(isRoot()).onFirst().captureRoboImage(File(golden, "${w.label}-${if (dark) "dark" else "light"}-$name.png").path, tolerance)
+            }
+            runBlocking { fixture.close() }
+        }
+    }
+
+    @Test fun detailRich() = detailShot("detail-rich") { links, thumbs -> richDetail(links, cover = thumbs.thumb(5), banner = thumbs.thumb(1)) }
+
+    // why: from expanded About sits under the header, which detail-rich already shows
+    @Test fun detailAbout() = detailShot("detail-about", listOf(Width.COMPACT, Width.MEDIUM), steps = { clickTag("detail-tab-about") }) { links, thumbs -> richDetail(links, cover = thumbs.thumb(5)) }
+
+    @Test fun detailSparse() = detailShot("detail-sparse") { _, _ -> sparseDetail() }
+
+    @Test fun detailBlurred() = detailShot("detail-blurred", gate = ContentGate(sfwMode = true, style = SfwStyle.BLUR)) { links, thumbs ->
+        richDetail(links, rating = ContentRating.EROTICA, cover = thumbs.thumb(5), banner = thumbs.thumb(1))
     }
 
     @Test fun library() = every("library") { open(s(Res.string.nav_library)) }
