@@ -134,7 +134,41 @@ class FeedSavedViewsTest : UiTest() {
         assertEquals(MediaChipState.Single(FeedKind.COMICS), shown.mediaChip)
         assertEquals("rss/c2", shown.channel)
         assertFalse(graph.prefs.prefValue(HideWatchedPref))
-        assertEquals(FeedKindPref.default, graph.prefs.prefValue(FeedKindPref))
+    }
+
+    @Test fun aViewStoresNoLastUsedKindAndTheDefaultHoldsNoChip() = runTest {
+        seed()
+        val id = stored.create(ViewSurface.FEED, "Comics", comics)
+        val vm = viewModel()
+        vm.loaded()
+        vm.savedViews.first { it.entries.isNotEmpty() }
+        vm.pickMedia(FeedKind.VIDEOS)
+        graph.prefs.pref(FeedKindPref).first { it == FeedKind.VIDEOS }
+
+        vm.viewEvents.open(id)
+        vm.uiState.first { it.mediaChip == MediaChipState.Single(FeedKind.COMICS) }
+        vm.viewEvents.open(null)
+        // why: the chip is a pick of the Feed, so the Default after it is the whole Feed and not the kind the chip stored
+        val plain = vm.uiState.first { it.mediaChip == MediaChipState.All && it.items?.size == 2 }
+
+        assertEquals(FeedKind.AUTOMATIC, plain.kind)
+        assertEquals(FeedKind.VIDEOS, graph.prefs.prefValue(FeedKindPref))
+    }
+
+    @Test fun clearingAViewStoresNoLastUsedKind() = runTest {
+        seed()
+        graph.prefs.set(FeedKindPref, FeedKind.VIDEOS)
+        val id = stored.create(ViewSurface.FEED, "Comics", comics)
+        val vm = viewModel()
+        vm.loaded()
+        vm.savedViews.first { it.entries.isNotEmpty() }
+        vm.viewEvents.open(id)
+        vm.uiState.first { it.mediaChip == MediaChipState.Single(FeedKind.COMICS) }
+
+        vm.clearFilters()
+
+        vm.uiState.first { it.mediaChip == MediaChipState.All }
+        assertEquals(FeedKind.VIDEOS, graph.prefs.prefValue(FeedKindPref))
     }
 
     @Test fun aViewKeepsItsTabAndItsSearchOnlyWhenAsked() = runTest {
