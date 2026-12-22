@@ -1,6 +1,5 @@
 package io.gitlab.marcosfariasdev.tyba.sharedui.book
 
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -10,8 +9,6 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.ListItem
-import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.PrimaryTabRow
@@ -30,20 +27,19 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
 import io.gitlab.marcosfariasdev.tyba.featurereader.resources.ReaderRes
 import io.gitlab.marcosfariasdev.tyba.featurereader.resources.book_bookmarks
 import io.gitlab.marcosfariasdev.tyba.featurereader.resources.book_notes
-import io.gitlab.marcosfariasdev.tyba.featurereader.resources.book_toc
 import io.gitlab.marcosfariasdev.tyba.featurereader.resources.book_toc_close
-import io.gitlab.marcosfariasdev.tyba.featurereader.resources.book_toc_empty
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.BookPosition
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.TocEntry
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.BookTocRow
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.IconAction
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Spacing
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.book_toc
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.book_toc_empty
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
 
@@ -73,11 +69,11 @@ fun BookTocSheet(
     val list = rememberLazyListState((current - 2).coerceAtLeast(0))
     ModalBottomSheet(onDismiss, sheetState = sheet, modifier = modifier.testTag("book-toc")) {
         Row(Modifier.fillMaxWidth().padding(horizontal = Spacing.gutter).padding(bottom = Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
-            Text(stringResource(ReaderRes.string.book_toc), Modifier.weight(1f).semantics { heading() }, style = MaterialTheme.typography.titleLarge)
+            Text(stringResource(CoreRes.string.book_toc), Modifier.weight(1f).semantics { heading() }, style = MaterialTheme.typography.titleLarge)
             IconAction(Icons.Default.Close, stringResource(ReaderRes.string.book_toc_close), { hide(onDismiss) })
         }
         PrimaryTabRow(tab) {
-            Tab(tab == 0, { tab = 0 }, Modifier.testTag("book-toc-tab-contents"), text = { Text(stringResource(ReaderRes.string.book_toc)) })
+            Tab(tab == 0, { tab = 0 }, Modifier.testTag("book-toc-tab-contents"), text = { Text(stringResource(CoreRes.string.book_toc)) })
             Tab(tab == 1, { tab = 1 }, Modifier.testTag("book-toc-tab-bookmarks"), text = { Text(stringResource(ReaderRes.string.book_bookmarks)) })
             Tab(tab == 2, { tab = 2 }, Modifier.testTag("book-toc-tab-notes"), text = { Text(stringResource(ReaderRes.string.book_notes)) })
         }
@@ -94,23 +90,18 @@ fun BookTocSheet(
                 hide(onDismiss)
             }
         } else if (toc.isEmpty()) {
-            Text(stringResource(ReaderRes.string.book_toc_empty), Modifier.padding(Spacing.gutter), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(stringResource(CoreRes.string.book_toc_empty), Modifier.padding(Spacing.gutter), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         } else {
             LazyColumn(state = list) {
                 itemsIndexed(toc) { i, entry ->
-                    val here = i == current
-                    ListItem(
-                        headlineContent = {
-                            Text(entry.title, maxLines = 2, overflow = TextOverflow.Ellipsis, fontWeight = if (here) FontWeight.Bold else null)
+                    BookTocRow(
+                        entry.title,
+                        entry.depth,
+                        here = i == current,
+                        onClick = {
+                            onPick(BookPosition(entry.chapter, entry.block))
+                            hide(onDismiss)
                         },
-                        modifier = Modifier
-                            .semantics { selected = here }
-                            .clickable {
-                                onPick(BookPosition(entry.chapter, entry.block))
-                                hide(onDismiss)
-                            }
-                            .padding(start = Spacing.lg * entry.depth),
-                        colors = if (here) ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.secondaryContainer) else ListItemDefaults.colors(),
                     )
                 }
             }

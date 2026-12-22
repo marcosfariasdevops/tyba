@@ -61,7 +61,6 @@ import io.gitlab.marcosfariasdev.tyba.featurereader.resources.book_status_chapte
 import io.gitlab.marcosfariasdev.tyba.featurereader.resources.book_status_page
 import io.gitlab.marcosfariasdev.tyba.featurereader.resources.book_status_spread
 import io.gitlab.marcosfariasdev.tyba.featurereader.resources.book_status_total_time
-import io.gitlab.marcosfariasdev.tyba.featurereader.resources.book_toc
 import io.gitlab.marcosfariasdev.tyba.featurereader.resources.reader_bookmark_add
 import io.gitlab.marcosfariasdev.tyba.featurereader.resources.reader_bookmark_remove
 import io.gitlab.marcosfariasdev.tyba.featurereader.resources.reader_close
@@ -79,6 +78,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.WindowButtonStrip
 import io.gitlab.marcosfariasdev.tyba.sharedui.reader.ReaderMore
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.book_row_percent
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.book_toc
 import org.jetbrains.compose.resources.stringResource
 
 private const val STATUS_ALPHA = 0.6f
@@ -209,7 +209,7 @@ fun BookBottomBar(
                 { right?.invoke() },
                 enabled = right != null,
             )
-            if (onToc != null) IconAction(Icons.AutoMirrored.Filled.List, stringResource(ReaderRes.string.book_toc), onToc)
+            if (onToc != null) IconAction(Icons.AutoMirrored.Filled.List, stringResource(CoreRes.string.book_toc), onToc)
             IconAction(Icons.Default.Tune, stringResource(ReaderRes.string.book_settings), onSettings)
         }
     }
