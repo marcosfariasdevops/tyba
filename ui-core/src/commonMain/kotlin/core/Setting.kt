@@ -479,6 +479,7 @@ import io.gitlab.marcosfariasdev.tyba.uicore.resources.settings_words_diagnostic
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.settings_words_doh
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.settings_words_hidden_words
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.settings_words_keep_awake
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.settings_words_library_start
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.settings_words_mal
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.settings_words_mode
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.settings_words_pair
@@ -775,7 +776,7 @@ class Setting private constructor(
         val appearanceInterface = add(SettingsSection.LAYOUT, CoreRes.string.appearance_interface, CoreRes.string.appearance_interface_hint, pref = UiLayoutPref)
         val feedStart = add(SettingsSection.FEED, CoreRes.string.feed_start, CoreRes.string.feed_start_hint, pref = FeedStartPref)
         val feedRecentWindow = add(SettingsSection.FEED, CoreRes.string.feed_recent_window, CoreRes.string.feed_recent_window_hint, pref = RecentWindowPref)
-        val libraryStart = add(SettingsSection.LIBRARY, CoreRes.string.library_start, CoreRes.string.library_start_hint, pref = StartSectionPref)
+        val libraryStart = add(SettingsSection.LIBRARY, CoreRes.string.library_start, CoreRes.string.library_start_hint, pref = StartSectionPref, words = CoreRes.string.settings_words_library_start)
         val closeMinimizes = add(SettingsSection.LAYOUT, CoreRes.string.close_minimizes, searchOnly = CoreRes.string.close_minimizes_hint, pref = CloseMinimizesPref, desktopOnly = true)
         val seriesEpisodesPerGroup = add(SettingsSection.LIBRARY, CoreRes.string.series_season_per_group, CoreRes.string.series_season_per_group_hint, pref = EpisodeBlockPref)
         val appearanceScreenFeed = add(SettingsSection.SCREEN_LAYOUTS, CoreRes.string.appearance_screen_feed, searchOnly = CoreRes.string.appearance_layout_hint, scope = LayoutScreen.FEED.pref.scope)

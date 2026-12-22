@@ -15,8 +15,8 @@
     <string name="settings_words_reader_layout">阅读器、漫画、双页、缩放、裁剪、边距</string>
     <string name="settings_words_reader_display">阅读器、漫画、亮度、背景、全屏</string>
     <string name="settings_words_reader_books">阅读器、电子书、EPUB、小说、字体、文字大小</string>
-    <string name="settings_words_feed">媒体库与动态、收件箱、首页、最近、最新</string>
-    <string name="settings_words_library">收藏、已保存、系列、季、剧集</string>
+    <string name="settings_words_feed">媒体库与动态、更新、待看、收件箱、首页、最近、最新</string>
+    <string name="settings_words_library">收藏、已保存、系列、季、剧集、每卷章节数</string>
     <string name="settings_words_subscriptions">媒体库与动态、关注、频道、创作者、分组、RSS、Atom</string>
     <string name="settings_words_tracking">媒体库与动态、进度、评分、星级、状态</string>
     <string name="settings_words_history">媒体库与动态、最近观看、已看、已读、保留、清除、删除</string>
@@ -67,4 +67,5 @@
     <string name="settings_words_mal">MAL</string>
     <string name="settings_words_sfw">NSFW、模糊、工作、公共场合</string>
     <string name="settings_words_pair">二维码、QR、连接、添加设备</string>
+    <string name="settings_words_library_start">全部作品、更新、起始页</string>
 </resources>
