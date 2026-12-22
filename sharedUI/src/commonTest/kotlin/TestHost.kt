@@ -57,7 +57,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.stream.StreamRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.subscriptions.SubscriptionRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.TrackerConfig
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.TrackingRepository
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.updates.UpdatesRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.views.SavedViewRepository
 import io.gitlab.marcosfariasdev.tyba.sharedui.book.BookReaderViewModel
 import io.gitlab.marcosfariasdev.tyba.sharedui.book.bookModule
 import io.gitlab.marcosfariasdev.tyba.sharedui.bookmarks.bookmarksModule
@@ -142,16 +142,15 @@ import org.koin.dsl.module
 import kotlin.coroutines.CoroutineContext
 import io.gitlab.marcosfariasdev.tyba.testing.testGraph as coreTestGraph
 
-// why: TestHost is handed only the graph, so it finds the rest of that graph's fixture (the player and the downloads) here
-private val fixtures = weakFixtureMap<TestGraph, AppFixture>()
-
 /** Shared by every ui test: the app's graph over an in-memory database, a fake player and the locals the screens read. */
+// why: TestHost is handed only the graph, so the graph's own Koin holds the rest of its fixture (the player and the downloads) for [fixtureOf]; a
+// map outside the two would keep every test's graph for the whole run, since the fixture holds its graph
 internal fun testFixture(
     db: TybaDatabase = testDatabase(),
     secretVault: SecretVault? = null,
     // why: the in-memory database has one connection, so a read on another thread makes the screen's own queries end there too, where waitForIdle does not see them (#1513)
     newGraph: (TybaDatabase, () -> Long) -> TestGraph = { d, clock -> coreTestGraph(db = d, clock = clock, defaultDispatcher = Dispatchers.Unconfined, secretVault = secretVault) },
-): AppFixture = AppFixture(db, newGraph = newGraph).also { fixtures[it.graph] = it }
+): AppFixture = AppFixture(db, newGraph = newGraph).also { it.graph.koin.declare(it) }
 
 /** The graph of a new [testFixture] over [db], which [fixtureOf] finds again. */
 internal fun testGraph(db: TybaDatabase = testDatabase(), secretVault: SecretVault? = null): TestGraph = testFixture(db, secretVault).graph
@@ -266,7 +265,7 @@ internal val NoMenu = ItemMenuEvents({ _, _ -> flowOf(emptyList()) }, { _, _ -> 
 /** What a link does over [graph], as Koin builds [LinkTrustUseCase] (ADR 0003). */
 internal fun testLinkEvents(graph: TestGraph): LinkEvents = LinkTrustUseCase(graph.linkResolver, graph.gatekeeper).events()
 
-internal fun fixtureOf(graph: TestGraph): AppFixture = checkNotNull(fixtures[graph]) { "make the graph with testGraph() or testFixture()" }
+internal fun fixtureOf(graph: TestGraph): AppFixture = checkNotNull(graph.koin.getOrNull<AppFixture>()) { "make the graph with testGraph() or testFixture()" }
 
 internal fun testPlayerUi(graph: TestGraph, levels: Levels = VideoDim()): PlayerUi {
     val f = fixtureOf(graph)
@@ -293,7 +292,7 @@ internal fun testAppModule(graph: TestGraph, player: PlayerUi): Module = module 
     single<() -> Long>(Clock) { graph.clock }
     single<GroupRepository> { graph.groups }
     single<MediaLinkRepository> { graph.mediaLinkRepository }
-    single<UpdatesRepository> { graph.updates }
+    single<SavedViewRepository> { graph.get() }
     single<BookmarkRepository> { graph.bookmarkRepository }
     single<SeriesRepository> { graph.seriesRepository }
     single<PlaylistRepository> { graph.playlistRepository }
@@ -474,9 +473,6 @@ private class ScreenTestMain(private val delegate: CoroutineDispatcher) : Corout
     // why: bounded, like joinViewModels, so a coroutine that ignores cancellation fails this test instead of hanging the whole run
     fun end() = runBlocking { withTimeout(5_000) { jobs.toList().forEach { it.cancelAndJoin() } } }
 }
-
-/** A thread-safe map with weak keys, for fixtures looked up by the AppFixture a screen test still holds. */
-internal expect fun <K : Any, V : Any> weakFixtureMap(): MutableMap<K, V>
 
 /** A fresh temporary directory for a test's files. */
 internal expect fun tempDirectory(prefix: String = "tyba"): okio.Path

@@ -16,6 +16,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ContentGatekeeper
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ContentVisibility
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.FeedKind
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefStore
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.withoutSyncDeletes
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.work.WorkKey
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
@@ -79,7 +80,7 @@ private val newestEventFirst: Comparator<InboxEvent> = compareByDescending<Inbox
 // why: the row keys go into one query, so a chunk stays well under SQLite's bound-parameter limit
 private const val KEY_CHUNK: Int = 400
 
-/** How long an acknowledged Inbox event stays before the Updates cleanup deletes it; pending events never expire. */
+/** How long an acknowledged Inbox event stays before [InboxRepository.settle] deletes it; pending events never expire. */
 internal const val INBOX_ACK_KEEP_MILLIS: Long = 365L * 24 * 60 * 60 * 1000
 
 /**
@@ -130,6 +131,12 @@ public interface InboxRepository {
 
     /** Clears the acknowledgement of exactly the rows [token] acknowledged while they still hold its time and origin. */
     public suspend fun undo(token: AckToken)
+
+    /**
+     * Ends a refresh round: gives the pending events the acknowledgement or the history of their copies, then drops the events acknowledged
+     * over a year ago.
+     */
+    public suspend fun settle()
 }
 
 /** [InboxRepository] over the Room inbox table, filtering to each shown follow's current generation, computing groups in SQL and gating them through [gatekeeper]. */
@@ -257,6 +264,27 @@ internal class RoomInboxRepository(
                     for (ids in rows.map { it.itemId }.distinct().chunked(KEY_CHUNK)) {
                         db.inbox().clearAckByIds(source, ids, token.atMillis, token.origin, InboxAckOrigin.UNDONE)
                     }
+                }
+            }
+        }
+    }
+
+    override suspend fun settle() {
+        val now = clock()
+        // why: only the prune is local and leaves no sync tombstones; the settled acknowledgements sync like any other
+        db.useWriterConnection { tx ->
+            tx.immediateTransaction {
+                withoutSyncDeletes {
+                    // why: a peer's event can arrive after this device already watched the item, or the other way round
+                    db.inbox().settleWatched(InboxAckOrigin.CONSUMED, InboxAckOrigin.UNDONE)
+                    // why: first, so a pending row that shares a key with one settled here takes its acknowledgement below, before the prune
+                    settleAcknowledgedCopies(db)
+                    for (pending in db.inbox().pendingWithAcknowledgedTwin()) {
+                        val twin = db.inbox().acknowledgedTwinOf(pending.entryKey) ?: continue
+                        val ackAt = twin.ackAtMillis ?: continue
+                        db.inbox().settleAckById(pending.source, pending.itemId, ackAt, twin.ackOrigin)
+                    }
+                    db.inbox().deleteAckedBefore(now - INBOX_ACK_KEEP_MILLIS)
                 }
             }
         }

@@ -89,5 +89,11 @@ internal fun collectionOffers(list: CollectionList, works: List<TrackedWork>, pi
 internal val FacetSelection.singleFamily: FeedKind?
     get() = included[FacetKind.MEDIA]?.singleOrNull()?.takeIf { excluded[FacetKind.MEDIA].isNullOrEmpty() }?.let { picked -> FeedKind.entries.firstOrNull { it.name == picked.id } }
 
+/** These picks with [value] called [id]. */
+internal fun FacetSelection.renamed(value: FacetValue, id: String): FacetSelection {
+    fun Map<FacetKind, Set<FacetValue>>.renamed() = mapValues { (_, values) -> values.mapTo(LinkedHashSet()) { if (it == value) it.copy(id = id) else it } }
+    return FacetSelection(included.renamed(), excluded.renamed())
+}
+
 /** The picks of the facet [kind] alone. */
 internal fun FacetSelection.only(kind: FacetKind): FacetSelection = FacetSelection(included.filterKeys { it == kind }, excluded.filterKeys { it == kind })

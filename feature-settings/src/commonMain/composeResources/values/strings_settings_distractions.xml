@@ -9,4 +9,5 @@
     <string name="hidden_words_kind_channel">title and channel</string>
     <string name="sfw_style_blur">Blur</string>
     <string name="sfw_style_hide">Hide</string>
+    <string name="distractions_note">Shorts, live streams, members-only items and hidden words leave Recent and the Inbox alike. A view's filters can leave out more, but never bring these back.</string>
 </resources>

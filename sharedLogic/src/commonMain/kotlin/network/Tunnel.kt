@@ -28,9 +28,6 @@ public interface Tunnel {
      */
     public suspend fun start(server: WireGuardConfig): TunnelRoute
 
-    /** Moves to [server]; an implementation may change peers in place, the default restarts. */
-    public suspend fun switchServer(server: WireGuardConfig): TunnelRoute = start(server)
-
     /** Stops the tunnel; does nothing when none runs. */
     public suspend fun stop()
 }

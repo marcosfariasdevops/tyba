@@ -9,7 +9,6 @@ import kotlinx.serialization.json.JsonObject
  * to the session. A frame whose type is a device sync message ends the connection; any other unknown type is ignored, so peers of a newer
  * version can add messages.
  */
-public const val TRANSPORT_TYPE_PREFIX: String = "w-"
 public const val SESSION_TYPE_PREFIX: String = "s-"
 
 /** A participant as the transport knows it: [id] is the fingerprint of the key it made for this session, [name] the name it gave. */

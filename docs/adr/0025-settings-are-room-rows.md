@@ -9,6 +9,7 @@ The Jetpack multiplatform choice for key-value settings is DataStore Preferences
 - Settings stay a Room table behind `Pref` and `PrefStore`. Callers read and write through `pref`, `prefState`, `prefValue`, `set` and `rememberPref`; a few classes in `sharedLogic` use `SettingsDao` directly, for raw rows and for writes in one transaction with other tables.
 - A setting's change commits in the same SQLite transaction as its `sync_log` entry, and a peer's change in the same transaction as the rest of the page `SyncStore.apply` writes; the cursor advances after the page commits, so a crash re-pulls that page.
 - Writes that span settings and other tables stay one transaction: a restore, and an extension's removal with its WebView cookies and user agent.
+- Saved views are settings too, one row per view, not a table: a table would need a database version, and devices sync only at the same one.
 - Secrets are sealed per value below `Pref` ([ADR 0023](0023-secrets-sealed-at-rest.md)), which does not depend on the store.
 
 ## Alternatives

@@ -38,6 +38,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.medialink.memberKey
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.Pref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefStore
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.rememberUrlId
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.views.SavedViewRepository
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.NonCancellable
@@ -199,6 +200,7 @@ internal class RoomGroupRepository(
     private val inbox: InboxRecorder,
     /** [Clock][io.gitlab.marcosfariasdev.tyba.sharedlogic.core.Clock]. */
     private val clock: () -> Long,
+    private val views: SavedViewRepository,
 ) : GroupRepository {
     private val categorizing = Mutex()
 
@@ -230,7 +232,7 @@ internal class RoomGroupRepository(
         }
     }
 
-    override suspend fun update(group: Group, added: Collection<SubKey>, banned: Collection<SubKey>, excluded: Collection<Long>, mediaLinks: Collection<Long>) {
+    override suspend fun update(group: Group, added: Collection<SubKey>, banned: Collection<SubKey>, excluded: Collection<Long>, mediaLinks: Collection<Long>) = renaming(group.id) {
         db.useWriterConnection { tx ->
             tx.immediateTransaction {
                 val current = db.groups().get(group.id) ?: return@immediateTransaction
@@ -250,7 +252,15 @@ internal class RoomGroupRepository(
         }
     }
 
-    override suspend fun rename(id: Long, name: String) {
+    // why: a saved view finds a group by name once its id is another, so the views follow a new name
+    private suspend fun renaming(id: Long, write: suspend () -> Unit) {
+        val before = db.groups().get(id)?.name
+        write()
+        val after = db.groups().get(id)?.name
+        if (before != null && after != null && before != after) views.renameGroup(id, before, after)
+    }
+
+    override suspend fun rename(id: Long, name: String) = renaming(id) {
         db.useWriterConnection { tx ->
             tx.immediateTransaction {
                 val g = db.groups().get(id) ?: return@immediateTransaction

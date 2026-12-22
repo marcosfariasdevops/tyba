@@ -70,6 +70,12 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.medialink.MediaLinkRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefStore
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.subscriptions.SubscriptionRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.time.localDateOf
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.views.GROUP_FACET
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.views.SavedView
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.views.SavedViewRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.views.ViewFacet
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.views.ViewQuery
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.views.ViewSurface
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.work.WorkBucket
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.work.feedFlow
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.work.groupWorks
@@ -86,9 +92,15 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.SfwToggle
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.WorkArt
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.WorkArtUseCase
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.menuEvents
+import io.gitlab.marcosfariasdev.tyba.sharedui.filter.FacetKind
 import io.gitlab.marcosfariasdev.tyba.sharedui.filter.FacetSelection
+import io.gitlab.marcosfariasdev.tyba.sharedui.filter.SavedViewsEvents
+import io.gitlab.marcosfariasdev.tyba.sharedui.filter.SavedViewsUi
+import io.gitlab.marcosfariasdev.tyba.sharedui.filter.StoredViews
 import io.gitlab.marcosfariasdev.tyba.sharedui.filter.facetSelectionOf
+import io.gitlab.marcosfariasdev.tyba.sharedui.filter.savedViewsUi
 import io.gitlab.marcosfariasdev.tyba.sharedui.filter.toLines
+import io.gitlab.marcosfariasdev.tyba.sharedui.filter.toViewFacets
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.delay
@@ -203,6 +215,8 @@ internal data class FeedUiState(
     val draft: FacetSelection? = null,
     val choices: ScopeChoices? = null,
     val hideWatched: Boolean = false,
+    /** What Settings says of Hide finished, which [hideWatched] differs from while this view has a choice of its own. */
+    val hideWatchedInSettings: Boolean = false,
     val archiveOffer: Boolean = false,
     val running: Boolean = false,
     val imports: Int = 0,
@@ -310,9 +324,31 @@ internal class FeedViewModel(
     layout: LayoutDensityUseCase,
     installedSources: InstalledSourcesUseCase,
     artwork: WorkArtUseCase,
+    views: SavedViewRepository,
     private val clock: () -> Long,
     private val handle: SavedStateHandle,
 ) : ViewModel() {
+    /** What the picker of the saved views does (docs/ui.md). */
+    val viewEvents: SavedViewsEvents = object : SavedViewsEvents(views, ViewSurface.FEED, viewModelScope) {
+        override fun open(id: String?) = openView(id)
+
+        override fun now(search: Boolean, changing: SavedView?): ViewQuery = viewNow(search, changing)
+
+        override fun shown(id: String) = setView(id)
+    }
+
+    private val startView = views.startView(ViewSurface.FEED)
+
+    init {
+        // why: before the states below read the handle, so the first frame is the view's; the mark keeps a restored Feed as the user left it
+        if (!handle.contains(OPENED)) {
+            handle[OPENED] = true
+            val kind = startKind(prefs.prefState(FeedKindPref).value, prefs.prefState(FeedStartPref).value, null)
+            viewEvents.stored.value.firstOrNull { it.id == startView.value }?.let { writeView(it.id, it.query, kind) }
+        }
+    }
+
+    private val activeView = MutableStateFlow(handle.get<String>(VIEW))
     private val mode = MutableStateFlow(readMode())
     private val recentWindow = prefs.prefState(RecentWindowPref)
 
@@ -333,6 +369,9 @@ internal class FeedViewModel(
     private val shelf = MutableStateFlow(handle.get<String>(SHELF)?.let { n -> MusicShelf.entries.firstOrNull { it.name == n } })
     private val offered = MutableStateFlow<ScopeChoices?>(null)
 
+    // why: the groups and categories of every kind, since a view opens in the mixed Feed whatever kind shows now
+    private val mixed: StateFlow<ScopeChoices?> = groups.scopeChoices(FeedKind.DYNAMIC).stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_AFTER_MILLIS), null)
+
     private val highlight = MutableStateFlow(readHighlight())
 
     // why: the pager lives as long as this ViewModel, so a return to the Feed shows its last page in the first frame (#433); after process death the saved limit makes the new one
@@ -342,7 +381,7 @@ internal class FeedViewModel(
     // why: it starts from the stored kind, read from the rows prefState keeps loaded, so a Feed saved on Videos filters its first page and does not open unfiltered for a frame
     // why: Automatic shows what the subscriptions resolve to, also while the switcher is hidden because one family is followed
     // why: a fixed start gives the kind at every app start; a pick in the switcher lasts in the handle, like Library's section, and the stored kind is what LAST_USED opens on
-    private val picked = MutableStateFlow(handle.get<String>(KIND)?.let { n -> FeedKind.entries.firstOrNull { it.name == n } })
+    private val picked = MutableStateFlow(pickedKind())
     private val feedKinds = combine(
         combine(prefs.pref(FeedKindPref), prefs.pref(FeedStartPref), picked) { stored, start, pick -> Triple(stored, start, pick) },
         combine(
@@ -436,6 +475,9 @@ internal class FeedViewModel(
     @OptIn(FlowPreview::class)
     private val inboxText: Flow<String> = handle.getStateFlow(QUERY_INBOX, "").map { it.trim() }.distinctUntilChanged().debounce { if (it.isEmpty()) 0L else TYPING_PAUSE_MILLIS }
 
+    /** Whether the Inbox lists what its search field says; false during the typing pause, when an act that names the search would reach other entries. */
+    val inboxSettled: Flow<Boolean> = combine(handle.getStateFlow(QUERY_INBOX, ""), inboxText.onStart { emit("") }) { typed, read -> typed.trim() == read }.distinctUntilChanged()
+
     private val inboxView = inbox.view(combine(inboxPicks, inboxText) { picks, text -> picks.copy(text = text) })
 
     /** The pending Inbox groups with the entries that pass the search and the media of the picked feed with the picks both tabs share, or the highlight's scope; newest group first. */
@@ -499,6 +541,36 @@ internal class FeedViewModel(
 
     private val inspectPart = combine(inspecting, categories, itemTypes, frequenciesOf) { i, cats, types, freqs -> InspectPart(i, cats, types, freqs) }
 
+    private val searches = combine(mode, handle.getStateFlow(QUERY_RECENT, ""), handle.getStateFlow(QUERY_INBOX, "")) { shown, recent, inbox -> if (shown == FeedMode.INBOX) inbox else recent }
+
+    private val shownPicks = combine(mode, feedKinds.map { it.kind }.distinctUntilChanged(), selection, channel, searches) { mode, kind, picks, channel, text ->
+        // why: the default holds the media of a type feed picked in Settings, which the user did not pick here
+        ShownPicks(FeedShown(mode, picks.mediaOf(kind), channel, hideFinished = false, text), FeedFilter().mediaOf(kind))
+    }
+
+    private val place = combine(groups.grouped(), mixed) { grouped, choices -> FeedPlace(choices, grouped.subscriptions, grouped.extensions) }.onStart { emit(FeedPlace()) }
+
+    /** The saved views and the one the Feed shows (docs/ui.md). */
+    val savedViews: StateFlow<SavedViewsUi> = combine(
+        combine(viewEvents.stored, startView, activeView, ::StoredViews),
+        place,
+        shownPicks,
+        highlight,
+        combine(hideWatchedPref, hideFinished, ::Pair),
+    ) { stored, place, picks, scope, (hides, pick) ->
+        val shown = picks.shown.copy(hideFinished = pick ?: hides)
+        savedViewsUi(
+            stored,
+            place::fit,
+            // why: the default is one of either tab, and leaves the search alone
+            shows = { view -> scope == null && (view?.let { place.applied(it).query.shown(hides) } ?: FeedShown(shown.mode, picks.plain, null, hides, null)).fits(shown) },
+            picks = shown.picks.toFacetSelection().toViewFacets() + listOfNotNull(shown.channel?.let { ViewFacet(CHANNEL_FACET, it) }),
+            // why: a highlight's channels are the ones of the moment, which a view would keep as if they were picked
+            canSave = scope == null,
+            search = shown.text.orEmpty(),
+        )
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_AFTER_MILLIS), SavedViewsUi())
+
     private val viewPart = combine(channel, inspectPart, shelf, comicsDensity, draftState) { c, i, s, comics, draft ->
         ViewPart(c, i.inspecting, i.categories, i.types, i.frequencies, s, comics, draft)
     }
@@ -537,6 +609,7 @@ internal class FeedViewModel(
             draft = v.draft,
             choices = s.choices,
             hideWatched = f.hiding.on,
+            hideWatchedInSettings = f.hiding.pref,
             archiveOffer = f.archiveOffer,
             running = f.running,
             imports = f.imports,
@@ -582,6 +655,7 @@ internal class FeedViewModel(
             mediaChip = highlight.value?.let { mediaChip(it, emptyMap()) } ?: mediaChip(selection.value),
             draft = draftState.value,
             hideWatched = hidesFinished(),
+            hideWatchedInSettings = hideWatchedPref.value,
             channel = channel.value,
             highlight = highlight.value,
             window = recentWindow.value,
@@ -665,8 +739,12 @@ internal class FeedViewModel(
     /** Picks [family] on the quick media chip, immediately replacing the media facet with it, or All for null. */
     fun pickMedia(family: FeedKind?) {
         setHighlight(null)
+        inDraft { it.withMedia(family ?: FeedKind.DYNAMIC) }
         apply(selection.value.withMedia(family ?: FeedKind.DYNAMIC))
     }
+
+    // why: the chips stay in reach beside the editor's pane, and Apply would put back what one of them changed since the editor opened
+    private fun inDraft(change: (FeedFilter) -> FeedFilter) = editDraft { it.withFilter(change(FeedFilter().withFacets(it))) }
 
     /** Opens the staged filter editor with a snapshot of the committed selection and Hide finished. */
     fun openEditor() {
@@ -739,6 +817,7 @@ internal class FeedViewModel(
 
     /** Hides the finished items in this view, or shows them, whatever the preference every view starts from says. */
     fun hideWatched(on: Boolean) {
+        editDraft { it.withHideWatched(on) }
         setHideFinished(on)
         refilter(selection.value)
     }
@@ -790,11 +869,15 @@ internal class FeedViewModel(
         if (mode.value == FeedMode.INBOX) {
             // why: the picks rest under a highlight's scope, so lifting it brings them back with their chips
             if (highlight.value != null) return setHighlight(null)
+            setView(null)
             // why: a type feed narrows the Inbox by its own media, which no pick holds
             if (feedKinds.value.scope.isFamily) setKind(FeedKind.AUTOMATIC)
+            inDraft { FeedFilter() }
             updateApplied(FeedFilter())
             return
         }
+        inDraft { FeedFilter() }
+        setView(null)
         setChannel(null)
         select(FeedFilter())
         refilter(selection.value)
@@ -804,16 +887,25 @@ internal class FeedViewModel(
     fun removeApplied(choice: AppliedChoice) {
         when (choice) {
             is AppliedChoice.Highlight -> setHighlight(null)
+
             is AppliedChoice.Channel -> pick(null)
+
             AppliedChoice.HideWatched -> hideWatched(false)
-            else -> updateApplied(withoutApplied(selection.value, choice))
+
+            else -> {
+                inDraft { withoutApplied(it, choice) }
+                updateApplied(withoutApplied(selection.value, choice))
+            }
         }
     }
 
-    /** Removes every applied choice in one selection update and one pager reset. */
+    /** Removes every applied choice in one selection update and one pager reset, and leaves the saved view they came from; lifting a highlight keeps it. */
     fun clearApplied() {
         val applied = uiState.value.applied
+        if (highlight.value == null) setView(null)
         var next = selection.value
+        if (AppliedChoice.HideWatched in applied) editDraft { it.withHideWatched(false) }
+        inDraft { applied.fold(it, ::withoutApplied) }
         for (choice in applied) {
             when (choice) {
                 is AppliedChoice.Highlight -> setHighlight(null)
@@ -924,8 +1016,69 @@ internal class FeedViewModel(
 
     // why: the choices come with the query, in this ViewModel's pipeline, so picks they no longer offer drop out for good and do not come back with the choice
     private fun offer(choices: ScopeChoices) {
+        val before = offered.value
         offered.value = choices
+        // why: a view still shown as it was saved follows its picks, so a group that has a new id stays picked and a category offered again comes back
+        val view = activeView.value?.let { id -> viewEvents.stored.value.firstOrNull { it.id == id } }
+        if (view != null && listOf(before, mixed.value, null).any { selection.value == viewPicks(view, it) }) return updateApplied(viewPicks(view, choices))
         apply(selection.value.within(choices).selection)
+    }
+
+    /** Shows the view [id] in place of every pick, the search and the tab, or, for null, the Feed's default in this tab. No preference is written. */
+    private fun openView(id: String?) {
+        val view = id?.let { wanted -> viewEvents.stored.value.firstOrNull { it.id == wanted } ?: return }
+        setHighlight(null)
+        openShelf(null)
+        updateDraft(null)
+        if (view == null) writeView(null, ViewQuery(mode = mode.value.name), FeedKind.AUTOMATIC) else writeView(view.id, FeedPlace(mixed.value ?: offered.value).applied(view).query, feedKinds.value.kind)
+        activeView.value = id
+        picked.value = pickedKind()
+        val next = readMode()
+        query = readQuery(next)
+        mode.value = next
+        channel.value = handle.get<String>(CHANNEL)
+        hideFinished.value = handle.get<Boolean>(HIDE_FINISHED)
+        selection.value = readSelection()
+        syncPager()
+        refilter(selection.value)
+    }
+
+    /** Writes what the view [id] asks to the handle, over the feed [kind] shown now. It runs before the states exist, so it reads none of them. */
+    private fun writeView(id: String?, view: ViewQuery, kind: FeedKind) {
+        val shown = view.feedMode()
+        handle[VIEW] = id
+        // why: a view holds its own media, so a type feed picked in Settings rests while it shows; the default brings it back
+        if (id == null || kind.isFamily) handle[KIND] = FeedKind.AUTOMATIC.name.takeIf { id != null }
+        handle[MODE] = shown.name
+        handle[queryKey(shown)] = view.text.orEmpty()
+        handle[CHANNEL] = view.facets.channel()
+        handle[HIDE_FINISHED] = view.hideFinished
+        write(view.facets.picks())
+    }
+
+    private fun viewPicks(view: SavedView, choices: ScopeChoices?): FeedFilter = FeedPlace(choices).applied(view).query.facets.picks()
+
+    private fun setView(id: String?) {
+        activeView.value = id
+        handle[VIEW] = id
+    }
+
+    /** What the Feed shows now as a view holds it, each pick with the name it goes by; saved over [changing], with the picks of it this device does not have. */
+    private fun viewNow(search: Boolean, changing: SavedView?): ViewQuery {
+        val state = uiState.value
+        val recent = mode.value == FeedMode.RECENT
+        val picks = selection.value.mediaOf(feedKinds.value.kind).toFacetSelection().toViewFacets { value ->
+            when (value.kind) {
+                FacetKind.GROUP -> offered.value?.groups?.firstOrNull { it.id.toString() == value.id }?.name
+                FacetKind.SOURCE -> state.installed.firstOrNull { it.id == value.id }?.name
+                else -> null
+            }
+        }
+        val alone = channel.value?.takeIf { recent }?.let { key -> ViewFacet(CHANNEL_FACET, key, name = state.subscriptions?.firstOrNull { savedKey(it.key) == key }?.name) }
+        // why: a group or category can be missing here alone, and the other devices would lose it; one included group stands for the one before it
+        val grouped = picks.any { it.kind == GROUP_FACET && !it.excluded }
+        val missing = changing?.let { FeedPlace(mixed.value ?: offered.value).applied(it).gone }.orEmpty().filterNot { grouped && it.kind == GROUP_FACET && !it.excluded }
+        return ViewQuery(picks + listOfNotNull(alone) + missing, mode.value.name, text = query.trim().takeIf { search && it.isNotEmpty() }, hideFinished = hideFinished.value.takeIf { recent })
     }
 
     private fun apply(next: FeedFilter) {
@@ -1002,6 +1155,8 @@ internal class FeedViewModel(
         excludedSeries = handle.get<Boolean>(EXCLUDED_SERIES) == true,
     )
 
+    private fun pickedKind(): FeedKind? = handle.get<String>(KIND)?.let { n -> FeedKind.entries.firstOrNull { it.name == n } }
+
     private fun readMode(): FeedMode = handle.get<String>(MODE)?.let { name -> FeedMode.entries.firstOrNull { it.name == name } } ?: FeedMode.RECENT
 
     private fun queryKey(mode: FeedMode): String = when (mode) {
@@ -1044,6 +1199,9 @@ internal class FeedViewModel(
         val familiesOf: Map<SubKey, Set<FeedKind>>,
     )
 
+    /** What the Feed shows now, but for Hide finished, and the [plain] picks of its default. */
+    private class ShownPicks(val shown: FeedShown, val plain: FeedFilter)
+
     private class ListPart(val items: List<FeedItem>?, val end: ListEnd, val more: Boolean, val limit: Int, val kinds: FeedKinds, val shelves: List<MusicShelfContent>)
 
     /** What the subscriptions and the feed offer; [follows] holds each followed family with the subscriptions the Inbox lists of it, and [pending] the families it lists entries of. */
@@ -1084,7 +1242,7 @@ internal class FeedViewModel(
     private data class ShownPart(val density: FeedDensity, val sfw: SfwToggle, val matches: MatchIndex, val statuses: ItemStatuses, val sources: InstalledSources, val art: WorkArt, val recent: RecentFeedState, val strip: List<FeedItem> = emptyList())
 
     /** Hide finished: the preference every view starts from and this view's own [pick] over it. */
-    private class Hiding(pref: Boolean, val pick: Boolean?) {
+    private class Hiding(val pref: Boolean, val pick: Boolean?) {
         val on: Boolean = pick ?: pref
     }
 
@@ -1103,6 +1261,8 @@ internal class FeedViewModel(
     private class FlagsPart(val hiding: Hiding, val archiveOffer: Boolean, val running: Boolean, val imports: Int, val inbox: InboxPart)
 
     private companion object {
+        const val OPENED = "opened"
+        const val VIEW = "view"
         const val MODE = "mode"
         const val QUERY_RECENT = "query.recent"
         const val QUERY_INBOX = "query.inbox"

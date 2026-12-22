@@ -166,6 +166,7 @@ data class DesktopUi(
     val openDevices: Flow<DevicesRequest>? = null,
     val watchQuit: MutableStateFlow<ActiveWatch.Hosting?>? = null,
     val confirmWatchQuit: ((ActiveWatch.Hosting) -> Unit)? = null,
+    val notifications: DesktopNotifications = DesktopNotifications.SERVICE,
 )
 
 val LocalWindowControls = staticCompositionLocalOf<WindowControls?> { null }

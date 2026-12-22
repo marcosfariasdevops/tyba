@@ -156,9 +156,13 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.sectionHeader
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.sourceLabel
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.titleRes
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.windowMargin
+import io.gitlab.marcosfariasdev.tyba.sharedui.filter.BlockedViewState
 import io.gitlab.marcosfariasdev.tyba.sharedui.filter.FilterEditorPane
 import io.gitlab.marcosfariasdev.tyba.sharedui.filter.FilterEditorSheet
+import io.gitlab.marcosfariasdev.tyba.sharedui.filter.SavedViewNotice
+import io.gitlab.marcosfariasdev.tyba.sharedui.filter.SavedViewsDialogs
 import io.gitlab.marcosfariasdev.tyba.sharedui.filter.label
+import io.gitlab.marcosfariasdev.tyba.sharedui.filter.rememberSavedViewsPicker
 import io.gitlab.marcosfariasdev.tyba.sharedui.medialink.copyExtras
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.dlmenu_card_body
@@ -227,6 +231,8 @@ internal fun FeedScreen(onPlay: (PlayItem) -> Unit, onOpenSubscriptions: () -> U
     val search = rememberBarSearch(viewModel.query, viewModel::search)
     val pending by viewModel.inboxBadge.collectAsStateWithLifecycle(0)
     val inbox = state.mode == FeedMode.INBOX
+    val saved by viewModel.savedViews.collectAsStateWithLifecycle()
+    val views = rememberSavedViewsPicker(saved, viewModel.viewEvents, "feed")
     // why: read only while the Inbox shows; null until its groups load
     val inboxGroups = if (inbox) viewModel.inboxGroups.collectAsStateWithLifecycle(null).value else null
     // why: a highlight's one work is named only while a group shows its name, so the chip tells nothing the content gate masks
@@ -248,7 +254,7 @@ internal fun FeedScreen(onPlay: (PlayItem) -> Unit, onOpenSubscriptions: () -> U
     }
     // why: the Dynamic feed and Automatic resolved to a family pick their layout by themselves (docs/ui.md): with groups, the row below the expanded width class and the pane from it
     val expandedWindow = LocalShell.current.window.atLeastExpanded
-    val highlighted = state.layout == FeedLayout.HIGHLIGHTS && !inbox
+    val highlighted = state.layout == FeedLayout.HIGHLIGHTS && !inbox && !saved.blocked
     val presented = state.presented
     // why: a type feed picked in Settings fixes the media itself; its chip shows it, and picking any chip goes back to Automatic
     val typedFamily = state.kind.takeIf { it.isFamily }
@@ -382,6 +388,7 @@ internal fun FeedScreen(onPlay: (PlayItem) -> Unit, onOpenSubscriptions: () -> U
         staged.selection.sources,
         { edit(staged.toggleSource(it)) },
         draft?.hidesWatched ?: state.hideWatched,
+        state.hideWatchedInSettings,
         { hide -> viewModel.editDraft { it.withHideWatched(hide) } },
         icons,
         inbox,
@@ -415,6 +422,7 @@ internal fun FeedScreen(onPlay: (PlayItem) -> Unit, onOpenSubscriptions: () -> U
                                 applied = applied.size,
                                 filtersOpen = filtersOpen,
                                 onToggleFilters = { if (filtersOpen) viewModel.cancelDraft() else viewModel.openEditor() },
+                                views = views,
                             )
                             FeedActiveFilters(
                                 applied = applied,
@@ -423,7 +431,9 @@ internal fun FeedScreen(onPlay: (PlayItem) -> Unit, onOpenSubscriptions: () -> U
                                 subscriptions = subs,
                                 onRemove = viewModel::removeApplied,
                                 onClear = viewModel::clearApplied,
+                                views = views,
                             )
+                            SavedViewNotice(saved)
                         }
                     }
                 },
@@ -463,7 +473,7 @@ internal fun FeedScreen(onPlay: (PlayItem) -> Unit, onOpenSubscriptions: () -> U
                     onLater = viewModel::declineArchiveOffer,
                 )
             }
-            if (LocalCompactWindow.current && !inbox && strip.isNotEmpty()) {
+            if (LocalCompactWindow.current && !inbox && !saved.blocked && strip.isNotEmpty()) {
                 FeedChannelStrip(
                     strip,
                     channelFilter,
@@ -476,13 +486,14 @@ internal fun FeedScreen(onPlay: (PlayItem) -> Unit, onOpenSubscriptions: () -> U
             if (highlighted && !expandedWindow) {
                 FeedHighlightsRow(state.highlights, viewModel::openHighlight, alsoNew = alsoNew)
             }
-            // why: the pane ends with this line itself, so it shows here only where there is no pane
-            if (!inbox && state.olderInbox > 0 && !(highlighted && expandedWindow)) {
+            // why: the highlights' pane ends with this line itself, so it shows here where there is no pane or the editor has it
+            if (!inbox && !saved.blocked && state.olderInbox > 0 && !(highlighted && expandedWindow && !filtersOpen)) {
                 OlderInboxLink(state.olderInbox, viewModel::openOlder, Modifier.padding(horizontal = Spacing.sm))
             }
             // why: the grid sits in the main pane when the highlights are a pane beside it, so its layout follows the pane's own width
             val inboxBody: @Composable () -> Unit = {
                 val today by remember(zone) { viewModel.todayChanges(zone) }.collectAsStateWithLifecycle(remember(zone) { viewModel.today(zone) })
+                val inboxSettled by viewModel.inboxSettled.collectAsStateWithLifecycle(searched.isEmpty())
                 val scopeName = inboxScopeName(searched, typedFamily ?: (state.mediaChip as? MediaChipState.Single)?.family, applied, state)
                 RefreshBox(refreshing, ::refresh) {
                     FeedInbox(
@@ -490,6 +501,7 @@ internal fun FeedScreen(onPlay: (PlayItem) -> Unit, onOpenSubscriptions: () -> U
                         groups = inboxGroups,
                         list = inboxListState,
                         scope = scopeName,
+                        settled = inboxSettled,
                         state,
                         today,
                         zone,
@@ -732,7 +744,15 @@ internal fun FeedScreen(onPlay: (PlayItem) -> Unit, onOpenSubscriptions: () -> U
                 }
             }
             // why: only the list moves the bar; a side pane scrolling it away would change the pane's own height under the scroll
-            val body: @Composable (Dp) -> Unit = { bodyWidth -> Box(Modifier.fillMaxSize().barScroll(scroll)) { if (inbox) inboxBody() else recentBody(bodyWidth) } }
+            val body: @Composable (Dp) -> Unit = { bodyWidth ->
+                Box(Modifier.fillMaxSize().barScroll(scroll)) {
+                    when {
+                        saved.blocked -> BlockedViewState(views)
+                        inbox -> inboxBody()
+                        else -> recentBody(bodyWidth)
+                    }
+                }
+            }
             if (expandedWindow) {
                 // why: the highlights show as Material's supporting pane from the expanded width class, the grid in the main pane, resized on the same anchors as every side pane;
                 // the scaffold stays when the groups come and go (the pane hides in the Unified layout) and while the filter panel takes the side pane, so the grid keeps its state
@@ -769,6 +789,7 @@ internal fun FeedScreen(onPlay: (PlayItem) -> Unit, onOpenSubscriptions: () -> U
             }
         }
     }
+    SavedViewsDialogs(views)
     if (!expandedWindow && filtersOpen) {
         FilterEditorSheet(
             "feed",
@@ -820,7 +841,7 @@ private const val EVERY_GROUP = ""
 private const val INBOX_NOTICE = "inbox"
 
 /**
- * The Inbox with its [acts]: each tells how many entries it marked seen, with an undo. [opened] holds the ids of the open groups; [ask] is what
+ * The Inbox with its [acts], the ones on the whole list only once it is [settled]: each tells how many entries it marked seen, with an undo. [opened] holds the ids of the open groups; [ask] is what
  * the "older than" question is open for: a group's id, [EVERY_GROUP] or null while it is closed.
  */
 @Composable
@@ -829,6 +850,7 @@ private fun FeedInbox(
     groups: List<InboxGroup>?,
     list: LazyListState,
     scope: String?,
+    settled: Boolean,
     state: FeedUiState,
     today: LocalDate,
     zone: TimeZone,
@@ -855,6 +877,7 @@ private fun FeedInbox(
         state = list,
         expanded = opened,
         scope = scope,
+        settled = settled,
         events = InboxEvents(
             onToggle = onToggle,
             onOpen = ::open,
@@ -874,8 +897,8 @@ private fun FeedInbox(
     val asked = if (ask == null) null else groups?.filter { ask == EVERY_GROUP || it.key.id == ask }
     val close by rememberUpdatedState { onAsk(null) }
     // why: a refresh or another device can settle what the question was about; left open, it would come back with the group
-    val settled = asked?.isEmpty() == true
-    SideEffect(settled) { if (settled) close() }
+    val answered = asked?.isEmpty() == true
+    SideEffect(answered) { if (answered) close() }
     if (!asked.isNullOrEmpty()) {
         val title = if (ask == EVERY_GROUP) null else asked.first().let { if (it.visibility == ContentVisibility.SHOW) it.title else it.title.masked() }
         OlderThanDialog(

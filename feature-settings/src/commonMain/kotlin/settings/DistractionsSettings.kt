@@ -6,6 +6,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentRating
 import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.SettingsRes
+import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.distractions_note
 import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.sfw_style_blur
 import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.sfw_style_hide
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.MaxContentRatingPref
@@ -14,6 +15,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.sfwModeOffered
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ChoiceRow
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Section
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Setting
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.SettingNote
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SettingsModel
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SettingsSection
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SwitchRow
@@ -25,6 +27,7 @@ import org.jetbrains.compose.resources.stringResource
 @Composable
 fun DistractionsSettings(model: SettingsModel, shown: SettingsSection?) {
     Section(SettingsSection.DISTRACTIONS, shown) {
+        SettingNote(stringResource(SettingsRes.string.distractions_note))
         PrefSwitch(model, "hide-shorts", Setting.distractionsShorts)
         PrefSwitch(model, "hide-lives", Setting.distractionsLives)
         PrefSwitch(model, "hide-up-next", Setting.distractionsUpNext)

@@ -17,12 +17,14 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.inbox.eventAtMillis
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.inbox.follow
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.inbox.passes
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefStore
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.flowOn
 
 /** How many covers a [HighlightGroup] keeps for its stack. */
 private const val GROUP_COVERS = 3
@@ -191,6 +193,8 @@ internal class RoomFeedHighlights(
     private val prefs: PrefStore,
     /** [Clock][io.gitlab.marcosfariasdev.tyba.sharedlogic.core.Clock]. */
     private val clock: () -> Long,
+    /** [DefaultDispatcher][io.gitlab.marcosfariasdev.tyba.sharedlogic.core.DefaultDispatcher]. */
+    private val dispatcher: CoroutineDispatcher,
 ) : FeedHighlights {
     override fun highlights(): Flow<List<HighlightGroup>> = groupsOf(
         combine(shares.shares(), db.subscriptions().observe()) { shareOf, subs -> subs.filter { shareOf[it.key]?.drowned == true }.map { HighlightPick(it) } },
@@ -250,5 +254,8 @@ internal class RoomFeedHighlights(
                     )
                 }
             }
-        }.distinctUntilChanged()
+        }
+        .distinctUntilChanged()
+        // why: the groups, the gate and the type counts go through every row, which must not run where the screen draws
+        .flowOn(dispatcher)
 }

@@ -15,6 +15,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.SourceCalls
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.errorText
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.FeedRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.FeedWrites
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.RssFeeds
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.failed
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.normalizeFeedUrl
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.storeDetails
@@ -26,7 +27,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.medialink.Copies
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.medialink.memberKey
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.rememberUrlId
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.updates.NotifyMode
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.updates.UpdatesRepository
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -84,7 +84,7 @@ internal class RoomSubscriptionRepository(
     private val groupRepository: GroupRepository,
     private val channelRepository: ChannelRepository,
     private val feedRepository: FeedRepository,
-    private val updatesRepository: UpdatesRepository,
+    private val rssFeeds: RssFeeds,
     private val sourceCalls: SourceCalls,
     private val feedWrites: FeedWrites,
     private val copies: Copies,
@@ -174,7 +174,7 @@ internal class RoomSubscriptionRepository(
 
     override suspend fun addRssFeed(input: String): Subscription {
         val url = normalizeFeedUrl(input)
-        val feed = updatesRepository.fetchFeed(url)
+        val feed = rssFeeds.fetch(url)
         val now = clock()
         val existing = db.subscriptions().get(RSS_SOURCE, url)
         val sub = Subscription(

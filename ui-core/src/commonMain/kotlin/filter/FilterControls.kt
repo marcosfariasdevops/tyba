@@ -93,8 +93,8 @@ import org.jetbrains.compose.resources.stringResource
  * The one quick row of a filtered list (docs/ui.md): single-select media chips (All, [families], and Custom while the media picks fit no single one), with the
  * Filters button fixed at the trailing end. [picked] is the family picked, and [showMedia] is false for a list with no media to choose between. The families
  * that do not fit wait in the menu of a More chip; the selected one is always in the row. The button is a tonal icon button on compact windows and a labelled
- * tonal button from medium width; it counts what is [applied], stays selected while the editor shows and takes the focus back when it closes. [tag] names the
- * list in the test tags.
+ * tonal button from medium width; it counts what is [applied], stays selected while the editor shows and takes the focus back when it closes. [views], the button
+ * of a list that has saved views, stands before it. [tag] names the list in the test tags.
  */
 @Composable
 fun FilterQuickRow(
@@ -108,6 +108,7 @@ fun FilterQuickRow(
     onToggleFilters: () -> Unit,
     modifier: Modifier = Modifier,
     showMedia: Boolean = true,
+    views: (@Composable () -> Unit)? = null,
 ) {
     // why: a picked family the list holds nothing of any more still narrows it, so its chip stays until another is picked
     val offered = (families + listOfNotNull(picked)).distinct()
@@ -128,6 +129,7 @@ fun FilterQuickRow(
             Modifier.weight(1f),
             more = { hidden -> MoreMediaChip(hidden.filterIsInstance<FeedKind>(), tag, onPick) },
         )
+        views?.invoke()
         FilterButton(applied, filtersOpen, tag, onToggleFilters)
     }
 }

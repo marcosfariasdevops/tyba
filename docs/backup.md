@@ -9,7 +9,7 @@ What a backup file holds, how restore merges it, and how a Mihon backup is impor
 | Section | Holds |
 |---|---|
 | Titles | subscriptions, follow states, groups (members, bans, exclusions, media links), media links, external ids, tracked works with their tags, pending progress and tracker records |
-| History and progress | history, part progress, watch sessions, Updates with their read marks, inbox events, downloads (rows only; one without its file is MISSING) |
+| History and progress | history, part progress, watch sessions, inbox events, downloads (rows only; one without its file is MISSING) |
 | Playlists and bookmarks | playlists, folders, smart exclusions, bookmarks, book highlights and their notes, the queue |
 | Extensions | repos, installed extensions (id, repo, version, approved domains; never code), domain grants |
 | App settings | synced settings |
@@ -30,7 +30,7 @@ What a backup file holds, how restore merges it, and how a Mihon backup is impor
 - A section the user unticks, or the file does not hold, is never touched.
 - Mode is merge (default) or replace. Replace swaps a section's local rows for the backup's. Merge joins them:
   - rows with an update time keep the newer one (history, part progress, tracked works, tracker records, own volumes);
-  - subscriptions, external ids, pending progress, watch sessions, bookmarks, book highlights (matched by highlight ID), Updates (read on either side stays read) and downloads take the union, with the local row kept on a match;
+  - subscriptions, external ids, pending progress, watch sessions, bookmarks, book highlights (matched by highlight ID) and downloads take the union, with the local row kept on a match;
   - groups, playlists, folders, media links and repos match by name, category or built-in and get the union of their children;
   - the queue gets the backup's missing items at its end and the local current item stays current;
   - inbox events take the union; a local `UNDONE` row stays, otherwise a non-null acknowledgement beats a pending row and the earlier `ackAtMillis` (with its origin) wins; pending events of a generation older than the restored follow's are dropped, while acknowledged events stay as history until retention;
@@ -136,7 +136,7 @@ flowchart TD
 
 | Data | Synced | In a backup |
 |---|---|---|
-| Synced settings (no `device.` prefix) | yes, `SyncType.SETTINGS` | App settings |
+| Synced settings (no `device.` prefix), saved views included (`view.*`, with each group's current name) | yes, `SyncType.SETTINGS` | App settings |
 | Personalization (`device.theme.*`, `device.ui.*`, `device.language`...) | no | Personalization |
 | Proxy address `device.net.proxy`, relay picks `device.relay.*` | no | Network |
 | Proxy login `device.net.proxy.user` and `.password`, the lock settings and secret (`device.lock.enabled`, `.timeout`, `.secret`, `.kind`, `.recovery`; the failure count and wait stay device-only), extension secrets (`device.ext.<id>.secret.*`) | no | Secrets, encrypted file only |
@@ -145,7 +145,7 @@ flowchart TD
 | Sync group and peers (`sync_devices`, `sync_peers`, `sync_state`, `sync_log`) | the group list only; the rest is local | no |
 | Subscriptions, follow states, groups, media links, external ids | `SyncType.SUBSCRIPTIONS` | Titles |
 | Tracked works, tracker records, `pending_progress`, custom volumes, series grouping | `SyncType.HISTORY` | Titles |
-| History, part progress, watch sessions, Updates, inbox events | `SyncType.HISTORY` | History and progress |
+| History, part progress, watch sessions, inbox events | `SyncType.HISTORY` | History and progress |
 | Downloads rows | no | History and progress (rows only) |
 | Playlists, bookmarks, highlights | `SyncType.PLAYLISTS` | Playlists and bookmarks |
 | Queue | `SyncType.QUEUE` | Playlists and bookmarks |

@@ -76,6 +76,12 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.toPlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.medialink.asMember
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.EngineState
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.withTags
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.updates.NewUploadsPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.views.GROUP_FACET
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.views.SavedViewRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.views.ViewFacet
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.views.ViewQuery
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.views.ViewSurface
 import io.gitlab.marcosfariasdev.tyba.sharedui.NoMenu
 import io.gitlab.marcosfariasdev.tyba.sharedui.TestApp
 import io.gitlab.marcosfariasdev.tyba.sharedui.TestHost
@@ -88,6 +94,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.LinkEvents
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalContentGate
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.MediaLinkRoute
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SettingsCategory
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.SettingsSection
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.StartSectionPref
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.TybaDark
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.TybaLight
@@ -98,6 +105,10 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.detail.DetailPage
 import io.gitlab.marcosfariasdev.tyba.sharedui.detail.richDetail
 import io.gitlab.marcosfariasdev.tyba.sharedui.detail.rows
 import io.gitlab.marcosfariasdev.tyba.sharedui.detail.sparseDetail
+import io.gitlab.marcosfariasdev.tyba.sharedui.devices.BackgroundLimit
+import io.gitlab.marcosfariasdev.tyba.sharedui.devices.BackgroundReach
+import io.gitlab.marcosfariasdev.tyba.sharedui.devices.LocalBackgroundReach
+import io.gitlab.marcosfariasdev.tyba.sharedui.filter.FacetKind
 import io.gitlab.marcosfariasdev.tyba.sharedui.medialink.MediaLinkScreen
 import io.gitlab.marcosfariasdev.tyba.sharedui.medialink.testMediaLinkViewModel
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.MusicPlayer
@@ -115,7 +126,9 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.nav_browse
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.nav_library
 import io.gitlab.marcosfariasdev.tyba.sharedui.runDesktopComposeUiTest
+import io.gitlab.marcosfariasdev.tyba.sharedui.settings.SettingsScreen
 import io.gitlab.marcosfariasdev.tyba.sharedui.settings.SettingsSearchResults
+import io.gitlab.marcosfariasdev.tyba.sharedui.shell.rememberSettingsSlots
 import io.gitlab.marcosfariasdev.tyba.sharedui.subscriptions.ChannelScreen
 import io.gitlab.marcosfariasdev.tyba.sharedui.subscriptions.testChannelViewModel
 import io.gitlab.marcosfariasdev.tyba.sharedui.testFixture
@@ -136,6 +149,8 @@ import io.gitlab.marcosfariasdev.tyba.uicore.resources.nav_settings
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.nav_subscriptions
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.net_doh_filter
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.settings_section_screen_layouts
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.views_manage
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import okio.Path.Companion.toOkioPath
@@ -321,10 +336,10 @@ class ScreenshotTest {
     }
 
     // why: on a phone the later families wait in the row's More menu
-    private fun ComposeUiTest.pickFamily(family: String) {
-        waitUntil(timeoutMillis = 10_000) { onAllNodesWithTag("feed-media-more").fetchSemanticsNodes().isNotEmpty() || onAllNodesWithTag("feed-media-$family").fetchSemanticsNodes().isNotEmpty() }
-        if (onAllNodesWithTag("feed-media-$family").fetchSemanticsNodes().isEmpty()) clickTag("feed-media-more")
-        clickTag("feed-media-$family")
+    private fun ComposeUiTest.pickFamily(family: String, list: String = "feed") {
+        waitUntil(timeoutMillis = 10_000) { onAllNodesWithTag("$list-media-more").fetchSemanticsNodes().isNotEmpty() || onAllNodesWithTag("$list-media-$family").fetchSemanticsNodes().isNotEmpty() }
+        if (onAllNodesWithTag("$list-media-$family").fetchSemanticsNodes().isEmpty()) clickTag("$list-media-more")
+        clickTag("$list-media-$family")
     }
 
     /** Every family in one list: the row's overflow, and each family's artwork shape and name. */
@@ -542,6 +557,39 @@ class ScreenshotTest {
         clickTag("collection-filter-apply")
     }
 
+    /** A saved view with a change made since, and its menu open over the list. */
+    @Test fun librarySavedViews() = everyClass("library-saved-views", { graph, thumbs ->
+        seedCollection(graph, thumbs)
+        val views = graph.get<SavedViewRepository>()
+        views.create(ViewSurface.COLLECTION, "Calm nights", ViewQuery(listOf(ViewFacet(FacetKind.WORK_TAG.name, "Cozy")), sort = "TITLE"))
+        views.create(ViewSurface.COLLECTION, "Old reading list", ViewQuery(listOf(ViewFacet(FacetKind.WORK_TAG.name, "Reading club"))))
+    }) {
+        open(s(Res.string.nav_library))
+        clickTag("collection-views-action")
+        open("Calm nights")
+        pickFamily("COMICS", list = "collection")
+        clickTag("collection-views-active")
+    }
+
+    /** The Feed's saved views in their dialog: one pinned to open first, one whose source is gone. */
+    @Test fun feedManageViews() = everyClass("feed-manage-views", { graph, _ -> seedFeedViews(graph) }) {
+        clickTag("feed-views-action")
+        open(s(CoreRes.string.views_manage))
+    }
+
+    /** A view that has lost its only group shows no items. */
+    @Test fun feedViewBlocked() = everyClass("feed-view-blocked", { graph, _ -> seedFeedViews(graph, ViewFacet(GROUP_FACET, "404", name = "Morning news")) }) {
+        waitUntil(timeoutMillis = 10_000) { onAllNodesWithTag("feed-views-blocked").fetchSemanticsNodes().isNotEmpty() }
+    }
+
+    /** Two views of the Feed, which opens on the first, one of [first]. */
+    private suspend fun seedFeedViews(graph: TestGraph, first: ViewFacet = ViewFacet(FacetKind.MEDIA.name, ContentType.VIDEO.name)) {
+        val views = graph.get<SavedViewRepository>()
+        val id = views.create(ViewSurface.FEED, "Morning", ViewQuery(listOf(first), mode = "RECENT"))
+        views.create(ViewSurface.FEED, "Long reads", ViewQuery(listOf(ViewFacet(FacetKind.SOURCE.name, "old-site", name = "Old site")), mode = "RECENT"))
+        views.setStartView(ViewSurface.FEED, id)
+    }
+
     @Test fun libraryFilterEditor() = everyClass("library-filter-editor", ::seedCollection) {
         open(s(Res.string.nav_library))
         filterCollection("media-SERIES-include", "status-DROPPED-exclude")
@@ -697,7 +745,7 @@ class ScreenshotTest {
         }
     }
 
-    // why: the detail page's contract (docs/ui.md) is no destination, and a creator's or a media link's page is drawn without the way to it, so these shots draw the page alone over fixture data; medium is 700 dp, inside the medium class
+    // why: for a scene the app is not opened for (a component with no destination of its own, or a page whose way there is not the point), drawn alone over fixture data; medium is 700 dp, inside the medium class
     @OptIn(DelicateCoilApi::class)
     private fun sceneShot(
         name: String,
@@ -880,6 +928,29 @@ class ScreenshotTest {
     @Test fun settingsNetwork() = everyClass("settings-network") {
         open(s(CoreRes.string.nav_settings))
         category(SettingsCategory.NETWORK)
+    }
+
+    @Test fun settingsNotifications() = everyClass("settings-notifications") {
+        open(s(CoreRes.string.nav_settings))
+        category(SettingsCategory.NOTIFICATIONS)
+    }
+
+    /** A phone that blocks notifications and stops background work, as each section says it. */
+    @Test fun settingsNotificationsBlocked() = sceneShot(
+        "settings-notifications-blocked",
+        listOf(Width.COMPACT),
+        seed = { graph, _ -> graph.prefs.set(NewUploadsPref, true) },
+    ) { _, _ ->
+        CompositionLocalProvider(LocalBackgroundReach provides Blocked) {
+            SettingsScreen(SettingsSection.NOTIFICATIONS, {}, null, slots = rememberSettingsSlots(lock = null, onJoinWatch = {}))
+        }
+    }
+
+    private object Blocked : BackgroundReach {
+        override val batteryExempt = MutableStateFlow(false)
+        override val notificationsAllowed = MutableStateFlow(false)
+        override val backgroundLimit = MutableStateFlow(BackgroundLimit.STOPPED)
+        override fun requestBatteryExemption() = Unit
     }
 
     // why: the search view is a window of its own with a caret that blinks, which a shot of the app's root neither shows nor waits out, so its results are drawn alone

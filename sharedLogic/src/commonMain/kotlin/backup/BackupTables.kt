@@ -41,6 +41,9 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.DEVICE_PREFIX
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefScope
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefStore
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.SecretSettings
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.views.GROUP_FACET
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.views.isSavedViewKey
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.views.withViewFacets
 import kotlinx.serialization.KSerializer
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.builtins.ListSerializer
@@ -245,7 +248,7 @@ internal object BackupTables {
             list = { db.watchSessions().list() }, toWire = { it.toWire() }, toEntity = { w, _ -> w.toEntity() },
             key = { Triple(it.source, it.itemId, it.startedAtMillis) }, time = null, deleteAll = { db.watchSessions().deleteAll() }, write = { db.watchSessions().insertAll(it) },
         ),
-        updates(), inboxEvents(),
+        inboxEvents(),
         rowTable(
             "downloads", BackupSection.HISTORY, "downloads", BDownload.serializer(), MergeRule.UNION,
             list = { db.downloads().list() }, toWire = { it.toWire() },
@@ -378,20 +381,6 @@ private fun groups() = backupTable(
         if (g.allChannels || g.autoCategory != null) continue
         db.groups().addMediaLinks(g.mediaLinks.mapNotNull { linkIds.getOrNull(it) }.distinct().map { GroupMediaLink(id, it) })
     }
-}
-
-private fun updates() = backupTable(
-    "updates",
-    BackupSection.HISTORY,
-    ListSerializer(BUpdate.serializer()),
-    setOf("updates"),
-    MergeRule.UNION,
-    export = { db.updates().list().map { it.toWire() } },
-) { value, replace, _ ->
-    if (replace) db.updates().deleteAll()
-    val have = db.updates().list().associateBy { it.source to it.itemId }
-    // why: a mark read on either device stays read
-    db.updates().upsertAll(value.map { u -> have[u.source to u.itemId]?.let { it.copy(readAtMillis = it.readAtMillis ?: u.readAtMillis) } ?: u.toEntity() })
 }
 
 private fun followStates() = backupTable(
@@ -556,11 +545,20 @@ private fun settingsTable(name: String, section: BackupSection) = backupTable(
     MapSerializer(String.serializer(), String.serializer()),
     setOf("settings"),
     MergeRule.BACKUP_WINS,
-    export = { db.settings().list().filter { backupSectionOf(it.key) == section }.associate { it.key to it.value } },
+    export = { exportedSettings(section) },
 ) { value, replace, _ ->
     if (replace) db.settings().list().filter { backupSectionOf(it.key) == section }.forEach { db.settings().delete(it.key) }
     // why: a backup is untrusted input, so only keys of this section are written, never the app lock or the sync identity
     for ((k, v) in value) if (backupSectionOf(k) == section) db.settings().put(Setting(k, v))
+}
+
+// why: a restored group has a new id, so a saved view finds it by name; the file gives the group's name of today, not the one it had when the view was saved
+private suspend fun BackupStores.exportedSettings(section: BackupSection): Map<String, String> {
+    val rows = db.settings().list().filter { backupSectionOf(it.key) == section }
+    val groupNames = if (rows.any { isSavedViewKey(it.key) }) db.groups().list().associate { it.id.toString() to it.name } else emptyMap()
+    return rows.associate { row ->
+        row.key to if (isSavedViewKey(row.key)) row.value.withViewFacets(GROUP_FACET) { f -> groupNames[f.id]?.let { f.copy(name = it) } } else row.value
+    }
 }
 
 /**
