@@ -10,13 +10,23 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.focusTarget
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.performKeyInput
+import androidx.compose.ui.test.performMouseInput
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.pressKey
 import androidx.compose.ui.unit.dp
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.backup.AutoBackupFolderPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.distractions.HiddenChannel
@@ -48,6 +58,7 @@ import org.jetbrains.compose.resources.getString
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 /** A search hit lands on the row of its setting (docs/ui.md): each setting has a place on its page that takes the hit. */
 @OptIn(ExperimentalTestApi::class)
@@ -186,22 +197,44 @@ class SettingsLandingTest : UiTest() {
     }
 
     // why: the person went on without it, so the row may not scroll the page or take the focus from under their hands
-    @Test fun aTouchEndsTheWaitForARow() = runComposeUiTest(1300, 900) {
+    private fun endsTheWait(input: SemanticsNodeInteraction.() -> Unit) = runComposeUiTest(1300, 900) {
         var loaded by mutableStateOf(false)
+        val keyboard = FocusRequester()
+        var focused by mutableStateOf(false)
         open(desktop = true) {
             HoldLanding(!loaded)
+            // why: a key goes to what has the focus, and a focus target takes it in touch mode too
+            Box(Modifier.size(10.dp).focusRequester(keyboard).onFocusChanged { focused = it.isFocused }.focusTarget())
             if (loaded) SettingRow(Setting.updatesChannels)
         }
         hit(Setting.updatesChannels)
-        onNodeWithTag("settings-detail-pane").performTouchInput {
-            down(Offset(1f, 1f))
-            up()
-        }
+        // why: the hit opens the page, so only then is there something on it to focus
+        runOnIdle { keyboard.requestFocus() }
+        waitForIdle()
+        assertTrue(focused)
+        assertEquals(Setting.updatesChannels.id, focus.target?.id)
+        onNodeWithTag("settings-detail-pane").input()
         waitForIdle()
         assertNull(focus.target)
         runOnIdle { loaded = true }
         waitForIdle()
         assertNull(focus.landed)
+    }
+
+    @Test fun aTouchEndsTheWaitForARow() = endsTheWait {
+        performTouchInput {
+            down(Offset(1f, 1f))
+            up()
+        }
+    }
+
+    @Test fun aKeyEndsTheWaitForARow() = endsTheWait { performKeyInput { pressKey(Key.M) } }
+
+    @Test fun theMouseWheelEndsTheWaitForARow() = endsTheWait {
+        performMouseInput {
+            moveTo(Offset(1f, 1f))
+            scroll(1f)
+        }
     }
 
     @Test fun aHitOnAPageThatNeverLoadsIsDroppedInTheEnd() = runComposeUiTest(1300, 900) {

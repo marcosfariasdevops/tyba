@@ -776,7 +776,7 @@ internal class FeedViewModel(
     fun resetDraft() {
         val current = draftState.value ?: return
         // why: the Inbox's editor has no Hide finished, which belongs to Recent's list
-        updateDraft(FacetSelection().withHideWatched(mode.value == FeedMode.INBOX && current.hidesWatched))
+        updateDraft(FacetSelection().withHideWatched(if (mode.value == FeedMode.INBOX) current.hidesWatched else hideWatchedPref.value))
     }
 
     private fun updateDraft(next: FacetSelection?) {

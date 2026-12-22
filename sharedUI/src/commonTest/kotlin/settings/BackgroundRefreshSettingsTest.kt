@@ -37,6 +37,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.notify_close_quits
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.notify_desktop_none
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.notify_desktop_tray
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.notify_refresh_off
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.notify_system_allowed
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.notify_system_blocked
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.refresh_battery_delayed
@@ -181,6 +182,19 @@ class BackgroundRefreshSettingsTest : UiTest() {
         assertEquals(BackgroundLimit.STOPPED, backgroundLimit(exempt = true, restricted = true))
         assertEquals(BackgroundLimit.DELAYED, backgroundLimit(exempt = false, restricted = false))
         assertEquals(BackgroundLimit.NONE, backgroundLimit(exempt = true, restricted = false))
+    }
+
+    @Test
+    fun notificationsSayWhenNothingChecksInTheBackground() = runComposeUiTest {
+        show(graphWith(NewUploadsPref to true, BackgroundRefreshPref to true))
+        val note = s(Res.string.notify_refresh_off)
+        onNodeWithText(note).assertDoesNotExist()
+        switch(refresh).performScrollTo().performClick()
+        waitForIdle()
+        onNodeWithText(note).assertExists()
+        switch(Setting.notifyUploads).performScrollTo().performClick()
+        waitForIdle()
+        onNodeWithText(note).assertDoesNotExist()
     }
 
     private fun desktopNote(notifications: DesktopNotifications, on: Boolean, shown: StringResource?) = runComposeUiTest {

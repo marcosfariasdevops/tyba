@@ -113,6 +113,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.notify_for_all
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.notify_for_chosen
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.notify_for_often
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.notify_often_empty
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.notify_refresh_off
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.notify_system_allowed
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.notify_system_blocked
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.notify_system_open
@@ -173,12 +174,14 @@ private fun dateTime(millis: Long): String = localizedDateTime(Instant.fromEpoch
 private fun NotificationRows(model: SettingsModel) {
     val shell = LocalShell.current
     val on = rememberPref(model.prefs, NewUploadsPref)
+    val refreshes = rememberPref(model.prefs, BackgroundRefreshPref)
     val notifyFor = rememberPref(model.prefs, NotifyForPref)
     val frequent by remember { model.hasFrequentChannels() }.collectAsStateWithLifecycle(true)
     SwitchRow(Setting.notifyUploads, model.prefs)
     LocalBackgroundReach.current?.let { SystemNotificationsRow(it) }
     if (on.value) {
         if (LocalDesktop.current) DesktopNotificationsNote()
+        if (!refreshes.value) SettingNote(stringResource(Res.string.notify_refresh_off))
         ChoiceRow(Setting.notifyFor, model.prefs, NotifyFor.entries.map { it to notifyForLabel(it) })
         if (notifyFor.value == NotifyFor.OFTEN && !frequent) SettingNote(stringResource(Res.string.notify_often_empty))
     }
