@@ -112,14 +112,17 @@ public data class ContentGate(
     val adultSources: Set<String> = emptySet(),
     val mixedSources: Set<String> = emptySet(),
 ) {
-    public fun visibility(source: String, rating: ContentRating?): ContentVisibility {
-        val audience = when (source) {
+    /** What something of [source] counts as: its own [rating], else the source's default ([effectiveRating]). */
+    public fun effective(source: String, rating: ContentRating?): ContentRating = effectiveRating(
+        rating,
+        when (source) {
             in adultSources -> Audience.ADULT
             in mixedSources -> Audience.MIXED
             else -> Audience.GENERAL
-        }
-        return contentVisibility(effectiveRating(rating, audience), max, sfwMode, style)
-    }
+        },
+    )
+
+    public fun visibility(source: String, rating: ContentRating?): ContentVisibility = contentVisibility(effective(source, rating), max, sfwMode, style)
 
     public fun visibility(row: ItemRow): ContentVisibility = visibility(row.source, row.contentRating)
 
