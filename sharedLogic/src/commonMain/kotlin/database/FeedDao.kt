@@ -68,7 +68,8 @@ private const val FEED_ROWS = "SELECT f.* FROM feed_items f WHERE "
 
 // why: one copy per matched video or entry (ADR 0006 and docs/library.md): a copy steps aside only for a better one that the picks keep too, or the
 // entry would be missing from the list; the shown copy is better than the others, which go by source and item id, as in the Inbox. The rules are not
-// asked again: an entry whose best copy they hide stays hidden. The better copy takes the name `f` inside, so the same picks read it
+// asked again: an entry whose best copy they hide stays hidden. The Recent window is, or a copy from before it would take a newer one along. The
+// better copy takes the name `f` inside, so the same picks and window read it
 private const val SHOWN_COPY = " AND NOT EXISTS (SELECT 1 FROM feed_matches m JOIN feed_matches o ON o.groupKey = m.groupKey WHERE m.source = f.source AND m.itemId = f.itemId " +
     "AND (o.preferred > m.preferred OR (o.preferred = m.preferred AND (o.source < m.source OR (o.source = m.source AND o.itemId < m.itemId)))) " +
     "AND EXISTS (SELECT 1 FROM feed_items f WHERE f.source = o.source AND f.itemId = o.itemId AND "
@@ -76,6 +77,10 @@ private const val SHOWN_COPY = " AND NOT EXISTS (SELECT 1 FROM feed_matches m JO
 internal const val FEED_WHERE = FEED_ROWS + FEED_PICKS + FEED_RULES + SHOWN_COPY + FEED_PICKS + "))"
 private const val FEED_BY_CHANNEL_CATEGORY = FEED_ROWS + FEED_PICKS + CHANNEL_CATEGORY + FEED_RULES + SHOWN_COPY + FEED_PICKS + CHANNEL_CATEGORY + "))"
 private const val FEED_BY_ITEM_CATEGORY = FEED_ROWS + FEED_PICKS + ITEM_CATEGORY + FEED_RULES + SHOWN_COPY + FEED_PICKS + ITEM_CATEGORY + "))"
+
+internal const val RECENT_WHERE = FEED_ROWS + FEED_PICKS + RECENT_CLAUSE + FEED_RULES + SHOWN_COPY + FEED_PICKS + RECENT_CLAUSE + "))"
+private const val RECENT_BY_CHANNEL_CATEGORY = FEED_ROWS + FEED_PICKS + RECENT_CLAUSE + CHANNEL_CATEGORY + FEED_RULES + SHOWN_COPY + FEED_PICKS + RECENT_CLAUSE + CHANNEL_CATEGORY + "))"
+private const val RECENT_BY_ITEM_CATEGORY = FEED_ROWS + FEED_PICKS + RECENT_CLAUSE + ITEM_CATEGORY + FEED_RULES + SHOWN_COPY + FEED_PICKS + RECENT_CLAUSE + ITEM_CATEGORY + "))"
 
 /**
  * How many items of [type] one subscription holds in the feed, and the time of the newest, for the Automatic feed type (docs/library.md);
@@ -158,7 +163,7 @@ public interface FeedDao {
      * and id. [FeedItem] stays the table row and has no `discovered` flag, so a caller tells a discovery time from a publication
      * time when `publishedAtMillis` is null or after `recentNowMillis` plus one day.
      */
-    @Query(FEED_WHERE + RECENT_CLAUSE + RECENT_FIRST)
+    @Query(RECENT_WHERE + RECENT_FIRST)
     public fun observeFilteredRecent(
         noGroup: Boolean,
         allChannels: Boolean,
@@ -234,7 +239,7 @@ public interface FeedDao {
     ): Flow<List<FeedItem>>
 
     /** Like [observeFilteredRecent], keeping items whose subscription's category is one of [categories] and dropping ones in [excludedCategories]. */
-    @Query(FEED_BY_CHANNEL_CATEGORY + RECENT_CLAUSE + RECENT_FIRST)
+    @Query(RECENT_BY_CHANNEL_CATEGORY + RECENT_FIRST)
     public fun observeFilteredByChannelCategoryRecent(
         noGroup: Boolean,
         allChannels: Boolean,
@@ -314,7 +319,7 @@ public interface FeedDao {
     ): Flow<List<FeedItem>>
 
     /** Like [observeFilteredRecent], keeping items whose own category is one of [categories] and dropping ones in [excludedCategories]. */
-    @Query(FEED_BY_ITEM_CATEGORY + RECENT_CLAUSE + RECENT_FIRST)
+    @Query(RECENT_BY_ITEM_CATEGORY + RECENT_FIRST)
     public fun observeFilteredByItemCategoryRecent(
         noGroup: Boolean,
         allChannels: Boolean,

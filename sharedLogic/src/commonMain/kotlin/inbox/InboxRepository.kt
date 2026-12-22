@@ -163,16 +163,17 @@ internal class RoomInboxRepository(
     private class Narrowed(val read: PendingCopies, val filter: InboxFilter, val groups: List<InboxGroup>, val copies: Map<InboxGroupKey, List<InboxCopyRow>>)
 
     private inner class RoomInboxView(filter: Flow<InboxFilter>) : InboxView {
-        private val filter = filter.distinctUntilChanged()
+        // why: the caller may wait for a pause in typing or work the filter out, which a group opened later must not do again
+        private val filter = SharedRead(backgroundScope, filter.distinctUntilChanged())
 
-        private val narrows = this.filter.map { it.narrows }.distinctUntilChanged()
+        private val narrows = this.filter.flow.map { it.narrows }.distinctUntilChanged()
 
         // why: the filter the listed groups came from; the one picked or typed since may still be on its way to the screen
         private val listed = MutableStateFlow<InboxFilter?>(null)
 
         private val narrowed = SharedRead(
             backgroundScope,
-            combine(copies.flow, this.filter.filter { it.narrows }, gatekeeper.contentGate(), ::Triple).mapLatest { (read, by, gate) ->
+            combine(copies.flow, this.filter.flow.filter { it.narrows }, gatekeeper.contentGate(), ::Triple).mapLatest { (read, by, gate) ->
                 withContext(defaultDispatcher) {
                     val standing = read.rows.standing(by, read.rules)
                     Narrowed(read, by, inboxGroups(standing.map { it.part }, gate), standing.groupBy { it.part.groupKey() })
@@ -194,7 +195,7 @@ internal class RoomInboxRepository(
             }
         }.distinctUntilChanged()
 
-        override suspend fun acknowledge(keys: Set<InboxGroupKey>, olderThanMillis: Long?): AckToken = acknowledgeAll(keys, olderThanMillis, listed.value ?: filter.first())
+        override suspend fun acknowledge(keys: Set<InboxGroupKey>, olderThanMillis: Long?): AckToken = acknowledgeAll(keys, olderThanMillis, listed.value ?: filter.flow.first())
     }
 
     /** The pending events of one group that the distraction rules leave, without a filter. */
