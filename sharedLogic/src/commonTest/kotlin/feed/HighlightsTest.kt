@@ -285,20 +285,21 @@ class HighlightsTest {
         val now = 100 * day
         val l = testGraph(clock = { now })
         l.db.subscriptions().upsert(Subscription("s", "hourly", "hourly", uploadGapMillis = HOUR_MILLIS))
-        l.db.subscriptions().upsert(Subscription("s", "weekly", "weekly", uploadGapMillis = 3 * day))
+        l.db.subscriptions().upsert(Subscription("s", "weekly", "weekly", uploadGapMillis = 100 * HOUR_MILLIS))
         l.publish(
             listOf(
                 item("hourly", "h1", ContentType.VIDEO, now),
                 item("weekly", "seen", ContentType.VIDEO, now - day),
-                item("weekly", "pending", ContentType.VIDEO, now - 10 * day),
+                // why: over three gaps old, so the channel would read as paused by this one alone
+                item("weekly", "pending", ContentType.VIDEO, now - 13 * day),
             ),
         )
         l.inbox.acknowledge(setOf("s:seen"), InboxAckOrigin.OPEN)
         val entry = l.get<FeedHighlights>().highlights().first().single().entries.single()
         assertFalse(entry.paused)
-        assertEquals(UploadFrequency.FEW_PER_WEEK, entry.frequency)
+        assertEquals(UploadFrequency.WEEKLY, entry.frequency)
         assertEquals(1, entry.newItems)
-        assertEquals(now - 10 * day, entry.newestMillis)
+        assertEquals(now - 13 * day, entry.newestMillis)
     }
 
     @Test fun alsoNewGroupsOtherFamiliesAndRareMainFamilySubscriptionsWithPendingEntries() = runBlocking<Unit> {
