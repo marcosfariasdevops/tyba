@@ -6,7 +6,7 @@ Status: accepted
 Sources differ: some send one section holding a thousand entries, some send volumes or seasons, some send nothing to group by. A page that is a plain list for one source and a shelf of covers for another looks arbitrary, and a long manga or anime as one flat list takes dozens of screens. Free block sizes made users guess a number, while anime seasons run 12, 13, 24 or 26 episodes.
 
 ## Decision
-- Every comic and video series with entries is grouped (volumes, seasons, arcs or parts), whatever the source sends. The page is entries first: the chosen group's entries in one column, under a shelf of the groups when there is more than one. Seasons without pictures to tell them apart are named chips, not covers. Music and podcast series keep section tabs.
+- Every comic and video series with entries is grouped (volumes, seasons, arcs or parts), whatever the source sends. The page is entries first: the chosen group's entries in one column, under a shelf of the groups when there is more than one. Seasons without pictures to tell them apart are named chips, not covers. Music, podcast and audiobook series keep their sections as tabs, in one row with About.
 - Groups come from the user's own volumes, else forced preset blocks, else the source's sections, else the numbers the entries carry, else blocks of N entries.
 - N is a synced setting with presets that match how works are published; a work can override it, force the blocks and keep its own volumes.
 - Entries are grouped per number, so translations of one chapter form one row.
