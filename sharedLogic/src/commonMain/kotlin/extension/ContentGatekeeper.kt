@@ -43,7 +43,7 @@ public class ContentGatekeeper internal constructor(
             StoredList.Updates -> db.updates().observe()
 
             // why: the Inbox is read grouped, and a group part has one source and rating, so its events need no read of their own
-            StoredList.Inbox -> return combine(db.inbox().pendingParts(prefs), contentGate()) { parts, gate ->
+            StoredList.Inbox -> return combine(db.pendingParts(prefs), contentGate()) { parts, gate ->
                 gate.emptiedBy(parts, { it.source }, { it.contentRating })
             }.distinctUntilChanged()
 

@@ -49,7 +49,8 @@ private const val PENDING_ROW: String = "e.ackAtMillis IS NULL AND NOT (" + ACKN
 private const val EVENT_AT: String =
     "(CASE WHEN e.publishedAtMillis IS NOT NULL AND e.publishedAtMillis <= e.firstSeenAtMillis + 86400000 THEN e.publishedAtMillis ELSE e.firstSeenAtMillis END)"
 
-// why: the event does not store whether an item is a short or members-only, so the feed row says it; an item whose feed row is gone shows
+// why: the event does not store whether an item is a short or members-only, so the feed row says it, and
+// the feed's prune keeps that row while the event is pending (FeedDao.deleteFetchedBefore); an item without one shows
 private const val SHOWN_KIND: String =
     "(:showLives OR e.type != 'LIVE') " +
         "AND (:showShorts OR NOT EXISTS (SELECT 1 FROM feed_items s WHERE s.source = e.source AND s.itemId = e.itemId AND s.short = 1)) " +
@@ -159,7 +160,7 @@ public interface InboxDao {
             "WHERE $PENDING_ENTRY AND $SHOWN_KIND GROUP BY isSeries, groupSource, groupKeyId, e.source, e.contentRating, e.type, e.subSource, e.subCreatorId, " +
             "CASE WHEN :perEntry THEN e.itemId ELSE '' END",
     )
-    public fun observePendingGroups(showShorts: Boolean, showLives: Boolean, showMembersOnly: Boolean, perEntry: Boolean): Flow<List<InboxGroupRow>>
+    public suspend fun pendingGroupParts(showShorts: Boolean, showLives: Boolean, showMembersOnly: Boolean, perEntry: Boolean): List<InboxGroupRow>
 
     /** Pending events of one series work, in reading order. */
     @Query(

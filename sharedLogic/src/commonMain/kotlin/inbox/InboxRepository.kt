@@ -102,7 +102,7 @@ internal class RoomInboxRepository(
     private val clock: () -> Long,
 ) : InboxRepository {
     // why: these queries read subscriptions and feed_items, which a refresh round writes for every follow, so an unchanged result is not emitted again
-    override fun pendingGroups(filter: InboxFilter): Flow<List<InboxGroup>> = combine(db.inbox().pendingParts(prefs), gatekeeper.contentGate()) { parts, gate ->
+    override fun pendingGroups(filter: InboxFilter): Flow<List<InboxGroup>> = combine(db.pendingParts(prefs), gatekeeper.contentGate()) { parts, gate ->
         inboxGroups(parts.filter { filter.accepts(SubKey(it.subSource, it.subCreatorId), it.type) }, gate)
     }.distinctUntilChanged()
 
