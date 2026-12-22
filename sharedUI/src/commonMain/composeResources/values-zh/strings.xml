@@ -4,4 +4,7 @@
     <string name="feed_view_close">关闭视图选项</string>
     <string name="common_search">搜索</string>
     <string name="layout_title">布局</string>
+    <string name="feed_channel_all">全部</string>
+    <string name="feed_channel_filter">仅显示此频道</string>
+    <string name="feed_channel_open">前往频道</string>
 </resources>

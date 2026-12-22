@@ -4,8 +4,8 @@
     <string name="browse_hint_all">Buscar em todas as fontes</string>
     <string name="browse_channels">Canais</string>
     <string name="browse_no_results">Nenhum resultado</string>
-    <string name="browse_subscribe">Inscrever-se em %1$s</string>
-    <string name="browse_subscribed">Inscrito em %1$s</string>
+    <string name="browse_subscribe">Seguir %1$s</string>
+    <string name="browse_subscribed">Seguindo %1$s</string>
     <string name="browse_open_extensions">Abrir Extensões</string>
     <string name="explore_none">Nenhuma extensão instalada tem feeds para explorar. Use a busca.</string>
     <string name="explore_empty">Nada por aqui agora</string>

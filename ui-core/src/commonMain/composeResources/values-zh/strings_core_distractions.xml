@@ -14,7 +14,7 @@
     <string name="hidden_words_title">隐藏关键词</string>
     <string name="hidden_words_hint">标题含有这些词的内容会从动态、搜索、探索、接下来播放、智能播放列表和通知中消失。你打开的频道页仍显示全部内容。</string>
     <string name="hidden_channels_title">已隐藏的频道</string>
-    <string name="hidden_channels_hint">从搜索、探索和接下来播放中隐藏。订阅该频道后会重新显示。</string>
+    <string name="hidden_channels_hint">从搜索、探索和接下来播放中隐藏。关注该频道后会重新显示。</string>
     <string name="hidden_channels_hide">隐藏此频道</string>
     <string name="hidden_channels_hidden_notice">已隐藏 %1$s。可在 设置 › 内容与语言 中撤销。</string>
     <string name="rating_max">显示内容直至</string>

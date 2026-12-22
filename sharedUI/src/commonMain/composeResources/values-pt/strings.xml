@@ -4,4 +4,7 @@
     <string name="feed_view_close">Fechar opções de visualização</string>
     <string name="common_search">Buscar</string>
     <string name="layout_title">Layout</string>
+    <string name="feed_channel_all">Todos</string>
+    <string name="feed_channel_filter">Mostrar só este canal</string>
+    <string name="feed_channel_open">Ir para o canal</string>
 </resources>
