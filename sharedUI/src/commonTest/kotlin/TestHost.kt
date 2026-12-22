@@ -40,6 +40,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.FeedHighlights
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.FeedRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.groups.GroupRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.history.HistoryRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.inbox.InboxRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.ItemActions
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.lock.AppLock
@@ -276,6 +277,7 @@ internal fun testAppModule(graph: TestGraph, player: PlayerUi): Module = module 
     single<ExtensionRepository> { graph.extensions }
     single<FeedRepository> { graph.feed }
     single<FeedHighlights> { graph.get() }
+    single<InboxRepository> { graph.inbox }
     single<ChannelRepository> { graph.channels }
     single<SubscriptionRepository> { graph.subscriptions }
     single<BackupRepository> { graph.backup }

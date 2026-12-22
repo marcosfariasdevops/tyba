@@ -1,5 +1,6 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.inbox
 
+import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentRating
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.EntryRef
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.FollowState
@@ -27,6 +28,7 @@ internal fun inboxEvent(
     entryKey: String = "$source:$id",
     ackAtMillis: Long? = null,
     ackOrigin: InboxAckOrigin? = null,
+    contentRating: ContentRating? = null,
 ): InboxEvent = InboxEvent(
     source = source,
     itemId = id,
@@ -37,6 +39,7 @@ internal fun inboxEvent(
     url = "https://x/$id",
     publishedAtMillis = publishedAtMillis,
     entry = entry,
+    contentRating = contentRating,
     entryKey = entryKey,
     subSource = subSource,
     subCreatorId = subCreatorId,

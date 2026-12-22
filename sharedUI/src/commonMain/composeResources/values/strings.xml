@@ -3,7 +3,6 @@
     <string name="nav_library">Library</string>
     <string name="feed_view_close">Close view options</string>
     <string name="feed_filter">Filters</string>
-    <string name="feed_filter_show_results">Show results</string>
     <string name="feed_filter_close">Close filters</string>
     <string name="common_search">Search</string>
     <string name="layout_title">Layout</string>

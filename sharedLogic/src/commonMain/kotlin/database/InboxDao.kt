@@ -5,13 +5,23 @@ import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.Query
 import androidx.room.Upsert
+import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentRating
+import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import kotlinx.coroutines.flow.Flow
 
-/** One SQL-grouped pending Inbox group: [isSeries] 1 for a series work, 0 for a followed publisher. */
+/**
+ * One SQL-grouped part of a pending Inbox group ([isSeries] 1 for a series work, 0 for a followed publisher): its entries of one [source],
+ * [contentRating], [type] and follow ([subSource], [subCreatorId]). An entry is in exactly one part, so the counts of a group's parts add up.
+ */
 public data class InboxGroupRow(
     val isSeries: Int,
     val groupSource: String,
     val groupKeyId: String,
+    val source: String,
+    val contentRating: ContentRating?,
+    val type: ContentType,
+    val subSource: String,
+    val subCreatorId: String,
     val title: String,
     val pendingCount: Int,
     val newestAtMillis: Long,
@@ -107,18 +117,22 @@ public interface InboxDao {
     @Query("DELETE FROM inbox_events WHERE subSource = :subSource AND subCreatorId = :subCreatorId AND ackAtMillis IS NULL")
     public suspend fun deletePending(subSource: String, subCreatorId: String)
 
-    /** The pending groups with counts and event-time ranges, computed in SQL; only current follow generations count. */
+    /**
+     * The parts of the pending groups with counts and event-time ranges, computed in SQL; only current follow generations count. A part has
+     * one source and rating, so the content gate decides on whole parts and no read goes through every event.
+     */
     @Query(
         "SELECT " +
             "CASE WHEN json_extract(e.episode, '$.seriesId') IS NOT NULL THEN 1 ELSE 0 END AS isSeries, " +
             "CASE WHEN json_extract(e.episode, '$.seriesId') IS NOT NULL THEN e.source ELSE e.subSource END AS groupSource, " +
             "CASE WHEN json_extract(e.episode, '$.seriesId') IS NOT NULL THEN json_extract(e.episode, '$.seriesId') ELSE e.subCreatorId END AS groupKeyId, " +
+            "e.source AS source, e.contentRating AS contentRating, e.type AS type, e.subSource AS subSource, e.subCreatorId AS subCreatorId, " +
             "COALESCE(MAX(CASE WHEN json_extract(e.episode, '$.seriesId') IS NOT NULL THEN json_extract(e.episode, '$.seriesTitle') ELSE e.creatorName END), '') AS title, " +
             "COUNT(DISTINCT e.entryKey) AS pendingCount, " +
             "MAX(CASE WHEN e.publishedAtMillis IS NOT NULL AND e.publishedAtMillis <= e.firstSeenAtMillis + 86400000 THEN e.publishedAtMillis ELSE e.firstSeenAtMillis END) AS newestAtMillis, " +
             "MIN(CASE WHEN e.publishedAtMillis IS NOT NULL AND e.publishedAtMillis <= e.firstSeenAtMillis + 86400000 THEN e.publishedAtMillis ELSE e.firstSeenAtMillis END) AS oldestPendingAtMillis " +
             "FROM inbox_events e JOIN follow_states f ON f.source = e.subSource AND f.creatorId = e.subCreatorId AND f.generation = e.generation " +
-            "WHERE $PENDING_ENTRY GROUP BY isSeries, groupSource, groupKeyId",
+            "WHERE $PENDING_ENTRY GROUP BY isSeries, groupSource, groupKeyId, e.source, e.contentRating, e.type, e.subSource, e.subCreatorId",
     )
     public fun observePendingGroups(): Flow<List<InboxGroupRow>>
 
@@ -140,17 +154,6 @@ public interface InboxDao {
             "e.firstSeenAtMillis DESC, e.source ASC, e.itemId ASC",
     )
     public fun observePublisherEntries(subSource: String, subCreatorId: String): Flow<List<InboxEvent>>
-
-    /** The number of pending groups, computed in SQL. */
-    @Query(
-        "SELECT COUNT(*) FROM (SELECT 1 FROM inbox_events e " +
-            "JOIN follow_states f ON f.source = e.subSource AND f.creatorId = e.subCreatorId AND f.generation = e.generation " +
-            "WHERE $PENDING_ENTRY GROUP BY " +
-            "CASE WHEN json_extract(e.episode, '$.seriesId') IS NOT NULL THEN 1 ELSE 0 END, " +
-            "CASE WHEN json_extract(e.episode, '$.seriesId') IS NOT NULL THEN e.source ELSE e.subSource END, " +
-            "CASE WHEN json_extract(e.episode, '$.seriesId') IS NOT NULL THEN json_extract(e.episode, '$.seriesId') ELSE e.subCreatorId END)",
-    )
-    public fun observePendingGroupCount(): Flow<Int>
 
     /** The pending events of [entryKeys] in their follows' current generations, those of follows the Inbox hides included, so a copy never outlives its entry. */
     @Query(

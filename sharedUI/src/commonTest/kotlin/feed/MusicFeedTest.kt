@@ -122,6 +122,26 @@ class MusicFeedTest : UiTest() {
         onNodeWithTag("music-shelf/NEW_RELEASES").assertDoesNotExist()
     }
 
+    @Test fun automaticKeepsTheGridWhilePodcastsAreFollowedBesideTheMusic() = runComposeUiTest(1300, 900) {
+        val db = testDatabase()
+        val lib = testGraph(db)
+        runBlocking {
+            // why: music holds 80% of the subscriptions, so Automatic resolves to it, and the podcast has no media chip of its own
+            (1..4).forEach { n ->
+                db.subscriptions().upsert(Subscription("rss", "band$n", "Band $n"))
+                db.feed().upsertAll(listOf(FeedItem("rss", "t$n", "band$n", "Band $n", ContentType.MUSIC, "Track $n", "u$n", publishedAtMillis = now - n, fetchedAtMillis = now, releaseKind = ReleaseKind.TRACK)))
+            }
+            db.subscriptions().upsert(Subscription("rss", "pod", "Pod"))
+            db.feed().upsertAll(listOf(FeedItem("rss", "p1", "pod", "Pod", ContentType.PODCAST, "A podcast episode", "p1", publishedAtMillis = now, fetchedAtMillis = now)))
+        }
+        setContent { TestHost(lib) { FeedScreen({}, onOpenSubscriptions = {}) } }
+        waitUntilAtLeastOneExists(hasContentDescription("A podcast episode", substring = true))
+        onNodeWithTag("music-shelves").assertDoesNotExist()
+
+        onNodeWithTag("feed-media-MUSIC").performClick()
+        waitUntilAtLeastOneExists(hasTestTag("music-shelf/QUICK_PICKS"))
+    }
+
     @Test fun tappingACardPlaysItLikeAnyFeedItem() = runComposeUiTest(1300, 900) {
         val lib = seeded()
         val played = mutableListOf<PlayItem>()

@@ -1,6 +1,7 @@
 package io.gitlab.marcosfariasdev.tyba.sharedui.feed
 
 import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteType
+import androidx.compose.runtime.Composable
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
@@ -11,13 +12,10 @@ import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertContentDescriptionEquals
-import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertHasClickAction
 import androidx.compose.ui.test.assertHeightIsEqualTo
-import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertTouchHeightIsEqualTo
 import androidx.compose.ui.test.hasAnyAncestor
-import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
@@ -38,12 +36,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.FeedItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.SubKey
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Subscription
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.testDatabase
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.FeedFilter
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.FeedKind
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.HideWatchedPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.UploadFrequency
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.groups.ScopeChoices
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.groups.within
 import io.gitlab.marcosfariasdev.tyba.sharedui.TestHost
 import io.gitlab.marcosfariasdev.tyba.sharedui.UiTest
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.NavState
@@ -64,7 +58,7 @@ import kotlinx.coroutines.runBlocking
 import org.jetbrains.compose.resources.getString
 import kotlin.test.Test
 
-/** #1322: the Feed's applied filter count, removable active-filter chips and both Clear filters actions. */
+/** #1322 and #1463: the Feed's applied filter count, removable active-filter chips and both Clear filters actions. */
 @OptIn(ExperimentalTestApi::class)
 class FeedActiveFiltersTest : UiTest() {
     private val hour = 3_600_000L
@@ -93,28 +87,15 @@ class FeedActiveFiltersTest : UiTest() {
         windowInfo(700, 800),
     )
 
-    private fun ComposeUiTest.openPanel() {
+    private fun ComposeUiTest.openEditor(expanded: Boolean) {
         waitUntilAtLeastOneExists(hasTestTag("feed-filter-action"))
         onNodeWithTag("feed-filter-action").performClick()
-        waitUntilAtLeastOneExists(hasTestTag("feed-filter-type-PODCAST"))
+        waitUntilAtLeastOneExists(hasTestTag(if (expanded) "feed-filter-pane" else "feed-filter-sheet"))
     }
 
-    private fun ComposeUiTest.closePanel(expanded: Boolean) {
-        if (expanded) {
-            onNodeWithTag("feed-filter-close").performClick()
-            waitUntil { onAllNodesWithTag("feed-filter-pane").fetchSemanticsNodes().isEmpty() }
-        } else {
-            onNodeWithTag("feed-filter-show-results").performClick()
-            waitUntil { onAllNodesWithTag("feed-filter-sheet").fetchSemanticsNodes().isEmpty() }
-        }
-    }
-
-    private fun ComposeUiTest.waitForState(tag: String, value: String) {
-        waitUntil {
-            onAllNodesWithTag(tag).fetchSemanticsNodes().any {
-                it.config.getOrNull(SemanticsProperties.StateDescription) == value
-            }
-        }
+    private fun ComposeUiTest.applyEditor() {
+        onNodeWithTag("feed-filter-apply").performClick()
+        waitUntil { onAllNodesWithTag("feed-filter-sheet").fetchSemanticsNodes().isEmpty() && onAllNodesWithTag("feed-filter-pane").fetchSemanticsNodes().isEmpty() }
     }
 
     private fun ComposeUiTest.waitForToggle(tag: String, value: ToggleableState) {
@@ -127,37 +108,37 @@ class FeedActiveFiltersTest : UiTest() {
 
     private fun ComposeUiTest.selectSource(source: String) {
         val tag = "feed-filter-source-$source"
+        waitUntilAtLeastOneExists(hasTestTag(tag))
         onNodeWithTag(tag).performScrollTo().performClick()
         waitForToggle(tag, ToggleableState.On)
     }
 
     private fun ComposeUiTest.includeType(type: ContentType) {
-        val tag = "feed-filter-type-${type.name}"
+        val tag = "feed-filter-type-${type.name}-include"
+        waitUntilAtLeastOneExists(hasTestTag(tag))
         onNodeWithTag(tag).performScrollTo().performClick()
-        waitForState(tag, "Included")
     }
 
     private fun ComposeUiTest.excludeType(type: ContentType) {
-        val tag = "feed-filter-type-${type.name}"
+        val tag = "feed-filter-type-${type.name}-exclude"
+        waitUntilAtLeastOneExists(hasTestTag(tag))
         onNodeWithTag(tag).performScrollTo().performClick()
-        waitForState(tag, "Included")
-        onNodeWithTag(tag).performScrollTo().performClick()
-        waitForState(tag, "Excluded")
     }
 
     private fun ComposeUiTest.includeFrequency(frequency: UploadFrequency) {
-        val tag = "feed-filter-frequency-${frequency.name}"
+        val tag = "feed-filter-frequency-${frequency.name}-include"
+        waitUntilAtLeastOneExists(hasTestTag(tag))
         onNodeWithTag(tag).performScrollTo().performClick()
-        waitForState(tag, "Included")
     }
 
     private fun ComposeUiTest.setHideWatched() {
         val tag = "feed-filter-hide-watched"
+        waitUntilAtLeastOneExists(hasTestTag(tag))
         onNodeWithTag(tag).performScrollTo().performClick()
         waitForToggle(tag, ToggleableState.On)
     }
 
-    @Test fun atZeroThereIsNoActiveFiltersRowOrBadgeAndThePanelShowsNoCountOrClear() = runComposeUiTest(700, 900) {
+    @Test fun atZeroThereIsNoActiveFiltersRowOrBadgeAndTheEditorHasItsOwnButtons() = runComposeUiTest(700, 900) {
         val lib = seeded()
         setContent { TestHost(lib, shell = mediumShell()) { FeedScreen({}, onOpenSubscriptions = {}) } }
         waitUntilAtLeastOneExists(hasTestTag("feed-filter-action"))
@@ -168,21 +149,22 @@ class FeedActiveFiltersTest : UiTest() {
 
         action.performClick()
         waitUntilAtLeastOneExists(hasTestTag("feed-filter-sheet"))
-        waitUntilAtLeastOneExists(hasTestTag("feed-filter-type-PODCAST"))
-        onNode(hasText("Filters") and hasAnyAncestor(hasTestTag("feed-filter-sheet")), useUnmergedTree = true).assertExists()
-        onNodeWithTag("feed-filter-clear").assertDoesNotExist()
+        onNodeWithTag("feed-filter-cancel").assertExists()
+        onNodeWithTag("feed-filter-reset").assertExists()
+        onNodeWithTag("feed-filter-apply").assertExists()
+        onNodeWithTag("feed-active-filters").assertDoesNotExist()
     }
 
-    @Test fun withChoicesEachChoiceHasAChipAndAnExcludedOneShowsAsExcluded() = runComposeUiTest(1440, 900) {
+    @Test fun withChoicesEachChoiceHasAChipAndAnExcludedOneReadsExcludePrefix() = runComposeUiTest(1440, 900) {
         val lib = seeded()
         setContent { TestHost(lib, shell = testShell(rail = true)) { FeedScreen({}, onOpenSubscriptions = {}) } }
-        openPanel()
+        openEditor(expanded = true)
         selectSource("other")
         includeType(ContentType.VIDEO)
         excludeType(ContentType.PODCAST)
         includeFrequency(UploadFrequency.DAILY)
         setHideWatched()
-        closePanel(expanded = true)
+        applyEditor()
 
         waitUntilAtLeastOneExists(hasTestTag("feed-active-filters"))
         onNodeWithTag("feed-active-source-other").assertExists()
@@ -190,6 +172,7 @@ class FeedActiveFiltersTest : UiTest() {
         onNodeWithTag("feed-active-type-PODCAST").assertExists()
         onNodeWithTag("feed-active-frequency-DAILY").assertExists()
         onNodeWithTag("feed-active-hide-watched").assertExists()
+        onNode(hasText("Exclude: Podcast") and hasAnyAncestor(hasTestTag("feed-active-type-PODCAST")), useUnmergedTree = true).assertExists()
         val excluded = runBlocking { getString(CoreRes.string.common_excluded) }
         val excludedChip = onNodeWithTag("feed-active-type-PODCAST")
         excludedChip.assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, excluded))
@@ -201,7 +184,6 @@ class FeedActiveFiltersTest : UiTest() {
         videoChip.assertHeightIsEqualTo(32.dp)
         videoChip.assertTouchHeightIsEqualTo(48.dp)
         videoChip.assertHasClickAction()
-        onAllNodes(hasClickAction() and hasAnyAncestor(hasTestTag("feed-active-type-PODCAST")), useUnmergedTree = true).assertCountEquals(0)
     }
 
     @Test fun removingByTapDeleteOrBackspaceRemovesOnlyThatChoice() = runComposeUiTest(1440, 900) {
@@ -211,12 +193,12 @@ class FeedActiveFiltersTest : UiTest() {
             keyboard.Capture()
             TestHost(lib, shell = testShell(rail = true)) { FeedScreen({}, onOpenSubscriptions = {}) }
         }
-        openPanel()
+        openEditor(expanded = true)
         selectSource("other")
         includeType(ContentType.VIDEO)
         excludeType(ContentType.PODCAST)
         includeFrequency(UploadFrequency.DAILY)
-        closePanel(expanded = true)
+        applyEditor()
         waitUntilAtLeastOneExists(hasTestTag("feed-active-filters"))
         waitUntilAtLeastOneExists(hasTestTag("feed-active-type-PODCAST"))
 
@@ -245,48 +227,42 @@ class FeedActiveFiltersTest : UiTest() {
         onNodeWithTag("feed-active-source-other").assertExists()
     }
 
-    @Test fun theRowClearButtonRemovesEveryChoiceAndKeepsASelectedTagChip() = runComposeUiTest(1440, 900) {
+    @Test fun theRowClearButtonRemovesEveryChoiceIncludingTheSelectedGroup() = runComposeUiTest(1440, 900) {
         val lib = seeded()
         val groupId = runBlocking { lib.groups.create("Favorites", members = listOf(SubKey("rss", "pod"))) }
         setContent { TestHost(lib, shell = testShell(rail = true)) { FeedScreen({}, onOpenSubscriptions = {}) } }
-        openPanel()
+        openEditor(expanded = true)
+        waitUntilAtLeastOneExists(hasTestTag("feed-filter-group-$groupId-include"))
+        onNodeWithTag("feed-filter-group-$groupId-include").performScrollTo().performClick()
         includeType(ContentType.VIDEO)
-        excludeType(ContentType.PODCAST)
         includeFrequency(UploadFrequency.DAILY)
-        closePanel(expanded = true)
+        setHideWatched()
+        applyEditor()
 
         waitUntilAtLeastOneExists(hasTestTag("feed-active-filters"))
-        waitUntilAtLeastOneExists(hasTestTag("feed-tag-group-$groupId"))
-        onNodeWithTag("feed-tag-group-$groupId").performClick()
-        waitUntil {
-            onAllNodesWithTag("feed-tag-group-$groupId").fetchSemanticsNodes().any {
-                it.config.getOrNull(SemanticsProperties.Selected) == true
-            }
-        }
+        waitUntilAtLeastOneExists(hasTestTag("feed-active-group-$groupId"))
         onNodeWithTag("feed-active-type-VIDEO").assertExists()
-        onNodeWithTag("feed-active-type-PODCAST").assertExists()
         onNodeWithTag("feed-active-frequency-DAILY").assertExists()
+        onNodeWithTag("feed-active-hide-watched").assertExists()
 
         onNodeWithTag("feed-active-clear").performClick()
 
         waitUntil { onAllNodesWithTag("feed-active-filters").fetchSemanticsNodes().isEmpty() }
         onNodeWithTag("feed-active-filters").assertDoesNotExist()
+        onNodeWithTag("feed-active-group-$groupId").assertDoesNotExist()
         onNodeWithTag("feed-active-type-VIDEO").assertDoesNotExist()
-        onNodeWithTag("feed-tag-group-$groupId").assertIsSelected()
+        waitUntilAtLeastOneExists(hasContentDescription("Pod upload", substring = true))
+        onNode(hasContentDescription("Vid upload", substring = true)).assertExists()
     }
 
-    @Test fun onACompactWindowTheSheetTitleAndTheFilterActionShowTheCount() = runComposeUiTest(411, 891) {
+    @Test fun onACompactWindowTheEditorAppliesAndTheFilterActionShowsTheCount() = runComposeUiTest(411, 891) {
         val lib = seeded()
         setContent { TestHost(lib) { FeedScreen({}, onOpenSubscriptions = {}) } }
-        openPanel()
+        openEditor(expanded = false)
         selectSource("other")
-        includeType(ContentType.VIDEO)
+        includeFrequency(UploadFrequency.DAILY)
         setHideWatched()
-        waitUntil {
-            onAllNodes(hasText("Filters (3)") and hasAnyAncestor(hasTestTag("feed-filter-sheet")), useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
-        }
-        onNodeWithTag("feed-filter-clear").assertExists()
-        closePanel(expanded = false)
+        applyEditor()
         waitUntilAtLeastOneExists(hasTestTag("feed-active-hide-watched"))
 
         val action = onNodeWithTag("feed-filter-action")
@@ -297,11 +273,11 @@ class FeedActiveFiltersTest : UiTest() {
     @Test fun fromMediumTheLabelledFilterButtonShowsTheCountAndItsContentDescription() = runComposeUiTest(700, 900) {
         val lib = seeded()
         setContent { TestHost(lib, shell = mediumShell()) { FeedScreen({}, onOpenSubscriptions = {}) } }
-        openPanel()
+        openEditor(expanded = false)
         selectSource("other")
-        includeType(ContentType.VIDEO)
+        includeFrequency(UploadFrequency.DAILY)
         setHideWatched()
-        closePanel(expanded = false)
+        applyEditor()
         waitUntilAtLeastOneExists(hasTestTag("feed-active-hide-watched"))
 
         val action = onNodeWithTag("feed-filter-action")
@@ -310,29 +286,23 @@ class FeedActiveFiltersTest : UiTest() {
         onNode(hasText("3") and hasAnyAncestor(hasTestTag("feed-filter-action")), useUnmergedTree = true).assertExists()
     }
 
-    @Test fun thePaneTitleShowsTheCountAndItsClearButtonClearsAppliedChoices() = runComposeUiTest(1440, 900) {
-        val lib = seeded()
-        setContent { TestHost(lib, shell = testShell(rail = true)) { FeedScreen({}, onOpenSubscriptions = {}) } }
-        openPanel()
-        includeType(ContentType.VIDEO)
-        excludeType(ContentType.PODCAST)
-        includeFrequency(UploadFrequency.DAILY)
-        waitUntil {
-            onAllNodes(hasText("Filters (3)") and hasAnyAncestor(hasTestTag("feed-filter-pane")), useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
-        }
-        val clear = onNodeWithTag("feed-filter-clear")
-        clear.assertExists()
-        clear.assert(hasText("Clear filters"))
-        clear.performClick()
+    @Composable
+    private fun QuickRow(applied: Int) = FeedQuickRow(listOf(MediaChoice(null)), MediaChipState.All, {}, applied, filtersOpen = false, onToggleFilters = {})
 
-        waitUntil {
-            onAllNodes(hasText("Filters (3)") and hasAnyAncestor(hasTestTag("feed-filter-pane")), useUnmergedTree = true).fetchSemanticsNodes().isEmpty() &&
-                onAllNodes(hasText("Filters") and hasAnyAncestor(hasTestTag("feed-filter-pane")), useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
-        }
-        onNodeWithTag("feed-filter-clear").assertDoesNotExist()
-        closePanel(expanded = true)
-        waitUntil { onAllNodesWithTag("feed-active-filters").fetchSemanticsNodes().isEmpty() }
-        onNodeWithTag("feed-active-filters").assertDoesNotExist()
+    @Test fun atNinetyNineTheCompactFilterBadgeShowsTheExactCount() = runComposeUiTest(411, 891) {
+        setContent { TestHost(testGraph()) { QuickRow(99) } }
+        waitUntilAtLeastOneExists(hasTestTag("feed-filter-action"))
+        onNodeWithTag("feed-filter-action").assert(hasContentDescription("Filters, 99 applied"))
+        onNode(hasText("99") and hasAnyAncestor(hasTestTag("feed-filter-action")), useUnmergedTree = true).assertExists()
+        onNode(hasText("99+") and hasAnyAncestor(hasTestTag("feed-filter-action")), useUnmergedTree = true).assertDoesNotExist()
+    }
+
+    @Test fun aboveNinetyNineTheLabelledFilterBadgeShows99Plus() = runComposeUiTest(700, 900) {
+        setContent { TestHost(testGraph(), shell = mediumShell()) { QuickRow(100) } }
+        waitUntilAtLeastOneExists(hasTestTag("feed-filter-action"))
+        onNodeWithTag("feed-filter-action").assert(hasContentDescription("Filters, 100 applied"))
+        onNode(hasText("99+") and hasAnyAncestor(hasTestTag("feed-filter-action")), useUnmergedTree = true).assertExists()
+        onNode(hasText("100") and hasAnyAncestor(hasTestTag("feed-filter-action")), useUnmergedTree = true).assertDoesNotExist()
     }
 
     @Test fun withNoSubscriptionsSavedHideFinishedShowsNoChipOrFilterAction() = runComposeUiTest(1440, 900) {
@@ -344,49 +314,5 @@ class FeedActiveFiltersTest : UiTest() {
         onNodeWithTag("feed-filter-action").assertDoesNotExist()
         onNodeWithTag("feed-active-filters").assertDoesNotExist()
         onNodeWithTag("feed-active-hide-watched").assertDoesNotExist()
-    }
-
-    @Test fun atNinetyNineTheCompactFilterBadgeShowsTheExactCount() = runComposeUiTest(411, 891) {
-        setContent {
-            TestHost(testGraph()) {
-                FilterBar(
-                    scope = FeedFilter().within(ScopeChoices()),
-                    narrowing = FeedNarrowing(emptyList(), emptyList(), emptySet(), {}, false, {}),
-                    kind = FeedKind.DYNAMIC,
-                    frequencies = emptyList(),
-                    applied = 99,
-                    filtersOpen = false,
-                    onToggleFilters = {},
-                    onInspect = {},
-                    onChange = {},
-                )
-            }
-        }
-        waitUntilAtLeastOneExists(hasTestTag("feed-filter-action"))
-        onNodeWithTag("feed-filter-action").assert(hasContentDescription("Filters, 99 applied"))
-        onNode(hasText("99") and hasAnyAncestor(hasTestTag("feed-filter-action")), useUnmergedTree = true).assertExists()
-        onNode(hasText("99+") and hasAnyAncestor(hasTestTag("feed-filter-action")), useUnmergedTree = true).assertDoesNotExist()
-    }
-
-    @Test fun aboveNinetyNineTheLabelledFilterBadgeShows99Plus() = runComposeUiTest(700, 900) {
-        setContent {
-            TestHost(testGraph(), shell = mediumShell()) {
-                FilterBar(
-                    scope = FeedFilter().within(ScopeChoices()),
-                    narrowing = FeedNarrowing(emptyList(), emptyList(), emptySet(), {}, false, {}),
-                    kind = FeedKind.DYNAMIC,
-                    frequencies = emptyList(),
-                    applied = 100,
-                    filtersOpen = false,
-                    onToggleFilters = {},
-                    onInspect = {},
-                    onChange = {},
-                )
-            }
-        }
-        waitUntilAtLeastOneExists(hasTestTag("feed-filter-action"))
-        onNodeWithTag("feed-filter-action").assert(hasContentDescription("Filters, 100 applied"))
-        onNode(hasText("99+") and hasAnyAncestor(hasTestTag("feed-filter-action")), useUnmergedTree = true).assertExists()
-        onNode(hasText("100") and hasAnyAncestor(hasTestTag("feed-filter-action")), useUnmergedTree = true).assertDoesNotExist()
     }
 }

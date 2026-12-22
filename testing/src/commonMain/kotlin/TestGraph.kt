@@ -31,6 +31,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.FeedRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.files.systemFileSystem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.groups.GroupRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.history.HistoryRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.inbox.InboxRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.integrations.BrandingCache
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.integrations.integrationsModule
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.lock.LockSecrets
@@ -153,6 +154,7 @@ public class TestGraph(public val koin: Koin) {
     public val subscriptions: SubscriptionRepository by lazy { koin.get() }
     public val titles: TitlesReload by lazy { koin.get() }
     public val history: HistoryRepository by lazy { koin.get() }
+    public val inbox: InboxRepository by lazy { koin.get() }
     public val groups: GroupRepository by lazy { koin.get() }
     public val artwork: ArtworkRepository by lazy { koin.get() }
     public val branding: BrandingCache by lazy { koin.get() }

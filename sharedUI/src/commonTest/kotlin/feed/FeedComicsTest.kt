@@ -90,6 +90,26 @@ class FeedComicsTest : UiTest() {
         onNodeWithTag("comic-work-rss/w1").assertExists()
     }
 
+    @Test fun automaticKeepsTheGridWhilePodcastsAreFollowedBesideTheComics() = runComposeUiTest(1300, 900) {
+        val lib = seeded(onlyComics = true)
+        val now = System.currentTimeMillis()
+        runBlocking {
+            // why: comics hold 80% of the subscriptions, so Automatic resolves to them, and the podcast has no media chip of its own
+            listOf("w3", "w4").forEach { w ->
+                lib.db.subscriptions().upsert(Subscription("rss", w, "Work $w", kind = SubscriptionKind.SERIES))
+                lib.db.feed().upsertAll(listOf(FeedItem("rss", "c$w", w, "Creator", ContentType.COMIC, "Chapter of $w", "c$w", publishedAtMillis = now, fetchedAtMillis = now)))
+            }
+            lib.db.subscriptions().upsert(Subscription("rss", "pod", "Pod"))
+            lib.db.feed().upsertAll(listOf(FeedItem("rss", "p1", "pod", "Pod", ContentType.PODCAST, "A podcast episode", "p1", publishedAtMillis = now, fetchedAtMillis = now)))
+        }
+        setContent { TestHost(lib) { FeedScreen({}, onOpenSubscriptions = {}) } }
+        waitUntilAtLeastOneExists(hasContentDescription("A podcast episode", substring = true))
+        onNodeWithTag("comic-work-rss/w1").assertDoesNotExist()
+
+        onNodeWithTag("feed-media-COMICS").performClick()
+        waitUntilAtLeastOneExists(hasTestTag("comic-work-rss/w1"))
+    }
+
     @Test fun theContinueButtonIsOneLineAndSpeaksTheVolume() = runComposeUiTest(411, 891) {
         val lib = seeded()
         setContent { TestHost(lib) { FeedScreen({}, onOpenSubscriptions = {}) } }
@@ -117,20 +137,22 @@ class FeedComicsTest : UiTest() {
         onNodeWithContentDescription("Chapter 4.0", substring = true).assertExists()
     }
 
-    // why: four adult-rated comic works and a video channel, so Automatic resolves to Comics (at least 80%) and the switcher offers Comics; SFW hides what is adult
-    private fun sfwHidesTheComics(kind: FeedKind): TestGraph = testDatabase().let { db ->
+    // why: four adult-rated comic works, and optionally a video channel; Automatic resolves to Comics (at least 80%), and SFW hides what is adult
+    private fun sfwHidesTheComics(kind: FeedKind, withVideo: Boolean = true): TestGraph = testDatabase().let { db ->
         val lib = testGraph(db)
         val now = System.currentTimeMillis()
         runBlocking {
             (1..4).forEach { n -> db.subscriptions().upsert(Subscription("rss", "w$n", "Work $n", kind = SubscriptionKind.SERIES)) }
-            db.subscriptions().upsert(Subscription("rss", "vid", "Vid"))
+            if (withVideo) db.subscriptions().upsert(Subscription("rss", "vid", "Vid"))
             db.feed().upsertAll(
                 (1..4).map { n ->
                     FeedItem(
                         "rss", "c$n", "w$n", "Creator $n", ContentType.COMIC, "Chapter $n", "c$n", publishedAtMillis = now, fetchedAtMillis = now,
                         entry = EntryRef("w$n", "Work $n", section = 1, number = 1.0), contentRating = ContentRating.EROTICA,
                     )
-                } + FeedItem("rss", "v1", "vid", "Vid", ContentType.VIDEO, "A video upload", "v1", publishedAtMillis = now, fetchedAtMillis = now),
+                } + listOfNotNull(
+                    if (withVideo) FeedItem("rss", "v1", "vid", "Vid", ContentType.VIDEO, "A video upload", "v1", publishedAtMillis = now, fetchedAtMillis = now) else null,
+                ),
             )
             lib.prefs.set(MaxContentRatingPref, ContentRating.PORNOGRAPHIC)
             lib.prefs.set(SfwStylePref, SfwStyle.HIDE)
@@ -148,7 +170,7 @@ class FeedComicsTest : UiTest() {
     }
 
     @Test fun whenSfwHidesEveryComicAutomaticResolvedToComicsSaysSoToo() = runComposeUiTest(1300, 900) {
-        setContent { TestHost(sfwHidesTheComics(FeedKind.AUTOMATIC)) { FeedScreen({}, onOpenSubscriptions = {}) } }
+        setContent { TestHost(sfwHidesTheComics(FeedKind.AUTOMATIC, withVideo = false)) { FeedScreen({}, onOpenSubscriptions = {}) } }
         waitUntilAtLeastOneExists(hasTestTag("gate-empty"))
         onNodeWithText("Everything here is hidden while SFW mode is on.").assertExists()
         onNodeWithText("No new chapters.").assertDoesNotExist()

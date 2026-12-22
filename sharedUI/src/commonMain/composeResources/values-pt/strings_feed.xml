@@ -6,7 +6,6 @@
     <string name="feed_empty_filtered">Nada corresponde a estes filtros.</string>
     <string name="feed_empty_open_subscriptions">Ir para Inscrições</string>
     <string name="feed_clear_filters">Limpar filtros</string>
-    <string name="feed_filter_count">Filtros (%1$d)</string>
     <plurals name="feed_filters_applied">
         <item quantity="one">Filtros, %1$d aplicado</item>
         <item quantity="other">Filtros, %1$d aplicados</item>
@@ -30,11 +29,6 @@
     <string name="feed_search_empty">Nada no feed corresponde a “%1$s”.</string>
     <string name="feed_search_sources">Buscar nas suas fontes</string>
     <string name="feed_frequency_help">Inscrições pelo intervalo habitual entre os envios recentes, por família de mídia; um intervalo menor que o primeiro nível da família conta como esse nível. Vídeos: Diário (até um dia e meio), Alguns por semana (até 4 dias), Semanal (até 2 semanas), Raro (mais que isso, ou poucos envios para saber). Quadrinhos, podcasts, livros, audiolivros e séries de vídeos: Semanal (até 10 dias, incluindo intervalos menores), Quinzenal (até 20 dias), Mensal (até 45 dias), Raro (mais que isso, ou poucos envios para saber). Música (lançamentos, não faixas): Mensal (até 4 meses, incluindo intervalos menores), Raro (mais que isso, ou poucos envios para saber).\n\nEscolher mais de uma mostra inscrições de qualquer frequência escolhida. Todo feed oferece só as frequências em que as inscrições que ele mostra caem (Diário, Alguns por semana, Semanal, Quinzenal, Mensal, Raro): Automático e Todos contam todas as inscrições, e um feed de tipo conta as inscrições da família dele, séries incluídas. Uma frequência que um feed não oferece fica salva mas não se aplica até que um feed a ofereça de novo.</string>
-    <string name="feed_all_tags">Todas as tags</string>
-    <string name="feed_kind_automatic_as">Automático · %1$s</string>
-    <string name="feed_kind_automatic_description">Escolhe a família que você mais usa e mostra as outras em Novidades também</string>
-    <string name="feed_kind_all_description">Mostra todos os tipos com destaques</string>
-    <string name="feed_kind_label">Tipo de feed</string>
     <string name="feed_highlights_label">Destaques</string>
     <string name="feed_also_new_label">Novidades também</string>
     <string name="feed_highlight_series">Séries</string>
@@ -73,4 +67,19 @@
     </plurals>
     <string name="comics_work_open">Abrir %1$s</string>
     <string name="feed_empty_comics">Nenhum capítulo novo.</string>
+    <string name="feed_mode_recent">Recentes</string>
+    <string name="feed_mode_inbox">Pendentes</string>
+    <plurals name="feed_inbox_pending">
+        <item quantity="one">Pendentes, %1$d pendente</item>
+        <item quantity="other">Pendentes, %1$d pendentes</item>
+    </plurals>
+    <string name="feed_inbox_caught_up">Tudo em dia</string>
+    <string name="feed_inbox_show">Mostrar novidades</string>
+    <string name="feed_inbox_hide">Ocultar novidades</string>
+    <string name="feed_media_custom">Personalizado</string>
+    <string name="feed_filter_exclude">Excluir</string>
+    <string name="feed_filter_excluded">Excluir: %1$s</string>
+    <string name="feed_filter_included">Incluir: %1$s</string>
+    <string name="feed_filter_apply">Aplicar</string>
+    <string name="feed_filter_reset">Redefinir</string>
 </resources>

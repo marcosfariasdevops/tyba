@@ -4,6 +4,8 @@ import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
@@ -43,10 +45,8 @@ import androidx.compose.ui.input.key.type
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.FeedFilter
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.FeedKind
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.UploadFrequency
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.groups.LibraryScope
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.BackHandler
@@ -54,51 +54,53 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.ChipInspect
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ListScrollbar
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalGridMargin
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Spacing
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.Tip
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.feed_clear_filters
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.feed_filter
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.feed_filter_apply
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.feed_filter_close
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.feed_filter_count
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.feed_filter_show_results
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.feed_filter_reset
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.common_cancel
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
 
 /**
- * The Feed's filter panel below the expanded width class (docs/ui.md): Material's modal bottom sheet with the default drag handle
- * and width, a title, the scrolling panel and a pinned Show results button that hides it. A dismissal finishes the hide before
- * the caller removes the sheet, so its slide-out is not cut off.
+ * The Feed's filter editor below the expanded width class (docs/ui.md): Material's modal bottom sheet with the default drag handle and
+ * width, a title, the scrolling panel and the pinned Cancel, Reset and Apply buttons. Edits are staged: Apply commits them; Cancel, Back,
+ * Escape and the scrim discard them. A dismissal finishes the hide before the caller removes the sheet, so its slide-out is not cut off.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun FeedFilterSheet(
     scope: LibraryScope,
     narrowing: FeedNarrowing,
-    kind: FeedKind,
+    showTypes: Boolean,
     frequencies: List<UploadFrequency>,
-    appliedCount: Int,
     onInspect: (ChipInspect) -> Unit,
     onChange: (FeedFilter) -> Unit,
-    onClearApplied: () -> Unit,
-    onDismiss: () -> Unit,
+    onApply: () -> Unit,
+    onReset: () -> Unit,
+    onCancel: () -> Unit,
 ) {
     val sheetState = rememberBottomSheetState(SheetValue.Hidden, setOf(SheetValue.Hidden, SheetValue.Expanded))
     val coroutineScope = rememberCoroutineScope()
     val focus = remember { FocusRequester() }
     var closing by remember { mutableStateOf(false) }
-    val hide: () -> Unit = {
+    val hide: (() -> Unit) -> Unit = { then ->
         if (!closing) {
             closing = true
             coroutineScope.launch {
                 // why: the source stays composed while the sheet animates out, then the owner closes it
                 sheetState.hide()
-                onDismiss()
+                then()
             }
         }
     }
-    BackHandler(onBack = hide)
+    BackHandler { hide(onCancel) }
     SideEffect(Unit) { focus.requestFocus() }
     ModalBottomSheet(
-        onDismissRequest = hide,
+        onDismissRequest = { hide(onCancel) },
         modifier = Modifier.testTag("feed-filter-sheet"),
         sheetState = sheetState,
     ) {
@@ -106,71 +108,53 @@ internal fun FeedFilterSheet(
             Modifier.weight(1f, fill = false).fillMaxWidth().padding(horizontal = Spacing.gutter)
                 .focusRequester(focus).focusable().onPreviewKeyEvent { e ->
                     val escape = e.type == KeyEventType.KeyDown && e.key == Key.Escape
-                    if (escape) hide()
+                    if (escape) hide(onCancel)
                     escape
                 },
         ) {
-            Row(
-                Modifier.fillMaxWidth().padding(bottom = Spacing.sm),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text(
-                    filterPanelTitle(appliedCount),
-                    Modifier.weight(1f).semantics { heading() },
-                    style = MaterialTheme.typography.titleLarge,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                if (appliedCount > 0) {
-                    TextButton(onClick = onClearApplied, modifier = Modifier.testTag("feed-filter-clear")) {
-                        Text(stringResource(Res.string.feed_clear_filters), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    }
-                }
-            }
+            Text(
+                stringResource(Res.string.feed_filter),
+                Modifier.fillMaxWidth().padding(bottom = Spacing.sm).semantics { heading() },
+                style = MaterialTheme.typography.titleLarge,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
             Column(
                 Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()).padding(vertical = Spacing.xs),
             ) {
-                FeedFilterPanel(scope, narrowing, kind, frequencies, onInspect, onChange)
+                FeedFilterPanel(scope, narrowing, showTypes, frequencies, onInspect, onChange)
             }
-            Row(
-                Modifier.fillMaxWidth().padding(vertical = Spacing.md),
-                horizontalArrangement = Arrangement.End,
-            ) {
-                Button(onClick = hide, modifier = Modifier.testTag("feed-filter-show-results")) {
-                    Text(stringResource(Res.string.feed_filter_show_results), textAlign = TextAlign.Center)
-                }
-            }
+            EditorButtons({ hide(onCancel) }, onReset, { hide(onApply) }, Modifier.padding(vertical = Spacing.md))
         }
     }
 }
 
 /**
- * The Feed's filter panel from the expanded width class (docs/ui.md), the supporting pane of the Feed's side-pane scaffold
- * in place of the highlights pane while open: a header title with the close action over the scrolling panel body.
+ * The Feed's filter editor from the expanded width class (docs/ui.md), the supporting pane of the Feed's side-pane scaffold in place of
+ * the highlights pane while open: a header title with the close action, the scrolling panel and the same staged buttons as the sheet.
  */
 @Composable
 internal fun FeedFilterPane(
     scope: LibraryScope,
     narrowing: FeedNarrowing,
-    kind: FeedKind,
+    showTypes: Boolean,
     frequencies: List<UploadFrequency>,
-    appliedCount: Int,
     onInspect: (ChipInspect) -> Unit,
     onChange: (FeedFilter) -> Unit,
-    onClearApplied: () -> Unit,
-    onClose: () -> Unit,
+    onApply: () -> Unit,
+    onReset: () -> Unit,
+    onCancel: () -> Unit,
 ) {
     val scroll = rememberScrollState()
     val focus = remember { FocusRequester() }
-    val title = filterPanelTitle(appliedCount)
     val closeLabel = stringResource(Res.string.feed_filter_close)
-    BackHandler(onBack = onClose)
+    BackHandler(onBack = onCancel)
     SideEffect(Unit) { focus.requestFocus() }
     Surface(
         Modifier.fillMaxSize().padding(end = LocalGridMargin.current, bottom = Spacing.lg)
             .focusRequester(focus).focusable().onPreviewKeyEvent { e ->
                 val escape = e.type == KeyEventType.KeyDown && e.key == Key.Escape
-                if (escape) onClose()
+                if (escape) onCancel()
                 escape
             },
         shape = MaterialTheme.shapes.extraLarge,
@@ -182,32 +166,39 @@ internal fun FeedFilterPane(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(
-                    title,
+                    stringResource(Res.string.feed_filter),
                     Modifier.weight(1f).semantics { heading() },
                     style = MaterialTheme.typography.titleMedium,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                 )
-                if (appliedCount > 0) {
-                    TextButton(onClick = onClearApplied, modifier = Modifier.testTag("feed-filter-clear")) {
-                        Text(stringResource(Res.string.feed_clear_filters), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Tip(closeLabel) {
+                    IconButton(onClick = onCancel, modifier = Modifier.testTag("feed-filter-close")) {
+                        Icon(Icons.Default.Close, closeLabel)
                     }
-                }
-                IconButton(onClick = onClose, modifier = Modifier.testTag("feed-filter-close")) {
-                    Icon(Icons.Default.Close, closeLabel)
                 }
             }
             Box(Modifier.fillMaxWidth().weight(1f)) {
                 Column(
                     Modifier.fillMaxSize().verticalScroll(scroll).padding(horizontal = Spacing.md).padding(bottom = Spacing.sm),
                 ) {
-                    FeedFilterPanel(scope, narrowing, kind, frequencies, onInspect, onChange)
+                    FeedFilterPanel(scope, narrowing, showTypes, frequencies, onInspect, onChange)
                 }
                 ListScrollbar(scroll, Modifier.align(Alignment.CenterEnd).fillMaxHeight())
             }
+            EditorButtons(onCancel, onReset, onApply, Modifier.padding(Spacing.md))
         }
     }
 }
 
+/** The editor's own actions: Cancel discards the draft, Reset empties it and Apply, the filled one, commits it. */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun filterPanelTitle(appliedCount: Int): String = if (appliedCount > 0) stringResource(Res.string.feed_filter_count, appliedCount) else stringResource(Res.string.feed_filter)
+private fun EditorButtons(onCancel: () -> Unit, onReset: () -> Unit, onApply: () -> Unit, modifier: Modifier = Modifier) {
+    // why: three labels at a large font are wider than a phone, so the last ones wrap under the first instead of being cut
+    FlowRow(modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Spacing.sm, Alignment.End)) {
+        TextButton(onCancel, Modifier.testTag("feed-filter-cancel")) { Text(stringResource(CoreRes.string.common_cancel)) }
+        TextButton(onReset, Modifier.testTag("feed-filter-reset")) { Text(stringResource(Res.string.feed_filter_reset)) }
+        Button(onApply, Modifier.testTag("feed-filter-apply")) { Text(stringResource(Res.string.feed_filter_apply)) }
+    }
+}

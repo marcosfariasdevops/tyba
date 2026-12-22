@@ -11,6 +11,8 @@ import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.state.ToggleableState
+import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertHeightIsAtLeast
@@ -29,7 +31,6 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
-import androidx.compose.ui.test.performCustomAccessibilityActionWithLabel
 import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performSemanticsAction
@@ -60,13 +61,12 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.testGraph
 import io.gitlab.marcosfariasdev.tyba.sharedui.testShell
 import io.gitlab.marcosfariasdev.tyba.sharedui.windowInfo
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
-import io.gitlab.marcosfariasdev.tyba.uicore.resources.groups_channels
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.help_for
 import kotlinx.coroutines.runBlocking
 import org.jetbrains.compose.resources.getString
 import kotlin.test.Test
 
-/** #1321: the Feed's filter panel is a bottom sheet below the expanded width class and a side pane from it. */
+/** #1321 and #1463: the Feed's staged filter editor is a bottom sheet below the expanded width class and a side pane from it. */
 @OptIn(ExperimentalTestApi::class)
 class FeedFilterPanelTest : UiTest() {
     private val hour = 3_600_000L
@@ -125,38 +125,45 @@ class FeedFilterPanelTest : UiTest() {
         windowInfo(700, 800),
     )
 
-    @Test fun compactSheetShowsThePanelAndShowResultsHidesItKeepingTheEdit() = runComposeUiTest(411, 891) {
-        val lib = seeded()
-        setContent { TestHost(lib) { FeedScreen({}, onOpenSubscriptions = {}) } }
+    private fun ComposeUiTest.openEditor(expanded: Boolean = false) {
         waitUntilAtLeastOneExists(hasTestTag("feed-filter-action"))
         onNodeWithTag("feed-filter-action").performClick()
-        waitUntilAtLeastOneExists(hasTestTag("feed-filter-sheet"))
-        onNode(hasText("Filters") and hasAnyAncestor(hasTestTag("feed-filter-sheet")), useUnmergedTree = true).assertExists()
-        onNodeWithTag("feed-filter-show-results").assertExists()
-        onNodeWithText("Show results").assertExists()
-        waitUntilAtLeastOneExists(hasTestTag("feed-filter-source-other"))
-        onNodeWithTag("feed-filter-source-other").performScrollTo().performClick()
-        onNodeWithTag("feed-filter-show-results").performClick()
-        waitUntil { onAllNodesWithTag("feed-filter-sheet").fetchSemanticsNodes().isEmpty() }
-        onNodeWithTag("feed-filter-sheet").assertDoesNotExist()
-        waitUntil { onAllNodes(hasContentDescription("Pod upload", substring = true)).fetchSemanticsNodes().isEmpty() }
-        onNode(hasContentDescription("Vid upload", substring = true)).assertExists()
+        waitUntilAtLeastOneExists(hasTestTag(if (expanded) "feed-filter-pane" else "feed-filter-sheet"))
     }
 
-    @Test fun onACompactWindowTheFilterActionIsAnIconButtonAndSelectedWhileOpen() = runComposeUiTest(411, 891) {
+    private fun ComposeUiTest.waitForEditorClosed() {
+        waitUntil { onAllNodesWithTag("feed-filter-sheet").fetchSemanticsNodes().isEmpty() && onAllNodesWithTag("feed-filter-pane").fetchSemanticsNodes().isEmpty() }
+    }
+
+    private fun ComposeUiTest.waitForToggle(tag: String, value: ToggleableState) {
+        waitUntil {
+            onAllNodesWithTag(tag).fetchSemanticsNodes().any {
+                it.config.getOrNull(SemanticsProperties.ToggleableState) == value
+            }
+        }
+    }
+
+    @Test fun compactSheetShowsTheEditorButtonsAndApplyCommitsTheDraft() = runComposeUiTest(411, 891) {
         val lib = seeded()
         setContent { TestHost(lib) { FeedScreen({}, onOpenSubscriptions = {}) } }
-        waitUntilAtLeastOneExists(hasTestTag("feed-filter-action"))
-        val action = onNodeWithTag("feed-filter-action")
-        action.assert(hasContentDescription("Filters"))
-        action.assertIsNotSelected()
-        onNodeWithText("Filters").assertDoesNotExist()
-        action.performClick()
-        waitUntilAtLeastOneExists(hasTestTag("feed-filter-sheet"))
-        onNodeWithTag("feed-filter-action").assertIsSelected()
-        onNodeWithTag("feed-filter-show-results").performClick()
-        waitUntil { onAllNodesWithTag("feed-filter-sheet").fetchSemanticsNodes().isEmpty() }
-        onNodeWithTag("feed-filter-action").assertIsNotSelected()
+        openEditor()
+        onNodeWithTag("feed-filter-sheet").assertExists()
+        onNodeWithTag("feed-filter-pane").assertDoesNotExist()
+        onNodeWithTag("feed-filter-cancel").assertExists()
+        onNodeWithTag("feed-filter-reset").assertExists()
+        onNodeWithTag("feed-filter-apply").assertExists()
+        onNodeWithText("Cancel").assertExists()
+        onNodeWithText("Reset").assertExists()
+        onNodeWithText("Apply").assertExists()
+        onNodeWithTag("feed-filter-show-results").assertDoesNotExist()
+
+        waitUntilAtLeastOneExists(hasTestTag("feed-filter-source-other"))
+        onNodeWithTag("feed-filter-source-other").performScrollTo().performClick()
+        waitForToggle("feed-filter-source-other", ToggleableState.On)
+        onNodeWithTag("feed-filter-apply").performClick()
+        waitForEditorClosed()
+        waitUntil { onAllNodes(hasContentDescription("Pod upload", substring = true)).fetchSemanticsNodes().isEmpty() }
+        onNode(hasContentDescription("Vid upload", substring = true)).assertExists()
     }
 
     @Test fun fromMediumTheFilterActionIsALabelledButtonAndSelectedWhileOpen() = runComposeUiTest(700, 900) {
@@ -170,13 +177,15 @@ class FeedFilterPanelTest : UiTest() {
         action.performClick()
         waitUntilAtLeastOneExists(hasTestTag("feed-filter-sheet"))
         onNodeWithTag("feed-filter-action").assertIsSelected()
+        onNodeWithTag("feed-filter-cancel").performClick()
+        waitForEditorClosed()
+        onNodeWithTag("feed-filter-action").assertIsNotSelected()
     }
 
     @Test fun theHideFinishedRowShowsItsLabelAndHelp() = runComposeUiTest(1440, 900) {
         val lib = seeded()
         setContent { TestHost(lib, shell = testShell(rail = true)) { FeedScreen({}, onOpenSubscriptions = {}) } }
-        waitUntilAtLeastOneExists(hasTestTag("feed-filter-action"))
-        onNodeWithTag("feed-filter-action").performClick()
+        openEditor(expanded = true)
         waitUntilAtLeastOneExists(hasTestTag("feed-filter-hide-watched"))
         onNodeWithText("Hide finished").assertExists()
         onNodeWithText("Hide watched").assertDoesNotExist()
@@ -207,8 +216,7 @@ class FeedFilterPanelTest : UiTest() {
             )
         }
         setContent { TestHost(lib, shell = testShell(rail = true)) { FeedScreen({}, onOpenSubscriptions = {}) } }
-        waitUntilAtLeastOneExists(hasTestTag("feed-filter-action"))
-        onNodeWithTag("feed-filter-action").performClick()
+        openEditor(expanded = true)
         waitUntilAtLeastOneExists(hasTestTag("feed-filter-source-rss"))
         waitUntil {
             onAllNodes(
@@ -222,25 +230,6 @@ class FeedFilterPanelTest : UiTest() {
         ).assertExists()
     }
 
-    @Test fun theInspectCustomActionOnATypeRowOpensTheChannelsDialogOfferingExclusion() = runComposeUiTest(1440, 900) {
-        val lib = seeded()
-        val inspect = runBlocking { getString(CoreRes.string.groups_channels) }
-        setContent { TestHost(lib, shell = testShell(rail = true)) { FeedScreen({}, onOpenSubscriptions = {}) } }
-        waitUntilAtLeastOneExists(hasTestTag("feed-filter-action"))
-        onNodeWithTag("feed-filter-action").performClick()
-        waitUntilAtLeastOneExists(hasTestTag("feed-filter-type-PODCAST"))
-        onNodeWithTag("feed-filter-type-PODCAST").performScrollTo().performCustomAccessibilityActionWithLabel(inspect)
-        waitUntil { onAllNodesWithTag("chip-channels-dialog").fetchSemanticsNodes().isNotEmpty() }
-        onNodeWithTag("chip-tag-action").assertExists()
-        onNodeWithText("Exclude from Feed").assertExists()
-        onNodeWithTag("chip-tag-action").performClick()
-        waitUntil {
-            onAllNodesWithTag("feed-filter-type-PODCAST").fetchSemanticsNodes().any {
-                it.config.getOrNull(SemanticsProperties.StateDescription) == "Excluded"
-            }
-        }
-    }
-
     @Test fun onAnExpandedWindowTheFilterPaneReplacesHighlightsAndClosingRestoresThePick() = runComposeUiTest(1440, 900) {
         val lib = highlights()
         setContent { TestHost(lib, shell = testShell(rail = true)) { FeedScreen({}, onOpenSubscriptions = {}) } }
@@ -248,10 +237,9 @@ class FeedFilterPanelTest : UiTest() {
         waitUntilAtLeastOneExists(hasContentDescription("Hourly upload", substring = true))
         onNodeWithTag("feed-highlight-section-VIDEOS").performClick()
         waitUntil { onAllNodes(hasContentDescription("Hourly upload", substring = true)).fetchSemanticsNodes().isEmpty() }
-        onNodeWithTag("feed-filter-action").performClick()
+        openEditor(expanded = true)
         waitUntilAtLeastOneExists(hasTestTag("feed-filter-pane"))
         waitUntil { onAllNodesWithTag("feed-highlights-pane").fetchSemanticsNodes().isEmpty() }
-        onNode(hasText("Filters") and hasAnyAncestor(hasTestTag("feed-filter-pane")), useUnmergedTree = true).assertExists()
         onNodeWithTag("feed-filter-close").assertExists()
         onNodeWithContentDescription("Close filters").assertExists()
         onNodeWithTag("feed-filter-close").performClick()
@@ -266,8 +254,7 @@ class FeedFilterPanelTest : UiTest() {
         val lib = seeded()
         setContent { TestHost(lib, shell = testShell(rail = true)) { FeedScreen({}, onOpenSubscriptions = {}) } }
         waitUntilAtLeastOneExists(hasContentDescription("Vid upload", substring = true))
-        onNodeWithTag("feed-filter-action").performClick()
-        waitUntilAtLeastOneExists(hasTestTag("feed-filter-pane"))
+        openEditor(expanded = true)
         onNodeWithTag("feed-filter-close").performClick()
         // why: the grid's pane handle animates out with the side pane, so it is awaited with the panes, not asserted the frame they empty
         waitUntil {
@@ -281,8 +268,7 @@ class FeedFilterPanelTest : UiTest() {
     @Test fun everyTappablePanelRowIsAtLeast48DpTall() = runComposeUiTest(1440, 900) {
         val lib = seeded()
         setContent { TestHost(lib, shell = testShell(rail = true)) { FeedScreen({}, onOpenSubscriptions = {}) } }
-        waitUntilAtLeastOneExists(hasTestTag("feed-filter-action"))
-        onNodeWithTag("feed-filter-action").performClick()
+        openEditor(expanded = true)
         waitUntilAtLeastOneExists(hasTestTag("feed-filter-type-PODCAST"))
         waitUntilAtLeastOneExists(hasTestTag("feed-filter-source-rss"))
         waitUntilAtLeastOneExists(hasTestTag("feed-filter-hide-watched"))
@@ -295,7 +281,7 @@ class FeedFilterPanelTest : UiTest() {
         val lib = highlights()
         setContent { TestHost(lib, shell = testShell(rail = true)) { FeedScreen({}, onOpenSubscriptions = {}) } }
         waitUntilAtLeastOneExists(hasTestTag("feed-highlights-pane"))
-        onNodeWithTag("feed-filter-action").performClick()
+        openEditor(expanded = true)
         waitUntilAtLeastOneExists(hasTestTag("feed-filter-pane"))
         waitForIdle()
         onRoot().performKeyInput { pressKey(Key.Escape) }
@@ -303,22 +289,23 @@ class FeedFilterPanelTest : UiTest() {
         waitUntilAtLeastOneExists(hasTestTag("feed-highlights-pane"))
     }
 
-    @Test fun backClosesTheOpenPane() = runComposeUiTest(1440, 900) {
+    @Test fun backClosesTheOpenPaneAndDiscardsTheDraft() = runComposeUiTest(1440, 900) {
         val lib = seeded()
         setContent { TestHost(lib, shell = testShell(rail = true)) { SystemBack { FeedScreen({}, onOpenSubscriptions = {}) } } }
-        waitUntilAtLeastOneExists(hasTestTag("feed-filter-action"))
-        onNodeWithTag("feed-filter-action").performClick()
-        waitUntilAtLeastOneExists(hasTestTag("feed-filter-pane"))
+        openEditor(expanded = true)
+        waitUntilAtLeastOneExists(hasTestTag("feed-filter-source-other"))
+        onNodeWithTag("feed-filter-source-other").performScrollTo().performClick()
+        waitForToggle("feed-filter-source-other", ToggleableState.On)
         runOnIdle { systemBack() }
         waitUntil { onAllNodesWithTag("feed-filter-pane").fetchSemanticsNodes().isEmpty() }
+        onNode(hasContentDescription("Pod upload", substring = true)).assertExists()
+        onNode(hasContentDescription("Vid upload", substring = true)).assertExists()
     }
 
     @Test fun escapeInTheSearchFieldLeavesTheOpenPaneAlone() = runComposeUiTest(1440, 900) {
         val lib = seeded()
         setContent { TestHost(lib, shell = testShell(rail = true)) { FeedScreen({}, onOpenSubscriptions = {}) } }
-        waitUntilAtLeastOneExists(hasTestTag("feed-filter-action"))
-        onNodeWithTag("feed-filter-action").performClick()
-        waitUntilAtLeastOneExists(hasTestTag("feed-filter-pane"))
+        openEditor(expanded = true)
         waitForIdle()
         // why: the Feed's search field is the one text field outside the filter pane; a matcher by place, not by order, survives a new field
         val field = onNode(hasSetTextAction() and !hasAnyAncestor(hasTestTag("feed-filter-pane")))
@@ -332,20 +319,18 @@ class FeedFilterPanelTest : UiTest() {
         onNodeWithTag("feed-filter-pane").assertExists()
     }
 
-    @Test fun dismissingTheSheetReturnsFocusToTheFilterAction() = runComposeUiTest(411, 891) {
+    @Test fun dismissingTheSheetByCancelReturnsFocusToTheFilterAction() = runComposeUiTest(411, 891) {
         val lib = seeded()
         val keyboard = KeyboardMode()
         setContent {
             keyboard.Capture()
             TestHost(lib) { FeedScreen({}, onOpenSubscriptions = {}) }
         }
-        waitUntilAtLeastOneExists(hasTestTag("feed-filter-action"))
-        onNodeWithTag("feed-filter-action").performClick()
-        waitUntilAtLeastOneExists(hasTestTag("feed-filter-sheet"))
-        waitUntilAtLeastOneExists(hasTestTag("feed-filter-show-results"))
+        openEditor()
+        waitUntilAtLeastOneExists(hasTestTag("feed-filter-cancel"))
         runOnIdle { keyboard.use() }
-        onNodeWithTag("feed-filter-show-results").performSemanticsAction(SemanticsActions.OnClick)
-        waitUntil { onAllNodesWithTag("feed-filter-sheet").fetchSemanticsNodes().isEmpty() }
+        onNodeWithTag("feed-filter-cancel").performSemanticsAction(SemanticsActions.OnClick)
+        waitForEditorClosed()
         waitUntil { onAllNodes(hasTestTag("feed-filter-action") and isFocused()).fetchSemanticsNodes().isNotEmpty() }
         onNodeWithTag("feed-filter-action").assertIsFocused()
     }
@@ -357,8 +342,7 @@ class FeedFilterPanelTest : UiTest() {
             keyboard.Capture()
             TestHost(lib, shell = testShell(rail = true)) { FeedScreen({}, onOpenSubscriptions = {}) }
         }
-        waitUntilAtLeastOneExists(hasTestTag("feed-filter-action"))
-        onNodeWithTag("feed-filter-action").performClick()
+        openEditor(expanded = true)
         waitUntilAtLeastOneExists(hasTestTag("feed-filter-close"))
         runOnIdle { keyboard.use() }
         onNodeWithTag("feed-filter-close").performSemanticsAction(SemanticsActions.OnClick)
@@ -367,28 +351,18 @@ class FeedFilterPanelTest : UiTest() {
         onNodeWithTag("feed-filter-action").assertIsFocused()
     }
 
-    @Test fun resizingFromExpandedToCompactWhileOpenShowsTheSheetWithTheSameSelection() = runComposeUiTest(1440, 900) {
+    @Test fun resizingFromExpandedToCompactWhileOpenShowsTheSheetWithTheSameDraft() = runComposeUiTest(1440, 900) {
         val lib = seeded()
         var shell by mutableStateOf(testShell(rail = true))
         setContent { TestHost(lib, shell = shell) { FeedScreen({}, onOpenSubscriptions = {}) } }
-        waitUntilAtLeastOneExists(hasTestTag("feed-filter-action"))
-        onNodeWithTag("feed-filter-action").performClick()
-        waitUntilAtLeastOneExists(hasTestTag("feed-filter-pane"))
-        waitUntilAtLeastOneExists(hasTestTag("feed-filter-type-PODCAST"))
-        fun state(value: String) = waitUntil {
-            onAllNodesWithTag("feed-filter-type-PODCAST").fetchSemanticsNodes().any {
-                it.config.getOrNull(SemanticsProperties.StateDescription) == value
-            }
-        }
-        state("Off")
-        onNodeWithTag("feed-filter-type-PODCAST").performScrollTo().performClick()
-        state("Included")
+        openEditor(expanded = true)
+        waitUntilAtLeastOneExists(hasTestTag("feed-filter-type-PODCAST-include"))
+        onNodeWithTag("feed-filter-type-PODCAST-include").performScrollTo().performClick()
         shell = testShell()
         waitUntilAtLeastOneExists(hasTestTag("feed-filter-sheet"))
         waitUntil { onAllNodesWithTag("feed-filter-pane").fetchSemanticsNodes().isEmpty() }
-        state("Included")
-        onNodeWithTag("feed-filter-show-results").performClick()
-        waitUntil { onAllNodesWithTag("feed-filter-sheet").fetchSemanticsNodes().isEmpty() }
+        onNodeWithTag("feed-filter-apply").performClick()
+        waitForEditorClosed()
         waitUntil { onAllNodes(hasContentDescription("Vid upload", substring = true)).fetchSemanticsNodes().isEmpty() }
         onNode(hasContentDescription("Pod upload", substring = true)).assertExists()
     }

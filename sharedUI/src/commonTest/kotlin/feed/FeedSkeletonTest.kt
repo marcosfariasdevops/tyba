@@ -1,7 +1,11 @@
 package io.gitlab.marcosfariasdev.tyba.sharedui.feed
 
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.waitUntilAtLeastOneExists
 import androidx.lifecycle.SavedStateHandle
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.FeedItem
@@ -12,6 +16,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.FeedKind
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.FeedKindPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.FeedPager
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.FeedRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.inbox.InboxGroup
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.inbox.InboxRepository
 import io.gitlab.marcosfariasdev.tyba.sharedui.TestHost
 import io.gitlab.marcosfariasdev.tyba.sharedui.UiTest
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.WorkArtUseCase
@@ -59,11 +65,32 @@ class FeedSkeletonTest : UiTest() {
         return lib
     }
 
-    private fun slowFeedViewModel(graph: TestGraph): FeedViewModel {
+    private fun slowInbox(graph: TestGraph): InboxRepository = object : InboxRepository by graph.inbox {
+        override fun pendingGroups(): Flow<List<InboxGroup>> = flow<List<InboxGroup>> { awaitCancellation() }
+    }
+
+    private fun slowFeedViewModel(graph: TestGraph, inbox: InboxRepository = graph.inbox): FeedViewModel {
         val core = TestCore(graph)
         return FeedViewModel(
-            neverLoadingFeed(graph), graph.groups, graph.subscriptions, graph.mediaLinkRepository, graph.get<FeedHighlights>(), graph.history, graph.prefs,
-            noOffer, {}, {}, core.status, core.actions, core.gate, core.density, core.sources, WorkArtUseCase(graph.subscriptions, graph.artwork), { 0L }, SavedStateHandle(),
+            feed = neverLoadingFeed(graph),
+            groups = graph.groups,
+            subscriptions = graph.subscriptions,
+            mediaLinks = graph.mediaLinkRepository,
+            highlights = graph.get<FeedHighlights>(),
+            history = graph.history,
+            inbox = inbox,
+            prefs = graph.prefs,
+            archive = noOffer,
+            refresher = {},
+            titles = {},
+            status = core.status,
+            itemActions = core.actions,
+            gate = core.gate,
+            layout = core.density,
+            installedSources = core.sources,
+            artwork = WorkArtUseCase(graph.subscriptions, graph.artwork),
+            clock = { 1_000L },
+            handle = SavedStateHandle(),
         )
     }
 
@@ -90,5 +117,15 @@ class FeedSkeletonTest : UiTest() {
         waitUntil(timeoutMillis = 5_000) { onAllNodesWithTag("skeleton-thumb", useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty() }
         assertTrue(onAllNodesWithTag("skeleton-thumb", useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty())
         assertTrue(onAllNodesWithTag("work-group-skeleton", useUnmergedTree = true).fetchSemanticsNodes().isEmpty())
+    }
+
+    @Test fun theInboxTabLoadsWithRowSkeletons() = runComposeUiTest(400, 800) {
+        val lib = seeded(FeedKind.DYNAMIC, ContentType.COMIC)
+        val vm = slowFeedViewModel(lib, slowInbox(lib))
+        setContent { TestHost(lib) { FeedScreen({}, onOpenSubscriptions = {}, viewModel = vm) } }
+        waitUntilAtLeastOneExists(hasTestTag("feed-mode-inbox"))
+        onNodeWithTag("feed-mode-inbox").performClick()
+        waitUntil(timeoutMillis = 5_000) { onAllNodesWithTag("skeleton-thumb", useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty() }
+        assertTrue(onAllNodesWithTag("skeleton-thumb", useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty())
     }
 }
