@@ -99,6 +99,7 @@ class FeedScrollTest : UiTest() {
         waitUntil(timeoutMillis = 10_000) { onAllNodes(card("Video 0")).fetchSemanticsNodes().isEmpty() }
         onNode(card("Video 7")).assertExists()
         onAllNodes(field).onLast().performTextReplacement("video 7x")
+        waitUntil(timeoutMillis = 10_000) { onAllNodes(hasText("Search your sources")).fetchSemanticsNodes().isNotEmpty() }
         onAllNodes(hasText("Search your sources")).onLast().performClick()
         assertEquals(listOf("video 7x"), sent)
     }

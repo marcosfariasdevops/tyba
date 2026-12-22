@@ -129,6 +129,26 @@ class FeedExactPageTest {
         assertEquals(listOf("m2", "after"), lib.ids(FeedFilter(sources = setOf("c"))))
     }
 
+    @Test fun aCopyFromBeforeTheRecentWindowDoesNotTakeANewerOneAlong() = runTest {
+        val lib = graph(item("best", at = 30), item("old", creator = "c2", source = "b", at = 1), item("new", creator = "c3", source = "c", at = 20))
+        val link = lib.db.mediaLinks().insert(MediaLink(name = "All three"))
+        lib.db.matches().insertAll(
+            listOf("a" to "best", "b" to "old", "c" to "new").map { (source, id) ->
+                FeedMatch(source, id, link, "g", preferred = id == "best", preferredSource = "a", preferredItemId = "best")
+            },
+        )
+        val mirrors = lib.groups.create("Mirrors", members = listOf(SubKey("b", "c2"), SubKey("c", "c3")))
+        lib.db.itemCategories().putAll(listOf(ItemCategory("b", "old", "News"), ItemCategory("c", "new", "News")))
+        lib.groups.setCategoryMode(CategoryMode.VIDEO)
+        val recent = FeedFilter(recentSinceMillis = 10, recentNowMillis = 40)
+
+        assertEquals(listOf("best"), lib.ids(recent))
+        assertEquals(listOf("new"), lib.ids(recent.copy(groupId = mirrors)))
+        assertEquals(listOf("new"), lib.ids(recent.copy(categories = setOf("News"))))
+        assertEquals(listOf("old"), lib.ids(FeedFilter(groupId = mirrors)), "without a window the better copy stands")
+        assertEquals(listOf("new"), lib.ids(recent.copy(sources = setOf("b", "c"))))
+    }
+
     // why: SQLite binds 32,766 variables at most in one query
     @Test fun aGroupOfThousandsOfFollowsIsLeftOutAndPicked() = runTest {
         val lib = graph(item("in"), item("out", creator = "other", type = ContentType.LIVE))

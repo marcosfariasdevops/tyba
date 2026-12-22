@@ -12,6 +12,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.test.runTest
@@ -32,6 +33,23 @@ class InboxViewTest {
     private fun <T> Flow<List<T>>.held(scope: CoroutineScope): StateFlow<List<T>?> = stateIn(scope, SharingStarted.Eagerly, null)
 
     private fun List<InboxGroup>?.entries() = orEmpty().sumOf { it.pendingCount }
+
+    // why: the Feed's filter waits for a pause in typing, which each group opened under a search would wait for again
+    @Test fun readsItsFilterOnceForEveryOpenGroup() = runTest {
+        val lib = testGraph(now = INBOX_START + INBOX_DAY)
+        val follows = listOf("c1", "c2", "c3")
+        follows.forEach { lib.follow("rss", it) }
+        lib.db.inbox().insertIgnore(follows.map { inboxEvent("moon-$it", subCreatorId = it, title = "Moon") })
+        val started = MutableStateFlow(0)
+        val view = lib.inbox.view(MutableStateFlow(InboxFilter(text = "moon")).onStart { started.update { it + 1 } })
+        view.groups.held(backgroundScope).first { it?.size == 3 }
+
+        for (id in follows) {
+            assertEquals(listOf("moon-$id"), view.entries(InboxGroupKey.Publisher("rss", id)).held(backgroundScope).first { it != null }.orEmpty().map { it.itemId })
+        }
+
+        assertEquals(1, started.value)
+    }
 
     @Test fun typingAndPickingReadManyPendingEntriesOnce() = runTest {
         val lib = testGraph(now = INBOX_START + INBOX_DAY)
