@@ -6,7 +6,6 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentRating
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
-import io.gitlab.marcosfariasdev.tyba.extensionapi.Item
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Series
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.FeedDensity
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.LayoutScreen
@@ -26,9 +25,9 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.SfwModePref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.workLanguagesPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.groups.GroupRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.groups.GroupedSubscriptions
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.history.HistoryRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.inbox.InboxGroupKey
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.inbox.InboxRepository
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.ItemAction
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.ItemActions
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.toPlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.series.EntryTranslations
@@ -63,6 +62,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.library.BookFileImport
 import io.gitlab.marcosfariasdev.tyba.sharedui.library.importBookFile
 import io.gitlab.marcosfariasdev.tyba.sharedui.tracking.TrackerLinkEvents
 import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
@@ -160,13 +160,16 @@ internal class SeriesViewModel(
     groups: GroupRepository,
     private val prefs: PrefStore,
     itemStatus: ItemStatusUseCase,
-    private val actions: ItemActions,
+    actions: ItemActions,
     layout: LayoutDensityUseCase,
     sources: InstalledSourcesUseCase,
     titles: TitlesChangesUseCase,
     linkTrust: LinkTrustUseCase,
     titleLanguagesUseCase: TitleLanguagesUseCase,
     inbox: InboxRepository,
+    private val history: HistoryRepository,
+    /** [BackgroundScope][io.gitlab.marcosfariasdev.tyba.sharedlogic.core.BackgroundScope]. */
+    private val background: CoroutineScope,
     private val route: SeriesRoute,
     private val handle: SavedStateHandle,
     /** Where the local copy's file check runs. */
@@ -342,14 +345,14 @@ internal class SeriesViewModel(
     suspend fun downloadChapters(chapters: List<SeriesChapter>): Int = downloads.downloadChapters(chapters)
 
     /**
-     * Marks the picked [entries] finished, or not: finished, each in the release its row opens unless it is finished in another already; not
-     * finished, in every release that was.
+     * Marks the picked [entries] finished, or not, together: finished, each in the release its row opens unless it is finished in another already; not
+     * finished, in every release that was ([EntryTranslations.toMark]).
      */
     fun mark(entries: List<EntryTranslations>, finished: Boolean) {
         val statuses = uiState.value.items.statuses
-        val done = { item: Item -> statuses.status(source, item.id).watched }
-        val changed = if (finished) entries.filter { e -> e.translations.none(done) }.map { it.shown } else entries.flatMap { e -> e.translations.filter(done) }
-        viewModelScope.launch { changed.forEach { actions.perform(it.toPlayItem(source), ItemAction.Watched(on = !finished)) } }
+        val changed = entries.flatMap { e -> e.toMark(finished) { statuses.status(source, it.id).watched } }
+        // why: a large selection takes a while, and leaving the page meanwhile must not cut it short
+        background.launch { if (finished) history.markWatched(changed.map { it.toPlayItem(source) }) else history.markUnwatched(source, changed.map { it.id }) }
     }
 
     /** Queues the picked [entries], each in the release its row opens; one already downloaded or that cannot be opened is left out. Returns how many were queued. */

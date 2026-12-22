@@ -2,12 +2,18 @@ package io.gitlab.marcosfariasdev.tyba.sharedui.tracking
 
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
+import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentRating
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.EntryRef
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.HistoryEntry
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TrackStatus
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TrackedWork
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.tagList
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ContentGate
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ContentVisibility
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.HiddenBy
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.SfwModePref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.SfwStyle
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.FeedKind
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.CollectionFilter
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.ScoreScale
@@ -151,8 +157,9 @@ class TrackingViewModelTest : UiTest() {
         graph.db.history().upsert(opened(finished = false))
         val vm = viewModel(graph)
         val offered = vm.uiState.first { it.continuing.isNotEmpty() }.continuing.single()
-        assertEquals("a", offered.work.seriesId)
-        assertEquals("a-1", vm.next(offered.work)?.itemId)
+        val saved = checkNotNull(offered.work)
+        assertEquals("a", saved.seriesId)
+        assertEquals("a-1", vm.next(saved)?.itemId)
     }
 
     @Test fun aWorkWhoseSourceNamesNoNextEntryResumesNothing() = runTest {
@@ -161,7 +168,45 @@ class TrackingViewModelTest : UiTest() {
         graph.db.history().upsert(opened(finished = true))
         val vm = viewModel(graph)
         val offered = vm.uiState.first { it.continuing.isNotEmpty() }.continuing.single()
-        assertNull(vm.next(offered.work))
+        assertNull(vm.next(checkNotNull(offered.work)))
+    }
+
+    private val erotica = opened(finished = false).copy(contentRating = ContentRating.EROTICA)
+
+    private suspend fun TestScope.stateWithAnAdultWork(): TrackingUiState {
+        val graph = testGraph()
+        listOf(work("a", TrackStatus.CURRENT, "Cozy"), work("b")).forEach { graph.tracking.save(it) }
+        graph.db.history().upsert(erotica)
+        return viewModel(graph).uiState.first { it.rows?.size == 2 && it.continuing.isNotEmpty() && it.ratings.isNotEmpty() }
+    }
+
+    private val openGate = ContentGate(max = ContentRating.PORNOGRAPHIC)
+
+    @Test fun theGateLeavesAHiddenWorkOutOfTheRowsAndOfContinue() = runTest {
+        val state = stateWithAnAdultWork()
+        listOf(openGate.copy(sfwMode = true, style = SfwStyle.HIDE), ContentGate(max = ContentRating.SUGGESTIVE)).forEach { gate ->
+            val shown = state.shown(gate)
+            assertEquals(listOf("b"), shown.rows?.map { it.seriesId })
+            assertTrue(shown.continuing.isEmpty())
+        }
+        assertEquals(HiddenBy.SFW_MODE, state.hiddenBy(openGate.copy(sfwMode = true, style = SfwStyle.HIDE), cozy))
+        assertEquals(HiddenBy.AGE_LIMIT, state.hiddenBy(ContentGate(max = ContentRating.SUGGESTIVE), cozy))
+        assertNull(state.hiddenBy(ContentGate(max = ContentRating.SUGGESTIVE), CollectionList()))
+    }
+
+    @Test fun theGateKeepsABlurredWorkAndSaysSo() = runTest {
+        val state = stateWithAnAdultWork()
+        val gate = openGate.copy(sfwMode = true, style = SfwStyle.BLUR)
+        assertEquals(state, state.shown(gate))
+        assertEquals(setOf("a" to ContentVisibility.BLUR, "b" to ContentVisibility.SHOW), state.rows.orEmpty().map { it.seriesId to state.visibility(gate, it) }.toSet())
+        assertEquals(ContentVisibility.BLUR, state.visibility(gate, state.continuing.single()))
+    }
+
+    @Test fun turningSfwOffWritesThePref() = runTest {
+        val graph = testGraph()
+        graph.prefs.set(SfwModePref, true)
+        viewModel(graph).turnSfwOff()
+        assertFalse(graph.prefs.pref(SfwModePref).first { !it })
     }
 
     // why: a saved work can be of any type, and a type with no scale to draw its score in would take the whole list down

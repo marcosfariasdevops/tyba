@@ -1,5 +1,7 @@
 package io.gitlab.marcosfariasdev.tyba.sharedui.series
 
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
@@ -19,6 +21,8 @@ import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.waitUntilAtLeastOneExists
 import androidx.compose.ui.test.waitUntilDoesNotExist
+import androidx.navigationevent.DirectNavigationEventInput
+import androidx.navigationevent.compose.LocalNavigationEventDispatcherOwner
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.EntryRef
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.FeedItem
@@ -29,6 +33,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.testDatabase
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.parseUnsignedExtension
 import io.gitlab.marcosfariasdev.tyba.sharedui.TestHost
 import io.gitlab.marcosfariasdev.tyba.sharedui.UiTest
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.BackHandler
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SeriesRoute
 import io.gitlab.marcosfariasdev.tyba.sharedui.runComposeUiTest
 import io.gitlab.marcosfariasdev.tyba.sharedui.testGraph
@@ -57,14 +62,52 @@ globalThis.extension = {
   async series(id) { return { id, title: "Manga", url: "https://c.test/m", type: "comic", sectionLabel: "volume",
     sections: Array.from({ length: $volumes }, (_, i) => ({ id: "v" + (i + 1), title: "Volume " + (i + 1), number: i + 1, entryCount: 2 })) }; },
   async section(seriesId, sectionId) { const v = Number(sectionId.slice(1)); return { items: [ch(v, v * 2 - 1), ch(v, v * 2)] }; } };"""
+        return graphOf(code)
+    }
+
+    private fun graphOf(code: String): TestGraph {
         val lib = testGraph(db)
         val mb = """{"id":"$SRC","name":"C","version":"1.0.0","minApi":"2.0.0","audience":"general","domains":["c.test"],"capabilities":["detail"]}"""
         runBlocking { lib.extensions.installUnsigned(parseUnsignedExtension(mb.encodeToByteArray(), code.encodeToByteArray()), approved = setOf("c.test")) }
         return lib
     }
 
+    // why: a page of more rows than the window shows, so the end of the list does not load the next one by itself
+    private val longVolume = """
+const ch = (n) => ({ id: "c" + n, type: "comic", title: "Tale " + n, url: "https://c.test/" + n,
+  entry: { seriesId: "m", seriesTitle: "Manga", sectionId: "v1", section: 1, number: n } });
+globalThis.extension = {
+  async series(id) { return { id, title: "Manga", url: "https://c.test/m", type: "comic", sectionLabel: "volume",
+    sections: [ { id: "v1", title: "Volume 1", number: 1, entryCount: 60 }, { id: "v2", title: "Volume 2", number: 2, entryCount: 1 } ] }; },
+  async section(seriesId, sectionId, cursor) {
+    const from = cursor ? 41 : 1;
+    const items = Array.from({ length: cursor ? 20 : 40 }, (_, i) => ch(from + i));
+    return cursor ? { items } : { items, nextCursor: "2" };
+  } };"""
+
+    private var systemBack: () -> Unit = {}
+    private var left = 0
+
+    /** Sends system Back events to [content] through [systemBack], and counts in [left] those the page does not take. */
+    @Composable
+    private fun SystemBack(content: @Composable () -> Unit) {
+        val dispatcher = LocalNavigationEventDispatcherOwner.current?.navigationEventDispatcher
+        val input = remember { DirectNavigationEventInput() }
+        DisposableEffect(dispatcher) {
+            dispatcher?.addInput(input)
+            onDispose { dispatcher?.removeInput(input) }
+        }
+        systemBack = { input.backCompleted() }
+        BackHandler { left++ }
+        content()
+    }
+
     private fun ComposeUiTest.open(lib: TestGraph, listed: Int = 2) {
-        setContent { TestHost(lib, shell = testShell()) { SeriesScreen(SeriesRoute(SRC, "m"), {}, onBack = {}, viewModel = remember { testSeriesViewModel(lib, SeriesRoute(SRC, "m")) }) } }
+        setContent {
+            TestHost(lib, shell = testShell()) {
+                SystemBack { SeriesScreen(SeriesRoute(SRC, "m"), {}, onBack = {}, viewModel = remember { testSeriesViewModel(lib, SeriesRoute(SRC, "m")) }) }
+            }
+        }
         waitFor(chapter(listed))
         waitForIdle()
     }
@@ -93,6 +136,46 @@ globalThis.extension = {
         onNode(hasText("Clear filters") and hasClickAction()).performClick()
         waitFor(chapter(1))
         onNode(chapter(2)).assertExists()
+    }
+
+    @Test fun aListThatStopsAtWhatIsLoadedSaysSoWithTheToolsClosed() = runComposeUiTest(420, 2000) {
+        open(graphOf(longVolume))
+        onNodeWithTag("entry-load-all").assertDoesNotExist()
+        onNodeWithTag("volume-tools").performClick()
+        waitFor(hasTestTag("entry-newest"))
+        onNodeWithTag("entry-newest").performClick()
+        waitFor(hasTestTag("entry-load-all"))
+        onNodeWithTag("volume-tools").performClick()
+        waitGone(hasTestTag("entry-newest"))
+        onNode(chapter(40)).assertExists()
+        onNodeWithTag("entry-load-all").performClick()
+        waitFor(chapter(60))
+        waitGone(hasTestTag("entry-load-all"))
+    }
+
+    @Test fun aSearchThatFindsNothingYetOffersTheRest() = runComposeUiTest(420, 2000) {
+        open(graphOf(longVolume))
+        onNodeWithTag("volume-tools").performClick()
+        waitFor(hasTestTag("entry-search"))
+        onNodeWithTag("entry-search").performTextInput("tale 55")
+        waitFor(hasText("Nothing matches these filters"))
+        onNodeWithTag("volume-tools").performClick()
+        waitGone(hasTestTag("entry-search"))
+        onNodeWithTag("entry-load-all").performClick()
+        waitFor(chapter(55))
+        onNode(hasText("Nothing matches these filters")).assertDoesNotExist()
+    }
+
+    @Test fun backEndsASelectionBeforeItLeavesThePage() = runComposeUiTest(420, 2000) {
+        open(seededGraph())
+        onNode(chapter(1)).performTouchInput { longClick() }
+        waitFor(hasText("1 selected"))
+        runOnIdle { systemBack() }
+        waitGone(hasTestTag("chapter-selection"))
+        assertEquals(0, left)
+        runOnIdle { systemBack() }
+        waitForIdle()
+        assertEquals(1, left)
     }
 
     @Test fun newestFirstTurnsTheListAround() = runComposeUiTest(420, 2000) {
@@ -129,8 +212,10 @@ globalThis.extension = {
             lib.publish(listOf(FeedItem(SRC, "c2", "m", "Manga", ContentType.COMIC, "Tale 2", "https://c.test/2", publishedAtMillis = 5, fetchedAtMillis = 5, entry = EntryRef("m", "Manga", "v1", 1, 2.0))))
         }
         open(lib)
-        val new = hasContentDescription("New")
-        waitUntil(timeoutMillis = 10_000) { onAllNodes(new, useUnmergedTree = true).fetchSemanticsNodes().size == 1 }
+        // why: the row says it itself, so a screen reader reads it with the chapter
+        val new = hasContentDescription("New", substring = true)
+        waitFor(chapter(2) and new)
+        onNode(chapter(1) and new).assertDoesNotExist()
         onNodeWithTag("volume-tools").performClick()
         waitFor(hasTestTag("entry-pending"))
         onNodeWithTag("entry-pending").performClick()

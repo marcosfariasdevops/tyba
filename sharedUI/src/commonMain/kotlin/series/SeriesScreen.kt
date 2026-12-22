@@ -72,6 +72,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.shelved
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.series.Volume
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.trackTags
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.AppBar
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.BackHandler
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.BarKind
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ChapterSelectionBar
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ConfirmDialog
@@ -214,6 +215,9 @@ internal fun SeriesScreen(route: SeriesRoute, onPlay: (PlayItem) -> Unit, onBack
     val notice: (@Composable () -> Unit)? = loadError?.let { msg ->
         { if (loadCause != null) SourceRecovery(loadCause, viewModel::refresh, extensions, device) else LoadFailure(stringResource(CoreRes.string.series_failed, msg)) }
     }
+
+    // why: Back undoes the last step, which is the selection, before it leaves the page
+    BackHandler(enabled = shelfState?.selected?.isNotEmpty() == true) { body.shelf?.clearSelection() }
 
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val width = maxWidth

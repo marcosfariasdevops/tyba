@@ -64,7 +64,7 @@ internal class CacheEntry<T> private constructor(
         /** The first page of one channel tab, reused for [ReusePagesPref]. */
         fun channelTab(source: String, creatorId: String, tab: CreatorTab): CacheEntry<TabPage> = CacheEntry(source, creatorId, tabKey(tab), CacheWindow.PAGES, TabPage.serializer())
 
-        // why: a series id is stored as the owner, so unsubscribing (which clears the owner's rows) clears its cache too
+        // why: a series id is stored as the owner, so unsubscribing (which clears the owner's rows) clears its cache too, except the series of a saved work
 
         /** A series' header with its sections, reused for [ReuseHeadersPref]. */
         fun series(source: String, seriesId: String): CacheEntry<Series> = CacheEntry(source, seriesId, "series", CacheWindow.HEADERS, Series.serializer())

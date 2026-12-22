@@ -57,6 +57,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TrackStatus
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TrackedWork
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.testDatabase
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ContentGate
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.MaxContentRatingPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.SfwModePref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.SfwStyle
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.parseUnsignedExtension
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.FeedStart
@@ -489,14 +491,19 @@ class ScreenshotTest {
             listOf(
                 opened("cw-show", "Harbor Lights", 4, ContentType.VIDEO, "The long way to the pier", 1, 700_000, 1_500_000),
                 opened("cw-comic", "Lantern Street", 11, ContentType.COMIC, "Chapter 11", 2, 23, 24, finished = true),
-                opened("cw-book", "A Field Guide to Fixtures", 1, ContentType.BOOK, "A Field Guide to Fixtures", 3, 120_000, 400_000),
+                opened("cw-book", "A Field Guide to Fixtures", 1, ContentType.BOOK, "A Field Guide to Fixtures", 4, 120_000, 400_000),
+                HistoryEntry(
+                    COMICS_SOURCE, "cw-talk", ContentType.PODCAST, "What the tide left on the pier", "https://fake-tube.example.com/cw-talk", creatorName = "Dockside Radio",
+                    thumbnail = thumbs.thumb(5), positionMillis = 1_500_000, durationMillis = 3_600_000, lastWatchedAtMillis = NOW - 3 * hour,
+                ),
             ),
         )
         graph.db.subscriptions().insertIgnore(listOf(publisher("cw-comic", "Lantern Street", thumbs.thumb(1)).copy(kind = SubscriptionKind.SERIES)))
         suspend fun cache(id: String, key: String, json: String) = graph.db.channelCache().put(ChannelCacheEntry(COMICS_SOURCE, id, key, json, NOW))
         listOf(Triple("cw-show", "Harbor Lights", 0), Triple("cw-comic", "Lantern Street", 1)).forEach { (id, title, cover) ->
             val type = if (id == "cw-comic") "comic" else "video"
-            cache(id, "series", """{"id":"$id","title":"$title","url":"https://fake-tube.example.com/$id","type":"$type","poster":"${thumbs.thumb(cover)}","year":2024,"genres":["Mystery","Slice of life"],"description":"Two keepers and one lamp, on a pier that nobody visits.","sections":[{"id":"s1","title":"Part 1","number":1,"entryCount":4}]}""")
+            val count = if (id == "cw-comic") "" else ""","entryCount":12"""
+            cache(id, "series", """{"id":"$id","title":"$title","url":"https://fake-tube.example.com/$id","type":"$type","poster":"${thumbs.thumb(cover)}","year":2024,"genres":["Mystery","Slice of life"],"description":"Two keepers and one lamp, on a pier that nobody visits.","sections":[{"id":"s1","title":"Part 1","number":1$count}]}""")
             val entries = (1..4).joinToString(",") { n -> """{"id":"$id-$n","type":"$type","title":"Entry $n","url":"https://fake-tube.example.com/$id/$n","thumbnail":"${thumbs.thumb(n)}","entry":{"seriesId":"$id","seriesTitle":"$title","sectionId":"s1","section":1,"number":$n}}""" }
             cache(id, "season:s1", """{"items":[$entries]}""")
         }
@@ -513,6 +520,20 @@ class ScreenshotTest {
     @Test fun library() = everyClass("library", ::seedCollection) {
         open(s(Res.string.nav_library))
         waitUntil(timeoutMillis = 10_000) { onAllNodesWithTag("continue-row").fetchSemanticsNodes().isNotEmpty() }
+    }
+
+    /** SFW mode in its Blur style over a saved work that history knows as adult. */
+    @Test fun libraryBlurred() = listOf(false, true).forEach { dark ->
+        val adult: suspend (TestGraph, Thumbs) -> Unit = { graph, thumbs ->
+            seedCollection(graph, thumbs)
+            graph.db.history().get(COMICS_SOURCE, "cw-show-4")?.let { graph.db.history().upsert(it.copy(contentRating = ContentRating.EROTICA)) }
+            graph.prefs.set(MaxContentRatingPref, ContentRating.EROTICA)
+            graph.prefs.set(SfwModePref, true)
+        }
+        shot(Width.COMPACT, dark, "library-blurred", adult) {
+            open(s(Res.string.nav_library))
+            waitUntil(timeoutMillis = 10_000) { onAllNodesWithTag("continue-row").fetchSemanticsNodes().isNotEmpty() }
+        }
     }
 
     @Test fun libraryNoMatches() = everyClass("library-no-matches", ::seedCollection) {

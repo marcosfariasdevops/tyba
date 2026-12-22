@@ -2,6 +2,7 @@ package io.gitlab.marcosfariasdev.tyba.sharedui.series
 
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentRating
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.EntryRef
@@ -18,6 +19,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TrackedWork
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.testDatabase
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.KeptLanguagesPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.SfwModePref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.history.HistoryRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.toPlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.series.EntryTranslations
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.series.SeriesInfo
@@ -32,9 +35,11 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.joinViewModels
 import io.gitlab.marcosfariasdev.tyba.sharedui.testGraph
 import io.gitlab.marcosfariasdev.tyba.testing.TestGraph
 import io.gitlab.marcosfariasdev.tyba.testing.publish
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
@@ -71,7 +76,8 @@ class SeriesViewModelTest : UiTest() {
         handle: SavedStateHandle = SavedStateHandle(),
         graph: TestGraph = testGraph(),
         series: SeriesRepository = graph.seriesRepository,
-    ): SeriesViewModel = testSeriesViewModel(graph, route, handle, series).also { vm ->
+        history: HistoryRepository = graph.history,
+    ): SeriesViewModel = testSeriesViewModel(graph, route, handle, series, history).also { vm ->
         made += vm
         backgroundScope.launch { vm.uiState.collect {} }
     }
@@ -192,6 +198,8 @@ class SeriesViewModelTest : UiTest() {
         val db = testDatabase()
         db.subscriptions().insertIgnore(listOf(follow))
         val vm = viewModel(graph = testGraph(db))
+        // why: the follow is read by a flow of its own, so the first state with the saved work may not have it yet
+        vm.uiState.first { it.followed }
         vm.save(work)
         assertTrue(vm.uiState.first { it.tracked != null }.followed)
         vm.removeTracking()
@@ -237,6 +245,33 @@ class SeriesViewModelTest : UiTest() {
         vm.uiState.first { it.watched("c1-en") && it.watched("c1-pt") }
         vm.mark(listOf(twoReleases), finished = false)
         assertFalse(vm.uiState.first { !it.watched("c1-en") && !it.watched("c1-pt") }.watched("c1-pt"))
+    }
+
+    @Test fun anEntryReadInAnotherReleaseIsNotMarkedAgain() = runTest {
+        val graph = testGraph()
+        graph.history.markWatched(chapter("c1-pt", "pt").toPlayItem(route.source))
+        val vm = viewModel(graph = graph)
+        vm.uiState.first { it.watched("c1-pt") }
+        vm.mark(listOf(twoReleases, EntryTranslations("2", listOf(chapter("c2-en", "en")))), finished = true)
+        assertFalse(vm.uiState.first { it.watched("c2-en") }.watched("c1-en"))
+    }
+
+    @Test fun markingGoesOnOnceThePageIsLeft() = runTest {
+        val graph = testGraph()
+        val held = CompletableDeferred<Unit>()
+        val slow = object : HistoryRepository by graph.history {
+            override suspend fun markWatched(items: List<PlayItem>) {
+                held.await()
+                graph.history.markWatched(items)
+            }
+        }
+        val vm = viewModel(graph = graph, history = slow)
+        vm.uiState.first { it.info != null }
+        vm.mark(listOf(twoReleases, EntryTranslations("2", listOf(chapter("c2-en", "en")))), finished = true)
+        vm.viewModelScope.cancel()
+        held.complete(Unit)
+        val rows = graph.db.history().observeOfSeries(route.source, route.seriesId).first { it.size == 2 }
+        assertEquals(setOf("c1-en", "c2-en"), rows.filter { it.finished }.map { it.itemId }.toSet())
     }
 
     @Test fun downloadingPickedEntriesTakesTheReleaseEachShows() = runTest {

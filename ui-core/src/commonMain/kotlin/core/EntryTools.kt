@@ -17,6 +17,7 @@ import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.FilterList
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilterChip
@@ -75,7 +76,7 @@ class EntryTools(view: EntryView = EntryView(), open: Boolean = false) {
     }
 }
 
-/** The search field, the filters and the order of the entries of [v] (docs/ui.md), and how much of it they cover while it is part loaded. */
+/** The search field, the filters and the order of the entries of [v] (docs/ui.md). */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun EntryToolsPanel(b: SeriesBody, v: ShelfVolume, inset: Dp) {
@@ -100,17 +101,26 @@ internal fun EntryToolsPanel(b: SeriesBody, v: ShelfVolume, inset: Dp) {
             if (b.pending.isNotEmpty() || view.pending) ToolChip(stringResource(CoreRes.string.series_entry_new), view.pending, "entry-pending") { tools.view = view.copy(pending = !view.pending) }
             LanguageChip(v.entries.flatMap { it.languages }.distinctBy { it.lowercase() }, view.language) { tools.view = view.copy(language = it) }
         }
-        if (v.more && view.changes) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-                Text(
-                    stringResource(CoreRes.string.series_entries_loaded, entryCountText(b.terms.entry, v.entries.size)),
-                    Modifier.weight(1f, fill = false),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                TextButton({ b.shelf?.rest(v.id) }, Modifier.testTag("entry-load-all")) { Text(stringResource(CoreRes.string.series_entries_load_all)) }
-            }
-        }
+    }
+}
+
+/** How much of [v] a search, filter or order covers while pages of it are left, with the way to load them; [loading] while they arrive. */
+@Composable
+internal fun PartLoadedNote(b: SeriesBody, v: ShelfVolume, loading: Boolean, inset: Dp) = Row(
+    Modifier.fillMaxWidth().padding(horizontal = inset).padding(bottom = Spacing.sm).heightIn(min = 48.dp).testTag("entry-part-loaded"),
+    verticalAlignment = Alignment.CenterVertically,
+    horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
+) {
+    Text(
+        stringResource(CoreRes.string.series_entries_loaded, entryCountText(b.terms.entry, v.entries.size)),
+        Modifier.weight(1f, fill = false),
+        style = MaterialTheme.typography.bodyMedium,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
+    if (loading) {
+        CircularProgressIndicator(Modifier.size(24.dp).testTag("entry-loading-all"), strokeWidth = 3.dp)
+    } else {
+        TextButton({ b.shelf?.rest(v.id) }, Modifier.testTag("entry-load-all")) { Text(stringResource(CoreRes.string.series_entries_load_all)) }
     }
 }
 

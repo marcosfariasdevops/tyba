@@ -35,6 +35,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.failed
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.groups.GroupRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.groups.saved
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.progress
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.readable
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.toPlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.medialink.mediaLinks
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.medialink.page
@@ -269,7 +270,9 @@ internal class RoomSeriesRepository(
         if (!last.finished) return SeriesContinue(last.toPlayItem(), resume = true)
         val ref = last.entry ?: return null
         val next = runCatchingExceptions {
-            nextEntry(last.source, ref, last.itemId)
+            // why: only a chapter opens in the reader, whose rules pass some over; an episode is stepped to in the player, which has none
+            val visit = if (last.type.readable) chapterVisit(last.source, ref.seriesId) else ChapterVisit(languageOrder(last.source, ref.seriesId))
+            nextEntry(last.source, ref, last.itemId, visit)
         }.getOrElse { e ->
             println("(tyba.series) continue after ${last.itemId} failed: ${e.errorText()}")
             null

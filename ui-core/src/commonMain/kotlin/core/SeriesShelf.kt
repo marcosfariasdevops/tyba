@@ -83,7 +83,6 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
-import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
@@ -504,6 +503,10 @@ private fun LazyGridScope.volumeChapters(b: SeriesBody, st: ShelfState, layout: 
     if (tools.open && v.entries.isNotEmpty()) {
         item(key = "volume-tools", span = { GridItemSpan(maxLineSpan) }, contentType = "tools") { EntryToolsPanel(b, v, layout.inset) }
     }
+    // why: a changed list has no footer to page it on, so it says that it stops at what is loaded, also with the tools closed
+    if (v.more && tools.view.changes) {
+        item(key = "part-loaded/${v.id}", span = { GridItemSpan(maxLineSpan) }, contentType = "note") { PartLoadedNote(b, v, v.loadingRest || st.walk == ShelfWalk.WALKING, layout.inset) }
+    }
     // why: a page and the walk of every chapter that stop at the same failure say it once
     val failure = listOfNotNull(v.error, st.walkError.takeIf { st.walk == ShelfWalk.FAILED }).distinct()
     failure.forEachIndexed { i, msg ->
@@ -539,7 +542,7 @@ private fun LazyGridScope.volumeChapters(b: SeriesBody, st: ShelfState, layout: 
             items(rows, key = { "${v.id}/${it.key}" }, contentType = { "chapter" }) { entry ->
                 if (b.comic) ChapterRow(b, st, entry, open) else EpisodeRow(b, st, entry, open)
             }
-            // why: a filter that leaves few rows keeps the footer in view, which would load the whole volume unasked; the tools offer that instead
+            // why: a filter that leaves few rows keeps the footer in view, which would load the whole volume unasked; the note above the rows offers that instead
             if (v.more && !tools.view.changes) {
                 item(key = "more/${v.id}", span = { GridItemSpan(maxLineSpan) }, contentType = "more") {
                     // why: coming into view pulls the next page, and again when it lands, or the walk that had the pages ends, while the footer is still in view
@@ -643,8 +646,8 @@ private fun ChapterRow(b: SeriesBody, st: ShelfState, entry: EntryTranslations, 
     val shown = entry.shown
     val play = shown.toPlayItem(b.source)
     val onClick = { open(play) }
-    val ui = rowOf(b, st, entry, play)
-    val status = ui.status
+    val row = entryRow(b, st, entry, play)
+    val status = row.ui.status
     val seen = st.progress[play.itemId]
     val read = status.watched
     val shelf = b.shelf
@@ -657,7 +660,7 @@ private fun ChapterRow(b: SeriesBody, st: ShelfState, entry: EntryTranslations, 
         else -> MaterialTheme.colorScheme.onSurface
     }
     MediaRow(
-        ui, b.items.menu, if (shelf != null && selecting) ({ shelf.toggle(entry) }) else onClick,
+        row.ui, row.menu, if (shelf != null && selecting) ({ shelf.toggle(entry) }) else onClick,
         modifier = if (picked) Modifier.background(MaterialTheme.colorScheme.secondaryContainer) else Modifier,
         meta = listOfNotNull(shown.language?.let(::languageName), shown.group, pageProgress(seen), shown.publishedAtMillis?.let { relativeTime(it) }).joinToString(" · ").ifEmpty { null },
         metaLeading = entryFlags(entry),
@@ -675,30 +678,33 @@ private fun ChapterRow(b: SeriesBody, st: ShelfState, entry: EntryTranslations, 
         onSelect = shelf?.takeIf { b.selectable }?.let { s -> { s.toggle(entry) } },
         selected = if (selecting) picked else null,
         menuSection = languagesSection(entry, b.source, comic = true, b.items.statuses, open),
+        note = if (row.new) stringResource(CoreRes.string.series_entry_new) else null,
         trailing = {
-            if (entry.itemIds.any { it in b.pending }) NewBadge()
+            if (row.new) NewBadge()
             if (status.downloaded) Icon(Icons.Default.DownloadDone, stringResource(CoreRes.string.dlmenu_badge), Modifier.padding(end = Spacing.sm), tint = MaterialTheme.colorScheme.onSurfaceVariant)
         },
     )
 }
 
-/** An entry's row: read or downloaded in any of its releases is read or downloaded, whichever release [play] opens. */
-private fun rowOf(b: SeriesBody, st: ShelfState, entry: EntryTranslations, play: PlayItem): MediaItemUi {
+/** What an entry's row draws ([ui]) and offers ([menu]), and whether it waits in the Inbox ([new]). */
+private class EntryRow(val ui: MediaItemUi, val menu: ItemMenuEvents, val new: Boolean)
+
+/** An entry's row over all its releases: read or downloaded in any of them is read or downloaded, whichever release [play] opens, and its menu marks the entry. */
+@Composable
+private fun entryRow(b: SeriesBody, st: ShelfState, entry: EntryTranslations, play: PlayItem): EntryRow {
     val ui = b.ui(play)
-    if (entry.translations.size == 1) return ui
-    val status = ui.status.copy(
-        watched = ui.status.watched || entry.itemIds.any { st.progress[it]?.finished == true },
-        downloaded = entry.itemIds.any { b.items.statuses.status(b.source, it).downloaded },
-    )
-    return MediaItemUi(ui.item, status, ui.queued, ui.pinnedThumbnail)
+    val new = entry.itemIds.any { it in b.pending }
+    if (entry.translations.size == 1) return EntryRow(ui, b.items.menu, new)
+    val read = entry.itemIds.filter { b.items.statuses.status(b.source, it).watched || st.progress[it]?.finished == true }
+    val status = ui.status.copy(watched = read.isNotEmpty(), downloaded = entry.itemIds.any { b.items.statuses.status(b.source, it).downloaded })
+    // why: the open menu collects what these events offer, and would start over with new ones on every recomposition
+    val menu = remember(b.items.menu, b.source, entry, read) { b.items.menu.ofEntry(b.source, entry, read) }
+    return EntryRow(MediaItemUi(ui.item, status, ui.queued, ui.pinnedThumbnail), menu, new)
 }
 
-/** The mark of an entry that waits in the Inbox: published and not opened yet, which says nothing about how far it is read. */
+/** The mark of an entry that waits in the Inbox: published and not opened yet, which says nothing about how far it is read. The row says it to a screen reader. */
 @Composable
-private fun NewBadge() {
-    val label = stringResource(CoreRes.string.series_entry_new)
-    Badge(Modifier.padding(end = Spacing.sm).semantics { contentDescription = label }, containerColor = MaterialTheme.colorScheme.tertiary) { Text(label) }
-}
+private fun NewBadge() = Badge(Modifier.padding(end = Spacing.sm).clearAndSetSemantics {}, containerColor = MaterialTheme.colorScheme.tertiary) { Text(stringResource(CoreRes.string.series_entry_new)) }
 
 /** An episode as a list row led by its 16:9 thumbnail with the progress bar, dimmed once watched; its menu is the item menu of any row (ADR 0002). */
 @Composable
@@ -706,13 +712,13 @@ private fun EpisodeRow(b: SeriesBody, st: ShelfState, entry: EntryTranslations, 
     val shown = entry.shown
     val play = shown.toPlayItem(b.source)
     val onClick = { open(play) }
-    val ui = rowOf(b, st, entry, play)
+    val row = entryRow(b, st, entry, play)
     val seen = st.progress[play.itemId]
     val shelf = b.shelf
     val selecting = st.selected.isNotEmpty()
     val picked = entry.itemIds.any { it in st.selected }
     MediaRow(
-        ui, b.items.menu, if (shelf != null && selecting) ({ shelf.toggle(entry) }) else onClick,
+        row.ui, row.menu, if (shelf != null && selecting) ({ shelf.toggle(entry) }) else onClick,
         modifier = if (picked) Modifier.background(MaterialTheme.colorScheme.secondaryContainer) else Modifier,
         meta = listOfNotNull(play.entry?.let { entryLabel(b.terms, it.section, it.number) }, timeProgress(seen), shown.language?.let(::languageName), shown.group, shown.publishedAtMillis?.let { relativeTime(it) })
             .joinToString(" · ").ifEmpty { null },
@@ -722,7 +728,8 @@ private fun EpisodeRow(b: SeriesBody, st: ShelfState, entry: EntryTranslations, 
         progress = seen?.takeIf { !it.finished }?.progress?.fraction,
         creatorLink = false,
         badge = if (play.unavailable != null) stringResource(CoreRes.string.series_unavailable) else null,
-        trailing = { if (entry.itemIds.any { it in b.pending }) NewBadge() },
+        note = if (row.new) stringResource(CoreRes.string.series_entry_new) else null,
+        trailing = { if (row.new) NewBadge() },
         onSelect = shelf?.takeIf { b.selectable }?.let { s -> { s.toggle(entry) } },
         selected = if (selecting) picked else null,
         menuSection = languagesSection(entry, b.source, comic = false, b.items.statuses, open),

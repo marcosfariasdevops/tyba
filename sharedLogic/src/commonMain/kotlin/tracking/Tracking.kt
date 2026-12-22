@@ -134,15 +134,14 @@ public data class TrackingStats(
     val completedByYear: Map<Int, Int>,
 )
 
-public fun trackingStats(rows: List<TrackedWork>, type: ContentType? = null): TrackingStats {
-    val r = if (type == null) rows else rows.filter { it.type == type }
-    val scored = r.mapNotNull { it.score }
+public fun trackingStats(rows: List<TrackedWork>): TrackingStats {
+    val scored = rows.mapNotNull { it.score }
     return TrackingStats(
-        byStatus = TrackStatus.entries.associateWith { s -> r.count { it.status == s } },
-        entries = r.sumOf { it.progress },
+        byStatus = TrackStatus.entries.associateWith { s -> rows.count { it.status == s } },
+        entries = rows.sumOf { it.progress },
         meanScore = if (scored.isEmpty()) null else scored.average(),
         scores = scored.groupingBy { ((it + 9) / 10 * 10).coerceIn(10, 100) }.eachCount(),
-        completedByYear = r.mapNotNull { w -> w.finishedOn?.takeIf { w.status == TrackStatus.COMPLETED }?.let { runCatching { LocalDate.parse(it).year }.getOrNull() } }
+        completedByYear = rows.mapNotNull { w -> w.finishedOn?.takeIf { w.status == TrackStatus.COMPLETED }?.let { runCatching { LocalDate.parse(it).year }.getOrNull() } }
             .groupingBy { it }.eachCount().toList().sortedBy { it.first }.toMap(),
     )
 }

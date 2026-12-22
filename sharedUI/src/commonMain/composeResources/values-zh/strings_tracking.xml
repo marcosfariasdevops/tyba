@@ -35,7 +35,7 @@
     <string name="tracking_repeats">重温次数</string>
     <string name="tracking_notes">备注</string>
     <string name="tracking_remove_title">从媒体库移除 %1$s？</string>
-    <string name="tracking_remove_body">它的列表、评分、日期、标签和备注将被删除。关注状态和历史记录不变。</string>
+    <string name="tracking_remove_body">它的列表、评分、日期、标签和备注，以及导入的追踪记录和尚未应用的导入进度将被删除。关注状态和历史记录不变。</string>
     <string name="tracking_stats_works">作品</string>
     <string name="tracking_stats_entries">看完的集数和章节</string>
     <string name="tracking_stats_mean">平均分</string>
