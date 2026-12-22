@@ -28,25 +28,50 @@ internal const val RECENT_CLAUSE = " AND ((f.publishedAtMillis BETWEEN :recentSi
 /** How [FeedDao] matches a subscription against the `members` keys of a group: source and creator id joined by char 31. */
 internal fun SubKey.feedKey(): String = "$source${Char(31)}$creatorId"
 
+// why: the words of a search are looked for in these texts together, as TextSearch does in Kotlin
+private const val ROW_TEXTS = "(f.title || char(10) || f.creatorName || char(10) || COALESCE(json_extract(f.episode, '$.seriesTitle'), ''))"
+
 // why: a flag per set, because an empty set means "any" and not "none"; a group's members come computed in Kotlin (rule, adds and bans,
 // docs/library.md), already with their linked subscriptions (docs/library.md)
-internal const val FEED_WHERE = "SELECT f.* FROM feed_items f WHERE " +
+
+/** What the user picked: the group and channel, media, sources, frequencies and words the row `f` must fit. */
+private const val FEED_PICKS =
     "(:noGroup OR ((:allChannels OR (f.source IN (:memberSources) AND f.creatorId IN (:memberCreators) AND (f.source || char(31) || f.creatorId) IN (:members))) " +
-    "AND (:anyGroupSource OR f.source IN (:groupSources)) AND (:anyGroupType OR f.type IN (:groupTypes)))) " +
-    "AND (:anyExcludedGroup OR (f.source || char(31) || f.creatorId) NOT IN (:excludedGroupMembers)) " +
-    // why: Series is a media pick of its own, so a video or live is matched by it or by its type, never by both
-    "AND (:anyType OR CASE WHEN $SERIES_ROW THEN :series ELSE f.type IN (:types) END) " +
-    "AND (:anyExcludedType OR NOT CASE WHEN $SERIES_ROW THEN :excludedSeries ELSE f.type IN (:excludedTypes) END) " +
-    "AND (:anySource OR f.source IN (:sources)) " +
-    "AND (:showShorts OR f.short = 0) AND (:showLives OR f.type != 'LIVE') AND (:showMembersOnly OR f.membersOnly = 0) " +
-    "AND (:anyFrequency OR (SELECT $FREQUENCY_OF_GAP FROM subscriptions s WHERE s.source = f.source AND s.creatorId = f.creatorId) IN (:frequencies)) " +
-    "AND (:anyExcludedFrequency OR COALESCE((SELECT $FREQUENCY_OF_GAP FROM subscriptions s WHERE s.source = f.source AND s.creatorId = f.creatorId), '') NOT IN (:excludedFrequencies)) " +
-    "AND (:showWatched OR NOT EXISTS (SELECT 1 FROM history h WHERE h.source = f.source AND h.itemId = f.itemId AND h.finished = 1)) " +
-    "AND (:anyText OR f.title LIKE :text ESCAPE '\\' OR f.creatorName LIKE :text ESCAPE '\\') " +
-    // why: one copy per matched video or entry (ADR 0006 and docs/library.md): a copy steps aside when any media link's shown copy exists and is on a source the filters keep
-    "AND NOT EXISTS (SELECT 1 FROM feed_matches m WHERE m.source = f.source AND m.itemId = f.itemId AND m.preferred = 0 " +
-    "AND (:anySource OR m.preferredSource IN (:sources)) AND (:anyGroupSource OR m.preferredSource IN (:groupSources)) " +
-    "AND EXISTS (SELECT 1 FROM feed_items p WHERE p.source = m.preferredSource AND p.itemId = m.preferredItemId))"
+        "AND (:anyGroupSource OR f.source IN (:groupSources)) AND (:anyGroupType OR f.type IN (:groupTypes)))) " +
+        // why: a group of some types only leaves out what it would keep in, so its members are listed once per type
+        "AND (:anyExcludedGroup OR ((f.source || char(31) || f.creatorId) NOT IN (:excludedGroupMembers) " +
+        "AND (f.source || char(31) || f.creatorId || char(31) || f.type) NOT IN (:excludedGroupMembers))) " +
+        // why: Series is a media pick of its own, so a video or live is matched by it or by its type, never by both
+        "AND (:anyType OR CASE WHEN $SERIES_ROW THEN :series ELSE f.type IN (:types) END) " +
+        "AND (:anyExcludedType OR NOT CASE WHEN $SERIES_ROW THEN :excludedSeries ELSE f.type IN (:excludedTypes) END) " +
+        "AND (:anySource OR f.source IN (:sources)) " +
+        "AND (:anyFrequency OR (SELECT $FREQUENCY_OF_GAP FROM subscriptions s WHERE s.source = f.source AND s.creatorId = f.creatorId) IN (:frequencies)) " +
+        "AND (:anyExcludedFrequency OR COALESCE((SELECT $FREQUENCY_OF_GAP FROM subscriptions s WHERE s.source = f.source AND s.creatorId = f.creatorId), '') NOT IN (:excludedFrequencies)) " +
+        "AND (:anyText OR NOT EXISTS (SELECT 1 FROM json_each(:text) w WHERE $ROW_TEXTS NOT GLOB w.value))"
+
+/** What the switches of Distractions and Hide finished leave of the rows `f`. */
+private const val FEED_RULES = " AND (:showShorts OR f.short = 0) AND (:showLives OR f.type != 'LIVE') AND (:showMembersOnly OR f.membersOnly = 0) " +
+    "AND (:showWatched OR NOT EXISTS (SELECT 1 FROM history h WHERE h.source = f.source AND h.itemId = f.itemId AND h.finished = 1))"
+
+private const val CHANNEL_CATEGORY =
+    " AND (:anyCategory OR EXISTS (SELECT 1 FROM subscriptions s WHERE s.source = f.source AND s.creatorId = f.creatorId AND s.category IN (:categories)))" +
+        " AND (:anyExcludedCategory OR NOT EXISTS (SELECT 1 FROM subscriptions s WHERE s.source = f.source AND s.creatorId = f.creatorId AND s.category IN (:excludedCategories)))"
+
+private const val ITEM_CATEGORY =
+    " AND (:anyCategory OR EXISTS (SELECT 1 FROM item_categories c WHERE c.source = f.source AND c.itemId = f.itemId AND c.category IN (:categories)))" +
+        " AND (:anyExcludedCategory OR NOT EXISTS (SELECT 1 FROM item_categories c WHERE c.source = f.source AND c.itemId = f.itemId AND c.category IN (:excludedCategories)))"
+
+private const val FEED_ROWS = "SELECT f.* FROM feed_items f WHERE "
+
+// why: one copy per matched video or entry (ADR 0006 and docs/library.md): a copy steps aside only for a shown copy that the picks keep too, or the
+// entry would be missing from the list. The rules are not asked again: an entry whose shown copy they hide stays hidden. The shown copy takes
+// the name `f` inside, so the same picks read it
+private const val SHOWN_COPY = " AND NOT EXISTS (SELECT 1 FROM feed_matches m WHERE m.source = f.source AND m.itemId = f.itemId AND m.preferred = 0 " +
+    "AND EXISTS (SELECT 1 FROM feed_items f WHERE f.source = m.preferredSource AND f.itemId = m.preferredItemId AND "
+
+internal const val FEED_WHERE = FEED_ROWS + FEED_PICKS + FEED_RULES + SHOWN_COPY + FEED_PICKS + "))"
+private const val FEED_BY_CHANNEL_CATEGORY = FEED_ROWS + FEED_PICKS + CHANNEL_CATEGORY + FEED_RULES + SHOWN_COPY + FEED_PICKS + CHANNEL_CATEGORY + "))"
+private const val FEED_BY_ITEM_CATEGORY = FEED_ROWS + FEED_PICKS + ITEM_CATEGORY + FEED_RULES + SHOWN_COPY + FEED_PICKS + ITEM_CATEGORY + "))"
 
 /**
  * How many items of [type] one subscription holds in the feed, and the time of the newest, for the Automatic feed type (docs/library.md);
@@ -85,7 +110,10 @@ public interface FeedDao {
     @Query("SELECT * FROM feed_items ORDER BY publishedAtMillis DESC, fetchedAtMillis DESC")
     public fun observe(): Flow<List<FeedItem>>
 
-    /** The newest [limit] items that pass the group, the filter's types and sources, and [text] (a LIKE pattern on title or channel); see `FeedReads.beforeGate` for the arguments. */
+    /**
+     * The newest [limit] items that pass the group, the filter's types and sources, and [text] (a JSON array of GLOB patterns,
+     * each found in the title, channel or series title); see `FeedReads` for the arguments.
+     */
     @Query(FEED_WHERE + NEWEST_FIRST)
     public fun observeFiltered(
         noGroup: Boolean,
@@ -163,10 +191,7 @@ public interface FeedDao {
     ): Flow<List<FeedItem>>
 
     /** Like [observeFiltered], keeping items whose subscription's category is one of [categories] and dropping ones in [excludedCategories]. */
-    @Query(
-        FEED_WHERE + " AND (:anyCategory OR EXISTS (SELECT 1 FROM subscriptions s WHERE s.source = f.source AND s.creatorId = f.creatorId AND s.category IN (:categories)))" +
-            " AND (:anyExcludedCategory OR NOT EXISTS (SELECT 1 FROM subscriptions s WHERE s.source = f.source AND s.creatorId = f.creatorId AND s.category IN (:excludedCategories)))" + NEWEST_FIRST,
-    )
+    @Query(FEED_BY_CHANNEL_CATEGORY + NEWEST_FIRST)
     public fun observeFilteredByChannelCategory(
         noGroup: Boolean,
         allChannels: Boolean,
@@ -205,10 +230,7 @@ public interface FeedDao {
     ): Flow<List<FeedItem>>
 
     /** Like [observeFilteredRecent], keeping items whose subscription's category is one of [categories] and dropping ones in [excludedCategories]. */
-    @Query(
-        FEED_WHERE + " AND (:anyCategory OR EXISTS (SELECT 1 FROM subscriptions s WHERE s.source = f.source AND s.creatorId = f.creatorId AND s.category IN (:categories)))" +
-            " AND (:anyExcludedCategory OR NOT EXISTS (SELECT 1 FROM subscriptions s WHERE s.source = f.source AND s.creatorId = f.creatorId AND s.category IN (:excludedCategories)))" + RECENT_CLAUSE + RECENT_FIRST,
-    )
+    @Query(FEED_BY_CHANNEL_CATEGORY + RECENT_CLAUSE + RECENT_FIRST)
     public fun observeFilteredByChannelCategoryRecent(
         noGroup: Boolean,
         allChannels: Boolean,
@@ -249,10 +271,7 @@ public interface FeedDao {
     ): Flow<List<FeedItem>>
 
     /** Like [observeFiltered], keeping items whose own category is one of [categories] and dropping ones in [excludedCategories]. */
-    @Query(
-        FEED_WHERE + " AND (:anyCategory OR EXISTS (SELECT 1 FROM item_categories c WHERE c.source = f.source AND c.itemId = f.itemId AND c.category IN (:categories)))" +
-            " AND (:anyExcludedCategory OR NOT EXISTS (SELECT 1 FROM item_categories c WHERE c.source = f.source AND c.itemId = f.itemId AND c.category IN (:excludedCategories)))" + NEWEST_FIRST,
-    )
+    @Query(FEED_BY_ITEM_CATEGORY + NEWEST_FIRST)
     public fun observeFilteredByItemCategory(
         noGroup: Boolean,
         allChannels: Boolean,
@@ -291,10 +310,7 @@ public interface FeedDao {
     ): Flow<List<FeedItem>>
 
     /** Like [observeFilteredRecent], keeping items whose own category is one of [categories] and dropping ones in [excludedCategories]. */
-    @Query(
-        FEED_WHERE + " AND (:anyCategory OR EXISTS (SELECT 1 FROM item_categories c WHERE c.source = f.source AND c.itemId = f.itemId AND c.category IN (:categories)))" +
-            " AND (:anyExcludedCategory OR NOT EXISTS (SELECT 1 FROM item_categories c WHERE c.source = f.source AND c.itemId = f.itemId AND c.category IN (:excludedCategories)))" + RECENT_CLAUSE + RECENT_FIRST,
-    )
+    @Query(FEED_BY_ITEM_CATEGORY + RECENT_CLAUSE + RECENT_FIRST)
     public fun observeFilteredByItemCategoryRecent(
         noGroup: Boolean,
         allChannels: Boolean,

@@ -1,5 +1,6 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.inbox
 
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.InboxCopyRow
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.InboxEvent
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.InboxGroupRow
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.SubKey
@@ -49,11 +50,31 @@ internal fun TybaDatabase.pendingParts(prefs: PrefStore): Flow<List<InboxGroupRo
     }
 }
 
+private val copyOrder: Comparator<InboxCopyRow> = compareBy({ it.copyRank }, { it.part.source }, { it.itemId })
+
+/**
+ * The copies that stand for the entries [filter] keeps, under [rules]. The filter goes first and the copy is chosen among those it keeps, as in
+ * Recent; the rules then hide an entry by the chosen copy, so another one never brings back what they hide.
+ */
+internal fun List<InboxCopyRow>.standing(filter: InboxFilter, rules: Distractions): List<InboxCopyRow> = filter { filter.accepts(it) }
+    .groupBy { it.entryKey }
+    .map { (_, copies) -> copies.minWith(copyOrder) }
+    .filter { it.shown && it.part.passes(rules) }
+
+/** The pending copies as they are now, for [standing] under the same [rules]. */
+internal suspend fun TybaDatabase.pendingCopiesNow(rules: Distractions): List<InboxCopyRow> = inbox().pendingCopies(!rules.hideShorts, !rules.hideLives, !rules.hideMembersOnly)
+
+/** The copies that stand for the pending entries [filter] keeps, under the distraction rules of [prefs] and before the content gate. */
+@OptIn(ExperimentalCoroutinesApi::class)
+internal fun TybaDatabase.pendingCopies(prefs: PrefStore, filter: InboxFilter): Flow<List<InboxCopyRow>> = prefs.distractions().flatMapLatest { rules ->
+    pendingChanges(categories = filter.readsCategories).map { pendingCopiesNow(rules).standing(filter, rules) }
+}
+
 // why: a refresh round writes these two feed tables for every follow and the grouped query goes through every pending event, so their
 // writes settle first; a new event, an acknowledgement or a follow's "Show in Inbox" is read at once. Only the settled flow says that the
 // first read is due, so a new collector reads once
-private fun TybaDatabase.pendingChanges(): Flow<Unit> = merge(
+private fun TybaDatabase.pendingChanges(categories: Boolean = false): Flow<Unit> = merge(
     invalidationTracker.createFlow("inbox_events", "follow_states", emitInitialState = false).map { },
     subscriptions().observeHiddenFromInbox().distinctUntilChanged().drop(1).map { },
-    invalidationTracker.createFlow("feed_items", "subscriptions").settled().map { },
+    (if (categories) invalidationTracker.createFlow("feed_items", "subscriptions", "item_categories") else invalidationTracker.createFlow("feed_items", "subscriptions")).settled().map { },
 ).conflate()

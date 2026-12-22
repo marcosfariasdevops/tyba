@@ -1,6 +1,7 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.database
 
 import androidx.room.Dao
+import androidx.room.Embedded
 import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.Query
@@ -31,6 +32,20 @@ public data class InboxGroupRow(
     val entryTitle: String? = null,
     val entryCreator: String? = null,
     val videoSeries: Boolean = false,
+)
+
+/**
+ * One pending copy of an entry, of a follow the Inbox shows, for the reads that narrow the Inbox: [part] is the copy as a part of its group, with
+ * one entry. [copyRank] is 0 for a copy of the preferred source, which goes first among the copies of [entryKey]. [shown] is what the Shorts, lives
+ * and members-only switches leave, and [category] the item's own one, null when it is not known.
+ */
+public data class InboxCopyRow(
+    val entryKey: String,
+    val itemId: String,
+    val copyRank: Int,
+    val shown: Boolean,
+    val category: String?,
+    @Embedded val part: InboxGroupRow,
 )
 
 // why: an undo on one device can meet an acknowledgement of another copy from a second one; the undo wins for the whole entry, in every read
@@ -164,6 +179,25 @@ public interface InboxDao {
             "CASE WHEN :perEntry THEN e.itemId ELSE '' END",
     )
     public suspend fun pendingGroupParts(showShorts: Boolean, showLives: Boolean, showMembersOnly: Boolean, perEntry: Boolean): List<InboxGroupRow>
+
+    /**
+     * Every pending copy of the follows the Inbox shows, without its display fields. A filter keeps or drops each copy before one of them stands for
+     * the entry, so an entry is not lost when the filter leaves out the copy the unfiltered list shows.
+     */
+    @Query(
+        "SELECT e.entryKey AS entryKey, e.itemId AS itemId, $COPY_RANK AS copyRank, ($SHOWN_KIND) AS shown, c.category AS category, " +
+            "CASE WHEN json_extract(e.episode, '$.seriesId') IS NOT NULL THEN 1 ELSE 0 END AS isSeries, " +
+            "CASE WHEN json_extract(e.episode, '$.seriesId') IS NOT NULL THEN e.source ELSE e.subSource END AS groupSource, " +
+            "CASE WHEN json_extract(e.episode, '$.seriesId') IS NOT NULL THEN json_extract(e.episode, '$.seriesId') ELSE e.subCreatorId END AS groupKeyId, " +
+            "e.source AS source, e.contentRating AS contentRating, e.type AS type, e.subSource AS subSource, e.subCreatorId AS subCreatorId, " +
+            "COALESCE(CASE WHEN json_extract(e.episode, '$.seriesId') IS NOT NULL THEN json_extract(e.episode, '$.seriesTitle') ELSE e.creatorName END, '') AS title, " +
+            "1 AS pendingCount, $EVENT_AT AS newestAtMillis, $EVENT_AT AS oldestPendingAtMillis, " +
+            "e.title AS entryTitle, e.creatorName AS entryCreator, $SERIES_EVENT AS videoSeries " +
+            "FROM inbox_events e JOIN follow_states f ON f.source = e.subSource AND f.creatorId = e.subCreatorId AND f.generation = e.generation " +
+            "LEFT JOIN item_categories c ON c.source = e.source AND c.itemId = e.itemId " +
+            "WHERE $SHOWN_ROW AND $PENDING_ROW",
+    )
+    public suspend fun pendingCopies(showShorts: Boolean, showLives: Boolean, showMembersOnly: Boolean): List<InboxCopyRow>
 
     /** Pending events of one series work, in reading order. */
     @Query(

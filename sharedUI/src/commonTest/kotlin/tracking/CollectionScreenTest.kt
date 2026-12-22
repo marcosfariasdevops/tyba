@@ -1,9 +1,13 @@
 package io.gitlab.marcosfariasdev.tyba.sharedui.tracking
 
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasSetTextAction
@@ -33,6 +37,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.TestHost
 import io.gitlab.marcosfariasdev.tyba.sharedui.UiTest
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalContentGate
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.NavState
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.SectionBar
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SeriesRoute
 import io.gitlab.marcosfariasdev.tyba.sharedui.library.LibraryScreen
 import io.gitlab.marcosfariasdev.tyba.sharedui.runComposeUiTest
@@ -78,10 +83,15 @@ class CollectionScreenTest : UiTest() {
 
     private fun card(title: String) = hasTestTag("tracked-card") and hasContentDescription(title)
 
-    private fun ComposeUiTest.pick(menu: String, choice: String) {
-        onNodeWithTag(menu).performScrollTo().performClick()
-        onNodeWithTag("$menu-$choice").performClick()
-        waitForIdle()
+    /** Makes [choices] ("status-PLANNED-include") in the filter editor and applies them. */
+    private fun ComposeUiTest.filterBy(vararg choices: String) {
+        onNodeWithTag("collection-filter-action").performClick()
+        choices.forEach { choice ->
+            waitUntilAtLeastOneExists(hasTestTag("collection-filter-$choice"), 10_000)
+            onNodeWithTag("collection-filter-$choice").performScrollTo().performClick()
+        }
+        onNodeWithTag("collection-filter-apply").performClick()
+        waitUntilDoesNotExist(hasTestTag("collection-filter-apply"), 10_000)
     }
 
     @Test fun libraryOpensOnEverySavedWork() = runComposeUiTest(1300, 900) {
@@ -93,16 +103,45 @@ class CollectionScreenTest : UiTest() {
 
     @Test fun mediaStatusAndTagNarrowTheWorksAndClearBringsThemBack() = runComposeUiTest(1300, 900) {
         open(library())
-        onNodeWithTag("collection-media-SERIES").performScrollTo().performClick()
+        onNodeWithTag("collection-media-SERIES").performClick()
         waitUntilDoesNotExist(card("Gamma"), 10_000)
         onNode(card("Beta")).assertExists()
-        pick("collection-status", "PLANNED")
+        // why: the quick chip says it already, so no removable chip repeats it
+        onNodeWithTag("collection-active-filters").assertDoesNotExist()
+        filterBy("status-PLANNED-include")
         waitUntilDoesNotExist(card("Beta"), 10_000)
-        onNode(hasText("Clear filters") and hasClickAction()).performClick()
+        onNode(hasText("No works match")).assertExists()
+        onAllNodes(hasText("Clear filters") and hasClickAction()).onLast().performClick()
         waitUntilAtLeastOneExists(card("Gamma"), 10_000)
-        pick("collection-tag", "Cozy")
+        filterBy("tag-Cozy-include")
         waitUntilDoesNotExist(card("Beta"), 10_000)
         onNode(card("Alpha")).assertExists()
+    }
+
+    @Test fun whatNarrowsTheWorksIsAChipThatLiftsIt() = runComposeUiTest(400, 900) {
+        open(library(), wide = false)
+        filterBy("status-COMPLETED-exclude", "tag-Cozy-exclude")
+        waitUntilDoesNotExist(card("Alpha"), 10_000)
+        onNode(card("Beta")).assertDoesNotExist()
+        onNode(card("Gamma")).assertExists()
+        onNode(hasTestTag("collection-filter-action") and hasContentDescription("Filters, 2 applied")).assertExists()
+        onNodeWithTag("collection-active-tag-Cozy").performClick()
+        waitUntilAtLeastOneExists(card("Alpha"), 10_000)
+        onNode(card("Beta")).assertDoesNotExist()
+        onNodeWithTag("collection-active-clear").performClick()
+        waitUntilAtLeastOneExists(card("Beta"), 10_000)
+        onNodeWithTag("collection-active-filters").assertDoesNotExist()
+    }
+
+    @Test fun cancelLeavesTheWorksAsTheyWere() = runComposeUiTest(400, 900) {
+        open(library(), wide = false)
+        onNodeWithTag("collection-filter-action").performClick()
+        waitUntilAtLeastOneExists(hasTestTag("collection-filter-status-PLANNED-include"), 10_000)
+        onNodeWithTag("collection-filter-status-PLANNED-include").performScrollTo().performClick()
+        onNodeWithTag("collection-filter-cancel").performClick()
+        waitUntilDoesNotExist(hasTestTag("collection-filter-sheet"), 10_000)
+        onNode(card("Alpha")).assertExists()
+        onNodeWithTag("collection-active-filters").assertDoesNotExist()
     }
 
     @Test fun theSearchFiltersTheWorksInPlace() = runComposeUiTest(1300, 900) {
@@ -174,6 +213,38 @@ class CollectionScreenTest : UiTest() {
         onNode(hasText("Alpha", substring = true)).assertDoesNotExist()
         onNode(hasContentDescription("Alpha", substring = true)).assertDoesNotExist()
         onNode(card("Beta")).assertExists()
+    }
+
+    // why: a podcast of no saved work has a rating of its own alone, from its row in history
+    @Test fun aListenedItemOfNoSavedWorkIsGatedByItsOwnRating() = runComposeUiTest(1300, 900) {
+        val adult = podcast().copy(contentRating = ContentRating.EROTICA)
+        var gate by mutableStateOf(ContentGate(max = ContentRating.PORNOGRAPHIC))
+        setContent { TestHost(library(listOf(adult)), shell = testShell(rail = true, large = true)) { CompositionLocalProvider(LocalContentGate provides gate) { LibraryScreen(onPlay = {}, onPlayFrom = { _, _ -> }, onShowPlayer = {}) } } }
+        waitUntilAtLeastOneExists(hasTestTag("continue-card") and hasText("Pier talk"), 10_000)
+        gate = gate.copy(sfwMode = true, style = SfwStyle.BLUR)
+        waitUntilDoesNotExist(hasText("Pier talk", substring = true), 10_000)
+        onNodeWithTag("continue-card").assertExists()
+        gate = gate.copy(style = SfwStyle.HIDE)
+        waitUntilDoesNotExist(hasTestTag("continue-row"), 10_000)
+        onNode(card("Alpha")).assertExists()
+    }
+
+    @Test fun deletingATagCountsItsWorksOnlyWhenNoneIsHidden() = runComposeUiTest(400, 900) {
+        val tagged = library(listOf(opened("a", finished = false).copy(contentRating = ContentRating.EROTICA)))
+        runBlocking { tagged.tracking.save(work("d", "Delta", TrackStatus.CURRENT, tags = arrayOf("Cozy"))) }
+        var gate by mutableStateOf(ContentGate(max = ContentRating.PORNOGRAPHIC))
+        setContent {
+            TestHost(tagged) {
+                CompositionLocalProvider(LocalContentGate provides gate) { TrackingScreen(CollectionList(tag = "Cozy"), 400.dp, SectionBar("Cozy", null), {}, {}) }
+            }
+        }
+        waitUntilAtLeastOneExists(card("Alpha"), 10_000)
+        onNode(hasContentDescription("More options") and !hasAnyAncestor(hasTestTag("tracked-card"))).performClick()
+        onNode(hasText("Delete tag")).performClick()
+        waitUntilAtLeastOneExists(hasText("2 works", substring = true), 10_000)
+        gate = ContentGate(max = ContentRating.SUGGESTIVE)
+        waitUntilAtLeastOneExists(hasText("every work that has it", substring = true), 10_000)
+        onNode(hasText("1 work", substring = true)).assertDoesNotExist()
     }
 
     @Test fun aListTheGateEmptiesSaysWhatHidesIt() = runComposeUiTest(400, 900) {

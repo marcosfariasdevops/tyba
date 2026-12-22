@@ -1,0 +1,121 @@
+package io.gitlab.marcosfariasdev.tyba.sharedui.tracking
+
+import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.HistoryEntry
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TrackStatus
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TrackedWork
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.FeedKind
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.ContinueItem
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.withTags
+import io.gitlab.marcosfariasdev.tyba.sharedui.filter.FacetKind
+import io.gitlab.marcosfariasdev.tyba.sharedui.filter.FacetSelection
+import io.gitlab.marcosfariasdev.tyba.sharedui.filter.FacetValue
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertNull
+
+/** docs/library.md: what a collection list holds, what its filters and its search leave of it, and which filters it offers. */
+class CollectionFilterTest {
+    private fun work(id: String, type: ContentType = ContentType.VIDEO, status: TrackStatus = TrackStatus.CURRENT, title: String = id, source: String = "x", tags: List<String> = emptyList()) = TrackedWork(source, id, type, title, status = status, addedAtMillis = 1, updatedAtMillis = 1).withTags(tags)
+
+    private val rows = listOf(
+        work("show", tags = listOf("Cozy")),
+        work("seen", status = TrackStatus.COMPLETED, tags = listOf("Cozy", "Best")),
+        work("comic", ContentType.COMIC, source = "y", tags = listOf("Cozy")),
+        work("untagged"),
+    )
+
+    private fun status(status: TrackStatus) = FacetValue(FacetKind.STATUS, status.name)
+
+    private fun tag(name: String) = FacetValue(FacetKind.WORK_TAG, name)
+
+    private fun source(id: String) = FacetValue(FacetKind.SOURCE, id)
+
+    private fun picks(include: List<FacetValue> = emptyList(), exclude: List<FacetValue> = emptyList()): FacetSelection = exclude.fold(include.fold(FacetSelection()) { s, v -> s.include(v, collectionFacets) }) { s, v -> s.exclude(v, collectionFacets) }
+
+    private fun List<TrackedWork>.ids(by: CollectionFilter) = collection(by).map { it.seriesId }
+
+    private fun ids(vararg include: FacetValue, exclude: List<FacetValue> = emptyList()) = rows.ids(CollectionFilter(facets = picks(include.toList(), exclude)))
+
+    @Test fun aListHoldsItsStatusOrItsTagAndAllWorksHoldsEverything() {
+        assertEquals(listOf("show", "seen", "comic", "untagged"), rows.ids(CollectionFilter()))
+        assertEquals(listOf("show", "comic", "untagged"), rows.ids(CollectionFilter(CollectionList(TrackStatus.CURRENT))))
+        assertEquals(listOf("show", "seen", "comic"), rows.ids(CollectionFilter(CollectionList(tag = "Cozy"))))
+    }
+
+    @Test fun valuesOfOneFacetAddUpAndFacetsNarrowEachOther() {
+        assertEquals(listOf("show", "seen", "comic", "untagged"), ids(status(TrackStatus.CURRENT), status(TrackStatus.COMPLETED)))
+        assertEquals(listOf("show", "comic"), ids(status(TrackStatus.CURRENT), tag("Cozy")))
+        assertEquals(listOf("comic"), ids(mediaFacet(FeedKind.COMICS), mediaFacet(FeedKind.BOOKS)))
+        assertEquals(listOf("comic"), ids(source("y")))
+    }
+
+    @Test fun anExclusionWinsAndKeepsWorksThatHaveNoValue() {
+        assertEquals(listOf("show", "comic", "untagged"), ids(exclude = listOf(tag("Best"))))
+        assertEquals(listOf("show", "comic"), ids(tag("Cozy"), exclude = listOf(tag("Best"))))
+        assertEquals(listOf("show", "seen", "untagged"), ids(exclude = listOf(source("y"))))
+    }
+
+    @Test fun picksThatFitNoWorkLeaveNothing() {
+        assertEquals(emptyList(), ids(status(TrackStatus.COMPLETED), mediaFacet(FeedKind.COMICS)))
+        assertEquals(emptyList(), ids(tag("gone")))
+    }
+
+    @Test fun theSearchFindsEveryWordInTheTitleOrATagWithoutAccents() {
+        val rows = listOf(work("a", title = "Harbor Lights", tags = listOf("Best adaptations")), work("b", title = "Páper Harbor"), work("c", title = "Lantern Street"))
+        assertEquals(listOf("a", "b"), rows.ids(CollectionFilter(query = " harbor ")))
+        assertEquals(listOf("a"), rows.ids(CollectionFilter(query = "HARBOR best")))
+        assertEquals(listOf("b"), rows.ids(CollectionFilter(query = "paper")))
+        assertEquals(emptyList(), rows.ids(CollectionFilter(query = "nothing")))
+    }
+
+    @Test fun anotherListKeepsTheMediaAlone() {
+        val filter = CollectionFilter(CollectionList(), picks(listOf(mediaFacet(FeedKind.COMICS), tag("Cozy"))), "word")
+        assertEquals(filter, filter.over(CollectionList()))
+        val cozy = CollectionList(tag = "Cozy")
+        assertEquals(CollectionFilter(cozy, picks(listOf(mediaFacet(FeedKind.COMICS)))), filter.over(cozy))
+    }
+
+    @Test fun aListContinuesItsOwnWorksAndCountsAnItemAsInProgress() {
+        fun heard(type: ContentType, id: String, source: String = "x") = HistoryEntry(source, id, type, id, "u", lastWatchedAtMillis = 1)
+        val works = listOf(work("a"), work("b", status = TrackStatus.REPEATING, tags = listOf("Cozy")))
+        val all = works.map { ContinueItem(heard(ContentType.VIDEO, "${it.seriesId}-1"), it) } + ContinueItem(heard(ContentType.PODCAST, "show", source = "y"))
+        fun ids(by: CollectionFilter) = all.continuing(by, works.collection(by)).map { it.work?.seriesId ?: it.last.itemId }
+        fun ids(facets: FacetSelection) = ids(CollectionFilter(facets = facets))
+        assertEquals(listOf("a", "b", "show"), ids(CollectionFilter()))
+        assertEquals(listOf("a", "show"), ids(CollectionFilter(CollectionList(TrackStatus.CURRENT))))
+        assertEquals(listOf("b"), ids(CollectionFilter(CollectionList(TrackStatus.REPEATING))))
+        assertEquals(listOf("b"), ids(CollectionFilter(CollectionList(tag = "Cozy"))))
+        assertEquals(listOf("a", "show"), ids(picks(listOf(status(TrackStatus.CURRENT)))))
+        assertEquals(listOf("b"), ids(picks(listOf(tag("Cozy")))))
+        assertEquals(listOf("a", "show"), ids(picks(exclude = listOf(tag("Cozy")))))
+        assertEquals(listOf("show"), ids(picks(listOf(mediaFacet(FeedKind.PODCASTS)))))
+        assertEquals(listOf("a", "b"), ids(picks(exclude = listOf(source("y")))))
+        assertEquals(emptyList(), ids(CollectionFilter(query = "a")))
+    }
+
+    private fun offers(list: CollectionList = CollectionList(), works: List<TrackedWork> = rows, vararg picks: FacetSelection) = collectionOffers(list, works.collection(CollectionFilter(list)), picks.toList()).mapValues { (_, values) -> values.map { it.id } }
+
+    @Test fun aListOffersWhatItsWorksHoldButNotWhatItSetsItself() {
+        assertEquals(
+            mapOf(FacetKind.MEDIA to listOf("SERIES", "COMICS"), FacetKind.STATUS to listOf("CURRENT", "COMPLETED"), FacetKind.WORK_TAG to listOf("Best", "Cozy"), FacetKind.SOURCE to listOf("x", "y")),
+            offers(),
+        )
+        assertNull(offers(CollectionList(TrackStatus.CURRENT))[FacetKind.STATUS])
+        assertNull(offers(CollectionList(tag = "Cozy"))[FacetKind.WORK_TAG])
+        assertEquals(emptyMap(), offers(works = listOf(work("only"))))
+    }
+
+    @Test fun aPickThatFindsNothingAnyMoreIsStillOffered() {
+        val picked = picks(listOf(source("gone")), listOf(status(TrackStatus.DROPPED)))
+        val offered = offers(CollectionList(), listOf(work("only")), picked)
+        assertEquals(mapOf(FacetKind.STATUS to listOf("CURRENT", "DROPPED"), FacetKind.SOURCE to listOf("gone", "x")), offered)
+    }
+
+    @Test fun oneIncludedFamilyIsTheQuickChipsAndAnyOtherMixIsNot() {
+        assertEquals(FeedKind.COMICS, picks(listOf(mediaFacet(FeedKind.COMICS), tag("Cozy"))).singleFamily)
+        assertNull(FacetSelection().singleFamily)
+        assertNull(picks(listOf(mediaFacet(FeedKind.COMICS), mediaFacet(FeedKind.BOOKS))).singleFamily)
+        assertNull(picks(listOf(mediaFacet(FeedKind.COMICS)), listOf(mediaFacet(FeedKind.BOOKS))).singleFamily)
+    }
+}

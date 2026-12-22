@@ -72,10 +72,10 @@
     <plurals name="tracking_tag_delete_body">
         <item quantity="other">它将从 %1$d 部作品上移除。作品仍保留在列表中。</item>
     </plurals>
+    <string name="tracking_tag_delete_body_uncounted">它将从所有带有此标签的作品上移除。作品仍保留在列表中。</string>
     <string name="tracking_collection">收藏</string>
     <string name="tracking_search">搜索%1$s</string>
     <string name="tracking_filter_status">状态</string>
-    <string name="tracking_filter_tag">标签</string>
     <string name="tracking_no_match">没有匹配的作品</string>
     <string name="tracking_continue">继续</string>
     <string name="tracking_continue_after">%1$s 之后</string>

@@ -8,13 +8,6 @@
     </plurals>
     <string name="feed_empty_filtered">Nothing matches these filters.</string>
     <string name="feed_empty_open_subscriptions">Go to Subscriptions</string>
-    <string name="feed_clear_filters">Clear filters</string>
-    <plurals name="feed_filters_applied">
-        <item quantity="one">Filters, %1$d applied</item>
-        <item quantity="other">Filters, %1$d applied</item>
-    </plurals>
-    <string name="feed_active_remove_filter">Remove filter: %1$s</string>
-    <string name="feed_active_remove_exclusion">Remove exclusion: %1$s</string>
     <string name="feed_progress">Updating %1$d / %2$d</string>
     <string name="feed_frequency">Upload frequency</string>
     <string name="feed_frequency_daily">Daily</string>
@@ -24,14 +17,13 @@
     <string name="feed_frequency_monthly">Monthly</string>
     <string name="feed_frequency_rarely">Rarely</string>
     <string name="feed_hide_watched">Hide finished</string>
-    <string name="feed_sources">Sources</string>
-    <string name="feed_hide_watched_help">Hides items you finished: a video or episode watched to the end or marked watched, a comic chapter or book read to the end, an audiobook's last part. Live streams never count as finished.</string>
+    <string name="feed_hide_watched_help">Hides items you finished: a video or episode watched to the end or marked watched, a comic chapter or book read to the end, an audiobook's last part. Live streams never count as finished. Your choice holds in this view and changes no setting.</string>
     <string name="feed_show_watched">Show watched</string>
     <string name="feed_empty_all_watched">You've watched everything here</string>
     <string name="feed_search">Search the feed</string>
     <string name="feed_search_empty">Nothing in the feed matches “%1$s”.</string>
     <string name="feed_search_sources">Search your sources</string>
-    <string name="feed_frequency_help">Subscriptions by the usual gap between their recent uploads, by media family; a gap shorter than a family's first bucket counts as that bucket. Videos: Daily (up to a day and a half), Few a week (up to 4 days), Weekly (up to 2 weeks), Rarely (longer, or too few uploads to tell). Comics, podcasts, books, audiobooks and series of videos: Weekly (up to 10 days, shorter gaps included), Biweekly (up to 20 days), Monthly (up to 45 days), Rarely (longer, or too few uploads to tell). Music (releases, not tracks): Monthly (up to 4 months, shorter gaps included), Rarely (longer, or too few uploads to tell).\n\nPicking more than one shows subscriptions of any picked frequency. Every feed offers only the frequencies its shown subscriptions fall in (Daily, Few a week, Weekly, Biweekly, Monthly, Rarely): Automatic and All count every subscription, and a type feed counts the subscriptions of its family. A frequency a feed does not offer stays saved but does not apply until a feed offers it again.</string>
+    <string name="feed_frequency_help">Subscriptions by the usual gap between their recent uploads, by media family; a gap shorter than a family's first bucket counts as that bucket. Videos: Daily (up to a day and a half), Few a week (up to 4 days), Weekly (up to 2 weeks), Rarely (longer, or too few uploads to tell). Comics, podcasts, books, audiobooks and series of videos: Weekly (up to 10 days, shorter gaps included), Biweekly (up to 20 days), Monthly (up to 45 days), Rarely (longer, or too few uploads to tell). Music (releases, not tracks): Monthly (up to 4 months, shorter gaps included), Rarely (longer, or too few uploads to tell).\n\nPicking more than one shows subscriptions of any picked frequency. Every feed offers only the frequencies its shown subscriptions fall in (Daily, Few a week, Weekly, Biweekly, Monthly, Rarely): Automatic and All count every subscription, and a type feed counts the subscriptions of its family. A frequency you picked keeps narrowing the list when no shown subscription falls in it any more; its chip stays, to remove it.</string>
     <string name="feed_highlights_label">Highlights</string>
     <string name="feed_also_new_label">Also new</string>
     <string name="feed_highlight_series">Series</string>
@@ -104,11 +96,4 @@
         <item quantity="one">%1$d group with older items in the Inbox</item>
         <item quantity="other">%1$d groups with older items in the Inbox</item>
     </plurals>
-    <string name="feed_media_custom">Custom</string>
-    <string name="feed_media_more">More media types</string>
-    <string name="feed_filter_exclude">Exclude</string>
-    <string name="feed_filter_excluded">Exclude: %1$s</string>
-    <string name="feed_filter_included">Include: %1$s</string>
-    <string name="feed_filter_apply">Apply</string>
-    <string name="feed_filter_reset">Reset</string>
 </resources>
