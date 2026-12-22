@@ -100,6 +100,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.atLeastMedium
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.barScroll
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.gridLayout
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.label
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.loadingEntries
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.masked
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.paneSizeClass
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.playAll
@@ -353,7 +354,7 @@ internal fun SeriesScreen(
     state.trackerLinking?.takeUnless { blurred }?.let { service -> tracked?.let { w -> TrackerLinkDialog(w, service, state.items.trackerLinks[service], viewModel.trackerEvents) { viewModel.linkTracker(null) } } }
     if (state.shows(SeriesDialog.FOLLOW)) {
         series?.let { s ->
-            SubscribeDialog(state.items.grouped, route.source, CreatorRef(s.id, s.title, s.poster), { viewModel.hide(SeriesDialog.FOLLOW) }, series = true) { ids, names ->
+            SubscribeDialog(state.items.grouped, route.source, CreatorRef(s.id, s.title, s.poster), { viewModel.hide(SeriesDialog.FOLLOW) }, series = true, masked = blurred) { ids, names ->
                 viewModel.follow(s, ids, names)
             }
         }

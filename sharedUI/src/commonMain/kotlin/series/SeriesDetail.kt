@@ -27,7 +27,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.LinkContext
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.cardShape
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.progress
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.series.ShelfWalk
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.TrackerService
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.updates.NotifyMode
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ChannelRoute
@@ -44,6 +43,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.entryCountText
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.entryLabel
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.groupName
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.languageName
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.loadingEntries
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.offerLook
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.openWeb
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.resumeText
@@ -244,21 +244,6 @@ private fun primary(state: SeriesUiState, body: SeriesBody, isLocal: Boolean, pl
         target = entry?.let { entryLabel(body.terms, it.section.takeIf { body.shelved || body.sections.size > 1 }, it.number) } ?: body.groupName(item),
         resume = resumeText(seen),
     ) { play(item) }
-}
-
-/** The entries that could be opened first are still on their way. */
-internal val SeriesBody.loadingEntries: Boolean get() {
-    val st = shelfState
-    return when {
-        info == null -> true
-
-        // why: the sections reach the page a frame after the series does, and until then it is not a series without entries
-        !shelved -> page == null && info?.series?.sections?.isNotEmpty() == true
-
-        st == null -> true
-
-        else -> st.walk == ShelfWalk.WALKING || listOfNotNull(st.open, st.volumes.firstOrNull()).any { it.complete == null }
-    }
 }
 
 private val SeriesBody.hasEntries: Boolean get() = if (shelved) shelfState?.volumes.orEmpty().any { it.chapters.isNotEmpty() } else page?.items?.isNotEmpty() == true
