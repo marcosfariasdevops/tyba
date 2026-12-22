@@ -185,7 +185,8 @@ class FeedSavedViewsTest : UiTest() {
         vm.uiState.first { it.kind == FeedKind.VIDEOS && it.choices != null }
         vm.savedViews.first { it.entries.isNotEmpty() }
         vm.viewEvents.open(id)
-        val shown = vm.uiState.first { it.kind == FeedKind.AUTOMATIC && it.items?.size == 1 }
+        // why: the kind follows the view at once, and the page of the type feed stays until the view's own page is read
+        val shown = vm.uiState.first { state -> state.kind == FeedKind.AUTOMATIC && state.items.orEmpty().none { it.itemId == "ic1" } && state.items?.size == 1 }
         assertEquals(listOf("ic2"), shown.items.orEmpty().map { it.itemId })
         assertFalse(vm.savedViews.first { it.active != null }.changed)
         assertEquals(FeedKind.VIDEOS, graph.prefs.prefValue(FeedKindPref))
