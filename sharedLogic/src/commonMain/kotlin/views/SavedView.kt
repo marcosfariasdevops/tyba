@@ -1,6 +1,5 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.views
 
-import kotlinx.serialization.KSerializer
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
@@ -8,6 +7,7 @@ import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.decodeFromJsonElement
 import kotlinx.serialization.json.jsonObject
 
 /** A list that keeps saved views (docs/library.md). [key] names it in the stored keys, so it never changes. */
@@ -78,9 +78,9 @@ private val queryKeys = listOf("facets", "mode", "sort", "text", "hideFinished")
 /** The view stored as [stored] under [id]; null for a value that is no view, which stays stored as it is. */
 internal fun savedViewOf(id: String, stored: String): SavedView? {
     val raw = viewObject(stored) ?: return null
-    val head = raw.read(WireView.serializer()) ?: return null
+    val head = raw.read<WireView>() ?: return null
     if (head.name.isBlank()) return null
-    val query = raw.read(WireQuery.serializer())
+    val query = raw.read<WireQuery>()
     return SavedView(id, head.name, query?.toQuery() ?: ViewQuery(), head.created, readable = query != null && head.form <= VIEW_FORM)
 }
 
@@ -104,7 +104,7 @@ internal fun String.withViewFacets(kind: String, change: (ViewFacet) -> ViewFace
 
 private fun JsonElement.changed(kind: String, change: (ViewFacet) -> ViewFacet?): JsonElement {
     val raw = this as? JsonObject ?: return this
-    val facet = raw.read(WireFacet.serializer())?.takeIf { it.kind == kind }?.toFacet() ?: return this
+    val facet = raw.read<WireFacet>()?.takeIf { it.kind == kind }?.toFacet() ?: return this
     val next = change(facet) ?: return this
     return JsonObject(raw + ("id" to JsonPrimitive(next.id)) + (next.name?.let { mapOf("name" to JsonPrimitive(it)) }.orEmpty()))
 }
@@ -122,8 +122,8 @@ private fun viewObject(stored: String): JsonObject? = try {
     null
 }
 
-private fun <T> JsonObject.read(form: KSerializer<T>): T? = try {
-    viewJson.decodeFromJsonElement(form, this)
+private inline fun <reified T> JsonObject.read(): T? = try {
+    viewJson.decodeFromJsonElement<T>(this)
 } catch (_: IllegalArgumentException) {
     null
 }
