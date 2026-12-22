@@ -232,7 +232,8 @@ class DetailPageTest : UiTest() {
 
     /** Leaves a page [from] wide with item [index] of its contents at the top, comes back to it [to] wide and expects the same row there. */
     // why: Compose's StateRestorationTester is not implemented on Skiko, so the test saves through a registry of its own (NavStateTest)
-    private fun ComposeUiTest.leftAndRestored(from: Int, to: Int, index: Int, loading: Boolean = false) {
+    // why: [whileLoading] scrolls the loading rows, which picks another place, so the row is not where the page goes back to
+    private fun ComposeUiTest.leftAndRestored(from: Int, to: Int, index: Int, loading: Boolean = false, whileLoading: (() -> Unit)? = null) {
         val graph = testGraph()
         var saved: Map<String, List<Any?>> = emptyMap()
         var showing by mutableStateOf(true)
@@ -260,14 +261,20 @@ class DetailPageTest : UiTest() {
         }
         runOnIdle {
             width = to
-            if (loading) contents = rows(3, loading = true)
+            if (loading) contents = rows(if (whileLoading == null) 3 else 30, loading = true)
             showing = true
         }
         waitForIdle()
         if (loading) {
             onNodeWithText("Row 41").assertDoesNotExist()
+            whileLoading?.invoke()
+            waitForIdle()
             runOnIdle { contents = rows(100) }
             waitForIdle()
+        }
+        if (whileLoading != null) {
+            onNodeWithText("Row 41").assertDoesNotExist()
+            return
         }
         assertEquals(top, topOf("Row 41"), 1f)
     }
@@ -277,6 +284,12 @@ class DetailPageTest : UiTest() {
     @Test fun aPageSavedNarrowAndRestoredWideKeepsItsRow() = runComposeUiTest(1300, 1000) { leftAndRestored(from = 420, to = 1300, index = 42) }
 
     @Test fun aPageRestoredWhileItsContentsLoadReturnsToItsRow() = runComposeUiTest(1300, 1000) { leftAndRestored(from = 420, to = 420, index = 42, loading = true) }
+
+    @Test fun aPageScrolledWhileItsContentsLoadStaysWhereItWasScrolledTo() = runComposeUiTest(1300, 1000) {
+        leftAndRestored(from = 420, to = 420, index = 42, loading = true) {
+            onNode(contentsGrid).performSemanticsAction(SemanticsActions.ScrollBy) { it(0f, -300f) }
+        }
+    }
 
     @Test fun theBarTakesTheTitleOnceThePanesHeaderIsScrolledAway() = runComposeUiTest(1300, 500) {
         val resize = resizable(1300)

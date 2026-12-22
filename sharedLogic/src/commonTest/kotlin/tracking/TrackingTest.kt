@@ -146,6 +146,34 @@ class TrackingTest {
         assertEquals(TrackStatus.CURRENT, r.status)
     }
 
+    @Test fun episodesMarkedTogetherCountOnTheirWorkAtOnce() = runBlocking {
+        val l = lib()
+        l.history.markWatched(listOf(ep(1), ep(2)))
+        assertEquals(TrackStatus.CURRENT to 2, l.row()!!.let { it.status to it.progress })
+        // why: episode 1 is finished already, so only episode 3 is new
+        l.history.markWatched(listOf(ep(1), ep(3)))
+        assertEquals(TrackStatus.COMPLETED to 3, l.row()!!.let { it.status to it.progress })
+        l.history.markUnwatched("x", listOf("e1", "e3"))
+        assertEquals(1, l.row()!!.progress)
+    }
+
+    @Test fun rewatchedEpisodesMarkedTogetherCompleteWhereverTheLastOneIs() = runBlocking {
+        val l = lib()
+        l.tracking.save(l.tracking.newWork("x", series).copy(status = TrackStatus.REPEATING))
+        l.history.markWatched(listOf(ep(3), ep(1), ep(2)))
+        val r = l.row()!!
+        assertEquals(TrackStatus.COMPLETED, r.status)
+        assertEquals(1, r.repeats)
+    }
+
+    @Test fun markingEpisodesOfSeveralWorksCountsEach() = runBlocking {
+        val l = lib()
+        val other = ep(1).copy(itemId = "o1", entry = EntryRef("s2", "Other", "a", 1, 1.0))
+        l.history.markWatched(listOf(ep(1), other, ep(2)))
+        assertEquals(2, l.row()!!.progress)
+        assertEquals(1, l.db.tracked().get("x", "s2")!!.progress)
+    }
+
     @Test fun completedByHandSetsTheFinishDateOnce() {
         val r = TrackedWork("x", "s1", ContentType.VIDEO, "Show", addedAtMillis = 0, updatedAtMillis = 0)
         val done = r.withStatus(TrackStatus.COMPLETED, "2026-01-02")

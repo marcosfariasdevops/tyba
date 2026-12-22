@@ -13,6 +13,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.parseUnsignedExtensi
 import io.gitlab.marcosfariasdev.tyba.testing.TestGraph
 import io.gitlab.marcosfariasdev.tyba.testing.TestThreads
 import io.gitlab.marcosfariasdev.tyba.testing.testGraph
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
@@ -426,6 +427,54 @@ globalThis.extension = {
         val open = assertNotNull(shelf.until { it.open?.complete == true }.open)
         assertEquals(listOf("c1-1", "c1-2", "c1-3", "c1-4"), open.chapters.map { it.id })
         assertEquals(false, open.more)
+    }
+
+    @Test fun loadAllSaysWhileItRunsAndStopsAtItsLimit() = run(pagedSectionsCode) { lib, scope, _ ->
+        val held = CompletableDeferred<Unit>()
+        var asked = 0
+        val endless = object : SeriesRepository by lib.seriesRepository {
+            override suspend fun sectionEntries(source: String, seriesId: String, sectionId: String, cursor: String?, series: Series?): Page<Item> {
+                if (cursor == null) return lib.seriesRepository.sectionEntries(source, seriesId, sectionId, null, series)
+                held.await()
+                asked++
+                return Page(listOf(Item("x$asked", ContentType.COMIC, "More", "https://c.test/x$asked", entry = EntryRef("m", "Manga", "v1", 1, 100.0 + asked))), "next$asked")
+            }
+        }
+        val series = lib.seriesRepository.info(SRC, "m").series
+        val shelf = on(scope) { SeriesShelf(scope, endless, lib.prefs, SRC, series, null, false) }
+        shelf.until { it.open?.chapters?.size == 2 }
+        on(scope) { shelf.rest("v1", 3) }
+        assertEquals(true, shelf.until { it.open?.loadingRest == true }.open?.more)
+        held.complete(Unit)
+        val open = assertNotNull(shelf.until { it.open?.loadingRest == false && it.open?.chapters?.size == 5 }.open)
+        assertEquals(3, asked)
+        assertEquals(true, open.more)
+    }
+
+    @Test fun chaptersPickedDuringTheWalkStayPickedOnceTheVolumesAreKnown() = run(pagedCode(25)) { lib, scope, _ ->
+        history("c14", finished = false)
+        lib.seriesRepository.setGrouping(SRC, "m", 5, false)
+        val held = CompletableDeferred<Unit>()
+        val slow = object : SeriesRepository by lib.seriesRepository {
+            override suspend fun sectionEntries(source: String, seriesId: String, sectionId: String, cursor: String?, series: Series?): Page<Item> {
+                if (cursor != null) held.await()
+                return lib.seriesRepository.sectionEntries(source, seriesId, sectionId, cursor, series)
+            }
+        }
+        val series = lib.seriesRepository.info(SRC, "m").series
+        val shelf = on(scope) { SeriesShelf(scope, slow, lib.prefs, SRC, series, null, true) }
+        shelf.until { it.walk == ShelfWalk.WALKING && it.open?.chapters?.size == 10 }
+        on(scope) {
+            shelf.toggle("c3")
+            shelf.toggle("c8")
+        }
+        assertEquals(2, shelf.until { it.selected.size == 2 }.selectedEntries)
+        held.complete(Unit)
+        val s = shelf.until { it.walk == ShelfWalk.DONE && it.volumes.size == 5 && it.chosen == "block:1" }
+        assertEquals("block:1", s.open?.id)
+        assertEquals(listOf("c3", "c8"), s.picked.map { it.shown.id })
+        on(scope) { shelf.clearSelection() }
+        assertEquals("block:1", shelf.until { it.selected.isEmpty() }.open?.id)
     }
 
     @Test fun pickingRowsSelectsEveryReleaseOfEach() = run(translationsCode()) { lib, _, make ->
