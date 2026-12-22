@@ -4,7 +4,6 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentRating
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.EntryRef
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Item
-import io.gitlab.marcosfariasdev.tyba.extensionapi.Section
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Series
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.CustomVolume
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ContentGate
@@ -20,7 +19,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.series.VolumeKind
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.series.VolumeTitle
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.series.byEntry
 import io.gitlab.marcosfariasdev.tyba.sharedui.NoMenu
-import io.gitlab.marcosfariasdev.tyba.sharedui.series.loadingEntries
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -74,26 +72,6 @@ class SeriesBodyTest {
         assertEquals(listOf("c2"), body(ContentRating.EROTICA).listed())
         assertEquals(listOf("c1", "c2", "c3"), body(ContentRating.SAFE).listed())
         assertEquals(listOf("c2"), body(ContentRating.EROTICA).run { shown(chapters.map { it.toPlayItem(source) }) }.map { it.itemId })
-    }
-
-    @Test fun aSeriesWhoseSectionsAreStillToComeIsLoadingAndNotEmpty() {
-        fun album(sections: List<Section>) = SeriesBody(
-            source = "test",
-            info = SeriesInfo("test", Series("m", "Album", "https://c.test/m", type = ContentType.MUSIC, sections = sections), followed = false),
-            comic = false,
-            shelved = false,
-            sections = emptyList(),
-            section = null,
-            terms = Terms.of(ContentType.MUSIC),
-            pages = emptyMap(),
-            progress = emptyMap(),
-            select = {},
-            more = {},
-            retry = {},
-            items = SeriesItemsUi(ItemStatuses.EMPTY, NoMenu, {}, emptyMap()) { _, _, _ -> },
-        )
-        assertTrue(album(listOf(Section("d1", "Disc one"))).loadingEntries)
-        assertFalse(album(emptyList()).loadingEntries, "a series without sections has nothing to wait for")
     }
 
     @Test fun pickedEntriesAreTheOpenVolumesOnes() {

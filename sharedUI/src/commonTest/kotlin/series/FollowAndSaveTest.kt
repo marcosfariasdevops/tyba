@@ -127,6 +127,14 @@ globalThis.extension = {
         unnamed()
     }
 
+    @Test fun theFollowDialogOfABlurredPageDoesNotNameTheWork() = runComposeUiTest(420, 2000) {
+        open(gate = ContentGate(sfwMode = true, style = SfwStyle.BLUR, adultSources = setOf("c.ext")))
+        waitFor(hasText("Follow") and hasClickAction())
+        click("Follow")
+        waitFor(hasTestTag("subscribe-dialog"))
+        onAllNodes(hasText("Manga", substring = true), useUnmergedTree = true).assertCountEquals(0)
+    }
+
     @Test fun aBlurredPageDoesNotOfferToLinkTheWork() = runComposeUiTest(420, 2000) {
         open(gate = ContentGate(sfwMode = true, style = SfwStyle.BLUR, adultSources = setOf("c.ext")))
         val more = hasContentDescription("More options") and hasAnyAncestor(hasTestTag("detail-actions"))
