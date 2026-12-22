@@ -654,11 +654,6 @@ private fun ChapterRow(b: SeriesBody, st: ShelfState, entry: EntryTranslations, 
     val selecting = st.selected.isNotEmpty()
     val picked = entry.itemIds.any { it in st.selected }
     val reading = !read && seen != null && !seen.finished
-    val tone = when {
-        reading -> MaterialTheme.colorScheme.primary
-        read -> MaterialTheme.colorScheme.outline
-        else -> MaterialTheme.colorScheme.onSurface
-    }
     MediaRow(
         row.ui, row.menu, if (shelf != null && selecting) ({ shelf.toggle(entry) }) else onClick,
         modifier = if (picked) Modifier.background(MaterialTheme.colorScheme.secondaryContainer) else Modifier,
@@ -669,12 +664,7 @@ private fun ChapterRow(b: SeriesBody, st: ShelfState, entry: EntryTranslations, 
         // why: a chapter row is led by its number, not artwork with a progress bar
         progress = null,
         creatorLink = false,
-        leading = {
-            Column(Modifier.width(48.dp).testTag("chapter-number"), horizontalAlignment = Alignment.CenterHorizontally) {
-                Text(play.entry?.number?.let { entryNumberText(it) }.orEmpty(), style = MaterialTheme.typography.titleMedium, color = tone, maxLines = 1)
-                if (read) Icon(Icons.Default.Check, null, Modifier.size(16.dp), tint = tone)
-            }
-        },
+        leading = { EntryNumber(play.entry?.number, started = reading, finished = read) },
         onSelect = shelf?.takeIf { b.selectable }?.let { s -> { s.toggle(entry) } },
         selected = if (selecting) picked else null,
         menuSection = languagesSection(entry, b.source, comic = true, b.items.statuses, open),
@@ -684,6 +674,24 @@ private fun ChapterRow(b: SeriesBody, st: ShelfState, entry: EntryTranslations, 
             if (status.downloaded) Icon(Icons.Default.DownloadDone, stringResource(CoreRes.string.dlmenu_badge), Modifier.padding(end = Spacing.sm), tint = MaterialTheme.colorScheme.onSurfaceVariant)
         },
     )
+}
+
+/** What leads a row that has no artwork: the entry's [number], or [icon] for an entry without one, marked while it is [started] and checked once [finished]. */
+@Composable
+internal fun EntryNumber(number: Double?, started: Boolean, finished: Boolean, icon: ImageVector? = null) {
+    val tone = when {
+        started -> MaterialTheme.colorScheme.primary
+        finished -> MaterialTheme.colorScheme.outline
+        else -> MaterialTheme.colorScheme.onSurface
+    }
+    Column(Modifier.width(48.dp).testTag("chapter-number"), horizontalAlignment = Alignment.CenterHorizontally) {
+        if (number == null && icon != null) {
+            Icon(icon, null, Modifier.size(24.dp), tint = tone)
+        } else {
+            Text(number?.let { entryNumberText(it) }.orEmpty(), style = MaterialTheme.typography.titleMedium, color = tone, maxLines = 1)
+        }
+        if (finished) Icon(Icons.Default.Check, null, Modifier.size(16.dp), tint = tone)
+    }
 }
 
 /** What an entry's row draws ([ui]) and offers ([menu]), and whether it waits in the Inbox ([new]). */
@@ -704,7 +712,7 @@ private fun entryRow(b: SeriesBody, st: ShelfState, entry: EntryTranslations, pl
 
 /** The mark of an entry that waits in the Inbox: published and not opened yet, which says nothing about how far it is read. The row says it to a screen reader. */
 @Composable
-private fun NewBadge() = Badge(Modifier.padding(end = Spacing.sm).clearAndSetSemantics {}, containerColor = MaterialTheme.colorScheme.tertiary) { Text(stringResource(CoreRes.string.series_entry_new)) }
+internal fun NewBadge() = Badge(Modifier.padding(end = Spacing.sm).clearAndSetSemantics {}, containerColor = MaterialTheme.colorScheme.tertiary) { Text(stringResource(CoreRes.string.series_entry_new)) }
 
 /** An episode as a list row led by its 16:9 thumbnail with the progress bar, dimmed once watched; its menu is the item menu of any row (ADR 0002). */
 @Composable

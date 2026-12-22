@@ -20,7 +20,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.MenuBook
-import androidx.compose.material.icons.automirrored.filled.PlaylistPlay
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Block
 import androidx.compose.material.icons.filled.Check
@@ -216,7 +215,7 @@ private fun DetailArtwork(art: DetailArt, identity: DetailIdentity, wide: Boolea
 
         is DetailArt.Collage -> Box(Modifier.width(artWidth(CardShape.LANDSCAPE, wide)).aspectRatio(CardShape.LANDSCAPE.aspect).clip(MaterialTheme.shapes.large)) {
             val thumbnails = if (blurred) emptyList() else art.thumbnails
-            Mosaic(thumbnails, Icons.AutoMirrored.Filled.PlaylistPlay, Modifier.matchParentSize(), thumbnails.map { identity.source })
+            Mosaic(thumbnails, art.emptyIcon, Modifier.matchParentSize(), thumbnails.indices.map { art.sources.getOrNull(it) ?: identity.source })
         }
     }
 }

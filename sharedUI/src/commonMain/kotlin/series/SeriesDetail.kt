@@ -7,6 +7,7 @@ import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.Image
 import androidx.compose.material.icons.filled.Link
 import androidx.compose.material.icons.filled.Restore
+import androidx.compose.material.icons.filled.Shuffle
 import androidx.compose.material.icons.filled.Translate
 import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material3.MaterialTheme
@@ -22,6 +23,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.tagList
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.LinkContext
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.cardShape
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.progress
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.series.ShelfWalk
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.TrackerService
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.updates.NotifyMode
@@ -34,12 +36,14 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.SeriesRoute
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.TagRoute
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.TitleLanguageUi
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.VolumeDialog
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.duration
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.entryCountText
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.entryLabel
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.languageName
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.offerLook
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.openWeb
-import io.gitlab.marcosfariasdev.tyba.sharedui.core.pageProgress
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.resumeText
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.sourceLabel
-import io.gitlab.marcosfariasdev.tyba.sharedui.core.timeProgress
 import io.gitlab.marcosfariasdev.tyba.sharedui.detail.DetailAbout
 import io.gitlab.marcosfariasdev.tyba.sharedui.detail.DetailAction
 import io.gitlab.marcosfariasdev.tyba.sharedui.detail.DetailActions
@@ -60,6 +64,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.detail.DetailTag
 import io.gitlab.marcosfariasdev.tyba.sharedui.detail.PublicationStatus
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.local_remove
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.playlists_shuffle
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.series_download_pick
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracker_link_anilist
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracker_link_mal
@@ -68,12 +73,18 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracker_linked_mal
 import io.gitlab.marcosfariasdev.tyba.sharedui.tracking.LibraryEntry
 import io.gitlab.marcosfariasdev.tyba.sharedui.tracking.trackStatusLabel
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
-import io.gitlab.marcosfariasdev.tyba.uicore.resources.detail_resume_at
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.media_link_menu
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.series_cover_change
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.series_organize
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.title_language_more
 import org.jetbrains.compose.resources.stringResource
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.ItemAction as ItemOffer
+
+/** The series can bring something new: an album is published once, unless its source says it still grows. */
+private val SeriesUiState.canFollow: Boolean get() {
+    val series = info?.series
+    return series?.type != ContentType.MUSIC || series.ongoing == true
+}
 
 /** What the detail of a series asks for, as plain functions: the page and its ViewModel do it. */
 internal class SeriesDetailEvents(
@@ -86,6 +97,10 @@ internal class SeriesDetailEvents(
     val notify: (NotifyMode) -> Unit,
     val inInbox: (Boolean) -> Unit,
     val linkTracker: (TrackerService) -> Unit,
+    /** Marks an item finished, or not. */
+    val mark: (PlayItem, Boolean) -> Unit,
+    /** Plays a list in its order. */
+    val playAll: (List<PlayItem>) -> Unit,
     /** What the synopsis' links do, and their items' menu. */
     val links: LinkEvents,
     val menu: ItemMenuEvents,
@@ -93,7 +108,8 @@ internal class SeriesDetailEvents(
 
 /**
  * The series page's [state] and entries ([body]) as a detail page shows them (docs/ui.md, "Detail pages"): saving, following and the bell are
- * three independent actions, and a part the source does not know is left out. [notice] is the page's own recovery of a failed load.
+ * three independent actions, and a part the source does not know is left out. A book on this device is one book: it has no volumes,
+ * chapters or downloads of its own, and its place is a share of its text. [notice] is the page's own recovery of a failed load.
  */
 @Composable
 internal fun seriesDetail(
@@ -106,7 +122,6 @@ internal fun seriesDetail(
 ): DetailModel {
     val series = state.info?.series
     val tracked = state.tracked
-    // why: docs/reader.md, a book on this device has no source to follow
     val isLocal = route.source == LOCAL_SOURCE
     val sub = state.subscription?.takeIf { state.followed }
     val follow = DetailFollow(
@@ -116,26 +131,34 @@ internal fun seriesDetail(
         enabled = series != null || state.followed,
     )
     return DetailModel(
-        identity(route, state, title, events),
+        identity(route, state, body, title, events),
         DetailActions(
-            primary = if (isLocal && !state.hasCopy) null else primary(state, body, events.play),
+            primary = if (isLocal && !state.hasCopy) null else primary(state, body, isLocal, events.play),
             save = DetailSave(tracked?.let { trackStatusLabel(it.status, it.type) }, enabled = series != null) { events.show(SeriesDialog.EDIT) },
-            follow = follow.takeUnless { isLocal },
-            secondary = if (body.shelved) {
-                listOf(DetailAction(stringResource(Res.string.series_download_pick), Icons.Default.Download, enabled = series != null) { events.show(SeriesDialog.DOWNLOAD) })
-            } else {
-                emptyList()
+            // why: docs/reader.md, a book on this device has no source to follow; a follow made before can always be undone
+            follow = follow.takeIf { !isLocal && (state.followed || state.canFollow) },
+            secondary = when {
+                isLocal -> emptyList()
+                body.shelved -> listOf(DetailAction(stringResource(Res.string.series_download_pick), Icons.Default.Download, enabled = series != null) { events.show(SeriesDialog.DOWNLOAD) })
+                series?.type == ContentType.MUSIC -> listOf(shuffle(body, events.playAll))
+                else -> emptyList()
             },
             overflow = overflow(state, body, isLocal, events),
         ),
-        progress(state, body),
+        if (isLocal) bookProgress(state, body) else progress(state, body),
         about(route, state, body, title, events),
         notice,
     )
 }
 
 @Composable
-private fun identity(route: SeriesRoute, state: SeriesUiState, title: TitleLanguageUi, events: SeriesDetailEvents): DetailIdentity {
+private fun shuffle(body: SeriesBody, playAll: (List<PlayItem>) -> Unit): DetailAction {
+    val tracks = body.page?.items?.let(body::shown).orEmpty().filter { it.unavailable == null }
+    return DetailAction(stringResource(Res.string.playlists_shuffle), Icons.Default.Shuffle, enabled = tracks.isNotEmpty()) { playAll(tracks.shuffled()) }
+}
+
+@Composable
+private fun identity(route: SeriesRoute, state: SeriesUiState, body: SeriesBody, title: TitleLanguageUi, events: SeriesDetailEvents): DetailIdentity {
     val info = state.info
     val series = info?.series
     val nav = LocalShell.current.nav
@@ -165,12 +188,20 @@ private fun identity(route: SeriesRoute, state: SeriesUiState, title: TitleLangu
         status = series?.ongoing?.let { if (it) PublicationStatus.ONGOING else PublicationStatus.COMPLETE },
         originalTitle = series?.let { it.originalTitle ?: it.title },
         banner = series?.banner,
+        summary = if (body.audio) listing(body) else null,
     )
+}
+
+/** "12 tracks · 48:20": how much there is to listen to, once every entry is listed; the length only when each of them has one. */
+@Composable
+private fun listing(body: SeriesBody): String? {
+    val total = body.total?.takeIf { it > 0 } ?: return null
+    return listOfNotNull(entryCountText(body.terms.entry, total), body.seconds?.let { duration(it) }).joinToString(" · ")
 }
 
 /** The entry to carry on with, else the first one; nothing while the entries failed to load, since the contents say so and try again. */
 @Composable
-private fun primary(state: SeriesUiState, body: SeriesBody, play: (PlayItem) -> Unit): DetailPrimary? {
+private fun primary(state: SeriesUiState, body: SeriesBody, isLocal: Boolean, play: (PlayItem) -> Unit): DetailPrimary? {
     val item = state.continuing?.item ?: body.first ?: return when {
         state.info?.error != null -> null
         body.loadingEntries -> DetailPrimary.Loading
@@ -179,16 +210,24 @@ private fun primary(state: SeriesUiState, body: SeriesBody, play: (PlayItem) -> 
     }
     val step = when {
         state.continuing != null -> DetailStep.CONTINUE
+
+        // why: an album is played, over and over, and not started once
+        item.type == ContentType.MUSIC -> DetailStep.OPEN
+
         body.finished == 0 -> DetailStep.START
+
         body.finished == body.total -> DetailStep.AGAIN
+
         else -> DetailStep.OPEN
     }
     val seen = (body.shelfState?.progress ?: body.progress)[item.itemId]
+    // why: the only section of a list is not worth naming, and a book on this device has neither sections nor entries
+    val entry = item.entry.takeUnless { isLocal || (step == DetailStep.OPEN && item.type == ContentType.MUSIC) }
     return DetailPrimary.Ready(
         step,
         item.type,
-        target = item.entry?.let { entryLabel(body.terms, it.section, it.number) },
-        resume = pageProgress(seen) ?: timeProgress(seen)?.let { stringResource(CoreRes.string.detail_resume_at, it) },
+        target = entry?.let { entryLabel(body.terms, it.section.takeIf { body.shelved || body.sections.size > 1 }, it.number) },
+        resume = resumeText(seen),
     ) { play(item) }
 }
 
@@ -211,11 +250,24 @@ private val SeriesBody.finished: Int get() = shelfState?.finished ?: progress.va
 /** How many entries the series has; null while that is not known, which a series listing one of its sections never tells. */
 private val SeriesBody.total: Int? get() = if (shelved) shelfState?.total else page?.takeIf { sections.size == 1 && it.next == null && it.error == null }?.items?.size
 
-// why: a series without a shelf lists one section at a time, so only its library entry knows how far the user is over all of them
-private fun progress(state: SeriesUiState, body: SeriesBody): DetailProgress? = if (body.shelved) {
-    body.shelfState?.let { DetailProgress(it.finished, it.total, body.terms.entry) }
-} else {
-    state.tracked?.let { DetailProgress(it.progress, it.total, body.terms.entry) }
+/** How long the whole series is, in seconds; null while an entry is still to be listed or has no length. */
+private val SeriesBody.seconds: Long? get() {
+    val entries = page?.items.takeIf { total != null } ?: return null
+    return entries.sumOf { it.durationSeconds ?: return null }.takeIf { it > 0 }
+}
+
+// why: a series without a shelf lists one section at a time, so only its library entry knows how far the user is over all of them, unless it has just the one
+private fun progress(state: SeriesUiState, body: SeriesBody): DetailProgress? = when {
+    body.shelved -> body.shelfState?.let { DetailProgress(it.finished, it.total, body.terms.entry) }
+    body.audio && body.total != null && state.info?.series?.type != ContentType.MUSIC -> DetailProgress(body.finished, body.total, body.terms.entry)
+    else -> state.tracked?.let { DetailProgress(it.progress, it.total, body.terms.entry) }
+}
+
+/** The share of its text the reader is past, and the heading there. */
+private fun bookProgress(state: SeriesUiState, body: SeriesBody): DetailProgress? {
+    val seen = body.shelfState?.progress?.values?.firstOrNull()
+    val contents = state.info?.contents.orEmpty()
+    return seen?.progress?.percent?.let { DetailProgress(it, 100, location = contents.getOrNull(contents.readingAt(seen))?.title) }
 }
 
 @Composable
@@ -228,7 +280,9 @@ private fun about(route: SeriesRoute, state: SeriesUiState, body: SeriesBody, ti
     return DetailAbout(
         synopsis = text?.let { DetailSynopsis(it, LinkContext(route.source), events.links, events.menu, onPlay = events.play) },
         facts = listOf(
-            DetailFact(DetailFactKind.ENTRIES, body.total?.toString().orEmpty()),
+            DetailFact(DetailFactKind.NARRATOR, body.page?.walk?.items.orEmpty().flatMap { it.narrators }.distinct().joinToString(", ")),
+            DetailFact(DetailFactKind.ENTRIES, body.total?.takeIf { route.source != LOCAL_SOURCE }?.toString().orEmpty()),
+            DetailFact(DetailFactKind.DURATION, body.seconds?.let { duration(it) }.orEmpty()),
             DetailFact(DetailFactKind.LANGUAGES, series?.languages.orEmpty().joinToString(", ") { languageName(it) }),
         ),
         tags = series?.sourceTags.orEmpty().map { t ->
@@ -249,15 +303,25 @@ private val Series.sourceTags: List<Tag> get() = tags.ifEmpty { genres.map { Tag
 @Composable
 private fun overflow(state: SeriesUiState, body: SeriesBody, isLocal: Boolean, events: SeriesDetailEvents): List<DetailAction> {
     val loaded = state.info != null
+    // why: a book on this device is one entry, so there is nothing in it to group
+    val volumes = body.shelved && !isLocal
     return listOfNotNull(
         events.moreLanguages?.let { DetailAction(stringResource(CoreRes.string.title_language_more), Icons.Default.Translate, onClick = it) },
         if (isLocal && state.hasCopy) DetailAction(stringResource(Res.string.local_remove), Icons.Default.Delete, loaded) { events.show(SeriesDialog.REMOVE_COPY) } else null,
-        if (body.shelved) DetailAction(stringResource(body.words.new), Icons.Default.Add, loaded) { events.volume(VolumeDialog.Create()) } else null,
-        if (body.shelved) DetailAction(stringResource(CoreRes.string.series_organize), Icons.Default.Tune, loaded) { events.volume(VolumeDialog.Organize) } else null,
-        if (body.shelfState?.custom?.isNotEmpty() == true) DetailAction(stringResource(body.words.restore), Icons.Default.Restore) { events.volume(VolumeDialog.Restore) } else null,
+        if (isLocal && state.hasCopy) body.first?.let { markBook(it, body, events.mark) } else null,
+        if (volumes) DetailAction(stringResource(body.words.new), Icons.Default.Add, loaded) { events.volume(VolumeDialog.Create()) } else null,
+        if (volumes) DetailAction(stringResource(CoreRes.string.series_organize), Icons.Default.Tune, loaded) { events.volume(VolumeDialog.Organize) } else null,
+        if (volumes && body.shelfState?.custom?.isNotEmpty() == true) DetailAction(stringResource(body.words.restore), Icons.Default.Restore) { events.volume(VolumeDialog.Restore) } else null,
         DetailAction(stringResource(CoreRes.string.series_cover_change), Icons.Default.Image, onClick = events.pickCover),
         DetailAction(stringResource(CoreRes.string.media_link_menu), Icons.Default.Link) { events.show(SeriesDialog.LINK) },
     ) + if (state.tracked?.type in TRACKER_TYPES) trackerLinks(state.items, events.linkTracker) else emptyList()
+}
+
+@Composable
+private fun markBook(book: PlayItem, body: SeriesBody, mark: (PlayItem, Boolean) -> Unit): DetailAction {
+    val read = body.shelfState?.progress?.get(book.itemId)?.finished == true
+    val (label, icon) = offerLook(ItemOffer.Watched(read), paged = true)
+    return DetailAction(stringResource(label), icon) { mark(book, !read) }
 }
 
 private val TRACKER_TYPES = setOf(ContentType.VIDEO, ContentType.LIVE, ContentType.COMIC)

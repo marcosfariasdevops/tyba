@@ -534,7 +534,7 @@ fun App(modifier: Modifier = Modifier, desktop: DesktopUi? = null, lock: AppLock
                         entry<LibraryRoute> { Tab(tabs, LibraryRoute) { LibraryScreen(onPlay = player::open, onPlayFrom = player::open, onShowPlayer = { player.expanded = true }) } }
                         entry<BrowseRoute> { Tab(tabs, BrowseRoute) { BrowseScreen(search, onPlay = player::open) } }
                         entry<ChannelRoute> { route -> ChannelScreen(route, onPlay = player::open, onBack = back, onOpenPlaylist = navigator::openPlaylist) }
-                        entry<SeriesRoute> { route -> SeriesScreen(route, onPlay = player::open, onBack = back) }
+                        entry<SeriesRoute> { route -> SeriesScreen(route, onPlay = player::open, onBack = back, onPlayFrom = player::open) }
                         entry<MediaLinkRoute> { route -> MediaLinkScreen(route, onPlay = player::open, onBack = back) }
                         entry<RemotePlaylistRoute> { route -> RemotePlaylistScreen(route, onPlay = player::open, onBack = back) }
                         entry<TagRoute> { route -> TagScreen(route, onPlay = player::open, onBack = back) }

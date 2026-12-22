@@ -2,25 +2,14 @@ package io.gitlab.marcosfariasdev.tyba.sharedui.remoteplaylist
 
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.grid.GridItemSpan
+import androidx.compose.foundation.lazy.grid.LazyGridScope
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.PlaylistPlay
-import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.LibraryAdd
-import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material.icons.filled.Shuffle
 import androidx.compose.material.icons.outlined.VideoLibrary
-import androidx.compose.material3.Button
-import androidx.compose.material3.Icon
-import androidx.compose.material3.LinearWavyProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -28,39 +17,27 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import io.gitlab.marcosfariasdev.tyba.extensionapi.CreatorRef
-import io.gitlab.marcosfariasdev.tyba.extensionapi.Item
-import io.gitlab.marcosfariasdev.tyba.extensionapi.PlaylistRef
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.FeedDensity
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.LayoutScreen
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.HiddenBy
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.CardShape
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.playlists.PREVIEW_COUNT
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefStore
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.AppBar
-import io.gitlab.marcosfariasdev.tyba.sharedui.core.BarKind
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ChannelRoute
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.EmptyState
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.GateOrEmpty
-import io.gitlab.marcosfariasdev.tyba.sharedui.core.HeaderBeside
-import io.gitlab.marcosfariasdev.tyba.sharedui.core.HeaderButton
-import io.gitlab.marcosfariasdev.tyba.sharedui.core.HeaderButtonStyle
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.GridLayout
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ItemMenuEvents
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.LoadingBar
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalContentGate
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalShell
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.MediaEntry
-import io.gitlab.marcosfariasdev.tyba.sharedui.core.MediaGrid
-import io.gitlab.marcosfariasdev.tyba.sharedui.core.PlaylistHeader
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.PrefState
-import io.gitlab.marcosfariasdev.tyba.sharedui.core.RefreshBox
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.RemotePlaylistRoute
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ViewAction
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.barScroll
@@ -73,20 +50,25 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.playAll
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.relativeTime
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberBarScroll
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberPref
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.sourceLabel
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.withoutHidden
-import io.gitlab.marcosfariasdev.tyba.sharedui.playlists.OriginChips
-import io.gitlab.marcosfariasdev.tyba.sharedui.playlists.OriginKind
-import io.gitlab.marcosfariasdev.tyba.sharedui.playlists.PlaylistOrigin
+import io.gitlab.marcosfariasdev.tyba.sharedui.detail.DetailActions
+import io.gitlab.marcosfariasdev.tyba.sharedui.detail.DetailArt
+import io.gitlab.marcosfariasdev.tyba.sharedui.detail.DetailContents
+import io.gitlab.marcosfariasdev.tyba.sharedui.detail.DetailCreator
+import io.gitlab.marcosfariasdev.tyba.sharedui.detail.DetailIdentity
+import io.gitlab.marcosfariasdev.tyba.sharedui.detail.DetailModel
+import io.gitlab.marcosfariasdev.tyba.sharedui.detail.DetailPage
+import io.gitlab.marcosfariasdev.tyba.sharedui.detail.DetailSave
+import io.gitlab.marcosfariasdev.tyba.sharedui.playlists.playlistPrimary
+import io.gitlab.marcosfariasdev.tyba.sharedui.playlists.playlistSecondary
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.playlist_remote_empty
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.playlists_play_all
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.playlists_save_synced
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.playlists_shuffle
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.playlists_synced
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.channel_failed
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.channel_playlist_count
-import kotlinx.coroutines.flow.map
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.detail_fact_entries
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.koinInject
@@ -116,94 +98,101 @@ internal fun RemotePlaylistScreen(route: RemotePlaylistRoute, onPlay: (PlayItem)
 
 @Composable
 private fun RemotePlaylistContent(state: RemotePlaylistUiState, events: RemotePlaylistEvents, route: RemotePlaylistRoute, onPlay: (PlayItem) -> Unit, onBack: () -> Unit, lastShape: PrefState<CardShape>) {
-    val density = state.density
-    val scope = rememberCoroutineScope()
     val items = state.items
-    val cursor = state.cursor
-    val savedPlaylist = state.saved
-    val saved = savedPlaylist != null
-    val shape = lastShape.value
-
+    val shown = items?.withoutHidden({ it.ui.item.source }, { it.ui.item.contentRating })
+    val hiddenBy = items?.let { all -> LocalContentGate.current.emptiedBy(all, { it.ui.item.source }, { it.ui.item.contentRating }) }
+    val label = stringResource(CoreRes.string.detail_fact_entries)
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val width = maxWidth
-        val scroll = rememberBarScroll(BarKind.Medium)
-        Column(Modifier.fillMaxSize().barScroll(scroll)) {
-            AppBar(route.title, onBack = onBack, scroll = scroll, flexible = true) { ViewAction(LayoutScreen.REMOTE_PLAYLIST, density, width, events.onDensity) }
-            if (state.busy) LinearWavyProgressIndicator(Modifier.fillMaxWidth())
-            val d = density
-            val header: @Composable (Dp, Dp) -> Unit = { inset, headerWidth ->
-                val loaded = items.orEmpty()
-                val thumbs = if (loaded.isEmpty()) listOfNotNull(route.thumbnail) else loaded.take(PREVIEW_COUNT).map { it.ui.item.thumbnail }
-                val count = if (route.itemCount >= 0) {
-                    route.itemCount.toInt()
-                } else if (cursor == null && loaded.isNotEmpty()) {
-                    loaded.size
-                } else {
-                    null
+        val scroll = rememberBarScroll()
+        DetailPage(
+            remotePlaylistDetail(state, events, route, onPlay),
+            "playlist",
+            events.onSfwOff,
+            bar = { title ->
+                Column {
+                    AppBar(title, onBack = onBack, scroll = scroll) { ViewAction(LayoutScreen.REMOTE_PLAYLIST, state.density, width, events.onDensity) }
+                    LoadingBar(state.busy)
                 }
-                val play: (Boolean) -> Unit = { shuffle ->
-                    val all = loaded.map { it.ui.item }
-                    scope.launch { playAll(if (shuffle) all.shuffled() else all, events.menu, onPlay) }
-                }
-                PlaylistHeader(route.title, thumbs, listOfNotNull(count?.let { stringResource(CoreRes.string.channel_playlist_count, it) }), inset, headerWidth, sources = thumbs.map { route.source }, chips = {
-                    OriginChips(
-                        PlaylistOrigin(if (saved) OriginKind.SYNCED else OriginKind.REMOTE, route.source, savedPlaylist?.syncedAtMillis, route.creatorId?.let { ChannelRoute(route.source, it, route.creatorName, route.creatorAvatar) }),
-                        state.sources,
-                    )
-                }) {
-                    HeaderButton(Icons.Default.PlayArrow, stringResource(Res.string.playlists_play_all), { play(false) }, HeaderButtonStyle.PRIMARY, loaded.isNotEmpty())
-                    HeaderButton(Icons.Default.Shuffle, stringResource(Res.string.playlists_shuffle), { play(true) }, HeaderButtonStyle.TONAL, loaded.isNotEmpty())
-                    if (saved) {
-                        HeaderButton(Icons.Default.Check, stringResource(Res.string.playlists_synced), {}, enabled = false)
-                    } else {
-                        HeaderButton(Icons.Default.LibraryAdd, stringResource(Res.string.playlists_save_synced), events.onSave, enabled = !state.saving)
-                    }
+            },
+            modifier = Modifier.barScroll(scroll),
+            contents = DetailContents(
+                label,
+                { gridLayout(state.density, it) },
+                loading = items == null,
+                items = { layout, _ -> remoteRows(shown, hiddenBy, state, events, layout, lastShape.value, onPlay) },
+            ),
+            refreshing = state.busy,
+            onRefresh = events.onRefresh,
+        )
+    }
+}
+
+/** The playlist as its source and what is loaded of it say; its length is left out until one of them knows it. */
+@Composable
+private fun remotePlaylistDetail(state: RemotePlaylistUiState, events: RemotePlaylistEvents, route: RemotePlaylistRoute, onPlay: (PlayItem) -> Unit): DetailModel {
+    val nav = LocalShell.current.nav
+    val scope = rememberCoroutineScope()
+    val rows = state.items
+    val items = remember(rows) { rows?.map { it.ui.item } }
+    val loaded = items.orEmpty()
+    val count = if (route.itemCount >= 0) route.itemCount.toInt() else loaded.size.takeIf { it > 0 && state.cursor == null }
+    val play: (List<PlayItem>) -> Unit = { list -> scope.launch { playAll(list, events.menu, onPlay) } }
+    val creatorId = route.creatorId
+    return DetailModel(
+        DetailIdentity(
+            route.title,
+            route.source,
+            art = DetailArt.Collage(if (loaded.isEmpty()) listOfNotNull(route.thumbnail) else loaded.take(PREVIEW_COUNT).map { it.thumbnail }),
+            sourceName = sourceLabel(route.source, state.sources.installed.orEmpty()),
+            creators = listOfNotNull(
+                creatorId?.let { id -> DetailCreator(route.creatorName ?: id) { nav.openChannel(ChannelRoute(route.source, id, route.creatorName, route.creatorAvatar)) } },
+            ),
+            summary = count?.let { stringResource(CoreRes.string.channel_playlist_count, it) },
+        ),
+        DetailActions(
+            primary = playlistPrimary(items, state.resume, count, play),
+            // why: what it saves is a copy that stays in sync, so once it is in the library there is nothing more to do here
+            save = DetailSave(state.saved?.let { stringResource(Res.string.playlists_synced) }, enabled = state.saved == null && !state.saving, events.onSave),
+            secondary = playlistSecondary(items, state.resume != null, play),
+        ),
+    )
+}
+
+/** The rows of [shown], what the gate leaves of the loaded items, with paging; [hiddenBy] says what emptied it. */
+private fun LazyGridScope.remoteRows(shown: List<RemoteEntry>?, hiddenBy: HiddenBy?, state: RemotePlaylistUiState, events: RemotePlaylistEvents, layout: GridLayout, shape: CardShape, onPlay: (PlayItem) -> Unit) {
+    state.error?.let { msg ->
+        item(key = "error", span = { GridItemSpan(maxLineSpan) }) {
+            Text(stringResource(CoreRes.string.channel_failed, msg), Modifier.padding(layout.inset), color = MaterialTheme.colorScheme.error)
+        }
+    }
+    when {
+        shown == null -> if (!state.loadFailed) loadingSkeletons(layout, shape = shape)
+
+        // why: only a failed load replaces the empty state and paging; a failed save shows its error above the list
+        shown.isEmpty() -> if (!state.loadFailed) {
+            item(key = "empty", span = { GridItemSpan(maxLineSpan) }) {
+                GateOrEmpty(hiddenBy, events.onSfwOff) {
+                    EmptyState(Icons.Outlined.VideoLibrary, stringResource(Res.string.playlist_remote_empty), Modifier.heightIn(max = 320.dp))
                 }
             }
-            HeaderBeside(width, "playlist", header) { mainWidth, beside ->
-                val layout = gridLayout(d, mainWidth)
-                val shownItems = items?.withoutHidden({ it.ui.item.source }, { it.ui.item.contentRating })
-                RefreshBox(state.busy, events.onRefresh) {
-                    MediaGrid(layout) {
-                        if (!beside) item(key = "header", span = { GridItemSpan(maxLineSpan) }, contentType = "header") { header(layout.inset, mainWidth) }
-                        state.error?.let { msg ->
-                            item(key = "error", span = { GridItemSpan(maxLineSpan) }) {
-                                Text(stringResource(CoreRes.string.channel_failed, msg), Modifier.padding(layout.inset), color = MaterialTheme.colorScheme.error)
-                            }
-                        }
-                        val list = shownItems
-                        when {
-                            list == null -> if (!state.loadFailed) loadingSkeletons(layout, shape = shape)
+        }
 
-                            // why: only a failed load replaces the empty state and paging; a failed save shows its error above the list
-                            list.isEmpty() -> if (!state.loadFailed) {
-                                item(key = "empty", span = { GridItemSpan(maxLineSpan) }) {
-                                    GateOrEmpty(LocalContentGate.current.emptiedBy(items.orEmpty(), { it.ui.item.source }, { it.ui.item.contentRating }), events.onSfwOff) {
-                                        EmptyState(Icons.Outlined.VideoLibrary, stringResource(Res.string.playlist_remote_empty), Modifier.heightIn(max = 320.dp))
-                                    }
-                                }
-                            }
-
-                            else -> items(list, key = { it.ui.item.itemId }, contentType = { "item" }) { e ->
-                                val play = e.ui.item
-                                MediaEntry(e.ui, events.menu, { onPlay(play) }, layout, meta = e.publishedAtMillis?.let { t -> relativeTime(t) } ?: creatorLine(play))
-                            }
-                        }
-                        cursor?.let { more ->
-                            if (items != null && !state.loadFailed) {
-                                // why: full width, so the trigger takes no grid cell and the first skeleton row starts in the first column
-                                item(key = "more-trigger", span = { GridItemSpan(maxLineSpan) }, contentType = "more") {
-                                    DisposableEffect(more) {
-                                        events.onMore()
-                                        onDispose {}
-                                    }
-                                }
-                                moreSkeletons(layout, shape = shape)
-                            }
-                        }
-                    }
+        else -> items(shown, key = { it.ui.item.itemId }, contentType = { "item" }) { e ->
+            val play = e.ui.item
+            MediaEntry(e.ui, events.menu, { onPlay(play) }, layout, meta = e.publishedAtMillis?.let { t -> relativeTime(t) } ?: creatorLine(play))
+        }
+    }
+    state.cursor?.let { more ->
+        if (state.items != null && !state.loadFailed) {
+            // why: full width, so the trigger takes no grid cell and the first skeleton row starts in the first column
+            item(key = "more-trigger", span = { GridItemSpan(maxLineSpan) }, contentType = "more") {
+                DisposableEffect(more) {
+                    events.onMore()
+                    onDispose {}
                 }
             }
+            moreSkeletons(layout, shape = shape)
         }
     }
 }

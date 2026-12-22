@@ -12,7 +12,7 @@ import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.VideoLibrary
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.PrimaryScrollableTabRow
+import androidx.compose.material3.SecondaryScrollableTabRow
 import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -35,6 +35,7 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.Section
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.HistoryEntry
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.key
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ContentGate
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ContentVisibility
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.CardShape
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.cardShape
@@ -92,6 +93,9 @@ class SeriesBody(
     /** The rating an entry without one of its own goes by: the series'. */
     val rating: ContentRating? = info?.series?.contentRating,
 ) {
+    /** Its entries are listened to (music, a podcast, an audiobook), so they are rows with their number and length and never cards. */
+    val audio: Boolean get() = entryShape == CardShape.SQUARE
+
     /** What the shelf calls its volumes and entries. */
     val words: ShelfWords get() = ShelfWords.of(comic, terms.section)
 
@@ -221,41 +225,23 @@ class SeriesItemsUi(
 
 /**
  * [body]'s section tabs and entries, as items of a [MediaGrid]; a shelved series shows its shelf instead ([shelfVolumes]), [volumeActions] act on a
- * volume. An entry without a rating of its own goes by [rating].
+ * volume. An entry without a rating of its own goes by [rating]. A page that has the sections in its own tab row passes no [ownTabs]; under a media
+ * link's member tabs they are secondary ones.
  */
-fun LazyGridScope.seriesBody(body: SeriesBody, layout: GridLayout, volumeActions: VolumeActions? = null, rating: ContentRating? = body.rating, open: (PlayItem) -> Unit) {
+fun LazyGridScope.seriesBody(
+    body: SeriesBody,
+    layout: GridLayout,
+    volumeActions: VolumeActions? = null,
+    rating: ContentRating? = body.rating,
+    ownTabs: Boolean = true,
+    open: (PlayItem) -> Unit,
+) {
     val b = body.ratedBy(rating)
     if (b.shelved) return shelfVolumes(b, layout, open, volumeActions)
-    val sections = b.sections
     val section = b.section
     val page = b.page
     val terms = b.terms
-    if (sections.size > 1) {
-        item(key = "sections", span = { GridItemSpan(maxLineSpan) }, contentType = "sections") {
-            PrimaryScrollableTabRow(
-                sections.indexOf(section).coerceAtLeast(0),
-                minTabWidth = 0.dp,
-                edgePadding = (layout.inset - Spacing.md).coerceAtLeast(0.dp),
-            ) {
-                sections.forEach { s ->
-                    Tab(
-                        s == section,
-                        { b.select(s.id) },
-                        Modifier.height(48.dp),
-                        selectedContentColor = MaterialTheme.colorScheme.primary,
-                        unselectedContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                    ) {
-                        Text(
-                            s.title.ifBlank { sectionName(terms.section, s.number ?: sections.indexOf(s) + 1) },
-                            Modifier.padding(horizontal = Spacing.md),
-                            maxLines = 1,
-                            style = MaterialTheme.typography.titleSmall,
-                        )
-                    }
-                }
-            }
-        }
-    }
+    if (ownTabs && b.sections.size > 1) sectionTabs(b, layout)
     page?.error?.let { msg ->
         item(key = "error", span = { GridItemSpan(maxLineSpan) }) {
             Text(stringResource(CoreRes.string.series_failed, msg), Modifier.padding(horizontal = layout.inset, vertical = Spacing.sm), color = MaterialTheme.colorScheme.error)
@@ -264,7 +250,11 @@ fun LazyGridScope.seriesBody(body: SeriesBody, layout: GridLayout, volumeActions
     // why: entries the gate hides all of are not an empty section; say what hides them instead of an empty grid
     val hiddenBy = page?.items?.let { b.gate.emptiedBy(it, { e -> e.source }, { e -> e.contentRating ?: b.rating }) }
     when {
-        b.info == null || (section != null && page == null) -> loadingSkeletons(layout, 6, shape = b.entryShape)
+        b.info == null || (section != null && page == null) -> if (b.audio) {
+            items(6, key = { "audio-skeleton$it" }, span = { GridItemSpan(maxLineSpan) }, contentType = { "skeleton" }) { ChapterRowSkeleton() }
+        } else {
+            loadingSkeletons(layout, 6, shape = b.entryShape)
+        }
 
         hiddenBy != null -> item(key = "empty", span = { GridItemSpan(maxLineSpan) }) {
             GateOrEmpty(hiddenBy, b.items.onSfwOff) {}
@@ -277,20 +267,11 @@ fun LazyGridScope.seriesBody(body: SeriesBody, layout: GridLayout, volumeActions
         }
 
         else -> {
-            items(b.shown(checkNotNull(page).items), key = { it.itemId }, contentType = { "entry" }) { play ->
-                val seen = b.progress[play.itemId]
-                MediaEntry(
-                    b.ui(play),
-                    b.items.menu,
-                    { open(play) },
-                    layout,
-                    meta = listOfNotNull(play.entry?.let { entryLabel(terms, it.section, it.number) }, pageProgress(seen)).joinToString(" · ").ifEmpty { null },
-                    status = entryStatus(play),
-                    statusColor = if (play.unavailable != null) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
-                    progress = seen?.let { it.progress.fraction },
-                    creatorLink = false,
-                    badge = if (play.unavailable != null) stringResource(CoreRes.string.series_unavailable) else null,
-                )
+            checkNotNull(page)
+            if (b.audio) {
+                audioEntries(b, page, open)
+            } else {
+                mediaEntries(b, page, layout, open)
             }
             val more = page.next
             if (more != null) {
@@ -305,4 +286,43 @@ fun LazyGridScope.seriesBody(body: SeriesBody, layout: GridLayout, volumeActions
             }
         }
     }
+}
+
+/** The sections in a tab row of their own. */
+private fun LazyGridScope.sectionTabs(b: SeriesBody, layout: GridLayout) = item(key = "sections", span = { GridItemSpan(maxLineSpan) }, contentType = "sections") {
+    SecondaryScrollableTabRow(
+        b.sections.indexOf(b.section).coerceAtLeast(0),
+        minTabWidth = 0.dp,
+        edgePadding = (layout.inset - Spacing.md).coerceAtLeast(0.dp),
+    ) {
+        b.sections.forEach { s ->
+            Tab(s == b.section, { b.select(s.id) }, Modifier.height(48.dp)) {
+                Text(b.sectionLabel(s), Modifier.padding(horizontal = Spacing.md), maxLines = 1, style = MaterialTheme.typography.titleSmall)
+            }
+        }
+    }
+}
+
+/** The loaded entries of [page] as cards or rows, by the page's [layout]. */
+private fun LazyGridScope.mediaEntries(b: SeriesBody, page: SectionPage, layout: GridLayout, open: (PlayItem) -> Unit) = items(b.shown(page.items), key = { it.itemId }, contentType = { "entry" }) { play ->
+    val seen = b.progress[play.itemId]
+    MediaEntry(
+        b.ui(play),
+        b.items.menu,
+        { open(play) },
+        layout,
+        meta = listOfNotNull(play.entry?.let { entryLabel(b.terms, it.section, it.number) }, pageProgress(seen)).joinToString(" · ").ifEmpty { null },
+        status = entryStatus(play),
+        statusColor = if (play.unavailable != null) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
+        progress = seen?.let { it.progress.fraction },
+        creatorLink = false,
+        badge = if (play.unavailable != null) stringResource(CoreRes.string.series_unavailable) else null,
+    )
+}
+
+/** The name of section [s] on a tab: the source's, or its place in the series' own term ("Season 2") without one and while the content gate masks the series. */
+@Composable
+fun SeriesBody.sectionLabel(s: Section): String {
+    val named = s.title.takeIf { it.isNotBlank() && gate.visibility(source, rating) == ContentVisibility.SHOW }
+    return named ?: sectionName(terms.section, s.number ?: sections.indexOf(s) + 1)
 }

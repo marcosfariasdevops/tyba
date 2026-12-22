@@ -14,10 +14,13 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.runCatchingExceptions
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Playlist
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.SfwModePref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.errorText
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.history.HistoryRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.ItemActions
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.cardShape
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.toPlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.playlists.PlaylistRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.playlists.PlaylistResume
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.playlists.playlistResume
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefStore
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.InstalledSources
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.InstalledSourcesUseCase
@@ -48,7 +51,8 @@ internal data class RemoteEntry(val ui: MediaItemUi, val publishedAtMillis: Long
 /**
  * What a source playlist's page draws (docs/library.md). [items] is null until the first page answers; [cursor] is the next page's, null on the last;
  * [busy] is a page loading and [saving] a save running; [saved] is the library's copy of this playlist, null while it is not saved;
- * [error] is the text of the last failed load or save, [loadFailed] whether that was the load, which stops paging; [density] is the page's layout and [sources] the installed extensions its origin chips name.
+ * [error] is the text of the last failed load or save, [loadFailed] whether that was the load, which stops paging; [density] is the page's layout , [sources] the installed
+ * extensions, which name its source, and [resume] where the playlist goes on among the loaded items.
  */
 @Immutable
 internal data class RemotePlaylistUiState(
@@ -61,11 +65,12 @@ internal data class RemotePlaylistUiState(
     val loadFailed: Boolean = false,
     val density: FeedDensity = LayoutScreen.REMOTE_PLAYLIST.default,
     val sources: InstalledSources = InstalledSources(),
+    val resume: PlaylistResume? = null,
 )
 
 /**
  * A source playlist, paged through [channels], each item with its status from [itemStatus], and saved to the library as a synced playlist through
- * [playlists]; [actions] are its items' menu. The playlist is the destination's [route], a Koin parameter ([remotePlaylistParameters]); the first page loads when
+ * [playlists]; [actions] are its items' menu and [history] says where it goes on. The playlist is the destination's [route], a Koin parameter ([remotePlaylistParameters]); the first page loads when
  * the ViewModel is made.
  */
 internal class RemotePlaylistViewModel(
@@ -76,6 +81,7 @@ internal class RemotePlaylistViewModel(
     layout: LayoutDensityUseCase,
     sources: InstalledSourcesUseCase,
     private val prefs: PrefStore,
+    history: HistoryRepository,
     private val route: RemotePlaylistRoute,
 ) : ViewModel() {
     private val paging = MutableStateFlow(Paging())
@@ -91,6 +97,8 @@ internal class RemotePlaylistViewModel(
 
     val uiState: StateFlow<RemotePlaylistUiState> = combine(paging, entries, saved, density, sources.sources().onStart { emit(InstalledSources()) }) { p, e, s, d, i ->
         RemotePlaylistUiState(e, p.cursor, p.loading, p.saving, s, p.loadError ?: p.saveError, p.loadError != null, d, i)
+    }.combine(history.watched().onStart { emit(emptyMap()) }) { s, watched ->
+        s.copy(resume = s.items?.let { rows -> playlistResume(rows.map { it.ui.item }, watched) })
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_AFTER_MILLIS), RemotePlaylistUiState(density = density.value))
 
     /** What the items' menus offer and do. */
