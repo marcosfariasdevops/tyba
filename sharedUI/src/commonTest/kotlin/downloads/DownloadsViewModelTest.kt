@@ -12,9 +12,13 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.DownloadKind
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.DownloadStatus
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.FakeDownloads
 import io.gitlab.marcosfariasdev.tyba.sharedui.UiTest
+import io.gitlab.marcosfariasdev.tyba.sharedui.filter.FacetKind
+import io.gitlab.marcosfariasdev.tyba.sharedui.filter.FacetValue
+import io.gitlab.marcosfariasdev.tyba.sharedui.filter.Polarity
 import io.gitlab.marcosfariasdev.tyba.sharedui.joinViewModels
 import io.gitlab.marcosfariasdev.tyba.sharedui.library.sectionContentGate
 import io.gitlab.marcosfariasdev.tyba.sharedui.library.sectionDensity
+import io.gitlab.marcosfariasdev.tyba.sharedui.library.sectionInstalledSources
 import io.gitlab.marcosfariasdev.tyba.sharedui.library.sectionItemActions
 import io.gitlab.marcosfariasdev.tyba.sharedui.library.sectionItemStatus
 import io.gitlab.marcosfariasdev.tyba.sharedui.testGraph
@@ -23,9 +27,11 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import kotlin.test.AfterTest
@@ -63,9 +69,11 @@ class DownloadsViewModelTest : UiTest() {
         handle,
         graph.prefs,
         sectionItemStatus(graph),
+        sectionInstalledSources(graph),
         sectionDensity(graph),
         sectionContentGate(graph),
         sectionItemActions(graph),
+        UnconfinedTestDispatcher(),
     ).also { made += it }
 
     private fun TestScope.viewModel(repo: FakeDownloads, handle: SavedStateHandle = SavedStateHandle()): DownloadsViewModel = downloadsViewModel(repo, handle).also { vm -> backgroundScope.launch { vm.uiState.collect {} } }
@@ -85,11 +93,28 @@ class DownloadsViewModelTest : UiTest() {
         assertEquals(5L, state.cap)
     }
 
-    @Test fun theFilterIsKeptInTheSavedState() = runTest {
-        val repo = FakeDownloads(listOf(chapter("1", 1.0)))
+    @Test fun theFiltersTheSearchAndTheOrderAreKeptInTheSavedState() = runTest {
+        val repo = FakeDownloads(listOf(chapter("1", 1.0), chapter("2", 2.0, DownloadStatus.QUEUED)))
         val handle = SavedStateHandle()
-        viewModel(repo, handle).setFilter(DownloadFilter.IN_PROGRESS)
-        assertEquals(DownloadFilter.IN_PROGRESS, viewModel(repo, handle.restored()).uiState.first { it.rows != null }.filter)
+        val active = FacetValue(FacetKind.STATUS, DownloadState.ACTIVE.name)
+        viewModel(repo, handle).run {
+            filters.toggleEditor()
+            filters.edit(active, Polarity.INCLUDE)
+            filters.apply()
+            search("series a")
+            sortBy(DownloadSort.SIZE)
+        }
+        val restored = viewModel(repo, handle.restored())
+        val state = restored.uiState.first { it.rows != null }
+        assertEquals("series a", restored.query)
+        assertEquals(setOf(active), state.filter.picks.included[FacetKind.STATUS])
+        assertEquals(DownloadSort.SIZE, state.sort)
+        assertTrue(state.narrowed)
+    }
+
+    @Test fun theFiltersOfferOnlyWhatTheRowsTellApart() = runTest {
+        val state = viewModel(FakeDownloads(listOf(chapter("1", 1.0), chapter("2", 2.0, DownloadStatus.FAILED)))).uiState.first { it.rows != null }
+        assertEquals(mapOf(FacetKind.STATUS to listOf("DONE", "FAILED")), state.filter.offers.mapValues { (_, values) -> values.map { it.id } })
     }
 
     @Test fun anOpenSeriesIsKeptInTheSavedStateAndClosesWhenItsLastChapterGoes() = runTest {
@@ -101,6 +126,23 @@ class DownloadsViewModelTest : UiTest() {
         assertEquals("s/A", viewModel(repo, handle.restored()).uiState.first { it.selectedKey != null }.selected?.key)
         repo.rows.value = emptyList()
         assertNull(vm.uiState.first { it.rows?.isEmpty() == true }.selectedKey)
+    }
+
+    @Test fun aStateBuiltBeforeATapDoesNotCloseTheSeriesItOpens() = runTest {
+        // why: on this Main a built state waits its turn, so the tap can come before it arrives
+        Dispatchers.setMain(StandardTestDispatcher(testScheduler))
+        try {
+            val repo = FakeDownloads(listOf(chapter("1", 1.0)))
+            val vm = viewModel(repo)
+            runCurrent()
+            repo.rows.value = listOf(chapter("1", 1.0), chapter("2", 2.0))
+            vm.select("s/A")
+            runCurrent()
+            assertEquals("s/A", vm.uiState.value.selectedKey)
+        } finally {
+            // why: reset joins the ViewModel's work, which needs a Main that runs it
+            Dispatchers.setMain(UnconfinedTestDispatcher(testScheduler))
+        }
     }
 
     @Test fun deletingOneRowAsksFirstAndAnOpenDialogIsRestored() = runTest {

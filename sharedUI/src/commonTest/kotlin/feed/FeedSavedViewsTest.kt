@@ -134,7 +134,41 @@ class FeedSavedViewsTest : UiTest() {
         assertEquals(MediaChipState.Single(FeedKind.COMICS), shown.mediaChip)
         assertEquals("rss/c2", shown.channel)
         assertFalse(graph.prefs.prefValue(HideWatchedPref))
-        assertEquals(FeedKindPref.default, graph.prefs.prefValue(FeedKindPref))
+    }
+
+    @Test fun aViewStoresNoLastUsedKindAndTheDefaultHoldsNoChip() = runTest {
+        seed()
+        val id = stored.create(ViewSurface.FEED, "Comics", comics)
+        val vm = viewModel()
+        vm.loaded()
+        vm.savedViews.first { it.entries.isNotEmpty() }
+        vm.pickMedia(FeedKind.VIDEOS)
+        graph.prefs.pref(FeedKindPref).first { it == FeedKind.VIDEOS }
+
+        vm.viewEvents.open(id)
+        vm.uiState.first { it.mediaChip == MediaChipState.Single(FeedKind.COMICS) }
+        vm.viewEvents.open(null)
+        // why: the chip is a pick of the Feed, so the Default after it is the whole Feed and not the kind the chip stored
+        val plain = vm.uiState.first { it.mediaChip == MediaChipState.All && it.items?.size == 2 }
+
+        assertEquals(FeedKind.AUTOMATIC, plain.kind)
+        assertEquals(FeedKind.VIDEOS, graph.prefs.prefValue(FeedKindPref))
+    }
+
+    @Test fun clearingAViewStoresNoLastUsedKind() = runTest {
+        seed()
+        graph.prefs.set(FeedKindPref, FeedKind.VIDEOS)
+        val id = stored.create(ViewSurface.FEED, "Comics", comics)
+        val vm = viewModel()
+        vm.loaded()
+        vm.savedViews.first { it.entries.isNotEmpty() }
+        vm.viewEvents.open(id)
+        vm.uiState.first { it.mediaChip == MediaChipState.Single(FeedKind.COMICS) }
+
+        vm.clearFilters()
+
+        vm.uiState.first { it.mediaChip == MediaChipState.All }
+        assertEquals(FeedKind.VIDEOS, graph.prefs.prefValue(FeedKindPref))
     }
 
     @Test fun aViewKeepsItsTabAndItsSearchOnlyWhenAsked() = runTest {
@@ -185,7 +219,8 @@ class FeedSavedViewsTest : UiTest() {
         vm.uiState.first { it.kind == FeedKind.VIDEOS && it.choices != null }
         vm.savedViews.first { it.entries.isNotEmpty() }
         vm.viewEvents.open(id)
-        val shown = vm.uiState.first { it.kind == FeedKind.AUTOMATIC && it.items?.size == 1 }
+        // why: the kind follows the view at once, and the page of the type feed stays until the view's own page is read
+        val shown = vm.uiState.first { state -> state.kind == FeedKind.AUTOMATIC && state.items.orEmpty().none { it.itemId == "ic1" } && state.items?.size == 1 }
         assertEquals(listOf("ic2"), shown.items.orEmpty().map { it.itemId })
         assertFalse(vm.savedViews.first { it.active != null }.changed)
         assertEquals(FeedKind.VIDEOS, graph.prefs.prefValue(FeedKindPref))

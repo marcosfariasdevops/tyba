@@ -1,12 +1,12 @@
 # Subscriptions and groups
 
-A user subscribes to a channel from Browse (or a channel page), can put it into groups at the same time, and finds it on the Subscriptions screen, where group and category chips filter the list.
+A user subscribes to a channel from Browse (or a channel page), can put it into groups at the same time, and finds it on the Subscriptions screen, where a search and the filter editor narrow the list by media, group, source, category, upload frequency and status.
 
 ## Sub-features
 
 - `sub-from-result`: "Follow <channel>" in a result's menu opens a dialog with group checkboxes and a "New group" field.
 - `sub-list`: Subscriptions lists every channel with its source and category icons.
-- `sub-group-chip`: a group chip (`Retro`, `Podcasts`, `Night shift`) narrows the list.
+- `sub-group-filter`: a group (`Retro`, `Podcasts`, `Night shift`) included in the filter editor narrows the list, and shows as an applied chip.
 - `groups-manage`: `Groups` → `Manage groups` edits groups.
 
 ## How to get to it (user POV)
@@ -23,7 +23,7 @@ Preconditions:
 
 - **Open the dialog.** Commands: `click Browse`, `submit cats`, `desc More`, `click Follow Shorts Only`, `expect Add to groups`. The dialog "Follow Shorts Only" shows checkboxes Retro, Podcasts and Night shift, a New group field, and Cancel and Follow buttons.
 - **Pick a group and subscribe.** Commands: `click Retro`, `shot subscribe-dialog`, `click Follow`, `absent Add to groups`. The dialog closes.
-- **Second view.** Commands: `click Feed`, `subscriptions`, `expect Shorts Only`, `shot subscriptions`, then `click Retro`, `expect Shorts Only`, `shot retro-group`. "Shorts Only · Fake Channel · every ~1 h" shows under All and under Retro.
+- **Second view.** Commands: `click Feed`, `subscriptions`, `expect Shorts Only`, `shot subscriptions`, then `click Filters`, `desc Include: Retro`, `click Apply`, `expect Shorts Only`, `shot retro-group`. "Shorts Only · Fake Channel · every ~1 h" shows with no filter and with the group Retro included.
 - **Stored.** `sql.py build/verify/<run> "SELECT name, source FROM subscriptions WHERE creatorId='fc-shorts'"` returns one row. `"SELECT g.name FROM group_members m JOIN user_groups g ON g.id=m.groupId WHERE m.creatorId='fc-shorts'"` returns `Retro`.
 - **Proof.** `journeys/browse-subscribe.journey` (checks both DB rows).
 

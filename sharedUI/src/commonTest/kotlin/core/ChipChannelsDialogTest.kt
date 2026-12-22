@@ -6,6 +6,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.longClick
@@ -15,6 +16,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performMouseInput
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.rightClick
 import androidx.compose.ui.unit.dp
@@ -33,7 +35,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.UiTest
 import io.gitlab.marcosfariasdev.tyba.sharedui.channels
 import io.gitlab.marcosfariasdev.tyba.sharedui.runComposeUiTest
 import io.gitlab.marcosfariasdev.tyba.sharedui.subscriptions.SubscriptionsScreen
-import io.gitlab.marcosfariasdev.tyba.sharedui.subscriptions.categorySegment
 import io.gitlab.marcosfariasdev.tyba.sharedui.subscriptions.testSubscriptionsViewModel
 import io.gitlab.marcosfariasdev.tyba.sharedui.testGraph
 import io.gitlab.marcosfariasdev.tyba.sharedui.testShell
@@ -78,6 +79,11 @@ class ChipChannelsDialogTest : UiTest() {
         assertEquals(1, fired)
     }
 
+    private fun ComposeUiTest.openFilters() {
+        waitUntil { onAllNodesWithTag("subs-filter-action").fetchSemanticsNodes().isNotEmpty() }
+        onNodeWithTag("subs-filter-action").performClick()
+    }
+
     @Test fun manualGroupChipLongPressOpensTheDialog() = runComposeUiTest(1000, 800) {
         val db = testDatabase()
         val graph = testGraph(db)
@@ -86,8 +92,9 @@ class ChipChannelsDialogTest : UiTest() {
             graph.groups.create("Lofi", members = listOf(lofi.key))
         }
         setContent { TestHost(graph, shell = testShell(expanded = true)) { SubscriptionsScreen(onManageGroups = {}, onBack = {}, viewModel = testSubscriptionsViewModel(graph)) } }
+        openFilters()
         waitUntil { onAllNodesWithText("Lofi").fetchSemanticsNodes().isNotEmpty() }
-        onNodeWithText("Lofi").performTouchInput { longClick() }
+        onNodeWithText("Lofi").performScrollTo().performTouchInput { longClick() }
         waitUntil { onAllNodesWithTag("chip-channels-dialog").fetchSemanticsNodes().isNotEmpty() }
         onNodeWithTag("chip-channels-dialog").assertExists()
     }
@@ -100,28 +107,11 @@ class ChipChannelsDialogTest : UiTest() {
             graph.groups.create("Beats", rule = GroupRule(setOf(RuleField.NAME), "lofi"))
         }
         setContent { TestHost(graph, shell = testShell(expanded = true)) { SubscriptionsScreen(onManageGroups = {}, onBack = {}, viewModel = testSubscriptionsViewModel(graph)) } }
+        openFilters()
         waitUntil { onAllNodesWithText("Beats").fetchSemanticsNodes().isNotEmpty() }
-        onNodeWithText("Beats").performMouseInput { rightClick() }
+        onNodeWithText("Beats").performScrollTo().performMouseInput { rightClick() }
         waitUntil { onAllNodesWithTag("chip-channels-dialog").fetchSemanticsNodes().isNotEmpty() }
         onNodeWithTag("chip-channels-dialog").assertExists()
-    }
-
-    @Test fun autoCategoryChipLongPressFiresInspect() = runComposeUiTest(1000, 800) {
-        var inspected: String? = null
-        val chip = categorySegment(listOf("Xyzzy"), emptySet(), "Categories", onInspect = { inspected = it }) { }.chips.single()
-        setContent { TestHost(testGraph(), shell = testShell(expanded = true)) { chip.content() } }
-        onNodeWithText("Xyzzy").performTouchInput { longClick() }
-        waitForIdle()
-        assertEquals("Xyzzy", inspected)
-    }
-
-    @Test fun autoCategoryChipRightClickFiresInspect() = runComposeUiTest(1000, 800) {
-        var inspected: String? = null
-        val chip = categorySegment(listOf("Xyzzy"), emptySet(), "Categories", onInspect = { inspected = it }) { }.chips.single()
-        setContent { TestHost(testGraph(), shell = testShell(expanded = true)) { chip.content() } }
-        onNodeWithText("Xyzzy").performMouseInput { rightClick() }
-        waitForIdle()
-        assertEquals("Xyzzy", inspected)
     }
 
     @Test fun userGroupDialogListsItsChannelsAndManageFocusesTheGroup() = runComposeUiTest(1000, 800) {

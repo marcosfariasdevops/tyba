@@ -14,6 +14,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.HistoryEntry
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.HiddenBy
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.SfwModePref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.StoredList
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.feedKind
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.isSeriesMedia
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.history.DeviceChoice
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.history.DeviceFilter
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.history.HistoryRepository
@@ -35,6 +37,12 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.MediaItemUi
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.WorkArt
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.WorkArtUseCase
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.menuEvents
+import io.gitlab.marcosfariasdev.tyba.sharedui.filter.FacetFilterState
+import io.gitlab.marcosfariasdev.tyba.sharedui.filter.FacetFilters
+import io.gitlab.marcosfariasdev.tyba.sharedui.filter.FacetKind
+import io.gitlab.marcosfariasdev.tyba.sharedui.filter.FacetRows
+import io.gitlab.marcosfariasdev.tyba.sharedui.filter.FacetValue
+import io.gitlab.marcosfariasdev.tyba.sharedui.filter.familyFacet
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.SharingStarted
@@ -59,7 +67,8 @@ internal fun interface HistoryPaused {
  * What History draws (docs/ui.md). [entries] is null until the first query answers, so the first frame is a skeleton and not "nothing watched";
  * [device] is the chip picked, back to All once its device has gone; [stats] is null while Stats is closed or loading; [expanded] holds the keys of the open chapter runs.
  * [items] is each entry's item state by "source/itemId", [sources] the installed extensions and their icons, [matches] every matched copy for the "also on" badges,
- * [density] the layout of the list and [hiddenBy] the setting that hides every entry, when one does.
+ * [density] the layout of the list and [hiddenBy] the setting that hides every entry, when one does. [filter] is what narrows the entries by media and source, and
+ * [held] whether there are any before it does.
  */
 @Immutable
 internal data class HistoryUiState(
@@ -77,11 +86,16 @@ internal data class HistoryUiState(
     val density: FeedDensity = LayoutScreen.HISTORY.default,
     val hiddenBy: HiddenBy? = null,
     val art: WorkArt = WorkArt.EMPTY,
+    val filter: FacetFilterState = FacetFilterState(),
+    val held: Boolean = false,
 )
 
+/** The values the filters of History know this entry by. */
+private fun HistoryEntry.facets(): List<FacetValue> = listOf(familyFacet(type.feedKind(isSeriesMedia(follow = null))), FacetValue(FacetKind.SOURCE, source))
+
 /**
- * The History section's state over [history] (docs/ui.md): the list filtered by the search query and the device chip, the Stats page and its period, and the
- * open chapter runs. The query, device, page, period and open runs live in [handle], so they survive process death.
+ * The History section's state over [history] (docs/ui.md): the list narrowed by the search query, the device chip and the filters, the Stats page and its period,
+ * and the open chapter runs. The query, device, filters, page, period and open runs live in [handle], so they survive process death.
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 internal class HistoryViewModel(
@@ -109,6 +123,9 @@ internal class HistoryViewModel(
     var query: String by mutableStateOf(queryFlow.value)
         private set
 
+    /** What narrows the entries by media and source. */
+    val filters = FacetFilters(handle)
+
     private val picked = handle.getMutableStateFlow(DEVICE, ALL)
     private val showStats = handle.getMutableStateFlow(STATS, false)
     private val period = handle.getMutableStateFlow(PERIOD, StatsPeriod.WEEK.name)
@@ -123,7 +140,8 @@ internal class HistoryViewModel(
         .distinctUntilChanged()
 
     // why: no value until the first query answers, so uiState keeps its initial null entries until then
-    private val entries: Flow<List<HistoryEntry>> = combine(queryFlow, filter) { q, f -> q to f }.flatMapLatest { (q, f) -> history.entries(q, f) }
+    private val entries: Flow<FacetRows<HistoryEntry>> = combine(queryFlow, filter) { q, f -> q to f }.flatMapLatest { (q, f) -> history.entries(q, f) }
+        .map { rows -> FacetRows(rows, HistoryEntry::facets) }
 
     private val stats: Flow<WatchStats?> = combine(showStats, period, filter) { open, p, f -> Triple(open, p, f) }.flatMapLatest { (open, p, f) ->
         // why: null until the first query answers, so the page is blank and not "nothing watched"
@@ -132,8 +150,10 @@ internal class HistoryViewModel(
 
     private val page = combine(showStats, period, stats, expanded.map { it.toSet() }) { open, p, s, e -> Page(open, periodOf(p), s, e) }
 
-    private val list = combine(entries, devices, filter, paused.observe(), page) { list, choices, f, isPaused, p ->
-        HistoryUiState(list, choices, f, isPaused, p.showStats, p.period, p.stats, p.expanded)
+    private val narrowed = combine(entries, filters.state) { all, f -> Narrowed(all.narrowed(f.picks), all.offered(f), all.rows.isNotEmpty()) }
+
+    private val list = combine(narrowed, devices, filter, paused.observe(), page) { n, choices, f, isPaused, p ->
+        HistoryUiState(n.entries, choices, f, isPaused, p.showStats, p.period, p.stats, p.expanded, filter = n.filter, held = n.held)
     }
 
     private val chrome = combine(items.statuses(), installed.sources(), mediaLinks.matchIndex(), density, gate.hiddenBy(StoredList.History), ::Chrome)
@@ -147,7 +167,7 @@ internal class HistoryViewModel(
             hiddenBy = c.hiddenBy,
             art = a,
         )
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_AFTER_MILLIS), HistoryUiState(density = density.value))
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_AFTER_MILLIS), HistoryUiState(density = density.value, filter = filters.now))
 
     fun search(text: String) {
         query = text
@@ -193,6 +213,8 @@ internal class HistoryViewModel(
     }
 
     private class Chrome(val statuses: ItemStatuses, val sources: InstalledSources, val matches: MatchIndex, val density: FeedDensity, val hiddenBy: HiddenBy?)
+
+    private class Narrowed(val entries: List<HistoryEntry>, val filter: FacetFilterState, val held: Boolean)
 
     private data class Page(val showStats: Boolean, val period: StatsPeriod, val stats: WatchStats?, val expanded: Set<String>)
 

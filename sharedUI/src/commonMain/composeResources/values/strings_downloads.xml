@@ -27,10 +27,7 @@
         <item quantity="one">%1$d chapter · %2$s</item>
         <item quantity="other">%1$d chapters · %2$s</item>
     </plurals>
-    <string name="downloads_filter_comics">Comics</string>
-    <string name="downloads_filter_videos">Videos</string>
     <string name="downloads_in_progress">In progress · %1$d</string>
-    <string name="downloads_none_in_progress">Nothing is downloading</string>
     <plurals name="downloads_comics_section">
         <item quantity="one">Comics · %1$d series · %2$s</item>
         <item quantity="other">Comics · %1$d series · %2$s</item>
@@ -70,4 +67,10 @@
         <item quantity="other">%1$d chapters are removed from this device.</item>
     </plurals>
     <string name="downloads_series_downloaded">Downloaded · Ch. %1$s</string>
+    <string name="downloads_search">Search downloads</string>
+    <string name="downloads_status_active">In progress</string>
+    <string name="downloads_status_done">Downloaded</string>
+    <string name="downloads_status_failed">Failed</string>
+    <string name="downloads_sort_recent">Recently added</string>
+    <string name="downloads_sort_size">Size</string>
 </resources>

@@ -15,6 +15,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.filter.ActiveViewChip
 import io.gitlab.marcosfariasdev.tyba.sharedui.filter.AppliedFilter
 import io.gitlab.marcosfariasdev.tyba.sharedui.filter.AppliedFilters
 import io.gitlab.marcosfariasdev.tyba.sharedui.filter.SavedViewsPicker
+import io.gitlab.marcosfariasdev.tyba.sharedui.filter.label
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.feed_hide_watched
 import org.jetbrains.compose.resources.stringResource

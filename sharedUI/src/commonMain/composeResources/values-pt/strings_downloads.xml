@@ -27,10 +27,7 @@
         <item quantity="one">%1$d capítulo · %2$s</item>
         <item quantity="other">%1$d capítulos · %2$s</item>
     </plurals>
-    <string name="downloads_filter_comics">Quadrinhos</string>
-    <string name="downloads_filter_videos">Vídeos</string>
     <string name="downloads_in_progress">Em andamento · %1$d</string>
-    <string name="downloads_none_in_progress">Nada sendo baixado</string>
     <plurals name="downloads_comics_section">
         <item quantity="one">Quadrinhos · %1$d série · %2$s</item>
         <item quantity="other">Quadrinhos · %1$d séries · %2$s</item>
@@ -70,4 +67,10 @@
         <item quantity="other">%1$d capítulos serão removidos deste dispositivo.</item>
     </plurals>
     <string name="downloads_series_downloaded">Baixados · Cap. %1$s</string>
+    <string name="downloads_search">Pesquisar downloads</string>
+    <string name="downloads_status_active">Em andamento</string>
+    <string name="downloads_status_done">Baixado</string>
+    <string name="downloads_status_failed">Com falha</string>
+    <string name="downloads_sort_recent">Adicionados recentemente</string>
+    <string name="downloads_sort_size">Tamanho</string>
 </resources>

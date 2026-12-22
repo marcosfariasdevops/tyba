@@ -16,7 +16,7 @@
     <string name="item_menu_save">Salvar</string>
     <string name="feed_view">Ver</string>
     <string name="feed_start">Abrir o Feed em</string>
-    <string name="feed_start_hint">O tipo que o Feed mostra quando o app abre. Um tipo escolhido no Feed vale até o app fechar.</string>
+    <string name="feed_start_hint">O tipo que o Feed mostra quando o app abre. Último usado é o último tipo escolhido no Feed; com qualquer outra opção, um tipo escolhido nele vale até o app fechar.</string>
     <string name="feed_recent_window">Recentes mostra os últimos</string>
     <string name="feed_recent_window_hint">Até quando voltam a lista Recentes e os destaques do Feed</string>
     <string name="feed_hide_finished">Ocultar concluídos em Recentes</string>

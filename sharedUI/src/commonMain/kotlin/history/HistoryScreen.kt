@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.rememberScrollState
@@ -52,6 +53,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.CardFact
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ConfirmDialog
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.EmptyState
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.GateOrEmpty
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.GridLayout
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.IconAction
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ItemAction
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ItemMenuEvents
@@ -83,6 +85,11 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberBarScroll
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberBarSearch
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.sectionHeader
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.titleRes
+import io.gitlab.marcosfariasdev.tyba.sharedui.filter.FacetFilterBar
+import io.gitlab.marcosfariasdev.tyba.sharedui.filter.FacetFilteredList
+import io.gitlab.marcosfariasdev.tyba.sharedui.filter.FacetFilters
+import io.gitlab.marcosfariasdev.tyba.sharedui.filter.NoMatchState
+import io.gitlab.marcosfariasdev.tyba.sharedui.filter.facetName
 import io.gitlab.marcosfariasdev.tyba.sharedui.medialink.copyExtras
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.book_row_chapter_percent
@@ -93,7 +100,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.history_device_all
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.history_device_this
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.history_device_unknown
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.history_empty
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.history_no_matches
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.history_paused_notice
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.history_remove
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.history_search
@@ -113,7 +119,7 @@ import org.koin.compose.viewmodel.koinViewModel
 import kotlin.time.Clock
 
 /**
- * Library › History (docs/ui.md): the entries by day, filtered by the search and the device chips, with Stats as a page under it. Its state is [viewModel]'s.
+ * Library › History (docs/ui.md): the entries by day, narrowed by the search, the device chips and the filters, with Stats as a page under it. Its state is [viewModel]'s.
  */
 @Composable
 internal fun HistoryScreen(onPlay: (PlayItem) -> Unit, width: Dp, bar: SectionBar, viewModel: HistoryViewModel = koinViewModel()) {
@@ -121,6 +127,7 @@ internal fun HistoryScreen(onPlay: (PlayItem) -> Unit, width: Dp, bar: SectionBa
     HistoryContent(
         state,
         viewModel.query,
+        viewModel.filters,
         HistoryEvents(
             viewModel::search,
             viewModel::selectDevice,
@@ -154,21 +161,17 @@ internal class HistoryEvents(
 )
 
 @Composable
-private fun HistoryContent(state: HistoryUiState, query: String, events: HistoryEvents, onPlay: (PlayItem) -> Unit, width: Dp, bar: SectionBar) {
+private fun HistoryContent(state: HistoryUiState, query: String, filters: FacetFilters, events: HistoryEvents, onPlay: (PlayItem) -> Unit, width: Dp, bar: SectionBar) {
     val search = rememberBarSearch(query, events.onQuery)
     val showStats = state.showStats
     val entries = state.entries
     val density = state.density
     var confirmClear by remember { mutableStateOf(false) }
-    val zone = remember { TimeZone.currentSystemDefault() }
     val gridState = rememberLazyGridState()
-    val installed = state.sources.installed.orEmpty()
-    val icons = state.sources.sourceIcons
-    val matches = state.matches
     ScrollToTopOnReselect(LibraryRoute, gridState)
 
     val scroll = rememberBarScroll(if (showStats) BarKind.Small else BarKind.Search)
-    Column(Modifier.fillMaxSize().barScroll(scroll)) {
+    Column(Modifier.fillMaxSize()) {
         // why: stats is a page under History, as in Tracking: its icon opens it and Back returns to the list
         AppBar(
             if (showStats) stringResource(Res.string.history_tab_stats) else bar.title,
@@ -181,94 +184,40 @@ private fun HistoryContent(state: HistoryUiState, query: String, events: History
                 IconAction(Icons.Outlined.Insights, stringResource(Res.string.history_tab_stats), { events.onStats(true) })
             }
             OverflowAction { close ->
-                OverflowItem(stringResource(Res.string.history_clear), Icons.Default.DeleteSweep, enabled = !entries.isNullOrEmpty()) {
+                OverflowItem(stringResource(Res.string.history_clear), Icons.Default.DeleteSweep, enabled = state.held) {
                     close()
                     confirmClear = true
                 }
             }
         }
-        if (state.paused) {
-            Text(
-                stringResource(Res.string.history_paused_notice),
-                Modifier.padding(horizontal = LocalGridMargin.current, vertical = Spacing.xs),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
-        if (showStats) PeriodChips(state.period, events.onPeriod)
-        if (state.devices.isNotEmpty()) DeviceChips(state.devices, state.device, events.onDevice)
         if (showStats) {
-            WatchStatsView(state.stats, state.period)
+            Column(Modifier.fillMaxSize().barScroll(scroll)) {
+                if (state.paused) PausedNotice()
+                PeriodChips(state.period, events.onPeriod)
+                if (state.devices.isNotEmpty()) DeviceChips(state.devices, state.device, events.onDevice)
+                WatchStatsView(state.stats, state.period)
+            }
             return@Column
         }
-        val layout = gridLayout(density, width)
-        when {
-            entries == null -> MediaGrid(layout) { loadingSkeletons(layout, delayed = true) }
+        val installed = state.sources.installed.orEmpty()
+        FacetFilteredList(filters, state.filter, width, "history", name = { facetName(it, installed) }) { mainWidth ->
+            // why: only the list moves the bar; the editor's pane scrolling it away would change the pane's own height under the scroll
+            Column(Modifier.fillMaxSize().barScroll(scroll)) {
+                if (state.paused) PausedNotice()
+                if (state.devices.isNotEmpty()) DeviceChips(state.devices, state.device, events.onDevice)
+                FacetFilterBar(filters, state.filter, "history") { facetName(it, installed) }
+                val layout = gridLayout(density, mainWidth)
+                when {
+                    entries == null -> MediaGrid(layout) { loadingSkeletons(layout, delayed = true) }
 
-            entries.isEmpty() && query.isBlank() -> GateOrEmpty(state.hiddenBy, events.onSfwOff) { EmptyState(Icons.Default.History, stringResource(Res.string.history_empty)) }
+                    entries.isNotEmpty() -> EntryList(entries, state, layout, gridState, events, onPlay)
 
-            entries.isEmpty() -> EmptyState(Icons.Default.History, stringResource(Res.string.history_no_matches))
+                    query.isBlank() && !state.held -> GateOrEmpty(state.hiddenBy, events.onSfwOff) { EmptyState(Icons.Default.History, stringResource(Res.string.history_empty)) }
 
-            else -> {
-                val days = remember(entries) {
-                    groupByDay(entries, Clock.System.todayIn(zone), zone) { it.lastWatchedAtMillis }.map { (day, rows) -> day to collapseRuns(rows) }
-                }
-                val expanded = state.expanded
-                MediaGrid(layout, gridState) {
-                    days.forEach { (day, rows) ->
-                        sectionHeader("day/$day", layout) { dayLabel(day) }
-                        val shown = rows.flatMap { r -> if (r is HistoryRow.Run && runKey(r) in expanded) listOf(r) + r.entries.map { HistoryRow.Single(it) } else listOf(r) }
-                        items(shown, key = { r -> if (r is HistoryRow.Run) runKey(r) else "${r.latest.source}/${r.latest.itemId}" }, contentType = { "item" }) { r ->
-                            val e = r.latest
-                            val ui = remember(e, state.items) { state.items["${e.source}/${e.itemId}"] ?: MediaItemUi(e.toPlayItem()) }
-                            val item = ui.item
-                            val extras = copyExtras(e.source, e.itemId, matches, installed, icons, onPlay)
-                            val remove = ItemAction(stringResource(Res.string.history_remove), Icons.Default.Delete) {
-                                events.onRemove(if (r is HistoryRow.Run) r.entries else listOf(e))
-                            }
-                            if (r is HistoryRow.Run) {
-                                val key = runKey(r)
-                                val open = key in expanded
-                                val terms = Terms.of(e.type)
-                                val term = stringResource(terms.entry.titleRes())
-                                val seriesId = e.entry?.seriesId.orEmpty()
-                                WorkGroupCard(
-                                    WorkGroupUi(
-                                        key = key,
-                                        title = e.entry?.seriesTitle ?: e.title,
-                                        contentType = e.type,
-                                        primary = ui,
-                                        countLine = entryCountText(terms.entry, r.entries.size),
-                                        numbersLine = entryRangesText(terms, r.entries.map { it.entry?.number }),
-                                        expandLabel = stringResource(CoreRes.string.entries_show, term),
-                                        collapseLabel = stringResource(CoreRes.string.entries_hide, term),
-                                        poster = state.art.poster(e.source, seriesId),
-                                        cover = state.art.cover(e.source, seriesId),
-                                        source = extras.source,
-                                    ),
-                                    events.menu,
-                                    layout,
-                                    { onPlay(item) },
-                                    open,
-                                    { events.onToggleRun(key) },
-                                    actions = listOf(remove) + extras.actions,
-                                    copies = extras.copies,
-                                )
-                            } else {
-                                MediaEntry(
-                                    ui,
-                                    events.menu,
-                                    { onPlay(item) },
-                                    layout,
-                                    meta = historyMeta(e, extras.copies),
-                                    beside = if (e.type.readable) chapterFacts(e) else null,
-                                    source = extras.source,
-                                    actions = listOf(remove) + extras.actions,
-                                    copies = extras.copies,
-                                )
-                            }
-                        }
-                    }
+                    else -> NoMatchState(Icons.Default.History, {
+                        events.onQuery("")
+                        filters.clear()
+                    })
                 }
             }
         }
@@ -283,6 +232,83 @@ private fun HistoryContent(state: HistoryUiState, query: String, events: History
             onConfirm = events.onClear,
             onDismiss = { confirmClear = false },
         )
+    }
+}
+
+@Composable
+private fun PausedNotice() = Text(
+    stringResource(Res.string.history_paused_notice),
+    Modifier.padding(horizontal = LocalGridMargin.current, vertical = Spacing.xs),
+    style = MaterialTheme.typography.bodySmall,
+    color = MaterialTheme.colorScheme.onSurfaceVariant,
+)
+
+/** The [entries] by day, the chapters of a run together under one card. */
+@Composable
+private fun EntryList(entries: List<HistoryEntry>, state: HistoryUiState, layout: GridLayout, gridState: LazyGridState, events: HistoryEvents, onPlay: (PlayItem) -> Unit) {
+    val zone = remember { TimeZone.currentSystemDefault() }
+    val installed = state.sources.installed.orEmpty()
+    val icons = state.sources.sourceIcons
+    val matches = state.matches
+    val days = remember(entries) {
+        groupByDay(entries, Clock.System.todayIn(zone), zone) { it.lastWatchedAtMillis }.map { (day, rows) -> day to collapseRuns(rows) }
+    }
+    val expanded = state.expanded
+    MediaGrid(layout, gridState) {
+        days.forEach { (day, rows) ->
+            sectionHeader("day/$day", layout) { dayLabel(day) }
+            val shown = rows.flatMap { r -> if (r is HistoryRow.Run && runKey(r) in expanded) listOf(r) + r.entries.map { HistoryRow.Single(it) } else listOf(r) }
+            items(shown, key = { r -> if (r is HistoryRow.Run) runKey(r) else "${r.latest.source}/${r.latest.itemId}" }, contentType = { "item" }) { r ->
+                val e = r.latest
+                val ui = remember(e, state.items) { state.items["${e.source}/${e.itemId}"] ?: MediaItemUi(e.toPlayItem()) }
+                val item = ui.item
+                val extras = copyExtras(e.source, e.itemId, matches, installed, icons, onPlay)
+                val remove = ItemAction(stringResource(Res.string.history_remove), Icons.Default.Delete) {
+                    events.onRemove(if (r is HistoryRow.Run) r.entries else listOf(e))
+                }
+                if (r is HistoryRow.Run) {
+                    val key = runKey(r)
+                    val open = key in expanded
+                    val terms = Terms.of(e.type)
+                    val term = stringResource(terms.entry.titleRes())
+                    val seriesId = e.entry?.seriesId.orEmpty()
+                    WorkGroupCard(
+                        WorkGroupUi(
+                            key = key,
+                            title = e.entry?.seriesTitle ?: e.title,
+                            contentType = e.type,
+                            primary = ui,
+                            countLine = entryCountText(terms.entry, r.entries.size),
+                            numbersLine = entryRangesText(terms, r.entries.map { it.entry?.number }),
+                            expandLabel = stringResource(CoreRes.string.entries_show, term),
+                            collapseLabel = stringResource(CoreRes.string.entries_hide, term),
+                            poster = state.art.poster(e.source, seriesId),
+                            cover = state.art.cover(e.source, seriesId),
+                            source = extras.source,
+                        ),
+                        events.menu,
+                        layout,
+                        { onPlay(item) },
+                        open,
+                        { events.onToggleRun(key) },
+                        actions = listOf(remove) + extras.actions,
+                        copies = extras.copies,
+                    )
+                } else {
+                    MediaEntry(
+                        ui,
+                        events.menu,
+                        { onPlay(item) },
+                        layout,
+                        meta = historyMeta(e, extras.copies),
+                        beside = if (e.type.readable) chapterFacts(e) else null,
+                        source = extras.source,
+                        actions = listOf(remove) + extras.actions,
+                        copies = extras.copies,
+                    )
+                }
+            }
+        }
     }
 }
 

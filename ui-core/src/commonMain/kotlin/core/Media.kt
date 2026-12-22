@@ -1151,9 +1151,9 @@ fun MediaCard(
                     Column(Modifier.weight(1f).padding(start = Spacing.md)) {
                         TitleRow(item.entry?.seriesTitle ?: displayTitle)
                         Column(Modifier.padding(top = Spacing.sm), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
-                            beside.forEach { CardFactLine(it.icon, it.text, small, Modifier.clearAndSetSemantics {}) }
+                            beside.forEach { CardFactLine(it.icon, if (blurred) it.text.masked() else it.text, small, Modifier.clearAndSetSemantics {}.sfwBlur(blurred)) }
                             targets.map { it.creator }.channelLabel().ifEmpty { item.creatorName.orEmpty() }.takeIf { it.isNotEmpty() }?.let {
-                                CardFactLine(Icons.Outlined.Person, it, small, Modifier.channelClick(item, openChannel))
+                                CardFactLine(Icons.Outlined.Person, if (blurred) it.masked() else it, small, Modifier.channelClick(item, openChannel).sfwBlur(blurred))
                             }
                         }
                         if (status != null) Text(status, Modifier.padding(top = Spacing.xs).clearAndSetSemantics {}, style = small, color = statusColor, maxLines = 1, overflow = TextOverflow.Ellipsis)

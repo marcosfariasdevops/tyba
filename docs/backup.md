@@ -3,7 +3,7 @@
 What a backup file holds, how restore merges it, and how a Mihon backup is imported.
 
 ## Format
-- A backup lists the sections it holds and carries each table under its name. Only the current format version is read; any other is rejected with "Unsupported backup version". A table the reader does not know is ignored, and a known table that does not decode rejects the whole file before anything is written.
+- A backup lists the sections it holds and carries each table under its name. Only the current format version is read; any other is rejected with "Unsupported backup version". A table the reader does not know is ignored, and a known table that does not decode rejects the whole file before anything is written. A backup made before 0.14 keeps its unread updates in such an unknown table, so they are not restored.
 - Export ticks every section by default; restore offers the sections the file holds, all ticked.
 
 | Section | Holds |
@@ -27,7 +27,7 @@ What a backup file holds, how restore merges it, and how a Mihon backup is impor
 - Code: `BackupRepository.kt` in `sharedLogic/src/commonMain/kotlin/backup/`, built by Koin in `repositoryModule` from its DAOs, `PrefStore`, `SourceCalls`, `ExtensionRepository` and the playlist and subscription repositories (the table registry reaches every domain's rows through `BackupStores`: the database, `PrefStore` and `ExtensionRepository`), writes and reads a backup (`export`, `previewRestore`, `restore`), runs the auto-backup (`autoBackupIfDue`), opens a picked file (`openFile`, `importFile`), imports subscription files (`importOpml`, `importTakeout`, `importNewPipe`, `importFreeTube`) and exports OPML (`exportOpml`), and maps and merges a Mihon library (`previewMihon`, `matchMihonSources`, `importMihon`). The wire shapes sit in `backup/` too: `Backup.kt`, the tables in `BackupTables.kt`, the parsers in `Imports.kt`, `Opml.kt` and `MihonBackup.kt`.
 
 ## Restore
-- A section the user unticks, or the file does not hold, is never touched.
+- A section the user unticks, or the file does not hold, is never touched, except that a replace that removes a subscription also drops its pending inbox events, as unfollowing does.
 - Mode is merge (default) or replace. Replace swaps a section's local rows for the backup's. Merge joins them:
   - rows with an update time keep the newer one (history, part progress, tracked works, tracker records, own volumes);
   - subscriptions, external ids, pending progress, watch sessions, bookmarks, book highlights (matched by highlight ID) and downloads take the union, with the local row kept on a match;

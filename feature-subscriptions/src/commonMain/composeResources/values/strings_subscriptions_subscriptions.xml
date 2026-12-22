@@ -7,6 +7,6 @@
     <string name="subs_groups_none">No groups yet. Create one with Manage groups.</string>
     <string name="subs_always_archive">Always archive</string>
     <string name="subs_always_archive_on">Always archived</string>
-    <string name="subs_group_empty">No channels in this group yet.</string>
     <string name="subs_failed_badge">Last update failed</string>
+    <string name="subs_search">Search subscriptions</string>
 </resources>
