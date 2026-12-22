@@ -312,13 +312,14 @@ internal fun FeedScreen(onPlay: (PlayItem) -> Unit, onOpenSubscriptions: () -> U
     val filtersOpen = draft != null
     if (inbox) ScrollToTopOnReselect(FeedRoute, inboxListState) else ScrollToTopOnReselect(FeedRoute, gridState)
     // why: true while the reader sits at the newest items or asked for new ones; then newer items that land scroll into view
+    val newestKeys by rememberUpdatedState(listOfNotNull(items?.firstOrNull()?.let { FeedCell.One(it) }, state.workGroups.firstOrNull()?.cells(emptyList())?.first()).map { it.key })
     var followNewest by remember { mutableStateOf(gridState.firstVisibleItemIndex == 0) }
     LaunchedEffect(gridState) {
         // why: the first item's key is read too, so a jump that starts and ends between two frames (scrollToItem) still lands here; items that land
         // above keep the same first item (the grid holds its place by key), so they leave it as it was
-        snapshotFlow { gridState.isScrollInProgress to gridState.layoutInfo.visibleItemsInfo.firstOrNull()?.key }.filter { (scrolling, _) -> !scrolling }.collect {
-            // why: the first row starts at the first card, or at the header above it
-            followNewest = gridState.firstVisibleItemIndex <= 1
+        snapshotFlow { gridState.isScrollInProgress to gridState.layoutInfo.visibleItemsInfo.firstOrNull()?.key }.filter { (scrolling, _) -> !scrolling }.collect { (_, first) ->
+            // why: under a day's header the newest card is the second item, while in rows of one card the second item is already older
+            followNewest = gridState.firstVisibleItemIndex == 0 || first in newestKeys
         }
     }
     val imports = state.imports
@@ -384,13 +385,11 @@ internal fun FeedScreen(onPlay: (PlayItem) -> Unit, onOpenSubscriptions: () -> U
             meta = metaLine(creator, item.publishedAtMillis),
             compactMeta = creator,
             actions = extras.actions,
-            source = extras.source,
+            source = extras.source.takeIf { state.manySources },
             creatorAvatar = avatar,
             copies = extras.copies,
         )
     }
-    val strip = remember(state.strip, avatars) { stripChannels(state.strip, avatars) }
-    val channelFilter = state.channel
     // why: the editor draws and edits the draft, never the committed selection the list reads
     val staged = if (draft == null) filter else state.selection.withFacets(draft).within(state.choices)
     fun edit(next: FeedFilter) = viewModel.editDraft { it.withFilter(next) }
@@ -492,15 +491,6 @@ internal fun FeedScreen(onPlay: (PlayItem) -> Unit, onOpenSubscriptions: () -> U
                         onLater = viewModel::declineArchiveOffer,
                     )
                 }
-                if (LocalCompactWindow.current && !inbox && !saved.blocked && strip.isNotEmpty()) {
-                    FeedChannelStrip(
-                        strip,
-                        channelFilter,
-                        onSelect = viewModel::pick,
-                        onOpen = { shell.nav.openChannel(ChannelRoute(it.source, it.creatorId, it.name, it.avatar)) },
-                        onAll = onOpenSubscriptions,
-                    )
-                }
                 // why: below the expanded width class only (the pane takes over from it)
                 if (highlighted && !expandedWindow) {
                     FeedHighlightsRow(state.highlights, viewModel::openHighlight)
@@ -558,10 +548,10 @@ internal fun FeedScreen(onPlay: (PlayItem) -> Unit, onOpenSubscriptions: () -> U
                         val layout = if (cards) comicsGridLayout(density, gridWidth) else gridLayout(density, gridWidth)
                         // why: the gate is asked about the rows the pager reads (the kind's types included), not the saved picks, or a hidden kind reads as "nothing new"
                         val feedList = StoredList.Feed(state.listFilter, state.limit, searched)
-                        // why: a search or a strip's channel narrows to a list of results, so the shelves give way to the grid while either is set
+                        // why: a search or a view's channel narrows to a list of results, so the shelves give way to the grid while either is set
                         // why: the shelves are read off the pager's pages, so the Feed's filters apply to them as to the grid
                         // why: cards the content gate hides are dropped here, so a shelf of only hidden cards leaves no header and all-empty shelves fall to the empty state
-                        val shelves = state.shelves.takeIf { presented == FeedKind.MUSIC && searched.isEmpty() && channelFilter == null && !subs.isNullOrEmpty() }.orEmpty().withoutHiddenCards()
+                        val shelves = state.shelves.takeIf { presented == FeedKind.MUSIC && searched.isEmpty() && state.channel == null && !subs.isNullOrEmpty() }.orEmpty().withoutHiddenCards()
                         val open = shelves.firstOrNull { it.shelf == state.shelf }
                         BackHandler(enabled = open != null) { viewModel.openShelf(null) }
                         if (open != null) {
@@ -580,7 +570,7 @@ internal fun FeedScreen(onPlay: (PlayItem) -> Unit, onOpenSubscriptions: () -> U
                                     val skeletonShown = rememberSkeletonDelay()
                                     val kind = presented
                                     when {
-                                        kind == FeedKind.MUSIC && searched.isEmpty() && channelFilter == null ->
+                                        kind == FeedKind.MUSIC && searched.isEmpty() && state.channel == null ->
                                             if (skeletonShown.value) MusicShelvesSkeleton(Modifier.fillMaxSize())
 
                                         kind == FeedKind.MUSIC -> MediaGrid(layout, margin = margin) {
@@ -669,7 +659,7 @@ internal fun FeedScreen(onPlay: (PlayItem) -> Unit, onOpenSubscriptions: () -> U
                                                 meta = metaLine(if (comics) item.entry?.seriesTitle ?: creator else creator, item.publishedAtMillis),
                                                 compactMeta = creator,
                                                 actions = extras.actions,
-                                                source = extras.source,
+                                                source = extras.source.takeIf { state.manySources },
                                                 creatorAvatar = if (comics) null else avatar,
                                                 badge = badge,
                                                 shape = shape,
@@ -746,10 +736,12 @@ internal fun FeedScreen(onPlay: (PlayItem) -> Unit, onOpenSubscriptions: () -> U
                                                 val slots = if (showsSlots(more, feedEnd)) trailingSlotCount(layout) else 0
                                                 val compactWindow = LocalCompactWindow.current
                                                 val fontScale = LocalDensity.current.fontScale
-                                                val plan = remember(feedCells, followKinds, dayStarts, slots, tailShape, layout, gridWidth, margin, compactWindow, fontScale) {
+                                                val rowWidth = gridWidth - margin * 2
+                                                // why: a layout is a new object at every recomposition, so the plan is kept by the rule read from it
+                                                val rule = rowRule(layout, rowWidth, compactWindow, fontScale)
+                                                val plan = remember(feedCells, followKinds, dayStarts, slots, tailShape, rowWidth, rule) {
                                                     // why: the tail's slots are cells too, so they complete the last row the way the next page's cards will
-                                                    val rowWidth = gridWidth - margin * 2
-                                                    justifiedPlan(feedCells.map { it.shape(followKinds).aspect } + List(slots) { tailShape.aspect }, rowWidth, rowRule(layout, rowWidth, compactWindow, fontScale), dayStarts.keys)
+                                                    justifiedPlan(feedCells.map { it.shape(followKinds).aspect } + List(slots) { tailShape.aspect }, rowWidth, rule, dayStarts.keys)
                                                 }
                                                 MediaGrid(layout, gridState, margin, plan) {
                                                     itemsIndexed(feedCells, key = { _, cell -> cell.key }, span = { i, _ -> GridItemSpan(plan.span(maxLineSpan, i)) }, contentType = { _, _ -> "item" }) { i, cell ->

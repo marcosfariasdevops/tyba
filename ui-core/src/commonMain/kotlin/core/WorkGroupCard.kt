@@ -11,8 +11,8 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.requiredHeight
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
@@ -187,11 +187,13 @@ fun WorkGroupCard(
             }
         }
     } else if (cell != null) {
-        Column(clickable.padding(horizontal = cell.inset, vertical = Spacing.sm)) {
+        // why: the count line's target ends the card, in place of the padding under a single card's text
+        Column(clickable.padding(start = cell.inset, top = Spacing.sm, end = cell.inset)) {
             artwork(Modifier.fillMaxWidth())
-            Row(Modifier.fillMaxWidth().padding(top = Spacing.sm)) {
+            // why: on a narrow cover the count line runs under the menu button, so a one-line title still clears that button's target
+            Row(Modifier.fillMaxWidth().padding(top = Spacing.sm).heightIn(min = CardMenuReach)) {
                 text(Modifier.weight(1f))
-                CardMenuSlot(stringResource(CoreRes.string.common_more), { menuOpen = true }, itemMenu)
+                CardMenuSlot(stringResource(CoreRes.string.common_more), cell.inset, { menuOpen = true }, itemMenu)
             }
             CountToggle(group, expanded, blurred, cell.roomy, onToggleExpanded)
         }
@@ -212,15 +214,14 @@ private fun CountToggle(group: WorkGroupUi, expanded: Boolean, blurred: Boolean,
     val style = MaterialTheme.typography.bodySmall
     val line = with(LocalDensity.current) { style.lineHeight.toDp() }
     val numbers = group.numbersLine.takeIf { roomy && it.isNotEmpty() }?.let { if (blurred) it.masked() else it }
-    // why: the slot is one line tall, so the 48dp button leaves the row's height alone
-    Box(Modifier.padding(top = 2.dp).fillMaxWidth().height(line), contentAlignment = Alignment.CenterStart) {
-        Row(
-            Modifier.requiredHeight(48.dp).widthIn(min = 48.dp).clip(MaterialTheme.shapes.small).clickable(onClickLabel = if (expanded) group.collapseLabel else group.expandLabel, role = Role.Button, onClick = onToggle),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text(listOfNotNull(group.countLine, numbers).joinToString(" · "), Modifier.weight(1f, fill = false), style = style, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Icon(if (expanded) Icons.Default.ExpandLess else Icons.Default.ExpandMore, if (expanded) group.collapseLabel else group.expandLabel, Modifier.size(line), tint = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
+    Row(
+        Modifier.heightIn(min = 48.dp).widthIn(min = 48.dp).clip(MaterialTheme.shapes.small)
+            .clickable(onClickLabel = if (expanded) group.collapseLabel else group.expandLabel, role = Role.Button, onClick = onToggle)
+            // why: the line stays right under the title, and the rest of the 48dp target is below it, clear of the title and the menu
+            .padding(top = 2.dp),
+    ) {
+        Text(listOfNotNull(group.countLine, numbers).joinToString(" · "), Modifier.weight(1f, fill = false), style = style, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Icon(if (expanded) Icons.Default.ExpandLess else Icons.Default.ExpandMore, if (expanded) group.collapseLabel else group.expandLabel, Modifier.size(line), tint = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 

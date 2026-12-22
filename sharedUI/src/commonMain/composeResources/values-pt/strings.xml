@@ -1,7 +1,4 @@
 <resources>
     <string name="nav_browse">Explorar</string>
     <string name="nav_library">Biblioteca</string>
-    <string name="feed_channel_all">Todos</string>
-    <string name="feed_channel_filter">Mostrar só este canal</string>
-    <string name="feed_channel_open">Ir para o canal</string>
 </resources>

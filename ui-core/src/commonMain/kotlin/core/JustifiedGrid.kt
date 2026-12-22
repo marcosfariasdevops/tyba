@@ -17,6 +17,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.coerceAtLeast
 import androidx.compose.ui.unit.dp
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.CardShape
 import kotlin.math.roundToInt
@@ -69,7 +70,8 @@ fun justifiedRows(aspects: List<Float>, width: Dp, rule: RowRule): List<Justifie
         do {
             sum += aspects[first + count++]
             height = (width - rule.gap * (count - 1)) / sum
-        } while (height > rule.target && count < rule.maxPerRow && first + count < aspects.size)
+            // why: on a width narrower than the gaps one more card would leave the artwork no height
+        } while (height > rule.target && count < rule.maxPerRow && first + count < aspects.size && width > rule.gap * count)
         // why: the last row may still be waiting for cards, so it grows to the cap at most and leaves the rest of the width free
         val cap = rule.target * MAX_STRETCH
         val full = height <= cap || (count == rule.maxPerRow && count > 1)
@@ -90,14 +92,16 @@ data class JustifiedCell(val width: Dp, val height: Dp, val inset: Dp, val from:
 /** The [cells] of a justified grid's cards and the first card of each row ([rowStarts]), for a grid whose slots are pixels ([PixelSlots]). */
 @Immutable
 class JustifiedPlan(val cells: List<JustifiedCell>, val rowStarts: List<Int>, val gap: Dp) {
-    /** How many of a line's [slots] card [index] takes; the cards of a full row add up to all of them. */
-    fun span(slots: Int, index: Int): Int = (cells[index].to * slots).roundToInt() - (cells[index].from * slots).roundToInt()
+    /** How many of a line's [slots] card [index] takes, at least one, as the grid demands; the cards of a full row add up to all of them. */
+    fun span(slots: Int, index: Int): Int = ((cells[index].to * slots).roundToInt() - (cells[index].from * slots).roundToInt()).coerceAtLeast(1)
 }
 
-/** The [justifiedRows] of [aspects] with each card's place; [dayStarts] are the cards a day begins with. */
+/** The [justifiedRows] of [aspects] with each card's place in [width]; [dayStarts] are the cards a day begins with. */
 fun justifiedPlan(aspects: List<Float>, width: Dp, rule: RowRule, dayStarts: Set<Int> = emptySet()): JustifiedPlan {
-    val rows = justifiedRows(aspects, width, rule)
-    val slots = width + rule.gap
+    // why: a pane dragged nearly shut leaves the rows no width at all, and a share of nothing is no number
+    val room = width.coerceAtLeast(1.dp)
+    val rows = justifiedRows(aspects, room, rule)
+    val slots = room + rule.gap
     val cells = rows.flatMap { row ->
         val indices = row.first until row.first + row.count
         val starts = indices.runningFold(0.dp) { x, i -> x + row.height * aspects[i] + rule.gap }
@@ -122,7 +126,7 @@ fun justifiedPlan(aspects: List<Float>, width: Dp, rule: RowRule, dayStarts: Set
 
 /** One slot per pixel, so a card's span is its width. */
 internal object PixelSlots : GridCells {
-    override fun Density.calculateCrossAxisCellSizes(availableSize: Int, spacing: Int): List<Int> = List(availableSize) { 1 }
+    override fun Density.calculateCrossAxisCellSizes(availableSize: Int, spacing: Int): List<Int> = List(availableSize.coerceAtLeast(1)) { 1 }
 }
 
 /** A justified grid's card under the [day] it starts, when it does. The other cards of that row leave the same line free, so their artwork stays level. */
