@@ -206,8 +206,8 @@ class ScreenshotTest {
 
     @Test fun feedComics() = every("feed-comics", seedMore = ::startOnComics)
 
-    /** The Comics chip narrows the shared grid to comics. */
-    @Test fun feedMediaComics() = every("feed-media-comics", seedMore = ::seedComics) { clickTag("feed-media-COMICS") }
+    /** The Comics chip gives the list the Comics layout. */
+    @Test fun feedMediaComics() = every("feed-media-comics", seedMore = ::seedComics) { pickFamily("COMICS") }
 
     @Test fun feedComicsList() = every("feed-comics-list", seedMore = ::startOnComics) {
         open(s(CoreRes.string.feed_view), description = true)
@@ -355,7 +355,7 @@ class ScreenshotTest {
     /** The Comics chip narrows the Inbox, so the act on all of it names the scope; the group's menu is open over it. */
     @Test fun feedInboxFiltered() = everyClass("feed-inbox-filtered", ::seedInboxAndComics) {
         clickTag("feed-mode-inbox")
-        clickTag("feed-media-COMICS")
+        pickFamily("COMICS")
         waitUntil(timeoutMillis = 10_000) { onAllNodesWithTag("feed-inbox-group-publisher/fake-tube/ib-videos").fetchSemanticsNodes().isEmpty() }
         val menu = "feed-inbox-menu-series/fake-tube/ib-series"
         waitUntil(timeoutMillis = 10_000) { onAllNodesWithTag(menu, useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty() }

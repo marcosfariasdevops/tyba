@@ -248,7 +248,8 @@ class FeedShellUiTest : UiTest() {
         onNodeWithTag("feed-media-all").assertIsNotSelected()
         onNodeWithTag("feed-media-VIDEOS").assertIsNotSelected()
         waitUntil { onAllNodes(hasContentDescription("Video upload", substring = true)).fetchSemanticsNodes().isEmpty() }
-        onNode(hasContentDescription("Comic upload", substring = true)).assertExists()
+        // why: the one picked family takes its own layout, so the comic is its work's card
+        waitUntilAtLeastOneExists(hasTestTag("comic-work-rss/c2"))
 
         onNodeWithTag("feed-media-all").performClick()
         waitUntil { onAllNodes(hasTestTag("feed-media-all") and SemanticsMatcher.expectValue(SemanticsProperties.Selected, true)).fetchSemanticsNodes().isNotEmpty() }
@@ -276,8 +277,11 @@ class FeedShellUiTest : UiTest() {
     }
 
     @Test fun anEpisodeInTheMixedListIsNamedASeries() = runComposeUiTest(1300, 900) {
-        val lib = seeded(item("v1", "Plain video"), item("e1", "Second episode", creator = "show"))
-        runBlocking { lib.db.subscriptions().upsert(Subscription("rss", "show", "Show", family = "VIDEO", kind = SubscriptionKind.SERIES)) }
+        val lib = seeded(item("v1", "Plain video"))
+        runBlocking {
+            lib.db.subscriptions().upsert(Subscription("rss", "show", "Show", family = "VIDEO", kind = SubscriptionKind.SERIES))
+            lib.db.feed().upsertAll(listOf(item("e1", "Second episode", creator = "show")))
+        }
         setContent { TestHost(lib) { FeedScreen({}, onOpenSubscriptions = {}) } }
         waitUntilAtLeastOneExists(hasContentDescription("Second episode", substring = true))
         onNode(hasContentDescription("Second episode", substring = true) and hasContentDescription("Series", substring = true)).assertExists()
@@ -285,7 +289,7 @@ class FeedShellUiTest : UiTest() {
 
         onNodeWithTag("feed-media-SERIES").performClick()
         waitUntil { onAllNodes(hasContentDescription("Plain video", substring = true)).fetchSemanticsNodes().isEmpty() }
-        onNode(hasContentDescription("Second episode", substring = true)).assertExists()
+        waitUntilAtLeastOneExists(hasContentDescription("Second episode", substring = true))
     }
 
     @Test fun customMediaChipIsSelectedForAMultiFamilyDraft() = runComposeUiTest {
