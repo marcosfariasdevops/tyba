@@ -189,7 +189,7 @@ internal fun SeriesScreen(
     val chipState = rememberTitleLanguageChipState()
     val scale = settings.scale
     val items = SeriesItemsUi(state.items.statuses, viewModel.menu, viewModel::sfwOff, state.items.covers, viewModel::setOwnCover)
-    val body = rememberSeriesBody(viewModel.sections, items, route.source, route.seriesId, info, state.reload, tracked?.type, selectable = true, pending = state.items.pending) { viewModel.settled() }
+    val body = rememberSeriesBody(viewModel.sections, items, route.source, route.seriesId, info, state.reload, tracked?.type, selectable = true, pending = state.items.pending, continuing = state.continuing?.item?.itemId) { viewModel.settled() }
     val shelfState = body.shelfState
     // why: a volume dialog holds the shelf's own volumes and the picked chapters, which a saved state cannot hold, so the page keeps it
     var volumeDialog by remember(route) { mutableStateOf<VolumeDialog?>(null) }

@@ -157,7 +157,7 @@ fun interface SectionsFactory {
 /**
  * The [SeriesBody] of series [seriesId] on [source] once [info] is known, its holder made by [sections] and its entries drawn from [items]: the open
  * section's entries are fetched again whenever [reload] changes, then [onSettled] runs. [fallbackType] names the entries while the series is unknown,
- * and [pending] are its items waiting in the Inbox.
+ * [pending] are its items waiting in the Inbox, and [continuing] is the entry its button carries on with, whose place is read wherever it is listed.
  */
 // why: the holder lives in the composition's scope, as long as the page shows this series: a media link's tab shows one member's series at a time
 @Composable
@@ -171,6 +171,7 @@ fun rememberSeriesBody(
     fallbackType: ContentType?,
     selectable: Boolean = false,
     pending: Set<String> = emptySet(),
+    continuing: String? = null,
     onSettled: () -> Unit = {},
 ): SeriesBody {
     var savedSection by rememberSaveable(source, seriesId) { mutableStateOf<String?>(null) }
@@ -183,6 +184,10 @@ fun rememberSeriesBody(
     val series = info?.series
     DisposableEffect(holder, series) {
         holder.show(series)
+        onDispose {}
+    }
+    DisposableEffect(holder, continuing) {
+        holder.follow(continuing)
         onDispose {}
     }
     DisposableEffect(st.chosenSection) {
