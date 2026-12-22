@@ -184,14 +184,14 @@ class NavigatorTest {
     }
 
     @Test fun settingsReopensTheSectionItWasLeftOn() {
-        nav.openSettings(SettingsCategory.WATCHING)
+        nav.openSettings(SettingsCategory.PLAYBACK)
         assertEquals(SettingsSection.QUALITY, nav.settingsSection)
         nav.settingsSection = SettingsSection.GESTURES
         nav.back()
         nav.selectSettings()
         assertEquals(SettingsSection.GESTURES, nav.settingsSection)
         nav.openSettings(SettingsCategory.LIBRARY)
-        assertEquals(SettingsSection.SUBSCRIPTIONS, nav.settingsSection)
+        assertEquals(SettingsSection.FEED, nav.settingsSection)
         nav.openSettings(SettingsSection.UPDATES_SMART)
         assertEquals(SettingsSection.UPDATES_SMART, nav.settingsSection)
     }

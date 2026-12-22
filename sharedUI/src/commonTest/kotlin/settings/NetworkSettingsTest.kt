@@ -487,6 +487,6 @@ class NetworkSettingsTest : UiTest() {
         val tunnel = Setting.all.filter { it.title.key.startsWith("net_tunnel") }
         assertEquals(13, tunnel.size)
         assertTrue(tunnel.all { it.section == SettingsSection.WIREGUARD }, tunnel.filter { it.section != SettingsSection.WIREGUARD }.toString())
-        assertEquals(SettingsCategory.PRIVACY, SettingsSection.WIREGUARD.category)
+        assertEquals(SettingsCategory.NETWORK, SettingsSection.WIREGUARD.category)
     }
 }

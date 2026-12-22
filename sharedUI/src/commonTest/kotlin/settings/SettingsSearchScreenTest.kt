@@ -14,6 +14,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performKeyInput
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.pressKey
 import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.SettingsRes
@@ -26,14 +27,15 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.shell.rememberSettingsSlots
 import io.gitlab.marcosfariasdev.tyba.sharedui.testGraph
 import io.gitlab.marcosfariasdev.tyba.sharedui.testShell
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.appearance_palette
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.distractions_shorts
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.net_section
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.net_tunnel_rotate_start
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.search_close
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.settings_cat_content
-import io.gitlab.marcosfariasdev.tyba.uicore.resources.settings_cat_library
-import io.gitlab.marcosfariasdev.tyba.uicore.resources.settings_cat_privacy
-import io.gitlab.marcosfariasdev.tyba.uicore.resources.settings_cat_watching
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.settings_cat_integrations
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.settings_section_hide
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.settings_section_screen_layouts
 import kotlinx.coroutines.runBlocking
 import org.jetbrains.compose.resources.getString
 import kotlin.test.Test
@@ -104,15 +106,35 @@ class SettingsSearchScreenTest : UiTest() {
         return opened
     }
 
-    @Test fun aTrackerRowOpensTrackingInLibraryAndFeed() = runComposeUiTest {
-        assertEquals(SettingsSection.TRACKERS, pickResult("AniList", s(CoreRes.string.settings_cat_library)))
+    @Test fun aTrackerAccountOpensInIntegrations() = runComposeUiTest {
+        assertEquals(SettingsSection.TRACKERS, pickResult("AniList", s(CoreRes.string.settings_cat_integrations)))
     }
 
-    @Test fun aDeArrowRowOpensItsPageInWatchingAndListening() = runComposeUiTest {
-        assertEquals(SettingsSection.DEARROW, pickResult("DeArrow", s(CoreRes.string.settings_cat_watching)))
+    @Test fun aDeArrowRowOpensItsPageInIntegrations() = runComposeUiTest {
+        assertEquals(SettingsSection.DEARROW, pickResult("DeArrow", s(CoreRes.string.settings_cat_integrations)))
     }
 
-    @Test fun aWireGuardRowOpensTheWireGuardPageInPrivacy() = runComposeUiTest {
-        assertEquals(SettingsSection.WIREGUARD, pickResult(s(CoreRes.string.net_tunnel_rotate_start), s(CoreRes.string.settings_cat_privacy)))
+    @Test fun aWireGuardRowOpensTheWireGuardPageInNetwork() = runComposeUiTest {
+        assertEquals(SettingsSection.WIREGUARD, pickResult(s(CoreRes.string.net_tunnel_rotate_start), s(CoreRes.string.net_section)))
+    }
+
+    // why: the section stays the same here, as it does when a hit names the section that is already open, so only the hit itself can close the page
+    @Test fun aHitOnTheCategorysOwnRowClosesThePageOverIt() = runComposeUiTest(1300, 900) {
+        val graph = testGraph()
+        val shell = testShell(rail = true, large = true)
+        setContent { TestHost(graph, shell = shell) { SettingsScreen(SettingsSection.THEME, {}, null, slots = rememberSettingsSlots(lock = null, onJoinWatch = {})) } }
+        onNodeWithText(s(CoreRes.string.settings_section_screen_layouts)).performScrollTo().performClick()
+        waitForIdle()
+        onNodeWithTag("layout-row-FEED").assertExists()
+        onNodeWithTag("settings-search").performClick()
+        waitForIdle()
+        val palette = s(CoreRes.string.appearance_palette)
+        onAllNodes(hasSetTextAction()).let { it[it.fetchSemanticsNodes().lastIndex] }.performTextInput(palette)
+        val result = hasText(palette, substring = true) and hasText("— ", substring = true)
+        waitUntil(timeoutMillis = 5_000) { onAllNodes(result).fetchSemanticsNodes().isNotEmpty() }
+        onAllNodes(result).onFirst().performClick()
+        waitForIdle()
+        onNodeWithTag("layout-row-FEED").assertDoesNotExist()
+        onNodeWithTag("theme-palette").assertExists()
     }
 }
