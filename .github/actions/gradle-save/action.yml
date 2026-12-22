@@ -9,9 +9,11 @@ inputs:
 runs:
   using: composite
   steps:
+    # why: every step here asks for a push or a pull request, so a benchmark, which is a workflow_dispatch, leaves the caches as it found them
+    # (#1543); otherwise it evicts dev's and warms its own next run. scripts/ci/fixed-commit-test.sh holds the two actions to that
     # why: a pull request only restores the home (#771), and release.yml builds without a cache. An exact hit has nothing new to save, as with
     # actions/cache
-    - if: ${{ success() && inputs.home == 'true' && env.GRADLE_HOME_KEY != '' && env.GRADLE_HOME_HIT != 'true' }}
+    - if: ${{ success() && inputs.home == 'true' && github.event_name == 'push' && env.GRADLE_HOME_KEY != '' && env.GRADLE_HOME_HIT != 'true' }}
       uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
         path: |
