@@ -28,7 +28,7 @@ Each feature file starts with an H1 and one paragraph on the user-visible behavi
 ## Features
 
 - [Browse and search](./browse-search.md): searching your sources, the results grid, a result's menu.
-- [Subscriptions and groups](./subscriptions.md): subscribing from a result into a group, the Subscriptions screen, group chips. **Proven end to end** (`journeys/browse-subscribe.journey`).
+- [Subscriptions and groups](./subscriptions.md): subscribing from a result into a group, the Subscriptions screen, its filters. **Proven end to end** (`journeys/browse-subscribe.journey`).
 - [Feed](./feed.md): the seeded feed, group and type chips, the filter sheet, layout.
 - [Library](./library.md): Queue, History with Stats, Bookmarks, Downloads, Playlists.
 - [Player](./player.md): opening an item, Like, Save to playlist, the side tabs.
