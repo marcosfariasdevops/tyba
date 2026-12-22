@@ -51,10 +51,10 @@ internal fun richDetail(
         banner = banner,
     ),
     actions = DetailActions(
-        primary = DetailPrimary.Ready(DetailStep.CONTINUE, ContentType.COMIC, "Ch. 4", "Page 7 of 24", calls.on("primary")),
-        save = DetailSave("Reading", calls.on("save")),
+        primary = DetailPrimary.Ready(DetailStep.CONTINUE, ContentType.COMIC, "Ch. 4", "Page 7 of 24", onClick = calls.on("primary")),
+        save = DetailSave("Reading", onClick = calls.on("save")),
         follow = DetailFollow(followed, { calls.made += "follow $it" }, DetailBell(NotifyMode.DEFAULT, { calls.made += "bell $it" }, true) { calls.made += "inbox $it" }),
-        download = DetailAction("Download chapters", Icons.Default.Download, onClick = calls.on("download")),
+        secondary = listOf(DetailAction("Download chapters", Icons.Default.Download, onClick = calls.on("download"))),
         overflow = listOf(DetailAction("Change cover", Icons.Default.Image, onClick = calls.on("change cover"))),
     ),
     progress = DetailProgress(3, 12, EntryTerm.CHAPTER),
@@ -73,7 +73,8 @@ internal fun sparseDetail() = DetailModel(
     identity = DetailIdentity("Untitled zine", "t.ext", DetailArt.Cover(emptyList(), ContentType.COMIC, CardShape.PORTRAIT)),
 )
 
-/** [count] plain rows named "Row n". */
-internal fun rows(count: Int = 40) = DetailContents("Chapters", { gridLayout(FeedDensity.LIST, it) }) { layout ->
+/** [count] plain rows named "Row n"; [onRating] gets the rating the page hands them. */
+internal fun rows(count: Int = 40, onRating: (ContentRating?) -> Unit = {}) = DetailContents("Chapters", { gridLayout(FeedDensity.LIST, it) }) { layout, rating ->
+    onRating(rating)
     items(count, key = { "row-$it" }, span = { GridItemSpan(maxLineSpan) }) { Text("Row ${it + 1}", Modifier.padding(horizontal = layout.inset, vertical = 16.dp)) }
 }

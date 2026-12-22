@@ -3,16 +3,23 @@ package io.gitlab.marcosfariasdev.tyba.sharedui.detail
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.width
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Shuffle
+import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.LocalSaveableStateRegistry
+import androidx.compose.runtime.saveable.SaveableStateRegistry
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
@@ -24,12 +31,15 @@ import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertTextEquals
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasScrollToIndexAction
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.hasTextExactly
+import androidx.compose.ui.test.isHeading
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -38,16 +48,21 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToIndex
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentRating
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.EntryTerm
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ContentGate
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.LinkContext
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.SfwStyle
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.CardShape
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
+import io.gitlab.marcosfariasdev.tyba.sharedui.NoMenu
 import io.gitlab.marcosfariasdev.tyba.sharedui.TestHost
 import io.gitlab.marcosfariasdev.tyba.sharedui.UiTest
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.AppBar
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LinkEvents
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalContentGate
 import io.gitlab.marcosfariasdev.tyba.sharedui.runComposeUiTest
@@ -128,31 +143,145 @@ class DetailPageTest : UiTest() {
         listOf("Year", "Creator", "Status", "Source", "Content rating", "Details", "Genres and tags", "My tags", "Your library entry", "Unavailable").forEach { assertEquals(0, count(it), it) }
     }
 
-    @Test fun thePickedTabComesBackAfterAResizeThroughExpanded() = runComposeUiTest(1300, 1000) {
+    /** Shows a page [from] wide and returns the way to give it another width. */
+    private fun ComposeUiTest.resizable(from: Int): (Int) -> Unit {
         val graph = testGraph()
-        var width by mutableIntStateOf(420)
+        val contents = rows(100)
+        var width by mutableIntStateOf(from)
         setContent {
             TestHost(graph) {
                 val model = remember { richDetail(testLinkEvents(graph), calls) }
-                Box(Modifier.width(width.dp).fillMaxHeight()) { Page(model, rows()) }
+                Box(Modifier.width(width.dp).fillMaxHeight()) { Page(model, contents) }
             }
         }
         waitForIdle()
+        return {
+            width = it
+            waitForIdle()
+        }
+    }
+
+    private fun ComposeUiTest.topOf(text: String) = onNodeWithText(text).getUnclippedBoundsInRoot().top.value
+
+    private val contentsGrid = hasScrollToIndexAction()
+
+    @Test fun thePickedTabComesBackAfterAResizeThroughExpanded() = runComposeUiTest(1300, 1000) {
+        val resize = resizable(420)
         onNodeWithTag("detail-tab-about").performClick()
-        width = 1300
-        waitForIdle()
+        resize(1300)
         onNodeWithText("Row 1").assertExists()
         onNodeWithTag("detail-synopsis").assertExists()
-        width = 420
-        waitForIdle()
+        resize(420)
         onNodeWithTag("detail-tab-about").assertIsSelected()
         onNodeWithTag("detail-synopsis").assertExists()
+    }
+
+    @Test fun aPageNarrowedFromTheStartOfItsContentsShowsItsHeader() = runComposeUiTest(1300, 1000) {
+        val resize = resizable(1300)
+        resize(420)
+        onNodeWithTag("detail-title").assertIsDisplayed()
+        onNodeWithTag("detail-primary").assertIsDisplayed()
+        onNodeWithTag("detail-tab-contents").assertIsDisplayed()
+        onNodeWithTag("bar").assertTextEquals("")
+    }
+
+    @Test fun aPageWidenedFromAHalfScrolledHeaderStartsItsContents() = runComposeUiTest(1300, 1000) {
+        val resize = resizable(1300)
+        val top = topOf("Row 1")
+        resize(420)
+        onNode(contentsGrid).performSemanticsAction(SemanticsActions.ScrollBy) { it(0f, 150f) }
+        waitForIdle()
+        resize(1300)
+        assertEquals(top, topOf("Row 1"), 1f)
+    }
+
+    @Test fun aPageWidenedWithItsTabsAtTheTopStartsItsContents() = runComposeUiTest(1300, 1000) {
+        val resize = resizable(1300)
+        val top = topOf("Row 1")
+        resize(420)
+        onNode(contentsGrid).performScrollToIndex(1)
+        waitForIdle()
+        resize(1300)
+        assertEquals(top, topOf("Row 1"), 1f)
+    }
+
+    @Test fun contentsScrolledPastTheirStartKeepTheirRowAcrossAResize() = runComposeUiTest(1300, 1000) {
+        val resize = resizable(1300)
+        val top = topOf("Row 1")
+        onNode(contentsGrid).performScrollToIndex(40)
+        waitForIdle()
+        resize(420)
+        assertEquals(top, topOf("Row 41"), 1f)
+        resize(1300)
+        assertEquals(top, topOf("Row 41"), 1f)
+    }
+
+    // why: Compose's StateRestorationTester is not implemented on Skiko, so the test saves through a registry of its own (NavStateTest)
+    @Test fun aPageSavedWideAndRestoredNarrowKeepsItsRow() = runComposeUiTest(1300, 1000) {
+        val graph = testGraph()
+        var saved: Map<String, List<Any?>> = emptyMap()
+        var showing by mutableStateOf(true)
+        var width by mutableIntStateOf(1300)
+        lateinit var registry: SaveableStateRegistry
+        val contents = rows(100)
+        setContent {
+            TestHost(graph) {
+                val model = remember { richDetail(testLinkEvents(graph), calls) }
+                Box(Modifier.width(width.dp).fillMaxHeight()) {
+                    if (showing) {
+                        registry = remember { SaveableStateRegistry(saved) { true } }
+                        CompositionLocalProvider(LocalSaveableStateRegistry provides registry) { Page(model, contents) }
+                    }
+                }
+            }
+        }
+        waitForIdle()
+        val top = topOf("Row 1")
+        onNode(contentsGrid).performScrollToIndex(40)
+        runOnIdle {
+            saved = registry.performSave()
+            showing = false
+        }
+        runOnIdle {
+            width = 420
+            showing = true
+        }
+        waitForIdle()
+        assertEquals(top, topOf("Row 41"), 1f)
+    }
+
+    @Test fun theBarTakesTheTitleOnceThePanesHeaderIsScrolledAway() = runComposeUiTest(1300, 500) {
+        val resize = resizable(1300)
+        onNode(contentsGrid).performScrollToIndex(20)
+        waitForIdle()
+        onNodeWithTag("bar").assertTextEquals("")
+        onNodeWithText("Open in browser").performScrollTo()
+        waitForIdle()
+        onNodeWithTag("bar").assertTextEquals(RICH_TITLE)
+        resize(420)
+        resize(1300)
+        onNodeWithTag("bar").assertTextEquals(RICH_TITLE)
+    }
+
+    @Test fun aBarWithNoTitleLeavesNoUnnamedHeading() = runComposeUiTest(420, 1000) {
+        val graph = testGraph()
+        setContent {
+            TestHost(graph) {
+                val model = remember { richDetail(testLinkEvents(graph), calls) }
+                DetailPage(model, "t", {}, { AppBar(it, onBack = {}) }, contents = rows())
+            }
+        }
+        waitForIdle()
+        onAllNodes(isHeading() and hasTextExactly(""), useUnmergedTree = true).assertCountEquals(0)
+        onNode(contentsGrid).performScrollToIndex(20)
+        waitForIdle()
+        onNode(isHeading() and hasText(RICH_TITLE), useUnmergedTree = true).assertExists()
     }
 
     @Test fun theBarTakesTheTitleOnlyOnceTheHeaderIsScrolledAway() = runComposeUiTest(420, 900) {
         show { richDetail(it, calls) }
         onNodeWithTag("bar").assertTextEquals("")
-        onNode(hasScrollToIndexAction()).performScrollToIndex(20)
+        onNode(contentsGrid).performScrollToIndex(20)
         waitForIdle()
         onNodeWithTag("bar").assertTextEquals(RICH_TITLE)
     }
@@ -161,6 +290,12 @@ class DetailPageTest : UiTest() {
         show { richDetail(it, calls) }
         onNodeWithTag("detail-primary").assertTextEquals("Continue reading · Ch. 4").performClick()
         onNodeWithText("Page 7 of 24").assertExists()
+        assertEquals(listOf("primary"), calls.made)
+    }
+
+    @Test fun aPrimaryActionCanNameItselfForMixedContents() = runComposeUiTest(420, 1000) {
+        show { actions(DetailActions(DetailPrimary.Ready(DetailStep.OPEN, type = null, label = "Play all", onClick = calls.on("primary")))) }
+        onNodeWithTag("detail-primary").assertTextEquals("Play all").performClick()
         assertEquals(listOf("primary"), calls.made)
     }
 
@@ -191,15 +326,20 @@ class DetailPageTest : UiTest() {
         onNodeWithContentDescription("Notify about uploads").assertExists()
     }
 
+    @Test fun aSaveThatCannotRunYetIsDisabled() = runComposeUiTest(420, 1000) {
+        show { actions(DetailActions(save = DetailSave(null, enabled = false, onClick = calls.on("save")))) }
+        onNodeWithTag("detail-save").assertIsNotEnabled()
+    }
+
     @Test fun theBellShowsOnlyWhileFollowed() = runComposeUiTest(420, 1000) {
         show { richDetail(it, calls, followed = false) }
         onNodeWithTag("detail-follow").assertIsOff()
         onNodeWithContentDescription("Notify about uploads").assertDoesNotExist()
     }
 
-    @Test fun aNarrowHeaderMovesTheDownloadIntoTheOverflow() = runComposeUiTest(420, 1000) {
+    @Test fun aNarrowHeaderMovesTheThirdLabelledActionIntoTheOverflow() = runComposeUiTest(420, 1000) {
         show { richDetail(it, calls) }
-        onNodeWithTag("detail-download").assertDoesNotExist()
+        onNodeWithTag("detail-secondary").assertDoesNotExist()
         onNodeWithContentDescription("More options").performClick()
         waitForIdle()
         onNodeWithText("Change cover").assertExists()
@@ -216,7 +356,19 @@ class DetailPageTest : UiTest() {
 
     @Test fun aMediumHeaderHasRoomForTheDownload() = runComposeUiTest(700, 1000) {
         show { richDetail(it, calls) }
-        onNodeWithTag("detail-download").assertExists()
+        onNodeWithTag("detail-secondary").assertTextEquals("Download chapters")
+    }
+
+    private fun secondary() = listOf(DetailAction("Shuffle", Icons.Default.Shuffle, onClick = calls.on("shuffle")), DetailAction("Hide", Icons.Default.VisibilityOff, onClick = calls.on("hide")))
+
+    @Test fun labelledActionsFillTheRoomSaveAndFollowLeave() = runComposeUiTest(420, 1000) {
+        show { actions(DetailActions(save = DetailSave(null, onClick = calls.on("save")), secondary = secondary())) }
+        onNodeWithTag("detail-secondary").assertTextEquals("Shuffle").performClick()
+        onNodeWithText("Hide").assertDoesNotExist()
+        onNodeWithContentDescription("More options").performClick()
+        waitForIdle()
+        onNodeWithText("Hide").performClick()
+        assertEquals(listOf("shuffle", "hide"), calls.made)
     }
 
     private val bar = SemanticsMatcher.keyIsDefined(SemanticsProperties.ProgressBarRangeInfo)
@@ -255,6 +407,22 @@ class DetailPageTest : UiTest() {
         assertEquals(1, count("Year"))
     }
 
+    @Test fun aTimestampInTheSynopsisSeeksWhereTheSurfaceCanSeek() = runComposeUiTest(420, 1000) {
+        val current = PlayItem("t.ext", "v1", ContentType.VIDEO, "A video", "https://t.test/v1")
+        show(contents = null) { links ->
+            val synopsis = DetailSynopsis("1:05", LinkContext("t.ext"), links, NoMenu, current, { calls.made += "seek $it" }) {}
+            DetailModel(sparseDetail().identity, about = DetailAbout(synopsis))
+        }
+        onNodeWithText("1:05").performClick()
+        assertEquals(listOf("seek 65000"), calls.made)
+    }
+
+    @Test fun anObjectOfNoOneSourceAndNoArtDrawsNeither() = runComposeUiTest(420, 1000) {
+        show(contents = null) { DetailModel(DetailIdentity("Both channels", source = null)) }
+        onNodeWithTag("detail-title").assertTextEquals("Both channels")
+        onNodeWithTag("detail-cover").assertDoesNotExist()
+    }
+
     // why: every word the model holds that says what the object is, by any semantics a screen reader or a test can read
     private val telling = listOf("Lantern", "Lanterna", "Inkwell", "Penciller", "Fixture Comics", "2019", "Ongoing", "Ch. 4", "Page 7", "Finished", "lamplighter", "Mystery", "Full colour", "rainy days", "Score 8", "12 chapters")
 
@@ -291,6 +459,37 @@ class DetailPageTest : UiTest() {
         assertNothingTold()
         onNodeWithText("Turn off SFW mode").performClick()
         assertEquals(listOf("sfw off"), calls.made)
+    }
+
+    @Test fun anObjectOfNoOneSourceIsGatedByItsRating() = runComposeUiTest(420, 1000) {
+        show(gate = blurs()) { DetailModel(DetailIdentity("Lantern channels", source = null, rating = ContentRating.EROTICA)) }
+        onNodeWithTag("detail-title").assertExists()
+        assertNothingTold()
+    }
+
+    private val handed = mutableListOf<ContentRating?>()
+
+    private fun pending(known: ContentRating? = null) = DetailModel(DetailIdentity("Lantern Street", "t.ext", rating = known, ratingPending = true))
+
+    @Test fun whileItsRatingLoadsAPageStaysMaskedInSfwModeAndItsRowsGetTheStrictestRating() = runComposeUiTest(420, 1000) {
+        show(rows { handed += it }, blurs().copy(style = SfwStyle.HIDE)) { pending() }
+        onNodeWithTag("detail-title").assertExists()
+        onNodeWithTag("gate-empty").assertDoesNotExist()
+        assertNothingTold()
+        assertEquals(setOf<ContentRating?>(ContentRating.PORNOGRAPHIC), handed.toSet())
+    }
+
+    @Test fun aRatingKnownBeforeTheDetailLandsCounts() = runComposeUiTest(420, 1000) {
+        show(rows { handed += it }, blurs()) { pending(ContentRating.SAFE) }
+        onNodeWithTag("detail-title").assertTextEquals("Lantern Street")
+        assertEquals(setOf<ContentRating?>(ContentRating.SAFE), handed.toSet())
+    }
+
+    // why: the host drops what a source lists above the age limit, so only SFW mode masks things the user does have
+    @Test fun outsideSfwModeALoadingPageIsNotMasked() = runComposeUiTest(420, 1000) {
+        show(rows { handed += it }, ContentGate(max = ContentRating.SUGGESTIVE)) { pending() }
+        onNodeWithTag("detail-title").assertTextEquals("Lantern Street")
+        assertEquals(setOf<ContentRating?>(null), handed.toSet())
     }
 
     @Test fun withLargeTextTheTitleStaysWholeAndTheActionInReach() = runComposeUiTest(420, 1400) {
