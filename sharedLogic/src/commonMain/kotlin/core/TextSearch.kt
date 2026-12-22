@@ -15,7 +15,10 @@ public class TextSearch(text: String) {
     public val isBlank: Boolean get() = words.isEmpty()
 
     /** Whether an item with these [texts] is found; a null one holds no word. */
-    public fun matches(vararg texts: String?): Boolean {
+    public fun matches(vararg texts: String?): Boolean = matches(texts.asList())
+
+    /** Whether an item with these [texts] is found; a null one holds no word. */
+    public fun matches(texts: List<String?>): Boolean {
         if (isBlank) return true
         val folded = texts.mapNotNull { it?.let(::foldText) }
         return words.all { word -> folded.any { word in it } }

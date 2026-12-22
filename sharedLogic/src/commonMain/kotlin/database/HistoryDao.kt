@@ -8,6 +8,8 @@ import androidx.room.Query
 import androidx.room.Upsert
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentRating
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.history.RESUME_MIN_LENGTH_MILLIS
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.history.RESUME_MIN_MILLIS
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.history.SeenDevice
 import kotlinx.coroutines.flow.Flow
 
@@ -87,10 +89,12 @@ public interface HistoryDao {
     public fun observeLastOpened(): Flow<List<LastOpened>>
 
     // why: the episode column holds EntryRef as JSON; keep '$.seriesId' in step with its field name
+    // why: a song heard once is an unfinished row too, so what surely has no place to resume is left out here; continueItems applies the exact rule
 
-    /** The unfinished music, podcasts and audiobooks that belong to no saved work, the last opened first (docs/library.md). */
+    /** The unfinished music, podcasts and audiobooks that belong to no saved work and may have a place to resume, the last opened first (docs/library.md). */
     @Query(
-        "SELECT * FROM history WHERE finished = 0 AND type IN ('MUSIC', 'PODCAST', 'AUDIOBOOK') AND (episode IS NULL OR NOT EXISTS (" +
+        "SELECT * FROM history WHERE finished = 0 AND type IN ('MUSIC', 'PODCAST', 'AUDIOBOOK') AND (partIndex > 1 OR (partCount > 1 AND positionMillis > 0) OR " +
+            "(positionMillis > $RESUME_MIN_MILLIS AND (durationMillis IS NULL OR durationMillis <= 0 OR durationMillis >= $RESUME_MIN_LENGTH_MILLIS))) AND (episode IS NULL OR NOT EXISTS (" +
             "SELECT 1 FROM tracked t WHERE t.source = history.source AND t.seriesId = json_extract(history.episode, '$.seriesId'))) ORDER BY lastWatchedAtMillis DESC",
     )
     public fun observeUnsavedListening(): Flow<List<HistoryEntry>>
