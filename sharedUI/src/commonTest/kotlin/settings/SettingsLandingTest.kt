@@ -10,10 +10,13 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.unit.dp
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.backup.AutoBackupFolderPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.distractions.HiddenChannel
@@ -180,6 +183,25 @@ class SettingsLandingTest : UiTest() {
         assertEquals(Setting.updatesChannels.id, focus.target?.id)
         runOnIdle { loaded = true }
         waitUntil(timeoutMillis = 10_000) { focus.landed === Setting.updatesChannels }
+    }
+
+    // why: the person went on without it, so the row may not scroll the page or take the focus from under their hands
+    @Test fun aTouchEndsTheWaitForARow() = runComposeUiTest(1300, 900) {
+        var loaded by mutableStateOf(false)
+        open(desktop = true) {
+            HoldLanding(!loaded)
+            if (loaded) SettingRow(Setting.updatesChannels)
+        }
+        hit(Setting.updatesChannels)
+        onNodeWithTag("settings-detail-pane").performTouchInput {
+            down(Offset(1f, 1f))
+            up()
+        }
+        waitForIdle()
+        assertNull(focus.target)
+        runOnIdle { loaded = true }
+        waitForIdle()
+        assertNull(focus.landed)
     }
 
     @Test fun aHitOnAPageThatNeverLoadsIsDroppedInTheEnd() = runComposeUiTest(1300, 900) {

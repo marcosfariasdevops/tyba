@@ -5,10 +5,12 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
@@ -32,6 +34,7 @@ import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.settings_search_
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.DohUrlPref
 import io.gitlab.marcosfariasdev.tyba.sharedui.TestHost
 import io.gitlab.marcosfariasdev.tyba.sharedui.UiTest
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.Setting
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SettingsSection
 import io.gitlab.marcosfariasdev.tyba.sharedui.runComposeUiTest
 import io.gitlab.marcosfariasdev.tyba.sharedui.shell.rememberSettingsSlots
@@ -51,6 +54,7 @@ import io.gitlab.marcosfariasdev.tyba.uicore.resources.nav_back
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.net_section
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.net_tunnel_rotate_start
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.search_close
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.settings_cat_about
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.settings_cat_content
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.settings_cat_integrations
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.settings_section_hide
@@ -161,11 +165,10 @@ class SettingsSearchScreenTest : UiTest() {
     }
 
     /** Searches Settings for the row [title] on the page that shows and picks it. */
-    private fun ComposeUiTest.pickRow(title: String) {
+    private fun ComposeUiTest.pickRow(title: String, result: SemanticsMatcher = hasText(title, substring = true) and hasText(" › ", substring = true)) {
         onNodeWithTag("settings-search").performClick()
         waitForIdle()
         onAllNodes(hasSetTextAction()).let { it[it.fetchSemanticsNodes().lastIndex] }.performTextInput(title)
-        val result = hasText(title, substring = true) and hasText(" › ", substring = true)
         waitUntil(timeoutMillis = 5_000) { onAllNodes(result).fetchSemanticsNodes().isNotEmpty() }
         onAllNodes(result).onFirst().performClick()
         waitForIdle()
@@ -204,7 +207,8 @@ class SettingsSearchScreenTest : UiTest() {
         onNodeWithText(s(CoreRes.string.about_changelog)).performClick()
         waitForIdle()
         onNodeWithContentDescription(s(CoreRes.string.nav_back)).assertExists()
-        pickRow(s(CoreRes.string.about_license))
+        // why: a category with one section has no section to name, so the place of its results is the category alone
+        pickRow(s(CoreRes.string.about_license), hasText(s(CoreRes.string.about_license)) and hasText(s(CoreRes.string.settings_cat_about)))
         onNodeWithContentDescription(s(CoreRes.string.nav_back)).assertDoesNotExist()
         onNodeWithText(s(CoreRes.string.about_license)).assertExists()
     }
@@ -312,5 +316,63 @@ class SettingsSearchScreenTest : UiTest() {
         assertEquals(null, section)
         assertEquals(false, closeShowing())
         assertEquals(0, results(palette))
+    }
+
+    /** Lands on the inline row of [setting], opens [page] from its tile and goes back to the category's page, not to the list or the results. */
+    private fun ComposeUiTest.backFromATileOpenedAfterAHit(setting: Setting, page: SettingsSection) {
+        val title = s(setting.title)
+        pickRow(title)
+        assertEquals(setting.section, section)
+        onNodeWithText(s(checkNotNull(page.page?.hint))).performScrollTo().performClick()
+        waitForIdle()
+        assertEquals(page, section)
+        back()
+        assertEquals(page.category.sections.first(), section)
+        assertEquals(0, results(title))
+    }
+
+    @Test fun backFromATileOpenedAfterAHitShowsTheCategorysPage() = runComposeUiTest(400, 800) {
+        openSettings(wide = false)
+        backFromATileOpenedAfterAHit(Setting.appearancePalette, SettingsSection.SCREEN_LAYOUTS)
+    }
+
+    // why: a category that is not the first, as two panes with no section show the first one
+    @Test fun onTwoPanesBackFromATileOpenedAfterAHitShowsTheCategorysPage() = runComposeUiTest(1300, 900) {
+        openSettings(wide = true)
+        backFromATileOpenedAfterAHit(Setting.devicesRelay, SettingsSection.BACKUP)
+    }
+
+    @Test fun oneBackFromThePerSourcePageAHitOpenedBringsTheResultsBack() = runComposeUiTest(400, 800) {
+        val record = s(Setting.historySourceRecord.title)
+        openSettings(wide = false)
+        pickRow(record)
+        assertEquals(SettingsSection.HISTORY, section)
+        back()
+        awaitResults(record)
+        assertEquals(null, section)
+    }
+
+    @Test fun backFromAHitBringsTheResultsBackAfterSettingsWasLeft() = runComposeUiTest(400, 800) {
+        val palette = s(CoreRes.string.appearance_palette)
+        val graph = testGraph()
+        val shell = testShell()
+        var shown by mutableStateOf(true)
+        setContent {
+            TestHost(graph, shell = shell) {
+                SystemBack {
+                    val holder = rememberSaveableStateHolder()
+                    if (shown) holder.SaveableStateProvider("settings") { SettingsScreen(section, { section = it }, null, slots = rememberSettingsSlots(lock = null, onJoinWatch = {})) }
+                }
+            }
+        }
+        waitForIdle()
+        pickRow(palette)
+        shown = false
+        waitForIdle()
+        shown = true
+        waitForIdle()
+        back()
+        awaitResults(palette)
+        assertEquals(null, section)
     }
 }
