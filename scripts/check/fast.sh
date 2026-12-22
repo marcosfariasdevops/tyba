@@ -69,6 +69,7 @@ fi
 if changed scripts/ci/affected.sh scripts/ci/affected-test.sh '*.gradle.kts'; then run affected-test quiet sh scripts/ci/affected-test.sh; fi
 if changed scripts/ci/nightly.sh scripts/ci/nightly-test.sh scripts/ci/affected.sh '*.gradle.kts'; then run nightly-test quiet sh scripts/ci/nightly-test.sh; fi
 if changed scripts/ci .github; then
+    run gate-test quiet sh scripts/ci/gate-test.sh
     run pr-agent-trigger-test quiet sh scripts/ci/pr-agent-trigger-test.sh
     run desktop-paths-test quiet sh scripts/ci/desktop-paths-test.sh
 fi

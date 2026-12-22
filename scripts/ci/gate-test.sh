@@ -37,6 +37,7 @@ for j in configure static tests android-tests goldens lint; do
         expect fail "full gate, $j $r" dev "$(needs success "$work" compile skipped "$j" "$r")"
     done
 done
+expect fail "a job gate.sh does not know" dev "$(needs success "$work" compile skipped | jq -c '. + { extra: { result: "success", outputs: {} } }')"
 expect fail "checks failed" dev "$(needs skipped "$none" checks failure)"
 expect fail "checks cancelled" "" "$(needs skipped "$none" checks cancelled)"
 
@@ -49,6 +50,15 @@ for j in configure compile; do
         expect fail "light gate, $j $r" milestone/1-a "$(needs success "$work" $light "$j" "$r")"
     done
 done
+
+# why: a task the tests job leaves out and no other job is given would run nowhere behind a green gate, so it leaves out what they get
+run=$(sed -n 's|^        run: \./gradlew --continue $TASKS \(-x .*ELSEWHERE.*\)$|\1|p' .github/workflows/ci.yml)
+grep -Fq 'ELSEWHERE: ${{ needs.checks.outputs.android }} ${{ needs.checks.outputs.goldens }}' .github/workflows/ci.yml || run=
+got=$(ELSEWHERE=':a:testAndroidHostTest :b:test  :a:verifyScreenshots' sh -c "echo $run")
+want='-x detektChecks -x lint -x :a:testAndroidHostTest -x :b:test -x :a:verifyScreenshots'
+[ "$got" = "$want" ] || { printf 'FAIL tests job leaves out: %s\n  want: %s\n' "$got" "$want"; failed=1; }
+got=$(ELSEWHERE=' ' sh -c "echo $run")
+[ "$got" = '-x detektChecks -x lint' ] || { echo "FAIL tests job with nothing elsewhere: $got"; failed=1; }
 
 [ $failed = 0 ] && echo "gate.sh: all cases pass"
 exit $failed

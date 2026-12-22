@@ -47,4 +47,11 @@ case ${BASE_REF:-} in
         idle compile
         ;;
 esac
+# why: a job added to the check job's needs and not to the lists above would otherwise fail behind a green check
+for j in $(printf '%s' "$NEEDS" | jq -r 'keys_unsorted[]'); do
+    case $j in
+        checks | configure | static | tests | android-tests | goldens | lint | compile) ;;
+        *) echo "$j: gate.sh does not know this job"; bad=1 ;;
+    esac
+done
 exit $bad

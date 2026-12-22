@@ -127,7 +127,7 @@ runs:
     # why: what changes with every commit, written by every run (#544): the build cache, the configuration cache, and build-logic's
     # outputs and execution history, without which the first call finds ':build-logic:convention:processResources' changed and
     # configures anyway (ADR 0016, #554). A pull request's entries are scoped to it, so its next push restores its own last build and
-    # dev's runs never see them. About 300 MB per job from a cold start; ../gradle-save bounds what restored
+    # dev's runs never see them. 30 to 100 MB per job from a cold start; ../gradle-save bounds what restored
     # entries add to it
     - if: ${{ inputs.cache == 'true' && inputs.save-build-cache != 'true' }}
       uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0

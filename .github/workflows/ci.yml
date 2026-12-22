@@ -247,7 +247,9 @@ jobs:
       - name: gradle
         env:
           TASKS: ${{ needs.checks.outputs.check }}
-        run: ./gradlew --continue $TASKS -x detektChecks -x lint -x testAndroidHostTest -x :androidApp:test -x verifyScreenshots
+          ELSEWHERE: ${{ needs.checks.outputs.android }} ${{ needs.checks.outputs.goldens }}
+        # why: it leaves out exactly the tasks the other two jobs are given, so one affected.sh does not name still runs here
+        run: ./gradlew --continue $TASKS -x detektChecks -x lint $(for t in $ELSEWHERE; do printf ' -x %s' "$t"; done)
       # why: a failed task leaves its report (and a failed screenshot its diff images) in the build directories, which the log does not show
       - name: reports
         if: ${{ failure() }}
@@ -388,8 +390,9 @@ jobs:
   # why: the light gate of a pull request into a milestone branch (ADR 0024, #964): formatting, the main and test Kotlin of the
   # affected modules for the JVM and Android, and their JVM tests (#1450: a test broken by a milestone's pull request otherwise surfaced
   # only on its pull request into dev), not linted, measured or tested on Android; the milestone's pull request into dev runs
-  # static, tests and lint on all of it. No push runs this job, so its Gradle home is never saved under its own key: it starts from the
-  # tests job's home and build cache on dev, which hold the same dependencies and compile outputs
+  # static, tests, android-tests, goldens and lint on all of it. No push runs this job, so its Gradle home is never saved under its own
+  # key: it starts from the tests job's home and build cache on dev, which hold the JVM side. It fetches what only the Android host tests
+  # and the app need and compiles that again: a second home for them costs 1 GB or more of the 10 GB (#1505)
   compile:
     needs: checks
     if: ${{ startsWith(github.base_ref, 'milestone/') && (needs.checks.outputs.compile != '' || needs.checks.outputs.spotless != '') }}
