@@ -69,4 +69,8 @@
     <string name="settings_words_sfw">NSFW, blur, work, public</string>
     <string name="settings_words_pair">QR code, link, connect, add device</string>
     <string name="settings_words_library_start">All works, Updates, start page</string>
+    <string name="settings_words_hide_finished">hide watched, seen, already read, completed, played</string>
+    <string name="settings_words_notify_system">permission, blocked, allow</string>
+    <string name="settings_words_notify_follows">mute, per channel, Show in Inbox</string>
+    <string name="settings_words_refresh_battery">Doze, optimization, battery saver, restricted, delay</string>
 </resources>

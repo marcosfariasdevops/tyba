@@ -215,6 +215,8 @@ internal data class FeedUiState(
     val draft: FacetSelection? = null,
     val choices: ScopeChoices? = null,
     val hideWatched: Boolean = false,
+    /** What Settings says of Hide finished, which [hideWatched] differs from while this view has a choice of its own. */
+    val hideWatchedInSettings: Boolean = false,
     val archiveOffer: Boolean = false,
     val running: Boolean = false,
     val imports: Int = 0,
@@ -607,6 +609,7 @@ internal class FeedViewModel(
             draft = v.draft,
             choices = s.choices,
             hideWatched = f.hiding.on,
+            hideWatchedInSettings = f.hiding.pref,
             archiveOffer = f.archiveOffer,
             running = f.running,
             imports = f.imports,
@@ -652,6 +655,7 @@ internal class FeedViewModel(
             mediaChip = highlight.value?.let { mediaChip(it, emptyMap()) } ?: mediaChip(selection.value),
             draft = draftState.value,
             hideWatched = hidesFinished(),
+            hideWatchedInSettings = hideWatchedPref.value,
             channel = channel.value,
             highlight = highlight.value,
             window = recentWindow.value,
@@ -1240,7 +1244,7 @@ internal class FeedViewModel(
     private data class ShownPart(val density: FeedDensity, val sfw: SfwToggle, val matches: MatchIndex, val statuses: ItemStatuses, val sources: InstalledSources, val art: WorkArt, val recent: RecentFeedState, val strip: List<FeedItem> = emptyList())
 
     /** Hide finished: the preference every view starts from and this view's own [pick] over it. */
-    private class Hiding(pref: Boolean, val pick: Boolean?) {
+    private class Hiding(val pref: Boolean, val pick: Boolean?) {
         val on: Boolean = pick ?: pref
     }
 

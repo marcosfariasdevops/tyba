@@ -388,6 +388,7 @@ internal fun FeedScreen(onPlay: (PlayItem) -> Unit, onOpenSubscriptions: () -> U
         staged.selection.sources,
         { edit(staged.toggleSource(it)) },
         draft?.hidesWatched ?: state.hideWatched,
+        state.hideWatchedInSettings,
         { hide -> viewModel.editDraft { it.withHideWatched(hide) } },
         icons,
         inbox,

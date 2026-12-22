@@ -44,4 +44,12 @@
     <string name="notify_for_often">Channels I watch often</string>
     <string name="notify_for_chosen">Only channels I turn on</string>
     <string name="notify_often_empty">No channel is in the Frequent watch tier yet, so no notifications will come until there is watch history. The choice is kept.</string>
+    <string name="notify_system_allowed">Allowed</string>
+    <string name="notify_system_blocked">Blocked in Android's settings, so no notification shows. Refresh and the Inbox go on without them.</string>
+    <string name="notify_system_open">Open settings</string>
+    <string name="notify_desktop_tray">On this system Tyba can notify you only while its window is hidden in the tray. Turn on Minimize when closed in Appearance › Layout to hide it there.</string>
+    <string name="notify_desktop_none">This system has no service that shows notifications, so Tyba cannot notify you. New releases still reach Recent and the Inbox.</string>
+    <string name="refresh_battery_none">Android sets no limit</string>
+    <string name="refresh_battery_delayed">Android can delay the checks to save battery, so a release can arrive later than you set here</string>
+    <string name="refresh_battery_stopped">Android restricts Tyba's battery use, so it checks nothing in the background. It still refreshes while open.</string>
 </resources>

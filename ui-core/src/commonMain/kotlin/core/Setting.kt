@@ -73,6 +73,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.TrustedLinkDomains
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.imageQualityPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.rateLimitPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.FeedStartPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.HideWatchedPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.RecentWindowPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.SmartUpdatesPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.groups.AutoCategoryPref
@@ -306,6 +307,8 @@ import io.gitlab.marcosfariasdev.tyba.uicore.resources.ext_no_repos
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.ext_repos_title
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.ext_search_key
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.failed_title
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.feed_hide_finished
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.feed_hide_finished_hint
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.feed_recent_window
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.feed_recent_window_hint
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.feed_start
@@ -395,8 +398,12 @@ import io.gitlab.marcosfariasdev.tyba.uicore.resources.net_tunnel_source
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.notify_background_refresh
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.notify_background_refresh_hint
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.notify_every
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.notify_follows
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.notify_follows_hint
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.notify_for
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.notify_for_hint
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.notify_system
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.notify_system_hint
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.notify_uploads
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.notify_uploads_hint
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.playback_audio
@@ -458,6 +465,8 @@ import io.gitlab.marcosfariasdev.tyba.uicore.resources.reader_volume_keys
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.reader_volume_keys_hint
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.reader_zoom_start
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.reader_zoom_start_hint
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.refresh_battery
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.refresh_battery_hint
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.ryd_enable
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.ryd_enable_hint
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.search_keys_summary
@@ -478,13 +487,17 @@ import io.gitlab.marcosfariasdev.tyba.uicore.resources.settings_words_changelog
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.settings_words_diagnostics
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.settings_words_doh
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.settings_words_hidden_words
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.settings_words_hide_finished
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.settings_words_keep_awake
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.settings_words_library_start
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.settings_words_mal
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.settings_words_mode
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.settings_words_notify_follows
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.settings_words_notify_system
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.settings_words_pair
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.settings_words_pause_history
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.settings_words_proxy
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.settings_words_refresh_battery
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.settings_words_secrets
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.settings_words_sfw
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.sfw_mode
@@ -742,10 +755,13 @@ class Setting private constructor(
         val dlsetLocation = add(SettingsSection.LOCATION, CoreRes.string.dlset_location, scope = DownloadLocationPref.scope)
 
         val notifyUploads = add(SettingsSection.NOTIFICATIONS, CoreRes.string.notify_uploads, CoreRes.string.notify_uploads_hint, pref = NewUploadsPref)
+        val notifySystem = add(SettingsSection.NOTIFICATIONS, CoreRes.string.notify_system, CoreRes.string.notify_system_hint, androidOnly = true, words = CoreRes.string.settings_words_notify_system)
         val notifyFor = add(SettingsSection.NOTIFICATIONS, CoreRes.string.notify_for, CoreRes.string.notify_for_hint, pref = NotifyForPref, under = notifyUploads)
-        val notifyBackgroundRefresh = add(SettingsSection.NOTIFICATIONS, CoreRes.string.notify_background_refresh, CoreRes.string.notify_background_refresh_hint, pref = BackgroundRefreshPref)
-        val notifyEvery = add(SettingsSection.NOTIFICATIONS, CoreRes.string.notify_every, pref = BackgroundCheckPref)
+        val notifyFollows = add(SettingsSection.NOTIFICATIONS, CoreRes.string.notify_follows, CoreRes.string.notify_follows_hint, words = CoreRes.string.settings_words_notify_follows)
         val updatesRefreshNow = add(SettingsSection.UPDATES_SMART, CoreRes.string.updates_refresh_now, CoreRes.string.updates_refresh_now_hint)
+        val notifyBackgroundRefresh = add(SettingsSection.UPDATES_SMART, CoreRes.string.notify_background_refresh, CoreRes.string.notify_background_refresh_hint, pref = BackgroundRefreshPref)
+        val notifyEvery = add(SettingsSection.UPDATES_SMART, CoreRes.string.notify_every, pref = BackgroundCheckPref)
+        val refreshBattery = add(SettingsSection.UPDATES_SMART, CoreRes.string.refresh_battery, CoreRes.string.refresh_battery_hint, androidOnly = true, words = CoreRes.string.settings_words_refresh_battery, under = notifyBackgroundRefresh)
         val updatesSmart = add(SettingsSection.UPDATES_SMART, CoreRes.string.updates_smart, CoreRes.string.updates_smart_hint, pref = SmartUpdatesPref)
         val autoloadFeed = add(SettingsSection.AUTOLOAD, CoreRes.string.autoload_feed, searchOnly = CoreRes.string.autoload_hint, pref = autoloadPref(AutoloadList.FEED))
         val autoloadComments = add(SettingsSection.AUTOLOAD, CoreRes.string.autoload_comments, searchOnly = CoreRes.string.autoload_hint, pref = autoloadPref(AutoloadList.COMMENTS))
@@ -776,6 +792,7 @@ class Setting private constructor(
         val appearanceInterface = add(SettingsSection.LAYOUT, CoreRes.string.appearance_interface, CoreRes.string.appearance_interface_hint, pref = UiLayoutPref)
         val feedStart = add(SettingsSection.FEED, CoreRes.string.feed_start, CoreRes.string.feed_start_hint, pref = FeedStartPref)
         val feedRecentWindow = add(SettingsSection.FEED, CoreRes.string.feed_recent_window, CoreRes.string.feed_recent_window_hint, pref = RecentWindowPref)
+        val feedHideFinished = add(SettingsSection.FEED, CoreRes.string.feed_hide_finished, CoreRes.string.feed_hide_finished_hint, pref = HideWatchedPref, words = CoreRes.string.settings_words_hide_finished)
         val libraryStart = add(SettingsSection.LIBRARY, CoreRes.string.library_start, CoreRes.string.library_start_hint, pref = StartSectionPref, words = CoreRes.string.settings_words_library_start)
         val closeMinimizes = add(SettingsSection.LAYOUT, CoreRes.string.close_minimizes, searchOnly = CoreRes.string.close_minimizes_hint, pref = CloseMinimizesPref, desktopOnly = true)
         val seriesEpisodesPerGroup = add(SettingsSection.LIBRARY, CoreRes.string.series_season_per_group, CoreRes.string.series_season_per_group_hint, pref = EpisodeBlockPref)

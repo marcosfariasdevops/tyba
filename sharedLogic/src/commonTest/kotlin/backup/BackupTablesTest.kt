@@ -38,7 +38,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.SubscriptionKind
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Tables
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TrackedWork
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TrackerRecord
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.UpdateEntry
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.WatchSession
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.isLocal
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.gzipOf
@@ -82,7 +81,6 @@ internal suspend fun TestGraph.seedEveryTable(tag: String) {
     db.history().upsert(HistoryEntry("rss", "h$tag", ContentType.VIDEO, "H", "http://h", "hc", "hn", "ht", 21, 22, 23, true, "p", 2, 3, "episodes", "dev", "Desk"))
     db.partProgress().upsert(PartProgress("rss", "h$tag", "p", 31, 32, true, 33))
     db.watchSessions().upsert(WatchSession("rss", "h$tag", ContentType.VIDEO, "H", "hc", "hn", 24, 25, 26, "dev", "Desk"))
-    db.updates().upsertAll(listOf(UpdateEntry("rss", "u$tag", "c", "C", ContentType.VIDEO, "U", "http://u", roundAtMillis = 5)))
     db.useWriterConnection { tx ->
         tx.execSQL(
             "INSERT OR REPLACE INTO follow_states (source, creatorId, generation, baselineComplete, baselineAtMillis) " +
@@ -124,7 +122,6 @@ private val rows: Map<String, suspend TestGraph.() -> Set<Any>> = mapOf(
     "history" to { db.history().list().toSet() },
     "partProgress" to { db.partProgress().list().toSet() },
     "watchSessions" to { db.watchSessions().list().toSet() },
-    "updates" to { db.updates().list().toSet() },
     "downloads" to { db.downloads().list().map { it.copy(status = DownloadStatus.DONE, downloadedBytes = 0, totalBytes = null, attempts = 0, retryAtMillis = 0, error = null) }.toSet() },
     "folders" to { db.playlists().listFolders().map { it.copy(id = 0) }.toSet() },
     "playlists" to { db.playlists().list().filter { it.builtin == null }.map { p -> p.name to db.playlists().entries(p.id).map { it.itemId }.toSet() }.toSet() },

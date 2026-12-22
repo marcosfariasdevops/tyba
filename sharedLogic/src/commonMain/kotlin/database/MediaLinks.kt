@@ -141,13 +141,6 @@ public interface MediaLinkDao {
     )
     public fun observeUploads(id: Long): Flow<List<FeedItem>>
 
-    /** The feed items of the link's followed channel members, the ones copies are matched among (docs/library.md). */
-    @Query(
-        "SELECT f.* FROM feed_items f JOIN media_link_members l ON l.source = f.source AND l.refId = f.creatorId " +
-            "JOIN subscriptions s ON s.source = l.source AND s.creatorId = l.refId AND s.kind = l.kind WHERE l.linkId = :id AND l.kind = 'CHANNEL'",
-    )
-    public suspend fun channelUploads(id: Long): List<FeedItem>
-
     /** The feed items of the link's followed members of any kind, the ones copies are matched among (ADR 0006). */
     @Query(
         "SELECT f.* FROM feed_items f JOIN media_link_members l ON l.source = f.source AND l.refId = f.creatorId " +

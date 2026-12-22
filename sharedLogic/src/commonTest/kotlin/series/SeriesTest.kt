@@ -349,7 +349,7 @@ class SeriesTest {
         to.scope.cancel()
     }
 
-    @Test fun queuePlaylistsUpdatesAndDownloadsKeepTheEntry() = runBlocking<Unit> {
+    @Test fun queuePlaylistsAndDownloadsKeepTheEntry() = runBlocking<Unit> {
         val l = graph()
         val ep = PlayItem(SOURCE, "e21", ContentType.VIDEO, "S2E1", "u", creatorName = "Channel", entry = ref("s2"))
         l.queueRepository.enqueue(ep)
@@ -357,9 +357,6 @@ class SeriesTest {
         val list = l.playlistRepository.createPlaylist("Mix")
         l.playlistRepository.addToPlaylist(list, ep)
         assertEquals(ref("s2"), l.db.playlists().entries(list).single().toPlayItem().entry)
-        l.db.subscriptions().upsert(Subscription(SOURCE, "sr", "Show", kind = SubscriptionKind.SERIES))
-        l.updates.record(listOf(FeedItem(SOURCE, "e21", "sr", "Show", ContentType.VIDEO, "S2E1", "u", entry = ref("s2"))), 1)
-        assertEquals(ref("s2"), l.db.updates().list().single().toPlayItem().entry)
         l.db.downloads().upsert(ep.toDownloadEntry(DownloadKind.MANUAL, audioOnly = false, height = null, nowMillis = 1).copy(status = DownloadStatus.DONE, path = "/x.mp4"))
         assertEquals(ref("s2"), l.db.downloads().get(SOURCE, "e21")!!.toPlayItem().entry)
 

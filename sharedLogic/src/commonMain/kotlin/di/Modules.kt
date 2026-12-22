@@ -37,6 +37,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.RefreshState
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.RoomFeedHighlights
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.RoomFeedRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.RoomFeedShares
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.RssFeeds
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.groups.GroupRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.groups.RoomGroupRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.history.HistoryRepository
@@ -71,8 +72,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.titles.titlesModule
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.trackersModule
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.RoomTrackingRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.TrackingRepository
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.updates.RoomUpdatesRepository
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.updates.UpdatesRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.views.SavedViewRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.views.StoredSavedViewRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.watch.watchModule
@@ -146,7 +145,6 @@ public val repositoryModule: Module get() = module {
     }
     single<QueueRepository> { RoomQueueRepository(get(), get()) }
     single<TrackingRepository> { RoomTrackingRepository(get(), get(), get(), get(), get(Clock), get(DefaultDispatcher)) }
-    single<UpdatesRepository> { RoomUpdatesRepository(get(), get(), get(), get(Clock)) }
     single<SavedViewRepository> { StoredSavedViewRepository(get(), get(Clock)) }
     single<StreamRepository> {
         RoomStreamRepository(
@@ -191,7 +189,8 @@ public val repositoryModule: Module get() = module {
             deviceSync = get(),
             copies = get(),
             feedWrites = get(),
-            updates = get(),
+            rssFeeds = get(),
+            inbox = get(),
             groups = get(),
             seriesFeed = get(),
             refreshState = get(),
@@ -201,6 +200,7 @@ public val repositoryModule: Module get() = module {
             mediaLinks = inject(),
         )
     }
+    single { RssFeeds(get(), get(), get(Clock)) }
     single { FeedWrites(get(), get(), get(), get(), get(Clock)) }
     single { FeedReads(get(), get(), get(), get(), get(DefaultDispatcher)) }
     single<ChannelRepository> { RoomChannelRepository(get(), get(), get(), get(), get(), get(), get(Clock)) }
