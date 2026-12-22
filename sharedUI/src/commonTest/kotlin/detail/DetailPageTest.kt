@@ -215,6 +215,20 @@ class DetailPageTest : UiTest() {
         assertEquals(top, topOf("Row 41"), 1f)
     }
 
+    @Test fun contentsScrolledUnderAPickedAboutKeepTheirRowAcrossAResize() = runComposeUiTest(1300, 1000) {
+        val resize = resizable(420)
+        onNodeWithTag("detail-tab-about").performClick()
+        resize(1300)
+        onNode(contentsGrid).performScrollToIndex(40)
+        waitForIdle()
+        val top = topOf("Row 41")
+        resize(420)
+        onNodeWithTag("detail-tab-about").assertIsSelected()
+        onNodeWithText("Row 41").assertDoesNotExist()
+        resize(1300)
+        assertEquals(top, topOf("Row 41"), 1f)
+    }
+
     private fun sections(vararg all: DetailSection) = DetailSections(all.toList(), all.first().key) { calls.made += "section $it" }
 
     private fun twoSections() = sections(DetailSection("videos", "Videos"), DetailSection("live", "Live", description = "Live, on Fixture Comics"))
@@ -270,20 +284,6 @@ class DetailPageTest : UiTest() {
         assertEquals(top, topOf("Row 40"), 1f)
         resize(1300)
         assertEquals(top, topOf("Row 40"), 1f)
-    }
-
-    @Test fun contentsScrolledUnderAPickedAboutKeepTheirRowAcrossAResize() = runComposeUiTest(1300, 1000) {
-        val resize = resizable(420)
-        onNodeWithTag("detail-tab-about").performClick()
-        resize(1300)
-        onNode(contentsGrid).performScrollToIndex(40)
-        waitForIdle()
-        val top = topOf("Row 41")
-        resize(420)
-        onNodeWithTag("detail-tab-about").assertIsSelected()
-        onNodeWithText("Row 41").assertDoesNotExist()
-        resize(1300)
-        assertEquals(top, topOf("Row 41"), 1f)
     }
 
     /** Leaves a page [from] wide with item [index] of its contents at the top, comes back to it [to] wide and expects the same row there. */

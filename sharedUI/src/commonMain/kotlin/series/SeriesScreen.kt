@@ -249,7 +249,7 @@ internal fun SeriesScreen(route: SeriesRoute, onPlay: (PlayItem) -> Unit, onBack
         val contents = DetailContents(
             stringResource(body.terms.entry.titleRes()),
             { w -> if (body.shelved) shelfLayout(w) else gridLayout(settings.density, w) },
-            items = { layout, rating ->
+            { layout, rating ->
                 if (loadRecovery != null) {
                     item(key = "load-recovery", span = { GridItemSpan(maxLineSpan) }, contentType = "note") {
                         SourceRecovery(loadRecovery.first, loadRecovery.second, extensions, device, Modifier.padding(horizontal = layout.inset, vertical = Spacing.sm))
