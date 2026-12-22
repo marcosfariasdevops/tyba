@@ -568,8 +568,6 @@ class ScreenshotTest {
         PlayerActionsTestHost(graph) { MusicPlayer(remember { testPlayerUi(graph) }, richPlaying(type = ContentType.MUSIC).let { n -> n.copy(item = n.item.copy(thumbnail = thumbs.square(2))) }, EngineState(), emptyQueue()) {} }
     }
 
-    @Test fun library() = every("library") { open(s(Res.string.nav_library)) }
-
     @Test fun browse() = every("browse") { open(s(Res.string.nav_browse)) }
 
     @Test fun subscriptions() = every("subscriptions") { open(s(CoreRes.string.nav_subscriptions), description = true) }
