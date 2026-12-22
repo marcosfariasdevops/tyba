@@ -7,7 +7,8 @@
 #   --ref    the branch whose CI is measured (default: the current one)
 #   --runs   runs of each case and cache state (default 3)
 #   --jobs   jobs in flight at once (default 12: the account has 20 for everything)
-#   BENCHMARK_INTERVAL  seconds between polls (default 60)
+#   BENCHMARK_INTERVAL  seconds between polls (default 60); a poll is one request for all runs
+# What GitHub answers for a finished run stays in ~/.cache/tyba/benchmark, so a table asks for each run once.
 # Exits 1 when a run failed; the medians count green runs only.
 set -eu
 usage() { sed -n 's/^# \{0,1\}//; /^Usage:/,/^Exits/p' "$0" >&2; exit 2; }
@@ -25,37 +26,44 @@ fixed() {
 # weight <gate>: the most jobs of it that run at once
 weight() { if [ "$1" = full ]; then echo 6; else echo 2; fi; }
 
-# find_run <label>: the id of the run with that name; GitHub lists a dispatched run after some seconds
-find_run() {
-    tries=0
-    while [ $tries -lt 20 ]; do
-        id=$(gh run list --workflow benchmark.yml --limit 50 --json databaseId,displayTitle | jq -r --arg t "benchmark $1" '[.[] | select(.displayTitle == $t)][0].databaseId // empty')
-        [ -z "$id" ] || { echo "$id"; return; }
-        tries=$((tries + 1))
-        sleep "$pause"
-    done
-    echo "benchmark.sh: dispatched \"$1\" but found no such run" >&2
-    return 1
-}
-
 # reap: drops the finished runs from $active ("<id>:<weight> ...") and sets $used to the jobs of the rest
+# why: one request for all runs. Every agent and script of a user shares 5,000 an hour
 reap() {
     left='' used=0
+    # why: a failed request must not end an hour of runs, so its runs count as still running
+    completed=$(gh run list --workflow benchmark.yml --limit 100 --json databaseId,status 2> /dev/null | jq -r '.[] | select(.status == "completed") | .databaseId' || true)
     for a in $active; do
-        # why: a failed request must not end an hour of runs, so it counts as still running
-        status=$(gh run view "${a%:*}" --json status --jq .status 2> /dev/null || echo unknown)
-        [ "$status" = completed ] || { left="$left $a"; used=$((used + ${a#*:})); }
+        printf '%s\n' "$completed" | grep -qx "${a%:*}" || { left="$left $a"; used=$((used + ${a#*:})); }
     done
     active=$left
 }
 
+# keep <file> <gh arguments...>: gh's answer in $store/<file>, asked for only once; a finished run does not change
+keep() {
+    [ -s "$store/$1" ] && return
+    kept=$store/$1
+    shift
+    mkdir -p "$(dirname "$kept")"
+    gh "$@" > "$kept.part" < /dev/null || { rm -f "$kept.part"; return 1; }
+    mv "$kept.part" "$kept"
+}
+
 # jobs_of <run id>: one JSON object for each job that ran, with what its log says about caches and tasks
 jobs_of() {
-    title=$(gh run view "$1" --json displayTitle --jq .displayTitle)
-    gh api "repos/{owner}/{repo}/actions/runs/$1/jobs?per_page=100" > "$work/jobs"
-    jq -c '.jobs[] | select(.conclusion != "skipped")' "$work/jobs" | while IFS= read -r job; do
-        # why: --allow-escape-sequences, or gh refuses to print a log with colours
-        gh api --allow-escape-sequences "repos/{owner}/{repo}/actions/jobs/$(printf '%s' "$job" | jq -r .id)/logs" > "$work/log" < /dev/null || { echo "benchmark.sh: no log for a job of $1" >&2; exit 1; }
+    keep "$1/run" run view "$1" --json displayTitle,status || { echo "benchmark.sh: cannot read run $1" >&2; exit 1; }
+    title=$(jq -r .displayTitle "$store/$1/run")
+    [ "$(jq -r .status "$store/$1/run")" = completed ] || { rm -f "$store/$1/run"; echo "benchmark.sh: run $1 has not ended" >&2; exit 1; }
+    keep "$1/jobs" api "repos/{owner}/{repo}/actions/runs/$1/jobs?per_page=100" || { echo "benchmark.sh: no jobs for $1" >&2; exit 1; }
+    jq -c '.jobs[] | select(.conclusion != "skipped")' "$store/$1/jobs" > "$work/jobs"
+    while IFS= read -r job; do
+        id=$(printf '%s' "$job" | jq -r .id)
+        case $(printf '%s' "$job" | jq -r .name) in
+            # why: these run no Gradle and restore no cache, so their logs are not worth a request
+            'gate / checks' | 'gate / check') : > "$work/log" ;;
+            # why: --allow-escape-sequences, or gh refuses to print a log with colours
+            *) keep "$1/$id.log" api --allow-escape-sequences "repos/{owner}/{repo}/actions/jobs/$id/logs" || { echo "benchmark.sh: no log for job $id of $1" >&2; exit 1; }
+                cp "$store/$1/$id.log" "$work/log" ;;
+        esac
         # the lines read: "Cache not found for input keys: ...", "Cache restored from key: gradle-build-<job>-<sha>" and
         # "315 actionable tasks: 302 executed, 9 from cache, 4 up-to-date"
         log=$(awk '
@@ -67,7 +75,7 @@ jobs_of() {
             ($title | split(" ") | if .[0] == "benchmark" then . else [] end) as $t
             | { run: $run, case: ($t[1] // "?"), cache: ($t[2] // "?"), job: (.name | sub("^gate / "; "")), conclusion,
                 start: (.started_at | fromdate), end: (.completed_at | fromdate), wait: ((.started_at | fromdate) - (.created_at | fromdate)) } + $log'
-    done
+    done < "$work/jobs"
 }
 
 table() {
@@ -104,6 +112,7 @@ table() {
     jq -es 'length > 0 and all(.[]; .conclusion == "success")' "$work/all" > /dev/null
 }
 
+store=${XDG_CACHE_HOME:-$HOME/.cache}/tyba/benchmark
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 command=${1:-}
@@ -132,8 +141,6 @@ done
 for c in "$@"; do fixed "$c" > /dev/null || exit 2; done
 [ -n "$ref" ] || ref=$(git branch --show-current)
 [ -n "$ref" ] || usage
-pause=$interval
-[ "$pause" -le 5 ] || pause=5
 
 stamp=$(date -u +%m%d-%H%M%S)
 active='' ids='' used=0 n=1
@@ -147,9 +154,11 @@ EOF
             w=$(weight "$gate")
             while [ -n "$active" ] && [ $((used + w)) -gt "$limit" ]; do sleep "$interval"; reap; done
             label="$c $cache $n $stamp"
-            gh workflow run benchmark.yml --ref "$ref" -f commit="$commit" -f base="$base" -f gate="$gate" \
-                -f cold="$([ "$cache" = cold ] && echo true || echo false)" -f label="$label" > /dev/null
-            id=$(find_run "$label")
+            # gh prints the run's address
+            url=$(gh workflow run benchmark.yml --ref "$ref" -f commit="$commit" -f base="$base" -f gate="$gate" \
+                -f cold="$([ "$cache" = cold ] && echo true || echo false)" -f label="$label")
+            id=$(printf '%s\n' "$url" | sed -n 's|.*/actions/runs/\([0-9][0-9]*\).*|\1|p')
+            [ -n "$id" ] || { echo "benchmark.sh: gh named no run for \"$label\": $url" >&2; exit 1; }
             # why: on stderr as each starts, so the table can still be had when this script is stopped
             echo "started $id: $label" >&2
             active="$active $id:$w" ids="$ids $id" used=$((used + w))

@@ -3,7 +3,7 @@
 # Usage: sh scripts/dev/tests/benchmark-test.sh
 . "$(dirname "$0")/lib.sh"
 benchmark=$scripts/dev/benchmark.sh
-export BENCHMARK_INTERVAL=0
+export BENCHMARK_INTERVAL=0 XDG_CACHE_HOME="$tmp/cache"
 
 # job <id> <name> <conclusion> <minute it starts> <minute it ends>, created 5 s before it starts
 job() {
@@ -11,8 +11,7 @@ job() {
 }
 # a_run <id> <title> <jobs, comma separated>
 a_run() {
-    gh_rule 0 "run view $1 --json displayTitle*" "echo '$2'"
-    gh_rule 0 "run view $1 --json status*" "echo completed"
+    gh_rule 0 "run view $1 --json *" "echo '{\"displayTitle\":\"$2\",\"status\":\"completed\"}'"
     gh_rule 0 "api repos/{owner}/{repo}/actions/runs/$1/jobs*" "echo '{\"jobs\":[$3]}'"
 }
 warm_log="cat <<'LOG'
@@ -41,13 +40,24 @@ expect "a green run's row" has "$out" "| 1 | small | warm | green | 7 | 7 | 5 | 
 expect "a red run's row names the job" has "$out" "| 3 | small | warm | compile failure |"
 sh "$benchmark" table 1 2 > /dev/null 2>&1 && code=0 || code=$?
 expect "green runs exit 0" [ "$code" = 0 ]
+expect "a run is asked for once" [ "$(grep -c '/runs/1/jobs' "$FAKE_GH/calls") $(grep -c 'jobs/12/logs' "$FAKE_GH/calls")" = "1 1" ]
+expect "a job without Gradle has its log left alone" ! gh_called '*jobs/11/logs'
+gh_rule 0 'run view 4 --json *' "echo '{\"displayTitle\":\"benchmark small warm 4 s\",\"status\":\"in_progress\"}'"
+sh "$benchmark" table 4 > /dev/null 2>&1 && code=0 || code=$?
+expect "a run that has not ended is refused" [ "$code" = 1 ]
+expect "and not kept" [ ! -e "$tmp/cache/tyba/benchmark/4/run" ]
 
 # run: dispatches each case, finds it by its name and waits under the job limit
 new_repo
-gh_rule 0 'workflow run benchmark.yml *' "n=\$((\$(cat \"$FAKE_GH/n\" 2>/dev/null || echo 0) + 1)); echo \$n > \"$FAKE_GH/n\"; for a; do case \$a in label=*) echo \"{\\\"databaseId\\\":\$n,\\\"displayTitle\\\":\\\"benchmark \${a#label=}\\\"}\" >> \"$FAKE_GH/runs\" ;; esac; done"
-gh_rule 0 'run list --workflow benchmark.yml *' "jq -s . \"$FAKE_GH/runs\""
-gh_rule 0 'run view * --json displayTitle*' "jq -r --argjson n \"\$3\" 'select(.databaseId == \$n).displayTitle' \"$FAKE_GH/runs\""
-gh_rule 0 'run view * --json status*' 'echo completed'
+cat > "$FAKE_GH/dispatch" <<'EOF'
+n=$(($(cat "$FAKE_GH/n" 2> /dev/null || echo 100) + 1))
+echo $n > "$FAKE_GH/n"
+for a; do case $a in label=*) echo "{\"databaseId\":$n,\"status\":\"completed\",\"displayTitle\":\"benchmark ${a#label=}\"}" >> "$FAKE_GH/runs" ;; esac; done
+echo "https://github.com/o/r/actions/runs/$n"
+EOF
+gh_rule 0 'workflow run benchmark.yml *' 'sh "$FAKE_GH/dispatch" "$@"'
+gh_rule 0 'run list --workflow benchmark.yml *' 'jq -s . "$FAKE_GH/runs"'
+gh_rule 0 'run view * --json *' 'jq --argjson n "$3" "select(.databaseId == \$n)" "$FAKE_GH/runs"'
 gh_rule 0 'api repos/*/jobs?per_page=100' "echo '{\"jobs\":[$(job 1 checks success 0 1)]}'"
 gh_rule 0 '*jobs/*/logs' 'echo nothing'
 rm -f "$FAKE_GH/runs" "$FAKE_GH/n"
@@ -57,10 +67,10 @@ expect "two runs of two cases, cold and warm" [ "$(grep -c '^workflow run' "$FAK
 expect "it measures the branch" gh_called 'workflow run benchmark.yml --ref ci/1-a *'
 expect "a small case is the light gate, cold" gh_called '*-f base=50a912456dc268c4f4491dab1246cf559813b093 -f gate=light -f cold=true *'
 expect "a full case is the full gate, warm" gh_called '*-f base=954d62996e9f3f3360d0270a11783d5e7813a860 -f gate=full -f cold=false *'
-expect "it says which run it started" has "$out" "started 1: small cold 1"
+expect "it says which run it started" has "$out" "started 101: small cold 1"
 expect "the table covers both" has "$out" "| full | warm | 2 |"
 # why: small takes 2 of the 6 jobs and full takes 6, so full must wait for small to end
-expect "it waits before going over the limit" [ "$(sed -n '/^workflow run/=' "$FAKE_GH/calls" | sed -n 2p)" -gt "$(sed -n '/^run view 1 --json status/=' "$FAKE_GH/calls" | head -1)" ]
+expect "it waits before going over the limit" [ "$(sed -n '/^workflow run/=' "$FAKE_GH/calls" | sed -n 2p)" -gt "$(sed -n '/^run list/=' "$FAKE_GH/calls" | head -1)" ]
 
 new_repo
 sh "$benchmark" run --ref a nosuch > /dev/null 2>&1 && code=0 || code=$?
