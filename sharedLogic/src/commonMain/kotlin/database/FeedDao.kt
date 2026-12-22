@@ -39,7 +39,7 @@ private const val ROW_TEXTS = "(f.title || char(10) || f.creatorName || char(10)
 /** What the user picked: the group and channel, media, sources, frequencies and words the row `f` must fit. */
 private const val FEED_PICKS =
     "(:noGroup OR ((:allChannels OR (f.source IN (:memberSources) AND f.creatorId IN (SELECT value FROM json_each(:memberCreators)) " +
-        "AND (f.source || char(31) || f.creatorId) IN (SELECT value FROM json_each(:members))) " +
+        "AND (f.source || char(31) || f.creatorId) IN (SELECT value FROM json_each(:members)))) " +
         "AND (:anyGroupSource OR f.source IN (:groupSources)) AND (:anyGroupType OR f.type IN (:groupTypes)))) " +
         // why: a group of some types only leaves out what it would keep in, so its members are listed once per type
         "AND (:anyExcludedGroup OR ((f.source || char(31) || f.creatorId) NOT IN (SELECT value FROM json_each(:excludedGroupMembers)) " +
