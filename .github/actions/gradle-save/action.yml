@@ -77,8 +77,8 @@ runs:
         done
         exit 0
     # why: #1505, every run adds its own outputs to the build cache it restored, and nothing took the old ones out: Gradle's cleanup goes by
-    # the access journal, which a new runner starts empty, so the entries passed for just used. One reached 1.5 GB (300 MB from a cold
-    # start), and the jobs' entries together evicted dev's Gradle homes, which left every job cold. The newest 600 MB stay; a dropped
+    # the access journal, which a new runner starts empty, so the entries passed for just used. One reached 1.5 GB (about 100 MB from a
+    # cold start), and the jobs' entries together evicted dev's Gradle homes, which left every job cold. The newest 600 MB stay; a dropped
     # entry is built again when a task asks for it. Runs before actions/cache's post step saves what is left
     - if: ${{ success() && runner.os == 'Linux' && env.GRADLE_HOME_KEY != '' }}
       shell: bash
