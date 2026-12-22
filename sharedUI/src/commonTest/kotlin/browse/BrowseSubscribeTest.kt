@@ -17,6 +17,7 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentRating
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.CreatorRef
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Item
+import io.gitlab.marcosfariasdev.tyba.extensionapi.ItemKind
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.FeedDensity
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.browse.BrowseView
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.browse.SearchState
@@ -38,6 +39,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.testBrowseViewModel
 import io.gitlab.marcosfariasdev.tyba.sharedui.testGraph
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.common_more
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.media_link_menu
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.subscribe_confirm
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.subscribe_title
 import kotlinx.coroutines.flow.first
@@ -52,23 +54,23 @@ private const val WAIT = 15_000L
 @OptIn(ExperimentalTestApi::class)
 class BrowseSubscribeTest : UiTest() {
     private val creator = CreatorRef("c", "Night Owl")
+    private val series = Item("s", ContentType.COMIC, "Lantern", "https://x/s", creator = creator, kind = ItemKind.SERIES, contentRating = ContentRating.EROTICA)
     private val followed = mutableListOf<CreatorRef>()
 
     private fun ComposeUiTest.count(text: String) = onAllNodesWithText(text, substring = true, useUnmergedTree = true).fetchSemanticsNodes().size
 
     private fun ComposeUiTest.await(text: String) = waitUntil(timeoutMillis = WAIT) { count(text) > 0 }
 
-    /** Follows the channel of a card under [gate] through its menu, and returns whether its name was drawn at any step. */
-    private fun ComposeUiTest.follow(gate: ContentGate, called: String): Boolean {
+    /** Draws the card of [item] under [gate] and opens its menu. */
+    private fun ComposeUiTest.openMenu(gate: ContentGate, item: Item) {
         val graph = testGraph()
         val groups = runBlocking { graph.groups.grouped().first() }
-        val item = SourcedItem("one", Item("v", ContentType.VIDEO, "Title", "https://x/v", creator = creator, contentRating = ContentRating.EROTICA))
         setContent {
             TestHost(graph) {
                 val host = remember { SnackbarHostState() }
                 CompositionLocalProvider(LocalContentGate provides gate, LocalNotices provides Notices(host, rememberCoroutineScope())) {
                     val subscribe = rememberSubscribe(BrowseUiState(groups = groups)) { _, to, _, _ -> followed += to }
-                    SourcedEntry(item, GridLayout(FeedDensity.AUTO, 400.dp), shelfEnv(400.dp, prefs = graph.prefs, onSubscribe = subscribe))
+                    SourcedEntry(SourcedItem("one", item), GridLayout(FeedDensity.AUTO, 400.dp), shelfEnv(400.dp, prefs = graph.prefs, onSubscribe = subscribe))
                     SnackbarHost(host)
                 }
             }
@@ -76,6 +78,11 @@ class BrowseSubscribeTest : UiTest() {
         val more = hasContentDescription(runBlocking { getString(CoreRes.string.common_more) })
         waitUntil(timeoutMillis = WAIT) { onAllNodes(more).fetchSemanticsNodes().isNotEmpty() }
         onAllNodes(more).onFirst().performClick()
+    }
+
+    /** Follows the channel of a card under [gate] through its menu, and returns whether its name was drawn at any step. */
+    private fun ComposeUiTest.follow(gate: ContentGate, called: String): Boolean {
+        openMenu(gate, Item("v", ContentType.VIDEO, "Title", "https://x/v", creator = creator, contentRating = ContentRating.EROTICA))
         val (follow, title, following) = runBlocking { Triple(getString(Res.string.browse_subscribe, called), getString(CoreRes.string.subscribe_title, called), getString(Res.string.browse_subscribed, called)) }
         await(follow)
         var named = count(creator.name) > 0
@@ -92,6 +99,18 @@ class BrowseSubscribeTest : UiTest() {
     @Test fun aBlurredCardFollowsItsChannelWithoutNamingIt() = runComposeUiTest(800, 1000) {
         assertEquals(false, follow(ContentGate(max = ContentRating.PORNOGRAPHIC, sfwMode = true, style = SfwStyle.BLUR), "••••• •••"))
         assertEquals(listOf(creator), followed)
+    }
+
+    // why: the dialog the act opens names the series, which the blurred card hides
+    @Test fun aBlurredSeriesCardOffersNoMediaLink() = runComposeUiTest(800, 1000) {
+        openMenu(ContentGate(max = ContentRating.PORNOGRAPHIC, sfwMode = true, style = SfwStyle.BLUR), series)
+        await(runBlocking { getString(Res.string.browse_subscribe, "••••• •••") })
+        assertEquals(0, count(runBlocking { getString(CoreRes.string.media_link_menu) }))
+    }
+
+    @Test fun aSeriesCardTheGateShowsOffersTheMediaLink() = runComposeUiTest(800, 1000) {
+        openMenu(ContentGate(max = ContentRating.PORNOGRAPHIC), series)
+        await(runBlocking { getString(CoreRes.string.media_link_menu) })
     }
 
     @Test fun theChannelsOfTheResultsLeaveOutTheOnesOfBlurredResults() = runComposeUiTest(1000, 1000) {
