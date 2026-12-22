@@ -15,6 +15,8 @@ private fun forceCNumericLocale() {
     com.sun.jna.NativeLibrary.getInstance("c").getFunction("setlocale").invokePointer(arrayOf<Any>(GLIBC_LC_NUMERIC, "C"))
 }
 
+private val log = System.getLogger("tyba.player")
+
 /** What MpvEngine needs from libmpv; tests replace it. */
 internal interface MpvPort {
     fun get(name: String): String?
@@ -44,10 +46,21 @@ internal class LibMpvPort(scope: CoroutineScope) : MpvPort {
         renderer.ensureContext()
     }
 
+    // why: the player applies its settings when the app starts, so on a host without libmpv every start crashed a coroutine and showed a crash
+    // report; playing still fails there, in load
+    private val installed by lazy {
+        try {
+            ready
+            true
+        } catch (e: UnsatisfiedLinkError) {
+            log.log(System.Logger.Level.WARNING, "libmpv is not installed, so nothing plays: ${e.message?.lineSequence()?.firstOrNull()}")
+            false
+        }
+    }
+
     override fun get(name: String) = ready.let { mpv.getProperty(name) }
     override fun set(name: String, value: String) {
-        ready
-        mpv.setProperty(name, value)
+        if (installed) mpv.setProperty(name, value)
     }
     override fun command(c: String) {
         ready
