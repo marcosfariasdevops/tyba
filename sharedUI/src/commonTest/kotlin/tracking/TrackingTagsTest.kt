@@ -3,6 +3,7 @@ package io.gitlab.marcosfariasdev.tyba.sharedui.tracking
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
@@ -10,6 +11,7 @@ import androidx.compose.ui.test.performImeAction
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.waitUntilAtLeastOneExists
+import androidx.compose.ui.test.waitUntilDoesNotExist
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TrackStatus
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TrackedWork
@@ -43,10 +45,14 @@ class TrackingTagsTest : UiTest() {
         onNode(hasText("Cozy") and hasClickAction()).performScrollTo().performClick()
         onNode(hasContentDescription("Beta")).assertExists()
         onNode(hasContentDescription("Gamma")).assertDoesNotExist()
-        onNodeWithTag("collection-status").performClick()
-        onNodeWithTag("collection-status-COMPLETED").performClick()
+        onNodeWithTag("collection-filter-action").performClick()
+        waitUntilAtLeastOneExists(hasTestTag("collection-filter-status-COMPLETED-include"), 10_000)
+        // why: the list sets the tag itself, so its editor does not offer another
+        onNodeWithTag("collection-filter-tag-Cozy").assertDoesNotExist()
+        onNodeWithTag("collection-filter-status-COMPLETED-include").performScrollTo().performClick()
+        onNodeWithTag("collection-filter-apply").performClick()
+        waitUntilDoesNotExist(hasContentDescription("Alpha"), 10_000)
         onNode(hasContentDescription("Beta")).assertExists()
-        onNode(hasContentDescription("Alpha")).assertDoesNotExist()
     }
 
     @Test fun theDialogAddsATagWithTheSpellingInUseAndRemovesOne() = runComposeUiTest(1300, 900) {

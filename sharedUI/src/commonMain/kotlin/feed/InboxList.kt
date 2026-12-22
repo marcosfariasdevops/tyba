@@ -89,8 +89,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.masked
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberSkeletonDelay
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.sfwBlur
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.common_collapsed
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.common_expanded
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.feed_highlight_new
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.feed_inbox_dates
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.feed_inbox_hide
@@ -106,6 +104,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.feed_inbox_open_first
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.feed_inbox_show
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.common_cancel
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.common_collapsed
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.common_expanded
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.sfw_blurred
 import kotlinx.coroutines.flow.Flow
 import kotlinx.datetime.DateTimeUnit
@@ -255,7 +255,7 @@ private fun GroupRow(row: InboxRow.Head, subscriptions: List<Subscription>, art:
     }
     val type = group.contentTypes.firstOrNull() ?: ContentType.VIDEO
     val blurred = group.visibility != ContentVisibility.SHOW
-    val expansion = stringResource(if (row.open) Res.string.common_expanded else Res.string.common_collapsed)
+    val expansion = stringResource(if (row.open) CoreRes.string.common_expanded else CoreRes.string.common_collapsed)
     val action = stringResource(if (row.open) Res.string.feed_inbox_hide else Res.string.feed_inbox_show)
     val manager = LocalFocusManager.current
     val focus = remember(manager) { RowFocus(manager) }

@@ -3,17 +3,21 @@ package io.gitlab.marcosfariasdev.tyba.sharedlogic.feed
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.ListEnd
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.PagePuller
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.PagedList
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.TYPING_PAUSE_MILLIS
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.FeedItem
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
@@ -47,6 +51,7 @@ public class FeedPager(
     private var filter: FeedFilter? = null
     private var text = ""
     private var shownFor: Pair<FeedFilter, String>? = null
+    private var readText: String? = null
     private val puller = PagePuller(scope, autoload, pull = ::grow)
 
     /** How many items the list asks for now. */
@@ -60,7 +65,7 @@ public class FeedPager(
         scope.launch {
             @OptIn(ExperimentalCoroutinesApi::class)
             combine(query.filterNotNull(), watching) { q, on -> q.takeIf { on } }
-                .flatMapLatest { q -> if (q == null) emptyFlow() else feed(q.filter, q.text, q.limit).map { q to it } }
+                .flatMapLatest { q -> if (q == null) emptyFlow() else read(q).map { q to it } }
                 .collect { (q, rows) -> show(q, rows) }
         }
     }
@@ -83,7 +88,14 @@ public class FeedPager(
         watching.value = true
     }
 
-    /** A different filter or [text] (matched in titles and channel names) starts over at one page; the first call keeps a restored [limit]. */
+    // why: each letter typed is another query over the whole feed, so the next one waits for a pause; picks, paging and a restored text do not
+    private fun read(q: Query): Flow<List<FeedItem>> = flow {
+        if (q.text.isNotBlank() && readText != null && q.text != readText) delay(TYPING_PAUSE_MILLIS)
+        readText = q.text
+        emitAll(feed(q.filter, q.text, q.limit))
+    }
+
+    /** A different filter or [text] (matched in titles, channel names and series titles) starts over at one page; the first call keeps a restored [limit]. */
     public fun setFilter(filter: FeedFilter, text: String = "") {
         if (filter == this.filter && text == this.text) return
         if (this.filter != null) limit = FEED_PAGE

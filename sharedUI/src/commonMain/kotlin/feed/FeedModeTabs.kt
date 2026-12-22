@@ -16,6 +16,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Spacing
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.badgeText
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.feed_inbox_pending
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.feed_mode_inbox
@@ -49,6 +50,3 @@ internal fun FeedModeTabs(mode: FeedMode, pending: Int, onPick: (FeedMode) -> Un
         }
     }
 }
-
-/** A badge's number, capped so it stays a badge. */
-internal fun badgeText(count: Int): String = if (count > 99) "99+" else "$count"

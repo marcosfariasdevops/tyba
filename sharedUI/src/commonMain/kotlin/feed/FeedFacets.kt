@@ -7,7 +7,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.filter.FacetKind
 import io.gitlab.marcosfariasdev.tyba.sharedui.filter.FacetSelection
 import io.gitlab.marcosfariasdev.tyba.sharedui.filter.FacetValue
 
-/** Hide finished as the editor's draft holds it: excluding the finished status. It is a preference, never part of [FeedFilter]. */
+/** Hide finished as the editor's draft holds it: excluding the finished status. A screen keeps it apart from its picks, as its own choice over the preference. */
 internal val watchedFacet: FacetValue = FacetValue(FacetKind.STATUS, "watched")
 
 /** Whether this draft hides finished items. */

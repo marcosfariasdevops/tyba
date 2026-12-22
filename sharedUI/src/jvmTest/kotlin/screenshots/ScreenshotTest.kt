@@ -528,10 +528,30 @@ class ScreenshotTest {
 
     @Test fun libraryNoMatches() = everyClass("library-no-matches", ::seedCollection) {
         open(s(Res.string.nav_library))
-        clickTag("collection-status")
-        clickTag("collection-status-DROPPED")
-        clickTag("collection-tag")
-        clickTag("collection-tag-Cozy")
+        filterCollection("status-DROPPED-include", "tag-Cozy-include")
+        clickTag("collection-filter-apply")
+    }
+
+    /** What narrows the collection: a media family, a status left out and a tag. */
+    @Test fun libraryFiltered() = everyClass("library-filtered", ::seedCollection) {
+        open(s(Res.string.nav_library))
+        filterCollection("media-SERIES-include", "status-DROPPED-exclude", "tag-Cozy-exclude")
+        clickTag("collection-filter-apply")
+    }
+
+    @Test fun libraryFilterEditor() = everyClass("library-filter-editor", ::seedCollection) {
+        open(s(Res.string.nav_library))
+        filterCollection("media-SERIES-include", "status-DROPPED-exclude")
+    }
+
+    /** Opens the collection's filter editor and stages [choices] in it. */
+    private fun ComposeUiTest.filterCollection(vararg choices: String) {
+        clickTag("collection-filter-action")
+        choices.forEach { choice ->
+            waitUntil(timeoutMillis = 10_000) { onAllNodesWithTag("collection-filter-$choice").fetchSemanticsNodes().isNotEmpty() }
+            onNodeWithTag("collection-filter-$choice").performScrollTo().performClick()
+            waitForIdle()
+        }
     }
 
     /** The list of statuses, tags and sections, a pane of its own on a phone. */

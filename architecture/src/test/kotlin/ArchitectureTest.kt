@@ -91,7 +91,7 @@ class ArchitectureTest {
 
     // why: #1016, the shared UI core is its own Gradle module; core code never imports a feature or the shell, which would make a cycle
     @Test fun uiCoreOwnsTheSharedPackagesAndImportsOnlyThem() {
-        val corePackages = listOf("$base.sharedui.core", "$base.sharedui.detail", "$base.sharedui.itemdialogs")
+        val corePackages = listOf("$base.sharedui.core", "$base.sharedui.detail", "$base.sharedui.itemdialogs", "$base.sharedui.filter")
         fun String?.inCore() = this != null && corePackages.any { this == it || startsWith("$it.") }
         // why: test source sets stay in the modules that test the code, so only main files are held to the module boundary
         val misplaced = project.files.filter { f -> mainSets.any { it in f.path } && f.packagee?.name.inCore() && "/ui-core/" !in f.path }
@@ -102,7 +102,7 @@ class ArchitectureTest {
                 i.name.startsWith("$base.sharedui.") && allowed.none { p -> i.name == p || i.name.startsWith("$p.") }
             }.map { "${f.name}: ${it.name}" }
         }
-        assertNone("files of sharedui.core, sharedui.detail and sharedui.itemdialogs live only in ui-core, and ui-core imports no feature or shell", misplaced + imports)
+        assertNone("files of sharedui.core, sharedui.detail, sharedui.itemdialogs and sharedui.filter live only in ui-core, and ui-core imports no feature or shell", misplaced + imports)
     }
 
     // why: #1249, the comic and book readers are their own Gradle module; reader and book never import another feature or the shell, which would make a cycle
@@ -111,7 +111,7 @@ class ArchitectureTest {
         fun String?.inReader() = this != null && readerPackages.any { this == it || startsWith("$it.") }
         val misplaced = project.files.filter { f -> mainSets.any { it in f.path } && f.packagee?.name.inReader() && "/feature-reader/" !in f.path }
             .map { "${it.path.substringAfterLast("/")}: ${it.packagee?.name}" }
-        val allowed = listOf("$base.sharedui.core", "$base.sharedui.detail", "$base.sharedui.itemdialogs", "$base.sharedui.reader", "$base.sharedui.book", "$base.uicore.resources", "$base.featurereader.resources")
+        val allowed = listOf("$base.sharedui.core", "$base.sharedui.detail", "$base.sharedui.itemdialogs", "$base.sharedui.filter", "$base.sharedui.reader", "$base.sharedui.book", "$base.uicore.resources", "$base.featurereader.resources")
         val imports = project.files.filter { "/feature-reader/" in it.path }.flatMap { f ->
             f.imports.filter { i ->
                 (i.name.startsWith("$base.sharedui.") || featureResourcePackages.any { r -> i.name == r || i.name.startsWith("$r.") }) &&
@@ -127,7 +127,7 @@ class ArchitectureTest {
         fun String?.inPlayer() = this != null && playerPackages.any { this == it || startsWith("$it.") }
         val misplaced = project.files.filter { f -> mainSets.any { it in f.path } && f.packagee?.name.inPlayer() && "/feature-player/" !in f.path }
             .map { "${it.path.substringAfterLast("/")}: ${it.packagee?.name}" }
-        val allowed = listOf("$base.sharedui.core", "$base.sharedui.detail", "$base.sharedui.itemdialogs", "$base.sharedui.player", "$base.sharedui.watch", "$base.uicore.resources", "$base.featureplayer.resources")
+        val allowed = listOf("$base.sharedui.core", "$base.sharedui.detail", "$base.sharedui.itemdialogs", "$base.sharedui.filter", "$base.sharedui.player", "$base.sharedui.watch", "$base.uicore.resources", "$base.featureplayer.resources")
         val imports = project.files.filter { "/feature-player/" in it.path }.flatMap { f ->
             f.imports.filter { i ->
                 (i.name.startsWith("$base.sharedui.") || featureResourcePackages.any { r -> i.name == r || i.name.startsWith("$r.") }) &&
@@ -143,7 +143,7 @@ class ArchitectureTest {
         fun String?.inSubscriptions() = this != null && subscriptionPackages.any { this == it || startsWith("$it.") }
         val misplaced = project.files.filter { f -> mainSets.any { it in f.path } && f.packagee?.name.inSubscriptions() && "/feature-subscriptions/" !in f.path }
             .map { "${it.path.substringAfterLast("/")}: ${it.packagee?.name}" }
-        val allowed = listOf("$base.sharedui.core", "$base.sharedui.detail", "$base.sharedui.itemdialogs", "$base.sharedui.subscriptions", "$base.sharedui.medialink", "$base.uicore.resources", "$base.featuresubscriptions.resources")
+        val allowed = listOf("$base.sharedui.core", "$base.sharedui.detail", "$base.sharedui.itemdialogs", "$base.sharedui.filter", "$base.sharedui.subscriptions", "$base.sharedui.medialink", "$base.uicore.resources", "$base.featuresubscriptions.resources")
         val imports = project.files.filter { "/feature-subscriptions/" in it.path }.flatMap { f ->
             f.imports.filter { i ->
                 (i.name.startsWith("$base.sharedui.") || featureResourcePackages.any { r -> i.name == r || i.name.startsWith("$r.") }) &&
@@ -158,7 +158,7 @@ class ArchitectureTest {
         fun String?.inSettings() = this != null && settingsPackages.any { this == it || startsWith("$it.") }
         val misplaced = project.files.filter { f -> mainSets.any { it in f.path } && f.packagee?.name.inSettings() && "/feature-settings/" !in f.path }
             .map { "${it.path.substringAfterLast("/")}: ${it.packagee?.name}" }
-        val allowed = listOf("$base.sharedui.core", "$base.sharedui.detail", "$base.sharedui.itemdialogs", "$base.sharedui.settings", "$base.uicore.resources", "$base.featuresettings.resources")
+        val allowed = listOf("$base.sharedui.core", "$base.sharedui.detail", "$base.sharedui.itemdialogs", "$base.sharedui.filter", "$base.sharedui.settings", "$base.uicore.resources", "$base.featuresettings.resources")
         val imports = project.files.filter { "/feature-settings/" in it.path }.flatMap { f ->
             f.imports.filter { i ->
                 (i.name.startsWith("$base.sharedui.") || featureResourcePackages.any { r -> i.name == r || i.name.startsWith("$r.") }) &&

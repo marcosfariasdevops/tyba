@@ -22,30 +22,11 @@ import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 
-/** docs/library.md: how the collection is filtered, searched and sorted, what it knows of a saved work, and what it offers to continue. */
+/** docs/library.md: how the collection is sorted, what it knows of a saved work, and what it offers to continue. */
 class CollectionTest {
     private fun work(id: String, type: ContentType = ContentType.VIDEO, status: TrackStatus = TrackStatus.CURRENT, title: String = id, tags: List<String> = emptyList(), score: Int? = null, added: Long = 1, progress: Int = 0, total: Int? = null) = TrackedWork("x", id, type, title, status = status, score = score, progress = progress, total = total, addedAtMillis = added, updatedAtMillis = added).withTags(tags)
 
     private fun opened(id: String, n: Int, at: Long, finished: Boolean = false) = HistoryEntry("x", "$id-$n", ContentType.VIDEO, "E$n", "u", lastWatchedAtMillis = at, finished = finished, entry = EntryRef(id, id, null, null, n.toDouble()))
-
-    private fun List<TrackedWork>.ids(filter: CollectionFilter = CollectionFilter(), sort: TrackSort = TrackSort.UPDATED) = collection(filter, sort).map { it.seriesId }
-
-    @Test fun noFilterKeepsEveryWorkInTheOrderGiven() {
-        assertEquals(listOf("b", "a", "c"), listOf(work("b"), work("a", status = TrackStatus.DROPPED), work("c", ContentType.BOOK)).ids())
-    }
-
-    @Test fun statusTagAndMediaNarrowTogether() {
-        val rows = listOf(
-            work("show", tags = listOf("Cozy")),
-            work("seen", status = TrackStatus.COMPLETED, tags = listOf("Cozy")),
-            work("comic", ContentType.COMIC, tags = listOf("Cozy")),
-            work("untagged"),
-        )
-        assertEquals(listOf("show", "comic", "untagged"), rows.ids(CollectionFilter(status = TrackStatus.CURRENT)))
-        assertEquals(listOf("show", "seen", "comic"), rows.ids(CollectionFilter(tag = "Cozy")))
-        assertEquals(listOf("comic"), rows.ids(CollectionFilter(family = FeedKind.COMICS)))
-        assertEquals(listOf("show"), rows.ids(CollectionFilter(TrackStatus.CURRENT, "Cozy", FeedKind.SERIES)))
-    }
 
     @Test fun everyTypeIsInOneMediaFamilyAndVideosAreSeries() {
         val families = ContentType.entries.associateWith { work("w", it).family }
@@ -55,19 +36,13 @@ class CollectionTest {
         assertEquals(FeedKind.AUDIOBOOKS, families[ContentType.AUDIOBOOK])
     }
 
-    @Test fun theSearchMatchesEveryWordInTheTitleOrATag() {
-        val rows = listOf(work("a", title = "Harbor Lights", tags = listOf("Best adaptations")), work("b", title = "Paper Harbor"), work("c", title = "Lantern Street"))
-        assertEquals(listOf("a", "b"), rows.ids(CollectionFilter(query = " harbor ")))
-        assertEquals(listOf("a"), rows.ids(CollectionFilter(query = "HARBOR best")))
-        assertEquals(emptyList(), rows.ids(CollectionFilter(query = "nothing")))
-    }
-
-    @Test fun eachSortOrdersTheWorks() {
-        val rows = listOf(work("b", title = "beta", score = 40, added = 3), work("a", title = "Alpha", added = 9), work("c", title = "Gamma", score = 90, added = 5))
-        assertEquals(listOf("b", "a", "c"), rows.ids(sort = TrackSort.UPDATED))
-        assertEquals(listOf("a", "b", "c"), rows.ids(sort = TrackSort.TITLE))
-        assertEquals(listOf("c", "b", "a"), rows.ids(sort = TrackSort.SCORE))
-        assertEquals(listOf("a", "c", "b"), rows.ids(sort = TrackSort.ADDED))
+    @Test fun eachSortOrdersTheWorksAndTiesKeepTheirOrder() {
+        val rows = listOf(work("b", title = "beta", score = 40, added = 3), work("a", title = "Alpha", added = 9), work("c", title = "Gamma", score = 90, added = 5), work("d", title = "ALPHA", added = 5))
+        fun ids(sort: TrackSort) = rows.inOrder(sort).map { it.seriesId }
+        assertEquals(listOf("b", "a", "c", "d"), ids(TrackSort.UPDATED))
+        assertEquals(listOf("a", "d", "b", "c"), ids(TrackSort.TITLE))
+        assertEquals(listOf("c", "b", "a", "d"), ids(TrackSort.SCORE))
+        assertEquals(listOf("a", "c", "d", "b"), ids(TrackSort.ADDED))
     }
 
     private suspend fun TestGraph.seed(works: List<TrackedWork>, history: List<HistoryEntry>) {
@@ -161,16 +136,22 @@ class CollectionTest {
         assertEquals(listOf(30L, 20L, 10L), found.map { it.last.lastWatchedAtMillis })
     }
 
-    @Test fun aListContinuesItsOwnWorksAndCountsAnItemAsInProgress() {
-        val works = listOf(work("a"), work("b", status = TrackStatus.REPEATING, tags = listOf("Cozy")))
-        val all = continuing(works, listOf(opened("a", 1, at = 3), opened("b", 1, at = 2), heard("show", ContentType.PODCAST)))
-        fun ids(by: CollectionFilter) = all.continuing(by, works.collection(by, TrackSort.UPDATED)).map { it.work?.seriesId ?: it.last.itemId }
-        assertEquals(listOf("a", "b", "show"), ids(CollectionFilter()))
-        assertEquals(listOf("a", "show"), ids(CollectionFilter(status = TrackStatus.CURRENT)))
-        assertEquals(listOf("b"), ids(CollectionFilter(status = TrackStatus.REPEATING)))
-        assertEquals(listOf("b"), ids(CollectionFilter(tag = "Cozy")))
-        assertEquals(listOf("show"), ids(CollectionFilter(family = FeedKind.PODCASTS)))
-        assertEquals(emptyList(), ids(CollectionFilter(query = "a")))
+    // why: every history write reads these rows again while the Library shows, and most of what was heard once has nothing to resume
+    @Test fun onlyRowsThatMayResumeAreReadFromHistory() = runBlocking<Unit> {
+        val graph = testGraph()
+        graph.seed(
+            emptyList(),
+            listOf(
+                heard("song", ContentType.MUSIC, at = 9, position = 2 * minute, length = 4 * minute),
+                heard("just started", ContentType.PODCAST, at = 8, position = 5_000),
+                heard("never started", ContentType.MUSIC, at = 7, position = 0, length = 4 * minute, part = 1, parts = 9),
+                heard("show", ContentType.PODCAST, at = 6),
+                heard("live set", ContentType.MUSIC, at = 5).copy(durationMillis = null),
+                heard("later song", ContentType.MUSIC, at = 4, position = 0, length = 4 * minute, part = 4, parts = 9),
+                heard("first song done", ContentType.MUSIC, at = 3, position = 4 * minute, length = 4 * minute, part = 1, parts = 9),
+            ),
+        )
+        assertEquals(listOf("show", "live set", "later song", "first song done"), graph.db.history().observeUnsavedListening().first().map { it.itemId })
     }
 
     @Test fun aWorksRatingIsItsSeriesOrElseTheStrictestOfItsHistory() = runBlocking<Unit> {

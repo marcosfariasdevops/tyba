@@ -15,16 +15,19 @@ import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.assertTouchHeightIsEqualTo
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isFocused
 import androidx.compose.ui.test.isPopup
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performKeyInput
+import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.pressKey
 import androidx.compose.ui.test.requestFocus
 import androidx.compose.ui.test.waitUntilAtLeastOneExists
@@ -221,6 +224,19 @@ class FeedInboxTest : UiTest() {
         onNodeWithTag("feed-inbox-mark-all").assertTextEquals("Mark all seen").performClick()
         waitUntilAtLeastOneExists(hasText("All caught up"))
         assertTrue(pendingIds(lib).isEmpty())
+    }
+
+    @Test fun aSearchFindsEntriesAndItsActsReachOnlyThem() = runComposeUiTest {
+        val lib = library(item("a1", "alpha"), item("a2", "alpha", at = now - HOUR), item("b1", "beta"))
+        openInbox(lib, group("alpha"))
+
+        onAllNodes(hasSetTextAction()).onLast().performTextInput("title A2")
+
+        gone(group("beta"))
+        waitUntilAtLeastOneExists(hasText("1 new"))
+        pick(menu("publisher/rss/alpha"), "Mark group seen")
+
+        waitUntil { pendingIds(lib) == setOf("a1", "b1") }
     }
 
     @Test fun aMixedGroupShowsCountsAndMarksOnlyThePickedMedium() = runComposeUiTest {
