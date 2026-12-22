@@ -610,6 +610,25 @@ class FeedShellTest : UiTest() {
         assertFalse(graph.prefs.pref(HideWatchedPref).first())
     }
 
+    @Test fun theStateHoldsWhatSettingsSaysBesideTheViewsOwnChoice() = runTest {
+        seedFeed(item("a", "A video", 1))
+        val vm = viewModel()
+        vm.uiState.first { it.items != null && !it.hideWatched && !it.hideWatchedInSettings }
+
+        vm.hideWatched(true)
+        vm.uiState.first { it.hideWatched && !it.hideWatchedInSettings }
+        assertFalse(graph.prefs.pref(HideWatchedPref).first())
+
+        graph.prefs.set(HideWatchedPref, true)
+        vm.uiState.first { it.hideWatched && it.hideWatchedInSettings }
+        vm.hideWatched(false)
+        vm.uiState.first { !it.hideWatched && it.hideWatchedInSettings }
+        assertTrue(graph.prefs.pref(HideWatchedPref).first())
+
+        graph.prefs.set(HideWatchedPref, false)
+        vm.uiState.first { !it.hideWatched && !it.hideWatchedInSettings }
+    }
+
     @Test fun theDraftSurvivesRecreationAndCancelDiscardsIt() = runTest {
         seedFeed(item("a", "A video", 1))
         val handle = SavedStateHandle()

@@ -107,6 +107,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.BrowseSectionRoute
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.BrowseSourceRoute
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ChannelRoute
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.DataSaverImageLoader
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.DesktopNotifications
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.DesktopUi
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Destination
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.FailedSubscriptionsRoute
@@ -119,6 +120,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalBranding
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalCompactWindow
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalContentGate
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalDesktop
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalDesktopNotifications
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalFloatingLift
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalGridMargin
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalKeymap
@@ -569,7 +571,7 @@ fun App(modifier: Modifier = Modifier, desktop: DesktopUi? = null, lock: AppLock
                     }
                     val branding = remember(shell, deArrow) { shell.branding(deArrow) }
                     val retry = remember(network) { RetryPolicy { s -> network.networkImagesBlocked().first() || (s != null && network.sparesImages(s)) } }
-                    CompositionLocalProvider(LocalKeymap provides keymap, LocalContentGate provides gate, LocalFloatingLift provides player.floatingLift, LocalBranding provides branding, LocalRetryPolicy provides retry, LocalNotices provides notices, LocalQueueFeedback provides queueFeedback, LocalDesktop provides (desktop != null), LocalTray provides (desktop?.tray == true), LocalShell provides shellLayout, LocalGridMargin provides adaptive.windowMargin, LocalCompactWindow provides !adaptive.atLeastMedium, LocalWindowControls provides desktop?.window, LocalTitleLanguages provides titleLanguages) {
+                    CompositionLocalProvider(LocalKeymap provides keymap, LocalContentGate provides gate, LocalFloatingLift provides player.floatingLift, LocalBranding provides branding, LocalRetryPolicy provides retry, LocalNotices provides notices, LocalQueueFeedback provides queueFeedback, LocalDesktop provides (desktop != null), LocalTray provides (desktop?.tray == true), LocalDesktopNotifications provides (desktop?.notifications ?: DesktopNotifications.SERVICE), LocalShell provides shellLayout, LocalGridMargin provides adaptive.windowMargin, LocalCompactWindow provides !adaptive.atLeastMedium, LocalWindowControls provides desktop?.window, LocalTitleLanguages provides titleLanguages) {
                         val label: @Composable (String) -> Unit = { Text(it, maxLines = 1) }
                         NavigationSuiteScaffold(
                             navigationItems = {

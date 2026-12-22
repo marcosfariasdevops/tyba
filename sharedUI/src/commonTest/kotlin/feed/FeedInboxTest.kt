@@ -342,12 +342,10 @@ class FeedInboxTest : UiTest() {
         waitUntilAtLeastOneExists(hasText("1 group with older items in the Inbox"))
     }
 
-    @Test fun theFeedDestinationCountsThePendingGroupsAndLibraryHasNoUpdateBadge() = runComposeUiTest(1300, 900) {
+    @Test fun theFeedDestinationCountsThePendingGroups() = runComposeUiTest(1300, 900) {
         val lib = library(item("a1", "alpha"), item("a2", "alpha"), item("b1", "beta"))
-        runBlocking { lib.updates.record(listOf(item("a1", "alpha")), now) }
         setContent { TestApp(lib, testPlayerUi(lib)) }
         waitUntilAtLeastOneExists(hasContentDescription("2 groups pending in the Inbox"), timeoutMillis = 15_000)
-        onNode(hasContentDescription("unread update", substring = true)).assertDoesNotExist()
 
         runBlocking { lib.inbox.acknowledgeGroup(InboxGroupKey.Publisher("rss", "alpha")) }
         waitUntilAtLeastOneExists(hasContentDescription("1 group pending in the Inbox"))

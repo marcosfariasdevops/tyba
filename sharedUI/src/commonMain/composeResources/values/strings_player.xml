@@ -1,7 +1,4 @@
 <resources>
-    <string name="player_audio">Audio</string>
-    <string name="player_show_more">Show more</string>
-    <string name="player_show_less">Show less</string>
     <string name="queue_clear">Clear queue</string>
     <string name="queue_clear_title">Clear the queue?</string>
 </resources>

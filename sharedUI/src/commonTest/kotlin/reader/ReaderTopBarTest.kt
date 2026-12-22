@@ -1,5 +1,7 @@
 package io.gitlab.marcosfariasdev.tyba.sharedui.reader
 
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.remember
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsDisplayed
@@ -10,23 +12,34 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.EntryRef
+import io.gitlab.marcosfariasdev.tyba.extensionapi.PageImage
+import io.gitlab.marcosfariasdev.tyba.extensionapi.Pages
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.LOCAL_SOURCE
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.HttpFetcher
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.HttpResponse
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.parseUnsignedExtension
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.series.SeriesInfo
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.series.SeriesRepository
 import io.gitlab.marcosfariasdev.tyba.sharedui.PlayerTestHost
 import io.gitlab.marcosfariasdev.tyba.sharedui.UiTest
 import io.gitlab.marcosfariasdev.tyba.sharedui.book.BookReaderScreen
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.PlayerUi
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.WatchControls
 import io.gitlab.marcosfariasdev.tyba.sharedui.runComposeUiTest
+import io.gitlab.marcosfariasdev.tyba.sharedui.testAppModule
 import io.gitlab.marcosfariasdev.tyba.sharedui.testFixture
+import io.gitlab.marcosfariasdev.tyba.sharedui.testGraph
 import io.gitlab.marcosfariasdev.tyba.testing.TestGraph
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.runBlocking
+import org.koin.compose.KoinIsolatedContext
+import org.koin.dsl.koinApplication
+import org.koin.dsl.module
 import kotlin.test.Test
+import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 import io.gitlab.marcosfariasdev.tyba.testing.testGraph as coreTestGraph
 
@@ -36,8 +49,6 @@ private const val MANIFEST = """{"id":"$SRC","name":"Bar","version":"1.0.0","min
 
 private const val BUNDLE = """
 globalThis.extension = {
-  async series(id) { await http.get("https://bar.test/" + id); return { id, title: "Work", url: "https://bar.test/w", type: "comic", sections: [] }; },
-  async pages(itemId) { return { images: [{ url: "https://bar.test/" + itemId + "/1.png" }] }; },
   async book(id) {
     if (id === "broken") throw new Error("the book is broken");
     await http.get("https://bar.test/" + id);
@@ -51,6 +62,19 @@ internal fun ComposeUiTest.assertBarLeavesThePage(tag: String) {
     val bar = onNodeWithTag(tag).fetchSemanticsNode().size.height
     val window = onRoot().fetchSemanticsNode().size.height
     assertTrue(bar in 1..window / 4, "$tag is $bar px of the window's $window px")
+}
+
+/** [real], where a chapter has its one page at once and its work's header never comes. */
+private class NoHeader(real: SeriesRepository) : SeriesRepository by real {
+    var pagesGiven = false
+        private set
+
+    override suspend fun chapterPages(source: String, itemId: String, forDownload: Boolean): Pages {
+        pagesGiven = true
+        return Pages(listOf(PageImage("file:///absent.png")))
+    }
+
+    override suspend fun info(source: String, seriesId: String): SeriesInfo = awaitCancellation()
 }
 
 /** docs/reader.md: both readers keep Back and Info in a bar of its own height while there is no page to draw. */
@@ -85,14 +109,18 @@ class ReaderTopBarTest : UiTest() {
         waitForIdle()
     }
 
-    private fun ComposeUiTest.waitForMessage() {
-        // why: the open runs on the IO dispatcher, so the message arrives on a real thread
-        waitUntil(timeoutMillis = 20_000) { onAllNodesWithTag("book-message").fetchSemanticsNodes().isNotEmpty() }
+    /** Waits for [done], which work on a real thread turns true. */
+    private fun ComposeUiTest.waitFor(done: () -> Boolean) = waitUntil(timeoutMillis = 20_000) {
+        // why: on the Android host nothing composes until the test idles or looks at the tree, so a condition on a plain value alone may wait for ever (#1503)
+        waitForIdle()
+        done()
     }
+
+    private fun ComposeUiTest.shows(tag: String) = onAllNodesWithTag(tag).fetchSemanticsNodes().isNotEmpty()
 
     @Test fun aBookNotOnThisDeviceKeepsItsMessageInSight() = runComposeUiTest(400, 800) {
         openBook(LOCAL_SOURCE, "absent")
-        waitForMessage()
+        waitFor { shows("book-message") }
         assertBarLeavesThePage("book-top-bar")
         onNodeWithText("Close the reader").assertIsDisplayed()
     }
@@ -105,7 +133,7 @@ class ReaderTopBarTest : UiTest() {
 
     @Test fun aBookThatFailedKeepsItsMessageInSight() = runComposeUiTest(400, 800) {
         openBook(SRC, "broken")
-        waitForMessage()
+        waitFor { shows("book-message") }
         assertBarLeavesThePage("book-top-bar")
         onNodeWithText("Retry").assertIsDisplayed()
         onNodeWithText("Close the reader").assertIsDisplayed()
@@ -113,31 +141,31 @@ class ReaderTopBarTest : UiTest() {
 
     @Test fun aLoadingBookKeepsItsSpinnerInSight() = runComposeUiTest(400, 800) {
         openBook(SRC, "slow")
-        waitUntil(timeoutMillis = 20_000) { asked.value }
+        waitFor { asked.value }
         assertBarLeavesThePage("book-top-bar")
         runOnIdle { ui.readingBook = null }
         answer.complete(Unit)
     }
 
     @Test fun aChapterWhoseWorkIsStillUnknownHasItsBar() = runComposeUiTest(400, 800) {
-        val graph = graph()
-        // why: read once before the reader opens, the pages come from the cache and are there while the work's header is still on its way
-        runBlocking { graph.seriesRepository.chapterPages(SRC, "c1") }
+        val graph = testGraph()
+        val series = NoHeader(graph.seriesRepository)
         setContent {
             PlayerTestHost(graph) { player ->
                 ui = player
-                ReaderScreen(player, WatchControls.None)
+                val koin = remember { koinApplication { modules(testAppModule(graph, player), module { single<SeriesRepository> { series } }) } }
+                DisposableEffect(koin) { onDispose { koin.close() } }
+                KoinIsolatedContext(koin) { ReaderScreen(player, WatchControls.None) }
             }
         }
         runOnIdle {
             ui.readingStartPage = 0
             ui.reading = PlayItem(SRC, "c1", ContentType.COMIC, "Chapter 1", "https://bar.test/c1", entry = EntryRef("w", "Work", "v1", 1, 1.0))
         }
-        waitUntil(timeoutMillis = 20_000) { asked.value }
+        waitFor { series.pagesGiven }
         waitForIdle()
+        assertFalse(shows("reader-bottom-bar"), "no page is drawn before the work is known")
         onNodeWithTag("reader-info-open").assertExists()
         assertBarLeavesThePage("reader-top-bar")
-        runOnIdle { ui.reading = null }
-        answer.complete(Unit)
     }
 }

@@ -54,6 +54,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.InstalledExtension
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Repo
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Subscription
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.testDatabase
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.HideWatchedPref
 import io.gitlab.marcosfariasdev.tyba.sharedui.TestHost
 import io.gitlab.marcosfariasdev.tyba.sharedui.UiTest
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.NavState
@@ -61,6 +62,10 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.Navigator
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Overlays
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.PlayerSheet
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Shell
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.feed_hide_watched_here_hides
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.feed_hide_watched_here_shows
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.feed_hide_watched_same
 import io.gitlab.marcosfariasdev.tyba.sharedui.runComposeUiTest
 import io.gitlab.marcosfariasdev.tyba.sharedui.testGraph
 import io.gitlab.marcosfariasdev.tyba.sharedui.testShell
@@ -68,9 +73,12 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.windowInfo
 import io.gitlab.marcosfariasdev.tyba.testing.publish
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.help_for
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
+import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.getString
 import kotlin.test.Test
+import kotlin.test.assertEquals
 
 /** #1321 and #1463: the Feed's staged filter editor is a bottom sheet below the expanded width class and a side pane from it. */
 @OptIn(ExperimentalTestApi::class)
@@ -199,8 +207,29 @@ class FeedFilterPanelTest : UiTest() {
         onNodeWithContentDescription(help).performScrollTo().performClick()
         waitUntil(timeoutMillis = 5_000) { onAllNodesWithTag("help-text").fetchSemanticsNodes().isNotEmpty() }
         onNodeWithText(
-            "Hides items you finished: a video or episode watched to the end or marked watched, a comic chapter or book read to the end, an audiobook's last part. Live streams never count as finished. Your choice holds in this view and changes no setting.",
+            "Hides items you finished: a video or episode watched to the end or marked watched, a comic chapter or book read to the end, an audiobook's last part. Live streams never count as finished. Your choice holds in this view and changes no setting. Every view starts from Hide finished in Recent, in Settings › Feed & library.",
         ).assertExists()
+    }
+
+    @Test fun theHideFinishedRowSaysWhetherSettingsOrTheViewHolds() = runComposeUiTest(1440, 900) {
+        val lib = seeded()
+        fun text(r: StringResource) = runBlocking { getString(r) }
+        setContent { TestHost(lib, shell = testShell(rail = true)) { FeedScreen({}, onOpenSubscriptions = {}) } }
+        openEditor(expanded = true)
+        waitUntilAtLeastOneExists(hasTestTag("feed-filter-hide-watched"))
+        onNodeWithText(text(Res.string.feed_hide_watched_same)).assertExists()
+
+        onNodeWithTag("feed-filter-hide-watched").performScrollTo().performClick()
+        waitUntilAtLeastOneExists(hasText(text(Res.string.feed_hide_watched_here_hides)))
+        onNodeWithTag("feed-filter-apply").performClick()
+        waitForEditorClosed()
+        assertEquals(false, runBlocking { lib.prefs.pref(HideWatchedPref).first() })
+
+        runBlocking { lib.prefs.set(HideWatchedPref, true) }
+        openEditor(expanded = true)
+        waitUntilAtLeastOneExists(hasText(text(Res.string.feed_hide_watched_same)))
+        onNodeWithTag("feed-filter-hide-watched").performScrollTo().performClick()
+        waitUntilAtLeastOneExists(hasText(text(Res.string.feed_hide_watched_here_shows)))
     }
 
     @Test fun aSourceRowShowsItsSourceIconBesideTheName() = runComposeUiTest(1440, 900) {

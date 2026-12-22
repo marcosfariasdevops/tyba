@@ -2,19 +2,12 @@ package io.gitlab.marcosfariasdev.tyba.sharedui.subscriptions
 
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.TrendingUp
 import androidx.compose.material.icons.filled.Block
-import androidx.compose.material.icons.outlined.LiveTv
-import androidx.compose.material.icons.outlined.Place
-import androidx.compose.material.icons.outlined.Schedule
-import androidx.compose.material.icons.outlined.Visibility
-import androidx.compose.material.icons.outlined.Whatshot
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextDecoration
@@ -31,21 +24,6 @@ import io.gitlab.marcosfariasdev.tyba.uicore.resources.common_excluded
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.common_included
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.groups_channels
 import org.jetbrains.compose.resources.stringResource
-
-// why: feed sections are named by each extension ("Trending", "Most viewed", "Live now"); the ones that are content categories ("Music", "Gaming") reuse the category icons
-private val sectionIcons = listOf(
-    Icons.AutoMirrored.Outlined.TrendingUp to setOf("trending"),
-    Icons.Outlined.Whatshot to setOf("popular", "hot", "top"),
-    Icons.Outlined.Schedule to setOf("recent", "new", "latest"),
-    Icons.Outlined.Visibility to setOf("viewed", "views"),
-    Icons.Outlined.LiveTv to setOf("live"),
-    Icons.Outlined.Place to setOf("local"),
-)
-
-fun feedSectionIcon(title: String): ImageVector {
-    val words = title.lowercase().split(Regex("[^\\p{L}]+")).toSet()
-    return sectionIcons.firstOrNull { (_, w) -> w.any { it in words } }?.first ?: categoryIcon(title)
-}
 
 @Composable
 fun CategoryChip(category: String, selected: Boolean, modifier: Modifier = Modifier, excluded: Boolean = false, onClick: () -> Unit) = FilterChip(
