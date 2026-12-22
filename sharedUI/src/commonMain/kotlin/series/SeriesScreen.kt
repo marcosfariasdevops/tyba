@@ -24,6 +24,8 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.MenuBook
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.AutoStories
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.Image
@@ -165,9 +167,13 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.series_download_confirm
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.series_download_count
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.series_download_nothing
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.series_download_pick
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.series_following
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.series_play_first
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.series_read
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.series_read_first
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.series_unfollow
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.series_unfollow_body
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.series_unfollow_title
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracker_link_anilist
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracker_link_mal
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracker_linked_anilist
@@ -187,10 +193,8 @@ import io.gitlab.marcosfariasdev.tyba.uicore.resources.player_play
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.series_cover_change
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.series_cover_view
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.series_failed
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.series_follow
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.series_organize
-import io.gitlab.marcosfariasdev.tyba.uicore.resources.subs_unsub_body
-import io.gitlab.marcosfariasdev.tyba.uicore.resources.subs_unsub_title
-import io.gitlab.marcosfariasdev.tyba.uicore.resources.subs_unsubscribe
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.title_language_more
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.todayIn
@@ -384,7 +388,9 @@ internal fun SeriesScreen(route: SeriesRoute, onPlay: (PlayItem) -> Unit, onBack
                                 HeaderButtonStyle.PRIMARY,
                             )
                         }
-                        LibraryButton(tracked, followed, enabled = series != null) { viewModel.show(SeriesDialog.EDIT) }
+                        LibraryButton(tracked, enabled = series != null) { viewModel.show(SeriesDialog.EDIT) }
+                        // why: docs/library.md, saving and following are two actions, and a book on this device has no source to follow
+                        if (!isLocal) FollowButton(followed, enabled = series != null || followed) { viewModel.show(if (followed) SeriesDialog.UNFOLLOW else SeriesDialog.FOLLOW) }
                         if (body.shelved) HeaderButton(Icons.Default.Download, stringResource(Res.string.series_download_pick), { viewModel.show(SeriesDialog.DOWNLOAD) }, HeaderButtonStyle.TONAL, enabled = series != null)
                     }
                     TagChips(seriesTags, state.browsesTags, Modifier.padding(top = Spacing.sm)) { t -> shell.nav.openTag(TagRoute(route.source, t.id, t.name)) }
@@ -480,9 +486,12 @@ internal fun SeriesScreen(route: SeriesRoute, onPlay: (PlayItem) -> Unit, onBack
         series?.let { s ->
             val today = remember { Clock.System.todayIn(TimeZone.currentSystemDefault()).toString() }
             LibraryDialog(
-                tracked ?: viewModel.newWork(s), isNew = tracked == null, followed = followed, canFollow = !isLocal, scale = scale, today = today, tags = trackTags(state.allTracked),
-                onSave = { row, follow -> viewModel.save(row, follow) },
-                onRemove = if (tracked != null || followed) ({ viewModel.show(SeriesDialog.REMOVE_TRACKING) }) else null,
+                tracked ?: viewModel.newWork(s),
+                scale = scale,
+                today = today,
+                tags = trackTags(state.allTracked),
+                onSave = viewModel::save,
+                onRemove = if (tracked != null) ({ viewModel.show(SeriesDialog.REMOVE_TRACKING) }) else null,
                 onDismiss = { viewModel.hide(SeriesDialog.EDIT) },
             )
         }
@@ -510,14 +519,22 @@ internal fun SeriesScreen(route: SeriesRoute, onPlay: (PlayItem) -> Unit, onBack
     }
     if (state.shows(SeriesDialog.UNFOLLOW)) {
         ConfirmDialog(
-            title = stringResource(CoreRes.string.subs_unsub_title),
-            text = stringResource(CoreRes.string.subs_unsub_body, series?.title ?: route.title.orEmpty()),
-            confirmLabel = stringResource(CoreRes.string.subs_unsubscribe),
-            destructive = true,
+            title = stringResource(Res.string.series_unfollow_title, series?.title ?: route.title.orEmpty()),
+            text = stringResource(Res.string.series_unfollow_body),
+            confirmLabel = stringResource(Res.string.series_unfollow),
+            icon = Icons.Default.Close,
             onConfirm = { viewModel.unfollow() },
             onDismiss = { viewModel.hide(SeriesDialog.UNFOLLOW) },
         )
     }
+}
+
+/** Follow, or Following, which offers to stop: whether the work's new entries reach the Feed, apart from the library and from its notification bell. */
+@Composable
+private fun FollowButton(followed: Boolean, enabled: Boolean, onClick: () -> Unit) = if (followed) {
+    HeaderButton(Icons.Default.Check, stringResource(Res.string.series_following), onClick, HeaderButtonStyle.OUTLINED, enabled)
+} else {
+    HeaderButton(Icons.Default.Add, stringResource(CoreRes.string.series_follow), onClick, HeaderButtonStyle.TONAL, enabled)
 }
 
 /**

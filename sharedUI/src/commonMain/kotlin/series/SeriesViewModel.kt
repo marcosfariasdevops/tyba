@@ -327,11 +327,12 @@ internal class SeriesViewModel(
     /** Imports a book file the page picked (a book on this device whose copy is missing, or another one). */
     suspend fun importBook(bytes: ByteArray, fileName: String?): BookFileImport = importBookFile(localBooks, bytes, fileName)
 
-    /** Follows [series] into the groups [groupIds] and the new groups [names]. */
+    /** Follows [series] into the groups [groupIds] and the new groups [names]; it does not save it in the library. */
     suspend fun follow(series: Series, groupIds: Set<Long>, names: List<String>) {
         seriesRepository.followSeries(source, series, groupIds, names)
     }
 
+    /** Stops following; a work saved in the library stays there. */
     fun unfollow() {
         viewModelScope.launch { subscriptions.remove(source, seriesId) }
     }
@@ -339,22 +340,15 @@ internal class SeriesViewModel(
     /** A blank row for [series] to start tracking from. */
     fun newWork(series: Series): TrackedWork = tracking.newWork(source, series)
 
-    /** Saves the tracking [row]; [follow] is what the dialog asks for, which asks for the groups when it turns following on. */
-    fun save(row: TrackedWork, follow: Boolean) {
-        val followed = uiState.value.followed
+    /** Saves the work in the library as [row]. It follows nothing: that is [follow]'s. */
+    fun save(row: TrackedWork) {
         viewModelScope.launch { tracking.save(row) }
-        if (follow && !followed) show(SeriesDialog.FOLLOW)
-        if (!follow && followed) unfollow()
     }
 
-    /** Stops tracking, and unfollows when it was followed. */
+    /** Takes the work out of the library; it stays followed when it was. */
     fun removeTracking() {
-        val followed = uiState.value.followed
         hide(SeriesDialog.EDIT)
-        viewModelScope.launch {
-            tracking.untrack(source, seriesId)
-            if (followed) subscriptions.remove(source, seriesId)
-        }
+        viewModelScope.launch { tracking.untrack(source, seriesId) }
     }
 
     /** Removes the book's copy on this device and checks the page again. */

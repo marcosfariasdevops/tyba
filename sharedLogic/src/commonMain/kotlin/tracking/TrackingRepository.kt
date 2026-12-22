@@ -2,7 +2,6 @@ package io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking
 
 import androidx.room.immediateTransaction
 import androidx.room.useWriterConnection
-import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Series
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.CacheEntry
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.Clock
@@ -10,7 +9,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.ExternalId
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.ExternalIdOrigin
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.ItemKey
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.SubKey
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.SubscriptionKind
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TrackStatus
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TrackedWork
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TybaDatabase
@@ -26,16 +24,20 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.TrackerService
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.trackerAccountPref
 import io.ktor.client.HttpClient
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
 import kotlinx.datetime.TimeZone
 
 /**
- * Tracking (docs/library.md): the tracked works with their statuses, scores and tags, the first-run seeding from history and
- * follows, and the links of a work to the external trackers (AniList, MyAnimeList) with the search that finds them.
+ * Tracking (docs/library.md): the works saved in the library with their statuses, scores and tags, the first-run seeding from history, and the links
+ * of a work to the external trackers (AniList, MyAnimeList) with the search that finds them. Saving a work never follows it, and following never saves it.
  */
 public interface TrackingRepository {
     /** Every tracked work, last updated first. */
     public fun works(): Flow<List<TrackedWork>>
+
+    /** The saved works to carry on with, the one opened last first ([continueWorks]). */
+    public fun continuing(): Flow<List<ContinueWork>>
 
     /** The tracked work of [source]/[seriesId], null while it is not tracked. */
     public fun work(source: String, seriesId: String): Flow<TrackedWork?>
@@ -60,7 +62,7 @@ public interface TrackingRepository {
 
     /**
      * Once per device (docs/library.md): series with finished episodes become In progress (Completed when every entry of an ended series is finished),
-     * started on their earliest watch; followed series with nothing watched become Planned. Rows already tracked stay as they are.
+     * started on their earliest watch. Rows already tracked stay as they are.
      */
     public suspend fun seedOnce(zone: TimeZone = TimeZone.currentSystemDefault())
 
@@ -96,7 +98,7 @@ public interface TrackingRepository {
 }
 
 /**
- * [TrackingRepository] over the Room tracked, external id and tracker record tables of [db], with the history, watch sessions and subscriptions
+ * [TrackingRepository] over the Room tracked, external id and tracker record tables of [db], with the history and watch sessions
  * it seeds from; [sourceCalls] reads the cached series, [http] reaches the trackers.
  */
 internal class RoomTrackingRepository(
@@ -109,6 +111,8 @@ internal class RoomTrackingRepository(
 ) : TrackingRepository {
 
     override fun works(): Flow<List<TrackedWork>> = db.tracked().observe()
+
+    override fun continuing(): Flow<List<ContinueWork>> = combine(works(), db.history().observeLastOpened(), ::continueWorks)
 
     override fun work(source: String, seriesId: String): Flow<TrackedWork?> = db.tracked().observeOne(source, seriesId)
 
@@ -176,17 +180,6 @@ internal class RoomTrackingRepository(
                     finishedOn = if (done) date(last) else null,
                     addedAtMillis = now,
                     updatedAtMillis = now,
-                ),
-            )
-        }
-        for (s in db.subscriptions().list()) {
-            val key = SubKey(s.source, s.creatorId)
-            if (s.kind != SubscriptionKind.SERIES || key in tracked || key in watched) continue
-            val series = sourceCalls.read(CacheEntry.series(s.source, s.creatorId))?.value
-            db.tracked().upsert(
-                TrackedWork(
-                    s.source, s.creatorId, series?.type ?: ContentType.VIDEO, s.name, s.url.orEmpty(), s.avatar,
-                    total = series?.totalEntries(), ongoing = series?.ongoing, addedAtMillis = now, updatedAtMillis = now,
                 ),
             )
         }

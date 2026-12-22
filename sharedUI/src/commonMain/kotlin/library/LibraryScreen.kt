@@ -94,10 +94,10 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.local_refused_fixed
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.nav_library
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.queue_clear
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.queue_clear_title
+import io.gitlab.marcosfariasdev.tyba.sharedui.tracking.CollectionList
 import io.gitlab.marcosfariasdev.tyba.sharedui.tracking.TrackingListItems
 import io.gitlab.marcosfariasdev.tyba.sharedui.tracking.TrackingScreen
 import io.gitlab.marcosfariasdev.tyba.sharedui.tracking.TrackingViewModel
-import io.gitlab.marcosfariasdev.tyba.sharedui.updates.UpdatesScreen
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.common_clear
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.player_undo
@@ -131,8 +131,8 @@ internal fun LibraryScreen(
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val tracked = tracking.uiState.collectAsStateWithLifecycle().value.rows.orEmpty()
     val section = state.picked ?: state.start
-    val trackStatus = state.trackStatus
-    val trackTag = state.trackTag
+    // why: a tag's list holds the tag's works of every status
+    val trackList = CollectionList(state.trackStatus.takeIf { state.trackTag == null }, state.trackTag)
     val sectionState = rememberSaveableStateHolder()
     val select = viewModel::select
     val margin = LocalShell.current.window.windowMargin
@@ -157,7 +157,7 @@ internal fun LibraryScreen(
                             }
                         }
                     }
-                    SectionList(tracked, section, trackStatus, trackTag, margin, select, viewModel::pickStatus, viewModel::pickTag)
+                    SectionList(tracked, section, trackList, margin, select, viewModel::pickStatus, viewModel::pickTag)
                 }
             },
             detail = { key, pane ->
@@ -166,8 +166,8 @@ internal fun LibraryScreen(
                 val width = pane.width
                 sectionState.SaveableStateProvider(shown.name) {
                     when (shown) {
-                        LibrarySection.TRACKING -> TrackingScreen(trackStatus, trackTag, width, SectionBar(bar.title, pane.back), viewModel::setTag)
-                        LibrarySection.UPDATES -> UpdatesScreen(onPlay, width, bar)
+                        LibrarySection.WORKS -> TrackingScreen(CollectionList(), width, bar, onPlay, viewModel::setTag)
+                        LibrarySection.TRACKING -> TrackingScreen(trackList, width, bar, onPlay, viewModel::setTag)
                         LibrarySection.QUEUE -> QueueScreen(onPlay, onShowPlayer, width, bar)
                         LibrarySection.HISTORY -> HistoryScreen(onPlay, width, bar)
                         LibrarySection.BOOKMARKS -> BookmarksScreen(onPlay, onPlayFrom, width, bar)
@@ -190,8 +190,7 @@ private val LibraryPaneAnchors = listOf(
 private fun SectionList(
     tracked: List<TrackedWork>,
     selected: LibrarySection,
-    trackStatus: TrackStatus,
-    trackTag: String?,
+    trackList: CollectionList,
     margin: Dp,
     onSelect: (LibrarySection) -> Unit,
     onTrack: (TrackStatus) -> Unit,
@@ -203,8 +202,13 @@ private fun SectionList(
             Modifier.fillMaxSize().verticalScroll(scroll).padding(horizontal = margin - Spacing.sm, vertical = Spacing.md).selectableGroup(),
             verticalArrangement = Arrangement.spacedBy(Spacing.xs),
         ) {
-            TrackingListItems(tracked, trackStatus.takeIf { selected == LibrarySection.TRACKING }, trackTag, onTrack, onTag)
-            LibrarySection.entries.filter { it != LibrarySection.TRACKING }.forEach { s ->
+            val open = when (selected) {
+                LibrarySection.WORKS -> CollectionList()
+                LibrarySection.TRACKING -> trackList
+                else -> null
+            }
+            TrackingListItems(tracked, open, { onSelect(LibrarySection.WORKS) }, onTrack, onTag)
+            LibrarySection.entries.filter { it != LibrarySection.WORKS && it != LibrarySection.TRACKING }.forEach { s ->
                 NavigationDrawerItem(
                     label = { Text(stringResource(s.label)) },
                     selected = s == selected,

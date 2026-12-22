@@ -8,4 +8,6 @@
     <string name="tracking_scale_comic">Comics</string>
     <string name="tracking_scale_book">Books</string>
     <string name="tracking_scale_hint">How scores show and are entered, for each kind of media</string>
+    <string name="library_all_works">All works</string>
+    <string name="tracking_current">In progress</string>
 </resources>

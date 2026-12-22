@@ -200,8 +200,9 @@ internal val FeedKind.label: StringResource
         FeedKind.AUDIOBOOKS -> CoreRes.string.feed_kind_audiobooks
     }
 
+/** A single-select chip of a media family, with a check while it is [on]. */
 @Composable
-private fun MediaChip(label: String, on: Boolean, tag: String, onClick: () -> Unit) {
+internal fun MediaChip(label: String, on: Boolean, tag: String, onClick: () -> Unit) {
     FilterChip(
         on,
         onClick,
