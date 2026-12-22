@@ -156,9 +156,13 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.sectionHeader
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.sourceLabel
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.titleRes
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.windowMargin
+import io.gitlab.marcosfariasdev.tyba.sharedui.filter.BlockedViewState
 import io.gitlab.marcosfariasdev.tyba.sharedui.filter.FilterEditorPane
 import io.gitlab.marcosfariasdev.tyba.sharedui.filter.FilterEditorSheet
+import io.gitlab.marcosfariasdev.tyba.sharedui.filter.SavedViewNotice
+import io.gitlab.marcosfariasdev.tyba.sharedui.filter.SavedViewsDialogs
 import io.gitlab.marcosfariasdev.tyba.sharedui.filter.label
+import io.gitlab.marcosfariasdev.tyba.sharedui.filter.rememberSavedViewsPicker
 import io.gitlab.marcosfariasdev.tyba.sharedui.medialink.copyExtras
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.dlmenu_card_body
@@ -227,6 +231,8 @@ internal fun FeedScreen(onPlay: (PlayItem) -> Unit, onOpenSubscriptions: () -> U
     val search = rememberBarSearch(viewModel.query, viewModel::search)
     val pending by viewModel.inboxBadge.collectAsStateWithLifecycle(0)
     val inbox = state.mode == FeedMode.INBOX
+    val saved by viewModel.savedViews.collectAsStateWithLifecycle()
+    val views = rememberSavedViewsPicker(saved, viewModel.viewEvents, "feed")
     // why: read only while the Inbox shows; null until its groups load
     val inboxGroups = if (inbox) viewModel.inboxGroups.collectAsStateWithLifecycle(null).value else null
     // why: a highlight's one work is named only while a group shows its name, so the chip tells nothing the content gate masks
@@ -248,7 +254,7 @@ internal fun FeedScreen(onPlay: (PlayItem) -> Unit, onOpenSubscriptions: () -> U
     }
     // why: the Dynamic feed and Automatic resolved to a family pick their layout by themselves (docs/ui.md): with groups, the row below the expanded width class and the pane from it
     val expandedWindow = LocalShell.current.window.atLeastExpanded
-    val highlighted = state.layout == FeedLayout.HIGHLIGHTS && !inbox
+    val highlighted = state.layout == FeedLayout.HIGHLIGHTS && !inbox && !saved.blocked
     val presented = state.presented
     // why: a type feed picked in Settings fixes the media itself; its chip shows it, and picking any chip goes back to Automatic
     val typedFamily = state.kind.takeIf { it.isFamily }
@@ -415,6 +421,7 @@ internal fun FeedScreen(onPlay: (PlayItem) -> Unit, onOpenSubscriptions: () -> U
                                 applied = applied.size,
                                 filtersOpen = filtersOpen,
                                 onToggleFilters = { if (filtersOpen) viewModel.cancelDraft() else viewModel.openEditor() },
+                                views = views,
                             )
                             FeedActiveFilters(
                                 applied = applied,
@@ -423,7 +430,9 @@ internal fun FeedScreen(onPlay: (PlayItem) -> Unit, onOpenSubscriptions: () -> U
                                 subscriptions = subs,
                                 onRemove = viewModel::removeApplied,
                                 onClear = viewModel::clearApplied,
+                                views = views,
                             )
+                            SavedViewNotice(saved)
                         }
                     }
                 },
@@ -463,7 +472,7 @@ internal fun FeedScreen(onPlay: (PlayItem) -> Unit, onOpenSubscriptions: () -> U
                     onLater = viewModel::declineArchiveOffer,
                 )
             }
-            if (LocalCompactWindow.current && !inbox && strip.isNotEmpty()) {
+            if (LocalCompactWindow.current && !inbox && !saved.blocked && strip.isNotEmpty()) {
                 FeedChannelStrip(
                     strip,
                     channelFilter,
@@ -477,7 +486,7 @@ internal fun FeedScreen(onPlay: (PlayItem) -> Unit, onOpenSubscriptions: () -> U
                 FeedHighlightsRow(state.highlights, viewModel::openHighlight, alsoNew = alsoNew)
             }
             // why: the pane ends with this line itself, so it shows here only where there is no pane
-            if (!inbox && state.olderInbox > 0 && !(highlighted && expandedWindow)) {
+            if (!inbox && !saved.blocked && state.olderInbox > 0 && !(highlighted && expandedWindow)) {
                 OlderInboxLink(state.olderInbox, viewModel::openOlder, Modifier.padding(horizontal = Spacing.sm))
             }
             // why: the grid sits in the main pane when the highlights are a pane beside it, so its layout follows the pane's own width
@@ -731,7 +740,15 @@ internal fun FeedScreen(onPlay: (PlayItem) -> Unit, onOpenSubscriptions: () -> U
                 }
             }
             // why: only the list moves the bar; a side pane scrolling it away would change the pane's own height under the scroll
-            val body: @Composable (Dp) -> Unit = { bodyWidth -> Box(Modifier.fillMaxSize().barScroll(scroll)) { if (inbox) inboxBody() else recentBody(bodyWidth) } }
+            val body: @Composable (Dp) -> Unit = { bodyWidth ->
+                Box(Modifier.fillMaxSize().barScroll(scroll)) {
+                    when {
+                        saved.blocked -> BlockedViewState(views)
+                        inbox -> inboxBody()
+                        else -> recentBody(bodyWidth)
+                    }
+                }
+            }
             if (expandedWindow) {
                 // why: the highlights show as Material's supporting pane from the expanded width class, the grid in the main pane, resized on the same anchors as every side pane;
                 // the scaffold stays when the groups come and go (the pane hides in the Unified layout) and while the filter panel takes the side pane, so the grid keeps its state
@@ -768,6 +785,7 @@ internal fun FeedScreen(onPlay: (PlayItem) -> Unit, onOpenSubscriptions: () -> U
             }
         }
     }
+    SavedViewsDialogs(views)
     if (!expandedWindow && filtersOpen) {
         FilterEditorSheet(
             "feed",
