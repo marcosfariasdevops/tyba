@@ -10,13 +10,11 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.EntryRef
-import io.gitlab.marcosfariasdev.tyba.extensionapi.Pages
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.LOCAL_SOURCE
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.HttpFetcher
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.HttpResponse
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.parseUnsignedExtension
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.series.SeriesRepository
 import io.gitlab.marcosfariasdev.tyba.sharedui.PlayerTestHost
 import io.gitlab.marcosfariasdev.tyba.sharedui.UiTest
 import io.gitlab.marcosfariasdev.tyba.sharedui.book.BookReaderScreen
@@ -28,7 +26,6 @@ import io.gitlab.marcosfariasdev.tyba.testing.TestGraph
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.runBlocking
-import org.koin.dsl.module
 import kotlin.test.Test
 import kotlin.test.assertTrue
 import io.gitlab.marcosfariasdev.tyba.testing.testGraph as coreTestGraph
@@ -64,7 +61,6 @@ class ReaderTopBarTest : UiTest() {
     // why: the source's answer waits here, so what is on its way stays so for the whole test
     private val answer = CompletableDeferred<Unit>()
     private val asked = MutableStateFlow(false)
-    private val pagesRead = MutableStateFlow(false)
 
     private fun graph(): TestGraph {
         val http = HttpFetcher { request ->
@@ -101,6 +97,12 @@ class ReaderTopBarTest : UiTest() {
         onNodeWithText("Close the reader").assertIsDisplayed()
     }
 
+    @Test fun aMessageInAShortWindowIsUnderTheBar() = runComposeUiTest(800, 320) {
+        openBook(LOCAL_SOURCE, "absent")
+        waitForMessage()
+        assertTrue(onNodeWithTag("book-message").getBoundsInRoot().top >= onNodeWithTag("book-top-bar").getBoundsInRoot().bottom)
+    }
+
     @Test fun aBookThatFailedKeepsItsMessageInSight() = runComposeUiTest(400, 800) {
         openBook(SRC, "broken")
         waitForMessage()
@@ -117,24 +119,10 @@ class ReaderTopBarTest : UiTest() {
         answer.complete(Unit)
     }
 
-    @Test fun aMessageInAShortWindowIsUnderTheBar() = runComposeUiTest(800, 320) {
-        openBook(LOCAL_SOURCE, "absent")
-        waitForMessage()
-        assertTrue(onNodeWithTag("book-message").getBoundsInRoot().top >= onNodeWithTag("book-top-bar").getBoundsInRoot().bottom)
-    }
-
-    /** The graph's own repository, which says in [pagesRead] once a chapter's pages are handed to whoever asked. */
-    private inner class Watched(private val real: SeriesRepository) : SeriesRepository by real {
-        override suspend fun chapterPages(source: String, itemId: String, forDownload: Boolean): Pages = real.chapterPages(source, itemId, forDownload).also { pagesRead.value = true }
-    }
-
     @Test fun aChapterWhoseWorkIsStillUnknownHasItsBar() = runComposeUiTest(400, 800) {
         val graph = graph()
-        val watched = Watched(graph.koin.get())
-        graph.koin.loadModules(listOf(module { single<SeriesRepository> { watched } }))
         // why: read once before the reader opens, the pages come from the cache and are there while the work's header is still on its way
-        runBlocking { watched.chapterPages(SRC, "c1") }
-        pagesRead.value = false
+        runBlocking { graph.seriesRepository.chapterPages(SRC, "c1") }
         setContent {
             PlayerTestHost(graph) { player ->
                 ui = player
@@ -145,8 +133,7 @@ class ReaderTopBarTest : UiTest() {
             ui.readingStartPage = 0
             ui.reading = PlayItem(SRC, "c1", ContentType.COMIC, "Chapter 1", "https://bar.test/c1", entry = EntryRef("w", "Work", "v1", 1, 1.0))
         }
-        // why: without the pages the reader draws its loading bar, which is not the one under test
-        waitUntil(timeoutMillis = 20_000) { asked.value && pagesRead.value }
+        waitUntil(timeoutMillis = 20_000) { asked.value }
         waitForIdle()
         onNodeWithTag("reader-info-open").assertExists()
         assertBarLeavesThePage("reader-top-bar")
