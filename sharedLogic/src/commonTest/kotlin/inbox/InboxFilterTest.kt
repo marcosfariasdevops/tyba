@@ -12,7 +12,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.StoredList
 import io.gitlab.marcosfariasdev.tyba.testing.TestGraph
 import io.gitlab.marcosfariasdev.tyba.testing.publish
 import io.gitlab.marcosfariasdev.tyba.testing.testGraph
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -154,7 +153,7 @@ class InboxFilterTest {
     @Test fun aBurstOfFeedWritesReadsTheGroupsOnceAndAnAcknowledgementAtOnce() = runBlocking {
         val lib = seeded()
         val reads = MutableStateFlow(0)
-        val reader = launch(Dispatchers.Default) { lib.db.pendingParts(lib.prefs).collect { reads.update { it + 1 } } }
+        val reader = launch { lib.db.pendingParts(lib.prefs).collect { reads.update { it + 1 } } }
         reads.first { it > 0 }
         delay(1_500)
         val before = reads.value
