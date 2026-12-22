@@ -28,6 +28,8 @@ jobs:
       - uses: ./.github/actions/gradle
         with:
           fallback-job: tests
+          # why: a dispatch runs on a branch, whose entries (up to 1.5 GB each) no other run reads and only push dev's out (#1505)
+          save-build-cache: 'false'
       # why: the screenshot tests load AWT and Skia, which need these X11 and OpenGL libraries (as in ci.yml's tests job)
       - name: desktop-libs
         env:
