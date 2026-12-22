@@ -210,7 +210,7 @@ globalThis.extension = {
         lib.seriesRepository.addCustomVolume(SRC, "m", "Mine", 1.0, 2.0)
         val s = shelf.until { it.walk == ShelfWalk.DONE && it.volumes.any { v -> v.volume.kind == VolumeKind.CUSTOM } }
         assertEquals(listOf(VolumeKind.CUSTOM, VolumeKind.LOOSE), s.volumes.map { it.volume.kind })
-        assertEquals(listOf(VolumeTitle.Named("Mine"), VolumeTitle.Other), s.volumes.map { it.title })
+        assertEquals(listOf(VolumeTitle.Named("Mine"), VolumeTitle.Other()), s.volumes.map { it.title })
     }
 
     @Test fun resumeOpensTheVolumeHoldingTheContinueItem() {
@@ -223,6 +223,13 @@ globalThis.extension = {
             history("c2-3", finished = false, section = "v2")
             assertEquals("v2", make(null, false).until { it.open?.id == "v2" }.open?.id)
         }
+    }
+
+    @Test fun theItemToContinueHasItsProgressWhateverVolumeIsOpen() = run(sectionsCode()) { _, _, make ->
+        history("c2-3", finished = false, section = "v2")
+        val s = make("v1", false).until { "c2-3" in it.progress && it.open?.chapters?.isNotEmpty() == true }
+        assertEquals("v1", s.open?.id)
+        assertTrue(s.volume("v2").chapters.isEmpty(), "its volume was not asked for")
     }
 
     @Test fun aChosenVolumeWinsAndIsKept() = run(pagedCode(25)) { _, _, make ->
@@ -265,7 +272,7 @@ globalThis.extension = {
     @Test fun titlesOfEveryKind() {
         run(pagedCode(15, sectionOf = "n <= 6 ? 1 : n <= 12 ? 2 : null")) { _, _, make ->
             val s = make(null, false).until { it.walk == ShelfWalk.DONE }
-            assertEquals(listOf(VolumeTitle.Numbered(1), VolumeTitle.Numbered(2), VolumeTitle.Other), s.volumes.map { it.title })
+            assertEquals(listOf(VolumeTitle.Numbered(1), VolumeTitle.Numbered(2), VolumeTitle.Other()), s.volumes.map { it.title })
         }
         run(pagedCode(25)) { _, _, make ->
             val s = make(null, false).until { it.walk == ShelfWalk.DONE }
@@ -274,6 +281,40 @@ globalThis.extension = {
         run(sectionsCode(secondTitle = "")) { _, _, make ->
             assertEquals(VolumeTitle.Numbered(2), make(null, false).until { it.volumes.size == 2 }.volumes.last().title)
         }
+    }
+
+    private fun seasonsCode(vararg sections: String) = """
+const ep = (s, n) => ({ id: s + "-" + n, type: "video", title: s + " " + n, url: "https://c.test/" + s + "/" + n,
+  entry: { seriesId: "m", seriesTitle: "Show", sectionId: s, section: s === "s1" ? 1 : s === "s2" ? 2 : null, number: n } });
+globalThis.extension = {
+  async series(id) { return { id, title: "Show", url: "https://c.test/m", type: "video", sections: [ ${sections.joinToString()} ] }; },
+  async section(seriesId, sectionId) { return { items: [1, 2, 3, 4].map((n) => ep(sectionId, n)) }; } };"""
+
+    @Test fun aNamelessSectionBesideNumberedOnesIsNotNumberedByItsPlace() {
+        run(seasonsCode("""{ id: "sp", title: "" }""", """{ id: "s1", title: "", number: 1 }""")) { _, _, make ->
+            assertEquals(listOf(VolumeTitle.Other(), VolumeTitle.Numbered(1)), make(null, false).until { it.volumes.size == 2 }.volumes.map { it.title })
+        }
+        run(seasonsCode("""{ id: "a", title: "" }""", """{ id: "b", title: "" }""")) { _, _, make ->
+            assertEquals(listOf(VolumeTitle.Numbered(1), VolumeTitle.Numbered(2)), make(null, false).until { it.volumes.size == 2 }.volumes.map { it.title }, "nothing is numbered, so the place is")
+        }
+    }
+
+    @Test fun blocksOfAShowNumberedPerSeasonAreNamedByTheirFirstAndLastEntry() = run(seasonsCode("""{ id: "s1", title: "", number: 1 }""", """{ id: "s2", title: "", number: 2 }""")) { lib, _, make ->
+        lib.seriesRepository.setGrouping(SRC, "m", 5, true)
+        val s = make(null, false).until { it.walk == ShelfWalk.DONE && it.volumes.all { v -> v.volume.kind == VolumeKind.BLOCK } }
+        val ends = s.volumes.map { v -> (v.title as VolumeTitle.Span).let { listOf(it.first.section to it.first.number, it.last.section to it.last.number) } }
+        assertEquals(listOf(listOf(1 to 1.0, 2 to 1.0), listOf(2 to 2.0, 2 to 4.0)), ends)
+    }
+
+    @Test fun namelessSectionsBesideNumberedOnesAreToldApart() = run(seasonsCode("""{ id: "a", title: "" }""", """{ id: "s1", title: "", number: 1 }""", """{ id: "b", title: "" }""")) { _, _, make ->
+        assertEquals(listOf(VolumeTitle.Other(1), VolumeTitle.Numbered(1), VolumeTitle.Other(2)), make(null, false).until { it.volumes.size == 3 }.volumes.map { it.title })
+    }
+
+    @Test fun aBlockOverSectionsWithoutANumberSaysWhichSection() = run(seasonsCode("""{ id: "a", title: "The Drowned Choir" }""", """{ id: "b", title: "" }""")) { lib, _, make ->
+        lib.seriesRepository.setGrouping(SRC, "m", 5, true)
+        val s = make(null, false).until { it.walk == ShelfWalk.DONE && it.volumes.all { v -> v.volume.kind == VolumeKind.BLOCK } }
+        val sections = s.volumes.map { v -> (v.title as VolumeTitle.Span).let { it.firstIn to it.lastIn } }
+        assertEquals(listOf<Pair<VolumeTitle?, VolumeTitle?>>(VolumeTitle.Named("The Drowned Choir") to VolumeTitle.Numbered(2), VolumeTitle.Numbered(2) to null), sections)
     }
 
     @Test fun readsCountFinishedChapters() = run(pagedCode(25)) { _, _, make ->

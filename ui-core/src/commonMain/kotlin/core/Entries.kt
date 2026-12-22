@@ -35,6 +35,7 @@ import io.gitlab.marcosfariasdev.tyba.uicore.resources.entry_play_chapter
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.entry_play_episode
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.entry_play_issue
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.entry_play_track
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.entry_time_progress
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.entry_track_short
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.reader_page_progress
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.section_arc_n
@@ -187,6 +188,20 @@ fun creatorLine(item: PlayItem, copies: List<FeedItem> = emptyList()): String? =
 fun pageProgress(e: HistoryEntry?): String? {
     val label = e?.progress?.pageLabel ?: return null
     return stringResource(CoreRes.string.reader_page_progress, label.page, label.count)
+}
+
+/** "12:30": [timeProgress] without the length, for a row whose thumbnail shows it. */
+fun timePosition(e: HistoryEntry?): String? = e?.progress?.resumeMillis?.takeIf { it > 0 }?.let { duration(it / 1000) }
+
+/**
+ * "12:30 of 24:00": where an episode watched part way goes on, from its history row, or only "12:30" while its length is unknown; null for anything
+ * else, and where the player starts over (`Progress.resumeMillis`).
+ */
+@Composable
+fun timeProgress(e: HistoryEntry?): String? {
+    val position = timePosition(e) ?: return null
+    val length = e?.durationMillis?.takeIf { it > 0 } ?: return position
+    return stringResource(CoreRes.string.entry_time_progress, position, duration(length / 1000))
 }
 
 /** The counts a source shows for an entry, as one line: "1.2K views · 34 likes · 12 comments"; null when it shows none (API 1.29.0). */
