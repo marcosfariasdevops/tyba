@@ -2,6 +2,7 @@ package io.gitlab.marcosfariasdev.tyba.sharedui.book
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import io.gitlab.marcosfariasdev.tyba.extensionapi.Series
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.BookDocument
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.BookNotOnDevice
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.BookReadingTimeIndex
@@ -18,8 +19,10 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.runCatchingExceptions
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.BookHighlight
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.BookHighlightColor
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Bookmark
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.SfwModePref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.errorText
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.history.HistoryRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.ItemActions
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.toPlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.reader.SkipReadPref
@@ -29,6 +32,9 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefStore
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.watch.ReaderPosition
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.watch.SessionControl
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.watch.WatchTogether
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.LinkTrustUseCase
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.menuEvents
+import io.gitlab.marcosfariasdev.tyba.sharedui.reader.ReaderInfoEvents
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -90,6 +96,8 @@ class BookReaderViewModel(
     val prefs: PrefStore,
     private val io: CoroutineDispatcher,
     private val background: CoroutineScope,
+    linkTrust: LinkTrustUseCase,
+    itemActions: ItemActions,
 ) : ViewModel() {
     private val seriesId = item.entry?.seriesId
 
@@ -105,6 +113,13 @@ class BookReaderViewModel(
     val uiState: StateFlow<BookReaderUiState> = combine(bookmarkRepository.of(item), bookmarkRepository.highlightsOf(item), next, watchTogether.session, overridden) { marks, rows, n, session, work ->
         BookReaderUiState(marks, rows, n, session, work)
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_AFTER_MILLIS), BookReaderUiState(session = watchTogether.session.value))
+
+    /** What the book's Info does. */
+    val info: ReaderInfoEvents = ReaderInfoEvents(linkTrust.events(), itemActions.menuEvents()) { viewModelScope.launch { prefs.set(SfwModePref, false) } }
+
+    /** The header of the work this book is an entry of, for its Info; null for a book of its own. */
+    // why: asked for only when Info opens, so reading fetches nothing more; a book on this device is left out, as its header is read out of the file
+    suspend fun work(): Series? = item.entry?.takeIf { item.source != LOCAL_SOURCE }?.let { series.info(item.source, it.seriesId).series }
 
     /** Opens the book at [start], the place in [watchStart] or where history left it. */
     // why: the opened book holds its file open, so the screen that shows it owns it and closes it when it leaves; the ViewModel only opens it

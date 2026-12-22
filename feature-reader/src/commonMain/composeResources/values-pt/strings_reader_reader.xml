@@ -3,6 +3,7 @@
     <string name="reader_close">Fechar o leitor</string>
     <string name="reader_previous_chapter">Capítulo anterior</string>
     <string name="reader_next_chapter">Próximo capítulo</string>
+    <string name="reader_info">Informações</string>
     <string name="reader_settings">Opções de leitura</string>
     <string name="reader_mode_vertical">Vertical</string>
     <string name="reader_mode_ltr">Da esquerda para a direita</string>

@@ -10,9 +10,11 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
@@ -73,6 +75,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ReadingMode
+import io.gitlab.marcosfariasdev.tyba.extensionapi.Series
 import io.gitlab.marcosfariasdev.tyba.featurereader.resources.ReaderRes
 import io.gitlab.marcosfariasdev.tyba.featurereader.resources.book_reader_broken
 import io.gitlab.marcosfariasdev.tyba.featurereader.resources.book_reader_drm
@@ -166,6 +169,9 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.entryLabel
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.openWeb
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.paneSizeClass
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberPref
+import io.gitlab.marcosfariasdev.tyba.sharedui.reader.InfoWork
+import io.gitlab.marcosfariasdev.tyba.sharedui.reader.ReaderInfo
+import io.gitlab.marcosfariasdev.tyba.sharedui.reader.ReaderInfoEvents
 import io.gitlab.marcosfariasdev.tyba.sharedui.reader.ReaderPlayer
 import io.gitlab.marcosfariasdev.tyba.sharedui.reader.TapZonesOverlay
 import io.gitlab.marcosfariasdev.tyba.sharedui.reader.rememberReaderPref
@@ -229,6 +235,8 @@ class BookReaderActions(
     val deleteHighlight: (id: String) -> Unit,
     val setHighlightNote: (id: String, note: String?) -> Unit,
     val useDefaults: () -> Unit,
+    val work: suspend () -> Series?,
+    val info: ReaderInfoEvents,
 )
 
 private fun BookReaderViewModel.actions() = BookReaderActions(
@@ -244,6 +252,8 @@ private fun BookReaderViewModel.actions() = BookReaderActions(
     ::deleteHighlight,
     ::setHighlightNote,
     ::useDefaults,
+    ::work,
+    info,
 )
 
 /**
@@ -343,14 +353,16 @@ private fun BookReaderEntry(
         WatchBookReadiness(watch, readiness)
     }
     val close = { player.readingBook = null }
+    var infoOpen by remember { mutableStateOf(false) }
     val language = (load as? BookReaderLoad.Ready)?.book?.document?.language
     val prefs = BookDisplayPrefs(remember(style, language, hyphenate) { style.hyphenated(language, hyphenate) }, flow, pagesPerScreen, fontSize, zones, statusBar, fullscreen, volumeKeys)
     Surface(Modifier.fillMaxSize(), color = style.background, contentColor = style.content) {
         when (val state = load) {
-            is BookReaderLoad.Ready -> BookReaderReady(player, together, item, state.book, state.startOffset, prefs, watch, uiState, actions, close) { pageShown = true }
+            is BookReaderLoad.Ready -> BookReaderReady(player, together, item, state.book, state.startOffset, prefs, watch, uiState, actions, close, infoOpen, { infoOpen = it }) { pageShown = true }
 
-            else -> {
-                BackHandler { close() }
+            // why: Surface hands its minimum size to its children, which would stretch the bar over the message; the Box does not
+            else -> Box(Modifier.fillMaxSize()) {
+                BackHandler { if (infoOpen) infoOpen = false else close() }
                 when (state) {
                     BookReaderLoad.Loading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { LoadingIndicator() }
 
@@ -366,8 +378,13 @@ private fun BookReaderEntry(
                         BookReaderMessage(state.message, close) { attempt++ }
                     }
                 }
+                BookTopBar(item.entry?.seriesTitle ?: item.title, null, close, Modifier.align(Alignment.TopCenter), onInfo = { infoOpen = true })
             }
         }
+    }
+    if (infoOpen) {
+        val work by produceState(InfoWork(loading = item.entry != null), item, actions) { value = InfoWork(actions.work()) }
+        ReaderInfo(item, work, extensions, actions.info, player, close, onDismiss = { infoOpen = false }, document = (load as? BookReaderLoad.Ready)?.book?.document)
     }
 }
 
@@ -398,7 +415,8 @@ private fun BookReaderMessage(message: String, close: () -> Unit, retry: (() -> 
         verticalArrangement = Arrangement.spacedBy(Spacing.md, Alignment.CenterVertically),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        EmptyState(Icons.AutoMirrored.Outlined.MenuBook, message)
+        // why: EmptyState fills the height it gets, which left none for the buttons under it; it takes its content's height, and scrolls when that does not fit
+        EmptyState(Icons.AutoMirrored.Outlined.MenuBook, message, Modifier.weight(1f, fill = false).height(IntrinsicSize.Min))
         if (retry != null) Button(retry) { Text(stringResource(ReaderRes.string.reader_retry)) }
         OutlinedButton(close) { Text(stringResource(ReaderRes.string.reader_close)) }
     }
@@ -429,6 +447,8 @@ private fun BookReaderReady(
     uiState: BookReaderUiState,
     actions: BookReaderActions,
     close: () -> Unit,
+    infoOpen: Boolean,
+    openInfo: (Boolean) -> Unit,
     onPageShown: () -> Unit,
 ) {
     val doc = book.document
@@ -533,7 +553,7 @@ private fun BookReaderReady(
     }
     val endPage: @Composable (Modifier) -> Unit = { BookEndPage(nextLabel, readNext, close, it) }
     val onRead = { at: Int, end: Boolean ->
-        if (!settingsOpen && !tocOpen && note == null) {
+        if (!settingsOpen && !tocOpen && !infoOpen && note == null) {
             timeIndex?.let { pace.advance(it, at, bookReadingClock()) }
         }
         offset = at
@@ -562,6 +582,7 @@ private fun BookReaderReady(
             selection.active -> selection.clear()
             searchOpen -> searchOpen = false
             note != null -> note = null
+            infoOpen -> openInfo(false)
             settingsOpen -> settingsOpen = false
             tocOpen -> tocOpen = false
             prefs.fullscreen.value -> prefs.fullscreen.set(false)
@@ -573,8 +594,8 @@ private fun BookReaderReady(
     val rtl = prefs.flow == BookFlow.PAGED && doc.rightToLeft
     val focus = remember { FocusRequester() }
     // why: a sheet takes the focus while it is open, and the keys turn pages again once it closes
-    DisposableEffect(settingsOpen, tocOpen, searchOpen, note != null, speechControlsOpen) {
-        if (!settingsOpen && !tocOpen && !searchOpen && note == null && !speechControlsOpen) focus.requestFocus() else pace.reset()
+    DisposableEffect(settingsOpen, tocOpen, searchOpen, note != null, speechControlsOpen, infoOpen) {
+        if (!settingsOpen && !tocOpen && !searchOpen && note == null && !speechControlsOpen && !infoOpen) focus.requestFocus() else pace.reset()
         onDispose {}
     }
     val tapMode = when {
@@ -695,6 +716,7 @@ private fun BookReaderReady(
                 onFind = { searchOpen = true },
                 bookmarked = marks.onPage(offsetNow),
                 onBookmark = { marks.toggle(offsetNow) },
+                onInfo = { openInfo(true) },
                 together = together,
                 onWatch = together.start(item, reader = {
                     val section = doc.positionOf(offsetNow).chapter
