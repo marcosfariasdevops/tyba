@@ -354,10 +354,12 @@ public interface FeedDao {
     public suspend fun subscriptionsWithFeed(): List<FeedSubscription>
 
     // why: an undated item pruned and fetched again counts as discovered again, which the Recent window bounds
-    // why: only the feed row says that a pending Inbox event is a short or members-only, so without it the event would show despite the switch that hides it
+    // why: only the feed row says that a pending Inbox event is a short or members-only, so without it the event would show despite the switch that hides it;
+    // an event of an older follow generation shows nowhere, so its row goes
     @Query(
         "DELETE FROM feed_items WHERE fetchedAtMillis < :before AND NOT ((short = 1 OR membersOnly = 1) AND EXISTS (" +
-            "SELECT 1 FROM inbox_events e WHERE e.source = feed_items.source AND e.itemId = feed_items.itemId AND e.ackAtMillis IS NULL))",
+            "SELECT 1 FROM inbox_events e JOIN follow_states fs ON fs.source = e.subSource AND fs.creatorId = e.subCreatorId AND fs.generation = e.generation " +
+            "WHERE e.source = feed_items.source AND e.itemId = feed_items.itemId AND e.ackAtMillis IS NULL))",
     )
     public suspend fun deleteFetchedBefore(before: Long)
 
