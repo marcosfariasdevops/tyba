@@ -115,6 +115,16 @@ class InboxConsumptionTest {
         assertEquals(0, inbox.pendingGroupCount().first())
     }
 
+    @Test fun markingSeveralWatchedResolvesEachOnesEvent() = runTest {
+        val lib = testGraph(clock = { INBOX_START + INBOX_DAY })
+        lib.follow("rss", "c1")
+        lib.db.inbox().insertIgnore(listOf("v1", "v2", "v3").map { inboxEvent(it, source = "rss", subCreatorId = "c1") })
+        lib.history.markWatched(listOf("v1", "v2").map { PlayItem("rss", it, ContentType.VIDEO, it, "https://x/$it", durationSeconds = 600) })
+        lib.consumed("rss", "v1")
+        lib.consumed("rss", "v2")
+        assertEquals(listOf("v3"), lib.db.inbox().list().filter { it.ackAtMillis == null }.map { it.itemId })
+    }
+
     @Test fun recordingPartProgressResolvesThePendingEvent() = runTest {
         val lib = testGraph(clock = { INBOX_START + INBOX_DAY })
         lib.follow("rss", "c1")

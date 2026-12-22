@@ -260,7 +260,7 @@ internal fun joinViewModels(viewModels: List<ViewModel>): Unit = runBlocking { w
 internal fun testItemActions(graph: TestGraph): ItemActions = ItemActions(graph.history, graph.channels, graph.playlistRepository, graph.queueRepository, fixtureOf(graph).downloads, graph.watchTogether)
 
 /** A menu that offers nothing, for a test of a card or row's own look and semantics. */
-internal val NoMenu = ItemMenuEvents({ _, _ -> flowOf(emptyList()) }, { _, _ -> emptyList() }, { _, _ -> null })
+internal val NoMenu = ItemMenuEvents({ _, _ -> flowOf(emptyList()) }, { _, _ -> emptyList() }, { _, _ -> null }, { _, _ -> })
 
 /** What a link does over [graph], as Koin builds [LinkTrustUseCase] (ADR 0003). */
 internal fun testLinkEvents(graph: TestGraph): LinkEvents = LinkTrustUseCase(graph.linkResolver, graph.gatekeeper).events()

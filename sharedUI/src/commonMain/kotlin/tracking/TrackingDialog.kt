@@ -27,12 +27,10 @@ import androidx.compose.material.icons.automirrored.outlined.Label
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.LibraryAddCheck
 import androidx.compose.material.icons.filled.Remove
 import androidx.compose.material.icons.outlined.EditNote
 import androidx.compose.material.icons.outlined.Event
 import androidx.compose.material.icons.outlined.EventAvailable
-import androidx.compose.material.icons.outlined.LibraryAdd
 import androidx.compose.material.icons.outlined.Replay
 import androidx.compose.material.icons.outlined.SentimentDissatisfied
 import androidx.compose.material.icons.outlined.SentimentNeutral
@@ -97,13 +95,10 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.ScoreScale
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.withStatus
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.withTags
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.AdaptiveDialog
-import io.gitlab.marcosfariasdev.tyba.sharedui.core.HeaderButton
-import io.gitlab.marcosfariasdev.tyba.sharedui.core.HeaderButtonStyle
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Spacing
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Tip
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.sourceImageModel
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_add
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_add_note
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_date_none
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_finished
@@ -141,14 +136,6 @@ import kotlinx.datetime.TimeZone
 import kotlinx.datetime.atStartOfDayIn
 import org.jetbrains.compose.resources.stringResource
 import kotlin.math.roundToInt
-
-/** docs/library.md: the series page's library button. Not saved: Add to library; otherwise its list and progress, as "Watching · 3/12". Following has a button of its own. */
-@Composable
-internal fun LibraryButton(tracked: TrackedWork?, enabled: Boolean, onClick: () -> Unit) {
-    if (tracked == null) return HeaderButton(Icons.Outlined.LibraryAdd, stringResource(Res.string.tracking_add), onClick, HeaderButtonStyle.TONAL, enabled)
-    val parts = listOfNotNull(trackStatusLabel(tracked.status, tracked.type), tracked.progressText().takeIf { tracked.progress > 0 || tracked.total != null })
-    HeaderButton(Icons.Default.LibraryAddCheck, parts.joinToString(" · "), onClick, HeaderButtonStyle.OUTLINED, enabled)
-}
 
 /**
  * docs/library.md, #147: the library editor, a dialog on a wide window and a full-height sheet on a compact one. The work under a banner of its
@@ -330,7 +317,7 @@ private fun ScoreReadout(score: Int?, scale: ScoreScale) {
     }
 }
 
-private val ScoreScale.outOf: String? get() = when (this) {
+internal val ScoreScale.outOf: String? get() = when (this) {
     ScoreScale.POINT_10, ScoreScale.POINT_10_DECIMAL -> "/10"
     ScoreScale.POINT_100 -> "/100"
     ScoreScale.STARS_5, ScoreScale.FACES_3 -> null
@@ -450,7 +437,7 @@ private fun DetailItems(row: TrackedWork, onPickDate: (started: Boolean) -> Unit
     }
 }
 
-private fun formatDate(iso: String): String = runCatching { localizedDate(LocalDate.parse(iso), TextLength.MEDIUM) }.getOrDefault(iso)
+internal fun formatDate(iso: String): String = runCatching { localizedDate(LocalDate.parse(iso), TextLength.MEDIUM) }.getOrDefault(iso)
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable

@@ -1,0 +1,12 @@
+<resources>
+    <string name="series_entry_new">Novo</string>
+    <string name="series_entries_tools">Buscar e filtrar</string>
+    <string name="series_entries_search">Buscar por título ou número</string>
+    <string name="series_entries_newest">Mais recentes primeiro</string>
+    <string name="series_entries_no_match">Nada corresponde a estes filtros</string>
+    <string name="series_entries_clear">Limpar filtros</string>
+    <string name="series_entries_loaded">Carregado até agora: %1$s</string>
+    <string name="series_entries_load_all">Carregar tudo</string>
+    <string name="series_see_all">Ver tudo</string>
+    <string name="series_select_all">Selecionar tudo</string>
+</resources>

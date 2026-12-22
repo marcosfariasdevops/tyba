@@ -84,7 +84,11 @@ public class FakeHistoryRepository(rows: List<HistoryEntry> = emptyList(), devic
 
     override suspend fun markWatched(item: PlayItem): Unit = unfaked()
 
+    override suspend fun markWatched(items: List<PlayItem>): Unit = unfaked()
+
     override suspend fun markUnwatched(source: String, itemId: String): Unit = unfaked()
+
+    override suspend fun markUnwatched(source: String, itemIds: List<String>): Unit = unfaked()
 
     override suspend fun prune(nowMillis: Long): Int = unfaked()
 

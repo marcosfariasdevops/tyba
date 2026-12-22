@@ -96,8 +96,11 @@ public interface TrackingRepository {
     /** Removes [localKey]'s id in [scheme]. */
     public suspend fun removeExternalId(localKey: String, scheme: String)
 
-    /** Brings the series of [item] in step after its history row changed: progress recounted, status moved (docs/library.md). No-op for anything but an episode. */
-    public suspend fun trackAfterHistory(item: PlayItem, finishedNow: Boolean, zone: TimeZone = TimeZone.currentSystemDefault())
+    /**
+     * Brings the one series [items] belong to in step after their history rows changed: progress recounted, status moved (docs/library.md). [finishedNow]: they
+     * just became finished. No-op for anything but episodes.
+     */
+    public suspend fun trackAfterHistory(items: List<PlayItem>, finishedNow: Boolean, zone: TimeZone = TimeZone.currentSystemDefault())
 
     /** Recounts a tracked work's progress after an episode left history; its status stays. */
     public suspend fun recountTracked(source: String, seriesId: String)
@@ -247,7 +250,8 @@ internal class RoomTrackingRepository(
         db.externalIds().delete(localKey, scheme)
     }
 
-    override suspend fun trackAfterHistory(item: PlayItem, finishedNow: Boolean, zone: TimeZone) {
+    override suspend fun trackAfterHistory(items: List<PlayItem>, finishedNow: Boolean, zone: TimeZone) {
+        val item = items.firstOrNull() ?: return
         val ref = item.entry ?: return
         val row = db.tracked().get(item.source, ref.seriesId)
         if (row == null && !finishedNow) return
@@ -256,7 +260,8 @@ internal class RoomTrackingRepository(
         val fresh = series?.let { newWork(item.source, it) }
             ?: TrackedWork(item.source, ref.seriesId, item.type, ref.seriesTitle, addedAtMillis = now, updatedAtMillis = now)
         val progress = db.tracked().finishedEntries(item.source, ref.seriesId)
-        val next = nextTracked(row, fresh, progress, finishedNow, series?.isLast(ref) == true, prefs.prefValue(TrackSeriesPref), today(clock, zone), now) ?: return
+        val finishedLast = series != null && items.any { i -> i.entry?.let { series.isLast(it) } == true }
+        val next = nextTracked(row, fresh, progress, finishedNow, finishedLast, prefs.prefValue(TrackSeriesPref), today(clock, zone), now) ?: return
         if (next != row) db.tracked().upsert(next)
     }
 

@@ -26,7 +26,6 @@
     <string name="tracking_empty">Nada aqui ainda. Adicione uma série pela página dela ou termine um episódio.</string>
     <string name="tracking_edit">Editar</string>
     <string name="tracking_remove">Remover da biblioteca</string>
-    <string name="tracking_add">Adicionar à biblioteca</string>
     <string name="tracking_list">Lista</string>
     <string name="tracking_score">Nota</string>
     <string name="tracking_no_score">Sem nota</string>

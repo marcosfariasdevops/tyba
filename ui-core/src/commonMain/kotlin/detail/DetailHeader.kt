@@ -68,6 +68,7 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.EntryTerm
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ContentGate
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ContentVisibility
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.sfwModeOffered
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.CardShape
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.readable
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.squareArt
@@ -129,9 +130,9 @@ internal fun DetailIdentity.visibility(): ContentVisibility {
 
 /**
  * The rating the page and its rows go by. While it loads and nothing is stored, SFW mode takes the strictest; the age limit alone needs no guess, since
- * the host drops what a source lists above it.
+ * the host drops what a source lists above it, and a limit that leaves SFW mode nothing to mask ([sfwModeOffered]) needs none either.
  */
-internal fun ContentGate.ratingOf(identity: DetailIdentity): ContentRating? = identity.rating ?: ContentRating.PORNOGRAPHIC.takeIf { identity.ratingPending && sfwMode }
+internal fun ContentGate.ratingOf(identity: DetailIdentity): ContentRating? = identity.rating ?: ContentRating.PORNOGRAPHIC.takeIf { identity.ratingPending && sfwMode && sfwModeOffered(max) }
 
 internal val PublicationStatus.label: StringResource
     get() = when (this) {
@@ -341,7 +342,7 @@ fun DetailActionRow(actions: DetailActions, wide: Boolean, modifier: Modifier = 
             }
         }
         follow?.let {
-            OutlinedToggleButton(it.followed, it.onChange, Modifier.testTag("detail-follow")) {
+            OutlinedToggleButton(it.followed, it.onChange, Modifier.testTag("detail-follow"), enabled = it.enabled) {
                 ButtonContent(if (it.followed) Icons.Default.Check else Icons.Default.Add, stringResource(if (it.followed) CoreRes.string.detail_following else CoreRes.string.detail_follow))
             }
         }
