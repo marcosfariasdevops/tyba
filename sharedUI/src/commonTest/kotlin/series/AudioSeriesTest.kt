@@ -105,6 +105,16 @@ globalThis.extension = {
         onNode(hasContentDescription("View")).assertDoesNotExist()
     }
 
+    @Test fun theButtonSaysWhereAnEpisodeOfASeasonNotShownGoesOn() = runComposeUiTest(420, 2000) {
+        val lib = graph("""type: "podcast", sections: [{ id: "s1", title: "First", number: 1 }, { id: "s2", title: "Second", number: 2 }]""", """[{ id: "e" + s, type: "podcast", title: "Talk " + s, url: "https://a.test/" + s, durationSeconds: 1800, entry: entry(s, 1) }]""")
+        val second = PlayItem(SRC, "e2", ContentType.PODCAST, "Talk 2", "https://a.test/2", durationSeconds = 1800, entry = EntryRef("w", "Work", "s2", 2, 1.0))
+        runBlocking { lib.history.recordProgress(second, 600_000, 1_800_000, live = false) }
+        open(lib)
+        waitFor(row("Talk 1"))
+        waitFor(hasText("Resumes at 10:00 of 30:00"))
+        onNode(row("Talk 2")).assertDoesNotExist()
+    }
+
     @Test fun anAudiobookNamesItsNarratorAndLeavesOutALengthItDoesNotKnow() = runComposeUiTest(420, 2000) {
         open(graph(audiobook, parts))
         waitFor(hasText("2 chapters", substring = true))
