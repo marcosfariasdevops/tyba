@@ -151,7 +151,8 @@ import io.gitlab.marcosfariasdev.tyba.testing.testGraph as coreTestGraph
 internal fun testFixture(
     db: TybaDatabase = testDatabase(),
     secretVault: SecretVault? = null,
-    newGraph: (TybaDatabase, () -> Long) -> TestGraph = { d, clock -> coreTestGraph(db = d, clock = clock, secretVault = secretVault) },
+    // why: the in-memory database has one connection, so a read on another thread makes the screen's own queries end there too, where waitForIdle does not see them (#1513)
+    newGraph: (TybaDatabase, () -> Long) -> TestGraph = { d, clock -> coreTestGraph(db = d, clock = clock, defaultDispatcher = Dispatchers.Unconfined, secretVault = secretVault) },
 ): AppFixture = AppFixture(db, newGraph = newGraph).also { it.graph.koin.declare(it) }
 
 /** The graph of a new [testFixture] over [db], which [fixtureOf] finds again. */
@@ -424,6 +425,14 @@ internal fun runComposeUiTest(
     main: CoroutineDispatcher = Dispatchers.Unconfined,
     block: suspend ComposeUiTest.() -> Unit,
 ) = withScreenTestMain(main) { runPlatformComposeUiTest(width, height, block) }
+
+/** Waits for [done], a condition on a plain value the screen or its work sets. */
+// why: on the Android host nothing composes until the test idles or looks at the tree, so `waitUntil` on such a condition alone may wait for ever (#1503)
+@OptIn(ExperimentalTestApi::class)
+internal fun ComposeUiTest.waitFor(done: () -> Boolean) = waitUntil(timeoutMillis = 20_000) {
+    waitForIdle()
+    done()
+}
 
 /** The library's `runComposeUiTest` of the platform, in a window of [width] by [height] dp at one pixel per dp. */
 @OptIn(ExperimentalTestApi::class)
