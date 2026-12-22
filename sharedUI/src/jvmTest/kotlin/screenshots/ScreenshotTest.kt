@@ -234,8 +234,11 @@ class ScreenshotTest {
             durationSeconds = if (type == ContentType.COMIC || type == ContentType.BOOK) null else 1_500L * n, publishedAtMillis = NOW - hoursAgo * hour, fetchedAtMillis = NOW - hoursAgo * hour, entry = entry,
         )
         fun entry(follow: Subscription, n: Int) = EntryRef(follow.creatorId, follow.name, "s1", 1, n.toDouble())
+
+        // why: the busy showcase groups a work's entries by refresh round, so the show's three episodes arrive in one and make a group
+        fun episode(n: Int) = upload(show, n, ContentType.VIDEO, "Episode $n: the long way to the pier", thumbs.thumb(n), 8 - 2 * n, entry(show, n)).copy(fetchedAtMillis = NOW - 2 * hour)
         graph.publish(
-            (1..3).map { n -> upload(show, n, ContentType.VIDEO, "Episode $n: the long way to the pier", thumbs.thumb(n), 8 - 2 * n, entry(show, n)) } +
+            (1..3).map { n -> episode(n) } +
                 upload(anime, 1, ContentType.VIDEO, "Episode 1: a ticket for two", thumbs.thumb(3), 1, entry(anime, 1)) +
                 upload(comic, 1, ContentType.COMIC, "Chapter 1", thumbs.thumb(5), 1, entry(comic, 1)) +
                 (1..2).map { n -> upload(podcast, n, ContentType.PODCAST, "Story $n: the release that would not end", thumbs.square(4), 5 * n) } +
