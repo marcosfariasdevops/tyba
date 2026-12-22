@@ -61,6 +61,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.icon
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.lastCardShapePref
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.loadingSkeletons
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.majorityCardShape
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.masked
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.pagedTail
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberPref
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.title
@@ -84,16 +85,19 @@ import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.koinInject
 
+/** A card's ask to follow [creator] of [source]; [masked] when the content gate blurs the card, whose channel nothing may name then. */
+internal data class SubscribeRequest(val source: String, val creator: CreatorRef, val masked: Boolean)
+
 /** The Subscribe flow of a card's action: returns what opens it, and draws its dialog over [ui]'s groups; confirming runs [subscribe]. */
 @Composable
-internal fun rememberSubscribe(ui: BrowseUiState, subscribe: suspend (String, CreatorRef, Set<Long>, List<String>) -> Unit): (Pair<String, CreatorRef>) -> Unit {
-    var to by remember { mutableStateOf<Pair<String, CreatorRef>?>(null) }
+internal fun rememberSubscribe(ui: BrowseUiState, subscribe: suspend (String, CreatorRef, Set<Long>, List<String>) -> Unit): (SubscribeRequest) -> Unit {
+    var to by remember { mutableStateOf<SubscribeRequest?>(null) }
     val scope = rememberCoroutineScope()
     val notices = LocalNotices.current
-    to?.let { (source, creator) ->
-        SubscribeDialog(ui.groups, source, creator, { to = null }) { ticked, pending ->
+    to?.let { (source, creator, masked) ->
+        SubscribeDialog(ui.groups, source, creator, { to = null }, masked = masked) { ticked, pending ->
             subscribe(source, creator, ticked, pending)
-            scope.launch { notices.show(getString(Res.string.browse_subscribed, creator.name)) }
+            scope.launch { notices.show(getString(Res.string.browse_subscribed, if (masked) creator.name.masked() else creator.name)) }
         }
     }
     return { to = it }
@@ -101,7 +105,7 @@ internal fun rememberSubscribe(ui: BrowseUiState, subscribe: suspend (String, Cr
 
 /** What the cards of a pushed Browse page need: the subscriptions, the sources' names and icons, the Browse layout, and what a card's menu and tap ([onPlay]) do. */
 @Composable
-internal fun rememberShelfEnv(ui: BrowseUiState, menu: ItemMenuEvents, width: androidx.compose.ui.unit.Dp, onPlay: (PlayItem) -> Unit, onSubscribe: (Pair<String, CreatorRef>) -> Unit, prefs: PrefStore? = null): ShelfEnv {
+internal fun rememberShelfEnv(ui: BrowseUiState, menu: ItemMenuEvents, width: androidx.compose.ui.unit.Dp, onPlay: (PlayItem) -> Unit, onSubscribe: (SubscribeRequest) -> Unit, prefs: PrefStore? = null): ShelfEnv {
     val browse = ui.sources.browseSources.orEmpty()
     val texts = LocalExtensionTexts.current
     // why: by source key; a plain extension id also resolves, for items listed without a source id

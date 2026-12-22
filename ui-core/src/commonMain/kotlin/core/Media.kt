@@ -750,6 +750,8 @@ private fun ItemMenuBody(
     val shown = rememberBranded(item)
     val context = LocalPlatformContext.current
     val title = rememberCardTitle(item, shown.title)
+    // why: the menu opens from the card the gate blurs, so its header tells no more than the card does
+    val blurred = rememberVisibility(item) == ContentVisibility.BLUR
     val quick = listOfNotNull(
         offered.firstOrNull { it is ItemOffer.PlayNext },
         offered.firstOrNull { it is ItemOffer.Queue },
@@ -759,14 +761,14 @@ private fun ItemMenuBody(
     Column(modifier) {
         Row(Modifier.padding(Spacing.md), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.md)) {
             Box(Modifier.size(if (item.type.readable) 36.dp else 96.dp, 54.dp).clip(MaterialTheme.shapes.small).background(MaterialTheme.colorScheme.surfaceContainerHighest)) {
-                shown.thumbnail?.let { AsyncImage(sourceImageModel(context, it, item.source), null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop) }
+                shown.thumbnail?.takeUnless { blurred }?.let { AsyncImage(sourceImageModel(context, it, item.source), null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop) }
             }
             Column(Modifier.weight(1f)) {
-                Text(title, maxLines = 2, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleSmall)
+                Text(if (blurred) title.masked() else title, maxLines = 2, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleSmall)
                 channelName?.let { name ->
                     val open = channel
                     Text(
-                        name,
+                        if (blurred) name.masked() else name,
                         if (open != null) {
                             Modifier.clickable(onClickLabel = creatorLinkLabel(item), role = Role.Button) {
                                 onDismiss()
