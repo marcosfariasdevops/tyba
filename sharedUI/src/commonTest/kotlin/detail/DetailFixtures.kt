@@ -77,7 +77,6 @@ internal fun sparseDetail() = DetailModel(
 internal fun rows(count: Int = 40, loading: Boolean = false, sections: DetailSections? = null, onRating: (ContentRating?) -> Unit = {}) = DetailContents(
     "Chapters",
     { gridLayout(FeedDensity.LIST, it) },
-    loading,
     { layout, rating ->
         onRating(rating)
         items(count, key = { "row-$it" }, span = { GridItemSpan(maxLineSpan) }) { Text("Row ${it + 1}", Modifier.padding(horizontal = layout.inset, vertical = 16.dp)) }
