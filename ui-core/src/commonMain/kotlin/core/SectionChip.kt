@@ -23,8 +23,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
-import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import coil3.compose.LocalPlatformContext
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.series.ShelfState
@@ -38,7 +40,9 @@ private val CHIP_NAME_MAX = 240.dp
 internal fun SectionChip(b: SeriesBody, st: ShelfState, v: ShelfVolume, actions: VolumeActions?) {
     val context = LocalPlatformContext.current
     val selected = v.id == st.open?.id
-    val watched = if (v.started || v.finished > 0) volumeState(b, v).label else null
+    val blurred = b.blurred()
+    val hasMenu = hasGroupMenu(st, actions, blurred)
+    val watched = if (!blurred && (v.started || v.finished > 0)) volumeState(b, v).label else null
     var menu by remember { mutableStateOf(false) }
     var viewing by remember { mutableStateOf(false) }
     val pickCover = volumeCoverPicker(b, v)
@@ -48,21 +52,22 @@ internal fun SectionChip(b: SeriesBody, st: ShelfState, v: ShelfVolume, actions:
             { b.shelf?.open(v.id) },
             {
                 Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
-                    Text(volumeTitle(b, v), Modifier.widthIn(max = CHIP_NAME_MAX), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    GroupName(b, v, blurred, Modifier.widthIn(max = CHIP_NAME_MAX), maxLines = 1)
                     watched?.let { Text(it, style = MaterialTheme.typography.bodySmall, maxLines = 1) }
                 }
             },
-            Modifier.onSecondaryClick { menu = true }.testTag("volume-${v.id}"),
+            // why: exactly one season is chosen, and a filter chip calls itself a checkbox
+            Modifier.onSecondaryClick { menu = hasMenu }.semantics { role = Role.RadioButton }.testTag("volume-${v.id}"),
             // why: a selection is of the chosen season's episodes, so the row waits until it ends
             enabled = st.selected.isEmpty(),
             leadingIcon = if (selected) ({ Icon(Icons.Default.Check, null, Modifier.size(FilterChipDefaults.IconSize)) }) else null,
         )
         DropdownMenu(menu, { menu = false }, Modifier.testTag("volume-menu-${v.id}")) {
-            VolumeMenuItems(b, st, v, actions, { menu = false }, { viewing = true }, pickCover)
+            VolumeMenuItems(b, st, v, actions, { menu = false }, { viewing = true }.takeUnless { blurred }, pickCover)
         }
     }
     val art = v.art ?: b.info?.series?.poster
-    if (viewing) CoverViewer(volumeOwnCover(b, v) ?: art?.let { sourceImageModel(context, it, b.source) }, volumeTitle(b, v), null, null) { viewing = false }
+    if (viewing && !blurred) CoverViewer(volumeOwnCover(b, v) ?: art?.let { sourceImageModel(context, it, b.source) }, volumeTitle(b, v), null, null) { viewing = false }
 }
 
 /** The loading state of a row of [SectionChip]s. */

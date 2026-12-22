@@ -192,16 +192,17 @@ fun pageProgress(e: HistoryEntry?): String? {
     return stringResource(CoreRes.string.reader_page_progress, label.page, label.count)
 }
 
+/** "12:30": [timeProgress] without the length, for a row whose thumbnail shows it. */
+fun timePosition(e: HistoryEntry?): String? = e?.progress?.resumeMillis?.takeIf { it > 0 }?.let { duration(it / 1000) }
+
 /**
  * "12:30 of 24:00": where an episode watched part way goes on, from its history row, or only "12:30" while its length is unknown; null for anything
  * else, and where the player starts over (`Progress.resumeMillis`).
  */
 @Composable
 fun timeProgress(e: HistoryEntry?): String? {
-    if (e == null) return null
-    val at = e.progress.resumeMillis.takeIf { it > 0 } ?: return null
-    val position = duration(at / 1000)
-    val length = e.durationMillis?.takeIf { it > 0 } ?: return position
+    val position = timePosition(e) ?: return null
+    val length = e?.durationMillis?.takeIf { it > 0 } ?: return position
     return stringResource(CoreRes.string.entry_time_progress, position, duration(length / 1000))
 }
 

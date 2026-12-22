@@ -39,6 +39,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.VolumeDialog
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.duration
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.entryCountText
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.entryLabel
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.groupName
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.languageName
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.offerLook
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.openWeb
@@ -226,7 +227,8 @@ private fun primary(state: SeriesUiState, body: SeriesBody, isLocal: Boolean, pl
     return DetailPrimary.Ready(
         step,
         item.type,
-        target = entry?.let { entryLabel(body.terms, it.section.takeIf { body.shelved || body.sections.size > 1 }, it.number) },
+        // why: a special has no number to be told by, but its group has a name
+        target = entry?.let { entryLabel(body.terms, it.section.takeIf { body.shelved || body.sections.size > 1 }, it.number) } ?: body.groupName(item),
         resume = resumeText(seen),
     ) { play(item) }
 }

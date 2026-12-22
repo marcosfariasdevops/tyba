@@ -3,29 +3,47 @@ package io.gitlab.marcosfariasdev.tyba.sharedui.series
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.width
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performMouseInput
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.rightClick
 import androidx.compose.ui.test.waitUntilAtLeastOneExists
 import androidx.compose.ui.unit.dp
+import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentRating
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.EntryRef
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.HistoryEntry
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.testDatabase
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ContentGate
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.MaxContentRatingPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.SfwModePref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.SfwStyle
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.parseUnsignedExtension
 import io.gitlab.marcosfariasdev.tyba.sharedui.TestHost
 import io.gitlab.marcosfariasdev.tyba.sharedui.UiTest
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalContentGate
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SeriesRoute
 import io.gitlab.marcosfariasdev.tyba.sharedui.runComposeUiTest
 import io.gitlab.marcosfariasdev.tyba.sharedui.testGraph
@@ -74,13 +92,36 @@ globalThis.extension = {
         return lib
     }
 
-    private fun ComposeUiTest.show(lib: TestGraph) = setContent {
-        TestHost(lib, shell = testShell()) { SeriesScreen(SeriesRoute("v.ext", "a"), {}, onBack = {}, viewModel = remember { testSeriesViewModel(lib, SeriesRoute("v.ext", "a")) }) }
+    // why: an adult work whose groups have a name the source wrote and one made from a number
+    private fun namedCode(type: String) = """
+const ep = (s, n) => ({ id: "e" + s + "-" + n, type: "$type", title: "Episode " + s + "-" + n, url: "https://v.test/" + s + "/" + n,
+  entry: { seriesId: "a", seriesTitle: "Anime", sectionId: "s" + s, section: s, number: n } });
+globalThis.extension = {
+  async series(id) { return { id, title: "Anime", url: "https://v.test/a", type: "$type", contentRating: "erotica", sections: [
+    { id: "s1", title: "The Drowned Choir", number: 1, entryCount: 3 },
+    { id: "s2", title: "", number: 2, entryCount: 3 } ] }; },
+  async section(seriesId, sectionId) { return { items: [1, 2, 3].map((n) => ep(Number(sectionId.slice(1)), n)) }; } };"""
+
+    // why: episode 1 in two releases, and a special the source gives no number at all
+    private val releasesCode = """
+const ep = (id, title, s, n, group) => ({ id, type: "video", title, url: "https://v.test/" + id, group, entry: { seriesId: "a", seriesTitle: "Anime", sectionId: s, number: n } });
+globalThis.extension = {
+  async series(id) { return { id, title: "Anime", url: "https://v.test/a", type: "video", sections: [
+    { id: "s1", title: "", number: 1, entryCount: 1 },
+    { id: "sp", title: "Specials", entryCount: 1 } ] }; },
+  async section(seriesId, sectionId) { return { items: sectionId === "sp" ? [ep("special", "The Lost Reel", "sp", null, null)] : [ep("e1-1", "Pilot", "s1", 1, "Harbor Subs"), ep("e1-1b", "Pilot", "s1", 1, "Pier Subs")] }; } };"""
+
+    private fun ComposeUiTest.show(lib: TestGraph, gate: ContentGate = ContentGate()) = setContent {
+        TestHost(lib, shell = testShell()) {
+            CompositionLocalProvider(LocalContentGate provides gate) { SeriesScreen(SeriesRoute("v.ext", "a"), {}, onBack = {}, viewModel = remember { testSeriesViewModel(lib, SeriesRoute("v.ext", "a")) }) }
+        }
     }
 
-    private fun watched(s: Int, n: Int, finished: Boolean, positionMillis: Long = 0) = runBlocking {
+    private fun watched(s: Int, n: Int, finished: Boolean, positionMillis: Long = 0) = watched("e$s-$n", EntryRef("a", "Anime", "s$s", s, n.toDouble()), finished, positionMillis, n.toLong())
+
+    private fun watched(id: String, entry: EntryRef, finished: Boolean, positionMillis: Long, at: Long) = runBlocking {
         db.history().upsert(
-            HistoryEntry("v.ext", "e$s-$n", ContentType.VIDEO, "Episode $s-$n", "https://v.test/$s/$n", positionMillis = positionMillis, durationMillis = 1_440_000, lastWatchedAtMillis = n.toLong(), finished = finished, entry = EntryRef("a", "Anime", "s$s", s, n.toDouble())),
+            HistoryEntry("v.ext", id, ContentType.VIDEO, id, "https://v.test/$id", positionMillis = positionMillis, durationMillis = 1_440_000, lastWatchedAtMillis = at, finished = finished, entry = entry),
         )
     }
 
@@ -135,7 +176,92 @@ globalThis.extension = {
         show(lib)
         waitUntilAtLeastOneExists(hasText("Continue watching · S2 E2", substring = true), 5_000)
         waitUntilAtLeastOneExists(hasText("Resumes at 12:30 of 24:00"), 5_000)
-        waitUntilAtLeastOneExists(hasContentDescription("Episode 2-2", substring = true) and hasContentDescription("12:30 of 24:00", substring = true), 5_000)
+        waitUntilAtLeastOneExists(hasContentDescription("Episode 2-2", substring = true) and hasContentDescription("12:30", substring = true), 5_000)
+    }
+
+    private val pilot = EntryRef("a", "Anime", "s1", 1, 1.0)
+
+    @Test fun anEpisodesTimeIsThatOfTheReleaseWatchedLast() = runComposeUiTest(420, 2000) {
+        val lib = seededGraph(releasesCode)
+        watched("e1-1", pilot, finished = false, positionMillis = 300_000, at = 1)
+        watched("e1-1b", pilot, finished = false, positionMillis = 750_000, at = 2)
+        show(lib)
+        waitUntilAtLeastOneExists(hasText("Resumes at 12:30 of 24:00"), 5_000)
+        waitUntilAtLeastOneExists(hasContentDescription("Pilot", substring = true) and hasContentDescription("12:30", substring = true), 5_000)
+    }
+
+    @Test fun anEpisodeWatchedInOneReleaseSaysNoTimeOfAnother() = runComposeUiTest(420, 2000) {
+        val lib = seededGraph(releasesCode)
+        watched("e1-1b", pilot, finished = true, positionMillis = 1_440_000, at = 1)
+        watched("e1-1", pilot, finished = false, positionMillis = 750_000, at = 2)
+        show(lib)
+        waitUntilAtLeastOneExists(hasContentDescription("Pilot", substring = true) and hasContentDescription("Watched", substring = true), 5_000)
+        onNode(hasContentDescription("Pilot", substring = true) and hasContentDescription("12:30", substring = true)).assertDoesNotExist()
+    }
+
+    @Test fun aSpecialWithoutANumberIsOfferedByItsGroup() = runComposeUiTest(420, 2000) {
+        val lib = seededGraph(releasesCode)
+        watched("special", EntryRef("a", "Anime", "sp", null, null), finished = false, positionMillis = 750_000, at = 1)
+        show(lib)
+        waitUntilAtLeastOneExists(hasText("Continue watching · Specials", substring = true), 5_000)
+    }
+
+    @Test fun oneSeasonIsChosenAndNoneWhileEpisodesArePicked() = runComposeUiTest(420, 2000) {
+        show(seededGraph())
+        waitUntilAtLeastOneExists(hasContentDescription("Episode 1-2", substring = true), 5_000)
+        onNodeWithTag("volume-s2").assert(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.RadioButton)).assertIsEnabled()
+        onNode(hasContentDescription("Episode 1-2", substring = true)).performTouchInput { longClick() }
+        waitUntilAtLeastOneExists(hasTestTag("chapter-selection"), 5_000)
+        onNodeWithTag("volume-s2").assertIsNotEnabled()
+    }
+
+    @Test fun aRightClickOnASeasonOpensItsMenu() = runComposeUiTest(420, 2000) {
+        show(seededGraph())
+        waitUntilAtLeastOneExists(hasContentDescription("Episode 1-2", substring = true), 5_000)
+        onNodeWithTag("volume-s2").performMouseInput { rightClick() }
+        waitUntilAtLeastOneExists(hasTestTag("volume-view-cover"), 5_000)
+        onNodeWithTag("volume-organize").assertExists()
+        onNodeWithTag("volume-s1").assertIsSelected()
+    }
+
+    @Test fun aBlurredShowsSeasonsTellNothing() = runComposeUiTest(420, 2000) { assertBlurredGroupsTellNothing("video", "Season 2", "Season options") }
+
+    @Test fun aBlurredComicsVolumesTellNothing() = runComposeUiTest(420, 2000) { assertBlurredGroupsTellNothing("comic", "Volume 2", "Volume options") }
+
+    private fun ComposeUiTest.assertBlurredGroupsTellNothing(type: String, numbered: String, options: String) {
+        val lib = seededGraph(namedCode(type))
+        runBlocking {
+            lib.prefs.set(MaxContentRatingPref, ContentRating.PORNOGRAPHIC)
+            lib.prefs.set(SfwModePref, true)
+        }
+        watched(1, 1, finished = true)
+        watched(1, 2, finished = false, positionMillis = 750_000)
+        show(lib, ContentGate(max = ContentRating.PORNOGRAPHIC, sfwMode = true, style = SfwStyle.BLUR))
+        waitUntilAtLeastOneExists(hasText(numbered), 5_000)
+        waitUntilAtLeastOneExists(hasContentDescription(options), 5_000)
+        waitForIdle()
+        listOf("The Drowned Choir", "1/3", "3 episodes", "3 chapters").forEach {
+            onAllNodes(hasText(it, substring = true) or hasContentDescription(it, substring = true), useUnmergedTree = true).assertCountEquals(0)
+        }
+        onNodeWithTag("volume-s1").performMouseInput { rightClick() }
+        waitUntilAtLeastOneExists(hasTestTag("volume-organize"), 5_000)
+        onNodeWithTag("volume-view-cover").assertDoesNotExist()
+    }
+
+    @Test fun blocksOverSeasonsAreNamedByTheirFirstAndLastEpisode() = runComposeUiTest(420, 2000) {
+        val lib = seededGraph()
+        runBlocking { lib.seriesRepository.setGrouping("v.ext", "a", 5, true) }
+        show(lib)
+        waitUntilAtLeastOneExists(hasText("S1 E1–S2 E3"), 5_000)
+    }
+
+    @Test fun theGroupSizesCountInTheSourcesTerm() = runComposeUiTest(420, 2000) {
+        show(seededGraph(arcsCode))
+        waitUntilAtLeastOneExists(hasContentDescription("Arc options"), 5_000)
+        onNode(hasContentDescription("Arc options")).performClick()
+        waitUntilAtLeastOneExists(hasTestTag("volume-organize"), 5_000)
+        onNodeWithTag("volume-organize").performClick()
+        waitUntilAtLeastOneExists(hasText("24 chapters"), 5_000)
     }
 
     @Test fun anEpisodeWatchedToTheEndGoesOnToTheNextOneFromItsStart() = runComposeUiTest(420, 2000) {

@@ -14,13 +14,14 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.ItemAction as ItemOffer
 /**
  * What an item's menu does (docs/ui.md), handed down from its destination's ViewModel: the actions [ItemActions] offers on an item in a context
  * ([offered], read only while the menu is open, #434, and [offeredNow] for its first frame), and [perform], which does one (queue, play next,
- * download, mark watched, like, hide the channel) and says what to tell.
+ * download, mark watched, like, hide the channel) and says what to tell. [markUnwatched] clears several items of one source as one change.
  */
 @Stable
 class ItemMenuEvents(
     val offered: (PlayItem, ItemContext) -> Flow<List<ItemOffer>>,
     val offeredNow: (PlayItem, ItemContext) -> List<ItemOffer>,
     val perform: suspend (PlayItem, ItemOffer) -> ItemFeedback?,
+    val markUnwatched: suspend (source: String, itemIds: List<String>) -> Unit,
 )
 
 /**
@@ -34,14 +35,16 @@ internal fun ItemMenuEvents.ofEntry(source: String, entry: EntryTranslations, re
         { item, context -> whole(offeredNow(item, context)) },
         { item, action ->
             if (action is ItemOffer.Watched) {
-                entry.toMark(finished = !action.on) { it.id in read }.forEach { perform(it.toPlayItem(source), action) }
+                val changed = entry.toMark(finished = !action.on) { it.id in read }
+                if (action.on) markUnwatched(source, changed.map { it.id }) else changed.forEach { perform(it.toPlayItem(source), action) }
                 null
             } else {
                 perform(item, action)
             }
         },
+        markUnwatched,
     )
 }
 
 /** The menu events over these actions: a ViewModel takes [ItemActions] from Koin and hands this to its lists. */
-fun ItemActions.menuEvents(): ItemMenuEvents = ItemMenuEvents(::offered, ::offeredNow, ::perform)
+fun ItemActions.menuEvents(): ItemMenuEvents = ItemMenuEvents(::offered, ::offeredNow, ::perform, ::markUnwatched)

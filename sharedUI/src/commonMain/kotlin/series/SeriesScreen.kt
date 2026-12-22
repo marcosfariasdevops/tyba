@@ -293,9 +293,9 @@ internal fun SeriesScreen(
         val contents = DetailContents(
             stringResource(if (isLocal) CoreRes.string.book_toc else body.terms.entry.titleRes()),
             { w -> if (body.shelved || body.audio) shelfLayout(w) else gridLayout(settings.density, w) },
-            loading = body.loadingEntries,
             items = rows,
             sections = sections,
+            loading = body.loadingEntries,
         )
         DetailPage(
             detail,

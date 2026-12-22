@@ -75,8 +75,6 @@ class DetailContents(
     val label: String,
     /** The grid for a main column of this width (`gridLayout(density, width)`). */
     val layout: @Composable (width: Dp) -> GridLayout,
-    /** [items] are only the loading rows so far. Once they are the real ones, a page the user comes back to returns to the row it was left at. */
-    val loading: Boolean = false,
     /**
      * The rows, with their own section tabs, empty and error states and paging. The page draws them also while the content gate blurs it, so
      * every row goes through the gate (`MediaEntry`, `withoutHidden`) with its own rating, or `rating` when it has none: the page's, and the strictest
@@ -86,6 +84,8 @@ class DetailContents(
     val items: LazyGridScope.(layout: GridLayout, rating: ContentRating?) -> Unit,
     /** The contents' own tabs, when their tabs are what the page is about (a creator's Videos and Live, a media link's members); null for contents with none. */
     val sections: DetailSections? = null,
+    /** [items] are only the loading rows so far. Once they are the real ones, a page the user comes back to returns to the row it was left at. */
+    val loading: Boolean = false,
 )
 
 /**

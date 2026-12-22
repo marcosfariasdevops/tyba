@@ -41,13 +41,16 @@ public sealed interface VolumeTitle {
     /** An own volume's title, or the source's section title. */
     public data class Named(val text: String) : VolumeTitle
 
-    /** "Volume N" in the series' terms: a volume number, or a source section without a title (its number, else its place). */
+    /** "Volume N" in the series' terms: a volume number, or a source section without a title (its number, else its place where no section has a number). */
     public data class Numbered(val number: Int) : VolumeTitle
 
     /** A block, named by the chapter numbers it holds ([chapterRanges]). */
     public data class Range(val text: String) : VolumeTitle
 
-    /** The chapters no volume holds ("Other chapters"). */
+    /** A block of a series whose numbers start again in every section, named by its [first] and [last] numbered entries ("S1 E9–S2 E8"). */
+    public data class Span(val first: EntryRef, val last: EntryRef) : VolumeTitle
+
+    /** The chapters no volume holds, or a source section with neither title nor number beside numbered ones ("Other chapters"). */
     public data object Other : VolumeTitle
 }
 
@@ -224,8 +227,9 @@ public class SeriesShelf internal constructor(
     }
 
     /**
-     * Loads every page source volume [id] has left, one after another (at most [WALK_TO_END_MAX_PAGES]), saying so meanwhile ([ShelfVolume.loadingRest]);
-     * a failure stops it, keeps what was loaded and sets its error.
+     * Loads the pages source volume [id] has left, one after another, saying so meanwhile ([ShelfVolume.loadingRest]). A failure stops it, keeps what was
+     * loaded and sets its error. One call loads at most [WALK_TO_END_MAX_PAGES] pages, so a source that never ends does not hold the page; the volume then
+     * still says it has [more][ShelfVolume.more], and another call goes on from there.
      */
     public fun rest(id: String): Unit = rest(id, WALK_TO_END_MAX_PAGES)
 
@@ -435,7 +439,8 @@ public class SeriesShelf internal constructor(
             else -> volumesOf(sections, walked, r.custom, r.grouping?.blockSize ?: r.blockSize, forced(r)).ifEmpty { sourceVolumes(sections) }
         }
         val byId = walked.orEmpty().associateBy { it.id }
-        val shelf = volumes.mapIndexed { place, v -> shelfVolume(r, v, place, byId) }
+        val repeated = volumes.any { it.kind == VolumeKind.BLOCK } && walked.orEmpty().numbersRepeat()
+        val shelf = volumes.mapIndexed { place, v -> shelfVolume(r, v, place, byId, repeated) }
         val resume = r.continuing
         val picked = r.selected.firstOrNull()
         val open = shelf.firstOrNull { it.id == r.chosen }
@@ -451,7 +456,7 @@ public class SeriesShelf internal constructor(
         )
     }
 
-    private fun shelfVolume(r: Raw, v: Volume, place: Int, walked: Map<String, Item>): ShelfVolume {
+    private fun shelfVolume(r: Raw, v: Volume, place: Int, walked: Map<String, Item>, repeated: Boolean): ShelfVolume {
         val isSource = v.kind == VolumeKind.SOURCE
         val section = if (isSource) series.sections.firstOrNull { it.id == v.id } else null
         val page = if (isSource) r.pages[v.id] else null
@@ -460,10 +465,10 @@ public class SeriesShelf internal constructor(
         val numbers = chapters.mapNotNull { it.entry?.number }
         val custom = if (v.kind == VolumeKind.CUSTOM) r.custom.firstOrNull { "custom:${it.id}" == v.id } else null
         val title = when (v.kind) {
-            VolumeKind.SOURCE -> v.title?.let { VolumeTitle.Named(it) } ?: VolumeTitle.Numbered(v.number ?: (place + 1))
+            VolumeKind.SOURCE -> v.title?.let { VolumeTitle.Named(it) } ?: sectionTitle(v.number, place)
             VolumeKind.CUSTOM -> VolumeTitle.Named(v.title.orEmpty())
             VolumeKind.NUMBERED -> VolumeTitle.Numbered(v.number ?: 1)
-            VolumeKind.BLOCK -> VolumeTitle.Range(if (numbers.isEmpty()) (v.number ?: 1).toString() else chapterRanges(numbers))
+            VolumeKind.BLOCK -> blockTitle(v, chapters.mapNotNull { it.entry?.takeIf { e -> e.number != null } }, repeated)
             VolumeKind.LOOSE -> VolumeTitle.Other
         }
         val entries = chapters.byEntry(r.languages)
@@ -481,5 +486,19 @@ public class SeriesShelf internal constructor(
             numbers.takeIf { it.isNotEmpty() && v.kind != VolumeKind.BLOCK && complete == true }?.let { chapterRanges(it) },
             finished, started, if (isSource) section?.thumbnail else chapters.firstOrNull()?.thumbnail, entries, page?.errorCause, v.id in r.resting,
         )
+    }
+
+    // why: untitled specials listed before season 1 would be a second "Season 1" by their place
+    private fun sectionTitle(number: Int?, place: Int): VolumeTitle = when {
+        number != null -> VolumeTitle.Numbered(number)
+        series.sections.none { it.number != null } -> VolumeTitle.Numbered(place + 1)
+        else -> VolumeTitle.Other
+    }
+
+    // why: with numbers that start again in every section, two blocks can both hold 1 to 12
+    private fun blockTitle(v: Volume, numbered: List<EntryRef>, repeated: Boolean): VolumeTitle = when {
+        numbered.isEmpty() -> VolumeTitle.Range((v.number ?: 1).toString())
+        repeated -> VolumeTitle.Span(numbered.first(), numbered.last())
+        else -> VolumeTitle.Range(chapterRanges(numbered.mapNotNull { it.number }))
     }
 }

@@ -95,7 +95,6 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.SectionTerm
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.FeedDensity
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.CustomVolume
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ContentVisibility
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.SourceErrorKind
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.diagnoseSourceError
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.CardShape
@@ -151,7 +150,6 @@ import io.gitlab.marcosfariasdev.tyba.uicore.resources.series_season_download_un
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.series_season_download_watched
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.series_season_download_which
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.series_season_edit
-import io.gitlab.marcosfariasdev.tyba.uicore.resources.series_season_episodes
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.series_season_finished_count
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.series_season_from
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.series_season_move
@@ -173,7 +171,6 @@ import io.gitlab.marcosfariasdev.tyba.uicore.resources.series_selection_clear
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.series_unavailable
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.series_volume_change_chapters
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.series_volume_change_cover
-import io.gitlab.marcosfariasdev.tyba.uicore.resources.series_volume_chapters
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.series_volume_delete
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.series_volume_done
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.series_volume_download
@@ -200,12 +197,11 @@ import org.jetbrains.compose.resources.PluralStringResource
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
 
-// why: docs/library.md, a series' volumes or seasons are a shelf of covers over the chosen one's entries, in one column at every width
+// why: docs/library.md, a series' volumes or seasons are a row of covers or names over the chosen one's entries, in one column at every width
 
 /** The words of a shelf: a comic's volumes and chapters, or a video series' seasons and episodes (docs/library.md). */
 class ShelfWords(
     val shelf: StringResource,
-    val entries: PluralStringResource,
     val done: StringResource,
     val finishedCount: StringResource,
     val download: StringResource,
@@ -239,7 +235,7 @@ class ShelfWords(
 ) {
     companion object {
         val COMIC = ShelfWords(
-            CoreRes.string.series_volumes, CoreRes.plurals.series_volume_chapters, CoreRes.string.series_volume_done, CoreRes.string.series_volume_finished_count,
+            CoreRes.string.series_volumes, CoreRes.string.series_volume_done, CoreRes.string.series_volume_finished_count,
             CoreRes.string.series_volume_download, CoreRes.string.series_volume_new, CoreRes.string.series_volume_edit, CoreRes.string.series_volume_rename_title,
             CoreRes.string.series_volume_change_chapters, CoreRes.string.series_volume_delete, CoreRes.string.series_volume_options, CoreRes.string.series_volume_other,
             CoreRes.string.series_volume_from, CoreRes.string.series_volume_to, CoreRes.string.series_volume_range_hint, CoreRes.string.series_volume_restore,
@@ -249,7 +245,7 @@ class ShelfWords(
             CoreRes.string.series_download_failed, CoreRes.plurals.series_download_queued, CoreRes.string.item_mark_read, CoreRes.string.item_mark_unread,
         )
         val VIDEO = ShelfWords(
-            CoreRes.string.series_seasons, CoreRes.plurals.series_season_episodes, CoreRes.string.series_season_done, CoreRes.string.series_season_finished_count,
+            CoreRes.string.series_seasons, CoreRes.string.series_season_done, CoreRes.string.series_season_finished_count,
             CoreRes.string.series_season_download, CoreRes.string.series_season_new, CoreRes.string.series_season_edit, CoreRes.string.series_season_rename_title,
             CoreRes.string.series_season_change_episodes, CoreRes.string.series_season_delete, CoreRes.string.series_season_options, CoreRes.string.series_season_other,
             CoreRes.string.series_season_from, CoreRes.string.series_season_to, CoreRes.string.series_season_range_hint, CoreRes.string.series_season_restore,
@@ -419,6 +415,7 @@ private fun NewVolumeTile(words: ShelfWords, width: Dp, enabled: Boolean, onClic
 internal fun volumeTitle(b: SeriesBody, v: ShelfVolume, short: Boolean = false): String = when (val t = v.title) {
     is VolumeTitle.Named -> t.text
     is VolumeTitle.Numbered -> sectionName(b.terms.section, t.number)
+    is VolumeTitle.Span -> listOf(t.first, t.last).mapNotNull { entryLabel(b.terms, it.section, it.number) }.distinct().joinToString("–")
     is VolumeTitle.Range -> if (short || v.chapters.none { it.entry?.number != null }) t.text else entryNumbers(b.terms, t.text)
     VolumeTitle.Other -> stringResource(b.words.other)
 }
@@ -451,48 +448,51 @@ private fun VolumeBook(b: SeriesBody, st: ShelfState, v: ShelfVolume, width: Dp,
     var viewing by remember { mutableStateOf(false) }
     val pickCover = volumeCoverPicker(b, v)
     val sel = st.selected.isNotEmpty()
+    val blurred = b.blurred()
+    val hasMenu = hasGroupMenu(st, actions, blurred)
     Column(
         Modifier.width(width + Spacing.sm * 2).clip(MaterialTheme.shapes.medium)
             // why: a right click opens the menu and must not also select, so it is consumed before the click sees it
-            .onSecondaryClick { menu = true }
+            .onSecondaryClick { menu = hasMenu }
             .semantics { this.selected = selected }
             // why: a selection is of the chosen volume's chapters, so the shelf waits until it ends
             .then(
                 if (sel) {
-                    Modifier.pointerHoverIcon(PointerIcon.Hand).pointerInput(Unit) { detectTapGestures(onLongPress = { menu = true }) }
+                    Modifier.pointerHoverIcon(PointerIcon.Hand).pointerInput(hasMenu) { detectTapGestures(onLongPress = { menu = hasMenu }) }
                 } else {
-                    Modifier.combinedClickable(role = Role.Tab, onLongClickLabel = stringResource(CoreRes.string.common_more), onLongClick = { menu = true }) { b.shelf?.open(v.id) }
+                    Modifier.combinedClickable(role = Role.Tab, onLongClickLabel = stringResource(CoreRes.string.common_more).takeIf { hasMenu }, onLongClick = { menu = true }.takeIf { hasMenu }) { b.shelf?.open(v.id) }
                 },
             )
             .padding(Spacing.sm).testTag("volume-${v.id}"),
     ) {
         val bytes = own
-        val coverBlurred = LocalContentGate.current.visibility(b.source, b.rating) == ContentVisibility.BLUR
         // why: one box exactly the cover's size carries the outline on top, so it is inset the same on every side
         Box(Modifier.width(width).aspectRatio(CardShape.PORTRAIT.aspect).testTag("volume-cover-${v.id}")) {
             if (bytes != null) {
                 Box(Modifier.fillMaxSize().clip(MaterialTheme.shapes.small).background(MaterialTheme.colorScheme.surfaceContainerHighest)) {
-                    AsyncImage(bytes, null, Modifier.fillMaxSize().mediaCorrection().sfwBlur(coverBlurred, 24.dp), contentScale = ContentScale.Crop)
+                    AsyncImage(bytes, null, Modifier.fillMaxSize().mediaCorrection().sfwBlur(blurred, 24.dp), contentScale = ContentScale.Crop)
                 }
             } else {
-                Thumbnail(art, b.info?.series?.type ?: ContentType.COMIC, Modifier.fillMaxSize(), shape = MaterialTheme.shapes.small, aspect = CardShape.PORTRAIT.aspect, watched = state.done, blurred = coverBlurred, itemSource = b.source)
+                Thumbnail(art, b.info?.series?.type ?: ContentType.COMIC, Modifier.fillMaxSize(), shape = MaterialTheme.shapes.small, aspect = CardShape.PORTRAIT.aspect, watched = state.done && !blurred, blurred = blurred, itemSource = b.source)
             }
             if (selected) Box(Modifier.matchParentSize().border(3.dp, MaterialTheme.colorScheme.primary, MaterialTheme.shapes.small).testTag("volume-outline-${v.id}"))
         }
         DropdownMenu(menu, { menu = false }, Modifier.testTag("volume-menu-${v.id}")) {
-            VolumeMenuItems(b, st, v, actions, { menu = false }, { viewing = true }, pickCover)
+            VolumeMenuItems(b, st, v, actions, { menu = false }, { viewing = true }.takeUnless { blurred }, pickCover)
         }
-        Text(
-            volumeTitle(b, v, short = true),
+        GroupName(
+            b,
+            v,
+            blurred,
             Modifier.padding(top = Spacing.xs),
+            short = true,
             style = MaterialTheme.typography.labelLarge,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
             color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
+            maxLines = 1,
         )
-        state.label?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+        state.label?.takeUnless { blurred }?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis) }
     }
-    if (viewing) CoverViewer(own ?: art?.let { sourceImageModel(context, it, b.source) }, volumeTitle(b, v), null, null) { viewing = false }
+    if (viewing && !blurred) CoverViewer(own ?: art?.let { sourceImageModel(context, it, b.source) }, volumeTitle(b, v), null, null) { viewing = false }
 }
 
 /** The chosen volume's heading, then its chapters as rows; a source volume's pull the next page as the end comes into view. */
@@ -561,13 +561,14 @@ private fun LazyGridScope.volumeChapters(b: SeriesBody, st: ShelfState, layout: 
 private fun VolumeHeading(b: SeriesBody, st: ShelfState, v: ShelfVolume, inset: Dp, actions: VolumeActions?) {
     val context = LocalPlatformContext.current
     val line = listOfNotNull(v.numbers?.let { entryNumbers(b.terms, it) }, v.count?.let { entryCountText(b.terms.entry, it) }).joinToString(" · ").ifEmpty { null }
+    val blurred = b.blurred()
     val pickCover = volumeCoverPicker(b, v)
     val own = volumeOwnCover(b, v)
     var viewing by remember { mutableStateOf(false) }
     Row(Modifier.fillMaxWidth().padding(start = inset, end = Spacing.sm, top = Spacing.md, bottom = Spacing.xs), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
-            Text(volumeTitle(b, v), Modifier.semantics { heading() }, style = MaterialTheme.typography.titleMedium)
-            line?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+            GroupName(b, v, blurred, Modifier.semantics { heading() }, style = MaterialTheme.typography.titleMedium)
+            line?.takeUnless { blurred }?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
         }
         // why: until every chapter is walked the volumes are provisional, and a menu opened on one would act on the wrong volume
         if (actions != null && st.walk != ShelfWalk.WALKING) {
@@ -587,15 +588,17 @@ private fun VolumeHeading(b: SeriesBody, st: ShelfState, v: ShelfVolume, inset: 
                 tint = if (tools.view.changes) MaterialTheme.colorScheme.primary else LocalContentColor.current,
             )
         }
-        // why: the menu always offers View cover, so its button shows on a page that cannot edit the volumes too
-        Box {
-            var open by remember { mutableStateOf(false) }
-            IconAction(Icons.Default.MoreVert, stringResource(b.words.options), { open = true })
-            DropdownMenu(open, { open = false }) { VolumeMenuItems(b, st, v, actions, { open = false }, { viewing = true }, pickCover) }
+        // why: the menu offers View cover unless the page is blurred, so its button shows on a page that cannot edit the volumes too
+        if (hasGroupMenu(st, actions, blurred)) {
+            Box {
+                var open by remember { mutableStateOf(false) }
+                IconAction(Icons.Default.MoreVert, stringResource(b.words.options), { open = true })
+                DropdownMenu(open, { open = false }) { VolumeMenuItems(b, st, v, actions, { open = false }, { viewing = true }.takeUnless { blurred }, pickCover) }
+            }
         }
     }
     val art = v.art ?: b.info?.series?.poster
-    if (viewing) CoverViewer(own ?: art?.let { sourceImageModel(context, it, b.source) }, volumeTitle(b, v), null, null) { viewing = false }
+    if (viewing && !blurred) CoverViewer(own ?: art?.let { sourceImageModel(context, it, b.source) }, volumeTitle(b, v), null, null) { viewing = false }
 }
 
 /** An own volume's own cover, null for any other volume or until one is picked. */
@@ -610,11 +613,11 @@ internal fun volumeCoverPicker(b: SeriesBody, v: ShelfVolume): () -> Unit {
 }
 
 /**
- * The menu of volume [v], the same from its three-dots button and from a right click or long press on its cover: View cover, then, with
- * [actions] and once the volumes are walked, an own volume's Rename, Change chapters, Change cover and Delete, Organize and New volume.
+ * The menu of volume [v], the same from its three-dots button, a right click on its cover or name and a long press on its cover: View cover (null
+ * [viewCover] leaves it out, on a page the content gate blurs), then, with [actions] and once the volumes are walked, an own volume's Rename, Change chapters, Change cover and Delete, Organize and New volume.
  */
 @Composable
-internal fun VolumeMenuItems(b: SeriesBody, st: ShelfState, v: ShelfVolume, actions: VolumeActions?, dismiss: () -> Unit, viewCover: () -> Unit, pickCover: () -> Unit) {
+internal fun VolumeMenuItems(b: SeriesBody, st: ShelfState, v: ShelfVolume, actions: VolumeActions?, dismiss: () -> Unit, viewCover: (() -> Unit)?, pickCover: () -> Unit) {
     val item = @Composable { label: String, icon: ImageVector, tag: String, onClick: () -> Unit ->
         DropdownMenuItem(
             { Text(label) },
@@ -626,7 +629,7 @@ internal fun VolumeMenuItems(b: SeriesBody, st: ShelfState, v: ShelfVolume, acti
             leadingIcon = { Icon(icon, null) },
         )
     }
-    item(stringResource(CoreRes.string.series_cover_view), Icons.Default.Image, "volume-view-cover", viewCover)
+    if (viewCover != null) item(stringResource(CoreRes.string.series_cover_view), Icons.Default.Image, "volume-view-cover", viewCover)
     // why: until every chapter is walked the volumes are provisional, and an action on one would act on the wrong volume
     if (actions == null || st.walk == ShelfWalk.WALKING) return
     val custom = v.custom
@@ -721,14 +724,15 @@ private fun EpisodeRow(b: SeriesBody, st: ShelfState, entry: EntryTranslations, 
     val play = shown.toPlayItem(b.source)
     val onClick = { open(play) }
     val row = entryRow(b, st, entry, play)
-    val seen = st.progress[play.itemId]
+    // why: the button goes on from the release watched last, so the row tells that one's time, and none once any release is watched to the end
+    val seen = entry.itemIds.mapNotNull { st.progress[it] }.maxByOrNull { it.lastWatchedAtMillis }.takeUnless { row.ui.status.watched }
     val shelf = b.shelf
     val selecting = st.selected.isNotEmpty()
     val picked = entry.itemIds.any { it in st.selected }
     MediaRow(
         row.ui, row.menu, if (shelf != null && selecting) ({ shelf.toggle(entry) }) else onClick,
         modifier = if (picked) Modifier.background(MaterialTheme.colorScheme.secondaryContainer) else Modifier,
-        meta = listOfNotNull(play.entry?.let { entryLabel(b.terms, it.section, it.number) }, timeProgress(seen), shown.language?.let(::languageName), shown.group, shown.publishedAtMillis?.let { relativeTime(it) })
+        meta = listOfNotNull(play.entry?.let { entryLabel(b.terms, it.section, it.number) }, timePosition(seen), shown.publishedAtMillis?.let { relativeTime(it) }, shown.language?.let(::languageName), shown.group)
             .joinToString(" · ").ifEmpty { null },
         metaLeading = entryFlags(entry),
         status = entryStatus(play),
@@ -849,7 +853,7 @@ fun VolumeDialogs(events: VolumeEvents, body: SeriesBody, dialog: VolumeDialog?,
         VolumeDialog.Organize -> {
             val type = body.info?.series?.type ?: ContentType.COMIC
             OrganizeDialog(
-                words, blockPresetsOf(type), body.shelfState?.grouping, body.shelfState?.blockSize ?: blockPrefOf(type).default,
+                words, body.terms.entry, blockPresetsOf(type), body.shelfState?.grouping, body.shelfState?.blockSize ?: blockPrefOf(type).default,
                 ownVolumes = body.shelfState?.custom?.isNotEmpty() == true,
                 onSave = { size, overSource -> events.onGroup(size, overSource) },
                 onNewVolume = { change(VolumeDialog.Create()) },

@@ -83,4 +83,5 @@ internal fun rows(count: Int = 40, loading: Boolean = false, sections: DetailSec
         items(count, key = { "row-$it" }, span = { GridItemSpan(maxLineSpan) }) { Text("Row ${it + 1}", Modifier.padding(horizontal = layout.inset, vertical = 16.dp)) }
     },
     sections,
+    loading,
 )
