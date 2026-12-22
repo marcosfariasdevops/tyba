@@ -24,6 +24,7 @@ import org.jetbrains.compose.resources.stringResource
 @Composable
 internal fun VolumePicker(b: SeriesBody, st: ShelfState, onDismiss: () -> Unit) {
     val open = st.open?.id
+    val blurred = b.blurred()
     AdaptiveDialog(
         title = stringResource(b.words.shelf),
         onDismiss = onDismiss,
@@ -33,12 +34,12 @@ internal fun VolumePicker(b: SeriesBody, st: ShelfState, onDismiss: () -> Unit) 
         LazyColumn(Modifier.selectableGroup().testTag("volume-picker-list"), rememberLazyListState(st.volumes.indexOfFirst { it.id == open }.coerceAtLeast(0))) {
             items(st.volumes, key = { it.id }) { v ->
                 ListItem(
-                    { Text(volumeTitle(b, v)) },
+                    { GroupName(b, v, blurred) },
                     Modifier.selectable(v.id == open, role = Role.RadioButton) {
                         b.shelf?.open(v.id)
                         onDismiss()
                     }.testTag("volume-pick-${v.id}"),
-                    supportingContent = volumeState(b, v).label?.let { { Text(it) } },
+                    supportingContent = volumeState(b, v).label?.takeUnless { blurred }?.let { { Text(it) } },
                     leadingContent = { RadioButton(v.id == open, null) },
                     colors = ListItemDefaults.colors(containerColor = Color.Transparent),
                 )

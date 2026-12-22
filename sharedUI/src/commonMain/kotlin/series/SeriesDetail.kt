@@ -35,6 +35,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.TagRoute
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.TitleLanguageUi
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.VolumeDialog
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.entryLabel
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.groupName
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.languageName
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.openWeb
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.pageProgress
@@ -187,7 +188,8 @@ private fun primary(state: SeriesUiState, body: SeriesBody, play: (PlayItem) -> 
     return DetailPrimary.Ready(
         step,
         item.type,
-        target = item.entry?.let { entryLabel(body.terms, it.section, it.number) },
+        // why: a special has no number to be told by, but its group has a name
+        target = item.entry?.let { entryLabel(body.terms, it.section, it.number) } ?: body.groupName(item),
         resume = pageProgress(seen) ?: timeProgress(seen)?.let { stringResource(CoreRes.string.detail_resume_at, it) },
     ) { play(item) }
 }
