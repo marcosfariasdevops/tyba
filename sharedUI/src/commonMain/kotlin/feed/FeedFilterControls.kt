@@ -116,8 +116,8 @@ import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 
 /**
- * What narrows the feed besides the chips of [LibraryScope]: the sources it comes from, their icons, and Hide finished (docs/ui.md).
- * [inbox] leaves the panel with what the Inbox reads: groups, types and sources.
+ * What narrows the feed besides the chips of [LibraryScope]: the sources it comes from, their icons, and Hide finished (docs/ui.md),
+ * which the [inbox] leaves out, since it lists what is pending.
  */
 internal class FeedNarrowing(
     val sources: List<String>,
@@ -340,9 +340,27 @@ private fun SourceRow(narrowing: FeedNarrowing, source: String) {
     }
 }
 
+/** The switch that hides finished items in this view alone. */
+@Composable
+private fun HideFinishedRow(narrowing: FeedNarrowing) {
+    val label = stringResource(Res.string.feed_hide_watched)
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Row(
+            Modifier.weight(1f).heightIn(min = 48.dp).toggleable(narrowing.hideWatched, role = Role.Switch) { narrowing.onHideWatched(it) }
+                .testTag("feed-filter-hide-watched")
+                .padding(vertical = Spacing.xs),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(label, Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
+            Switch(narrowing.hideWatched, null)
+        }
+        HelpButton(label, stringResource(Res.string.feed_hide_watched_help), Modifier.padding(start = Spacing.xs, end = Spacing.md))
+    }
+}
+
 /**
- * The Feed filter editor's body: offered groups, types (unless the picked type feed already fixes them, [showTypes] false), sources, then,
- * outside the Inbox, Hide finished, frequencies and categories. Every change edits the staged draft.
+ * The Feed filter editor's body: offered groups, types (unless the picked type feed already fixes them, [showTypes] false), sources, Hide
+ * finished outside the Inbox, frequencies and categories. Every change edits the staged draft.
  */
 @Composable
 internal fun FeedFilterPanel(
@@ -372,24 +390,11 @@ internal fun FeedFilterPanel(
             }
         }
     }
-    if (narrowing.sources.size > 1) {
+    if (narrowing.sources.size > 1 || narrowing.picked.isNotEmpty()) {
         PanelHeader(stringResource(Res.string.feed_sources))
         narrowing.sources.forEach { s -> SourceRow(narrowing, s) }
     }
-    if (narrowing.inbox) return
-    val hideLabel = stringResource(Res.string.feed_hide_watched)
-    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        Row(
-            Modifier.weight(1f).heightIn(min = 48.dp).toggleable(narrowing.hideWatched, role = Role.Switch) { narrowing.onHideWatched(it) }
-                .testTag("feed-filter-hide-watched")
-                .padding(vertical = Spacing.xs),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text(hideLabel, Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
-            Switch(narrowing.hideWatched, null)
-        }
-        HelpButton(hideLabel, stringResource(Res.string.feed_hide_watched_help), Modifier.padding(start = Spacing.xs, end = Spacing.md))
-    }
+    if (!narrowing.inbox) HideFinishedRow(narrowing)
     PanelHeader(stringResource(Res.string.feed_frequency), stringResource(Res.string.feed_frequency_help))
     frequencies.forEach { f ->
         val tag = ScopeTag.Frequency(f)

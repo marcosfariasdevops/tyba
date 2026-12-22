@@ -1,8 +1,10 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.feed
 
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.channels.ChannelRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.TextSearch
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.FeedItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Group
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.SubKey
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.SubscriptionTypeCount
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TybaDatabase
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.feedKey
@@ -10,6 +12,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.key
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.distractions.Distractions
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.distractions.Surface
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.distractions.candidate
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ContentGate
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ContentVisibility
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.groups.CategoryMode
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.groups.GroupRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefStore
@@ -29,16 +33,19 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.transform
 
-// why: FeedRepository.items and ContentGatekeeper.hiddenBy read the same rows before the gate
+// why: FeedRepository.items and ContentGatekeeper.hiddenBy read the same rows, the second one without the gate
 internal class FeedReads(
     private val db: TybaDatabase,
     private val groupRepository: GroupRepository,
     private val channelRepository: ChannelRepository,
     private val prefs: PrefStore,
 ) {
-    /** The rows [FeedRepository.items] reads, before the content gate drops any. */
+    /** The rows [FeedRepository.items] would list if the content gate dropped none. */
+    fun beforeGate(filter: FeedFilter, limit: Int, text: String): Flow<List<FeedItem>> = page(filter, limit, text, flowOf(ContentGate()))
+
+    /** The newest [limit] rows that pass [filter], [text], the distraction rules and [gate]; fewer only when there are no more. */
     @OptIn(ExperimentalCoroutinesApi::class)
-    fun beforeGate(filter: FeedFilter, limit: Int, text: String): Flow<List<FeedItem>> {
+    fun page(filter: FeedFilter, limit: Int, text: String, gate: Flow<ContentGate>): Flow<List<FeedItem>> {
         val scope = db.groups().observe().map { gs ->
             val g = filter.groupId?.let { id -> gs.firstOrNull { it.id == id } }
             g to filter.excludedGroups.mapNotNull { id -> gs.firstOrNull { it.id == id } }
@@ -48,22 +55,25 @@ internal class FeedReads(
                     GroupScope(
                         g,
                         if (g != null && !g.allChannels) s.membersOf(g.id).map { it.key.feedKey() } else emptyList(),
-                        excluded.flatMap { eg -> s.membersOf(eg.id).map { it.key.feedKey() } }.distinct(),
+                        excluded.flatMap { eg -> s.membersOf(eg.id).flatMap { eg.leftOutKeys(it.key) } }.distinct(),
                     )
                 }
             } else {
                 flowOf(GroupScope(g, emptyList(), emptyList()))
             }
-        }
+        }.map { it.within(filter.channel) }
         val mode = if (filter.categories.isEmpty() && filter.excludedCategories.isEmpty()) flowOf(CategoryMode.OFF) else groupRepository.categoryMode()
-        return combine(scope, mode, channelRepository.distractions(), prefs.pref(HideWatchedPref)) { g, m, d, w -> FeedInputs(g, m, d, w) }.distinctUntilChanged()
-            .flatMapLatest { (g, m, d, w) -> if (d.filtersAfterSql(Surface.FEED)) withoutHiddenWords(d, limit) { n -> query(filter, text, g, m, d, w, n) } else query(filter, text, g, m, d, w, limit) }
+        val search = TextSearch(text)
+        return combine(scope, mode, channelRepository.distractions(), prefs.pref(HideWatchedPref), gate) { g, m, d, w, shown -> FeedInputs(g, m, d, filter.hideFinished ?: w, shown) }.distinctUntilChanged()
+            .flatMapLatest { (g, m, d, w, shown) ->
+                filled(limit, { it.passes(d, shown) }) { n -> query(filter, search, g, m, d, w, n) }
+            }
     }
 
     // why: by channel an item takes its subscription's category, by video (or a stale filter with the mode off) its own
-    private fun query(filter: FeedFilter, text: String, scope: GroupScope, mode: CategoryMode, d: Distractions, hideWatched: Boolean, limit: Int): Flow<List<FeedItem>> = rows(filter, text, scope, mode, d, hideWatched, limit).settled()
+    private fun query(filter: FeedFilter, text: TextSearch, scope: GroupScope, mode: CategoryMode, d: Distractions, hideWatched: Boolean, limit: Int): Flow<List<FeedItem>> = rows(filter, text, scope, mode, d, hideWatched, limit).settled()
 
-    private fun rows(filter: FeedFilter, text: String, scope: GroupScope, mode: CategoryMode, d: Distractions, hideWatched: Boolean, limit: Int): Flow<List<FeedItem>> = with(FeedArgs(filter, text, scope, d, hideWatched)) {
+    private fun rows(filter: FeedFilter, text: TextSearch, scope: GroupScope, mode: CategoryMode, d: Distractions, hideWatched: Boolean, limit: Int): Flow<List<FeedItem>> = with(FeedArgs(filter, text, scope, d, hideWatched)) {
         val dao = db.feed()
         val since = filter.recentSinceMillis
         val now = filter.recentNowMillis
@@ -107,37 +117,48 @@ internal class FeedReads(
     }
 }
 
-/** The selected group and, unless it holds all channels, the [feedKey]s of the subscriptions it holds (docs/library.md). */
-private data class GroupScope(val group: Group?, val members: List<String>, val excludedMembers: List<String>)
+/**
+ * What the picked group and channel leave: the selected [group] and, unless it holds all channels, the [feedKey]s of the subscriptions it holds
+ * (docs/library.md), or the picked channel's alone while it is among them. [picked] says that a channel is picked.
+ */
+private data class GroupScope(val group: Group?, val members: List<String>, val excludedMembers: List<String>, val picked: Boolean = false) {
+    fun within(channel: SubKey?): GroupScope {
+        val key = channel?.feedKey() ?: return this
+        return copy(members = listOf(key).filter { group == null || group.allChannels || it in members }, picked = true)
+    }
+}
 
-/** The most rows read from SQL, as a multiple of the page, to fill a page that hidden words thin out (docs/library.md). */
-private const val OVERFETCH_MAX: Int = 32
+/** How FEED_WHERE's excluded members name [member] of this group: every item of it, or the ones of the group's types when it has some. */
+private fun Group.leftOutKeys(member: SubKey): List<String> = if (types.isEmpty()) listOf(member.feedKey()) else types.map { member.feedKey() + Char(31) + it.name }
+
+private fun FeedItem.passes(d: Distractions, gate: ContentGate): Boolean = gate.visibility(this) != ContentVisibility.HIDE && !d.hides(Surface.FEED, candidate())
 
 /**
- * Hidden words match in memory, not in SQL, so the page is kept full by reading more rows: [limit], then double that, and so on until
- * [limit] items survive, SQL has no more rows, or [OVERFETCH_MAX] pages were read. Nothing is emitted for a read that came up short.
+ * Hidden words and the content gate match in memory, not in SQL, so the page is kept full by reading more rows: [limit], then double that,
+ * and so on until [limit] items pass [keeps] or SQL has no more rows. Nothing is emitted for a read that came up short, so a page under
+ * [limit] always means the end of the list.
  */
 @OptIn(ExperimentalCoroutinesApi::class)
-private fun withoutHiddenWords(d: Distractions, limit: Int, query: (Int) -> Flow<List<FeedItem>>): Flow<List<FeedItem>> = flow {
+private fun filled(limit: Int, keeps: (FeedItem) -> Boolean, query: (Int) -> Flow<List<FeedItem>>): Flow<List<FeedItem>> = flow {
     val fetch = MutableStateFlow(limit)
     emitAll(
         fetch.flatMapLatest { n ->
             query(n).transform { rows ->
-                val kept = rows.filterNot { d.hides(Surface.FEED, it.candidate()) }
-                if (kept.size >= limit || rows.size < n || n >= limit * OVERFETCH_MAX) emit(kept.take(limit)) else fetch.value = n * 2
+                val kept = rows.filter(keeps)
+                if (kept.size >= limit || rows.size < n) emit(kept.take(limit)) else fetch.value = n * 2
             }
         },
     )
 }
 
-private data class FeedInputs(val scope: GroupScope, val mode: CategoryMode, val distractions: Distractions, val hideWatched: Boolean)
+private data class FeedInputs(val scope: GroupScope, val mode: CategoryMode, val distractions: Distractions, val hideWatched: Boolean, val gate: ContentGate)
 
 // why: the DAO takes a flag per set, because an empty set means "any" and not "none"; this maps the filter to them once
-private class FeedArgs(filter: FeedFilter, text: String, scope: GroupScope, d: Distractions, hideWatched: Boolean) {
+private class FeedArgs(filter: FeedFilter, text: TextSearch, scope: GroupScope, d: Distractions, hideWatched: Boolean) {
     private val group = scope.group
 
-    val noGroup = group == null
-    val allChannels = group?.allChannels ?: true
+    val noGroup = group == null && !scope.picked
+    val allChannels = !scope.picked && (group?.allChannels ?: true)
     val members = scope.members
     val memberSources = members.map { it.substringBefore(Char(31)) }.distinct()
     val memberCreators = members.map { it.substringAfter(Char(31)) }.distinct()
@@ -159,8 +180,8 @@ private class FeedArgs(filter: FeedFilter, text: String, scope: GroupScope, d: D
     val excludedFrequencies = filter.excludedFrequencies.map { it.name }
     val categories = filter.categories.toList()
     val excludedCategories = filter.excludedCategories.toList()
-    val anyText = text.isBlank()
-    val textPattern = "%" + text.trim().replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%"
+    val anyText = text.isBlank
+    val textPattern = text.globs()
 }
 
 // why: a refresh and every applied sync batch write feed_items many times; each write re-reads the page and recomposes the grid.

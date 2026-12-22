@@ -3,8 +3,11 @@ package io.gitlab.marcosfariasdev.tyba.sharedlogic.inbox
 import androidx.room.immediateTransaction
 import androidx.room.useWriterConnection
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.SharedRead
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.InboxAckOrigin
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.InboxCopyRow
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.InboxEvent
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.InboxGroupRow
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.SubKey
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TybaDatabase
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.distractions.Distractions
@@ -13,9 +16,9 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.distractions.distractionsNow
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ContentGatekeeper
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ContentVisibility
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.FeedKind
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.isSeriesMedia
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefStore
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.work.WorkKey
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
@@ -59,6 +62,12 @@ public class AckToken internal constructor(
 )
 
 internal data class InboxAckRow(val source: String, val itemId: String)
+
+/** The order of InboxDao's series entries: the sections and numbers of the work, then the order they were seen in. */
+private val readingOrder: Comparator<InboxEvent> = compareBy({ it.entry?.section ?: 0 }, { it.entry?.number ?: 0.0 }, { it.firstSeenAtMillis }, { it.source }, { it.itemId })
+
+/** The order of InboxDao's publisher entries: the newest event first. */
+private val newestEventFirst: Comparator<InboxEvent> = compareByDescending<InboxEvent> { it.eventAtMillis }.thenByDescending { it.firstSeenAtMillis }.thenBy { it.source }.thenBy { it.itemId }
 
 // why: the row keys go into one query, so a chunk stays well under SQLite's bound-parameter limit
 private const val KEY_CHUNK: Int = 400
@@ -104,27 +113,45 @@ internal class RoomInboxRepository(
     private val db: TybaDatabase,
     private val gatekeeper: ContentGatekeeper,
     private val prefs: PrefStore,
+    /** [BackgroundScope][io.gitlab.marcosfariasdev.tyba.sharedlogic.core.BackgroundScope]. */
+    backgroundScope: CoroutineScope,
     /** [Clock][io.gitlab.marcosfariasdev.tyba.sharedlogic.core.Clock]. */
     private val clock: () -> Long,
 ) : InboxRepository {
+    // why: the badge, the families and the open Inbox all read the groups without a filter, which go through every pending event
+    private val unfiltered = SharedRead(backgroundScope, groupsOf(db.pendingParts(prefs)))
+
+    override fun pendingGroups(filter: InboxFilter): Flow<List<InboxGroup>> = if (filter.narrows) {
+        groupsOf(db.pendingCopies(prefs, filter).map { copies -> copies.map { it.part } })
+    } else {
+        unfiltered.flow
+    }
+
     // why: these queries read subscriptions and feed_items, which a refresh round writes for every follow, so an unchanged result is not emitted again
-    override fun pendingGroups(filter: InboxFilter): Flow<List<InboxGroup>> = combine(db.pendingParts(prefs), gatekeeper.contentGate()) { parts, gate ->
-        inboxGroups(parts.filter { filter.accepts(SubKey(it.subSource, it.subCreatorId), it.type, it.videoSeries) }, gate)
-    }.distinctUntilChanged()
+    private fun groupsOf(parts: Flow<List<InboxGroupRow>>): Flow<List<InboxGroup>> = combine(parts, gatekeeper.contentGate(), ::inboxGroups).distinctUntilChanged()
 
     override fun entries(key: InboxGroupKey, filter: InboxFilter): Flow<List<InboxEvent>> = gatekeeper.gated(
-        prefs.distractions().flatMapLatest { rules ->
-            val (shorts, lives, membersOnly) = Triple(!rules.hideShorts, !rules.hideLives, !rules.hideMembersOnly)
-            when (key) {
-                is InboxGroupKey.Series -> db.inbox().observeSeriesEntries(key.work.source, key.work.seriesId, shorts, lives, membersOnly)
-                is InboxGroupKey.Publisher -> db.inbox().observePublisherEntries(key.subSource, key.subCreatorId, shorts, lives, membersOnly)
-            }.map { events -> events.listedUnder(filter, rules) }
+        if (filter.narrows) {
+            db.pendingCopies(prefs, filter).map { copies -> eventsOf(key, copies.filter { it.part.groupKey() == key }) }
+        } else {
+            prefs.distractions().flatMapLatest { rules ->
+                val (shorts, lives, membersOnly) = Triple(!rules.hideShorts, !rules.hideLives, !rules.hideMembersOnly)
+                when (key) {
+                    is InboxGroupKey.Series -> db.inbox().observeSeriesEntries(key.work.source, key.work.seriesId, shorts, lives, membersOnly)
+                    is InboxGroupKey.Publisher -> db.inbox().observePublisherEntries(key.subSource, key.subCreatorId, shorts, lives, membersOnly)
+                }.map { events -> events.filter { it.passes(rules) } }
+            }
         },
     ).distinctUntilChanged()
 
-    override fun pendingGroupCount(): Flow<Int> = pendingGroups().map { it.size }.distinctUntilChanged()
+    /** The events of [copies], all of the group [key], in the order its unfiltered query reads them in. */
+    private suspend fun eventsOf(key: InboxGroupKey, copies: List<InboxCopyRow>): List<InboxEvent> = copies.groupBy { it.part.source }
+        .flatMap { (source, ofSource) -> ofSource.map { it.itemId }.chunked(KEY_CHUNK).flatMap { db.inbox().currentEventsByItemIds(source, it) } }
+        .sortedWith(if (key is InboxGroupKey.Series) readingOrder else newestEventFirst)
 
-    override fun pendingFamilies(): Flow<Set<FeedKind>> = pendingGroups().map { groups -> groups.flatMapTo(HashSet()) { it.families } }.distinctUntilChanged()
+    override fun pendingGroupCount(): Flow<Int> = unfiltered.flow.map { it.size }.distinctUntilChanged()
+
+    override fun pendingFamilies(): Flow<Set<FeedKind>> = unfiltered.flow.map { groups -> groups.flatMapTo(HashSet()) { it.families } }.distinctUntilChanged()
 
     override suspend fun acknowledge(entryKeys: Set<String>, origin: InboxAckOrigin): AckToken {
         if (entryKeys.isEmpty()) return AckToken(0, emptyList(), 0, origin)
@@ -144,10 +171,15 @@ internal class RoomInboxRepository(
         return db.useWriterConnection { tx ->
             tx.immediateTransaction {
                 // why: a group acknowledgement covers what the group lists, so an entry a filter, a rule or the gate hides stays pending
-                val listed = keys.flatMap { key ->
-                    gate.visible(pendingOf(key, olderThanMillis, rules)).listedUnder(filter, rules)
+                val listed = if (filter.narrows) {
+                    db.pendingCopiesNow(rules).standing(filter, rules)
+                        .filter { it.part.groupKey() in keys && (olderThanMillis == null || it.part.newestAtMillis < olderThanMillis) }
+                        .filter { gate.visibility(it.part.source, it.part.contentRating) != ContentVisibility.HIDE }
+                        .map { it.entryKey }
+                } else {
+                    keys.flatMap { key -> gate.visible(pendingOf(key, olderThanMillis, rules)).filter { it.passes(rules) } }.map { it.entryKey }
                 }
-                acknowledgeKeys(listed.mapTo(HashSet()) { it.entryKey }, InboxAckOrigin.MARK_SEEN)
+                acknowledgeKeys(listed.toSet(), InboxAckOrigin.MARK_SEEN)
             }
         }
     }
@@ -163,13 +195,6 @@ internal class RoomInboxRepository(
                 }
             }
         }
-    }
-
-    /** The events [filter] and [rules] leave of these. */
-    private suspend fun List<InboxEvent>.listedUnder(filter: InboxFilter, rules: Distractions): List<InboxEvent> {
-        // why: a group's entries come from few follows, and their kind is what tells a series' video without an entry from a channel's
-        val follows = mapTo(HashSet()) { it.follow }.associateWith { db.subscriptions().get(it.source, it.creatorId)?.kind }
-        return filter { filter.accepts(it.follow, it.type, it.isSeriesMedia(follows[it.follow])) && it.passes(rules) }
     }
 
     private suspend fun pendingOf(key: InboxGroupKey, olderThanMillis: Long?, rules: Distractions): List<InboxEvent> = when (key) {

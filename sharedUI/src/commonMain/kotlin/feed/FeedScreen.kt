@@ -81,6 +81,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.FeedView
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.RefreshMode
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.RefreshProgress
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.UpdatesState
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.UploadFrequency
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.feedKind
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.feedView
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.isSeriesMedia
@@ -364,13 +365,16 @@ internal fun FeedScreen(onPlay: (PlayItem) -> Unit, onOpenSubscriptions: () -> U
             copies = extras.copies,
         )
     }
-    val strip = remember(items, avatars) { stripChannels(items.orEmpty(), avatars) }
+    val strip = remember(state.strip, avatars) { stripChannels(state.strip, avatars) }
     val channelFilter = state.channel
     // why: the editor draws and edits the draft, never the committed selection the list reads
     val staged = if (draft == null) filter else state.selection.withFacets(draft).within(state.choices)
     fun edit(next: FeedFilter) = viewModel.editDraft { it.withFilter(next) }
+    // why: a pick the Feed no longer offers still narrows it, so the editor keeps its row to lift it
+    val picks = listOf(state.selection, staged.selection)
+    val frequencies = UploadFrequency.entries.filter { f -> f in state.frequencies || picks.any { f in it.frequencies || f in it.excludedFrequencies } }
     val narrowing = FeedNarrowing(
-        state.offeredSources,
+        (state.offeredSources + picks.flatMap { it.sources.sorted() }).distinct(),
         installed,
         staged.selection.sources,
         { edit(staged.toggleSource(it)) },
@@ -479,7 +483,7 @@ internal fun FeedScreen(onPlay: (PlayItem) -> Unit, onOpenSubscriptions: () -> U
                 RefreshBox(refreshing, ::refresh) {
                     FeedInbox(
                         viewModel.inboxActs,
-                        groups = inboxGroups?.let { all -> if (searched.isEmpty()) all else all.filter { it.title.contains(searched, ignoreCase = true) } },
+                        groups = inboxGroups,
                         list = inboxListState,
                         scope = scopeName,
                         state,
@@ -590,7 +594,7 @@ internal fun FeedScreen(onPlay: (PlayItem) -> Unit, onOpenSubscriptions: () -> U
                             FeedView.ITEMS -> if (current != null) {
                                 val today by remember(zone) { viewModel.todayChanges(zone) }.collectAsStateWithLifecycle(remember(zone) { viewModel.today(zone) })
                                 if (cards) {
-                                    val works = remember(state.works, channelFilter) { channelFilter?.let { key -> state.works.filter { "${it.key.source}/${it.key.creatorId}" == key } } ?: state.works }
+                                    val works = state.works
                                     // why: with more pages to come the grid stays, so its tail asks for them; only a feed read to its end with no chapter says so
                                     if (works.isEmpty() && !more) {
                                         EmptyState(Icons.AutoMirrored.Outlined.MenuBook, stringResource(Res.string.feed_empty_comics), actionLabel = stringResource(Res.string.feed_refresh), onAction = ::refresh)
@@ -601,7 +605,6 @@ internal fun FeedScreen(onPlay: (PlayItem) -> Unit, onOpenSubscriptions: () -> U
                                         }
                                     }
                                 } else {
-                                    val visible = channelFilter?.let { key -> current.filter { "${it.source}/${it.creatorId}" == key } } ?: current
                                     val itemCard: @Composable (FeedItem) -> Unit = { item ->
                                         val play = remember(item) { item.toPlayItem() }
                                         val followed = item.source to item.creatorId
@@ -636,7 +639,7 @@ internal fun FeedScreen(onPlay: (PlayItem) -> Unit, onOpenSubscriptions: () -> U
                                         )
                                     }
                                     if (comics) {
-                                        val days = remember(visible, today, state.recentNow) { groupByDay(visible, today, zone) { it.recentAtMillis(state.recentNow) } }
+                                        val days = remember(current, today, state.recentNow) { groupByDay(current, today, zone) { it.recentAtMillis(state.recentNow) } }
                                         MediaGrid(layout, gridState, margin) {
                                             days.forEach { (day, dayItems) ->
                                                 sectionHeader("day/$day", layout) { dayLabel(day) }
@@ -741,7 +744,7 @@ internal fun FeedScreen(onPlay: (PlayItem) -> Unit, onOpenSubscriptions: () -> U
                                 staged,
                                 narrowing,
                                 showTypes,
-                                state.frequencies,
+                                frequencies,
                                 onInspect = viewModel::inspect,
                                 onChange = ::edit,
                                 onApply = viewModel::applyDraft,
@@ -771,7 +774,7 @@ internal fun FeedScreen(onPlay: (PlayItem) -> Unit, onOpenSubscriptions: () -> U
             staged,
             narrowing,
             showTypes,
-            state.frequencies,
+            frequencies,
             onInspect = viewModel::inspect,
             onChange = ::edit,
             onApply = viewModel::applyDraft,
