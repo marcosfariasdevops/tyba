@@ -13,6 +13,7 @@ import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onLast
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -25,8 +26,6 @@ import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.settings_search_
 import io.gitlab.marcosfariasdev.tyba.sharedui.TestHost
 import io.gitlab.marcosfariasdev.tyba.sharedui.UiTest
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SettingsSection
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.history_no_sources
 import io.gitlab.marcosfariasdev.tyba.sharedui.runComposeUiTest
 import io.gitlab.marcosfariasdev.tyba.sharedui.shell.rememberSettingsSlots
 import io.gitlab.marcosfariasdev.tyba.sharedui.testGraph
@@ -35,6 +34,7 @@ import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.appearance_palette
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.distractions_shorts
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.history_per_source
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.nav_back
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.net_section
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.net_tunnel_rotate_start
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.playback_pause_history
@@ -149,16 +149,16 @@ class SettingsSearchScreenTest : UiTest() {
         onNodeWithTag("theme-palette").assertExists()
     }
 
-    // why: a page that is no section of its own leaves the section as it was, and so does a hit in that section, so only the hit itself can close the page
-    @Test fun aHitInTheSectionThatShowsClosesThePageOpenedFromIt() = runComposeUiTest(1300, 900) {
+    // why: a page that is no section of its own leaves the section as it was, and so does a hit in that section, so only the hit itself can close the page; the window holds the whole category, as scrolling to its last section would hide the search bar
+    @Test fun aHitInTheSectionThatShowsClosesThePageOpenedFromIt() = runComposeUiTest(1300, 2400) {
         val graph = testGraph()
         val shell = testShell(rail = true, large = true)
         setContent { TestHost(graph, shell = shell) { SettingsScreen(SettingsSection.HISTORY, {}, null, slots = rememberSettingsSlots(lock = null, onJoinWatch = {})) } }
-        onNodeWithText(s(CoreRes.string.history_per_source)).performScrollTo().performClick()
+        onNodeWithText(s(CoreRes.string.history_per_source)).performClick()
         waitForIdle()
-        onNodeWithText(s(Res.string.history_no_sources)).assertExists()
+        onNodeWithContentDescription(s(CoreRes.string.nav_back)).assertExists()
         pickRow(s(CoreRes.string.playback_pause_history))
-        onNodeWithText(s(Res.string.history_no_sources)).assertDoesNotExist()
+        onNodeWithContentDescription(s(CoreRes.string.nav_back)).assertDoesNotExist()
         onNodeWithText(s(CoreRes.string.playback_pause_history)).assertExists()
     }
 }
