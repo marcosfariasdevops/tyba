@@ -60,7 +60,7 @@ class SettingsGroupsTest : UiTest() {
     }
 
     @Test fun theSearchListsOnlyTheRowsEachPlatformDraws() {
-        listOf(Setting.devicesReachable, Setting.devicesBattery, Setting.devicesBatteryHelp, Setting.devicesNetwork).forEach {
+        listOf(Setting.devicesReachable, Setting.devicesBattery, Setting.devicesBatteryHelp, Setting.devicesNetwork, Setting.notifySystem, Setting.refreshBattery).forEach {
             assertTrue(it.shownOn(desktop = false), it.id)
             assertFalse(it.shownOn(desktop = true), it.id)
         }

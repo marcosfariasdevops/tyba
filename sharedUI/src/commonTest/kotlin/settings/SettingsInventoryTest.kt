@@ -40,6 +40,8 @@ internal val conditionalSettings = setOf(
     Setting.hiddenChannelsTitle,
     // new uploads notify
     Setting.notifyFor,
+    // the platform can block notifications or hold back work in the background
+    Setting.notifySystem, Setting.refreshBattery,
     // a source is followed
     Setting.updatesChannels, Setting.updatesRateLimit,
     // an item was removed from the archive
@@ -78,7 +80,7 @@ class SettingsInventoryTest : UiTest() {
         SettingsSection.READER_LAYOUT to listOf("reader_gap", "reader_per_screen", "reader_fit", "reader_zoom_start", "reader_first_alone", "reader_split_wide", "reader_crop_borders"),
         SettingsSection.READER_DISPLAY to listOf("reader_background", "reader_chip_setting", "reader_grayscale", "reader_invert", "reader_dim", "reader_fullscreen"),
         SettingsSection.READER_BOOKS to listOf("reader_section_books", "book_flow", "reader_per_screen", "book_font", "book_font_custom", "book_size", "book_alignment", "book_hyphenation", "book_line_spacing", "book_paragraph_spacing", "book_margins", "book_column_width", "book_theme", "book_status_bar"),
-        SettingsSection.FEED to listOf("feed_start", "feed_recent_window"),
+        SettingsSection.FEED to listOf("feed_start", "feed_recent_window", "feed_hide_finished"),
         SettingsSection.LIBRARY to listOf("library_start", "series_season_per_group"),
         SettingsSection.SUBSCRIPTIONS to listOf("failed_title", "data_add_feed", "data_category_mode", "data_clear_categories"),
         SettingsSection.TRACKING to listOf("tracking_auto", "tracking_scale_video", "tracking_scale_podcast", "tracking_scale_music", "tracking_scale_comic", "tracking_scale_book"),
@@ -87,8 +89,8 @@ class SettingsInventoryTest : UiTest() {
         SettingsSection.READING to listOf("lang_reading"),
         SettingsSection.TITLES to listOf("lang_kept", "lang_other"),
         SettingsSection.DISTRACTIONS to listOf("distractions_shorts", "distractions_lives", "distractions_up_next", "distractions_explore", "distractions_members_only", "hidden_words_title", "hidden_channels_title"),
-        SettingsSection.NOTIFICATIONS to listOf("notify_uploads", "notify_for", "notify_background_refresh", "notify_every"),
-        SettingsSection.UPDATES_SMART to listOf("updates_refresh_now", "updates_smart", "updates_channels", "cache_reuse_pages", "cache_reuse_headers", "updates_rate_limit"),
+        SettingsSection.NOTIFICATIONS to listOf("notify_uploads", "notify_system", "notify_for", "notify_follows"),
+        SettingsSection.UPDATES_SMART to listOf("updates_refresh_now", "notify_background_refresh", "notify_every", "refresh_battery", "updates_smart", "updates_channels", "cache_reuse_pages", "cache_reuse_headers", "updates_rate_limit"),
         SettingsSection.AUTOLOAD to listOf("autoload_feed", "autoload_comments", "autoload_search", "autoload_channel", "autoload_explore"),
         SettingsSection.SEARCH_KEYS to listOf("search_keys_title", "search_keys_trigger"),
         SettingsSection.INSTALLED to listOf("ext_installed_title", "ext_search_key"),
