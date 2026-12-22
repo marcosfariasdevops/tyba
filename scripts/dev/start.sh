@@ -37,7 +37,7 @@ case $n in '' | *[!0-9]*) echo "usage: sh scripts/dev/start.sh <n> | --new <titl
 git fetch -q --prune origin
 
 # why: report what a person may have left, without acting on it: a stash or a pull request is not this script's to apply or close
-gh pr list --state open --json number,headRefName,url | jq -r --arg n "$n" '.[] | select(.headRefName | test("^[a-z]+/" + $n + "-") and (endswith("-gate-preview") | not)) | "start.sh: open pull request \(.url) (\(.headRefName))"' >&2
+gh pr list --state open --json number,headRefName,url | jq -r --arg n "$n" '.[] | select(.headRefName | test("^[a-z]+/" + $n + "-") and . != "chore/" + $n + "-gate-preview") | "start.sh: open pull request \(.url) (\(.headRefName))"' >&2
 git stash list | grep -E "[a-z]+/$n-" | sed 's/^/start.sh: stash /' >&2 || true
 
 # why: the Android build reads the SDK path from local.properties, which is ignored by git; a worktree's own copy is kept
@@ -50,7 +50,7 @@ worktree_of() {
 }
 
 # why: preview.sh names its throwaway branch after an issue; the issue's work never continues there (#1550)
-branch=$(git for-each-ref --format='%(refname:short)' "refs/heads/*/$n-*" | grep -v -- '-gate-preview$' | head -n 1)
+branch=$(git for-each-ref --format='%(refname:short)' "refs/heads/*/$n-*" | grep -vx "chore/$n-gate-preview" | head -n 1)
 if [ -n "$branch" ]; then
     path=$(worktree_of "$branch")
     if [ -n "$path" ]; then
@@ -63,7 +63,7 @@ if [ -n "$branch" ]; then
     git worktree add -q "$path" "$branch"
     echo "start.sh: #$n continues on $branch" >&2
 else
-    remote=$(git for-each-ref --format='%(refname:short)' "refs/remotes/origin/*/$n-*" | grep -v -- '-gate-preview$' | head -n 1)
+    remote=$(git for-each-ref --format='%(refname:short)' "refs/remotes/origin/*/$n-*" | grep -vx "origin/chore/$n-gate-preview" | head -n 1)
     if [ -n "$remote" ]; then
         branch=${remote#origin/}
         path=$root/$(printf '%s' "$branch" | tr / -)

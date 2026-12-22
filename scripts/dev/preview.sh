@@ -7,7 +7,7 @@
 # - refresh <preview> [<pr>...]: merges in what its base and its pull requests got since, and the pull requests named; without
 #   anything new it pushes nothing. A push cancels the preview's running gate, so refresh after its answer
 # - close <preview>: cancels its unfinished runs, closes it and deletes its branch
-# Two pull requests that conflict stop make and refresh, which name the files and push nothing. The merges are made without a worktree
+# A conflict, between two pull requests or with dev, stops make and refresh, which name the files and push nothing. The merges are made without a worktree
 # or a local branch, so start.sh and pr.sh, which work on an issue's own branch, are not used. make prints the pull request's url.
 # Usage: sh scripts/dev/preview.sh make <pr> <pr>... --body-file <file>   (the file ends with the line naming the tool, AGENTS.md)
 #        sh scripts/dev/preview.sh refresh <preview> [<pr>...]
@@ -33,8 +33,9 @@ while [ $# -gt 0 ]; do
         *) prs="$prs $1"; shift ;;
     esac
 done
-# shellcheck disable=SC2086 # numbers, one word each
-set -- $prs
+# why: each once, since make 51 51 names one pull request
+# shellcheck disable=SC2086,SC2046 # numbers, one word each
+set -- $(printf '%s\n' $prs | awk 'NF && !seen[$0]++')
 case $cmd in
     make) [ $# -ge 2 ] || usage; [ -f "$body" ] || stop "make needs --body-file <file>" ;;
     refresh) [ $# -ge 1 ] || usage ;;
@@ -49,19 +50,33 @@ read_preview() {
     json=$(gh pr view "$1" --json state,headRefName,body)
     state=$(printf '%s' "$json" | jq -r .state)
     branch=$(printf '%s' "$json" | jq -r .headRefName)
-    case $branch in chore/*-gate-preview) ;; *) stop "#$1 is not a preview ($branch)" ;; esac
+    # why: exactly the name make gives, since a work branch such as chore/12-fix-gate-preview would be closed and deleted
+    printf '%s\n' "$branch" | grep -Eqx 'chore/[0-9]+-gate-preview' || stop "#$1 is not a preview ($branch)"
     printf '%s' "$json" | jq -r .body | tr -d '\r' > "$text"
-    base=$(sed -n 's/^Preview of \([^ ]*\):.*/\1/p' "$text")
-    listed=$(sed -n 's/^Preview of [^ ]*://p' "$text" | tr -d '#')
+    # why: the first such line is the script's own; the given text comes after it
+    line=$(sed -n '/^Preview of [^ ]*:/{p;q;}' "$text")
+    base=$(printf '%s' "$line" | sed 's/^Preview of \([^ ]*\):.*/\1/')
+    listed=$(printf '%s' "$line" | sed 's/^Preview of [^ ]*://' | tr -d '#')
 }
 
-# add <commit> <what>: merges it into $tip, or stops on a conflict
-add() {
-    ! git merge-base --is-ancestor "$1" "$tip" || return 0
+# merge <commit> <what>: the tree of $tip merged with it in $merged, or stops on a conflict
+merge() {
     merged=$(git merge-tree --write-tree --name-only --no-messages "$tip" "$1") && got=0 || got=$?
     [ "$got" -le 1 ] || stop "git could not merge $2"
     [ "$got" = 0 ] || stop "$2 conflicts with what was merged before it; nothing was pushed. Files:
 $(printf '%s\n' "$merged" | sed 1d)"
+}
+
+# fits_dev: stops when the preview conflicts with dev
+# why: GitHub starts no run for a pull request in conflict with its base, so ci.sh would wait for ever
+fits_dev() {
+    merge refs/remotes/origin/dev "dev (sync it into $base first)"
+}
+
+# add <commit> <what>: merges it into $tip
+add() {
+    ! git merge-base --is-ancestor "$1" "$tip" || return 0
+    merge "$1" "$2"
     tip=$(git commit-tree "$merged" -p "$tip" -p "$1" -m "chore(gate): merge $2 into the preview")
 }
 
@@ -94,13 +109,21 @@ names=
 
 if [ "$cmd" = close ]; then
     read_preview "$1"
+    if [ "$state" != OPEN ]; then
+        # why: a later preview can have the same branch name
+        newer=$(gh pr list --head "$branch" --state open --json url)
+        newer=$(printf '%s' "$newer" | jq -r '.[0].url // empty')
+        [ -z "$newer" ] || stop "#$1 is closed already, and $branch belongs to $newer now"
+    fi
+    runs=$(gh run list --branch "$branch" --limit 50 --json databaseId,status)
     # why: before the pull request closes, since closing it starts the run that deletes its caches
-    for run in $(gh run list --branch "$branch" --limit 50 --json databaseId,status | jq -r '.[] | select(.status != "completed") | .databaseId'); do
+    for run in $(printf '%s' "$runs" | jq -r '.[] | select(.status != "completed") | .databaseId'); do
         # why: a run can end between the list and the cancel
         gh run cancel "$run" > /dev/null 2>&1 && echo "preview.sh: cancelled run $run" >&2 || echo "preview.sh: could not cancel run $run" >&2
     done
     [ "$state" != OPEN ] || gh pr close "$1" > /dev/null
-    [ -z "$(git ls-remote --heads origin "refs/heads/$branch")" ] || git push -q origin --delete "$branch"
+    left=$(git ls-remote --heads origin "refs/heads/$branch")
+    [ -z "$left" ] || git push -q origin --delete "$branch"
     echo "preview.sh: closed #$1 and deleted $branch" >&2
     exit 0
 fi
@@ -118,14 +141,18 @@ if [ "$cmd" = refresh ]; then
     add "$into" "$base"
     # shellcheck disable=SC2086 # numbers, one word each
     for pr in $(printf '%s\n' $listed "$@" | awk 'NF && !seen[$0]++'); do add_pr "$pr"; done
+    if [ "$tip" != "$old" ]; then
+        fits_dev
+        git push -q origin "$tip:refs/heads/$branch"
+    fi
+    # why: also without a push, so a named one whose commits are in already gets its later fixes on the next refresh
+    if [ $# -gt 0 ]; then
+        sed -i "0,/^Preview of [^ ]*:.*/s||Preview of $base:$names|" "$text"
+        gh pr edit "$preview" --body-file "$text" > /dev/null
+    fi
     if [ "$tip" = "$old" ]; then
         echo "preview.sh: #$preview has everything already; no run started" >&2
         exit 0
-    fi
-    git push -q origin "$tip:refs/heads/$branch"
-    if [ $# -gt 0 ]; then
-        sed -i "s|^Preview of .*|Preview of $base:$names|" "$text"
-        gh pr edit "$preview" --body-file "$text" > /dev/null
     fi
     echo "preview.sh: refreshed #$preview; sh scripts/dev/ci.sh $preview waits for its answer" >&2
     exit 0
@@ -135,11 +162,13 @@ for pr; do add_pr "$pr"; done
 [ "${names#*#*#}" != "$names" ] || stop "a preview needs two open pull requests"
 [ -n "$n" ] || stop "no branch of these pull requests names an issue"
 # why: one proof has one owner; a second preview of the same base would run the same gate beside it
-open=$(gh pr list --state open --limit 100 --json url,headRefName,body |
-    jq -r --arg base "$base" '.[] | select((.headRefName | endswith("-gate-preview")) and (.body | contains("Preview of " + $base + ":"))) | .url')
+open=$(gh pr list --state open --limit 100 --json url,headRefName,body)
+open=$(printf '%s' "$open" | jq -r --arg base "$base" '.[] | select((.headRefName | test("^chore/[0-9]+-gate-preview$")) and (.body | contains("Preview of " + $base + ":"))) | .url')
 [ -z "$open" ] || stop "$base has a preview already, $open: refresh it, or ask its owner"
 branch=chore/$n-gate-preview
-[ -z "$(git ls-remote --heads origin "refs/heads/$branch")" ] || stop "origin still has $branch from an earlier preview; run close on that one first"
+left=$(git ls-remote --heads origin "refs/heads/$branch")
+[ -z "$left" ] || stop "origin still has $branch from an earlier preview; run close on that one first"
+fits_dev
 {
     printf 'Closes #%s\n\nPreview of %s:%s\n\n' "$n" "$base" "$names"
     # shellcheck disable=SC2016 # the backticks are Markdown
