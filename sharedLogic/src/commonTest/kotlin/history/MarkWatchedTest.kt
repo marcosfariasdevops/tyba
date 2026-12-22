@@ -10,7 +10,10 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.FeedFilter
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.HideWatchedPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.TrackingRepository
+import io.gitlab.marcosfariasdev.tyba.testing.TestGraph
 import io.gitlab.marcosfariasdev.tyba.testing.testGraph
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.takeWhile
@@ -56,10 +59,15 @@ class MarkWatchedTest {
 
     private fun chapter(n: Int) = PlayItem("a", "c$n", ContentType.COMIC, "Ch $n", "u", entry = EntryRef("m", "Manga", "v1", 1, n.toDouble()))
 
+    // why: a parameter with the default, because detekt's InjectDispatcher flags Dispatchers.Default used in a body
+    private fun CoroutineScope.readSizes(l: TestGraph, seen: MutableList<Int>, dispatcher: CoroutineDispatcher = Dispatchers.Default) = launch(dispatcher) {
+        l.db.history().observeOfSeries("a", "m").takeWhile { it.size < 6 }.collect { seen += it.size }
+    }
+
     @Test fun markingSeveralIsOneChangeForWhoeverReadsHistory() = runBlocking {
         val l = testGraph()
         val seen = mutableListOf<Int>()
-        val reading = launch(Dispatchers.Default) { l.db.history().observeOfSeries("a", "m").takeWhile { it.size < 6 }.collect { seen += it.size } }
+        val reading = readSizes(l, seen)
         l.history.markWatched((1..5).map(::chapter))
         assertEquals((1..5).map { "c$it" }.toSet(), l.db.history().observeOfSeries("a", "m").first().filter { it.finished }.map { it.itemId }.toSet())
         l.history.markWatched(chapter(6))

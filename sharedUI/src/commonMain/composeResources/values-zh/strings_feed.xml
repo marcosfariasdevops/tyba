@@ -10,7 +10,7 @@
     <string name="feed_empty_open_subscriptions">前往订阅</string>
     <string name="feed_progress">正在更新 %1$d / %2$d</string>
     <string name="feed_hide_watched">隐藏已完成</string>
-    <string name="feed_hide_watched_help">隐藏你已完成的内容：观看到结尾或标记为已看的视频或剧集、阅读到结尾的漫画章节或书籍、有声书的最后一部分。直播永不计为已完成。你的选择仅在此视图中生效，不会更改任何设置。每个视图都从 设置 › 动态与媒体库 中的“在‘最近’中隐藏已完成”开始。</string>
+    <string name="feed_hide_watched_help">隐藏你已完成的内容：观看到结尾或标记为已看的视频或剧集、阅读到结尾的漫画章节或书籍、有声书的最后一部分。直播永不计为已完成。你的选择仅在此视图中生效，不会更改任何设置。列表默认采用 设置 › 动态与媒体库 中的“在‘最近’中隐藏已完成”，除非已保存的视图有自己的选择。</string>
     <string name="feed_hide_watched_same">与设置相同</string>
     <string name="feed_hide_watched_here_hides">仅在此视图中。设置为显示已完成。</string>
     <string name="feed_hide_watched_here_shows">仅在此视图中。设置为隐藏已完成。</string>

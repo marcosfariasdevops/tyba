@@ -207,7 +207,7 @@ class FeedFilterPanelTest : UiTest() {
         onNodeWithContentDescription(help).performScrollTo().performClick()
         waitUntil(timeoutMillis = 5_000) { onAllNodesWithTag("help-text").fetchSemanticsNodes().isNotEmpty() }
         onNodeWithText(
-            "Hides items you finished: a video or episode watched to the end or marked watched, a comic chapter or book read to the end, an audiobook's last part. Live streams never count as finished. Your choice holds in this view and changes no setting. Every view starts from Hide finished in Recent, in Settings › Feed & library.",
+            "Hides items you finished: a video or episode watched to the end or marked watched, a comic chapter or book read to the end, an audiobook's last part. Live streams never count as finished. Your choice holds in this view and changes no setting. The list starts from Hide finished in Recent, in Settings › Feed & library, unless a saved view holds its own choice.",
         ).assertExists()
     }
 

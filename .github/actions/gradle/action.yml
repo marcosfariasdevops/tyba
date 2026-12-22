@@ -11,6 +11,9 @@ inputs:
   fallback-job:
     description: "A job whose Gradle home and build cache to restore when this job has none of its own: a job no push runs (ci.yml's compile) never saves a home"
     default: ''
+  save-build-cache:
+    description: "'false' restores the build cache without saving it (a job whose entry no later run needs)"
+    default: 'true'
   encryption-key:
     description: The GRADLE_ENCRYPTION_KEY secret, so a configuration cache entry one run saves is readable by the next; empty keeps none
     default: ''
@@ -124,8 +127,17 @@ runs:
     # why: what changes with every commit, written by every run (#544): the build cache, the configuration cache, and build-logic's
     # outputs and execution history, without which the first call finds ':build-logic:convention:processResources' changed and
     # configures anyway (ADR 0016, #554). A pull request's entries are scoped to it, so its next push restores its own last build and
-    # dev's runs never see them. 40 to 130 MB per job when measured, bounded by Gradle's 7-day cleanup of unused build cache entries
-    - if: ${{ inputs.cache == 'true' }}
+    # dev's runs never see them. 30 to 100 MB per job from a cold start; ../gradle-save bounds what restored
+    # entries add to it
+    - if: ${{ inputs.cache == 'true' && inputs.save-build-cache != 'true' }}
+      uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: ~/.gradle/caches/build-cache-1
+        key: gradle-build-${{ github.job }}-${{ github.sha }}
+        restore-keys: |
+          gradle-build-${{ github.job }}-
+          ${{ inputs.fallback-job != '' && format('gradle-build-{0}-', inputs.fallback-job) || '' }}
+    - if: ${{ inputs.cache == 'true' && inputs.save-build-cache == 'true' }}
       uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
         path: ~/.gradle/caches/build-cache-1
