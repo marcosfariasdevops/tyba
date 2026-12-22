@@ -3,6 +3,8 @@ package io.gitlab.marcosfariasdev.tyba.reach
 import android.Manifest
 import android.annotation.SuppressLint
 import android.app.Activity
+import android.app.ActivityManager
+import android.app.NotificationManager
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
@@ -11,10 +13,13 @@ import android.os.PowerManager
 import android.provider.Settings
 import androidx.core.net.toUri
 import io.gitlab.marcosfariasdev.tyba.AndroidStart
+import io.gitlab.marcosfariasdev.tyba.notify.AndroidUploads
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefStore
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncOnPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncReachablePref
+import io.gitlab.marcosfariasdev.tyba.sharedui.devices.BackgroundLimit
 import io.gitlab.marcosfariasdev.tyba.sharedui.devices.BackgroundReach
+import io.gitlab.marcosfariasdev.tyba.sharedui.devices.backgroundLimit
 import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -36,19 +41,29 @@ object Reachable {
     }
 }
 
-/** The battery-optimisation exemption of this app, asked through the system dialog from [activity]. */
+/** What the system lets this app do in the background, asked and changed through its dialogs and settings from [activity]. */
 class AndroidBackgroundReach(private val activity: Activity) : BackgroundReach {
     private val power = activity.getSystemService(PowerManager::class.java)
+    private val manager = activity.getSystemService(ActivityManager::class.java)
+    private val notifications = activity.getSystemService(NotificationManager::class.java)
     private val exempt = MutableStateFlow(read())
+    private val limit = MutableStateFlow(readLimit())
+    private val notify = MutableStateFlow(readNotify())
     private val wifiName = MutableStateFlow(readWifiName())
 
     override val batteryExempt: StateFlow<Boolean> get() = exempt
 
     override val wifiNameAllowed: StateFlow<Boolean> get() = wifiName
 
-    /** Reads the exemption and the Wi-Fi name permission again; the user may have changed them in the system settings. */
+    override val backgroundLimit: StateFlow<BackgroundLimit> get() = limit
+
+    override val notificationsAllowed: StateFlow<Boolean> get() = notify
+
+    /** Reads the exemption, the limit and the permissions again; the user may have changed them in the system settings. */
     fun refresh() {
         exempt.value = read()
+        limit.value = readLimit()
+        notify.value = readNotify()
         wifiName.value = readWifiName()
         SyncNetworkMonitor.recheck()
     }
@@ -66,6 +81,21 @@ class AndroidBackgroundReach(private val activity: Activity) : BackgroundReach {
             runCatching { activity.startActivity(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)) }
         }
     }
+
+    override fun openNotificationSettings() = openPage(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, activity.packageName))
+
+    override fun openAppSettings() = openPage(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, "package:${activity.packageName}".toUri()))
+
+    // why: some makers remove a settings page, and a tap on it must not close the app
+    private fun openPage(settings: Intent) {
+        runCatching { activity.startActivity(settings) }
+    }
+
+    private fun readLimit(): BackgroundLimit = backgroundLimit(exempt = read(), restricted = manager?.isBackgroundRestricted == true)
+
+    // why: a person can block the channel of new uploads alone; it is missing until the first notification makes it
+    private fun readNotify(): Boolean = notifications == null ||
+        (notifications.areNotificationsEnabled() && notifications.getNotificationChannel(AndroidUploads.CHANNEL)?.importance != NotificationManager.IMPORTANCE_NONE)
 
     private fun read(): Boolean = power?.isIgnoringBatteryOptimizations(activity.packageName) == true
 

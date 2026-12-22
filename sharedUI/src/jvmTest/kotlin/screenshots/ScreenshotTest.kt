@@ -76,6 +76,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.toPlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.medialink.asMember
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.EngineState
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.withTags
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.updates.NewUploadsPref
 import io.gitlab.marcosfariasdev.tyba.sharedui.NoMenu
 import io.gitlab.marcosfariasdev.tyba.sharedui.TestApp
 import io.gitlab.marcosfariasdev.tyba.sharedui.TestHost
@@ -88,6 +89,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.LinkEvents
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalContentGate
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.MediaLinkRoute
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SettingsCategory
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.SettingsSection
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.StartSectionPref
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.TybaDark
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.TybaLight
@@ -98,6 +100,9 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.detail.DetailPage
 import io.gitlab.marcosfariasdev.tyba.sharedui.detail.richDetail
 import io.gitlab.marcosfariasdev.tyba.sharedui.detail.rows
 import io.gitlab.marcosfariasdev.tyba.sharedui.detail.sparseDetail
+import io.gitlab.marcosfariasdev.tyba.sharedui.devices.BackgroundLimit
+import io.gitlab.marcosfariasdev.tyba.sharedui.devices.BackgroundReach
+import io.gitlab.marcosfariasdev.tyba.sharedui.devices.LocalBackgroundReach
 import io.gitlab.marcosfariasdev.tyba.sharedui.medialink.MediaLinkScreen
 import io.gitlab.marcosfariasdev.tyba.sharedui.medialink.testMediaLinkViewModel
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.MusicPlayer
@@ -115,7 +120,9 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.nav_browse
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.nav_library
 import io.gitlab.marcosfariasdev.tyba.sharedui.runDesktopComposeUiTest
+import io.gitlab.marcosfariasdev.tyba.sharedui.settings.SettingsScreen
 import io.gitlab.marcosfariasdev.tyba.sharedui.settings.SettingsSearchResults
+import io.gitlab.marcosfariasdev.tyba.sharedui.shell.rememberSettingsSlots
 import io.gitlab.marcosfariasdev.tyba.sharedui.subscriptions.ChannelScreen
 import io.gitlab.marcosfariasdev.tyba.sharedui.subscriptions.testChannelViewModel
 import io.gitlab.marcosfariasdev.tyba.sharedui.testFixture
@@ -136,6 +143,7 @@ import io.gitlab.marcosfariasdev.tyba.uicore.resources.nav_settings
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.nav_subscriptions
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.net_doh_filter
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.settings_section_screen_layouts
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import okio.Path.Companion.toOkioPath
@@ -880,6 +888,29 @@ class ScreenshotTest {
     @Test fun settingsNetwork() = everyClass("settings-network") {
         open(s(CoreRes.string.nav_settings))
         category(SettingsCategory.NETWORK)
+    }
+
+    @Test fun settingsNotifications() = everyClass("settings-notifications") {
+        open(s(CoreRes.string.nav_settings))
+        category(SettingsCategory.NOTIFICATIONS)
+    }
+
+    /** A phone that blocks notifications and stops background work, as each section says it. */
+    @Test fun settingsNotificationsBlocked() = sceneShot(
+        "settings-notifications-blocked",
+        listOf(Width.COMPACT),
+        seed = { graph, _ -> graph.prefs.set(NewUploadsPref, true) },
+    ) { _, _ ->
+        CompositionLocalProvider(LocalBackgroundReach provides Blocked) {
+            SettingsScreen(SettingsSection.NOTIFICATIONS, {}, null, slots = rememberSettingsSlots(lock = null, onJoinWatch = {}))
+        }
+    }
+
+    private object Blocked : BackgroundReach {
+        override val batteryExempt = MutableStateFlow(false)
+        override val notificationsAllowed = MutableStateFlow(false)
+        override val backgroundLimit = MutableStateFlow(BackgroundLimit.STOPPED)
+        override fun requestBatteryExemption() = Unit
     }
 
     // why: the search view is a window of its own with a caret that blinks, which a shot of the app's root neither shows nor waits out, so its results are drawn alone

@@ -101,6 +101,14 @@ class SettingsSearchTest : UiTest() {
             "fingerprint" to Setting.lockSwitch,
             "inbox" to Setting.feedRecentWindow,
             "all works" to Setting.libraryStart,
+            "watched" to Setting.feedHideFinished,
+            "already read" to Setting.feedHideFinished,
+            "bell" to Setting.notifyFollows,
+            "show in inbox" to Setting.notifyFollows,
+            "permission" to Setting.notifySystem,
+            "doze" to Setting.refreshBattery,
+            "background" to Setting.notifyBackgroundRefresh,
+            "smart updates" to Setting.updatesSmart,
         )
         assertEquals(emptyMap(), expected.filter { (query, setting) -> setting !in found(query) })
     }

@@ -4,7 +4,17 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 
-/** What keeping a device reachable in the background needs from the platform (Android, ADR 0007); the desktop has none, so it never shows the switch. */
+/** What the system's battery settings do to work in the background: nothing, [DELAYED] by battery optimisation, or [STOPPED] while the app is restricted. */
+enum class BackgroundLimit { NONE, DELAYED, STOPPED }
+
+/** The limit of an app that is or is not [exempt] from battery optimisation and [restricted] in the background, which wins. */
+fun backgroundLimit(exempt: Boolean, restricted: Boolean): BackgroundLimit = when {
+    restricted -> BackgroundLimit.STOPPED
+    exempt -> BackgroundLimit.NONE
+    else -> BackgroundLimit.DELAYED
+}
+
+/** What notifications and work in the background need from the platform (Android, ADR 0007); the desktop has none, so it never shows their rows. */
 interface BackgroundReach {
     /** Whether the system lets the app ignore battery optimisation. */
     val batteryExempt: StateFlow<Boolean>
@@ -17,6 +27,17 @@ interface BackgroundReach {
 
     /** Asks for the permission to read the Wi-Fi name (location). */
     fun requestWifiName() {}
+
+    /** Whether the system shows the notifications of new uploads. */
+    val notificationsAllowed: StateFlow<Boolean> get() = MutableStateFlow(true)
+
+    /** Opens the system's notification settings of this app. */
+    fun openNotificationSettings() {}
+
+    val backgroundLimit: StateFlow<BackgroundLimit> get() = MutableStateFlow(BackgroundLimit.NONE)
+
+    /** Opens the system's page of this app, where a battery restriction is lifted. */
+    fun openAppSettings() {}
 }
 
 internal val LocalBackgroundReach = staticCompositionLocalOf<BackgroundReach?> { null }
