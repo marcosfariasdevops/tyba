@@ -105,20 +105,15 @@ configurations.matching { it.name.startsWith("jvmTest") }.configureEach { exclud
 
 // why: ADR 0015, the screen goldens: ScreenshotTest renders the main destinations per window size class and theme. Kept out of jvmTest so a
 // golden run never rides on the other tests' load; `check` runs verifyScreenshots, `recordScreenshots` rewrites the goldens.
-tasks.named<Test>("jvmTest") {
-    filter.excludeTestsMatching("*.screenshots.*")
-    // why: one JVM took 4 to 6 min for the module's UI tests, the longest task of the milestone gate and of the tests job (#1505); two
-    // leave half the runner's cores and memory (1 GB of heap each) to the tests of other modules that run beside them
-    maxParallelForks = 2
-}
+tasks.named<Test>("jvmTest") { filter.excludeTestsMatching("*.screenshots.*") }
 
 // why: one JVM runs all of this module's UI tests, and Gradle's default heap of 512 MB ran out at about 1800 of them: the worker then hung
 // on an OutOfMemoryError until the job's timeout, with no test named
 tasks.withType<Test>().configureEach { maxHeapSize = "1g" }
 
 // why: a golden waits on the real clock until its screen stops changing (ScreenshotTest.settle), so 300 of them in one JVM took 6 to 10 min
-// with the CPU mostly idle (#1505). Each part takes the tests whose names start with its prefixes and Rest takes every other one, so a new
-// test always runs. The configuration cache runs the parts side by side
+// (#1505). Each part takes the tests whose names start with its prefixes and Rest takes every other one, so a new test always runs.
+// The configuration cache runs the parts side by side
 val screenshotParts = mapOf("Feed" to listOf("feed"), "Library" to listOf("library", "series"))
 
 fun screenshotPart(name: String, mode: String, select: TestFilter.() -> Unit) = tasks.register<Test>(name) {
