@@ -1,7 +1,14 @@
 package io.gitlab.marcosfariasdev.tyba.sharedui.browse
 
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
@@ -15,6 +22,7 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.Item
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.FeedDensity
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.browse.BrowseView
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.browse.SearchState
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.ListEnd
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.SourcedItem
 import io.gitlab.marcosfariasdev.tyba.sharedui.TestHost
 import io.gitlab.marcosfariasdev.tyba.sharedui.UiTest
@@ -69,6 +77,18 @@ class BrowseFilterTest : UiTest() {
         onNodeWithTag("results-active-source-one").performClick()
         waitUntil(timeoutMillis = WAIT) { cards("Title v1") > 0 }
         assertEquals(FacetSelection(), filters.now.picks)
+    }
+
+    @Test fun loadMoreWaitsWhileAPageLoads() = runComposeUiTest(1000, 800) {
+        var end by mutableStateOf(ListEnd.BUTTON)
+        var asked = 0
+        setContent { TestHost(graph) { LazyVerticalGrid(GridCells.Fixed(1)) { narrowedTail(end) { asked++ } } } }
+        onNodeWithTag("results-load-more").assertIsEnabled().performClick()
+        end = ListEnd.NONE
+        waitForIdle()
+        onNodeWithTag("results-load-more").assertIsNotEnabled()
+        assertEquals(1, count("Loading"))
+        assertEquals(1, asked)
     }
 
     @Test fun resultsOfOneSourceAndKindOfferNoFilter() = runComposeUiTest(1000, 1600) {

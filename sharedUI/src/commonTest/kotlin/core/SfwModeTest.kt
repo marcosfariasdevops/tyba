@@ -1,14 +1,23 @@
 package io.gitlab.marcosfariasdev.tyba.sharedui.core
 
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.size
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.toPixelMap
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -16,6 +25,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.unit.dp
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentRating
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.SettingsRes
@@ -146,6 +156,27 @@ class SfwModeTest : UiTest() {
         onNodeWithText(watched).assertExists()
         onAllNodesWithText("Secret", substring = true).assertCountEquals(0)
         onAllNodesWithText(thumbnails).assertCountEquals(0)
+    }
+
+    @Test
+    fun aBlurredCardWithItsCoverBesideShowsNeitherItsCreatorNorItsChapter() = runComposeUiTest {
+        val graph = testGraph()
+        val gate = ContentGate(max = ContentRating.PORNOGRAPHIC, sfwMode = true, style = SfwStyle.BLUR)
+        setContent {
+            TestHost(graph) {
+                CompositionLocalProvider(LocalContentGate provides gate) {
+                    Column {
+                        for (name in listOf("iiii", "WWWW")) {
+                            val item = PlayItem("a", "1", ContentType.COMIC, "Title", "u", "c", name, contentRating = ContentRating.EROTICA)
+                            Box(Modifier.size(400.dp, 340.dp).testTag(name)) { MediaCard(MediaItemUi(item), NoMenu, {}, beside = listOf(CardFact(Icons.Default.Check, name))) }
+                        }
+                    }
+                }
+            }
+        }
+        // why: these lines have no semantics to look for, so two cards that differ only in them must be drawn the same
+        val (thin, wide) = listOf("iiii", "WWWW").map { tag -> onNodeWithTag(tag).captureToImage().toPixelMap().let { image -> (0 until image.width).flatMap { x -> (0 until image.height).map { y -> image[x, y] } } } }
+        assertEquals(thin, wide)
     }
 
     @Test

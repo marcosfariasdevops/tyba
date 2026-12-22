@@ -71,6 +71,7 @@ class DownloadsViewModelTest : UiTest() {
         sectionDensity(graph),
         sectionContentGate(graph),
         sectionItemActions(graph),
+        UnconfinedTestDispatcher(),
     ).also { made += it }
 
     private fun TestScope.viewModel(repo: FakeDownloads, handle: SavedStateHandle = SavedStateHandle()): DownloadsViewModel = downloadsViewModel(repo, handle).also { vm -> backgroundScope.launch { vm.uiState.collect {} } }

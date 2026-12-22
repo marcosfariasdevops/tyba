@@ -49,6 +49,26 @@ class FacetFiltersTest {
         assertEquals(FacetSelection().include(familyFacet(FeedKind.VIDEOS), FacetCapabilities(exclude = true)), filters.now.picks)
     }
 
+    @Test fun aQuickChangeBesideTheOpenEditorChangesItsDraftToo() {
+        filters.toggleEditor()
+        filters.edit(rss, Polarity.INCLUDE)
+        filters.pickMedia(FeedKind.COMICS)
+        filters.apply()
+        assertEquals(FeedKind.COMICS, filters.now.picks.quickFamily)
+        assertEquals(setOf(rss), filters.now.picks.included[FacetKind.SOURCE])
+        filters.toggleEditor()
+        filters.remove(rss)
+        assertNull(filters.now.draft?.included?.get(FacetKind.SOURCE))
+    }
+
+    @Test fun twoListsOnOneSavedStateKeepTheirPicksApart() {
+        val other = FacetFilters(handle, "other")
+        filters.pickMedia(FeedKind.COMICS)
+        assertEquals(FacetSelection(), other.now.picks)
+        other.pickMedia(FeedKind.VIDEOS)
+        assertEquals(FeedKind.COMICS, restored().now.picks.quickFamily)
+    }
+
     @Test fun thePicksAndAnOpenEditorAreRestored() {
         filters.pickMedia(FeedKind.COMICS)
         filters.toggleEditor()
