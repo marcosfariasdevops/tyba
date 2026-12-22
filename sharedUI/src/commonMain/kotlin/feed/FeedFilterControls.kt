@@ -16,6 +16,8 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.FilterList
+import androidx.compose.material3.AssistChip
+import androidx.compose.material3.AssistChipDefaults
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.ButtonDefaults
@@ -48,8 +50,10 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
@@ -78,6 +82,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.itemLabel
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.sourceLabel
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.typeLabel
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.common_collapsed
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.common_expanded
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.feed_filter
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.feed_filter_exclude
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.feed_filter_excluded
@@ -88,6 +94,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.feed_frequency_help
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.feed_hide_watched
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.feed_hide_watched_help
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.feed_media_custom
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.feed_media_more
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.feed_sources
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.common_include
@@ -163,13 +170,19 @@ internal fun FeedQuickRow(
 @Composable
 private fun MoreMediaChip(hidden: List<FeedKind>, onPickMedia: (FeedKind?) -> Unit) {
     var open by remember { mutableStateOf(false) }
+    val description = stringResource(Res.string.feed_media_more)
+    val expansion = stringResource(if (open) Res.string.common_expanded else Res.string.common_collapsed)
     Box {
-        FilterChip(
-            false,
+        // why: it opens a menu and holds no pick of its own, so it is an action and not an unchecked filter
+        AssistChip(
             { open = true },
             { Text(stringResource(CoreRes.string.common_more), maxLines = 1, softWrap = false) },
-            Modifier.testTag("feed-media-more"),
-            trailingIcon = { Icon(Icons.Default.ArrowDropDown, null, Modifier.size(FilterChipDefaults.IconSize)) },
+            Modifier.testTag("feed-media-more").semantics {
+                role = Role.DropdownList
+                contentDescription = description
+                stateDescription = expansion
+            },
+            trailingIcon = { Icon(Icons.Default.ArrowDropDown, null, Modifier.size(AssistChipDefaults.IconSize)) },
         )
         DropdownMenu(open, { open = false }) {
             hidden.forEach { family ->

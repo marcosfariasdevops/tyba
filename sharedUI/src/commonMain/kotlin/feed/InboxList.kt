@@ -280,9 +280,10 @@ private fun GroupRow(row: InboxRow.Head, subscriptions: List<Subscription>, art:
             headlineContent = { GatedTitle(group.title, blurred) },
             supportingContent = {
                 Column {
-                    Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
+                    // why: a group of several families wraps, so its count is never squeezed out
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), itemVerticalAlignment = Alignment.CenterVertically) {
                         FeedKind.entries.filter { it in group.families }.forEach { FamilyTag(it) }
-                        Text(pluralStringResource(Res.plurals.feed_highlight_new, group.pendingCount, group.pendingCount), style = MaterialTheme.typography.labelLarge)
+                        Text(pluralStringResource(Res.plurals.feed_highlight_new, group.pendingCount, group.pendingCount), maxLines = 1, style = MaterialTheme.typography.labelLarge)
                     }
                     val newest = rememberDateLabel(group.newestAtMillis, today, zone)
                     val oldest = rememberDateLabel(group.oldestPendingAtMillis, today, zone)

@@ -1089,6 +1089,8 @@ fun MediaCard(
     source: SourceBadge? = null,
     creatorAvatar: CreatorAvatar? = null,
     shape: CardShape = ui.item.cardShape,
+    /** The cover of the item's work, drawn in place of the item's own thumbnail; the menu still acts on the item as it is. */
+    art: String? = null,
     beside: List<CardFact>? = null,
     copies: List<FeedItem> = emptyList(),
     largeAvatar: Boolean = false,
@@ -1105,7 +1107,7 @@ fun MediaCard(
     val tap = onClick
     val shown = rememberBranded(item)
     val displayTitle = rememberCardTitle(item, shown.title)
-    val candidates = rememberThumbnailCandidates(item, shape)
+    val candidates = rememberThumbnailCandidates(item, shape, art)
     val menuState = remember { MenuState() }
     val interaction = remember { MutableInteractionSource() }
     val titleStyle = if (large) MaterialTheme.typography.titleMedium else MaterialTheme.typography.titleSmall
@@ -1201,6 +1203,8 @@ fun MediaRow(
     creatorAvatar: CreatorAvatar? = null,
     /** The artwork's shape; a square or portrait cover is as wide as keeps a 16:9 frame's height. */
     shape: CardShape = ui.item.cardShape,
+    /** The cover of the item's work, drawn in place of the item's own thumbnail; the menu still acts on the item as it is. */
+    art: String? = null,
     /** Takes the artwork's place (a chapter's number). */
     leading: (@Composable () -> Unit)? = null,
     trailing: @Composable RowScope.() -> Unit = {},
@@ -1224,7 +1228,7 @@ fun MediaRow(
     val tap = onClick
     val shown = rememberBranded(item)
     val displayTitle = rememberCardTitle(item, shown.title)
-    val candidates = rememberThumbnailCandidates(item, shape)
+    val candidates = rememberThumbnailCandidates(item, shape, art)
     val menuState = remember { MenuState() }
     val interaction = remember { MutableInteractionSource() }
     val type = MaterialTheme.typography
@@ -1438,12 +1442,20 @@ fun LazyGridScope.pagedFooter(list: PagedList, label: StringResource = CoreRes.s
 
 /** What [pagedFooter] draws, for a list that is no grid. */
 @Composable
-fun PagedFooter(list: PagedList, modifier: Modifier = Modifier, label: StringResource = CoreRes.string.browse_load_more) {
+fun PagedFooter(
+    list: PagedList,
+    modifier: Modifier = Modifier,
+    label: StringResource = CoreRes.string.browse_load_more,
+    /** Coming into view pulls one page only, then a button asks for more: for a list a landed page does not push out of view. */
+    once: Boolean = false,
+) {
     val end by list.end.collectAsStateWithLifecycle()
     val loaded by list.loaded.collectAsStateWithLifecycle()
-    when (end) {
+    var pulled by remember(list) { mutableStateOf(false) }
+    when (if (once && pulled && end == ListEnd.AUTO) ListEnd.BUTTON else end) {
         ListEnd.AUTO -> {
             DisposableEffect(loaded) {
+                pulled = true
                 list.nearEnd()
                 onDispose {}
             }
@@ -1485,6 +1497,8 @@ fun MediaEntry(
     creatorAvatar: CreatorAvatar? = null,
     /** A card's artwork shape (from the item unless set explicitly). */
     shape: CardShape = ui.item.cardShape,
+    /** The cover of the item's work, drawn in place of the item's own thumbnail; the menu still acts on the item as it is. */
+    art: String? = null,
     /** A comic chapter among videos: in a grid its cover sits beside its title and these facts ([MediaCard]); a compact grid, with no room beside, and a list show it with its item's shape. */
     beside: List<CardFact>? = null,
     copies: List<FeedItem> = emptyList(),
@@ -1494,7 +1508,7 @@ fun MediaEntry(
         MediaRow(
             ui, menu, onClick, meta = meta, status = status, statusColor = statusColor, progress = shown, indeterminate = indeterminate,
             actions = actions, queueActions = queueActions, creatorLink = creatorLink, badge = badge, source = source, thumbnail = layout.thumbnail,
-            large = layout.cardRows, creatorAvatar = creatorAvatar, shape = shape, copies = copies,
+            large = layout.cardRows, creatorAvatar = creatorAvatar, shape = shape, art = art, copies = copies,
             trailing = { if (primary != null) IconAction(primary.icon, primary.label, primary.onClick, enabled = primary.enabled) },
         )
     } else {
@@ -1502,7 +1516,7 @@ fun MediaEntry(
             ui, menu, onClick, meta = if (layout.compact) compactMeta else meta, status = status, statusColor = statusColor,
             compact = layout.compact, large = layout.large, progress = shown, indeterminate = indeterminate,
             actions = listOfNotNull(primary) + actions, queueActions = queueActions,
-            creatorLink = creatorLink, badge = badge, source = source, creatorAvatar = creatorAvatar, shape = shape, copies = copies,
+            creatorLink = creatorLink, badge = badge, source = source, creatorAvatar = creatorAvatar, shape = shape, art = art, copies = copies,
             beside = beside.takeUnless { layout.compact }, largeAvatar = layout.columns == 1 && !layout.compact,
         )
     }

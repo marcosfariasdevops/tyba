@@ -53,6 +53,11 @@ private fun item(creator: String, id: String, type: ContentType, at: Long, thumb
 private fun event(creator: String, id: String, type: ContentType, at: Long, thumbnail: String? = null, rating: ContentRating? = null) = item(creator, id, type, at, thumbnail, rating).pendingEvent()
 
 class HighlightsTest {
+    private fun episode(number: Int) = EntryRef("show", "Show", number = number.toDouble())
+
+    /** The one summary of [creator], whose pending entries are all of a series or none is. */
+    private fun Map<SubKey, List<PendingSummary>>.only(creator: String): PendingSummary = getValue(SubKey("s", creator)).single()
+
     @Test fun aSeriesIsClassifiedByItsContentType() {
         val expected = mapOf(
             ContentType.VIDEO to HighlightKind.SERIES,
@@ -99,13 +104,43 @@ class HighlightsTest {
         assertEquals(listOf("poster.png", "still"), entries.map { it.cover })
     }
 
-    @Test fun pendingEpisodesAndStandaloneVideosCountApart() {
-        val rows = listOf(event("a", "1", ContentType.VIDEO, 50), event("a", "2", ContentType.VIDEO, 10).copy(entry = EntryRef("show", "Show", number = 2.0)), event("a", "3", ContentType.VIDEO, 20).copy(entry = EntryRef("show", "Show", number = 3.0)))
-        val summary = pendingOf(rows, ContentGate()).getValue(SubKey("s", "a"))
-        assertEquals(ContentType.VIDEO, summary.dominantType)
-        assertTrue(summary.series)
-        assertEquals(3, summary.newItems)
-        assertFalse(pendingOf(rows.take(1), ContentGate()).getValue(SubKey("s", "a")).series)
+    @Test fun aChannelInSeriesIsDrawnWithItsPictureBeforeAnEpisodesWideStill() {
+        val episodes = work("channel", ContentType.VIDEO, newest = 2, cover = "still", avatar = "picture.png").copy(series = true)
+        val videos = work("channel", ContentType.VIDEO, newest = 1, cover = "still", avatar = "picture.png")
+        val groups = highlightGroups(listOf(episodes, videos), nowMillis = 0)
+        assertEquals(listOf(HighlightKind.SERIES to "picture.png", HighlightKind.VIDEOS to "still"), groups.map { it.kind to it.entries.single().cover })
+    }
+
+    @Test fun pendingEpisodesAndStandaloneVideosAreSummedApart() {
+        val rows = listOf(event("a", "1", ContentType.VIDEO, 50, "standalone"), event("a", "2", ContentType.VIDEO, 10).copy(entry = episode(2)), event("a", "3", ContentType.VIDEO, 20, "episode").copy(entry = episode(3)))
+        val bySeries = pendingOf(rows, ContentGate()).getValue(SubKey("s", "a")).associateBy { it.series }
+        assertEquals(PendingSummary(ContentType.VIDEO, 2, 20, "episode", blurred = false, series = true), bySeries[true])
+        assertEquals(PendingSummary(ContentType.VIDEO, 1, 50, "standalone", blurred = false, series = false), bySeries[false])
+        assertEquals(listOf(true), pendingOf(rows.take(1), ContentGate()) { SubscriptionKind.SERIES }.getValue(SubKey("s", "a")).map { it.series })
+    }
+
+    @Test fun aChannelOfBothIsHighlightedInSeriesAndInVideosWithItsOwnCounts() = runBlocking<Unit> {
+        val l = testGraph()
+        l.db.subscriptions().upsert(Subscription("s", "hourly", "hourly", uploadGapMillis = HOUR_MILLIS))
+        l.db.subscriptions().upsert(Subscription("s", "mixed", "Mixed", uploadGapMillis = 30 * DAY_MILLIS))
+        l.publish(listOf(item("mixed", "v1", ContentType.VIDEO, 100), item("mixed", "e1", ContentType.VIDEO, 200).copy(entry = episode(1)), item("mixed", "e2", ContentType.VIDEO, 300).copy(entry = episode(2))))
+
+        val groups = l.get<FeedHighlights>().highlights().first()
+
+        assertEquals(mapOf(HighlightKind.SERIES to 2, HighlightKind.VIDEOS to 1), groups.associate { it.kind to it.entries.single().newItems })
+    }
+
+    @Test fun alsoNewLeavesOutTheMainFamilysPartOfAChannelOfBoth() = runBlocking<Unit> {
+        val l = testGraph()
+        l.db.subscriptions().upsert(Subscription("s", "mixed", "Mixed", uploadGapMillis = DAY_MILLIS, family = "VIDEO"))
+        l.db.subscriptions().upsert(Subscription("s", "videos", "Videos", uploadGapMillis = DAY_MILLIS, family = "VIDEO"))
+        l.publish(listOf(item("mixed", "v1", ContentType.VIDEO, 100), item("mixed", "e1", ContentType.VIDEO, 200).copy(entry = episode(1)), item("videos", "v2", ContentType.VIDEO, 300)))
+        val highlights = l.get<FeedHighlights>()
+
+        suspend fun alsoNew(main: FeedKind) = highlights.alsoNew(main).first().associate { group -> group.kind to group.entries.map { it.key.creatorId } }
+        assertEquals(mapOf(HighlightKind.SERIES to listOf("mixed")), alsoNew(FeedKind.VIDEOS))
+        assertEquals(mapOf(HighlightKind.VIDEOS to listOf("videos", "mixed")), alsoNew(FeedKind.SERIES))
+        assertEquals(mapOf(HighlightKind.SERIES to listOf("mixed"), HighlightKind.VIDEOS to listOf("videos", "mixed")), alsoNew(FeedKind.COMICS))
     }
 
     @Test fun noDrownedSubscriptionsMakeNoGroups() {
@@ -194,33 +229,33 @@ class HighlightsTest {
 
     @Test fun theDominantTypeIsTheOneWithMostPendingEntries() {
         val rows = listOf(event("a", "1", ContentType.VIDEO, 50), event("a", "2", ContentType.PODCAST, 10), event("a", "3", ContentType.PODCAST, 20), event("a", "4", ContentType.PODCAST, 30))
-        val summary = pendingOf(rows, ContentGate()).getValue(SubKey("s", "a"))
+        val summary = pendingOf(rows, ContentGate()).only("a")
         assertEquals(ContentType.PODCAST, summary.dominantType)
         assertEquals(4, summary.newItems)
     }
 
     @Test fun aTieGoesToTheTypeWithTheNewestItem() {
-        val summary = pendingOf(listOf(event("a", "1", ContentType.VIDEO, 50), event("a", "2", ContentType.PODCAST, 10)), ContentGate()).getValue(SubKey("s", "a"))
+        val summary = pendingOf(listOf(event("a", "1", ContentType.VIDEO, 50), event("a", "2", ContentType.PODCAST, 10)), ContentGate()).only("a")
         assertEquals(ContentType.VIDEO, summary.dominantType)
     }
 
     @Test fun theNewestItemGivesTheTimeAndTheCover() {
         val rows = listOf(event("a", "1", ContentType.VIDEO, 50, "new"), event("a", "2", ContentType.VIDEO, 10, "old"))
-        val summary = pendingOf(rows, ContentGate()).getValue(SubKey("s", "a"))
+        val summary = pendingOf(rows, ContentGate()).only("a")
         assertEquals(50, summary.newestMillis)
         assertEquals("new", summary.cover)
-        assertNull(pendingOf(listOf(event("a", "1", ContentType.VIDEO, 50)), ContentGate()).getValue(SubKey("s", "a")).cover)
+        assertNull(pendingOf(listOf(event("a", "1", ContentType.VIDEO, 50)), ContentGate()).only("a").cover)
     }
 
     @Test fun anItemWithoutAPublishTimeIsDatedByWhenItWasFetched() {
         val undated = FeedItem("s", "1", "a", "a", ContentType.VIDEO, "1", "u", thumbnail = "t", publishedAtMillis = null, fetchedAtMillis = 70).pendingEvent()
-        assertEquals(70, pendingOf(listOf(undated), ContentGate()).getValue(SubKey("s", "a")).newestMillis)
+        assertEquals(70, pendingOf(listOf(undated), ContentGate()).only("a").newestMillis)
     }
 
     @Test fun aHiddenItemNeitherCountsNorGivesTheCover() {
         val gate = ContentGate(max = ContentRating.SUGGESTIVE)
         val rows = listOf(event("a", "hidden", ContentType.COMIC, 90, "leak", ContentRating.EROTICA), event("a", "shown", ContentType.COMIC, 10, "ok", ContentRating.SAFE))
-        val summary = pendingOf(rows, gate).getValue(SubKey("s", "a"))
+        val summary = pendingOf(rows, gate).only("a")
         assertEquals(1, summary.newItems)
         assertEquals(10, summary.newestMillis)
         assertEquals("ok", summary.cover)
@@ -230,11 +265,11 @@ class HighlightsTest {
     @Test fun aBlurredItemCountsButGivesNoCover() {
         val gate = ContentGate(max = ContentRating.PORNOGRAPHIC, sfwMode = true, style = SfwStyle.BLUR)
         val rows = listOf(event("a", "blurred", ContentType.COMIC, 90, "blur", ContentRating.EROTICA), event("a", "shown", ContentType.COMIC, 10, "ok", ContentRating.SAFE))
-        val summary = pendingOf(rows, gate).getValue(SubKey("s", "a"))
+        val summary = pendingOf(rows, gate).only("a")
         assertEquals(2, summary.newItems)
         assertEquals(90, summary.newestMillis)
         assertEquals("ok", summary.cover)
-        assertNull(pendingOf(rows.take(1), gate).getValue(SubKey("s", "a")).cover)
+        assertNull(pendingOf(rows.take(1), gate).only("a").cover)
     }
 
     @Test fun aWorkWhoseEveryPendingEntryIsBlurredIsMarkedBlurred() {
@@ -242,9 +277,9 @@ class HighlightsTest {
         val blurredOnly = listOf(event("a", "1", ContentType.COMIC, 90, "blur", ContentRating.EROTICA), event("a", "2", ContentType.COMIC, 10, "blur2", ContentRating.EROTICA))
         val mixed = listOf(event("b", "1", ContentType.COMIC, 90, "blur", ContentRating.EROTICA), event("b", "2", ContentType.COMIC, 10, "ok", ContentRating.SAFE))
         val summaries = pendingOf(blurredOnly + mixed, gate)
-        assertTrue(summaries.getValue(SubKey("s", "a")).blurred)
-        assertFalse(summaries.getValue(SubKey("s", "b")).blurred)
-        assertFalse(pendingOf(listOf(event("c", "1", ContentType.COMIC, 5)), ContentGate()).getValue(SubKey("s", "c")).blurred)
+        assertTrue(summaries.only("a").blurred)
+        assertFalse(summaries.only("b").blurred)
+        assertFalse(pendingOf(listOf(event("c", "1", ContentType.COMIC, 5)), ContentGate()).only("c").blurred)
     }
 
     @Test fun aBlurredWorkGivesNoCoverNotEvenItsAvatarAndKeepsTheFlagForItsName() {

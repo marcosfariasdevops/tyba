@@ -5,6 +5,7 @@ import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
@@ -94,6 +95,26 @@ class MusicFeedTest : UiTest() {
         // why: the album is older than a whole page of tracks, so its shelf comes only with the second page
         waitUntilAtLeastOneExists(hasTestTag("music-shelf/NEW_RELEASES"))
         onNode(hasContentDescription("Fresh album", substring = true)).assertExists()
+    }
+
+    @Test fun theShelvesDoNotReadTheWholeWindowByThemselves() = runComposeUiTest(1300, 900) {
+        val lib = seeded()
+        runBlocking {
+            lib.db.feed().upsertAll(
+                (1..2 * FEED_PAGE).map { n -> FeedItem("rss", "t$n", "band", "Band", ContentType.MUSIC, "Track $n", "t$n", publishedAtMillis = now - n * 10L, fetchedAtMillis = now, releaseKind = ReleaseKind.TRACK) } +
+                    FeedItem("rss", "album", "band", "Band", ContentType.MUSIC, "Fresh album", "u1", publishedAtMillis = now - 3_600_000L, fetchedAtMillis = now, releaseKind = ReleaseKind.ALBUM),
+            )
+        }
+        setContent { TestHost(lib) { FeedScreen({}, onOpenSubscriptions = {}) } }
+        waitUntilAtLeastOneExists(hasTestTag("music-shelf/NEW_TRACKS"))
+        waitUntilAtLeastOneExists(hasText("Load more"))
+        waitForIdle()
+        // why: the album is on the third page, and the end of the shelves pulls one more page than the first by itself
+        onNodeWithTag("music-shelf/NEW_RELEASES").assertDoesNotExist()
+
+        onNode(hasText("Load more")).performClick()
+
+        waitUntilAtLeastOneExists(hasTestTag("music-shelf/NEW_RELEASES"))
     }
 
     @Test fun aShelfWhoseEveryCardIsHiddenByTheContentGateIsNotShown() = runComposeUiTest(1300, 900) {

@@ -44,11 +44,11 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Group
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.HeldType
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.SubKey
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.key
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.FeedKind
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.UploadFrequency
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.feedKind
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.groups.GroupedSubscriptions
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.channel_open
@@ -138,7 +138,7 @@ fun ChipChannelsDialog(
     onManage: (GroupsFocus) -> Unit,
     excluded: Boolean = false,
     onSetExcluded: ((Boolean) -> Unit)? = null,
-    typesOf: Map<SubKey, Set<ContentType>> = emptyMap(),
+    typesOf: Map<SubKey, Set<HeldType>> = emptyMap(),
     frequenciesOf: Map<SubKey, UploadFrequency> = emptyMap(),
     titleOverride: String? = null,
 ) {
@@ -160,9 +160,9 @@ fun ChipChannelsDialog(
                     }
                 }
 
-                is ChipInspect.Type -> all.subscriptions.filter { target.type in typesOf[it.key].orEmpty() && it.feedKind(target.type) != FeedKind.SERIES }
+                is ChipInspect.Type -> all.subscriptions.filter { HeldType(target.type, series = false) in typesOf[it.key].orEmpty() }
 
-                ChipInspect.Series -> all.subscriptions.filter { sub -> typesOf[sub.key].orEmpty().any { sub.feedKind(it) == FeedKind.SERIES } }
+                ChipInspect.Series -> all.subscriptions.filter { sub -> typesOf[sub.key].orEmpty().any { it.series } }
 
                 is ChipInspect.Frequency -> all.subscriptions.filter { frequenciesOf[it.key] == target.frequency }
             }.sortedBy { it.name.lowercase() }
