@@ -51,11 +51,12 @@ class AppliedFilter<out T>(val choice: T, val id: String, val name: String, val 
 
 /**
  * What narrows a list as removable chips (docs/ui.md): nothing while [filters] is empty, else one Material 3 [InputChip] per choice in a horizontally scrolling
- * row, followed by a Clear filters button. [tag] names the list in the test tags.
+ * row, followed by a Clear filters button. [view], the saved view the list shows, goes first and keeps the row with no filter. [tag] names the list in the test
+ * tags.
  */
 @Composable
-fun <T> AppliedFilters(filters: List<AppliedFilter<T>>, tag: String, onRemove: (T) -> Unit, onClear: () -> Unit, modifier: Modifier = Modifier) {
-    if (filters.isEmpty()) return
+fun <T> AppliedFilters(filters: List<AppliedFilter<T>>, tag: String, onRemove: (T) -> Unit, onClear: () -> Unit, modifier: Modifier = Modifier, view: (@Composable () -> Unit)? = null) {
+    if (filters.isEmpty() && view == null) return
     val state = rememberLazyListState()
     val clearLabel = stringResource(CoreRes.string.filter_clear)
     HorizontalScrollFrame(state, modifier.testTag("$tag-active-filters")) {
@@ -66,10 +67,13 @@ fun <T> AppliedFilters(filters: List<AppliedFilter<T>>, tag: String, onRemove: (
             horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
             verticalAlignment = Alignment.CenterVertically,
         ) {
+            if (view != null) item(key = "view") { view() }
             items(filters, key = { it.id }) { filter -> AppliedFilterChip(filter, tag) { onRemove(filter.choice) } }
-            item(key = "clear") {
-                TextButton(onClick = onClear, modifier = Modifier.testTag("$tag-active-clear")) {
-                    Text(clearLabel, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            if (filters.isNotEmpty()) {
+                item(key = "clear") {
+                    TextButton(onClick = onClear, modifier = Modifier.testTag("$tag-active-clear")) {
+                        Text(clearLabel, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
                 }
             }
         }
