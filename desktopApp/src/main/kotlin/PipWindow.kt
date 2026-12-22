@@ -19,7 +19,7 @@ private const val PIP_SCREEN_HEIGHT_SHARE = 0.25f
 private class Bounds(val placement: WindowPlacement, val position: WindowPosition, val size: DpSize)
 
 /**
- * Whether scripts/dev/hot.sh runs the app on a seeded library. Its rows stay as they are, off the network, and the window shrinks to a
+ * Whether scripts/dev/hot.sh runs the app on a seeded library. Its rows stay as they are, off the network, and the window can shrink to a
  * phone's width, so a screenshot covers the compact layout too.
  */
 internal val fixtureRun: Boolean = System.getenv("TYBA_FIXTURE") == "1"
