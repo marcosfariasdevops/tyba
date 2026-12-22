@@ -11,6 +11,7 @@ import androidx.compose.foundation.lazy.grid.LazyGridScope
 import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.PrimaryTabRow
 import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
@@ -188,6 +189,8 @@ private fun DetailTabs(tab: DetailTab, contentsLabel: String, onPick: (DetailTab
             selected = t == tab,
             onClick = { onPick(t) },
             modifier = Modifier.testTag(if (t == DetailTab.CONTENTS) "detail-tab-contents" else "detail-tab-about"),
+            selectedContentColor = MaterialTheme.colorScheme.primary,
+            unselectedContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
             text = { Text(if (t == DetailTab.CONTENTS) contentsLabel else stringResource(CoreRes.string.about_title), maxLines = 1, overflow = TextOverflow.Ellipsis) },
         )
     }

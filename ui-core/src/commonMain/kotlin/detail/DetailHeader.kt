@@ -322,16 +322,22 @@ private fun DetailSecondaryActions(actions: DetailActions, wide: Boolean) {
             }
         }
         inline?.let { OutlinedButton(it.onClick, Modifier.testTag("detail-download"), enabled = it.enabled) { ButtonContent(it.icon, it.label) } }
-        bell?.let { NotifyBellAction(it.mode, it.onMode, it.inInbox, it.onInbox) }
-        if (overflow.isNotEmpty()) {
-            OverflowAction { close ->
-                overflow.forEach { a ->
-                    OverflowItem(a.label, a.icon, a.enabled) {
-                        close()
-                        a.onClick()
-                    }
-                }
+        // why: the icon buttons wrap together, so a narrow pane never leaves the overflow alone on its own line
+        if (bell != null || overflow.isNotEmpty()) {
+            Row {
+                bell?.let { NotifyBellAction(it.mode, it.onMode, it.inInbox, it.onInbox) }
+                if (overflow.isNotEmpty()) DetailOverflow(overflow)
             }
+        }
+    }
+}
+
+@Composable
+private fun DetailOverflow(actions: List<DetailAction>) = OverflowAction { close ->
+    actions.forEach { a ->
+        OverflowItem(a.label, a.icon, a.enabled) {
+            close()
+            a.onClick()
         }
     }
 }
