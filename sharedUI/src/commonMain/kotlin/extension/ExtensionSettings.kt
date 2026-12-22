@@ -132,7 +132,7 @@ internal fun visibleOffers(offers: List<Available>, adultShown: Boolean): List<A
 
 internal fun updateFor(ext: InstalledExtension, offered: List<Available>?): Available? = if (ext.isLocal) null else offered?.firstOrNull { it.entry.id == ext.id && isNewerVersion(it.entry.version, ext.version) }
 
-// why: Settings > Updates links to an extension's rate limit, which lives on its page, so the link leaves the id here for this screen to open
+// why: Settings > Notifications & refresh links to an extension's rate limit, which lives on its page, so the link leaves the id here for this screen to open
 internal val requestedExtensionPage = mutableStateOf<String?>(null)
 
 private fun pageOf(section: SettingsSection?): ExtPage? = when (section) {
@@ -143,7 +143,7 @@ private fun pageOf(section: SettingsSection?): ExtPage? = when (section) {
     else -> null
 }
 
-/** Settings › Extensions: a short entry page, one tile for each of its pages, so it does not grow with the sources installed. [section] is the page a search result or a deep link opens. */
+/** Settings › Sources & extensions: a short entry page, one tile for each of its pages, so it does not grow with the sources installed. [section] is the page a search result or a deep link opens. */
 @Composable
 internal fun ExtensionSettingsScreen(section: SettingsSection? = null, viewModel: ExtensionsViewModel = koinViewModel()) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -187,7 +187,7 @@ internal fun ExtensionSettingsScreen(section: SettingsSection? = null, viewModel
         mismatched = bad
     }
 
-    // why: Settings > Updates links to an extension's rate limit, which lives on its page, so the link leaves the id here; Back from that page returns to the Installed list
+    // why: Settings > Notifications & refresh links to an extension's rate limit, which lives on its page, so the link leaves the id here; Back from that page returns to the Installed list
     DisposableEffect(requestedExtensionPage.value) {
         requestedExtensionPage.value?.let {
             viewModel.openPage(ExtPage.INSTALLED)

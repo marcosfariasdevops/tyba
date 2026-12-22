@@ -1,6 +1,6 @@
 # Settings
 
-Settings is a categorised page, grouped under headers: Watching (Playback, Distractions), Reading (Reader), Library (Data & backup, Downloads, Updates & notifications, Extensions), Third-party integrations (Trackers, YouTube extras), Devices, App (Language, Appearance, Accessibility, Data saver, Privacy, Keyboard shortcuts on desktop) and About, which has no header.
+Settings is a list of thirteen categories in four rounded groups without headers: Appearance & accessibility, Playback, Reading; Feed & library, Content & languages, Notifications & refresh, Sources & extensions, Integrations & trackers; Downloads & storage, Devices, sync & backup, Network; Privacy & security, About & diagnostics. docs/ui.md lists the sections of each. `settings <text>` clicks a category; a section or a page inside it takes a `click` after it.
 
 ## Sub-features
 
@@ -20,10 +20,10 @@ Preconditions:
 
 - `seed showcase`, which installs Fake Channel, Fake Sources, Fake Tube and Fake Live.
 
-- **Extension page.** Commands: `settings Extensions`, `click Fake Channel`, `expect Can reach`, `shot extension-page`.
-- **Switch language.** Commands: `settings Language`, `click System default`, `click 简体中文`, `expect 语言`, `shot language-zh`. The whole UI is now in Chinese, with the top bar reading 动态 · 媒体库 · 浏览.
+- **Extension page.** Commands: `settings Sources & extensions`, `click Installed`, `click Fake Channel`, `expect Can reach`, `shot extension-page`.
+- **Switch language.** Commands: `settings Appearance & accessibility`, `click System default`, `click 简体中文`, `expect 语言`, `shot language-zh`. The whole UI is now in Chinese, with the top bar reading 动态 · 媒体库 · 浏览.
 - **Stored.** `sql.py build/verify/<run> "SELECT value FROM settings WHERE key='device.language'"` returns `zh-CN`.
-- **Shortcuts (desktop).** Commands: `settings Keyboard shortcuts`, `expect Reset all shortcuts`, `tag key-add-ToggleMute`, `expect Press keys…`.
+- **Shortcuts (desktop).** Commands: `settings Appearance & accessibility`, `click Keyboard shortcuts`, `expect Reset all shortcuts`, `tag key-add-ToggleMute`, `expect Press keys…`.
 - **Proof.** `journeys/settings-language.journey` and `journeys/settings-shortcuts.journey`.
 
 ## Gotchas

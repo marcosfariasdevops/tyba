@@ -37,9 +37,9 @@ class ScoreScaleUiTest : UiTest() {
         assertEquals(4, info.steps)
     }
 
-    @Test fun historySettingsShowOneScaleRowPerType() = runComposeUiTest(1300, 900) {
+    @Test fun trackingSettingsShowOneScaleRowPerType() = runComposeUiTest(1300, 900) {
         val graph = testGraph()
-        setContent { TestHost(graph, shell = testShell(expanded = true)) { SectionContent(testSettingsModel(graph), SettingsSection.TRACKERS, SettingsSection.TRACKERS, rememberSettingsSlots(lock = null, onJoinWatch = {})) } }
+        setContent { TestHost(graph, shell = testShell(expanded = true)) { SectionContent(testSettingsModel(graph), SettingsSection.TRACKING, SettingsSection.TRACKING, rememberSettingsSlots(lock = null, onJoinWatch = {})) } }
         waitForIdle()
         listOf("Series and videos", "Podcasts", "Music", "Comics", "Books").forEach { onNodeWithText(it).assertExists() }
         onAllNodesWithText("5 stars").assertCountEquals(2)

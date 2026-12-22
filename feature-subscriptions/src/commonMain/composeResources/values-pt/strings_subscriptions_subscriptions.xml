@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="subs_empty">Nenhuma inscrição ainda. Busque em Explorar, ou adicione um feed ou importe em Configurações › Dados e backup.</string>
+    <string name="subs_empty">Nenhuma inscrição ainda. Busque em Explorar, adicione um feed em Configurações › Feed e biblioteca ou importe em Configurações › Dispositivos, sincronização e backup.</string>
     <string name="subs_source_missing">%1$s · nenhuma extensão instalada</string>
     <string name="subs_groups_menu">Grupos…</string>
     <string name="subs_groups_title">Grupos</string>

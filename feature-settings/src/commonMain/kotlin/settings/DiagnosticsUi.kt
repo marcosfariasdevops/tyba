@@ -101,7 +101,7 @@ private fun mb(kb: Long?) = kb?.let { ((it + 512) / 1024).toString() } ?: "-"
 
 private enum class DiagnosticsPart { CRASHES, MEMORY }
 
-/** Settings > About > Diagnostics: crash reports and the memory history, both kept on this device until the user shares them. */
+/** Settings > About & diagnostics > Diagnostics: crash reports and the memory history, both kept on this device until the user shares them. */
 @Composable
 fun DiagnosticsPage(onClose: () -> Unit) {
     var part by remember { mutableStateOf<DiagnosticsPart?>(null) }
