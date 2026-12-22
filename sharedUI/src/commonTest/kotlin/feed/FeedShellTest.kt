@@ -144,6 +144,7 @@ class FeedShellTest : UiTest() {
             layout = core.density,
             installedSources = core.sources,
             artwork = WorkArtUseCase(graph.subscriptions, graph.artwork),
+            views = graph.get(),
             clock = { now },
             handle = handle,
         ).also { made += it }
@@ -546,6 +547,37 @@ class FeedShellTest : UiTest() {
 
         val applied = vm.uiState.first { it.draft == null && it.selection.sources == setOf("rss") }
         assertEquals(before.copy(sources = setOf("rss")), applied.listFilter)
+    }
+
+    /** On a wide window the editor is a pane beside the chips. */
+    @Test fun aChipUsedWhileTheEditorIsOpenOutlivesItsApply() = runTest {
+        seedTwoFamilies()
+        val vm = viewModel()
+        vm.uiState.first { it.mediaChoices.size == 3 }
+        vm.select(FeedFilter(sources = setOf("rss")))
+        vm.openEditor()
+        vm.pickMedia(FeedKind.COMICS)
+        vm.uiState.first { it.draft?.included?.get(FacetKind.MEDIA) == setOf(FacetValue(FacetKind.MEDIA, ContentType.COMIC.name)) }
+        vm.removeApplied(AppliedChoice.Source("rss"))
+        vm.applyDraft()
+        assertEquals(FeedFilter(types = setOf(ContentType.COMIC)), vm.uiState.first { it.draft == null && it.selection.types.isNotEmpty() && it.selection.sources.isEmpty() }.selection)
+
+        vm.openEditor()
+        vm.clearFilters()
+        vm.applyDraft()
+        assertEquals(FeedFilter(), vm.uiState.first { it.draft == null && it.selection.types.isEmpty() }.selection)
+    }
+
+    @Test fun showingFinishedItemsWhileTheEditorIsOpenOutlivesItsApply() = runTest {
+        seedFeed(item("a", "A video", 1))
+        val vm = viewModel()
+        vm.hideWatched(true)
+        vm.uiState.first { it.hideWatched }
+        vm.openEditor()
+        vm.hideWatched(false)
+        assertFalse(watched in vm.uiState.first { it.draft != null && !it.hideWatched }.draft?.excluded?.get(FacetKind.STATUS).orEmpty())
+        vm.applyDraft()
+        assertFalse(vm.uiState.first { it.draft == null && !it.hideWatched }.hideWatched)
     }
 
     @Test fun cancelDraftDiscardsEditsAndKeepsTheCommittedSelection() = runTest {

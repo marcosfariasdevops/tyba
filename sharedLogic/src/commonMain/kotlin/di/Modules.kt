@@ -72,6 +72,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.titles.titlesModule
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.trackersModule
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.RoomTrackingRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.TrackingRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.views.SavedViewRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.views.StoredSavedViewRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.watch.watchModule
 import org.koin.core.module.Module
 import org.koin.dsl.module
@@ -143,6 +145,7 @@ public val repositoryModule: Module get() = module {
     }
     single<QueueRepository> { RoomQueueRepository(get(), get()) }
     single<TrackingRepository> { RoomTrackingRepository(get(), get(), get(), get(), get(Clock), get(DefaultDispatcher)) }
+    single<SavedViewRepository> { StoredSavedViewRepository(get(), get(Clock)) }
     single<StreamRepository> {
         RoomStreamRepository(
             feedDao = get(),
@@ -201,10 +204,10 @@ public val repositoryModule: Module get() = module {
     single { FeedWrites(get(), get(), get(), get(), get(Clock)) }
     single { FeedReads(get(), get(), get(), get(), get(DefaultDispatcher)) }
     single<ChannelRepository> { RoomChannelRepository(get(), get(), get(), get(), get(), get(), get(Clock)) }
-    single<GroupRepository> { RoomGroupRepository(get(), get(), get(), get(), get(), get(BackgroundScope), get(), get(Clock)) }
+    single<GroupRepository> { RoomGroupRepository(get(), get(), get(), get(), get(), get(BackgroundScope), get(), get(Clock), get()) }
     single<FeedRepository> { RoomFeedRepository(get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get(BackgroundScope), get(Clock)) }
     single<FeedShares> { RoomFeedShares(get(), get()) }
-    single<FeedHighlights> { RoomFeedHighlights(get(), get(), get(), get(), get(Clock)) }
+    single<FeedHighlights> { RoomFeedHighlights(get(), get(), get(), get(), get(Clock), get(DefaultDispatcher)) }
     single<SubscriptionRepository> { RoomSubscriptionRepository(get(), get(), get(), get(), get(), get(), get(), get(), get(), get(Clock)) }
     single<PlaylistRepository> { RoomPlaylistRepository(get(), get(), get(), get(), get(), get(Clock)) }
     single { LinkResolver(get(), get(), get(BackgroundScope), get(DefaultDispatcher)) }

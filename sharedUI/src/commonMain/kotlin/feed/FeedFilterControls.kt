@@ -38,6 +38,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.filter.FacetHeader
 import io.gitlab.marcosfariasdev.tyba.sharedui.filter.FacetRow
 import io.gitlab.marcosfariasdev.tyba.sharedui.filter.FilterQuickRow
 import io.gitlab.marcosfariasdev.tyba.sharedui.filter.Polarity
+import io.gitlab.marcosfariasdev.tyba.sharedui.filter.SavedViewsButton
+import io.gitlab.marcosfariasdev.tyba.sharedui.filter.SavedViewsPicker
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.feed_frequency
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.feed_frequency_help
@@ -87,6 +89,7 @@ internal fun FeedQuickRow(
     applied: Int,
     filtersOpen: Boolean,
     onToggleFilters: () -> Unit,
+    views: SavedViewsPicker? = null,
 ) = FilterQuickRow(
     families = choices.mapNotNull { it.family },
     picked = (chip as? MediaChipState.Single)?.family,
@@ -96,6 +99,7 @@ internal fun FeedQuickRow(
     tag = "feed",
     onPick = onPickMedia,
     onToggleFilters = onToggleFilters,
+    views = views?.let { { SavedViewsButton(it) } },
 )
 
 /** The [FacetRow] of a choice of the scope, which also opens the subscriptions it stands for. */

@@ -144,6 +144,7 @@ class FeedViewModelTest : UiTest() {
             layout = core.density,
             installedSources = core.sources,
             artwork = WorkArtUseCase(graph.subscriptions, graph.artwork),
+            views = graph.get(),
             clock = { now },
             handle = handle,
         ).also { made += it }
