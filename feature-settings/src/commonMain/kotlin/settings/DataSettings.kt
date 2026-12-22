@@ -472,7 +472,7 @@ fun autoBackupFolder(prefs: PrefStore): AutoBackupFolder = object : AutoBackupFo
     }
 }
 
-/** A slider row for a setting: [title] and [valueLabel] above, the slider below; [onFinished] gets the value when the drag ends. */
+/** A slider row for [setting]: its title and [valueLabel] above, the slider below; [onFinished] gets the value when the drag ends. */
 @Composable
 private fun SliderSetting(
     setting: Setting,
