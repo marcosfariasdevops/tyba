@@ -12,6 +12,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.distractions.distractions
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.distractions.distractionsNow
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ContentGatekeeper
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ContentVisibility
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.FeedKind
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.isSeriesMedia
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefStore
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.work.WorkKey
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -30,7 +32,7 @@ public sealed interface InboxGroupKey {
 
 /**
  * One pending Inbox group: its key, title, pending entry count and event-time range. [follows] are the followed channels and series that
- * brought its entries and [contentTypes] the entries' types. [visibility] is [ContentVisibility.BLUR] when the content gate blurs every
+ * brought its entries, [contentTypes] the entries' types and [families] their media families. [visibility] is [ContentVisibility.BLUR] when the content gate blurs every
  * entry, so the title and artwork are masked too; a group the gate hides is not listed.
  */
 public data class InboxGroup(
@@ -42,6 +44,7 @@ public data class InboxGroup(
     val follows: Set<SubKey> = emptySet(),
     val contentTypes: Set<ContentType> = emptySet(),
     val visibility: ContentVisibility = ContentVisibility.SHOW,
+    val families: Set<FeedKind> = emptySet(),
 )
 
 /**
@@ -103,7 +106,7 @@ internal class RoomInboxRepository(
 ) : InboxRepository {
     // why: these queries read subscriptions and feed_items, which a refresh round writes for every follow, so an unchanged result is not emitted again
     override fun pendingGroups(filter: InboxFilter): Flow<List<InboxGroup>> = combine(db.pendingParts(prefs), gatekeeper.contentGate()) { parts, gate ->
-        inboxGroups(parts.filter { filter.accepts(SubKey(it.subSource, it.subCreatorId), it.type) }, gate)
+        inboxGroups(parts.filter { filter.accepts(SubKey(it.subSource, it.subCreatorId), it.type, it.videoSeries) }, gate)
     }.distinctUntilChanged()
 
     override fun entries(key: InboxGroupKey, filter: InboxFilter): Flow<List<InboxEvent>> = gatekeeper.gated(
@@ -112,7 +115,7 @@ internal class RoomInboxRepository(
             when (key) {
                 is InboxGroupKey.Series -> db.inbox().observeSeriesEntries(key.work.source, key.work.seriesId, shorts, lives, membersOnly)
                 is InboxGroupKey.Publisher -> db.inbox().observePublisherEntries(key.subSource, key.subCreatorId, shorts, lives, membersOnly)
-            }.map { events -> events.filter { filter.accepts(it.follow, it.type) && it.passes(rules) } }
+            }.map { events -> events.listedUnder(filter, rules) }
         },
     ).distinctUntilChanged()
 
@@ -137,7 +140,7 @@ internal class RoomInboxRepository(
             tx.immediateTransaction {
                 // why: a group acknowledgement covers what the group lists, so an entry a filter, a rule or the gate hides stays pending
                 val listed = keys.flatMap { key ->
-                    gate.visible(pendingOf(key, olderThanMillis, rules)).filter { filter.accepts(it.follow, it.type) && it.passes(rules) }
+                    gate.visible(pendingOf(key, olderThanMillis, rules)).listedUnder(filter, rules)
                 }
                 acknowledgeKeys(listed.mapTo(HashSet()) { it.entryKey }, InboxAckOrigin.MARK_SEEN)
             }
@@ -155,6 +158,13 @@ internal class RoomInboxRepository(
                 }
             }
         }
+    }
+
+    /** The events [filter] and [rules] leave of these. */
+    private suspend fun List<InboxEvent>.listedUnder(filter: InboxFilter, rules: Distractions): List<InboxEvent> {
+        // why: a group's entries come from few follows, and their kind is what tells a series' video without an entry from a channel's
+        val follows = mapTo(HashSet()) { it.follow }.associateWith { db.subscriptions().get(it.source, it.creatorId)?.kind }
+        return filter { filter.accepts(it.follow, it.type, it.isSeriesMedia(follows[it.follow])) && it.passes(rules) }
     }
 
     private suspend fun pendingOf(key: InboxGroupKey, olderThanMillis: Long?, rules: Distractions): List<InboxEvent> = when (key) {

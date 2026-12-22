@@ -16,16 +16,9 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.MenuBook
-import androidx.compose.material.icons.filled.AutoStories
 import androidx.compose.material.icons.filled.ExpandLess
 import androidx.compose.material.icons.filled.ExpandMore
-import androidx.compose.material.icons.filled.Headphones
-import androidx.compose.material.icons.filled.Mic
 import androidx.compose.material.icons.filled.MoreVert
-import androidx.compose.material.icons.filled.MusicNote
-import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material.icons.filled.Sensors
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
@@ -40,14 +33,15 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
+import io.gitlab.marcosfariasdev.tyba.extensionapi.ItemKind
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.FeedItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ContentVisibility
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.feedKind
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.CardShape
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.cardShape
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
@@ -56,7 +50,7 @@ import io.gitlab.marcosfariasdev.tyba.uicore.resources.player_play
 import org.jetbrains.compose.resources.stringResource
 
 /**
- * What one work group draws (docs/ui.md): its title and real content type, its cover (custom first, then the series poster,
+ * What one work group draws (docs/ui.md): its title and its entries' content type, its cover (custom first, then the series poster,
  * then the primary entry's thumbnail), the count line that is never cut, the numbers line that may be cut, its progress and
  * how many entries it groups. [primary] is the newest entry: its state, menu and thumbnail fallback.
  */
@@ -78,7 +72,7 @@ class WorkGroupUi(
 )
 
 /**
- * One card for entries of a work (History, Feed and Updates): cover with the work's type badge, title, count line, numbers line,
+ * One card for entries of a work (History, Feed and Updates): cover in the series' shape with the badge of its media family, title, count line, numbers line,
  * progress bar and an expand button; tapping opens the work and the overflow menu is the primary entry's.
  */
 @OptIn(ExperimentalFoundationApi::class)
@@ -101,7 +95,9 @@ fun WorkGroupCard(
     if (visibility == ContentVisibility.HIDE) return
     val blurred = visibility == ContentVisibility.BLUR
     val interaction = remember { MutableInteractionSource() }
-    val artShape = cardShape(group.contentType)
+    // why: a group stands for its series, so its cover has the series' shape: a poster for videos too, a square for audio
+    val artShape = cardShape(group.contentType, ItemKind.SERIES)
+    val family = group.contentType.feedKind(series = true)
     val shape = MaterialTheme.shapes.largeIncreased
     val base = rememberThumbnailCandidates(item, artShape)
     val candidates = remember(group.poster, base) { listOfNotNull(group.poster) + base.filter { it != group.poster } }
@@ -139,8 +135,8 @@ fun WorkGroupCard(
             )
             BadgeBox(Modifier.align(Alignment.BottomStart).padding(Spacing.sm), color = Scrim) {
                 Row(horizontalArrangement = Arrangement.spacedBy(3.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Icon(typeIcon(group.contentType), null, Modifier.size(14.dp), tint = OnScrim)
-                    Text(stringResource(typeLabel(group.contentType)), style = type.labelSmall, color = OnScrim)
+                    Icon(family.itemIcon, null, Modifier.size(14.dp), tint = OnScrim)
+                    Text(stringResource(family.itemLabel), style = type.labelSmall, color = OnScrim)
                 }
             }
         }
@@ -236,14 +232,4 @@ fun WorkGroupCardSkeleton(modifier: Modifier = Modifier, shape: CardShape = Card
             }
         }
     }
-}
-
-private fun typeIcon(type: ContentType): ImageVector = when (type) {
-    ContentType.VIDEO -> Icons.Default.PlayArrow
-    ContentType.LIVE -> Icons.Default.Sensors
-    ContentType.PODCAST -> Icons.Default.Mic
-    ContentType.MUSIC -> Icons.Default.MusicNote
-    ContentType.COMIC -> Icons.AutoMirrored.Filled.MenuBook
-    ContentType.BOOK -> Icons.Default.AutoStories
-    ContentType.AUDIOBOOK -> Icons.Default.Headphones
 }

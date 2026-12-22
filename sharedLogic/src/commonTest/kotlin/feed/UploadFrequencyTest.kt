@@ -84,7 +84,7 @@ class UploadFrequencyTest {
     }
 
     @Test fun offeredFrequenciesComeOnlyFromTheShownSubscriptions() {
-        for (kind in listOf(FeedKind.VIDEOS, FeedKind.COMICS, FeedKind.MUSIC, FeedKind.DYNAMIC, FeedKind.AUTOMATIC, null)) {
+        for (kind in FeedKind.entries) {
             assertEquals(emptyList(), offeredFrequencies(kind))
         }
         val subs = listOf(
@@ -93,10 +93,11 @@ class UploadFrequencyTest {
             Subscription("a", "music", "music", uploadGapMillis = 30 * DAY_MILLIS, family = "MUSIC"),
             Subscription("a", "podcast", "podcast", uploadGapMillis = 15 * DAY_MILLIS, family = "PODCAST"),
         )
-        assertEquals(listOf(UploadFrequency.BIWEEKLY), offeredFrequencies(FeedKind.VIDEOS, subs))
+        assertEquals(emptyList(), offeredFrequencies(FeedKind.VIDEOS, subs))
+        assertEquals(listOf(UploadFrequency.BIWEEKLY), offeredFrequencies(FeedKind.SERIES, subs))
         assertEquals(listOf(UploadFrequency.WEEKLY), offeredFrequencies(FeedKind.COMICS, subs))
         assertEquals(listOf(UploadFrequency.MONTHLY), offeredFrequencies(FeedKind.MUSIC, subs))
-        assertEquals(listOf(UploadFrequency.BIWEEKLY), offeredFrequencies(null, subs))
+        assertEquals(listOf(UploadFrequency.BIWEEKLY), offeredFrequencies(FeedKind.PODCASTS, subs))
         assertEquals(
             listOf(UploadFrequency.WEEKLY, UploadFrequency.BIWEEKLY, UploadFrequency.MONTHLY),
             offeredFrequencies(FeedKind.DYNAMIC, subs),
@@ -114,7 +115,7 @@ class UploadFrequencyTest {
                 for (gap in gaps) {
                     val sub = Subscription("a", "sub", "sub", uploadGapMillis = gap, family = family.name, kind = kind)
                     val bucket = uploadFrequency(gap, family, kind)
-                    val offered = offeredFrequencies(family.feedKind(), listOf(sub))
+                    val offered = offeredFrequencies(sub.feedKind(family), listOf(sub))
                     assertTrue(bucket in offered, "$family $kind gap $gap: $bucket not in $offered")
                     assertTrue(bucket in offeredFrequencies(FeedKind.DYNAMIC, listOf(sub)), "$family $kind gap $gap: $bucket not in Dynamic")
                 }

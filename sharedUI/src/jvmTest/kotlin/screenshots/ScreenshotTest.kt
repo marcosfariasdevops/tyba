@@ -13,6 +13,7 @@ import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isRoot
 import androidx.compose.ui.test.onAllNodesWithTag
@@ -38,24 +39,31 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.ThemeMode
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.ThemeModePref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.ThemePalette
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.ThemePalettePref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.ChannelCacheEntry
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.FeedItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.FollowState
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.HistoryEntry
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.InboxDiscovery
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.InboxEvent
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Subscription
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.SubscriptionKind
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TrackStatus
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TrackedWork
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.testDatabase
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ContentGate
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.SfwStyle
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.FeedStart
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.FeedStartPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.toPlayItem
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.withTags
 import io.gitlab.marcosfariasdev.tyba.sharedui.TestApp
 import io.gitlab.marcosfariasdev.tyba.sharedui.TestHost
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.AppBar
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.DesktopUi
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.LibrarySection
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LinkEvents
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalContentGate
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.StartSectionPref
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.TybaDark
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.TybaLight
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.TybaTheme
@@ -82,6 +90,7 @@ import io.gitlab.marcosfariasdev.tyba.uicore.resources.about_changelog
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.about_title
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.feed_view
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.layout_list
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.nav_back
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.nav_settings
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.nav_subscriptions
 import kotlinx.coroutines.runBlocking
@@ -238,6 +247,54 @@ class ScreenshotTest {
     }
 
     @Test fun feedMusic() = every("feed-music", seedMore = ::startOnMusic)
+
+    /** One follow of each family with new entries, on top of the showcase's videos, lives, music and podcasts. */
+    private suspend fun seedFamilies(graph: TestGraph, thumbs: Thumbs) {
+        val hour = 3_600_000L
+        val show = publisher("fm-show", "Harbor Lights", thumbs.thumb(6)).copy(kind = SubscriptionKind.SERIES)
+        val anime = publisher("fm-anime", "Paper Moon Station", thumbs.thumb(2)).copy(kind = SubscriptionKind.SERIES)
+        val comic = publisher("fm-comic", "Lantern Street", thumbs.thumb(5)).copy(kind = SubscriptionKind.SERIES)
+        val podcast = publisher("fm-podcast", "Slow Software Stories", thumbs.square(4))
+        val books = publisher("fm-books", "Fixture Press", thumbs.square(0))
+        val audiobooks = publisher("fm-audiobooks", "The Reading Room", thumbs.square(7))
+        graph.db.subscriptions().insertIgnore(listOf(show, anime, comic, podcast, books, audiobooks))
+        fun upload(follow: Subscription, n: Int, type: ContentType, title: String, thumb: String, hoursAgo: Int, entry: EntryRef? = null) = FeedItem(
+            follow.source, "${follow.creatorId}-$n", follow.creatorId, follow.name, type, title, "https://fake-tube.example.com/${follow.creatorId}/$n", thumbnail = thumb,
+            durationSeconds = if (type == ContentType.COMIC || type == ContentType.BOOK) null else 1_500L * n, publishedAtMillis = NOW - hoursAgo * hour, fetchedAtMillis = NOW - hoursAgo * hour, entry = entry,
+        )
+        fun entry(follow: Subscription, n: Int) = EntryRef(follow.creatorId, follow.name, "s1", 1, n.toDouble())
+        graph.publish(
+            (1..3).map { n -> upload(show, n, ContentType.VIDEO, "Episode $n: the long way to the pier", thumbs.thumb(n), 8 - 2 * n, entry(show, n)) } +
+                upload(anime, 1, ContentType.VIDEO, "Episode 1: a ticket for two", thumbs.thumb(3), 1, entry(anime, 1)) +
+                upload(comic, 1, ContentType.COMIC, "Chapter 1", thumbs.thumb(5), 1, entry(comic, 1)) +
+                (1..2).map { n -> upload(podcast, n, ContentType.PODCAST, "Story $n: the release that would not end", thumbs.square(4), 5 * n) } +
+                (1..3).map { n -> upload(books, n, ContentType.BOOK, "A Field Guide to Fixtures, volume $n", thumbs.thumb(n + 2), 1 + 3 * n) } +
+                (1..3).map { n -> upload(audiobooks, n, ContentType.AUDIOBOOK, "The Keeper of Tests, part $n", thumbs.square(n + 4), 2 + 3 * n) },
+        )
+    }
+
+    // why: on a phone the later families wait in the row's More menu
+    private fun ComposeUiTest.pickFamily(family: String) {
+        waitUntil(timeoutMillis = 10_000) { onAllNodesWithTag("feed-media-more").fetchSemanticsNodes().isNotEmpty() || onAllNodesWithTag("feed-media-$family").fetchSemanticsNodes().isNotEmpty() }
+        if (onAllNodesWithTag("feed-media-$family").fetchSemanticsNodes().isEmpty()) clickTag("feed-media-more")
+        clickTag("feed-media-$family")
+    }
+
+    /** Every family in one list: the row's overflow, and each family's artwork shape and name. */
+    @Test fun feedFamilies() = everyClass("feed-families", ::seedFamilies) { waitUntil(timeoutMillis = 10_000) { onAllNodesWithTag("feed-media-SERIES").fetchSemanticsNodes().isNotEmpty() || onAllNodesWithTag("feed-media-more").fetchSemanticsNodes().isNotEmpty() } }
+
+    @Test fun feedFamiliesMore() = listOf(false, true).forEach { shot(Width.COMPACT, it, "feed-families-more", ::seedFamilies) { clickTag("feed-media-more") } }
+
+    @Test fun feedMediaSeries() = everyClass("feed-media-series", ::seedFamilies) { pickFamily("SERIES") }
+
+    @Test fun feedMediaPodcasts() = everyClass("feed-media-podcasts", ::seedFamilies) { pickFamily("PODCASTS") }
+
+    @Test fun feedMediaBooks() = everyClass("feed-media-books", ::seedFamilies) { pickFamily("BOOKS") }
+
+    @Test fun feedMediaAudiobooks() = everyClass("feed-media-audiobooks", ::seedFamilies) { pickFamily("AUDIOBOOKS") }
+
+    /** The Inbox names each group's family beside its count. */
+    @Test fun feedInboxFamilies() = everyClass("feed-inbox-families", ::seedFamilies) { clickTag("feed-mode-inbox") }
 
     // why: the Feed's highlights row (docs/ui.md) needs drowned subscriptions, and the start-up round rewrites every upload gap from the items, so each channel
     // here has items at the cadence its gap says: two hourly channels bury a weekly one, and a comic series is drowned by its volume alone
@@ -398,7 +455,78 @@ class ScreenshotTest {
         richDetail(links, rating = ContentRating.EROTICA, cover = thumbs.thumb(5), banner = thumbs.thumb(1))
     }
 
-    @Test fun library() = every("library") { open(s(Res.string.nav_library)) }
+    /** Saved works of several families, lists and tags, three of them opened; the pages of two are cached, so they open with no extension. */
+    private suspend fun seedCollection(graph: TestGraph, thumbs: Thumbs) {
+        val hour = 3_600_000L
+        fun work(n: Int, id: String, title: String, type: ContentType, status: TrackStatus, progress: Int, total: Int?, score: Int? = null, vararg tags: String) = TrackedWork(
+            COMICS_SOURCE, id, type, title, "https://fake-tube.example.com/$id", thumbs.thumb(n), status, score, progress, total, addedAtMillis = NOW - n * hour, updatedAtMillis = NOW - n * hour,
+        ).withTags(tags.toList())
+        listOf(
+            work(0, "cw-show", "Harbor Lights", ContentType.VIDEO, TrackStatus.CURRENT, 3, 12, 80, "Cozy"),
+            work(1, "cw-comic", "Lantern Street", ContentType.COMIC, TrackStatus.CURRENT, 11, null, null, "Cozy"),
+            work(2, "cw-book", "A Field Guide to Fixtures", ContentType.BOOK, TrackStatus.REPEATING, 1, 1, 90),
+            work(3, "cw-anime", "Paper Moon Station: the long way back to the pier", ContentType.VIDEO, TrackStatus.COMPLETED, 24, 24, 95, "Best adaptations"),
+            work(4, "cw-planned", "Night Shift", ContentType.COMIC, TrackStatus.PLANNED, 0, 40),
+            work(5, "cw-audio", "The Keeper of Tests", ContentType.AUDIOBOOK, TrackStatus.PAUSED, 2, 9),
+            work(6, "cw-dropped", "Static on Channel Nine", ContentType.VIDEO, TrackStatus.DROPPED, 1, 10, 40),
+        ).forEach { graph.db.tracked().upsert(it) }
+        fun opened(id: String, title: String, n: Int, type: ContentType, name: String, hoursAgo: Int, position: Long, length: Long, finished: Boolean = false) = HistoryEntry(
+            COMICS_SOURCE, "$id-$n", type, name, "https://fake-tube.example.com/$id/$n", positionMillis = position, durationMillis = length, finished = finished,
+            lastWatchedAtMillis = NOW - hoursAgo * hour, entry = EntryRef(id, title, "s1", 1, n.toDouble()),
+        )
+        graph.db.history().insertAll(
+            listOf(
+                opened("cw-show", "Harbor Lights", 4, ContentType.VIDEO, "The long way to the pier", 1, 700_000, 1_500_000),
+                opened("cw-comic", "Lantern Street", 11, ContentType.COMIC, "Chapter 11", 2, 23, 24, finished = true),
+                opened("cw-book", "A Field Guide to Fixtures", 1, ContentType.BOOK, "A Field Guide to Fixtures", 3, 120_000, 400_000),
+            ),
+        )
+        graph.db.subscriptions().insertIgnore(listOf(publisher("cw-comic", "Lantern Street", thumbs.thumb(1)).copy(kind = SubscriptionKind.SERIES)))
+        suspend fun cache(id: String, key: String, json: String) = graph.db.channelCache().put(ChannelCacheEntry(COMICS_SOURCE, id, key, json, NOW))
+        listOf(Triple("cw-show", "Harbor Lights", 0), Triple("cw-comic", "Lantern Street", 1)).forEach { (id, title, cover) ->
+            val type = if (id == "cw-comic") "comic" else "video"
+            cache(id, "series", """{"id":"$id","title":"$title","url":"https://fake-tube.example.com/$id","type":"$type","poster":"${thumbs.thumb(cover)}","year":2024,"genres":["Mystery","Slice of life"],"description":"Two keepers and one lamp, on a pier that nobody visits.","sections":[{"id":"s1","title":"Part 1","number":1,"entryCount":4}]}""")
+            val entries = (1..4).joinToString(",") { n -> """{"id":"$id-$n","type":"$type","title":"Entry $n","url":"https://fake-tube.example.com/$id/$n","thumbnail":"${thumbs.thumb(n)}","entry":{"seriesId":"$id","seriesTitle":"$title","sectionId":"s1","section":1,"number":$n}}""" }
+            cache(id, "season:s1", """{"items":[$entries]}""")
+        }
+    }
+
+    private fun ComposeUiTest.openWork(title: String) {
+        open(s(Res.string.nav_library))
+        waitUntil(timeoutMillis = 10_000) { onAllNodes(hasTestTag("tracked-card") and hasContentDescription(title)).fetchSemanticsNodes().isNotEmpty() }
+        onNode(hasTestTag("tracked-card") and hasContentDescription(title)).performScrollTo().performClick()
+        waitForIdle()
+    }
+
+    /** All works: the Continue row, the filters and the grid. */
+    @Test fun library() = everyClass("library", ::seedCollection) {
+        open(s(Res.string.nav_library))
+        waitUntil(timeoutMillis = 10_000) { onAllNodesWithTag("continue-row").fetchSemanticsNodes().isNotEmpty() }
+    }
+
+    @Test fun libraryNoMatches() = everyClass("library-no-matches", ::seedCollection) {
+        open(s(Res.string.nav_library))
+        clickTag("collection-status")
+        clickTag("collection-status-DROPPED")
+        clickTag("collection-tag")
+        clickTag("collection-tag-Cozy")
+    }
+
+    /** The list of statuses, tags and sections, a pane of its own on a phone. */
+    @Test fun librarySections() = listOf(false, true).forEach { dark ->
+        shot(Width.COMPACT, dark, "library-sections", ::seedCollection) {
+            open(s(Res.string.nav_library))
+            open(s(CoreRes.string.nav_back), description = true)
+        }
+    }
+
+    @Test fun libraryHistory() = every("library-history", seedMore = { graph, _ -> graph.prefs.set(StartSectionPref, LibrarySection.HISTORY) }) { open(s(Res.string.nav_library)) }
+
+    /** Saved and not followed: the page offers Follow beside the list. */
+    @Test fun seriesSaved() = everyClass("series-saved", ::seedCollection) { openWork("Harbor Lights") }
+
+    /** Saved and followed. */
+    @Test fun seriesFollowed() = everyClass("series-followed", ::seedCollection) { openWork("Lantern Street") }
 
     @Test fun browse() = every("browse") { open(s(Res.string.nav_browse)) }
 

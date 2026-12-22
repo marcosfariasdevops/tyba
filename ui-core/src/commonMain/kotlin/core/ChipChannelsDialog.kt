@@ -46,7 +46,9 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Group
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.SubKey
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.key
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.FeedKind
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.UploadFrequency
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.feedKind
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.groups.GroupedSubscriptions
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.channel_open
@@ -63,6 +65,9 @@ sealed interface ChipInspect {
     data class UserGroup(val group: Group) : ChipInspect
     data class AutoCategory(val category: String) : ChipInspect
     data class Type(val type: ContentType) : ChipInspect
+
+    /** The videos and lives of a series, the media family beside the types. */
+    data object Series : ChipInspect
     data class Frequency(val frequency: UploadFrequency) : ChipInspect
 }
 
@@ -122,7 +127,7 @@ private suspend fun AwaitPointerEventScope.consumeUntilReleased(first: PointerEv
  * Lists the subscribed channels currently included or matched in [target] (user group or auto-category),
  * letting the user jump straight to a channel or open [GroupsScreen] focused on it. [grouped] is `GroupRepository.grouped`, null while it
  * loads; [categoriesOf] is `GroupRepository.channelCategories`, read only for an auto-category; [typesOf] and [frequenciesOf] list the
- * channels of a type or frequency chip. With [onSetExcluded], the dialog also offers to exclude the tag from the Feed or include it back.
+ * channels of a type, series or frequency chip. With [onSetExcluded], the dialog also offers to exclude the tag from the Feed or include it back.
  */
 @Composable
 fun ChipChannelsDialog(
@@ -155,7 +160,9 @@ fun ChipChannelsDialog(
                     }
                 }
 
-                is ChipInspect.Type -> all.subscriptions.filter { target.type in typesOf[it.key].orEmpty() }
+                is ChipInspect.Type -> all.subscriptions.filter { target.type in typesOf[it.key].orEmpty() && it.feedKind(target.type) != FeedKind.SERIES }
+
+                ChipInspect.Series -> all.subscriptions.filter { sub -> typesOf[sub.key].orEmpty().any { sub.feedKind(it) == FeedKind.SERIES } }
 
                 is ChipInspect.Frequency -> all.subscriptions.filter { frequenciesOf[it.key] == target.frequency }
             }.sortedBy { it.name.lowercase() }
@@ -167,12 +174,13 @@ fun ChipChannelsDialog(
         is ChipInspect.UserGroup -> target.group.name
         is ChipInspect.AutoCategory -> categoryLabelOrSourceName(target.category)
         is ChipInspect.Type -> stringResource(typeLabel(target.type))
+        ChipInspect.Series -> stringResource(FeedKind.SERIES.itemLabel)
         is ChipInspect.Frequency -> target.frequency.name
     }
     val focus = when (target) {
         is ChipInspect.UserGroup -> GroupsFocus.UserGroup(target.group.id)
         is ChipInspect.AutoCategory -> GroupsFocus.AutoCategory(target.category)
-        is ChipInspect.Type, is ChipInspect.Frequency -> null
+        is ChipInspect.Type, ChipInspect.Series, is ChipInspect.Frequency -> null
     }
     val manageLabel = stringResource(if (target is ChipInspect.UserGroup) CoreRes.string.groups_edit else CoreRes.string.subs_manage_groups)
     val openLabel = stringResource(CoreRes.string.channel_open)

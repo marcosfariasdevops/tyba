@@ -37,7 +37,4 @@
     <string name="notify_for_often">我常看的频道</string>
     <string name="notify_for_chosen">仅我开启的频道</string>
     <string name="notify_often_empty">还没有频道属于“常看”层级，因此在有观看记录之前不会有通知。此选择会保留。</string>
-    <string name="updates_empty">暂无更新。订阅的新上传会显示在这里，即使通知已关闭。</string>
-    <string name="updates_new">新</string>
-    <string name="updates_mark_all_read">全部标为已读</string>
 </resources>

@@ -3,6 +3,7 @@ package io.gitlab.marcosfariasdev.tyba.sharedlogic.feed
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.SubKey
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Subscription
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.SubscriptionKind
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
@@ -14,6 +15,7 @@ class OfferedSourcesTest {
         Subscription("both", "bv", "Both video"),
         Subscription("both", "bc", "Both comic"),
         Subscription("pod", "p", "Podcast", family = "PODCAST"),
+        Subscription("show", "s", "Show", family = "VIDEO", kind = SubscriptionKind.SERIES),
     )
 
     private val types = mapOf(
@@ -27,11 +29,13 @@ class OfferedSourcesTest {
     @Test fun typeKindsOfferTheSourcesOfSubscriptionsOfTheFamily() {
         assertEquals(listOf("vids", "both"), offeredSources(FeedKind.VIDEOS, subs, types))
         assertEquals(listOf("mix", "comic", "both"), offeredSources(FeedKind.COMICS, subs, types))
+        assertEquals(listOf("show"), offeredSources(FeedKind.SERIES, subs, types))
+        assertEquals(listOf("pod"), offeredSources(FeedKind.PODCASTS, subs, types))
         assertEquals(emptyList(), offeredSources(FeedKind.MUSIC, subs, types))
     }
 
     @Test fun allAndAutomaticOfferEverySourceOnce() {
-        assertEquals(listOf("vids", "mix", "comic", "both", "pod"), offeredSources(FeedKind.DYNAMIC, subs, types))
-        assertEquals(listOf("vids", "mix", "comic", "both", "pod"), offeredSources(FeedKind.AUTOMATIC, subs, types))
+        assertEquals(listOf("vids", "mix", "comic", "both", "pod", "show"), offeredSources(FeedKind.DYNAMIC, subs, types))
+        assertEquals(listOf("vids", "mix", "comic", "both", "pod", "show"), offeredSources(FeedKind.AUTOMATIC, subs, types))
     }
 }

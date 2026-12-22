@@ -163,6 +163,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.PagedList
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.BuiltinPlaylist
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.FeedItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ContentVisibility
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.feedKind
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.CardShape
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.ChannelTarget
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.ItemActions
@@ -439,7 +440,7 @@ fun Thumbnail(
             if (squareArt && typeBadge) {
                 Badge(Alignment.BottomStart) {
                     Row(horizontalArrangement = Arrangement.spacedBy(3.dp), verticalAlignment = Alignment.CenterVertically) {
-                        BadgeIcon(if (type == ContentType.MUSIC) Icons.Default.MusicNote else Icons.Default.Mic, null)
+                        BadgeIcon(type.feedKind().itemIcon, null)
                         Text(stringResource(typeLabel(type)), style = MaterialTheme.typography.labelSmall, color = OnScrim)
                     }
                 }
@@ -1123,7 +1124,7 @@ fun MediaCard(
             }
         }
     }
-    Box(modifier.clip(MaterialTheme.shapes.largeIncreased).contrastOutline(MaterialTheme.shapes.largeIncreased).background(hoverTone(interaction)).mediaGestures(menuState, interaction, tap).mediaSemantics(item, if (blurred) blurredLabel else displayTitle, if (blurred) null else meta, status, watched, downloaded, menuState, tap != null, openChannel)) {
+    Box(modifier.clip(MaterialTheme.shapes.largeIncreased).contrastOutline(MaterialTheme.shapes.largeIncreased).background(hoverTone(interaction)).mediaGestures(menuState, interaction, tap).mediaSemantics(item, if (blurred) blurredLabel else displayTitle, if (blurred) null else meta, status ?: badge, watched, downloaded, menuState, tap != null, openChannel)) {
         if (beside != null) {
             BoxWithConstraints(Modifier.padding(Spacing.sm)) {
                 // why: as tall as a video card in the same row (16:9 artwork, the gap, two title lines and the meta line), so a row mixing both stays even
@@ -1232,7 +1233,7 @@ fun MediaRow(
     val targets = remember(item, copies) { item.channelTargets(copies) }
     var channelsDialog by remember(item.source, item.itemId) { mutableStateOf<List<ChannelTarget>?>(null) }
     val openChannel = if (creatorLink) rememberItemChannelAction(item, targets) { channelsDialog = it } else null
-    Box(modifier.fillMaxWidth().then(cardModifier).background(hoverTone(interaction)).mediaGestures(menuState, interaction, tap, onSelect).mediaSemantics(item, if (blurred) blurredLabel else displayTitle, if (blurred) null else meta, status, watched, downloaded, menuState, tap != null, openChannel, selected, moveActions)) {
+    Box(modifier.fillMaxWidth().then(cardModifier).background(hoverTone(interaction)).mediaGestures(menuState, interaction, tap, onSelect).mediaSemantics(item, if (blurred) blurredLabel else displayTitle, if (blurred) null else meta, status ?: badge, watched, downloaded, menuState, tap != null, openChannel, selected, moveActions)) {
         val thumb: @Composable () -> Unit = {
             Thumbnail(candidates, item.type, Modifier.width(rowThumbnailWidth(thumbnail, shape)).testTag("row-thumb"), item.durationSeconds, progress, watched, downloaded, if (large) MaterialTheme.shapes.large else MaterialTheme.shapes.medium, indeterminate, badge, source, item.membersOnly, item.kind == ItemKind.SERIES, aspect = shape.aspect, itemSource = item.source, decorative = true, pinned = pinned, blurred = blurred)
         }
@@ -1433,7 +1434,11 @@ fun LazyGridScope.pagedTail(
  * The grid's last entry while [list] has more pages: coming into view tells it the end is near, and again when a page lands
  * while it stays in view (a short page); [list] decides whether that pulls, or whether this is a button.
  */
-fun LazyGridScope.pagedFooter(list: PagedList, label: StringResource = CoreRes.string.browse_load_more) = item(key = "more", span = { GridItemSpan(maxLineSpan) }, contentType = "more") {
+fun LazyGridScope.pagedFooter(list: PagedList, label: StringResource = CoreRes.string.browse_load_more) = item(key = "more", span = { GridItemSpan(maxLineSpan) }, contentType = "more") { PagedFooter(list, label = label) }
+
+/** What [pagedFooter] draws, for a list that is no grid. */
+@Composable
+fun PagedFooter(list: PagedList, modifier: Modifier = Modifier, label: StringResource = CoreRes.string.browse_load_more) {
     val end by list.end.collectAsStateWithLifecycle()
     val loaded by list.loaded.collectAsStateWithLifecycle()
     when (end) {
@@ -1442,10 +1447,10 @@ fun LazyGridScope.pagedFooter(list: PagedList, label: StringResource = CoreRes.s
                 list.nearEnd()
                 onDispose {}
             }
-            Spacer(Modifier.fillMaxWidth().height(1.dp))
+            Spacer(modifier.fillMaxWidth().height(1.dp))
         }
 
-        ListEnd.BUTTON, ListEnd.BUSY -> TextButton(list::loadMore, Modifier.fillMaxWidth().padding(Spacing.sm)) {
+        ListEnd.BUTTON, ListEnd.BUSY -> TextButton(list::loadMore, modifier.fillMaxWidth().padding(Spacing.sm)) {
             Text(stringResource(if (end == ListEnd.BUSY) CoreRes.string.autoload_busy else label))
         }
 

@@ -20,6 +20,7 @@ import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isFocused
 import androidx.compose.ui.test.isPopup
 import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -78,9 +79,10 @@ class FeedInboxTest : UiTest() {
     private fun menu(id: String) = "feed-inbox-menu-$id"
 
     /** Opens the Inbox of [lib] with the app's snackbar over it, and waits for [first]. */
-    private fun ComposeUiTest.openInbox(lib: TestGraph, first: String, shell: () -> Shell = { testShell() }, onPlay: (PlayItem) -> Unit = {}) {
+    private fun ComposeUiTest.openInbox(lib: TestGraph, first: String, shell: () -> Shell = { testShell() }, keyboard: KeyboardMode? = null, onPlay: (PlayItem) -> Unit = {}) {
         setContent {
             TestHost(lib, shell = shell()) {
+                keyboard?.Capture()
                 Box {
                     FeedScreen(onPlay, onOpenSubscriptions = {})
                     NoticesHost(LocalNotices.current.host, Modifier.align(Alignment.BottomCenter))
@@ -233,6 +235,22 @@ class FeedInboxTest : UiTest() {
         waitUntil { pendingIds(lib) == setOf("a1") }
     }
 
+    @Test fun aGroupNamesEachFamilyOfItsEntries() = runComposeUiTest {
+        val lib = library(
+            item("a1", "alpha"),
+            item("a2", "alpha", ContentType.PODCAST),
+            item("e1", "show").copy(entry = EntryRef("saga", "The Saga", number = 1.0)),
+        )
+        openInbox(lib, group("alpha"))
+        for (family in listOf("Video", "Podcast", "Series")) assertTrue(onAllNodesWithText(family, useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty(), family)
+
+        onNodeWithTag("feed-media-SERIES").performClick()
+
+        gone(group("alpha"))
+        waitUntilAtLeastOneExists(hasTestTag("feed-inbox-group-series/rss/saga"))
+        onNodeWithTag("feed-inbox-mark-all").assertTextEquals("Mark seen: Series")
+    }
+
     @Test fun olderThanOffersTheAgesThatReachTheOldestEntryAndLeavesNewerOnes() = runComposeUiTest {
         val lib = library(item("a1", "alpha"), item("a2", "alpha", at = now - 40 * DAY), item("b1", "beta"))
         openInbox(lib, group("alpha"))
@@ -280,9 +298,12 @@ class FeedInboxTest : UiTest() {
 
     @Test fun keyboardFocusStaysInTheListWhenARowLeaves() = runComposeUiTest {
         val lib = library(item("a1", "alpha"), item("a2", "alpha", at = now - HOUR))
-        openInbox(lib, group("alpha"))
+        val keyboard = KeyboardMode()
+        openInbox(lib, group("alpha"), keyboard = keyboard)
         onNodeWithTag(group("alpha")).performClick()
         waitUntilAtLeastOneExists(hasTestTag("feed-inbox-seen-rss/a1"))
+        // why: the click left touch mode on, where Android gives a button no focus, so only a keyboard user can be in this place
+        runOnIdle { keyboard.use() }
         onNodeWithTag("feed-inbox-seen-rss/a1").requestFocus()
         waitUntilAtLeastOneExists(hasTestTag("feed-inbox-seen-rss/a1") and isFocused())
 

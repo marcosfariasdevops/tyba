@@ -66,6 +66,25 @@ class LibraryScopeTest {
         assertEquals(excluded, feedFilterOf(excluded.saved()))
     }
 
+    @Test fun theSeriesPickIsSavedAndMissingFromAnOlderSaveReadsAsOff() {
+        for (filter in listOf(picked.copy(series = true), picked.copy(excludedSeries = true))) {
+            assertEquals(filter, feedFilterOf(filter.saved()))
+            assertEquals(picked, feedFilterOf(filter.saved().take(9)))
+        }
+    }
+
+    @Test fun theSeriesTagMovesBetweenIncludedExcludedAndOffBesideTheTypes() {
+        val choices = ScopeChoices(listOf(news))
+        val scope = FeedFilter(types = setOf(ContentType.COMIC)).within(choices)
+        assertEquals(TagState.OFF, scope.tagState(ScopeTag.Series))
+        val included = scope.withTag(ScopeTag.Series, TagState.INCLUDED)
+        assertEquals(FeedFilter(types = setOf(ContentType.COMIC), series = true), included)
+        val excluded = included.within(choices).withTag(ScopeTag.Series, TagState.EXCLUDED)
+        assertEquals(FeedFilter(types = setOf(ContentType.COMIC), excludedSeries = true), excluded)
+        assertEquals(TagState.EXCLUDED, excluded.within(choices).tagState(ScopeTag.Series))
+        assertEquals(FeedFilter(types = setOf(ContentType.COMIC)), excluded.within(choices).withTag(ScopeTag.Series, TagState.OFF))
+    }
+
     @Test fun aTagMovesBetweenIncludedExcludedAndOff() {
         val choices = ScopeChoices(listOf(news, music), CategoryMode.VIDEO, listOf("Gaming"))
         val scope = FeedFilter().within(choices)

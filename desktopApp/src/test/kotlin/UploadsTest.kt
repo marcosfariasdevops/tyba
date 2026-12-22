@@ -68,9 +68,9 @@ class UploadsTest {
 
         override suspend fun channelUpdates(source: String): List<ChannelUpdate> = emptyList()
 
-        override fun followedTypes(): Flow<Set<ContentType>> = emptyFlow()
+        override fun followedFamilies(): Flow<Set<FeedKind>> = emptyFlow()
 
-        override fun subscriptionFamilies(): Flow<Map<FeedKind?, Int>> = emptyFlow()
+        override fun subscriptionFamilies(): Flow<Map<FeedKind, Int>> = emptyFlow()
 
         override fun subscriptionTypes(): Flow<Map<SubKey, ContentType?>> = emptyFlow()
 
@@ -78,9 +78,9 @@ class UploadsTest {
 
         override fun subscriptionFrequencies(): Flow<Map<SubKey, UploadFrequency>> = emptyFlow()
 
-        override fun consumedFamilies(): Flow<Map<FeedKind?, Int>> = emptyFlow()
+        override fun consumedFamilies(): Flow<Map<FeedKind, Int>> = emptyFlow()
 
-        override fun consumedFamilies(now: () -> Long): Flow<Map<FeedKind?, Int>> = emptyFlow()
+        override fun consumedFamilies(now: () -> Long): Flow<Map<FeedKind, Int>> = emptyFlow()
 
         override suspend fun fetchMissingAvatars(): Int = 0
 

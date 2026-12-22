@@ -2,11 +2,14 @@ package io.gitlab.marcosfariasdev.tyba.sharedui.series
 
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
+import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
+import io.gitlab.marcosfariasdev.tyba.extensionapi.Series
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.FeedDensity
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.LayoutScreen
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.pref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Subscription
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.SubscriptionKind
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TrackedWork
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.testDatabase
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.KeptLanguagesPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.SfwModePref
@@ -157,6 +160,37 @@ class SeriesViewModelTest : UiTest() {
         assertEquals(true, vm.uiState.first { it.subscription != null }.subscription?.showInInbox)
         vm.setShowInInbox(false)
         assertEquals(false, vm.uiState.first { it.subscription?.showInInbox == false }.subscription?.showInInbox)
+    }
+
+    private val work = TrackedWork(route.source, route.seriesId, ContentType.COMIC, "Title", addedAtMillis = 1, updatedAtMillis = 1)
+    private val follow = Subscription(route.source, route.seriesId, "Title", kind = SubscriptionKind.SERIES)
+
+    @Test fun savingAWorkDoesNotFollowItOrAskTo() = runTest {
+        val vm = viewModel()
+        vm.save(work)
+        val state = vm.uiState.first { it.tracked != null }
+        assertFalse(state.followed)
+        assertTrue(state.dialogs.isEmpty())
+    }
+
+    @Test fun followingAWorkDoesNotSaveIt() = runTest {
+        val vm = viewModel()
+        vm.follow(Series(route.seriesId, "Title", "https://s.test/m"), emptySet(), emptyList())
+        assertNull(vm.uiState.first { it.followed }.tracked)
+    }
+
+    @Test fun savingRemovingAndUnfollowingEachLeaveTheOtherAlone() = runTest {
+        val db = testDatabase()
+        db.subscriptions().insertIgnore(listOf(follow))
+        val vm = viewModel(graph = testGraph(db))
+        vm.save(work)
+        assertTrue(vm.uiState.first { it.tracked != null }.followed)
+        vm.removeTracking()
+        assertTrue(vm.uiState.first { it.tracked == null }.followed)
+        vm.save(work)
+        vm.uiState.first { it.tracked != null }
+        vm.unfollow()
+        assertEquals(route.seriesId, vm.uiState.first { !it.followed }.tracked?.seriesId)
     }
 
     @Test fun readingLanguagesComeFromThePref() = runTest {

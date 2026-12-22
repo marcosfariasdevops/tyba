@@ -103,4 +103,5 @@
     <string name="series_cover_too_large">该图片超过 10 MB。</string>
     <string name="series_organize_default">默认（%1$s）</string>
     <string name="series_organize_over_source_hint">即使来源自带分组也使用这些分组</string>
+    <string name="series_follow">关注</string>
 </resources>

@@ -1,8 +1,13 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.feed
 
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
+import io.gitlab.marcosfariasdev.tyba.extensionapi.ItemKind
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.HistoryTypeCount
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.SubKey
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Subscription
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.SubscriptionKind
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.SubscriptionTypeCount
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.ItemRow
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.Pref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefScope
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.enumPref
@@ -10,49 +15,67 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.enumPref
 /**
  * What the Feed shows: [AUTOMATIC], which shows the kind it resolves to (the family holding at least [AUTOMATIC_CONSUMED_SHARE] of the history
  * opened in the last [AUTOMATIC_WINDOW_MILLIS], else the family that holds at least [AUTOMATIC_SHARE] of the subscriptions, else [DYNAMIC]);
- * [DYNAMIC] (shown as All), every type with the feed's highlights; or one media family ([VIDEOS] for videos and lives, [COMICS], [MUSIC]).
- * The other types (podcasts, books, audiobooks) have no family of their own and show only in [DYNAMIC].
+ * [DYNAMIC] (shown as All), every type with the feed's highlights; or one media family: [VIDEOS] for standalone videos and lives, [SERIES] for
+ * the videos and lives of a series, and one for each other content type. Every item is in exactly one family ([feedKind]).
  */
 public enum class FeedKind {
     AUTOMATIC,
     DYNAMIC,
     VIDEOS,
+    SERIES,
     COMICS,
     MUSIC,
+    PODCASTS,
+    BOOKS,
+    AUDIOBOOKS,
     ;
 
-    /** The content types this kind keeps; empty means every type, the way an empty `FeedFilter.types` does. */
+    /** Whether this kind is one media family, not a mix of them. */
+    public val isFamily: Boolean get() = this != AUTOMATIC && this != DYNAMIC
+
+    /** Whether this kind keeps the series of videos and lives, which [types] cannot say. */
+    public val series: Boolean get() = this == SERIES
+
+    /** The content types this kind keeps, the videos and lives of a series aside ([series]); empty for the mixed kinds and for [SERIES]. */
     public val types: Set<ContentType>
         get() = when (this) {
-            AUTOMATIC, DYNAMIC -> emptySet()
+            AUTOMATIC, DYNAMIC, SERIES -> emptySet()
             VIDEOS -> setOf(ContentType.VIDEO, ContentType.LIVE)
             COMICS -> setOf(ContentType.COMIC)
             MUSIC -> setOf(ContentType.MUSIC)
+            PODCASTS -> setOf(ContentType.PODCAST)
+            BOOKS -> setOf(ContentType.BOOK)
+            AUDIOBOOKS -> setOf(ContentType.AUDIOBOOK)
         }
 }
 
-/** The family [this] belongs to; null for podcasts, books and audiobooks, which share one "other" family. */
-public fun ContentType.feedKind(): FeedKind? = when (this) {
-    ContentType.VIDEO, ContentType.LIVE -> FeedKind.VIDEOS
+/** The family an item of this type is in; [series] says that it belongs to a series ([isSeriesMedia]), which moves only videos and lives. */
+public fun ContentType.feedKind(series: Boolean = false): FeedKind = when (this) {
+    ContentType.VIDEO, ContentType.LIVE -> if (series) FeedKind.SERIES else FeedKind.VIDEOS
     ContentType.COMIC -> FeedKind.COMICS
     ContentType.MUSIC -> FeedKind.MUSIC
-    ContentType.PODCAST, ContentType.BOOK, ContentType.AUDIOBOOK -> null
+    ContentType.PODCAST -> FeedKind.PODCASTS
+    ContentType.BOOK -> FeedKind.BOOKS
+    ContentType.AUDIOBOOK -> FeedKind.AUDIOBOOKS
 }
 
+// why: SERIES_ROW in SeriesRow.kt is the same rule in SQL, for the reads that filter and count by family
+
 /**
- * The kinds the switcher offers for [followed]: Automatic and Dynamic, then each media family the feed holds, in a fixed order.
- * Nothing is offered while the feed holds fewer than two families, so the switcher hides with one type or with none.
+ * Whether this item is a video or live of a series: it names its series entry, stands for a whole series, or came from a follow of a series
+ * ([follow]). Only what the source said counts, never a title or a source name.
  */
-public fun offeredKinds(followed: Set<ContentType>): List<FeedKind> {
-    val families = followed.map { it.feedKind() }.toSet()
-    if (families.size < 2) return emptyList()
-    return FeedKind.entries.filter { kind ->
-        when (kind) {
-            FeedKind.AUTOMATIC, FeedKind.DYNAMIC -> true
-            else -> kind in families
-        }
-    }
-}
+public fun ItemRow.isSeriesMedia(follow: SubscriptionKind?): Boolean = (type == ContentType.VIDEO || type == ContentType.LIVE) &&
+    (entry != null || itemKind == ItemKind.SERIES || follow == SubscriptionKind.SERIES)
+
+/** The family this subscription is in when its items are mostly of [type]. */
+public fun Subscription.feedKind(type: ContentType): FeedKind = type.feedKind(series = kind == SubscriptionKind.SERIES)
+
+/**
+ * The kinds the switcher offers for [families], the ones the feed holds: Automatic and Dynamic, then each family in a fixed order.
+ * Nothing is offered while the feed holds fewer than two families, so the switcher hides with one family or with none.
+ */
+public fun offeredKinds(families: Set<FeedKind>): List<FeedKind> = if (families.size < 2) emptyList() else FeedKind.entries.filter { !it.isFamily || it in families }
 
 /**
  * What a picked [FeedKind] shows: [automatic] (what Automatic resolved to) for Automatic, itself otherwise.
@@ -71,34 +94,32 @@ public const val AUTOMATIC_SHARE: Double = 0.8
 
 /**
  * The kind Automatic resolves to: [consumed] is the history entries per family last opened in the window and [subscriptions] the subscriptions
- * per family (null is the "other" family of podcasts, books and audiobooks); only a family in [offered], the families the switcher offers,
- * can win. Consumption decides when it has at least one entry of an offered media family: the family holding at least
- * [AUTOMATIC_CONSUMED_SHARE] of all consumed entries wins, else [FeedKind.DYNAMIC]. With no such consumption, the family holding at least
- * [AUTOMATIC_SHARE] of the subscriptions wins, else [FeedKind.DYNAMIC], which also answers for none. The other family counts toward the
- * total but never resolves, since it has no feed of its own; history of only that family falls back to the subscriptions rule.
+ * per family; only a family in [offered], the families the feed holds, counts and can win. Consumption decides when it has at least one entry:
+ * the family holding at least [AUTOMATIC_CONSUMED_SHARE] of the consumed entries wins, else [FeedKind.DYNAMIC]. With no consumption, the family
+ * holding at least [AUTOMATIC_SHARE] of the subscriptions wins, else [FeedKind.DYNAMIC], which also answers for none.
  */
-public fun resolveAutomatic(consumed: Map<FeedKind?, Int>, subscriptions: Map<FeedKind?, Int>, offered: Set<FeedKind>): FeedKind {
-    val eaten = consumed.filter { (kind, n) -> n > 0 && (kind == null || kind in offered) }
-    if (eaten.keys.any { it != null && it.types.isNotEmpty() }) return leading(eaten, AUTOMATIC_CONSUMED_SHARE, offered)
-    val counted = subscriptions.filter { (kind, n) -> n > 0 && (kind == null || kind in offered) }
-    return leading(counted, AUTOMATIC_SHARE, offered)
+public fun resolveAutomatic(consumed: Map<FeedKind, Int>, subscriptions: Map<FeedKind, Int>, offered: Set<FeedKind>): FeedKind {
+    val eaten = consumed.filter { (kind, n) -> n > 0 && kind in offered }
+    if (eaten.isNotEmpty()) return leading(eaten, AUTOMATIC_CONSUMED_SHARE)
+    return leading(subscriptions.filter { (kind, n) -> n > 0 && kind in offered }, AUTOMATIC_SHARE)
 }
 
-private fun leading(counts: Map<FeedKind?, Int>, share: Double, offered: Set<FeedKind>): FeedKind {
+private fun leading(counts: Map<FeedKind, Int>, share: Double): FeedKind {
     val total = counts.values.sum()
-    if (total == 0) return FeedKind.DYNAMIC
-    return counts.entries.firstOrNull { (kind, n) -> kind != null && kind in offered && kind.types.isNotEmpty() && n.toDouble() / total >= share }?.key ?: FeedKind.DYNAMIC
+    return counts.entries.firstOrNull { (_, n) -> n.toDouble() / total >= share }?.key ?: FeedKind.DYNAMIC
 }
 
-/** The history entries per family for [rows], each content type mapped to its [feedKind]; the other family shares one null key. */
-internal fun historyFamilyCounts(rows: List<HistoryTypeCount>): Map<FeedKind?, Int> = rows.filter { it.items > 0 }
-    .groupBy { it.type.feedKind() }
+/** The history entries per family for [rows]. */
+internal fun historyFamilyCounts(rows: List<HistoryTypeCount>): Map<FeedKind, Int> = rows.filter { it.items > 0 }
+    .groupBy { it.type.feedKind(it.series) }
     .mapValues { (_, types) -> types.sumOf { it.items } }
 
-/** The subscriptions per family for [rows]: each subscription counts once, by its most common content type, a tie going to the type of its newest item. */
-internal fun familyCounts(rows: List<SubscriptionTypeCount>): Map<FeedKind?, Int> = rows.groupBy { it.source to it.creatorId }.values
-    .map { types -> dominantType(types, { it.type }, { it.items }, { it.newestMillis })?.feedKind() }
-    .groupingBy { it }.eachCount()
+/** Each subscription's family for [rows]: the one of its most common content type, a tie going to the type of its newest item. */
+internal fun dominantFamilies(rows: List<SubscriptionTypeCount>): Map<SubKey, FeedKind> = rows.groupBy { SubKey(it.source, it.creatorId) }
+    .mapValues { (_, types) -> types.maxWith(compareBy<SubscriptionTypeCount> { it.items }.thenBy { it.newestMillis }).let { it.type.feedKind(it.series) } }
+
+/** The subscriptions per family for [rows]: each subscription counts once, by [dominantFamilies]. */
+internal fun familyCounts(rows: List<SubscriptionTypeCount>): Map<FeedKind, Int> = dominantFamilies(rows).values.groupingBy { it }.eachCount()
 
 /** What the Feed opens on at every app start: the kind left open last ([LAST_USED]) or one fixed kind. */
 public enum class FeedStart {
@@ -106,8 +127,12 @@ public enum class FeedStart {
     AUTOMATIC,
     DYNAMIC,
     VIDEOS,
+    SERIES,
     COMICS,
     MUSIC,
+    PODCASTS,
+    BOOKS,
+    AUDIOBOOKS,
     ;
 
     /** The kind this start fixes; null for [LAST_USED], which keeps the saved one. */

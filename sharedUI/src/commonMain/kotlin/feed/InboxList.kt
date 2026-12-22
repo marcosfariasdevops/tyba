@@ -57,10 +57,12 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
+import io.gitlab.marcosfariasdev.tyba.extensionapi.ItemKind
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.InboxEvent
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.SubKey
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Subscription
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ContentVisibility
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.FeedKind
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.history.groupByDay
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.inbox.InboxGroup
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.inbox.InboxGroupKey
@@ -81,6 +83,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.Spacing
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Thumbnail
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.WorkArt
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.dayLabel
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.itemIcon
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.itemLabel
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.masked
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberSkeletonDelay
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.sfwBlur
@@ -249,7 +253,7 @@ private fun GroupRow(row: InboxRow.Head, subscriptions: List<Subscription>, art:
         is InboxGroupKey.Publisher -> k.subSource to k.subCreatorId
         is InboxGroupKey.Series -> k.work.source to k.work.seriesId
     }
-    val cover = if (group.key is InboxGroupKey.Series) art.poster(source, creatorId) else null
+    val type = group.contentTypes.firstOrNull() ?: ContentType.VIDEO
     val blurred = group.visibility != ContentVisibility.SHOW
     val expansion = stringResource(if (row.open) Res.string.common_expanded else Res.string.common_collapsed)
     val action = stringResource(if (row.open) Res.string.feed_inbox_hide else Res.string.feed_inbox_show)
@@ -276,7 +280,10 @@ private fun GroupRow(row: InboxRow.Head, subscriptions: List<Subscription>, art:
             headlineContent = { GatedTitle(group.title, blurred) },
             supportingContent = {
                 Column {
-                    Text(pluralStringResource(Res.plurals.feed_highlight_new, group.pendingCount, group.pendingCount), style = MaterialTheme.typography.labelLarge)
+                    Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
+                        FeedKind.entries.filter { it in group.families }.forEach { FamilyTag(it) }
+                        Text(pluralStringResource(Res.plurals.feed_highlight_new, group.pendingCount, group.pendingCount), style = MaterialTheme.typography.labelLarge)
+                    }
                     val newest = rememberDateLabel(group.newestAtMillis, today, zone)
                     val oldest = rememberDateLabel(group.oldestPendingAtMillis, today, zone)
                     Text(if (newest == oldest) newest else stringResource(Res.string.feed_inbox_dates, newest, oldest))
@@ -284,11 +291,11 @@ private fun GroupRow(row: InboxRow.Head, subscriptions: List<Subscription>, art:
             },
             leadingContent = {
                 when {
-                    cover != null -> Thumbnail(
-                        listOf(cover),
-                        group.contentTypes.firstOrNull() ?: ContentType.COMIC,
+                    group.key is InboxGroupKey.Series -> Thumbnail(
+                        listOfNotNull(art.poster(source, creatorId)),
+                        type,
                         Modifier.width(Sizes.avatar),
-                        aspect = CardShape.PORTRAIT.aspect,
+                        aspect = cardShape(type, ItemKind.SERIES).aspect,
                         shape = MaterialTheme.shapes.small,
                         itemSource = source,
                         decorative = true,
@@ -312,6 +319,13 @@ private fun GroupRow(row: InboxRow.Head, subscriptions: List<Subscription>, art:
                 .semantics { stateDescription = expansion }.testTag("feed-inbox-group-${group.key.id}"),
         )
     }
+}
+
+/** The media family of a group's entries, as an icon with its name. */
+@Composable
+private fun FamilyTag(family: FeedKind) = Row(horizontalArrangement = Arrangement.spacedBy(Spacing.xs), verticalAlignment = Alignment.CenterVertically) {
+    Icon(family.itemIcon, null, Modifier.size(16.dp))
+    Text(stringResource(family.itemLabel), style = MaterialTheme.typography.labelLarge)
 }
 
 @Composable

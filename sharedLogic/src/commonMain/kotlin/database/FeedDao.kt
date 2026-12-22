@@ -34,7 +34,9 @@ internal const val FEED_WHERE = "SELECT f.* FROM feed_items f WHERE " +
     "(:noGroup OR ((:allChannels OR (f.source IN (:memberSources) AND f.creatorId IN (:memberCreators) AND (f.source || char(31) || f.creatorId) IN (:members))) " +
     "AND (:anyGroupSource OR f.source IN (:groupSources)) AND (:anyGroupType OR f.type IN (:groupTypes)))) " +
     "AND (:anyExcludedGroup OR (f.source || char(31) || f.creatorId) NOT IN (:excludedGroupMembers)) " +
-    "AND (:anyType OR f.type IN (:types)) AND (:anyExcludedType OR f.type NOT IN (:excludedTypes)) " +
+    // why: Series is a media pick of its own, so a video or live is matched by it or by its type, never by both
+    "AND (:anyType OR CASE WHEN $SERIES_ROW THEN :series ELSE f.type IN (:types) END) " +
+    "AND (:anyExcludedType OR NOT CASE WHEN $SERIES_ROW THEN :excludedSeries ELSE f.type IN (:excludedTypes) END) " +
     "AND (:anySource OR f.source IN (:sources)) " +
     "AND (:showShorts OR f.short = 0) AND (:showLives OR f.type != 'LIVE') AND (:showMembersOnly OR f.membersOnly = 0) " +
     "AND (:anyFrequency OR (SELECT $FREQUENCY_OF_GAP FROM subscriptions s WHERE s.source = f.source AND s.creatorId = f.creatorId) IN (:frequencies)) " +
@@ -46,8 +48,16 @@ internal const val FEED_WHERE = "SELECT f.* FROM feed_items f WHERE " +
     "AND (:anySource OR m.preferredSource IN (:sources)) AND (:anyGroupSource OR m.preferredSource IN (:groupSources)) " +
     "AND EXISTS (SELECT 1 FROM feed_items p WHERE p.source = m.preferredSource AND p.itemId = m.preferredItemId))"
 
-/** How many items of [type] one subscription holds in the feed, and the time of the newest, for the Automatic feed type (docs/library.md). */
-public data class SubscriptionTypeCount(val source: String, val creatorId: String, val type: ContentType, val items: Int, val newestMillis: Long)
+/**
+ * How many items of [type] one subscription holds in the feed, and the time of the newest, for the Automatic feed type (docs/library.md);
+ * [series] says that the subscription follows a series.
+ */
+public data class SubscriptionTypeCount(val source: String, val creatorId: String, val type: ContentType, val items: Int, val newestMillis: Long, val series: Boolean = false)
+
+// why: the counts come off the covering index alone, so the series flag is read per group from the subscription and not per row
+internal const val TYPE_COUNTS = "SELECT f.source, f.creatorId, f.type, COUNT(*) AS items, MAX(COALESCE(f.publishedAtMillis, f.fetchedAtMillis)) AS newestMillis, " +
+    "EXISTS (SELECT 1 FROM subscriptions s WHERE s.source = f.source AND s.creatorId = f.creatorId AND s.kind = 'SERIES') AS series " +
+    "FROM feed_items f GROUP BY f.source, f.creatorId, f.type"
 
 /** One subscription's newest upload time in the feed, watched or not. */
 public data class SubscriptionNewestUpload(val source: String, val creatorId: String, val newestMillis: Long)
@@ -88,8 +98,10 @@ public interface FeedDao {
         excludedGroupMembers: List<String>,
         anyType: Boolean,
         types: List<String>,
+        series: Boolean,
         anyExcludedType: Boolean,
         excludedTypes: List<String>,
+        excludedSeries: Boolean,
         anySource: Boolean,
         sources: List<String>,
         showShorts: Boolean,
@@ -126,8 +138,10 @@ public interface FeedDao {
         excludedGroupMembers: List<String>,
         anyType: Boolean,
         types: List<String>,
+        series: Boolean,
         anyExcludedType: Boolean,
         excludedTypes: List<String>,
+        excludedSeries: Boolean,
         anySource: Boolean,
         sources: List<String>,
         showShorts: Boolean,
@@ -164,8 +178,10 @@ public interface FeedDao {
         excludedGroupMembers: List<String>,
         anyType: Boolean,
         types: List<String>,
+        series: Boolean,
         anyExcludedType: Boolean,
         excludedTypes: List<String>,
+        excludedSeries: Boolean,
         anySource: Boolean,
         sources: List<String>,
         showShorts: Boolean,
@@ -204,8 +220,10 @@ public interface FeedDao {
         excludedGroupMembers: List<String>,
         anyType: Boolean,
         types: List<String>,
+        series: Boolean,
         anyExcludedType: Boolean,
         excludedTypes: List<String>,
+        excludedSeries: Boolean,
         anySource: Boolean,
         sources: List<String>,
         showShorts: Boolean,
@@ -246,8 +264,10 @@ public interface FeedDao {
         excludedGroupMembers: List<String>,
         anyType: Boolean,
         types: List<String>,
+        series: Boolean,
         anyExcludedType: Boolean,
         excludedTypes: List<String>,
+        excludedSeries: Boolean,
         anySource: Boolean,
         sources: List<String>,
         showShorts: Boolean,
@@ -286,8 +306,10 @@ public interface FeedDao {
         excludedGroupMembers: List<String>,
         anyType: Boolean,
         types: List<String>,
+        series: Boolean,
         anyExcludedType: Boolean,
         excludedTypes: List<String>,
+        excludedSeries: Boolean,
         anySource: Boolean,
         sources: List<String>,
         showShorts: Boolean,
@@ -343,10 +365,7 @@ public interface FeedDao {
     public suspend fun typeCountsOf(source: String, creatorId: String): List<TypeCount>
 
     /** Each subscription's item count per content type with the time of its newest item, like [observeTypeCounts] as a one-shot read. */
-    @Query(
-        "SELECT source, creatorId, type, COUNT(*) AS items, MAX(COALESCE(publishedAtMillis, fetchedAtMillis)) AS newestMillis " +
-            "FROM feed_items GROUP BY source, creatorId, type",
-    )
+    @Query(TYPE_COUNTS)
     public suspend fun typeCounts(): List<SubscriptionTypeCount>
 
     /** The distinct follows that have at least one feed row on this device. */
@@ -354,10 +373,12 @@ public interface FeedDao {
     public suspend fun subscriptionsWithFeed(): List<FeedSubscription>
 
     // why: an undated item pruned and fetched again counts as discovered again, which the Recent window bounds
-    // why: only the feed row says that a pending Inbox event is a short or members-only, so without it the event would show despite the switch that hides it
+    // why: only the feed row says that a pending Inbox event is a short or members-only, so without it the event would show despite the switch that hides it;
+    // an event of an older follow generation shows nowhere, so its row goes
     @Query(
         "DELETE FROM feed_items WHERE fetchedAtMillis < :before AND NOT ((short = 1 OR membersOnly = 1) AND EXISTS (" +
-            "SELECT 1 FROM inbox_events e WHERE e.source = feed_items.source AND e.itemId = feed_items.itemId AND e.ackAtMillis IS NULL))",
+            "SELECT 1 FROM inbox_events e JOIN follow_states fs ON fs.source = e.subSource AND fs.creatorId = e.subCreatorId AND fs.generation = e.generation " +
+            "WHERE e.source = feed_items.source AND e.itemId = feed_items.itemId AND e.ackAtMillis IS NULL))",
     )
     public suspend fun deleteFetchedBefore(before: Long)
 
@@ -398,14 +419,17 @@ public interface FeedDao {
     @Query("SELECT * FROM feed_items")
     public suspend fun list(): List<FeedItem>
 
-    /** The content types the feed holds, each once, for the Feed's kind switcher. */
-    @Query("SELECT DISTINCT type FROM feed_items")
-    public fun observeTypes(): Flow<List<ContentType>>
+    // why: a pending entry outlives its feed row, and its family must stay reachable in the Inbox
+
+    /** The content types the feed and the pending Inbox entries hold, each once, series apart, for the families the Feed offers. */
+    @Query(
+        "SELECT f.type AS type, $SERIES_ROW AS series FROM feed_items f " +
+            "UNION SELECT e.type AS type, $SERIES_EVENT AS series FROM inbox_events e " +
+            "JOIN follow_states st ON st.source = e.subSource AND st.creatorId = e.subCreatorId AND st.generation = e.generation WHERE e.ackAtMillis IS NULL",
+    )
+    public fun observeTypes(): Flow<List<HeldType>>
 
     /** Each subscription's item count per content type with the time of its newest item, for the Automatic feed type; subscriptions with no items have no row. */
-    @Query(
-        "SELECT source, creatorId, type, COUNT(*) AS items, MAX(COALESCE(publishedAtMillis, fetchedAtMillis)) AS newestMillis " +
-            "FROM feed_items GROUP BY source, creatorId, type",
-    )
+    @Query(TYPE_COUNTS)
     public fun observeTypeCounts(): Flow<List<SubscriptionTypeCount>>
 }

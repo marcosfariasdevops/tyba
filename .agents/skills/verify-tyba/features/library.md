@@ -1,9 +1,10 @@
 # Library
 
-Library holds what the user keeps: the play Queue, watch History with Stats, Bookmarks grouped by channel, Downloads, and Playlists (built-in Liked, Disliked and Watch later, plus their own and imported ones).
+Library holds what the user keeps: the collection of saved works (All works, a list per status, tags), the play Queue, watch History with Stats, Bookmarks grouped by channel, Downloads, and Playlists (built-in Liked, Disliked and Watch later, plus their own and imported ones).
 
 ## Sub-features
 
+- `lib-collection`: All works, where Library opens, with its search, media chips, Status and Tag menus, sort and Statistics, and what to continue on top.
 - `lib-queue`: Queue lists queued items.
 - `lib-history`: History lists watched items, with search (the `Search history` field opens a search view; type there) and `Stats` (7 days, `30 days`, `1 year`).
 - `lib-bookmarks`: Bookmarks grouped by channel. A channel card opens its bookmarks, with `Play all`.
@@ -20,6 +21,7 @@ Preconditions:
 
 - `seed showcase`, which holds queue, history, bookmark, download and playlist rows.
 
+- **Collection.** `journeys/tracking-desktop.journey` and `journeys/tracking-phone.journey`.
 - **Queue.** Commands: `library Queue`, `shot queue`.
 - **History stats.** Commands: `library History`, `click Stats`, `click 30 days`, `shot history-stats-30d`.
 - **Bookmarks.** Commands: `library Bookmarks`, `expect-card Retro Bytes`, `card Retro Bytes`, `expect Play all`, `shot bookmarks-channel`.

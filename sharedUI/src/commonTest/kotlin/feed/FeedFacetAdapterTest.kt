@@ -47,6 +47,16 @@ class FeedFacetAdapterTest {
         assertEquals(filter, FeedFilter().withFacets(selection))
     }
 
+    @Test fun theSeriesPickRoundTripsThroughTheMediaFacetBesideTheTypes() {
+        val series = FacetValue(FacetKind.MEDIA, "SERIES")
+        val included = FeedFilter(types = setOf(ContentType.VIDEO), series = true)
+        assertEquals(setOf(video, series), included.toFacetSelection().included[FacetKind.MEDIA])
+        assertEquals(included, FeedFilter().withFacets(included.toFacetSelection()))
+        val excluded = FeedFilter(excludedTypes = setOf(ContentType.MUSIC), excludedSeries = true)
+        assertEquals(setOf(music, series), excluded.toFacetSelection().excluded[FacetKind.MEDIA])
+        assertEquals(excluded, FeedFilter().withFacets(excluded.toFacetSelection()))
+    }
+
     @Test fun frequencyIncludesAndExclusionsRoundTripThroughTheFrequencyFacet() {
         val filter = FeedFilter(
             frequencies = setOf(UploadFrequency.DAILY, UploadFrequency.WEEKLY),
