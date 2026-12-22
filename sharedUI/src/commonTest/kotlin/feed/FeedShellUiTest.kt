@@ -285,12 +285,19 @@ class FeedShellUiTest : UiTest() {
         onNodeWithTag("feed-media-more").assertExists()
     }
 
-    @Test fun aCompactRowKeepsVideosBesideMoreWhichNeedsNoLabelThere() = runComposeUiTest(390, 844) {
-        setContent { TestHost(everyFamily()) { FeedScreen({}, onOpenSubscriptions = {}) } }
+    @Test fun aCompactRowKeepsVideosAndSeriesBesideMoreWhichNeedsNoLabelThere() = runComposeUiTest(390, 844) {
+        val lib = everyFamily()
+        runBlocking {
+            lib.db.subscriptions().upsert(Subscription("rss", "show", "Show", family = "VIDEO", kind = SubscriptionKind.SERIES))
+            lib.db.feed().upsertAll(listOf(item("e1", "An episode", creator = "show")))
+        }
+        setContent { TestHost(lib) { FeedScreen({}, onOpenSubscriptions = {}) } }
+        waitUntilAtLeastOneExists(hasTestTag("feed-media-SERIES"))
         waitUntilAtLeastOneExists(hasTestTag("feed-media-more"))
         val videos = onNodeWithTag("feed-media-VIDEOS").getBoundsInRoot()
+        val series = onNodeWithTag("feed-media-SERIES").getBoundsInRoot()
         val more = onNodeWithTag("feed-media-more").assert(!hasText("More")).getBoundsInRoot()
-        assertTrue(videos.right < more.left, "Videos is in the row, before More")
+        assertTrue(videos.right < series.left && series.right < more.left, "both families are in the row, before More")
         assertTrue(more.right <= onNodeWithTag("feed-filter-action").getBoundsInRoot().left)
     }
 
