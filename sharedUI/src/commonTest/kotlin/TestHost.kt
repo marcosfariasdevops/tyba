@@ -276,7 +276,7 @@ internal fun testPlayerUi(graph: TestGraph, levels: Levels = VideoDim()): Player
 }
 
 /** What the entry points' Koin graph gives [App] (ADR 0002), over this test's [graph] and [player]; a build with no tracker clients. */
-internal fun testAppModule(graph: TestGraph, player: PlayerUi): Module = module {
+internal fun testAppModule(graph: TestGraph, player: PlayerUi, defaultDispatcher: CoroutineDispatcher = Dispatchers.Unconfined): Module = module {
     includes(appModule, coreUiModule, historyModule, devicesModule, watchModule, browseModule, extensionModule, bookmarksModule, downloadsModule, libraryModule, playlistsModule, queueModule, trackingModule, feedModule, mediaLinkModule, mihonModule, remotePlaylistModule, seriesModule, tagModule, settingsModule, subscriptionsModule, bookModule, comicReaderModule, playerModule, itemDialogsModule)
     single<StreamRepository> { graph.streams }
     single<HistoryRepository> { graph.history }
@@ -318,7 +318,7 @@ internal fun testAppModule(graph: TestGraph, player: PlayerUi): Module = module 
     single { graph.workReader }
     single<CoroutineDispatcher>(IoDispatcher) { graph.ioDispatcher }
     // why: inline, as Main is in these tests, so a click shows what it changed without a wait
-    single<CoroutineDispatcher>(DefaultDispatcher) { Dispatchers.Unconfined }
+    single<CoroutineDispatcher>(DefaultDispatcher) { defaultDispatcher }
     single<CoroutineScope>(BackgroundScope) { graph.scope }
     single { graph.networkPolicy }
     single(CacheDir) { graph.cacheDir }
@@ -444,6 +444,9 @@ internal expect fun runPlatformComposeUiTest(width: Int, height: Int, block: sus
  */
 // why: JUnit 4 takes a class's runner from its @RunWith, which a subclass inherits; commonTest cannot name Robolectric, so the Android host's actual carries it
 expect abstract class UiTest()
+
+/** The width in dp of a window in which a test may open a dialog with a text field: a phone's where the platform can. */
+internal expect val textDialogWidth: Int
 
 @OptIn(ExperimentalCoroutinesApi::class)
 internal fun withScreenTestMain(main: CoroutineDispatcher, test: () -> Unit) {
