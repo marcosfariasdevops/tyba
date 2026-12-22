@@ -78,9 +78,10 @@ class FeedInboxTest : UiTest() {
     private fun menu(id: String) = "feed-inbox-menu-$id"
 
     /** Opens the Inbox of [lib] with the app's snackbar over it, and waits for [first]. */
-    private fun ComposeUiTest.openInbox(lib: TestGraph, first: String, shell: () -> Shell = { testShell() }, onPlay: (PlayItem) -> Unit = {}) {
+    private fun ComposeUiTest.openInbox(lib: TestGraph, first: String, shell: () -> Shell = { testShell() }, keyboard: KeyboardMode? = null, onPlay: (PlayItem) -> Unit = {}) {
         setContent {
             TestHost(lib, shell = shell()) {
+                keyboard?.Capture()
                 Box {
                     FeedScreen(onPlay, onOpenSubscriptions = {})
                     NoticesHost(LocalNotices.current.host, Modifier.align(Alignment.BottomCenter))
@@ -280,9 +281,12 @@ class FeedInboxTest : UiTest() {
 
     @Test fun keyboardFocusStaysInTheListWhenARowLeaves() = runComposeUiTest {
         val lib = library(item("a1", "alpha"), item("a2", "alpha", at = now - HOUR))
-        openInbox(lib, group("alpha"))
+        val keyboard = KeyboardMode()
+        openInbox(lib, group("alpha"), keyboard = keyboard)
         onNodeWithTag(group("alpha")).performClick()
         waitUntilAtLeastOneExists(hasTestTag("feed-inbox-seen-rss/a1"))
+        // why: the click left touch mode on, where Android gives a button no focus, so only a keyboard user can be in this place
+        runOnIdle { keyboard.use() }
         onNodeWithTag("feed-inbox-seen-rss/a1").requestFocus()
         waitUntilAtLeastOneExists(hasTestTag("feed-inbox-seen-rss/a1") and isFocused())
 
