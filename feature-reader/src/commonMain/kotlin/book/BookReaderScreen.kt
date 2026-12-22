@@ -358,7 +358,8 @@ private fun BookReaderEntry(
         when (val state = load) {
             is BookReaderLoad.Ready -> BookReaderReady(player, together, item, state.book, state.startOffset, prefs, watch, uiState, actions, close, infoOpen, { infoOpen = it }) { pageShown = true }
 
-            else -> {
+            // why: Surface hands its minimum size to its children, which would stretch the bar over the message; the Box does not
+            else -> Box(Modifier.fillMaxSize()) {
                 BackHandler { if (infoOpen) infoOpen = false else close() }
                 when (state) {
                     BookReaderLoad.Loading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { LoadingIndicator() }
@@ -375,7 +376,7 @@ private fun BookReaderEntry(
                         BookReaderMessage(state.message, close) { attempt++ }
                     }
                 }
-                BookTopBar(item.entry?.seriesTitle ?: item.title, null, close, onInfo = { infoOpen = true })
+                BookTopBar(item.entry?.seriesTitle ?: item.title, null, close, Modifier.align(Alignment.TopCenter), onInfo = { infoOpen = true })
             }
         }
     }

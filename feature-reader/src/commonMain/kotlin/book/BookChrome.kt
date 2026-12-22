@@ -86,7 +86,7 @@ private const val STATUS_ALPHA = 0.6f
 /** The share of [length] that [offset] has read, 0 to 100. */
 fun bookPercent(offset: Int, length: Int): Int = if (length <= 0) 0 else (offset.coerceIn(0, length).toLong() * 100 / length).toInt()
 
-/** The top bar over a book (docs/ui.md overlays, docs/reader.md, docs/reader.md): back, the work and the chapter, jump-back, fullscreen and Info. */
+/** The top bar over a book (docs/ui.md overlays, docs/reader.md): back, the work and the chapter, jump-back, fullscreen and Info. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun BookTopBar(

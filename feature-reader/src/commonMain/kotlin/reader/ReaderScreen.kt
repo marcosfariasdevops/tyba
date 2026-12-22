@@ -367,8 +367,7 @@ private fun ReaderChapter(
 
             else -> Centered { LoadingIndicator() }
         }
-        if (ready == null) TopBar(workTitle, chapterLabel, onClose, onInfo = { info = true })
-        if (ready != null && readMode != null && seriesKnown) TapZonesOverlay(zonesHint, zones, readMode)
+        if (ready != null && readMode != null && seriesKnown) TapZonesOverlay(zonesHint, zones, readMode) else TopBar(workTitle, chapterLabel, onClose, onInfo = { info = true })
     }
     if (settings) {
         ReaderSettings(prefs, player.platform.levels, chapter, state.mode ?: ReadingMode.PAGED_LTR, state.overridden, events.resetToDefaults, onShowZones = zonesHint::show) { settings = false }
