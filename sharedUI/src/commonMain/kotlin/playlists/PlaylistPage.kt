@@ -149,15 +149,16 @@ internal fun LibraryPlaylistPage(summary: PlaylistSummary, state: PlaylistsUiSta
         DetailModel(playlistIdentity(summary, state.sources), playlistActions(playlist, state, events, play)),
         "playlist",
         events.onSfwOff,
-        bar = { title ->
+        bar = { bar ->
             Column {
-                AppBar(title, onBack = events.onClose, scroll = scroll) {
+                AppBar(bar.title, onBack = events.onClose, scroll = scroll, container = bar.container) {
                     ViewAction(LayoutScreen.PLAYLIST, state.contentsDensity, width, events.onDensity)
+                    bar.actions()
                 }
                 LoadingBar(state.syncing)
             }
         },
-        modifier = Modifier.barScroll(scroll),
+        columnModifier = Modifier.barScroll(scroll),
         state = page,
         contents = DetailContents(label, { gridLayout(state.contentsDensity, it) }, loading = state.items == null, items = { layout, _ -> playlistRows(playlist, state, events, layout, onPlay) }),
         refreshing = state.syncing,

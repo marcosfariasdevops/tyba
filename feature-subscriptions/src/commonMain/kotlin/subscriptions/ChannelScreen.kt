@@ -311,11 +311,14 @@ fun ChannelScreen(route: ChannelRoute, onPlay: (PlayItem) -> Unit, onBack: () ->
             model,
             "channel",
             onSfwOff = { viewModel.setSfw(false) },
-            bar = { title ->
-                AppBar(title, onBack = onBack, scroll = scroll) { ViewAction(LayoutScreen.CHANNEL, density, width, viewModel::setDensity) }
+            bar = { bar ->
+                AppBar(bar.title, onBack = onBack, scroll = scroll, container = bar.container) {
+                    ViewAction(LayoutScreen.CHANNEL, density, width, viewModel::setDensity)
+                    bar.actions()
+                }
                 LoadingBar(tabs?.loading == true)
             },
-            modifier = Modifier.barScroll(scroll),
+            columnModifier = Modifier.barScroll(scroll),
             contents = uploads,
             refreshing = refreshing,
             onRefresh = refresh,

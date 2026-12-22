@@ -6,7 +6,7 @@ import androidx.compose.material.icons.filled.Shuffle
 import androidx.compose.runtime.Composable
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.playlists.PlaylistResume
-import io.gitlab.marcosfariasdev.tyba.sharedui.core.resumeText
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.resumePosition
 import io.gitlab.marcosfariasdev.tyba.sharedui.detail.DetailAction
 import io.gitlab.marcosfariasdev.tyba.sharedui.detail.DetailPrimary
 import io.gitlab.marcosfariasdev.tyba.sharedui.detail.DetailStep
@@ -30,7 +30,7 @@ internal fun playlistPrimary(items: List<PlayItem>?, resume: PlaylistResume?, to
         DetailStep.CONTINUE,
         next.type,
         target = total?.takeIf { it > resume.index }?.let { stringResource(Res.string.playlists_place, resume.index + 1, it) },
-        resume = resumeText(resume.seen),
+        resume = resumePosition(resume.seen),
     ) { play(items.drop(resume.index)) }
 }
 

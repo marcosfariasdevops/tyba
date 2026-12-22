@@ -103,13 +103,16 @@ private fun RemotePlaylistContent(state: RemotePlaylistUiState, events: RemotePl
             remotePlaylistDetail(state, events, route, onPlay),
             "playlist",
             events.onSfwOff,
-            bar = { title ->
+            bar = { bar ->
                 Column {
-                    AppBar(title, onBack = onBack, scroll = scroll) { ViewAction(LayoutScreen.REMOTE_PLAYLIST, state.density, width, events.onDensity) }
+                    AppBar(bar.title, onBack = onBack, scroll = scroll, container = bar.container) {
+                        ViewAction(LayoutScreen.REMOTE_PLAYLIST, state.density, width, events.onDensity)
+                        bar.actions()
+                    }
                     LoadingBar(state.busy)
                 }
             },
-            modifier = Modifier.barScroll(scroll),
+            columnModifier = Modifier.barScroll(scroll),
             contents = DetailContents(
                 label,
                 { gridLayout(state.density, it) },

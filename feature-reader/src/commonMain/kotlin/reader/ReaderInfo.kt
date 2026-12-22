@@ -111,6 +111,7 @@ fun readerDetail(item: PlayItem, work: InfoWork, sourceName: String?, events: Re
             // why: only the work's page knows whether the source lists by tag, so here they are names
             tags = series?.let { s -> (s.tags.map { it.name } + s.genres).distinct().map { DetailTag(it) } }.orEmpty(),
             onOpenSource = if (isWebUrl(item.url)) ({ uri.openWeb(item.url) }) else null,
+            tagKind = DetailFactKind.GENRES,
         ),
     )
 }

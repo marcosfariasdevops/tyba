@@ -46,7 +46,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.languageName
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.loadingEntries
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.offerLook
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.openWeb
-import io.gitlab.marcosfariasdev.tyba.sharedui.core.resumeText
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.resumePosition
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.sourceLabel
 import io.gitlab.marcosfariasdev.tyba.sharedui.detail.DetailAbout
 import io.gitlab.marcosfariasdev.tyba.sharedui.detail.DetailAction
@@ -201,7 +201,6 @@ private fun identity(route: SeriesRoute, state: SeriesUiState, body: SeriesBody,
         year = series?.year,
         status = series?.ongoing?.let { if (it) PublicationStatus.ONGOING else PublicationStatus.COMPLETE },
         originalTitle = series?.let { it.originalTitle ?: it.title },
-        banner = series?.banner,
         summary = if (body.audio) listing(body) else null,
     )
 }
@@ -242,7 +241,7 @@ private fun primary(state: SeriesUiState, body: SeriesBody, isLocal: Boolean, pl
         item.type,
         // why: a special has no number to be told by, but its group has a name
         target = entry?.let { entryLabel(body.terms, it.section.takeIf { body.shelved || body.sections.size > 1 }, it.number) } ?: body.groupName(item),
-        resume = resumeText(seen),
+        resume = resumePosition(seen),
     ) { play(item) }
 }
 
@@ -298,6 +297,7 @@ private fun about(route: SeriesRoute, state: SeriesUiState, body: SeriesBody, ti
         onOpenSource = series?.url?.takeIf { route.source != LOCAL_SOURCE && it.isNotBlank() }?.let { url ->
             { uri.openWeb(url) }
         },
+        tagKind = DetailFactKind.GENRES,
     )
 }
 

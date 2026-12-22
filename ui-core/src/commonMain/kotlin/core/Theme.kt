@@ -191,6 +191,7 @@ object Motion {
 }
 
 object Sizes {
+    val touchTarget = 48.dp
     val rowThumbnail = 128.dp // width; height follows 16:9
     val rowThumbnailMax = 240.dp // a media list's artwork grows with its column up to this
     val chapterThumbnail = 112.dp // width; height follows 16:9

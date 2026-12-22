@@ -303,12 +303,12 @@ internal fun SeriesScreen(
             detail,
             "series",
             viewModel::sfwOff,
-            bar = { title ->
+            bar = { bar ->
                 Column {
                     if (shelfState != null && shelfState.selected.isNotEmpty()) {
                         ChapterSelectionBar(body.words, shelfState.selectedEntries, { body.shelf?.clearSelection() }, select)
                     } else {
-                        AppBar(title, onBack = onBack, scroll = scroll) {
+                        AppBar(bar.title, onBack = onBack, scroll = scroll, container = bar.container) {
                             if (titleLanguage.visible) {
                                 TitleLanguageChip(titleLanguage, Modifier.padding(start = Spacing.sm), chipState, showMoreButton = chipMoreInline)
                             }
@@ -316,12 +316,13 @@ internal fun SeriesScreen(
                                 WorkLanguagesAction(s, settings.workLanguages, settings.readingLanguages) { tags -> viewModel.pickLanguages(s, tags) }
                             }
                             if (!body.shelved && !body.audio) ViewAction(LayoutScreen.SERIES, settings.density, width, viewModel::setDensity)
+                            bar.actions()
                         }
                     }
                     LoadingBar(refreshing)
                 }
             },
-            modifier = Modifier.barScroll(scroll),
+            columnModifier = Modifier.barScroll(scroll),
             contents = contents,
             refreshing = refreshing,
             onRefresh = viewModel::refresh,
