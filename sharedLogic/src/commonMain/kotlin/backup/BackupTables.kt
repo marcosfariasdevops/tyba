@@ -245,7 +245,7 @@ internal object BackupTables {
             list = { db.watchSessions().list() }, toWire = { it.toWire() }, toEntity = { w, _ -> w.toEntity() },
             key = { Triple(it.source, it.itemId, it.startedAtMillis) }, time = null, deleteAll = { db.watchSessions().deleteAll() }, write = { db.watchSessions().insertAll(it) },
         ),
-        updates(), inboxEvents(),
+        inboxEvents(),
         rowTable(
             "downloads", BackupSection.HISTORY, "downloads", BDownload.serializer(), MergeRule.UNION,
             list = { db.downloads().list() }, toWire = { it.toWire() },
@@ -378,20 +378,6 @@ private fun groups() = backupTable(
         if (g.allChannels || g.autoCategory != null) continue
         db.groups().addMediaLinks(g.mediaLinks.mapNotNull { linkIds.getOrNull(it) }.distinct().map { GroupMediaLink(id, it) })
     }
-}
-
-private fun updates() = backupTable(
-    "updates",
-    BackupSection.HISTORY,
-    ListSerializer(BUpdate.serializer()),
-    setOf("updates"),
-    MergeRule.UNION,
-    export = { db.updates().list().map { it.toWire() } },
-) { value, replace, _ ->
-    if (replace) db.updates().deleteAll()
-    val have = db.updates().list().associateBy { it.source to it.itemId }
-    // why: a mark read on either device stays read
-    db.updates().upsertAll(value.map { u -> have[u.source to u.itemId]?.let { it.copy(readAtMillis = it.readAtMillis ?: u.readAtMillis) } ?: u.toEntity() })
 }
 
 private fun followStates() = backupTable(
