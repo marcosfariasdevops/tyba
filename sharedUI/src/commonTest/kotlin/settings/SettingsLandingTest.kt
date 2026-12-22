@@ -51,6 +51,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.runComposeUiTest
 import io.gitlab.marcosfariasdev.tyba.sharedui.shell.rememberSettingsSlots
 import io.gitlab.marcosfariasdev.tyba.sharedui.testGraph
 import io.gitlab.marcosfariasdev.tyba.sharedui.testShell
+import io.gitlab.marcosfariasdev.tyba.sharedui.waitFor
 import io.gitlab.marcosfariasdev.tyba.testing.TestGraph
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.runBlocking
@@ -126,14 +127,14 @@ class SettingsLandingTest : UiTest() {
     @Test fun aHitOnARowThatDoesNotShowLandsOnTheSettingThatShowsIt() = runComposeUiTest(1300, 900) {
         open(desktop = true)
         hit(Setting.netDohUrl)
-        waitUntil(timeoutMillis = 10_000) { focus.landed === Setting.netDoh }
-        waitUntil(timeoutMillis = 10_000) { focus.target == null }
+        waitFor { focus.landed === Setting.netDoh }
+        waitFor { focus.target == null }
     }
 
     @Test fun aHitWithNothingToLandOnIsDropped() = runComposeUiTest(1300, 900) {
         open(desktop = true)
         hit(Setting.hiddenChannelsTitle)
-        waitUntil(timeoutMillis = 10_000) { focus.target == null }
+        waitFor { focus.target == null }
         assertNull(focus.landed)
         assertNull(focus.section)
     }
@@ -193,7 +194,7 @@ class SettingsLandingTest : UiTest() {
         assertNull(focus.landed)
         assertEquals(Setting.updatesChannels.id, focus.target?.id)
         runOnIdle { loaded = true }
-        waitUntil(timeoutMillis = 10_000) { focus.landed === Setting.updatesChannels }
+        waitFor { focus.landed === Setting.updatesChannels }
     }
 
     // why: the person went on without it, so the row may not scroll the page or take the focus from under their hands
@@ -241,7 +242,7 @@ class SettingsLandingTest : UiTest() {
         open(desktop = true) { HoldLanding(true) }
         hit(Setting.updatesChannels)
         mainClock.advanceTimeBy(30_000)
-        waitUntil(timeoutMillis = 10_000) { focus.target == null }
+        waitFor { focus.target == null }
         assertNull(focus.landed)
     }
 
@@ -266,7 +267,7 @@ class SettingsLandingTest : UiTest() {
             }
         }
         runOnIdle { left.seek(Setting.aboutLicense) }
-        waitUntil(timeoutMillis = 10_000) { tint > 0f }
+        waitFor { tint > 0f }
         runOnIdle { left.seek(Setting.aboutSource) }
         waitForIdle()
         assertEquals(0f, tint)
