@@ -81,16 +81,40 @@
         <item quantity="other">待看中有 %1$d 组</item>
     </plurals>
     <string name="feed_inbox_caught_up">全部看完了</string>
-    <string name="feed_inbox_show">显示新内容</string>
-    <string name="feed_inbox_hide">隐藏新内容</string>
-    <string name="feed_inbox_dates">%1$s · 最早 %2$s</string>
-    <string name="feed_inbox_open_first">打开第一个待看项</string>
+    <plurals name="feed_inbox_works">
+        <item quantity="one">%1$d 部作品</item>
+        <item quantity="other">%1$d 部作品</item>
+    </plurals>
+    <plurals name="feed_inbox_works_new">
+        <item quantity="one">%1$d 部作品有新内容</item>
+        <item quantity="other">%1$d 部作品有新内容</item>
+    </plurals>
+    <string name="feed_inbox_more">还有 %1$d 项</string>
+    <string name="feed_inbox_less">收起</string>
+    <string name="feed_inbox_oldest">最早 %1$s</string>
+    <string name="feed_inbox_open_oldest">打开最早的一项</string>
+    <string name="feed_inbox_watch">观看</string>
+    <string name="feed_inbox_watch_newest">观看最新</string>
+    <string name="feed_inbox_read">阅读</string>
+    <string name="feed_inbox_read_newest">阅读最新</string>
+    <string name="feed_inbox_play">播放</string>
+    <string name="feed_inbox_play_newest">播放最新</string>
+    <string name="feed_inbox_watch_episode">观看第 %1$s 集</string>
+    <string name="feed_inbox_play_episode">播放第 %1$s 集</string>
+    <string name="feed_inbox_play_chapter">播放第 %1$s 章</string>
+    <string name="feed_inbox_play_track">播放第 %1$s 首</string>
+    <string name="feed_inbox_read_chapter">阅读第 %1$s 章</string>
+    <string name="feed_inbox_read_volume">阅读第 %1$d 卷</string>
     <string name="feed_inbox_mark_entry">标为已看</string>
-    <string name="feed_inbox_mark_group">将整组标为已看</string>
+    <plurals name="feed_inbox_mark_group">
+        <item quantity="one">标为已看</item>
+        <item quantity="other">将 %1$d 项全部标为已看</item>
+    </plurals>
     <string name="feed_inbox_mark_all">全部标为已看</string>
     <string name="feed_inbox_scope_search">“%1$s”</string>
     <string name="feed_inbox_mark_scope">标为已看：%1$s</string>
     <string name="feed_inbox_mark_older">将更早的标为已看…</string>
+    <string name="feed_inbox_mark_older_short">更早的…</string>
     <string name="feed_inbox_older_title">将早于以下时间的标为已看</string>
     <plurals name="feed_inbox_older_days">
         <item quantity="one">%1$d 天</item>

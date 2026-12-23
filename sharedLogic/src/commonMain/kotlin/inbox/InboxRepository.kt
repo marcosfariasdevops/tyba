@@ -83,18 +83,24 @@ private const val KEY_CHUNK: Int = 400
 /** How long an acknowledged Inbox event stays before [InboxRepository.settle] deletes it; pending events never expire. */
 internal const val INBOX_ACK_KEEP_MILLIS: Long = 365L * 24 * 60 * 60 * 1000
 
+/** The pending [groups] under [filter], the filter that listed them: the one picked or typed since may still be on its way. */
+public data class InboxListing(val filter: InboxFilter, val groups: List<InboxGroup>)
+
 /**
  * The Inbox as one screen narrows it: one result feeds the [groups] and the [entries] of every open group, so they always agree, and another filter
  * narrows the pending entries already read. It reads only while something collects it.
  */
 public interface InboxView {
-    /** The pending groups under the filter, as [InboxRepository.pendingGroups] lists them. */
-    public val groups: Flow<List<InboxGroup>>
+    /** The pending groups under the filter, as [InboxRepository.pendingGroups] lists them, with the filter that listed them. */
+    public val listing: Flow<InboxListing>
+
+    /** The groups of [listing]. */
+    public val groups: Flow<List<InboxGroup>> get() = listing.map { it.groups }.distinctUntilChanged()
 
     /** The pending events of one group under the filter, in the order of [InboxRepository.entries]. */
     public fun entries(key: InboxGroupKey): Flow<List<InboxEvent>>
 
-    /** [InboxRepository.acknowledgeAll] under the filter [groups] was last listed with, so it marks what the screen showed even when another filter is on its way. */
+    /** [InboxRepository.acknowledgeAll] under the filter of the last [listing], so it marks what the screen showed even when another filter is on its way. */
     public suspend fun acknowledge(keys: Set<InboxGroupKey>, olderThanMillis: Long? = null): AckToken
 }
 
@@ -191,9 +197,9 @@ internal class RoomInboxRepository(
             },
         )
 
-        override val groups: Flow<List<InboxGroup>> = narrows.flatMapLatest { on ->
-            if (on) narrowed.flow.map { it.filter to it.groups } else unfiltered.flow.map { InboxFilter() to it }
-        }.onEach { (by, _) -> listed.value = by }.map { (_, groups) -> groups }.distinctUntilChanged()
+        override val listing: Flow<InboxListing> = narrows.flatMapLatest { on ->
+            if (on) narrowed.flow.map { InboxListing(it.filter, it.groups) } else unfiltered.flow.map { InboxListing(InboxFilter(), it) }
+        }.onEach { listed.value = it.filter }.distinctUntilChanged()
 
         override fun entries(key: InboxGroupKey): Flow<List<InboxEvent>> = narrows.flatMapLatest { on ->
             if (on) {
