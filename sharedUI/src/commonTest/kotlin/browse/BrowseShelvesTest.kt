@@ -118,15 +118,15 @@ class BrowseShelvesTest : UiTest() {
 
     @Test fun aTypesHomeListsItsSourcesAndShelvesAndLeavesManagingToTheTopBar() = runComposeUiTest(400, 800) {
         setContent { TestHost(testGraph()) { TypeHome(view(), ContentType.VIDEO, rememberLazyGridState(), env, {}, {}) } }
-        onNodeWithText("Sources").assertExists()
+        onNode(hasContentDescription("Sources")).assertExists()
         onNodeWithText("3 sections").assertExists()
         onNode(card("Card of s1")).assertExists()
         onNodeWithText("Manage shelves").assertDoesNotExist()
     }
 
-    @Test fun withExploreFeedsHiddenOnlyTheTilesAndTheMessageShow() = runComposeUiTest(400, 800) {
+    @Test fun withExploreFeedsHiddenOnlyTheSourceCardsAndTheMessageShow() = runComposeUiTest(400, 800) {
         setContent { TestHost(testGraph()) { TypeHome(view(pins = emptyList(), hidden = true), ContentType.VIDEO, rememberLazyGridState(), env, {}, {}) } }
-        onNodeWithText("Sources").assertExists()
+        onNode(hasContentDescription("Sources")).assertExists()
         onNodeWithText("Explore feeds are hidden. Search to find something to watch.").assertExists()
         onNodeWithText("Manage shelves").assertDoesNotExist()
     }
@@ -223,7 +223,7 @@ class BrowseShelvesTest : UiTest() {
         val grid = LazyGridState()
         setContent { TestHost(testGraph()) { TypeHome(shown, ContentType.VIDEO, grid, env, {}, {}) } }
         onNodeWithText("Trending").assertExists()
-        assertTrue(onAllNodesWithText("Alpha").fetchSemanticsNodes().size >= 2, "tile and shelf source")
+        assertTrue(onAllNodesWithText("Alpha").fetchSemanticsNodes().size >= 2, "source card and shelf source")
         onNode(card("Card of s1")).assertDoesNotExist()
         val before = grid.firstVisibleItemIndex
         shown = provisionalView(listOf(trending), loaded = true)

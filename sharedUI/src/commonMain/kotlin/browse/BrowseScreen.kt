@@ -1,5 +1,6 @@
 package io.gitlab.marcosfariasdev.tyba.sharedui.browse
 
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.RowScope
@@ -10,10 +11,10 @@ import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Explore
 import androidx.compose.material.icons.filled.Link
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material3.rememberSearchBarState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -50,6 +51,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ExtensionRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.sourceKey
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.SourcedItem
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.readable
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.toPlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefStore
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.AppBar
@@ -64,17 +66,22 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.EmptyState
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.GridLayout
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ItemAction
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ItemMenuEvents
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.JustifiedCell
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LoadingBar
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalExtensionTexts
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalGridMargin
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalShell
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.MediaCard
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.MediaEntry
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.OverflowAction
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.OverflowItem
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ScrollToTopOnReselect
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SearchField
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SettingsCategory
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SfwAction
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SourceBadge
-import io.gitlab.marcosfariasdev.tyba.sharedui.core.ViewAction
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.ViewOptions
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.atLeastMedium
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.creatorLine
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.masked
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.metaLine
@@ -84,6 +91,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.searchedKeys
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.shows
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.text
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.title
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.viewIcon
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.windowMargin
 import io.gitlab.marcosfariasdev.tyba.sharedui.filter.FacetFilters
 import io.gitlab.marcosfariasdev.tyba.sharedui.medialink.AddToMediaLinkScreen
@@ -91,6 +99,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.medialink.asMember
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.browse_hint_all
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.browse_hint_type
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.browse_hint_type_in
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.browse_manage
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.browse_no_extensions
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.browse_open_extensions
@@ -100,8 +109,10 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.browse_where_all
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.explore_none
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.nav_browse
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.feed_view
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.media_link_menu
 import kotlinx.coroutines.CoroutineScope
+import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.koinInject
 
@@ -232,7 +243,14 @@ internal fun BrowseScreen(session: BrowseViewModel, onPlay: (PlayItem) -> Unit) 
     val own = homeScope(type, searchable, view.state)
     val whole = own.isEmpty() || type == null
     val typeName = type?.let { browseTypeName(it).lowercase() }
-    val hint = if (whole || typeName == null) stringResource(Res.string.browse_hint_all) else stringResource(Res.string.browse_hint_type, typeName)
+    val hint = when {
+        whole || typeName == null -> stringResource(Res.string.browse_hint_all)
+
+        // why: a phone's field has room for what is searched only
+        shell.window.atLeastMedium -> pluralStringResource(Res.plurals.browse_hint_type_in, own.size, typeName, own.size)
+
+        else -> stringResource(Res.string.browse_hint_type, typeName)
+    }
     BrowseFrame(
         session.field,
         state,
@@ -245,8 +263,8 @@ internal fun BrowseScreen(session: BrowseViewModel, onPlay: (PlayItem) -> Unit) 
         onPlay = onPlay,
         actions = { width ->
             SfwAction(state.sfw, session::setSfw)
-            if (!view.provisional && !view.state.hidden && type != null) BarAction(Icons.Default.Edit, stringResource(Res.string.browse_manage), { managing = true })
-            ViewAction(LayoutScreen.BROWSE, state.density, width, { session.setDensity(LayoutScreen.BROWSE, it) })
+            val manage = if (!view.provisional && !view.state.hidden && type != null) ({ managing = true }) else null
+            BrowseActions(state.density, width, manage) { session.setDensity(LayoutScreen.BROWSE, it) }
         },
         header = {
             BrowseTypeBar(view.state.types, type, {
@@ -286,13 +304,39 @@ internal fun BrowseScreen(session: BrowseViewModel, onPlay: (PlayItem) -> Unit) 
     }
 }
 
-/** One search result or shelf entry: a card with a Subscribe action for its channel; [showSource] draws the source badge. */
+/** Browse's own actions: Manage shelves ([onManage], null while nothing can be pinned) beside the overflow that holds View; on a compact window the overflow has both, which leaves the bar to the search. */
+@Composable
+internal fun BrowseActions(density: FeedDensity, width: Dp, onManage: (() -> Unit)?, onDensity: (FeedDensity) -> Unit) {
+    var view by remember { mutableStateOf(false) }
+    val beside = LocalShell.current.window.atLeastMedium
+    val manage = stringResource(Res.string.browse_manage)
+    if (beside && onManage != null) BarAction(Icons.Default.Tune, manage, onManage)
+    Box {
+        OverflowAction { close ->
+            if (!beside && onManage != null) {
+                OverflowItem(manage, Icons.Default.Tune) {
+                    close()
+                    onManage()
+                }
+            }
+            OverflowItem(stringResource(CoreRes.string.feed_view), viewIcon(density)) {
+                close()
+                view = true
+            }
+        }
+        if (view) ViewOptions(LayoutScreen.BROWSE, density, width, onDensity, { view = false })
+    }
+}
+
+/** One search result or shelf entry: a card with a Subscribe action for its channel; [showSource] draws the source badge. [cell] is its place in a shelf's row, null in a grid of columns and in a list, and [seriesBadge] says on its cover that it is a series. */
 @Composable
 internal fun SourcedEntry(
     sourced: SourcedItem,
     layout: GridLayout,
     env: ShelfEnv,
     showSource: Boolean = true,
+    cell: JustifiedCell? = null,
+    seriesBadge: Boolean = true,
 ) {
     val (source, item, sourceId) = sourced
     val key = sourceKey(source, sourceId)
@@ -304,31 +348,45 @@ internal fun SourcedEntry(
     val masked = rememberVisibility(play) == ContentVisibility.BLUR
     // why: the media link dialog names the series, so a blurred card does not offer it, as on the detail pages
     val seriesMember = if (item.kind == ItemKind.SERIES && !masked) sourced.asMember() else null
-    MediaEntry(
-        env.statuses.of(play), env.menu, { env.onOpen(play) }, layout,
-        meta = metaLine(creatorLine(play), item.publishedAtMillis), compactMeta = creatorLine(play),
-        actions = listOfNotNull(
-            creator?.let {
-                ItemAction(
-                    stringResource(if (subscribed) Res.string.browse_subscribed else Res.string.browse_subscribe, if (masked) it.name.masked() else it.name),
-                    if (subscribed) Icons.Default.Check else Icons.Default.Add,
-                    enabled = !subscribed,
-                ) { env.onSubscribe(SubscribeRequest(source, it, masked)) }
-            },
-            seriesMember?.let { ItemAction(stringResource(CoreRes.string.media_link_menu), Icons.Default.Link) { linking = true } },
-        ),
-        source = if (showSource) SourceBadge(env.names[key] ?: source, env.icons[key]) else null,
-        creatorAvatar = creator?.let { c -> CreatorAvatar(c.avatar ?: env.subs.firstOrNull { it.source == source && it.creatorId == c.id }?.avatar) },
+    val actions = listOfNotNull(
+        creator?.let {
+            ItemAction(
+                stringResource(if (subscribed) Res.string.browse_subscribed else Res.string.browse_subscribe, if (masked) it.name.masked() else it.name),
+                if (subscribed) Icons.Default.Check else Icons.Default.Add,
+                enabled = !subscribed,
+            ) { env.onSubscribe(SubscribeRequest(source, it, masked)) }
+        },
+        seriesMember?.let { ItemAction(stringResource(CoreRes.string.media_link_menu), Icons.Default.Link) { linking = true } },
     )
+    val badge = if (showSource) SourceBadge(env.names[key] ?: source, env.icons[key]) else null
+    // why: enlarged words need the room a wide cover has, so a cover is measured in what it holds at the normal size
+    if (cell != null && !cell.copy(width = cell.width / shelfGrowth()).roomy) {
+        // why: a cover has no room beside its title for a menu button, so its menu stays on a long press, a right click and a screen reader's action
+        MediaCard(env.statuses.of(play), env.menu, { env.onOpen(play) }, meta = creatorLine(play), compact = true, actions = actions, source = badge, cell = cell, seriesBadge = seriesBadge)
+    } else {
+        MediaEntry(
+            env.statuses.of(play), env.menu, { env.onOpen(play) }, layout,
+            meta = metaLine(creatorLine(play), item.publishedAtMillis), compactMeta = creatorLine(play),
+            actions = actions,
+            source = badge,
+            creatorAvatar = creator?.let { c -> CreatorAvatar(c.avatar ?: env.subs.firstOrNull { it.source == source && it.creatorId == c.id }?.avatar) },
+            cell = cell,
+            seriesBadge = seriesBadge,
+        )
+    }
     if (linking && seriesMember != null) AddToMediaLinkScreen(seriesMember) { linking = false }
 }
 
-/** Items of a section's or a search's list: one card each. */
+/** Whether the covers of these items say which are series: among comics and books alone each is one, so the word tells nothing. */
+internal fun List<SourcedItem>.tellSeries(): Boolean = any { !it.item.type.readable }
+
+/** Items of a section's or a search's list: one card each; [seriesBadge] is what the whole list on screen says ([tellSeries]). */
 internal fun LazyGridScope.sourcedItems(
     list: List<SourcedItem>,
     layout: GridLayout,
     env: ShelfEnv,
     showSource: Boolean = true,
+    seriesBadge: Boolean = true,
 ) = items(list, key = { "${it.key}/${it.item.id}" }, contentType = { "item" }) { sourced ->
-    SourcedEntry(sourced, layout, env, showSource)
+    SourcedEntry(sourced, layout, env, showSource, seriesBadge = seriesBadge)
 }

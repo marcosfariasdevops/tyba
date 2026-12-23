@@ -10,7 +10,15 @@
         <item quantity="one">%1$d 个分区</item>
         <item quantity="other">%1$d 个分区</item>
     </plurals>
+    <plurals name="browse_languages">
+        <item quantity="one">%1$d 种语言</item>
+        <item quantity="other">%1$d 种语言</item>
+    </plurals>
     <string name="browse_hint_type">搜索%1$s</string>
+    <plurals name="browse_hint_type_in">
+        <item quantity="one">在 %2$d 个来源中搜索%1$s</item>
+        <item quantity="other">在 %2$d 个来源中搜索%1$s</item>
+    </plurals>
     <string name="browse_hint_source">搜索 %1$s</string>
     <string name="browse_manage">管理书架</string>
     <string name="browse_manage_hint">固定你想在浏览中看到的分区。每种类型按此顺序显示其固定的书架。</string>

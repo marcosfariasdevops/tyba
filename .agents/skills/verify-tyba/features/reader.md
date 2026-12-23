@@ -1,6 +1,6 @@
 # Comic reader
 
-A comic chapter (docs/reader.md) opens in the reader instead of the player, from every place that plays an item. The reader covers the app with an M3 top bar (work, chapter) and bottom bar (page slider, previous and next chapter, reading settings) that a tap in the middle hides. Paged modes (left to right, right to left) pair pages into spreads on wide or landscape windows; the vertical mode is one column, capped and centred, with tall strips sliced. History and series rows read "Vol. 1 Ch. 1 · p. 3/6", and Continue reopens the chapter on its page.
+A comic chapter (docs/reader.md) opens in the reader instead of the player, from every place that plays an item. The reader covers the app with a top bar (work, chapter, actions) and a bottom bar (page slider, previous and next chapter, reading settings), pills from a medium window and docked on a phone, that a tap in the middle hides. Paged modes (left to right, right to left) pair pages into spreads on wide or landscape windows; the vertical mode is one column, capped and centred, with tall strips sliced. History and series rows read "Vol. 1 Ch. 1 · p. 3/6", and Continue reopens the chapter on its page.
 
 ## Sub-features
 
@@ -26,7 +26,7 @@ Preconditions:
 - **One page per screen.** Commands: `journeys/reader-paged-phone.journey`.
 - **Vertical.** Commands: `journeys/reader-vertical.journey`: `desc Reading settings`, `click Vertical`, `desc Close reading settings`, `key PageDown`, then the gap (`click Layout` first: the gap is on the Layout tab).
 - **Mihon details.** Commands: `journeys/reader-mihon-details.journey` on the Fake Comics mirror (`submit Fixture Comic`, `card Fixture Comic, Fake Comics`). Must show: the start page, the `1 / 3` chip, the sheet, the white surface, "1 chapter missing in between" with Read next, then `Vol. 1 Ch. 3`.
-- **Downloaded chapter, offline.** Commands: `journeys/reader-chapter-download.journey` with `seed showcase+chapter` (a finished 3-page copy of Fixture Comic ch 1, the source has 6): `library Downloads`, `expect-card 3 pages`, `more Chapter 1`, `card Chapter 1`. Must show: the row "Fixture Comic · Vol. 1 Ch. 1" with "3 pages · N MB" and no Pin in its menu, the reader on the noise-textured pages reading `p. 2/3` at the end.
+- **Downloaded chapter, offline.** Commands: `journeys/reader-chapter-download.journey` with `seed showcase+chapter` (a finished 3-page copy of Fixture Comic ch 1, the source has 6): `library Downloads`, `expect-card 3 pages`, `more Chapter 1`, `card Chapter 1`. Must show: the row "Fixture Comic · Vol. 1 Ch. 1" with "3 pages · N MB" and no Pin in its menu, the reader on the noise-textured pages, with "2–3" and "3" around the page slider at the end, which is described as `p. 2/3`.
 - **Player toolbar.** Commands: `journeys/reader-player-desktop.journey` and `-phone`: play `Trending 1`, `key Escape`, open the chapter, `custom reader-player Tuck`, `desc Show the player`. Must show: the toolbar above the bottom bar, then above the page chip, the half bubble on the end edge, the toolbar back.
 - **Proof in the DB.** `python3 -I scripts/sql.py build/verify/<run> "SELECT itemId, positionMillis, durationMillis, finished FROM history WHERE type='COMIC'"`.
 
@@ -35,6 +35,6 @@ Preconditions:
 - zoomimage must run on the Swing event thread on desktop. The journey runs its steps there, with a Main dispatcher that runs worker resumptions on the test clock (`EventThreadMain` in `Journey.kt`); a test that opens the reader off that thread fails with "This method must be executed in the UI thread".
 - The app stays in the semantics tree under the reader, so a `click` on a label the series page also shows can hit the page behind. Close the reader first.
 - Every change in the sheet is saved for the open work (docs/reader.md); Settings > Reading holds the defaults, and Use defaults in the sheet drops the work's values.
-- The settings sheet opens full height and covers the scrim's middle, so close it with `desc Close reading settings`, not `desc Close sheet`; Escape does not close it.
+- The settings are a panel beside the page from 976 dp and a full-height sheet below that; close them with `desc Close reading settings`, not `desc Close sheet`. Escape closes the panel, not the sheet.
 - Keys go to the reader through `key <name>` (`Right`, `Left`, `Down`, `Up`, `PageDown`, `PageUp`, `Space`, `Home`, `End`, `Escape`).
 - Pinch and touch-drag zoom are not proven here (no multi-touch on desktop). Android needs a device.

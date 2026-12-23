@@ -1,6 +1,7 @@
 package io.gitlab.marcosfariasdev.tyba.sharedui.filter
 
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -134,9 +135,25 @@ fun FilterQuickRow(
     }
 }
 
-/** The media families the quick row has no room for, in a menu; an icon alone on compact windows, like the Filters button. */
+/** The media families the quick row has no room for, in a menu. */
 @Composable
-private fun MoreMediaChip(hidden: List<FeedKind>, tag: String, onPick: (FeedKind?) -> Unit) {
+private fun MoreMediaChip(hidden: List<FeedKind>, tag: String, onPick: (FeedKind?) -> Unit) = MoreMediaMenu("$tag-media-more") { close ->
+    hidden.forEach { family ->
+        DropdownMenuItem(
+            { Text(stringResource(family.label)) },
+            {
+                close()
+                onPick(family)
+            },
+            Modifier.testTag("$tag-media-${family.name}"),
+            leadingIcon = { Icon(family.itemIcon, null) },
+        )
+    }
+}
+
+/** The More chip of a row of media types and the menu of the [items] the row has no room for; an icon alone on compact windows, like the Filters button. [tag] is the chip's test tag. */
+@Composable
+fun MoreMediaMenu(tag: String, items: @Composable ColumnScope.(close: () -> Unit) -> Unit) {
     var open by remember { mutableStateOf(false) }
     val description = stringResource(CoreRes.string.filter_media_more)
     val expansion = stringResource(if (open) CoreRes.string.common_expanded else CoreRes.string.common_collapsed)
@@ -153,7 +170,7 @@ private fun MoreMediaChip(hidden: List<FeedKind>, tag: String, onPick: (FeedKind
                         Icon(Icons.Default.MoreHoriz, null, Modifier.size(AssistChipDefaults.IconSize))
                     }
                 },
-                Modifier.testTag("$tag-media-more").semantics {
+                Modifier.testTag(tag).semantics {
                     role = Role.DropdownList
                     contentDescription = description
                     stateDescription = expansion
@@ -165,19 +182,7 @@ private fun MoreMediaChip(hidden: List<FeedKind>, tag: String, onPick: (FeedKind
                 },
             )
         }
-        DropdownMenu(open, { open = false }) {
-            hidden.forEach { family ->
-                DropdownMenuItem(
-                    { Text(stringResource(family.label)) },
-                    {
-                        open = false
-                        onPick(family)
-                    },
-                    Modifier.testTag("$tag-media-${family.name}"),
-                    leadingIcon = { Icon(family.itemIcon, null) },
-                )
-            }
-        }
+        DropdownMenu(open, { open = false }) { items { open = false } }
     }
 }
 

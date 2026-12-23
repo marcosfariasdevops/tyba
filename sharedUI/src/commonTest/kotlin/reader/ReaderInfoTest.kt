@@ -161,7 +161,21 @@ class ReaderInfoTest : UiTest() {
         onNodeWithContentDescription("More options").assertDoesNotExist()
     }
 
-    @Test fun withWatchTogetherTheBarPutsBothInOneMenu() = runComposeUiTest {
+    @Test fun aWideBarKeepsInfoAsAButtonBesideTheMenuOfWatchTogether() = runComposeUiTest {
+        var opened = 0
+        var watched = 0
+        setContent { TestHost(testGraph()) { TopBar("Work", "Ch. 1", {}, onInfo = { opened++ }, onWatch = { watched++ }) } }
+        waitForIdle()
+        onNodeWithTag("reader-info-open").performClick()
+        onNodeWithContentDescription("More options").performClick()
+        waitForIdle()
+        onNodeWithText("Information").assertDoesNotExist()
+        onNodeWithText("Watch together").performClick()
+        waitForIdle()
+        assertEquals(1 to 1, opened to watched)
+    }
+
+    @Test fun aNarrowBarPutsInfoAndWatchTogetherInOneMenu() = runComposeUiTest(400, 800) {
         var opened = 0
         var watched = 0
         setContent { TestHost(testGraph()) { TopBar("Work", "Ch. 1", {}, onInfo = { opened++ }, onWatch = { watched++ }) } }

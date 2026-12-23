@@ -32,4 +32,5 @@
     <string name="book_note_open">跳转到注释</string>
     <string name="book_status_chapter_time">本章 · 剩余 %1$d 分钟</string>
     <string name="book_status_total_time">全书 · 剩余 %1$d 分钟</string>
+    <string name="book_time_left">本章约剩 %1$d 分钟</string>
 </resources>
