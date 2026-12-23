@@ -121,6 +121,15 @@ globalThis.extension = { async playlist(id, cursor) { const n = cursor ? Number(
         onNodeWithTag("entry-part-loaded").assertDoesNotExist()
     }
 
+    @Test fun aPlaylistThatStartsWithEmptyPagesOffersToGoOn() = runComposeUiTest(900, 1200) {
+        open(graph(mostlyEmpty.replace("n === 1 || n === 9", "n === 9")), count = 1)
+        waitUntilAtLeastOneExists(hasTestTag("entry-load-all"), 10_000)
+        onNode(hasText("This playlist is empty")).assertDoesNotExist()
+        onNodeWithTag("entry-load-all").performClick()
+        waitUntilAtLeastOneExists(hasContentDescription("Talk 9", substring = true), 10_000)
+        onNodeWithTag("entry-part-loaded").assertDoesNotExist()
+    }
+
     @Test fun aCountBelowThePlaceIsLeftOut() = runComposeUiTest(900, 1200) {
         val lib = graph()
         runBlocking { lib.history.recordProgress(video("v3"), 60_000, 600_000, live = false) }
