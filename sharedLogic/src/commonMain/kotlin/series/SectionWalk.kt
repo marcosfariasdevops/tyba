@@ -66,24 +66,6 @@ public class SectionWalk internal constructor(
     /** [toEnd] with a smaller cap, for tests. */
     internal suspend fun toEnd(maxPages: Int): SectionWalk = fetch(maxPages) { false }
 
-    /** This walk with every page after the loaded ones, under the same limit as [toEnd]; itself when everything is loaded. Source errors propagate. */
-    public suspend fun rest(): SectionWalk {
-        val id = sectionId ?: return this
-        var all = items
-        var next = cursor
-        var seen = followed
-        var pages = 0
-        while (pages++ < WALK_TO_END_MAX_PAGES) {
-            val from = next ?: break
-            val page = entries.sectionEntries(source, ref.seriesId, id, from, series)
-            val step = follow(seen, from, page.nextCursor)
-            all = all + page.items
-            seen = step.first
-            next = step.second
-        }
-        return SectionWalk(entries, source, ref, all, next, seen, series)
-    }
-
     private suspend fun fetch(maxPages: Int, done: (List<Item>) -> Boolean): SectionWalk {
         val id = sectionId ?: return this
         var all = emptyList<Item>()

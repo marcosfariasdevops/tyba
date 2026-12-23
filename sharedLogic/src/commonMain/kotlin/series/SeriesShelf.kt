@@ -397,7 +397,17 @@ public class SeriesShelf internal constructor(
         fetch(only, retry = retry && last != null && last.generation == generation && last.error != null && !last.continuationFailed).join()
         val page = raw.value.pages[only.id]?.takeIf { it.generation == generation } ?: return entries.allChapters(source, series)
         if (!page.continuationFailed) page.errorCause?.let { throw it }
-        return page.walk.rest().items
+        return walkOn(only.id, page).items
+    }
+
+    /** [page] of volume [id] walked to its end, at most [WALK_TO_END_MAX_PAGES] pages. A page that fails leaves those before it listed, and a retry goes on from there. */
+    private suspend fun walkOn(id: String, page: ShelfPage): SectionWalk {
+        var walk = page.walk
+        var pages = 0
+        return runCatchingExceptions {
+            while (walk.cursor != null && pages++ < WALK_TO_END_MAX_PAGES) walk = walk.more()
+            walk
+        }.onFailure { if (walk !== page.walk && raw.value.pages[id] === page) setPage(id, ShelfPage(walk, page.generation, null)) }.getOrThrow()
     }
 
     private fun stopWalk() {
