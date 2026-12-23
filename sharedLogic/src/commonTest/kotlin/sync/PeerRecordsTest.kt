@@ -16,6 +16,7 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.yield
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
@@ -151,6 +152,32 @@ class PeerRecordsTest {
         assertEquals(false, records.remote.value["p"]?.playing)
         records.connected("p", true, "a:1", null, null)
         assertEquals(true, records.heard("p", playback(atMillis = 2, playing = true))?.playing)
+    }
+
+    /** What a peer told, and whether an item it plays next was surely started by someone, and not by the end of the one before it. */
+    @Test fun onlyAPeerKnownToPlayNothingRests() = runBlocking<Unit> {
+        val playing = playback(atMillis = 1, playing = true)
+        val paused = playback(atMillis = 1, playing = false)
+        val ended = paused.copy(item = paused.item.copy(durationSeconds = 100), positionMillis = 99_500)
+        val rows = listOf(
+            emptyList<RemotePlayback?>() to false,
+            listOf(null) to true,
+            listOf(playing) to false,
+            // the next item loads, or the player was closed
+            listOf(playing, null) to false,
+            listOf(playing, null, null) to false,
+            listOf(paused) to true,
+            listOf(paused, null) to true,
+            listOf(paused.copy(item = ended.item, positionMillis = 50_000)) to true,
+            listOf(ended) to false,
+            listOf(ended, null) to false,
+        )
+        for ((n, row) in rows.withIndex()) {
+            row.first.forEach { records.heard("p$n", it) }
+            assertEquals(row.second, records.rests("p$n"), "row $n")
+        }
+        records.forget("p5")
+        assertFalse(records.rests("p5"))
     }
 
     @Test fun aNonMemberIsNotRecorded() = runBlocking<Unit> {

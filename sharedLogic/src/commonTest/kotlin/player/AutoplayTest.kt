@@ -10,6 +10,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Repo
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.Keys
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.lenientJson
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.manifest
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.history.HistoryPausedPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.queue.pointerIndex
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefScope
@@ -203,6 +204,67 @@ class AutoplayTest {
         assertFalse(engine.state.value.playing)
         controller.next()
         assertEquals("b", item)
+    }
+
+    /** With the history paused nothing remembers the part, so only the player knows which one failed. */
+    @Test fun playAndTryAgainOnAFailedPartStartThatPartAgain() = listOf<Fixture.() -> Unit>({ controller.togglePlay() }, { controller.retry() }).forEach { again ->
+        player(true) {
+            graph.prefs.set(HistoryPausedPref, true)
+            controller.play(work("film"))
+            controller.playPart(1)
+            controller.nowPlaying.await { it?.partIndex == 1 }
+            engine.state.update { it.copy(error = "the network went away", playing = false) }
+            controller.nowPlaying.await { it?.error != null }
+            again()
+            engine.loadCount.await { it == 3 }
+            assertEquals("p2", loaded)
+            controller.nowPlaying.await { it?.loading == false && it.error == null }
+            assertEquals(1, controller.nowPlaying.value?.partIndex)
+            assertTrue(engine.state.value.playing)
+        }
+    }
+
+    @Test fun aFailedItemStartsAgainWhereItStopped() = listOf<Triple<Long, Long, suspend Fixture.() -> Unit>>(
+        Triple(100_000L, 100_000L) { engine.state.update { it.copy(error = "the network went away", playing = false) } },
+        // the source says it is over long before it is
+        Triple(100_000L, 100_000L) {
+            engine.state.update { it.copy(ended = true, playing = false) }
+            controller.onEvent(EngineEvent.Ended)
+        },
+        // there is nothing left to go on with
+        Triple(LENGTH, 0L) { engine.state.update { it.copy(error = "the network went away", playing = false) } },
+    ).forEach { (stopped, start, fail) ->
+        player(true) {
+            graph.prefs.set(HistoryPausedPref, true)
+            // why: opened paused and started by hand, so the retry plays by what the item did and not by how it was opened
+            controller.prepare(track("a"))
+            controller.nowPlaying.await { it?.loading == false }
+            controller.setPlaying(true)
+            engine.state.update { it.copy(positionMillis = stopped, durationMillis = LENGTH) }
+            fail()
+            controller.nowPlaying.await { it?.error != null }
+            controller.retry()
+            engine.loadCount.await { it == 2 }
+            assertEquals(start, engine.loaded.last().startMillis)
+            controller.nowPlaying.await { it?.loading == false && it.error == null }
+            assertTrue(engine.state.value.playing)
+        }
+    }
+
+    @Test fun aRetryThatFailsBeforeItStartsKeepsThePlace() = player(true) {
+        graph.prefs.set(HistoryPausedPref, true)
+        controller.play(track("a"))
+        engine.state.update { it.copy(positionMillis = 100_000, durationMillis = LENGTH, error = "the network went away", playing = false) }
+        controller.nowPlaying.await { it?.error != null }
+        controller.retry()
+        engine.loadCount.await { it == 2 }
+        controller.nowPlaying.await { it?.loading == false && it.error == null }
+        // the engine opened the source and got no further, so its own position says nothing
+        engine.state.update { it.copy(started = false, positionMillis = 0, error = "the network is still away", playing = false) }
+        controller.nowPlaying.await { it?.error != null }
+        controller.retry()
+        engine.loadCount.await { it == 3 }
+        assertEquals(100_000, engine.loaded.last().startMillis)
     }
 
     @Test fun partsThatAreEpisodesFollowTheSetting() {

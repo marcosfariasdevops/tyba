@@ -4,7 +4,10 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.BuiltinPlaylist
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.DownloadKind
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.DownloadStatus
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.toDownloadEntry
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.playlists.PlaylistRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.playlists.PlaylistResume
 import io.gitlab.marcosfariasdev.tyba.sharedui.UiTest
@@ -158,6 +161,20 @@ class PlaylistsViewModelTest : UiTest() {
         vm.clone(playlist, "Copy")
         val state = vm.uiState.first { s -> s.open != null && s.open != id }
         assertEquals("Copy", state.playlists.orEmpty().first { it.playlist.id == state.open }.playlist.name)
+    }
+
+    @Test fun downloadingAllLeavesAStoppedItemInItsOwnFormat() = runTest {
+        val repo = graph.playlistRepository
+        val id = repo.createPlaylist("Mine")
+        val items = (1..2).map { PlayItem("rss", "v$it", ContentType.VIDEO, "Video $it", "https://h/v$it") }
+        items.forEach { repo.addToPlaylist(id, it) }
+        graph.db.downloads().upsert(items[0].toDownloadEntry(DownloadKind.MANUAL, audioOnly = true, height = null, nowMillis = 1).copy(status = DownloadStatus.FAILED))
+        val vm = viewModel(repo)
+        vm.open(id)
+        vm.uiState.first { it.itemUis.size == 2 && it.toDownload.size == 2 }
+        vm.downloadAll()
+        vm.uiState.first { it.itemUis.size == 2 && it.toDownload.isEmpty() }
+        assertEquals(mapOf("v1" to true, "v2" to false), graph.db.downloads().list().associate { it.itemId to it.audioOnly })
     }
 
     @Test fun onlyWhatCanBeDownloadedAndIsNotYetIsLeftToDownload() = runTest {

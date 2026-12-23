@@ -85,10 +85,10 @@ globalThis.extension = {
     return { items: [{ id: "c" + n, type: "comic", title: "Chapter " + n, url: "https://r.test/c" + n, entry: { seriesId: "w", seriesTitle: "Work", sectionId: "v1", section: 1, number: n } }], nextCursor: String(n + 1) };
   } };"""
 
-    private suspend fun TestScope.listed(code: String, id: String): List<String>? {
+    private suspend fun TestScope.listed(code: String, id: String): List<String> {
         val lib = seededGraph(code)
         lib.prefs.set(ReadingLanguagesPref, "en,pt")
-        return viewModel(lib, chapter(1).copy(itemId = id)).chapters()?.map { it.itemId }
+        return viewModel(lib, chapter(1).copy(itemId = id)).chapters().items.map { it.itemId }
     }
 
     private fun seededGraph(code: String = comic): TestGraph {
@@ -179,12 +179,41 @@ globalThis.extension = {
         assertEquals(listOf("c1pt", "c2pt", "c3pt"), listed(releases, "c1pt"))
     }
 
+    private fun ReaderChapterList.ids() = items.map { it.itemId }
+
     @Test fun theChaptersThatArrivedAreListedWhenALaterPageFails() = runTest {
-        assertEquals(3, listed(releases, "c1a")?.size)
+        val lib = seededGraph(releases)
+        lib.prefs.set(ReadingLanguagesPref, "en,pt")
+        val vm = viewModel(lib, chapter(1).copy(itemId = "c1a"))
+        assertEquals(ChapterListEnd.MORE, vm.chapters().end)
+        val more = vm.chapters(further = true)
+        assertEquals(3, more.items.size)
+        assertEquals(ChapterListEnd.FAILED, more.end)
     }
 
-    @Test fun theListOfChaptersStopsAfterAFewPages() = runTest {
-        assertEquals(listOf("c1", "c2", "c3", "c4", "c5"), listed(endless, "c1"))
+    @Test fun theListLoadsOnlyAsFarAsTheOpenChapterAndThenAPageMore() = runTest {
+        val vm = viewModel(seededGraph(endless), chapter(12))
+        val list = vm.chapters()
+        assertEquals((1..12).map { "c$it" }, list.ids())
+        assertEquals(true to ChapterListEnd.MORE, list.reached to list.end)
+        assertEquals(12, vm.chapters().items.size, "opened again, it asks for nothing")
+        assertEquals((1..13).map { "c$it" }, vm.chapters(further = true).ids())
+    }
+
+    @Test fun aChapterFarIntoItsVolumeIsReachedAFewPagesAtATime() = runTest {
+        val vm = viewModel(seededGraph(endless), chapter(30))
+        val list = vm.chapters()
+        assertEquals(CHAPTER_PAGES, list.items.size)
+        assertEquals(false to ChapterListEnd.PAUSED, list.reached to list.end)
+        assertEquals(list, vm.chapters(), "opened again, it waits for a press")
+        val further = vm.chapters(further = true)
+        assertEquals((1..30).map { "c$it" }, further.ids())
+        assertEquals(true to ChapterListEnd.MORE, further.reached to further.end)
+    }
+
+    @Test fun aVolumeOfOnePageIsAllThere() = runTest {
+        assertEquals(ReaderChapterList(viewModel(seededGraph(), chapter(2)).chapters().items, reached = true, ChapterListEnd.ALL), viewModel(seededGraph(), chapter(2)).chapters())
+        assertEquals(ReaderChapterList(emptyList(), reached = false, ChapterListEnd.ALL), viewModel(seededGraph(), loose).chapters())
     }
 
     @Test fun aBookmarkIsToggledOnThePage() = runTest {
@@ -223,6 +252,9 @@ globalThis.extension = {
         // why: past the reader's wait before it writes a page
         const val SETTLE_MILLIS = 700L
         const val WAIT_MILLIS = 10_000L
+
+        /** The pages one ask reads at most. */
+        const val CHAPTER_PAGES = 20
         const val POLL_MILLIS = 20L
     }
 }

@@ -49,7 +49,7 @@ private const val CATCH_UP_MILLIS = 3_000L
  * catches up to the peer's position when play is pressed, and pauses when another device starts playing.
  * Engine calls happen in the caller's coroutine, so run it on the player's thread.
  * [candidates]: the peer playbacks to take up from, one pass per value; the peers' live and stored playbacks by default ([handoffCandidates]).
- * [pauseRequests]: the count of peers that started playing while this device did; the sync service's by default.
+ * [pauseRequests]: the count of peers that started playing; the sync service's by default.
  */
 public class Handoff(
     private val sync: SyncService,
@@ -78,8 +78,9 @@ public class Handoff(
         launch {
             pauseRequests.dropWhile { it <= seen }.collect {
                 if (watchTogether.session.value != null) return@collect
-                if (!controller.engine.state.value.playing) return@collect
-                controller.engine.pause()
+                if (!controller.playRequested) return@collect
+                // why: through the controller, so an item that still loads is ready paused
+                controller.setPlaying(false)
                 val who = sync.remote.value.values.filter { it.playing }.maxByOrNull { it.atMillis }?.deviceName ?: return@collect
                 onEvent(HandoffEvent.PlayingElsewhere(who))
             }

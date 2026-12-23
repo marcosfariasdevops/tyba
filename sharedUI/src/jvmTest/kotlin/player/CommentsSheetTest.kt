@@ -128,6 +128,36 @@ class CommentsSheetTest {
         waitForTag("player-panel", shown = false)
     }
 
+    @Test fun thePanelStaysOnceItTookTheCommentsPlace() = player {
+        openComments()
+        open(silent)
+        waitForTag("comments-sheet", shown = false)
+        open(talked)
+        waitUntil(timeoutMillis = 5_000) { runCatching { onNodeWithTag("comments-card").assertExists() }.isSuccess }
+        waitForIdle()
+        onNodeWithTag("comments-sheet").assertDoesNotExist()
+        onNodeWithTag("player-panel").assertExists()
+    }
+
+    @Test fun aControlKeepsTheFocusAsTheNextItemHasNoComments() = player {
+        openComments()
+        onNodeWithContentDescription("Fullscreen").requestFocus()
+        open(silent)
+        waitForTag("comments-sheet", shown = false)
+        waitForIdle()
+        onNode(isFocused() and hasContentDescription("Fullscreen")).assertExists()
+    }
+
+    @Test fun aControlKeepsTheFocusAsTheaterHidesTheComments() = player {
+        openComments()
+        onNodeWithContentDescription("Fullscreen").requestFocus()
+        onNode(isFocused() and hasContentDescription("Fullscreen")).performKeyInput { pressKey(Key.T) }
+        waitForTag("comments-sheet", shown = false)
+        waitForIdle()
+        onNode(isFocused() and hasContentDescription("Fullscreen")).assertExists().performKeyInput { pressKey(Key.T) }
+        waitForTag("comments-sheet")
+    }
+
     @Test fun escapeClosesTheSheetAfterTheFocusedCommentsWent() = player {
         openComments()
         onNodeWithTag("comments-order").requestFocus()

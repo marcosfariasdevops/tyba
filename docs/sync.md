@@ -249,8 +249,8 @@ sequenceDiagram
   A->>A: PlayerController.prepare, paused at the peer's position
   A-->>A: HandoffEvent.Prepared
   A->>B: Message.Now with playing true, after the user presses play
-  Note over B: SyncService pauseRequests counts the peer that started playing while B plays
-  B->>B: engine.pause
+  Note over B: SyncService pauseRequests counts the peer that started playing.<br/>While B loads an item, a peer already playing, or gone on to its next item, does not count,<br/>unless it looks like a start: an item of unknown length, the next part of a work,<br/>a rebuffer or a seek on Android
+  B->>B: PlayerController.setPlaying(false), while B plays or loads an item to play
   B-->>B: HandoffEvent.PlayingElsewhere, shown as Playing on the device name
 ```
 

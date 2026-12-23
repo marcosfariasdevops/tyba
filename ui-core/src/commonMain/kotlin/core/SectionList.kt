@@ -13,6 +13,7 @@ import androidx.compose.material3.NavigationDrawerItem
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -32,7 +33,9 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 
 // why: a drawer's 56dp rows would push the last of fourteen sections out of an expanded window; a mouse needs 44dp (A11Y-48), a finger 48dp
-private val itemHeight @Composable get() = if (LocalDesktop.current) 44.dp else Sizes.touchTarget
+private val itemHeight
+    @Composable @ReadOnlyComposable
+    get() = if (LocalDesktop.current) 44.dp else Sizes.touchTarget
 
 /** One of a list pane's sections (docs/ui.md: Library's, the categories of Settings), with the [count] of what it holds. A screen reader reads [description] in the place of the label. */
 @Composable

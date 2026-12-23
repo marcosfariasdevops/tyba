@@ -9,11 +9,12 @@ import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.absoluteOffset
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.List
@@ -38,11 +39,14 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.AbsoluteAlignment
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
@@ -56,8 +60,12 @@ import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntRect
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.round
+import androidx.compose.ui.unit.roundToIntRect
+import androidx.compose.ui.unit.toSize
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ItemKind
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.DownloadEntry
@@ -306,9 +314,14 @@ private fun RowCard(
     val label = stringResource(state.label)
     val blurredLabel = stringResource(CoreRes.string.sfw_blurred)
     val more = stringResource(CoreRes.string.common_more)
-    var atButton by remember { mutableStateOf(false) }
-    var at by remember { mutableStateOf<Offset?>(null) }
-    val pressed = remember { LastPress() }
+    var open by remember { mutableStateOf(false) }
+    // why: kept once the menu closes, which fades out where it stood
+    var anchor by remember { mutableStateOf(IntRect.Zero) }
+    val places = remember { RowPlaces() }
+    val openAt = { at: IntRect ->
+        anchor = at
+        open = true
+    }
     val quiet = if (selected) colors.onSecondaryContainer else colors.onSurfaceVariant
     val tone = when {
         state.problem -> colors.error
@@ -317,13 +330,13 @@ private fun RowCard(
     }
     // why: a row that nothing plays yet still opens its menu on a long press
     val press = if (onClick != null) {
-        Modifier.combinedClickable(onClickLabel = onClick.label, onLongClickLabel = more, onLongClick = { at = pressed.at }, role = Role.Button, onClick = onClick.onClick)
+        Modifier.combinedClickable(onClickLabel = onClick.label, onLongClickLabel = more, onLongClick = { openAt(places.press) }, role = Role.Button, onClick = onClick.onClick)
     } else {
-        Modifier.pointerInput(Unit) { detectTapGestures(onLongPress = { at = it }) }
+        Modifier.pointerInput(Unit) { detectTapGestures(onLongPress = { openAt(it.point()) }) }
     }
     Surface(modifier.fillMaxWidth().contrastOutline(shape), shape, if (selected) colors.secondaryContainer else colors.surfaceContainer, contentColor = if (selected) colors.onSecondaryContainer else colors.onSurface) {
         Box(
-            Modifier.onSecondaryClick { at = it }.track(pressed).then(press).testTag("download-row").semantics(mergeDescendants = true) {
+            Modifier.onPlaced { places.row = it }.onSecondaryClick { openAt(it.point()) }.track(places).then(press).testTag("download-row").semantics(mergeDescendants = true) {
                 stateDescription = label
                 if (selected) this.selected = true
             },
@@ -352,24 +365,27 @@ private fun RowCard(
                     Text(label, Modifier.width(LABEL * LocalDensity.current.fontScale).clearAndSetSemantics {}, style = type.labelMedium, color = tone, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 }
                 primary?.let { IconAction(it.icon, it.label, it.onClick, enabled = it.enabled) }
-                Box {
-                    IconAction(Icons.Default.MoreVert, more, { atButton = true }, tint = quiet)
-                    menu(atButton) { atButton = false }
-                }
+                IconAction(Icons.Default.MoreVert, more, { openAt(places.menuButton()) }, Modifier.onPlaced { places.button = it }, tint = quiet)
             }
-            // why: a zero-size anchor at the pointer makes the popup open there instead of under the whole row
-            Box(Modifier.offset { (at ?: Offset.Zero).round() }) { menu(at != null) { at = null } }
+            // why: the anchor is the button, or the point pressed, so the popup opens there instead of under the whole row; both are measured from the left in any layout direction
+            Box(Modifier.align(AbsoluteAlignment.TopLeft).absoluteOffset { anchor.topLeft }.size(with(LocalDensity.current) { anchor.size.toSize().toDpSize() })) { menu(open) { open = false } }
         }
     }
 }
 
-/** Where the last press of a row was, for the menu a long press opens. */
-private class LastPress {
-    var at: Offset = Offset.Zero
+/** Where a row's menu can open, within the row: at the last [press], for a long press, or at its menu button. */
+private class RowPlaces {
+    var press = IntRect.Zero
+    var row: LayoutCoordinates? = null
+    var button: LayoutCoordinates? = null
+
+    fun menuButton(): IntRect = button?.let { row?.localBoundingBoxOf(it) }?.roundToIntRect() ?: IntRect.Zero
 }
 
-private fun Modifier.track(press: LastPress): Modifier = pointerInput(press) {
-    awaitEachGesture { press.at = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial).position }
+private fun Offset.point() = IntRect(round(), IntSize.Zero)
+
+private fun Modifier.track(places: RowPlaces): Modifier = pointerInput(places) {
+    awaitEachGesture { places.press = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial).position.point() }
 }
 
 /** A row's cover as tall as every other: a portrait one whole, anything else cut to a square. */

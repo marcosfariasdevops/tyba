@@ -42,6 +42,14 @@ class JustifiedRowsTest {
         }
     }
 
+    @Test fun onlyAGridOfSeveralCardsARowIsJustified() {
+        assertTrue(GridLayout(FeedDensity.AUTO, 776.dp).justified)
+        assertTrue(GridLayout(FeedDensity.AUTO, 300.dp).justified, "Auto mixes shapes in one narrow column too")
+        assertTrue(GridLayout(FeedDensity(columns = 3), 776.dp).justified)
+        assertFalse(GridLayout(FeedDensity(columns = 1), 776.dp).justified)
+        assertFalse(GridLayout(FeedDensity.LIST, 776.dp).justified)
+    }
+
     @Test fun theApprovedRowMixesThreeShapesAtOneHeight() {
         val row = justifiedRows(listOf(LANDSCAPE, PORTRAIT, SQUARE, LANDSCAPE), wide, rule).single()
         assertEquals(4, row.count)

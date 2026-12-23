@@ -22,6 +22,7 @@ import androidx.compose.ui.test.click
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasScrollToNodeAction
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onAllNodesWithTag
@@ -33,6 +34,7 @@ import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.test.performMouseInput
+import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.pressKey
@@ -79,17 +81,30 @@ private const val PAGES = 24
 
 private fun entry(number: Int) = EntryRef("w", "The Lighthouse Ledger", "v3", 3, number.toDouble())
 
-/** [real], with one volume of three chapters of [pages] pages each; while [failing], the list of chapters cannot be had. */
-private class OneVolume(real: SeriesRepository, private val pages: Int) : SeriesRepository by real {
+/** [real], with one volume of three chapters of [pages] pages each, after [before] pages of ten chapters; while [failing], the list of chapters cannot be had. */
+private class OneVolume(real: SeriesRepository, private val pages: Int, private val before: Int) : SeriesRepository by real {
     var failing = false
     private val chapters = listOf("The storm glass", "The keeper’s first night", "Ninety-two stairs").mapIndexed { i, title -> Item("c${10 + i}", ContentType.COMIC, title, "https://bar.test/${10 + i}", entry = entry(10 + i)) }
 
     override suspend fun chapterPages(source: String, itemId: String, forDownload: Boolean): Pages = Pages(List(pages) { PageImage("file:///absent-$it.png", 1000, 1500) })
     override suspend fun info(source: String, seriesId: String): SeriesInfo = SeriesInfo(source, Series("w", "The Lighthouse Ledger", "", type = ContentType.COMIC, sections = listOf(Section("v3", "Volume 3", 3))), followed = false)
     override suspend fun cachedSectionEntries(source: String, seriesId: String, sectionId: String, series: Series?): Page<Item>? = null
-    override suspend fun sectionEntries(source: String, seriesId: String, sectionId: String, cursor: String?, series: Series?): Page<Item> = if (failing) error("offline") else Page(chapters)
+    override suspend fun sectionEntries(source: String, seriesId: String, sectionId: String, cursor: String?, series: Series?): Page<Item> = if (failing) error("offline") else page(cursor?.toInt() ?: 0)
     override suspend fun readerPrevious(source: String, ref: EntryRef, currentId: String): Item = chapters.first()
     override suspend fun readerNext(source: String, ref: EntryRef, currentId: String, skipRead: Boolean): Item = chapters.last()
+
+    private fun page(at: Int): Page<Item> = when {
+        // why: a source may give a chapter any id, also the name of the row for the pages not loaded, which comes right after this one
+        at < before -> Page(List(10) { chapter(if (at == 19 && it == 9) "rest" else "e$at-$it", "Early", -1000 + at * 10 + it) }, "${at + 1}")
+
+        at == before && before > 0 -> Page(chapters, "${at + 1}")
+
+        at == before -> Page(chapters)
+
+        else -> Page(List(30) { chapter("l$it", "Late", 20 + it) })
+    }
+
+    private fun chapter(id: String, title: String, number: Int) = Item(id, ContentType.COMIC, title, "https://bar.test/$id", entry = entry(number))
 }
 
 /** A desktop window that counts the drags its bar lets through to it. */
@@ -110,8 +125,8 @@ class ReaderBarsTest : UiTest() {
     private lateinit var volume: OneVolume
     private val openChapter = PlayItem(SRC, "c11", ContentType.COMIC, "The keeper’s first night", "https://bar.test/11", entry = entry(11))
 
-    private fun ComposeUiTest.open(startPage: Int = 0, mode: ReadingMode = ReadingMode.PAGED_LTR, pages: Int = PAGES, window: WindowControls? = null, graph: TestGraph = testGraph()) {
-        volume = OneVolume(graph.seriesRepository, pages)
+    private fun ComposeUiTest.open(startPage: Int = 0, mode: ReadingMode = ReadingMode.PAGED_LTR, pages: Int = PAGES, window: WindowControls? = null, graph: TestGraph = testGraph(), before: Int = 0) {
+        volume = OneVolume(graph.seriesRepository, pages, before)
         // why: the overlay of the tap zones covers the first chapter a device opens
         runBlocking {
             graph.prefs.set(TapZonesSeenPref, true)
@@ -415,5 +430,39 @@ class ReaderBarsTest : UiTest() {
         volume.failing = false
         onNode(hasText("Retry") and hasAnyAncestor(hasTestTag("reader-chapters"))).performClick()
         waitFor { says("Ch. 10 · The storm glass") }
+    }
+
+    private val current = hasText("Ch. 11 · The keeper’s first night") and hasClickAction()
+
+    private fun ComposeUiTest.assertCurrentInView() {
+        waitFor { onAllNodes(current).fetchSemanticsNodes().isNotEmpty() }
+        waitForIdle()
+        onNode(current).assertIsDisplayed().assertIsSelected()
+    }
+
+    @Test fun aLongListOpensOnTheChapterBeingReadAndGoesOnAsItIsScrolled() = runComposeUiTest(400, 800) {
+        open(before = 8)
+        onNodeWithContentDescription("Chapters").performClick()
+        assertCurrentInView()
+        onNode(hasScrollToNodeAction() and hasAnyAncestor(hasTestTag("reader-chapters"))).performScrollToNode(hasText("Ch. 12 · Ninety-two stairs"))
+        waitFor { says("Ch. 20 · Late") }
+        onNode(hasScrollToNodeAction() and hasAnyAncestor(hasTestTag("reader-chapters"))).performScrollToNode(hasText("Ch. 49 · Late"))
+        onNodeWithText("Load more").assertDoesNotExist()
+    }
+
+    @Test fun aListThatDidNotGetToTheOpenChapterSaysSoAndKeepsItInView() = runComposeUiTest(400, 800) {
+        open(before = 25)
+        onNodeWithContentDescription("Chapters").performClick()
+        assertCurrentInView()
+        onNodeWithText("Not all of the chapters are loaded").assertIsDisplayed()
+        volume.failing = true
+        onNodeWithText("Load more").performClick()
+        waitFor { says("The other chapters did not load") }
+        assertCurrentInView()
+        volume.failing = false
+        onNode(hasText("Retry") and hasAnyAncestor(hasTestTag("reader-chapters"))).performClick()
+        waitFor { says("Ch. 12 · Ninety-two stairs") }
+        assertCurrentInView()
+        onNodeWithText("Ch. 10 · The storm glass").assertIsDisplayed()
     }
 }

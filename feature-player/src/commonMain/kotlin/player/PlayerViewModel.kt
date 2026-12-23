@@ -58,6 +58,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.TitleLanguageActions
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.TitleLanguagesUseCase
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.menuEvents
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -164,12 +165,20 @@ class PlayerViewModel(
 
     private val reading = MutableStateFlow<NowPlaying?>(null)
 
-    /** The lines of the captions the item given to [readCaptions] has in place of a transcript; empty while they load and when there are none. */
+    /** The lines of the captions the item given to [readCaptions] has in place of a transcript; empty while they load, also after a failure, and when there are none. */
     val captions: StateFlow<List<TranscriptCue>> = combine(reading, prefs.pref(SubtitlesLanguagePref)) { n, saved -> n?.let { captionsToRead(it, saved) }?.let { it to n.streams?.playerHeaders.orEmpty() } }
         .distinctUntilChanged()
         .transformLatest { track ->
             emit(emptyList())
-            if (track != null) emit(streams.captionLines(track.first, track.second))
+            if (track == null) return@transformLatest
+            var lines = streams.captionLines(track.first, track.second)
+            // why: captions that could not be read have no line, and nothing else asks for them again while the item plays
+            for (wait in CAPTIONS_AGAIN_MILLIS) {
+                if (lines.isNotEmpty()) break
+                delay(wait)
+                lines = streams.captionLines(track.first, track.second)
+            }
+            emit(lines)
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_AFTER_MILLIS), emptyList())
 
     private val settings: Flow<PlayerSettings> = combine(prefs.gestures().onStart { emit(GestureSettings()) }, levels, commentsMode, commentOrder, combine(subtitles, ryd, autoplay) { s, r, a -> Triple(s, r, a) }) { g, l, m, o, s ->
@@ -346,5 +355,8 @@ class PlayerViewModel(
     private companion object {
         // why: the player's reads keep running through a configuration change, then stop once nothing reads them
         const val STOP_AFTER_MILLIS = 5_000L
+
+        /** How long to wait before each new try at captions that could not be read. */
+        val CAPTIONS_AGAIN_MILLIS = listOf(5_000L, 15_000L, 60_000L)
     }
 }

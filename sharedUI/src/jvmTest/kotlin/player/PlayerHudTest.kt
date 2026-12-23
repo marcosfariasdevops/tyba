@@ -242,6 +242,20 @@ class PlayerHudTest {
 
     @Test fun aMediumBarNeverCutsLargeText() = openPlayer(656, 1000, fontScale = 1.3f) { assertTimeIsWhole("-8:30") }
 
+    private fun ComposeUiTest.assertTheEndTogglesOnATarget(remaining: String, total: String) {
+        assertTimeIsWhole(remaining)
+        val target = onNodeWithTag("hud-time-end").fetchSemanticsNode().boundsInRoot
+        assertTrue(target.width >= 47.5f && target.height >= 47.5f, "$target is under the touch target")
+        onNodeWithTag("hud-time-end").performClick()
+        waitForIdle()
+        onNodeWithTag("hud-time-end").assertTextContains(total, substring = true)
+    }
+
+    // why: the narrowest bar with its transport in the middle, 600 dp wide
+    @Test fun theNarrowestMediumBarKeepsTheTimeLeftOfOverAnHour() = openPlayer(616, 1000, durationMillis = 36_090_000L) { assertTheEndTogglesOnATarget("-10:00:00", "10:01:30") }
+
+    @Test fun textTwiceAsLargeKeepsTheTimeLeft() = openPlayer(656, 1000, durationMillis = 4_200_000L, fontScale = 2f) { assertTheEndTogglesOnATarget("-1:08:30", "1:10:00") }
+
     @Test fun aWideBarSaysWhenTheItemEnds() = openPlayer(1300, 900) {
         assertTimeIsWhole("-8:30")
         onNodeWithTag("hud-time-end").assertTextContains("Ends at", substring = true)

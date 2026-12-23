@@ -34,6 +34,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.history.HistoryViewModel
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.AutoloadUseCase
 import io.gitlab.marcosfariasdev.tyba.sharedui.testItemActions
 import io.gitlab.marcosfariasdev.tyba.testing.TestGraph
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.emptyFlow
 
@@ -78,8 +79,13 @@ internal fun sectionHistoryViewModel(
     WorkArtUseCase(graph.subscriptions, graph.artwork),
 )
 
-/** Downloads' ViewModel over [graph] and the downloads of [repo], as Koin builds it at the destination (docs/ui.md). */
-internal fun sectionDownloadsViewModel(graph: TestGraph, repo: DownloadsRepository, handle: SavedStateHandle = SavedStateHandle()): DownloadsViewModel = DownloadsViewModel(
+/** Downloads' ViewModel over [graph] and the downloads of [repo], as Koin builds it at the destination (docs/ui.md), with its work done inline by [default]. */
+internal fun sectionDownloadsViewModel(
+    graph: TestGraph,
+    repo: DownloadsRepository,
+    handle: SavedStateHandle = SavedStateHandle(),
+    default: CoroutineDispatcher = Dispatchers.Unconfined,
+): DownloadsViewModel = DownloadsViewModel(
     repo,
     { graph.prefs.pref(ArchiveCapPref) },
     handle,
@@ -89,7 +95,7 @@ internal fun sectionDownloadsViewModel(graph: TestGraph, repo: DownloadsReposito
     sectionDensity(graph),
     sectionContentGate(graph),
     sectionItemActions(graph),
-    Dispatchers.Unconfined,
+    default,
 )
 
 /** Browse's ViewModel over [graph], as Koin builds it for App (docs/ui.md), with [handle] as its saved state. */

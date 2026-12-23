@@ -52,6 +52,15 @@ fun ErrorNote(full: String, summary: String = errorSummary(full), onRetry: (() -
     }
 }
 
+/** Details for the [full] text of an error whose [errorSummary] alone is shown; nothing when that is all of it. Tagged "[tag]-details". */
+@Composable
+fun ErrorDetailsButton(full: String, tag: String) {
+    if (errorSummary(full) == full.trim()) return
+    var details by remember { mutableStateOf(false) }
+    TextButton({ details = true }, Modifier.testTag("$tag-details")) { Text(stringResource(CoreRes.string.error_details)) }
+    if (details) ErrorDetailsDialog(full, tag) { details = false }
+}
+
 /** Adaptive dialog displaying the full [full] error text with a Copy action, tagged `$tag-dialog` and `$tag-copy`. */
 @Composable
 fun ErrorDetailsDialog(full: String, tag: String, onDismiss: () -> Unit) {

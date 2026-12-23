@@ -9,6 +9,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasClickAction
@@ -46,6 +47,7 @@ import io.gitlab.marcosfariasdev.tyba.desktop.shots.click
 import io.gitlab.marcosfariasdev.tyba.desktop.shots.clickDesc
 import io.gitlab.marcosfariasdev.tyba.desktop.shots.expectCard
 import io.gitlab.marcosfariasdev.tyba.desktop.shots.expectText
+import io.gitlab.marcosfariasdev.tyba.desktop.shots.historyStats
 import io.gitlab.marcosfariasdev.tyba.desktop.shots.library
 import io.gitlab.marcosfariasdev.tyba.desktop.shots.openSubscriptions
 import io.gitlab.marcosfariasdev.tyba.desktop.shots.pickChip
@@ -277,6 +279,8 @@ class Journey {
                             log("ok    line $n: $line (${System.currentTimeMillis() - t0} ms)")
                         } catch (t: Throwable) {
                             log("FAIL  line $n: $line: ${t.message?.lineSequence()?.firstOrNull()}")
+                            // why: Koin says which class it could not create, and only the innermost cause says why
+                            generateSequence(t.cause) { it.cause }.lastOrNull()?.let { log("      cause: ${it.brief()}") }
                             runCatching { capture("FAILED-line-$n") }
                             throw t
                         }
@@ -287,6 +291,8 @@ class Journey {
             }
         } catch (t: Throwable) {
             failure = t
+            // why: a coroutine that failed on its own, or the time limit, is thrown once the steps are over, and no line of the journey names it
+            log("      thrown: ${t.brief()}")
         } finally {
             recording?.use {
                 it.dump(File(out, "journey.jfr").toPath())
@@ -298,6 +304,8 @@ class Journey {
         log(if (failure == null) "PASS" else "FAILED")
         failure?.let { throw it }
     }
+
+    private fun Throwable.brief(): String = "${this::class.simpleName}: ${message?.lineSequence()?.firstOrNull()}${stackTrace.firstOrNull { "tyba" in it.className }?.let { " at $it" }.orEmpty()}"
 
     /**
      * Runs [block] on the Swing event thread, where the App runs: zoomimage, which the comic reader zooms with, refuses any other thread
@@ -375,6 +383,14 @@ class Journey {
         check(n == 0) { "\"$t\" is still on screen ($n nodes)" }
     }
 
+    /** The nodes whose text or description has the rest of [arg], in a node tagged with its first word. */
+    private fun within(arg: String): SemanticsMatcher {
+        require(' ' in arg) { "a tag and a text, not \"$arg\"" }
+        val tag = hasTestTag(arg.substringBefore(' '))
+        val text = arg.substringAfter(' ')
+        return (hasText(text, substring = true) or hasContentDescription(text, substring = true)) and (tag or hasAnyAncestor(tag))
+    }
+
     private fun ComposeUiTest.step(line: String) {
         val cmd = line.substringBefore(' ')
         val arg = line.substringAfter(' ', "").trim()
@@ -416,6 +432,8 @@ class Journey {
 
             "library" -> library(need())
 
+            "history-stats" -> historyStats()
+
             "subscriptions" -> openSubscriptions()
 
             "chip" -> pickChip(need())
@@ -427,6 +445,18 @@ class Journey {
             "expect-card", "expect-desc" -> expectCard(need())
 
             "absent" -> absent(need())
+
+            // why: a row's size on disk changes with its pages, and other rows share the screen, so these look for a part of a text in one tagged row
+            "holds" -> {
+                settle()
+                waitUntil(timeoutMillis = 5_000) { onAllNodes(within(need())).fetchSemanticsNodes().isNotEmpty() }
+            }
+
+            "lacks" -> {
+                settle()
+                check(onAllNodes(hasTestTag(need().substringBefore(' '))).fetchSemanticsNodes().isNotEmpty()) { "no ${arg.substringBefore(' ')} on screen" }
+                check(onAllNodes(within(arg)).fetchSemanticsNodes().isEmpty()) { "\"${arg.substringAfter(' ')}\" is in ${arg.substringBefore(' ')}" }
+            }
 
             "ctrl-k" -> {
                 onAllNodes(isRoot()).onFirst().performKeyInput {

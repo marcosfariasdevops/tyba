@@ -35,6 +35,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -72,22 +73,36 @@ enum class BarKind { Small, Search, Medium }
 class BarScroll(val top: TopAppBarScrollBehavior?, val search: SearchBarScrollBehavior?) {
     val connection: NestedScrollConnection get() = checkNotNull(top?.nestedScrollConnection ?: search?.nestedScrollConnection)
 
-    /** Brings a bar that scrolled away back whole, as a scroll up does. */
+    /** Brings a bar that scrolled away or shrank back whole, as a scroll up to the top does. */
     fun show() {
-        connection.onPreScroll(Offset(0f, WHOLE_BAR), NestedScrollSource.UserInput)
+        // why: a flexible bar takes no part in a scroll up until its content is at the top
+        top?.state?.heightOffset = 0f
+        search?.nestedScrollConnection?.onPreScroll(Offset(0f, WHOLE_BAR), NestedScrollSource.UserInput)
     }
 }
 
 // why: more than any bar is tall; the behaviour stops at the whole bar
 private const val WHOLE_BAR = 100_000f
 
-/** Material's behaviour for [kind]: the bar returns on any scroll up; the flexible bar collapses its title until the content is at its top again. */
+/**
+ * Material's behaviour for [kind]: the bar returns on any scroll up; the flexible bar collapses its title until the content is at its top again.
+ * With the [place] the bar belongs to, selecting that place again returns the bar whole too, as [ScrollToTopOnReselect] does its list.
+ */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun rememberBarScroll(kind: BarKind = BarKind.Small): BarScroll = when (kind) {
-    BarKind.Small -> BarScroll(TopAppBarDefaults.enterAlwaysScrollBehavior(), null)
-    BarKind.Medium -> BarScroll(TopAppBarDefaults.exitUntilCollapsedScrollBehavior(), null)
-    BarKind.Search -> BarScroll(null, SearchBarDefaults.enterAlwaysSearchBarScrollBehavior())
+fun rememberBarScroll(kind: BarKind = BarKind.Small, place: PlaceRoot? = null): BarScroll {
+    val bar = when (kind) {
+        BarKind.Small -> BarScroll(TopAppBarDefaults.enterAlwaysScrollBehavior(), null)
+        BarKind.Medium -> BarScroll(TopAppBarDefaults.exitUntilCollapsedScrollBehavior(), null)
+        BarKind.Search -> BarScroll(null, SearchBarDefaults.enterAlwaysSearchBarScrollBehavior())
+    }
+    if (place != null) {
+        val reselected = LocalShell.current.nav.reselected
+        val now by rememberUpdatedState(bar)
+        // why: a list told to go to its top moves without the scroll that a bar follows
+        LaunchedEffect(reselected, place) { reselected.collect { if (it == place) now.show() } }
+    }
+    return bar
 }
 
 fun Modifier.barScroll(scroll: BarScroll?): Modifier = if (scroll == null) this else nestedScroll(scroll.connection)

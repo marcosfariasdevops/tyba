@@ -2,8 +2,7 @@
 size desktop
 library Queue
 shot queue
-library History
-click Stats
+history-stats
 click 30 days
 shot history-stats-30d
 library Bookmarks

@@ -10,10 +10,10 @@ expect Start watching · S1 E1
 shot play-first
 click Start watching · S1 E1
 wait 6000
-click Episodes
+desc Episodes
 shot playing-episodes
 desc Pause   # a pause writes the progress to history
 click Feed
 click Browse
-expect Continue · S1 E1
+expect Continue · S1 E1, 12:34
 shot continue

@@ -15,11 +15,13 @@ A journey is a text file with one command per line. `#` starts a comment, and so
 | `fill <label>\|<text>` | Types into the field labelled `<label>` when a form has several (a group's `Name`) |
 | `settings [category]` | Opens Settings (gear or rail item), then a category by its full title, such as `Sources & extensions`, `Content & languages`, `Devices, sync & backup` or `About & diagnostics`; `click` opens a page inside it (`click Backup`, `click Keyboard shortcuts`) |
 | `library <section>` | Library tab (Back to the section list first on a phone), then `All works`, `Queue`, `History`, `Bookmarks`, `Downloads` or `Playlists` |
+| `history-stats` | History's `Stats` page, from the overflow menu of its bar |
 | `subscriptions` | The Subscriptions button in the **Feed** top bar (run `click Feed` first when elsewhere) |
-| `chip <label>` | A Feed/Subscriptions filter chip, opening the overflow when needed |
+| `chip <label>` | A section chip of a source's page in Browse, opening its More chip (`chips-more`) when needed. The filters of the Feed and of Subscriptions are in their editor (`tag feed-filter-action`) |
 | `scroll <text>` | Scrolls the list that holds `<text>` (a text, or part of a card's description) until it shows |
 | `expect <text>` / `expect-card <title part>` (alias `expect-desc`) | Fails unless the text or card shows within 5 s |
 | `absent <text>` | Fails if any text or description still contains it |
+| `holds <testTag> <text>` / `lacks <testTag> <text>` | Fails unless a node with that tag has, or if one has, the text in a part of its texts or descriptions (`holds downloads-chapter 3 pages`) |
 | `ctrl-k` | Presses Ctrl+K (opens Browse and its search) |
 | `custom <testTag> <label part>` | Runs the custom accessibility action whose label contains the text, on the node with that tag (a reorderable row's `Move … up`, since a journey cannot drag) |
 | `slide <testTag> <value>` | Sets a slider to a value through its accessibility action (the library dialog's `score-slider`: 0 is no score, then the scale's steps) |

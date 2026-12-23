@@ -87,7 +87,11 @@ public class SeriesSections internal constructor(
     private val continued = MutableStateFlow<String?>(null)
     private var generation = 0
     private val inFlight = mutableMapOf<String, Deferred<Unit>>()
-    private val paging = mutableMapOf<String, Job>()
+    private val paging = mutableMapOf<String, Paging>()
+
+    /** The [job] that asks for the page after [page], begun in reload [generation]. */
+    private class Paging(val page: SectionPage, val generation: Int, val job: Job)
+
     private var shelfScope: CoroutineScope? = null
     private var shelfSeries: Series? = null
 
@@ -246,8 +250,11 @@ public class SeriesSections internal constructor(
 
     // why: a pending page belongs to this page and reload generation; a refresh or replacement must win
     private fun fetchMore(sectionId: String, cur: SectionPage): Job {
-        paging[sectionId]?.let { return it }
         val requestGeneration = generation
+        paging[sectionId]?.let {
+            if (it.page === cur && it.generation == requestGeneration) return it.job
+            it.job.cancel()
+        }
         val run = own.launch(start = CoroutineStart.LAZY) {
             val page = runCatchingExceptions {
                 SectionPage(next(cur.walk), cur.generation)
@@ -257,8 +264,8 @@ public class SeriesSections internal constructor(
             val current = mutable.value.pages[sectionId]
             if (current === cur && generation == requestGeneration) putPage(sectionId, page)
         }
-        paging[sectionId] = run
-        run.invokeOnCompletion { if (paging[sectionId] === run) paging.remove(sectionId) }
+        paging[sectionId] = Paging(cur, requestGeneration, run)
+        run.invokeOnCompletion { if (paging[sectionId]?.job === run) paging.remove(sectionId) }
         run.start()
         return run
     }

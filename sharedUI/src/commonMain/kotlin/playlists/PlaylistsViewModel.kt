@@ -235,7 +235,7 @@ internal class PlaylistsViewModel(
     /** Downloads what the open playlist has left to download ([PlaylistsUiState.toDownload]). */
     fun downloadAll() {
         val items = uiState.value.toDownload
-        viewModelScope.launch { items.forEach { menu.perform(it, ItemAction.Download(DownloadOffer.AVAILABLE)) } }
+        viewModelScope.launch { items.forEach { menu.perform(it, ItemAction.Download(DownloadOffer.AVAILABLE, keepsFormat = true)) } }
     }
 
     fun removeUnmatched(playlistId: Long) {

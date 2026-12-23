@@ -94,11 +94,11 @@ class PlayerActionBarTest : UiTest() {
         assertTrue(actions.left >= title.right && actions.top < title.bottom, "the actions at $actions, expected beside the title at $title")
     }
 
-    /** The bar of a video whose download is [offer]; what the bar and its menu do goes to [done]. */
-    private fun ComposeUiTest.bar(offer: DownloadOffer, done: MutableList<ItemAction>, audioOnly: Boolean = false) {
+    /** The bar of a video whose download is [offer], of its sound alone when [audioOnly], while it plays with its picture or [played] as audio; what the bar and its menu do goes to [done]. */
+    private fun ComposeUiTest.bar(offer: DownloadOffer, done: MutableList<ItemAction>, audioOnly: Boolean = false, played: Boolean = false) {
         val graph = testGraph()
-        val n = NowPlaying(PlayItem(RSS_SOURCE, "p", ContentType.VIDEO, "Tp", "https://x/p.mp4"), loading = false, audioOnly = audioOnly)
-        val inPlayer = { context: ItemContext -> if (context is ItemContext.Player) listOf(ItemAction.Download(offer, context.audioOnly)) else emptyList() }
+        val n = NowPlaying(PlayItem(RSS_SOURCE, "p", ContentType.VIDEO, "Tp", "https://x/p.mp4"), loading = false, audioOnly = played)
+        val inPlayer = { context: ItemContext -> if (context is ItemContext.Player) listOf(ItemAction.Download(offer, audioOnly)) else emptyList() }
         val menu = ItemMenuEvents({ _, c -> flowOf(inPlayer(c)) }, { _, c -> inPlayer(c) }, { _, a -> null.also { done += a } }, { _, _ -> })
         setContent {
             TestHost(graph, desktop = true) {
@@ -118,13 +118,25 @@ class PlayerActionBarTest : UiTest() {
         assertEquals(listOf<ItemAction>(ItemAction.Download(DownloadOffer.RETRY, audioOnly = true)), done)
     }
 
-    @Test fun onlyAFailedDownloadOfAVideoHasTheAudioRetry() = runComposeUiTest(700, 900) {
+    @Test fun onlyAFailedDownloadHasTheOtherFormat() = runComposeUiTest(700, 900) {
         bar(DownloadOffer.QUEUED, mutableListOf())
         onNodeWithText("Download audio only").assertDoesNotExist()
     }
 
-    @Test fun anItemPlayedAsAudioHasOneRetry() = runComposeUiTest(700, 900) {
-        bar(DownloadOffer.RETRY, mutableListOf(), audioOnly = true)
+    @Test fun aVideoPlayedAsAudioHasTheAudioRetryToo() = runComposeUiTest(700, 900) {
+        val done = mutableListOf<ItemAction>()
+        bar(DownloadOffer.RETRY, done, played = true)
+        onNodeWithText("Download audio only").performClick()
+        waitForIdle()
+        assertEquals(listOf<ItemAction>(ItemAction.Download(DownloadOffer.RETRY, audioOnly = true)), done)
+    }
+
+    @Test fun afterAFailedAudioDownloadTheMenuTriesTheVideo() = runComposeUiTest(700, 900) {
+        val done = mutableListOf<ItemAction>()
+        bar(DownloadOffer.RETRY, done, audioOnly = true)
         onNodeWithText("Download audio only").assertDoesNotExist()
+        onNodeWithText("Download video").performClick()
+        waitForIdle()
+        assertEquals(listOf<ItemAction>(ItemAction.Download(DownloadOffer.RETRY, audioOnly = false)), done)
     }
 }

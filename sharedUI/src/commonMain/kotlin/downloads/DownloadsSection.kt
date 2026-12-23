@@ -273,7 +273,7 @@ private fun DownloadsContent(state: DownloadsUiState, query: String, filters: Fa
         SeriesDownloadsPage(selected, state.items, onPlay, LocalGridMargin.current, events, onBack = { events.onSelect(null) })
     } else {
         val search = rememberBarSearch(query, events.onQuery)
-        val scroll = rememberBarScroll(BarKind.Search)
+        val scroll = rememberBarScroll(BarKind.Search, LibraryRoute)
         Column(Modifier.fillMaxSize()) {
             AppBar(bar.title, bar.onBack, search = search.spec(stringResource(Res.string.downloads_search)), scroll = scroll) {
                 DownloadsActions(state.sort, events.onSort, d, width, events.onDensity)
@@ -478,7 +478,7 @@ private fun LazyGridScope.downloadCards(
     val single = state.shown.items
     if (series.isNotEmpty()) {
         sectionHeader("section/series", layout) {
-            pluralStringResource(Res.plurals.downloads_series_section, series.size, series.size, bytes(series.sumOf { it.bytes }))
+            pluralStringResource(Res.plurals.downloads_series_section, series.size, series.size, bytes(usedBytes(series.flatMap { it.rows })))
         }
         // why: the shelf keeps its cover size whatever layout the cards use, so it is laid out in rows of its own
         val perRow = ((layout.width - (margin - Spacing.sm) * 2) / ComicTile).toInt().coerceAtLeast(3)

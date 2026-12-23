@@ -42,6 +42,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateMapOf
@@ -89,10 +90,25 @@ class InnerPage {
 
 val LocalInnerPage = staticCompositionLocalOf<InnerPage?> { null }
 
-/** [section]'s rows: under a header when the whole category is [shown] (null), alone when it is the one shown. They are one [SettingsGroup], unless the section is not [grouped] and draws its own. */
+/** [section]'s rows in one [SettingsGroup]: under a header when the whole category is [shown] (null), alone when it is the one shown. */
 @Composable
-fun Section(section: SettingsSection, shown: SettingsSection?, grouped: Boolean = true, content: @Composable () -> Unit) {
+fun Section(section: SettingsSection, shown: SettingsSection?, content: @Composable () -> Unit) {
     if (shown != null && shown != section) return
+    SectionStart(section, shown)
+    SettingsGroup { content() }
+}
+
+/** A [Section] that draws its own groups. */
+@Composable
+fun OpenSection(section: SettingsSection, shown: SettingsSection?, content: @Composable () -> Unit) {
+    if (shown != null && shown != section) return
+    SectionStart(section, shown)
+    content()
+}
+
+/** What stands over the rows of [section], and where a link that names it lands. */
+@Composable
+private fun SectionStart(section: SettingsSection, shown: SettingsSection?) {
     val headed = shown == null && section.named
     if (shown == null) {
         val focus = LocalSettingFocus.current
@@ -113,7 +129,6 @@ fun Section(section: SettingsSection, shown: SettingsSection?, grouped: Boolean 
         }
     }
     if (!headed) SectionScopeLine(section)
-    if (grouped) SettingsGroup { content() } else content()
 }
 
 // why: a rectangle taller than any page, so bringing it into view puts its top at the top of the page rather than its bottom at the bottom
@@ -199,6 +214,7 @@ fun SettingsPage(heading: String? = null, scroll: ScrollState = rememberScrollSt
 
 /** The title of a settings page on two panes, and of a page opened inside it. */
 @Composable
+@ReadOnlyComposable
 internal fun pageTitleStyle(): TextStyle = MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.SemiBold)
 
 /** A row for something that is not a setting of its own (an item of a list, a status); a setting's row is written from its [Setting]. */

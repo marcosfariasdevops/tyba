@@ -117,6 +117,27 @@ class FormatSwitchTest {
         }
     }
 
+    @Test fun aSwitchDropsThePartialFilesOfEveryLocation() = runTest {
+        val t = SwitchEnv()
+        t.put(DownloadStatus.FAILED, audioOnly = false)
+        t.writePartials()
+        t.m.locations().forEach { t.lib.prefs.set(DownloadLocationPref, it.path) }
+        assertTrue(testFile(t.m.currentLocation().path) != t.folder)
+        t.m.download(video(), audioOnly = true)
+        assertEquals(emptyList(), t.partials().filter { it.exists() })
+    }
+
+    @Test fun aStoppedRowThatKeepsItsFormatIgnoresTheOnePicked() = runTest {
+        for (status in STOPPED) {
+            val t = SwitchEnv()
+            t.put(status, audioOnly = true)
+            t.writePartials()
+            t.m.download(video(), audioOnly = false, keepsFormat = true)
+            assertEquals(DownloadStatus.QUEUED to true, t.row().status to t.row().audioOnly, "$status")
+            assertTrue(t.partials().all { it.exists() }, "$status")
+        }
+    }
+
     @Test fun aRowSwitchesBackAgain() = runTest {
         val t = SwitchEnv()
         t.put(DownloadStatus.FAILED, audioOnly = false)
@@ -207,6 +228,22 @@ class FormatSwitchTest {
         t.dao.upsert(t.row().copy(retryAtMillis = 0))
         assertEquals(AUDIO, t.downloaded())
         assertFalse(old.exists() || oldSubtitle.exists(), "no row points at the old file any more")
+    }
+
+    @Test fun aFileFoundAgainStaysOverAMoveUntilItsReplacementIsThere() = runTest {
+        for (status in STOPPED) {
+            val t = SwitchEnv()
+            val old = testFile(t.folder, "old.mp4").apply { writeText("old") }
+            t.put(status, audioOnly = false) { copy(path = old.path) }
+            t.writePartials()
+            val partials = t.partials()
+            t.m.moveTo(t.m.locations()[1])
+            assertTrue(old.exists(), "$status")
+            assertEquals(emptyList(), partials.filter { it.exists() }, "$status")
+            t.m.download(video())
+            assertEquals(VIDEO, t.downloaded(), "$status")
+            assertFalse(old.exists(), "$status")
+        }
     }
 
     @Test fun aNewFileOverTheOldOneStays() = runTest {

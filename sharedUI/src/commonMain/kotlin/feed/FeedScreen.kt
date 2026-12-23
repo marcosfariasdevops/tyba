@@ -154,6 +154,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.entryCountText
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.entryRangesText
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.gridLayout
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.itemLabel
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.justified
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.justifiedPlan
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.loadingSkeletons
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.masked
@@ -231,6 +232,7 @@ import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.koinInject
 import org.koin.compose.viewmodel.koinViewModel
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.ItemAction as ItemOffer
 
 // why: the next page is asked for this many grid entries before the end, so scrolling rarely reaches the bottom first
 private const val LOAD_AHEAD = 40
@@ -422,7 +424,7 @@ internal fun FeedScreen(onPlay: (PlayItem) -> Unit, onOpenSubscriptions: () -> U
         BoxWithConstraints(Modifier.fillMaxSize()) {
             // why: the bar, the chips and the grid sit in the main pane, so their layout follows the pane's own width
             val width = maxWidth
-            val scroll = rememberBarScroll(BarKind.Search)
+            val scroll = rememberBarScroll(BarKind.Search, FeedRoute)
             Column(Modifier.fillMaxSize()) {
                 val toSources = stringResource(Res.string.feed_search_sources)
                 AppBar(
@@ -717,7 +719,9 @@ internal fun FeedScreen(onPlay: (PlayItem) -> Unit, onOpenSubscriptions: () -> U
                                                                 offeredNow = { _, ctx -> viewModel.menu.offeredNow(firstPlay, ctx) },
                                                                 perform = { _, offer ->
                                                                     var feedback: ItemFeedback? = null
-                                                                    for (entry in entries) feedback = viewModel.menu.perform(entry.toPlayItem(), offer) ?: feedback
+                                                                    // why: the menu offers what the first entry has not got, which says nothing of the format of a stopped one
+                                                                    val each = if (offer is ItemOffer.Download) offer.copy(keepsFormat = true) else offer
+                                                                    for (entry in entries) feedback = viewModel.menu.perform(entry.toPlayItem(), each) ?: feedback
                                                                     feedback
                                                                 },
                                                                 markUnwatched = viewModel.menu.markUnwatched,
@@ -1057,9 +1061,6 @@ private fun ArchiveBanner(onEnable: () -> Unit, onLater: () -> Unit) {
 /** Why the gate emptied the stored rows of [list] (the ViewModel's [hiddenBy]), live; read only where the empty state asks. */
 @Composable
 private fun rememberHiddenBy(list: StoredList, hiddenBy: (StoredList) -> Flow<HiddenBy?>): HiddenBy? = remember(list) { hiddenBy(list) }.collectAsStateWithLifecycle(null).value
-
-/** Recent mixes shapes in justified rows; a list, and one card per row, keep columns of one width. */
-private val GridLayout.justified: Boolean get() = !list && (density.columns == null || columns > 1)
 
 /** One card of Recent's mixed grid: an entry on its own or the group of a work's entries. */
 private sealed interface FeedCell {

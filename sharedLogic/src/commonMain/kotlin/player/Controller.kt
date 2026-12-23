@@ -206,7 +206,8 @@ public class PlayerController internal constructor(
         val partIndex: Int?,
         val reuse: Detail?,
         val startMillis: Long?,
-        val error: Throwable,
+        /** Null for an item that failed while it played, as [NowPlaying.errorCause] is. */
+        val error: Throwable?,
     )
     private var failedStart: FailedStart? = null
     private var loadJob: Job? = null
@@ -241,7 +242,7 @@ public class PlayerController internal constructor(
     }
 
     /** Pauses after a while or at the end of the item; the player's menu drives it. */
-    public val sleepTimer: SleepTimer = SleepTimer(engine, scope, clock)
+    public val sleepTimer: SleepTimer = SleepTimer(engine, scope, clock, pause = { setPlaying(false) })
 
     /** The options menu's rows; null while nothing plays. */
     public val options: StateFlow<List<OptionRow>?> =
@@ -422,11 +423,14 @@ public class PlayerController internal constructor(
         load(item, partIndex, reuse, startMillis)
     }
 
-    /** Retries the current failed start with its original arguments, without moving the queue or saving history again; [error] rejects a stale callback. */
+    /**
+     * Starts the failed item again without moving the queue or saving history again: a failed start with its original arguments, and one that failed
+     * while it played at its part, where that stopped. [error] rejects a stale callback; null for whatever failed.
+     */
     public fun retry(error: Throwable? = null) {
+        val np = _nowPlaying.value ?: return
         val failed = failedStart ?: return
         if (error != null && failed.error !== error) return
-        val np = _nowPlaying.value ?: return
         if (np.error == null || np.errorCause !== failed.error || !sameItem(np.item, failed.item)) return
         launchLoad {
             start(failed.item, push = false, partIndex = failed.partIndex, reuse = failed.reuse, startMillis = failed.startMillis, autoplay = playWhenLoaded)
@@ -503,7 +507,7 @@ public class PlayerController internal constructor(
     private fun apply(s: PlaybackSession, source: MediaSource, play: Boolean) {
         val following = watchControl != null
         if (following) engine.pause()
-        s.loaded()
+        s.loaded(source.startMillis)
         engine.load(source.copy(relay = s.relay))
         engine.setSpeed(s.speed)
         if (play && !following) engine.play() else engine.pause()
@@ -553,7 +557,7 @@ public class PlayerController internal constructor(
 
             np?.error != null -> {
                 playWhenLoaded = true
-                if (failedStart != null) retry() else open(np.item)
+                retry()
             }
 
             else -> {
@@ -562,6 +566,18 @@ public class PlayerController internal constructor(
                 engine.play()
             }
         }
+    }
+
+    /** Whether the item on screen plays, or will once it is loaded. */
+    internal val playRequested: Boolean get() = if (_nowPlaying.value?.loading == true) playWhenLoaded else engine.state.value.playing
+
+    /** Pauses a video whose window went away, rather than let it play unseen; what only sounds goes on, and so does a watch session. */
+    public suspend fun pauseUnseen() {
+        val np = _nowPlaying.value ?: return
+        val sounds = np.audioOnly || np.item.type == ContentType.PODCAST || np.item.type == ContentType.AUDIOBOOK ||
+            // why: whether an item plays its sound alone is known once it is loaded, so until then the settings tell
+            (np.loading && wantsAudioOnly(np.item, np.detail, prefs.playbackPrefs(device.metered.value)))
+        if (!sounds && watchControl == null) setPlaying(false)
     }
 
     public fun seekTo(ms: Long) {
@@ -964,8 +980,7 @@ public class PlayerController internal constructor(
         val failure = es.error
         if (failure != null && es.loaded) {
             if (es.started) record(np, es.positionMillis, es.durationMillis)
-            _nowPlaying.value = np.copy(error = failure, errorCause = null)
-            _notices.emit(PlayerNotice.Failed(failure))
+            stopped(np, es, failure)
             return
         }
         val s = session ?: return
@@ -1001,6 +1016,22 @@ public class PlayerController internal constructor(
         }
     }
 
+    /** [np] failed with [message] while it played: [retry] and Play start it again at its part, where [es] left it. */
+    private suspend fun stopped(np: NowPlaying, es: EngineState, message: String) {
+        // why: a live item starts at its edge, and one that failed at its very end has nothing left to go on with, so those start as an open does;
+        // until the engine starts its position says nothing, so the place is the one it was to start at
+        val left = when {
+            np.live -> null
+            !es.started -> session?.startMillis
+            else -> es.positionMillis.takeIf { at -> es.durationMillis?.let { at < it - PREMATURE_END_MILLIS } != false }
+        }
+        failedStart = FailedStart(np.item, np.partIndex, np.detail.takeIf { np.partIndex != null }, left, error = null)
+        // why: it played, however it was opened
+        playWhenLoaded = true
+        _nowPlaying.value = np.copy(error = message, errorCause = null)
+        _notices.emit(PlayerNotice.Failed(message))
+    }
+
     internal suspend fun onEvent(e: EngineEvent) {
         when (e) {
             EngineEvent.Ended -> {
@@ -1013,9 +1044,7 @@ public class PlayerController internal constructor(
                 val margin = maxOf(PREMATURE_END_MILLIS, minOf(total?.div(PREMATURE_END_FRACTION) ?: 0, PREMATURE_END_CAP_MILLIS))
                 if (!np.live && total != null && total - cur.positionMillis > margin) {
                     record(np, cur.positionMillis, total)
-                    val message = "The stream stopped before the end"
-                    _nowPlaying.value = np.copy(error = message, errorCause = null)
-                    _notices.emit(PlayerNotice.Failed(message))
+                    stopped(np, cur, "The stream stopped before the end")
                     return
                 }
                 if (watchControl == null && sleepTimer.itemEnded()) {

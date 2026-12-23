@@ -20,6 +20,7 @@ import androidx.compose.material.icons.filled.Headphones
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.ThumbDown
 import androidx.compose.material.icons.filled.ThumbUp
+import androidx.compose.material.icons.filled.Videocam
 import androidx.compose.material.icons.filled.WatchLater
 import androidx.compose.material.icons.outlined.BookmarkAdd
 import androidx.compose.material.icons.outlined.ThumbDown
@@ -51,6 +52,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.gitlab.marcosfariasdev.tyba.featureplayer.resources.PlayerRes
 import io.gitlab.marcosfariasdev.tyba.featureplayer.resources.player_download_unavailable
+import io.gitlab.marcosfariasdev.tyba.featureplayer.resources.player_download_video
 import io.gitlab.marcosfariasdev.tyba.featureplayer.resources.player_downloaded
 import io.gitlab.marcosfariasdev.tyba.featureplayer.resources.player_downloading
 import io.gitlab.marcosfariasdev.tyba.featureplayer.resources.player_likes
@@ -62,7 +64,9 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.integrations.Votes
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.DownloadOffer
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.ItemContext
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.downloadsChapters
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.NowPlaying
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.hasPicture
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ItemAction
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ItemMenu
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ItemMenuEvents
@@ -242,9 +246,8 @@ private fun ActionBar(n: NowPlaying, offered: List<ItemOffer>, perform: (ItemOff
     val host = LocalPlayerActions.current
     val watchStart = host.together().start(n.item, position = host.positionMillis)
     val watchAction = watchStart?.takeUnless { n.live }?.let { ItemAction(stringResource(CoreRes.string.watch_together), Icons.Default.Group, onClick = it) }
-    // why: the item menu offers only a fresh download, and the button tries the whole item again
-    val audioRetry = download?.takeIf { it.offer == DownloadOffer.RETRY && !it.audioOnly && !n.audioOnly }
-        ?.let { ItemAction(stringResource(CoreRes.string.dlmenu_download_audio), Icons.Default.Headphones) { perform(it.copy(audioOnly = true)) } }
+    // why: the item menu offers only a fresh download, and the button tries a failed one again as it was
+    val otherFormat = download?.let { otherFormatRetry(n, it, perform) }
     FlowRow(modifier.testTag("details-actions"), Arrangement.spacedBy(Spacing.sm), Arrangement.spacedBy(Spacing.sm)) {
         if (votes.isNotEmpty()) {
             Row(Modifier.padding(end = Spacing.xs), Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween)) {
@@ -271,9 +274,17 @@ private fun ActionBar(n: NowPlaying, offered: List<ItemOffer>, perform: (ItemOff
         }
         Box {
             RoundAction(Icons.Default.MoreVert, stringResource(CoreRes.string.common_more_options), { more = true })
-            ItemMenu(more, { more = false }, n.item, host.menu, extra = listOfNotNull(audioRetry, watchAction), creatorLink = false)
+            ItemMenu(more, { more = false }, n.item, host.menu, extra = listOfNotNull(otherFormat, watchAction), creatorLink = false)
         }
     }
+}
+
+/** Tries the failed [download] of [n] in the format it was not asked for in; null where it did not fail and where [n] has only one. */
+@Composable
+internal fun otherFormatRetry(n: NowPlaying, download: ItemOffer.Download, perform: (ItemOffer) -> Unit): ItemAction? {
+    if (download.offer != DownloadOffer.RETRY || n.item.type.downloadsChapters || !hasPicture(n)) return null
+    val label = stringResource(if (download.audioOnly) PlayerRes.string.player_download_video else CoreRes.string.dlmenu_download_audio)
+    return ItemAction(label, if (download.audioOnly) Icons.Default.Videocam else Icons.Default.Headphones) { perform(download.copy(audioOnly = !download.audioOnly)) }
 }
 
 /** Like or Dislike: its count once known, else its icon alone with a tooltip. */

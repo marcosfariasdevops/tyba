@@ -8,7 +8,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotDisplayed
 import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasClickAction
@@ -18,9 +21,12 @@ import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextClearance
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeUp
 import androidx.compose.ui.test.waitUntilAtLeastOneExists
 import androidx.compose.ui.test.waitUntilDoesNotExist
 import androidx.compose.ui.unit.Dp
@@ -29,10 +35,15 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedui.TestHost
 import io.gitlab.marcosfariasdev.tyba.sharedui.UiTest
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.Destination
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.LibraryRoute
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.NavState
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SectionBar
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.Shell
 import io.gitlab.marcosfariasdev.tyba.sharedui.fixtureOf
 import io.gitlab.marcosfariasdev.tyba.sharedui.runComposeUiTest
 import io.gitlab.marcosfariasdev.tyba.sharedui.testGraph
+import io.gitlab.marcosfariasdev.tyba.sharedui.testShell
 import io.gitlab.marcosfariasdev.tyba.testing.TestGraph
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
@@ -42,17 +53,18 @@ import kotlin.test.assertEquals
 /** docs/library.md: a playlist goes on where the user left it, with the rest of it up next, and still plays from its start; its page finds, orders and downloads its items. */
 @OptIn(ExperimentalTestApi::class)
 class PlaylistPageTest : UiTest() {
-    private val videos = (1..3).map { PlayItem("rss", "v$it", ContentType.VIDEO, "Video $it", "https://h/v$it") }
+    private fun videos(count: Int) = (1..count).map { PlayItem("rss", "v$it", ContentType.VIDEO, "Video $it", "https://h/v$it") }
+    private val videos = videos(3)
     private val played = mutableListOf<String>()
 
-    private fun ComposeUiTest.open(lib: TestGraph, width: Dp = 900.dp) = open(lib) { width }
+    private fun ComposeUiTest.open(lib: TestGraph, width: Dp = 900.dp, items: List<PlayItem> = videos, shell: Shell = testShell()) = open(lib, items, shell) { width }
 
-    private fun ComposeUiTest.open(lib: TestGraph, width: () -> Dp) {
+    private fun ComposeUiTest.open(lib: TestGraph, items: List<PlayItem> = videos, shell: Shell = testShell(), width: () -> Dp) {
         runBlocking {
             val id = lib.playlistRepository.createPlaylist("Mine")
-            videos.forEach { lib.playlistRepository.addToPlaylist(id, it) }
+            items.forEach { lib.playlistRepository.addToPlaylist(id, it) }
         }
-        setContent { TestHost(lib) { Box(Modifier.requiredWidthIn(max = width())) { PlaylistsScreen({ played += it.itemId }, width(), SectionBar("Library", null)) } } }
+        setContent { TestHost(lib, shell = shell) { Box(Modifier.requiredWidthIn(max = width())) { PlaylistsScreen({ played += it.itemId }, width(), SectionBar("Library", null)) } } }
         waitUntilAtLeastOneExists(hasContentDescription("Mine, ", substring = true), 10_000)
         onNode(hasContentDescription("Mine, ", substring = true)).performClick()
     }
@@ -168,5 +180,33 @@ class PlaylistPageTest : UiTest() {
         waitUntilAtLeastOneExists(hasText("Download 3 items?"), 10_000)
         onNode(hasText("Download") and hasClickAction() and hasAnyAncestor(isDialog())).performClick()
         waitUntil(timeoutMillis = 10_000) { runBlocking { fixtureOf(lib).downloads.downloads().first() }.size == 3 }
+    }
+
+    private fun library() = testShell(stack = NavState().apply { switchTo(LibraryRoute) })
+
+    @Test fun theBarOfTheListReturnsWhenLibraryIsSelectedAgain() = runComposeUiTest(900, 700) {
+        val lib = testGraph()
+        val shell = library()
+        runBlocking { repeat(40) { lib.playlistRepository.createPlaylist("Mine $it") } }
+        setContent { TestHost(lib, shell = shell) { PlaylistsScreen({}, 800.dp, SectionBar("Shelf", null)) } }
+        waitUntilAtLeastOneExists(hasContentDescription("Mine ", substring = true), 10_000)
+        returns(shell, hasText("Shelf"))
+    }
+
+    @Test fun theBarOfAPlaylistReturnsWhenLibraryIsSelectedAgain() = runComposeUiTest(900, 700) {
+        val shell = library()
+        open(testGraph(), items = videos(60), shell = shell)
+        waitUntilAtLeastOneExists(hasContentDescription("Video 1", substring = true), 10_000)
+        returns(shell, hasContentDescription("Back"))
+    }
+
+    private fun ComposeUiTest.returns(shell: Shell, bar: SemanticsMatcher) {
+        onNode(bar).assertIsDisplayed()
+        onRoot().performTouchInput { swipeUp() }
+        waitForIdle()
+        onNode(bar).assertIsNotDisplayed()
+        shell.nav.select(Destination.Library)
+        waitForIdle()
+        onNode(bar).assertIsDisplayed()
     }
 }

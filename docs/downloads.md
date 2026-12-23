@@ -9,7 +9,8 @@ How Tyba downloads streams and comic chapters, and how it archives what the user
 - An optional desktop setting may use a yt-dlp the user installed. Tyba never bundles it.
 - Files live in app storage, movable to an SD card or the desktop Videos folder. There is no re-encoding.
 - Each archived item costs a second fetch of the stream.
-- A plain retry or resume keeps the row's format, full or audio only, and its partial files. Picking the other format for a failed, missing or paused row switches it: the partial files go, and a file the row still points at goes once the new one is there. A queued, running or finished row keeps its format.
+- A plain retry or resume keeps the row's format, full or audio only, and its partial files, and so does the Download of a work group or of an entry's row. Only the player's menu offers the other format, for a failed or missing row: picking it drops the partial files, wherever they are, and a queued, running or finished row keeps its format.
+- A file a stopped row still points at (an SD card put back) goes only once its replacement is there, also when the downloads move to another folder.
 - Downloads are not synced (rows are backed up, files are not).
 - A relayed source downloads through the relay peer: `SourceRelay.proxyFor(source)` hands the fetch its HTTP client, and ffmpeg reads the same route from `RelayContext`.
 - A desktop manifest download whose headers carry `ExtensionRequestHeaders` requires `AppNetwork` (a missing network fails closed) and routes ffprobe and ffmpeg through `SessionMediaBridge`: the bridge's opaque loopback routes supply per-hop session headers over `AppNetwork.okHttp(relay)`, rewrite HLS/DASH manifests, and ffmpeg/ffprobe connect to the local bridge directly with no proxy environment or session credentials in arguments. Non-session manifests keep the existing static explicit-header ffprobe/ffmpeg path. Cancellation, failure or completion closes the bridge and cancels its calls.

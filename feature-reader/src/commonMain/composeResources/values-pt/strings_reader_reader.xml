@@ -23,6 +23,8 @@
     <string name="reader_cannot_open">Esta fonte não abre capítulos</string>
     <string name="reader_chapter_failed">O capítulo não carregou: %1$s</string>
     <string name="reader_chapters_failed">A lista de capítulos não carregou</string>
+    <string name="reader_chapters_paused">Nem todos os capítulos foram carregados</string>
+    <string name="reader_chapters_rest_failed">Os outros capítulos não carregaram</string>
     <string name="reader_end">Você chegou ao fim</string>
     <string name="reader_end_hint">Não há mais capítulos por enquanto.</string>
     <string name="reader_page_chip">%1$d / %2$d</string>

@@ -1,6 +1,5 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.inbox
 
-import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.InboxEvent
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.InboxGroupRow
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.SubKey
@@ -51,7 +50,10 @@ internal data class FollowPending(val pending: Int, val streams: List<Long>) {
 internal fun followsPending(parts: List<InboxGroupRow>, gate: ContentGate): Map<SubKey, FollowPending> = parts
     .filter { gate.visibility(it.source, it.contentRating) != ContentVisibility.HIDE }
     .groupBy { SubKey(it.subSource, it.subCreatorId) }
-    .mapValues { (_, own) -> FollowPending(own.sumOf { it.pendingCount }, own.filter { it.type == ContentType.LIVE }.map { it.newestAtMillis }) }
+    .mapValues { (_, own) -> FollowPending(own.sumOf { it.pendingCount }, own.flatMap { it.streams }) }
+
+// why: the newest alone can be a stream scheduled ahead, which would hide the one that already runs
+private val InboxGroupRow.streams: List<Long> get() = streamTimes?.split(',')?.map { it.toLong() }.orEmpty()
 
 /** The group this event is listed in. */
 public val InboxEvent.groupKey: InboxGroupKey

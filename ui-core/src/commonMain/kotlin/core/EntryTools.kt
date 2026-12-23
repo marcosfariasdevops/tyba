@@ -38,6 +38,7 @@ import io.gitlab.marcosfariasdev.tyba.uicore.resources.langrows_languages
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.series_entries_default
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.series_entries_newest
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.series_entries_oldest
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.series_entries_reversed
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.series_entries_search
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.series_entry_new
 import org.jetbrains.compose.resources.stringResource
@@ -151,7 +152,14 @@ internal fun EntryListTools(b: SeriesBody, onReveal: () -> Unit) {
         },
         onReveal,
     )
-    val turned = if (b.newestFirst) CoreRes.string.series_entries_oldest else CoreRes.string.series_entries_newest
+    val turned = when {
+        // why: an own volume lists its entries as the person put them, which says nothing of their age
+        b.shelfState?.open?.custom != null -> CoreRes.string.series_entries_reversed
+
+        b.newestFirst -> CoreRes.string.series_entries_oldest
+
+        else -> CoreRes.string.series_entries_newest
+    }
     val choices = listOf(
         SortChoice(EntryOrder.READING, stringResource(CoreRes.string.series_entries_default), "entry-default"),
         SortChoice(EntryOrder.NEWEST_FIRST, stringResource(turned), "entry-newest"),
