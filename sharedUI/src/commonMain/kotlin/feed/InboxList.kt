@@ -85,6 +85,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.feed_inbox_works_new
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.common_cancel
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.filter
 import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
@@ -191,7 +192,8 @@ internal fun InboxList(
             }
             itemsIndexed(groups.orEmpty(), key = { _, group -> group.key.id }, contentType = { _, _ -> "work" }) { i, group ->
                 val id = group.key.id
-                val flow = remember(id) { entries(group.key) }
+                // why: a work leaves a moment after its last entry does, and until then its card keeps the rows it has
+                val flow = remember(id) { entries(group.key).filter { it.isNotEmpty() } }
                 val listed by flow.collectAsStateWithLifecycle(remember(id) { loaded[id] })
                 val beside by rememberUpdatedState(listOfNotNull(groups?.getOrNull(i + 1), groups?.getOrNull(i - 1)).map { it.key.id })
                 val focus = remember(id) {
@@ -202,7 +204,6 @@ internal fun InboxList(
                 }
                 InboxCard(
                     group = group,
-                    // why: a work leaves a moment after its last entry does, and until then it counts what its group says
                     entries = listed?.ifEmpty { null },
                     shown = opened[id],
                     room = lines[i / columns],
