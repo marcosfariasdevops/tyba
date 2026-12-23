@@ -37,7 +37,8 @@ click Library
 click Watched
 expect-card Fixture Show
 shot library-watched
-desc Statistics
+tag collection-more
+click Statistics
 expect Mean score
 expect Lists
 shot stats
