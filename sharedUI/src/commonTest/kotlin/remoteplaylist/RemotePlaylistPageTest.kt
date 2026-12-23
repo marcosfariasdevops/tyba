@@ -12,6 +12,8 @@ import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.waitUntilAtLeastOneExists
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentRating
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.HttpFetcher
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.HttpResponse
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.MaxContentRatingPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.SfwModePref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.SfwStyle
@@ -22,13 +24,16 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.TestHost
 import io.gitlab.marcosfariasdev.tyba.sharedui.UiTest
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.RemotePlaylistRoute
 import io.gitlab.marcosfariasdev.tyba.sharedui.runComposeUiTest
+import io.gitlab.marcosfariasdev.tyba.sharedui.testFixture
 import io.gitlab.marcosfariasdev.tyba.sharedui.testGraph
 import io.gitlab.marcosfariasdev.tyba.sharedui.testShell
 import io.gitlab.marcosfariasdev.tyba.testing.TestGraph
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import io.gitlab.marcosfariasdev.tyba.testing.testGraph as coreTestGraph
 
 /** docs/ui.md, "Playlist page": what a source's playlist plays from its header is what its list shows. */
 @OptIn(ExperimentalTestApi::class)
@@ -40,8 +45,7 @@ class RemotePlaylistPageTest : UiTest() {
 const item = (id, rating) => ({ id, type: "video", title: "Video " + id, url: "https://t.test/" + id, contentRating: rating });
 globalThis.extension = { async playlist() { return { items: [item("v1", "erotica"), item("v2", "safe"), item("v3", "safe")] }; } };"""
 
-    private fun graph(code: String = this.code): TestGraph {
-        val lib = testGraph()
+    private fun graph(code: String = this.code, lib: TestGraph = testGraph()): TestGraph {
         val manifest = """{"id":"t.ext","name":"T","version":"1.0.0","minApi":"2.0.0","audience":"general","domains":["t.test"],"capabilities":["detail"]}"""
         runBlocking {
             lib.extensions.installUnsigned(parseUnsignedExtension(manifest.encodeToByteArray(), code.encodeToByteArray()), approved = setOf("t.test"))
@@ -128,6 +132,23 @@ globalThis.extension = { async playlist(id, cursor) { const n = cursor ? Number(
         onNodeWithTag("entry-load-all").performClick()
         waitUntilAtLeastOneExists(hasContentDescription("Talk 9", substring = true), 10_000)
         onNodeWithTag("entry-part-loaded").assertDoesNotExist()
+    }
+
+    @Test fun aPlaylistIsNotCalledEmptyWhileItsNextPageIsRead() = runComposeUiTest(900, 1200) {
+        val asked = CompletableDeferred<Unit>()
+        val answer = CompletableDeferred<HttpResponse>()
+        val http = HttpFetcher {
+            asked.complete(Unit)
+            answer.await()
+        }
+        val code = """globalThis.extension = { async playlist(id, cursor) { if (cursor) await http.get("https://t.test/p2"); return { items: [], nextCursor: cursor ? undefined : "p2" }; } };"""
+        val lib = testFixture(newGraph = { d, clock -> coreTestGraph(extensionHttp = http, db = d, clock = clock) }).graph
+        open(graph(code, lib), count = 1)
+        waitUntil(timeoutMillis = 10_000) { asked.isCompleted }
+        waitForIdle()
+        onNode(hasText("This playlist is empty")).assertDoesNotExist()
+        answer.complete(HttpResponse("https://t.test/p2", 200, emptyMap(), "{}"))
+        waitUntilAtLeastOneExists(hasText("This playlist is empty"), 10_000)
     }
 
     @Test fun aCountBelowThePlaceIsLeftOut() = runComposeUiTest(900, 1200) {

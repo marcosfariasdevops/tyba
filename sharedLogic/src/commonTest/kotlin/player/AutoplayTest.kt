@@ -251,6 +251,22 @@ class AutoplayTest {
         }
     }
 
+    @Test fun aRetryThatFailsBeforeItStartsKeepsThePlace() = player(true) {
+        graph.prefs.set(HistoryPausedPref, true)
+        controller.play(track("a"))
+        engine.state.update { it.copy(positionMillis = 100_000, durationMillis = LENGTH, error = "the network went away", playing = false) }
+        controller.nowPlaying.await { it?.error != null }
+        controller.retry()
+        engine.loadCount.await { it == 2 }
+        controller.nowPlaying.await { it?.loading == false && it.error == null }
+        // the engine opened the source and got no further, so its own position says nothing
+        engine.state.update { it.copy(started = false, positionMillis = 0, error = "the network is still away", playing = false) }
+        controller.nowPlaying.await { it?.error != null }
+        controller.retry()
+        engine.loadCount.await { it == 3 }
+        assertEquals(100_000, engine.loaded.last().startMillis)
+    }
+
     @Test fun partsThatAreEpisodesFollowTheSetting() {
         player(true) {
             controller.play(work("season"))
