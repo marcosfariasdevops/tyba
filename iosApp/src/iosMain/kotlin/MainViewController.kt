@@ -1,0 +1,86 @@
+package io.gitlab.marcosfariasdev.tyba.ios
+
+import androidx.compose.ui.window.ComposeUIViewController
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.Clock
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.crash.CrashEnvironment
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.crash.CrashReports
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.crash.CrashStore
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.di.sharedLogicModules
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.diagnostics.Diagnostics
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.DownloadManager
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.watchPlayback
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.lock.AppLock
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.startAppNetwork
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.PlayerController
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncHost
+import io.gitlab.marcosfariasdev.tyba.sharedui.App
+import io.gitlab.marcosfariasdev.tyba.sharedui.shell.appVersion
+import io.gitlab.marcosfariasdev.tyba.sharedui.uiModule
+import kotlinx.coroutines.MainScope
+import kotlinx.coroutines.async
+import org.koin.core.context.startKoin
+import platform.Foundation.NSNotificationCenter
+import platform.Foundation.NSOperationQueue
+import platform.UIKit.UIApplicationDidEnterBackgroundNotification
+import platform.UIKit.UIApplicationWillEnterForegroundNotification
+import platform.UIKit.UIDevice
+import platform.UIKit.UIViewController
+import kotlin.concurrent.Volatile
+import kotlin.experimental.ExperimentalNativeApi
+import kotlin.native.setUnhandledExceptionHook
+
+// why: per process, so the graph is built once whatever iOS does with the view controller
+private val lock: AppLock by lazy(::start)
+
+/** The app's one screen, for the Swift shell. */
+@Suppress("FunctionName", "ktlint:standard:function-naming")
+public fun MainViewController(): UIViewController {
+    val appLock = lock
+    return ComposeUIViewController { App(lock = appLock) }
+}
+
+@Volatile private var knownVersion = "unknown"
+
+/** Starts the app's graph and what runs beside the screen, as the desktop's `main` does; returns the app lock. */
+private fun start(): AppLock {
+    val scope = MainScope()
+    val version = scope.async { appVersion().also { knownVersion = it } }
+    val device = UIDevice.currentDevice
+    reportUncaught(CrashReports.open(dataDir()) { CrashEnvironment(knownVersion, "${device.systemName} ${device.systemVersion}", device.model) })
+    val koin = startKoin { modules(listOf(iosModule(scope) { version.await() }) + sharedLogicModules + uiModule) }.koin
+    // why: the stored proxy and resolver apply before the first request (each request waits for them)
+    startAppNetwork(koin.get(), koin.get(), koin.get())
+    val clock = koin.get<() -> Long>(Clock)
+    val controller = koin.get<PlayerController>()
+    Diagnostics.watchPlayback(controller.nowPlaying, scope)
+    koin.get<DownloadManager>().apply {
+        start()
+        watchPlayback(controller, scope, clock)
+    }
+    // why: no OS prompt behind OsAuth yet, so the lock needs the app's own PIN or password (ADR 0012)
+    val appLock = AppLock.following(koin.get(), clock, scope, needsSecret = true)
+    val syncHost = koin.get<SyncHost>()
+    onEvery(UIApplicationDidEnterBackgroundNotification) {
+        appLock.away()
+        syncHost.onScreen.value = false
+    }
+    onEvery(UIApplicationWillEnterForegroundNotification) {
+        appLock.back()
+        syncHost.onScreen.value = true
+    }
+    return appLock
+}
+
+private fun onEvery(notification: String?, block: () -> Unit) {
+    NSNotificationCenter.defaultCenter.addObserverForName(notification, null, NSOperationQueue.mainQueue) { block() }
+}
+
+// why: much of iOS still throws NotImplementedError (#1625); the hook keeps a failed coroutine from ending the app, and what it recorded is
+// offered at the next start, as on the other platforms
+@OptIn(ExperimentalNativeApi::class)
+private fun reportUncaught(crashes: CrashStore) {
+    setUnhandledExceptionHook { e ->
+        println("tyba: uncaught ${e.stackTraceToString()}")
+        crashes.record("ios", e)
+    }
+}

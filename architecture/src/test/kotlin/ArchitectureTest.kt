@@ -182,6 +182,7 @@ class ArchitectureTest {
             "sharedUI" to "$base.sharedui",
             "androidApp" to base,
             "desktopApp" to "$base.desktop",
+            "iosApp" to "$base.ios",
             "harness" to "$base.harness",
         )
         val found = project.files.mapNotNull { f ->
@@ -200,7 +201,7 @@ class ArchitectureTest {
      * Koin's functions are found through the file's `org.koin` imports (aliases included), so a `get` on another object is not one.
      */
     @Test fun composablesTakeTheGraphOnlyAtDestinations() {
-        val modules = listOf("/ui-core/", "/feature-reader/", "/feature-player/", "/feature-subscriptions/", "/feature-settings/", "/sharedUI/", "/androidApp/", "/desktopApp/")
+        val modules = listOf("/ui-core/", "/feature-reader/", "/feature-player/", "/feature-subscriptions/", "/feature-settings/", "/sharedUI/", "/androidApp/", "/desktopApp/", "/iosApp/")
         val destinationOnly = setOf("koinInject", "koinViewModel")
         val files = project.files.filter { f -> modules.any { it in f.path } && mainSets.any { it in f.path } }
         val wildcards = files.flatMap { f -> f.imports.filter { it.name.startsWith("org.koin.") && it.isWildcard }.map { "${f.name}: ${it.name}" } }
