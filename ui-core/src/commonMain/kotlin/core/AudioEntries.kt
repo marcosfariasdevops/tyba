@@ -27,6 +27,7 @@ import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ProgressIndicatorDefaults
@@ -39,6 +40,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
@@ -55,9 +57,10 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.progress
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.series.SectionPage
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.common_more
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.entry_loading_named
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.entry_pause_named
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.entry_play_named
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.entry_time_left
-import io.gitlab.marcosfariasdev.tyba.uicore.resources.miniplayer_pause
-import io.gitlab.marcosfariasdev.tyba.uicore.resources.player_play
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.series_entry_new
 import org.jetbrains.compose.resources.stringResource
 
@@ -95,8 +98,8 @@ internal fun LazyGridScope.audioTools(b: SeriesBody, layout: GridLayout, barTool
         }
     }
     if (b.tools.open) item(key = "volume-tools", span = { GridItemSpan(maxLineSpan) }, contentType = "tools") { EntryToolsPanel(b, emptyList(), layout.inset, filters = false) }
-    // why: a changed list has no footer to page it on, so it says that it stops at what is loaded
-    if (page.next != null && b.tools.view.changes) {
+    // why: a changed list has no footer to page it on, and one whose page failed stops there, so it says that it stops at what is loaded
+    if (page.partial && (b.tools.view.changes || page.error != null || section.id in b.loadingRest)) {
         item(key = "part-loaded", span = { GridItemSpan(maxLineSpan) }, contentType = "note") {
             PartLoadedNote(entryCountText(b.terms.entry, page.items.size), section.id in b.loadingRest, layout.inset) { b.rest(section.id) }
         }
@@ -166,7 +169,7 @@ private fun AudioEntryRow(b: SeriesBody, page: SectionPage, play: PlayItem, publ
             Modifier.padding(horizontal = layout.inset, vertical = Spacing.xs).fillMaxWidth().testTag(if (current) "audio-current" else "audio-row"),
         ) { menu, openMenu ->
             Row(Modifier.heightIn(min = AUDIO_HEIGHT).padding(start = Spacing.md), verticalAlignment = Alignment.CenterVertically) {
-                AudioPlayButton(running = held && playing.running, lit = current, enabled = play.unavailable == null) { playing.press(play, open) }
+                AudioPlayButton(e.title, playing.state.takeIf { held } ?: PlayingState.PAUSED, lit = current, enabled = play.unavailable == null) { playing.press(play, open) }
                 if (art) AudioPicture(e)
                 Column(Modifier.weight(1f).padding(start = Spacing.lg, top = Spacing.sm, bottom = Spacing.sm)) {
                     EntryTitle(
@@ -211,18 +214,32 @@ private fun AudioEntryRow(b: SeriesBody, page: SectionPage, play: PlayItem, publ
     }
 }
 
+/** Plays the entry called [title], or pauses it while it plays; says that it loads where the player is still at that. */
 @Composable
-private fun AudioPlayButton(running: Boolean, lit: Boolean, enabled: Boolean, onClick: () -> Unit) {
+private fun AudioPlayButton(title: String, state: PlayingState, lit: Boolean, enabled: Boolean, onClick: () -> Unit) {
     val scheme = MaterialTheme.colorScheme
     val onAccent = if (litAccent() == scheme.primary) scheme.onPrimary else scheme.secondaryContainer
-    val label = stringResource(if (running) CoreRes.string.miniplayer_pause else CoreRes.string.player_play)
+    val label = stringResource(
+        when (state) {
+            PlayingState.LOADING -> CoreRes.string.entry_loading_named
+            PlayingState.PLAYING -> CoreRes.string.entry_pause_named
+            PlayingState.PAUSED, PlayingState.FAILED -> CoreRes.string.entry_play_named
+        },
+        title,
+    )
     Tip(label) {
         FilledIconButton(
             onClick,
             Modifier.size(Sizes.touchTarget).testTag("audio-play"),
             enabled = enabled,
             colors = IconButtonDefaults.filledIconButtonColors(if (lit) litAccent() else scheme.surfaceContainerHighest, if (lit) onAccent else scheme.onSurface),
-        ) { Icon(if (running) Icons.Default.Pause else Icons.Default.PlayArrow, label) }
+        ) {
+            if (state == PlayingState.LOADING) {
+                LoadingIndicator(Modifier.size(24.dp).semantics { contentDescription = label }, color = LocalContentColor.current)
+            } else {
+                Icon(if (state == PlayingState.PLAYING) Icons.Default.Pause else Icons.Default.PlayArrow, label)
+            }
+        }
     }
 }
 

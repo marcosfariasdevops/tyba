@@ -15,4 +15,7 @@
     <string name="series_entries_unplayed">未播放</string>
     <string name="series_entries_played">已播放</string>
     <string name="entry_time_left">剩余 %1$s</string>
+    <string name="entry_play_named">播放%1$s</string>
+    <string name="entry_pause_named">暂停%1$s</string>
+    <string name="entry_loading_named">正在加载%1$s</string>
 </resources>

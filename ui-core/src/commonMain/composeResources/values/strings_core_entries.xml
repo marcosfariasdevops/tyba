@@ -15,4 +15,7 @@
     <string name="series_entries_unplayed">Not played</string>
     <string name="series_entries_played">Played</string>
     <string name="entry_time_left">%1$s left</string>
+    <string name="entry_play_named">Play %1$s</string>
+    <string name="entry_pause_named">Pause %1$s</string>
+    <string name="entry_loading_named">Loading %1$s</string>
 </resources>

@@ -209,8 +209,8 @@ private fun identity(route: SeriesRoute, state: SeriesUiState, body: SeriesBody,
         status = series?.ongoing?.takeIf { state.schedule == null }?.let { if (it) PublicationStatus.ONGOING else PublicationStatus.COMPLETE },
         originalTitle = series?.let { it.originalTitle ?: it.title },
         summary = when {
-            // why: the progress under it counts a podcast's episodes already, and About has how long they are together
-            type == ContentType.PODCAST -> state.schedule?.let { stringResource(it.label) }
+            // why: the progress under it counts a podcast's episodes already, so this says how often they come, or else how long they are together
+            type == ContentType.PODCAST -> state.schedule?.let { stringResource(it.label) } ?: body.seconds?.let { duration(it) }
 
             body.audio -> listing(body)
 

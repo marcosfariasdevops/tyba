@@ -169,6 +169,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.mediaCorrection
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.navEnter
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.navExit
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.navigationSuiteType
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.playingNow
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.queueBounce
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.reduceMotion
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberNavState
@@ -405,10 +406,7 @@ fun App(modifier: Modifier = Modifier, desktop: DesktopUi? = null, lock: AppLock
                 val watchSession by watchUi.watch.session.collectAsStateWithLifecycle()
                 val together = rememberWatchControls(watchUi)
                 val nowPlaying by player.controller.nowPlaying.collectAsStateWithLifecycle()
-                // why: the engine's state changes with every tick of the position, and the lists only need to know whether it runs
-                val running by remember(player) { player.controller.engine.state.map { s -> s.playing.takeUnless { s.ended } }.distinctUntilChanged() }.collectAsStateWithLifecycle(false)
-                val heldItem = nowPlaying?.item?.takeIf { running != null }
-                val playingNow = remember(player, heldItem, running) { PlayingNow(heldItem, running == true, player.controller::togglePlay) { player.open(it, expand = false) } }
+                val playingNow by remember(player) { player.playingNow() }.collectAsStateWithLifecycle(PlayingNow())
                 val activeDownloads by remember(player) { player.downloads.downloads().map { l -> l.count { it.status == DownloadStatus.RUNNING || it.status == DownloadStatus.QUEUED } }.distinctUntilChanged() }.collectAsStateWithLifecycle(0)
                 val deArrow = shellState.deArrow
                 val inboxPending = shellState.inboxPending

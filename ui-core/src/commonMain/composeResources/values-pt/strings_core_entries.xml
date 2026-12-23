@@ -15,4 +15,7 @@
     <string name="series_entries_unplayed">Não ouvidos</string>
     <string name="series_entries_played">Ouvidos</string>
     <string name="entry_time_left">Restam %1$s</string>
+    <string name="entry_play_named">Reproduzir %1$s</string>
+    <string name="entry_pause_named">Pausar %1$s</string>
+    <string name="entry_loading_named">Carregando %1$s</string>
 </resources>

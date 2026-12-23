@@ -19,7 +19,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.watch.WatchTogether
  * app (the expanded player, the readers). `App` hands it, or the parts a screen needs, down as parameters; [watch] decides whether a reader opens
  * on its own or follows a Watch together session.
  */
-class PlayerUi(private val watch: WatchTogether, val controller: PlayerController, val platform: PlayerPlatform, val downloads: DownloadManager) {
+class PlayerUi(internal val watch: WatchTogether, val controller: PlayerController, val platform: PlayerPlatform, val downloads: DownloadManager) {
     var expanded by mutableStateOf(false)
 
     /** How far the app's snackbar rises to clear the floating mini-player. */

@@ -223,7 +223,8 @@ private fun LazyGridScope.remoteRows(list: RemoteRows, events: RemotePlaylistEve
 
         else -> {
             playlistTools(list.tools, layout, sort)
-            if (state.cursor != null && list.tools.view.changes && !state.loadFailed) {
+            // why: a page that failed stops the paging, so what arrived says that it is not all and offers to go on
+            if (state.cursor != null && (list.tools.view.changes || state.loadFailed || state.loadingAll)) {
                 item(key = "part-loaded", span = { GridItemSpan(maxLineSpan) }, contentType = "note") {
                     PartLoadedNote(stringResource(CoreRes.string.playlists_count, loaded.size), state.loadingAll, layout.inset, events.onAll)
                 }

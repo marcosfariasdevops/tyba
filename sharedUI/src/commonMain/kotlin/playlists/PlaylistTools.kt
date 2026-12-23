@@ -74,11 +74,23 @@ internal class PlaylistTools(view: PlaylistView = PlaylistView(), open: Boolean 
     var open by mutableStateOf(open)
     private var focuses = false
 
+    /** Looks for [query]; the field stays while it is typed in, also once it is empty. */
+    fun search(query: String) {
+        view = view.copy(query = query)
+        open = true
+    }
+
     /** Opens the search, ready to type in, or closes it; what it leaves out stays so. */
     fun toggle(): Boolean {
         open = !open
         focuses = open
         return open
+    }
+
+    /** [toggle] where only this row shows what is on: a search or an order that changes the list stays in view, so no item looks deleted. */
+    fun toggleRow(): Boolean {
+        if (view.changes) open = false
+        return toggle()
     }
 
     fun takeFocus(): Boolean = focuses.also { focuses = false }
@@ -117,7 +129,7 @@ internal fun PlaylistBarTools(tools: PlaylistTools, onReveal: () -> Unit) {
 /** The way to the search and the order from the menu of a page in one column, whose bar has no room for them. */
 @Composable
 internal fun playlistToolsAction(tools: PlaylistTools, page: DetailPageState): DetailAction = DetailAction(stringResource(Res.string.playlists_tools), Icons.Default.Search) {
-    if (tools.toggle()) {
+    if (tools.toggleRow()) {
         page.select(DetailTab.CONTENTS)
         // why: the header and the tabs come before the items here, and the field belongs under the bar
         page.contentsGrid.requestScrollToItem(ONE_COLUMN_LEAD)
@@ -126,17 +138,21 @@ internal fun playlistToolsAction(tools: PlaylistTools, page: DetailPageState): D
 
 private const val ONE_COLUMN_LEAD = 1
 
-/** The search field over the items while it is open, the room above them while it is not, with the order beside it where the bar has no place for it ([sort]). */
+/**
+ * The search field over the items while it is open, the room above them while it is not, with the order beside it where the bar has no place for it ([sort]);
+ * there it also stays while either changes the list, since nothing else on the page says so.
+ */
 internal fun LazyGridScope.playlistTools(tools: PlaylistTools, layout: GridLayout, sort: Boolean) {
     // why: rows right under the page's tabs would touch their line
-    if (!tools.open) {
+    if (!tools.open && !(sort && tools.view.changes)) {
         if (sort) item(key = "playlist-top", span = { GridItemSpan(maxLineSpan) }, contentType = "space") { Spacer(Modifier.height(Spacing.sm)) }
         return
     }
     item(key = "playlist-tools", span = { GridItemSpan(maxLineSpan) }, contentType = "tools") {
         Row(Modifier.fillMaxWidth().padding(horizontal = layout.inset).padding(top = Spacing.sm, bottom = Spacing.xs).testTag("playlist-tools"), verticalAlignment = Alignment.CenterVertically) {
-            ListSearchField(tools.view.query, { tools.view = tools.view.copy(query = it) }, stringResource(Res.string.playlists_search), tools::takeFocus, Modifier.weight(1f, fill = false))
-            if (sort) PlaylistSort(tools) {}
+            ListSearchField(tools.view.query, tools::search, stringResource(Res.string.playlists_search), tools::takeFocus, Modifier.weight(1f, fill = false))
+            // why: a row in view only for what it changes would go away under the finger that takes the change back
+            if (sort) PlaylistSort(tools) { tools.open = true }
         }
     }
 }

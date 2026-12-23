@@ -25,6 +25,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.playlists.PREVIEW_COUNT
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.playlists.PlaylistRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.playlists.PlaylistResume
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.playlists.playlistResume
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.series.WALK_TO_END_MAX_PAGES
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefStore
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ContentGateUseCase
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.InstalledSources
@@ -150,12 +151,15 @@ internal class RemotePlaylistViewModel(
     /** Loads the page after the last one, when there is one. */
     fun loadMore() = load(more = true)
 
-    /** Loads every page left, for a search or an order over all of the playlist; a failure keeps what was loaded. */
+    /**
+     * Loads every page left, for a search or an order over all of the playlist. A failure stops it and keeps what was loaded; another call goes on from there.
+     * One call loads at most [WALK_TO_END_MAX_PAGES] pages, so a source that never ends does not hold the page.
+     */
     fun loadAll() {
         val s = paging.value
         if (s.all || s.cursor == null) return
         // why: a page already on its way goes on with the rest once it lands
-        paging.update { it.copy(all = true) }
+        paging.update { it.copy(allLeft = WALK_TO_END_MAX_PAGES) }
         if (!s.loading) load(more = true)
     }
 
@@ -189,7 +193,7 @@ internal class RemotePlaylistViewModel(
     }
 
     private fun load(more: Boolean) {
-        if (paging.value.loading) return
+        if (paging.value.loading || (more && paging.value.cursor == null)) return
         paging.update { it.copy(loading = true, loadError = null) }
         viewModelScope.launch {
             var firstPage: List<Item>? = null
@@ -198,10 +202,21 @@ internal class RemotePlaylistViewModel(
                     val from = if (more) paging.value.cursor else null
                     val page = channels.remotePlaylist(route.source, route.playlistId, from)
                     if (!more) firstPage = page.items
-                    paging.update { s -> s.copy(items = if (more) (s.items.orEmpty() + page.items).distinctBy { it.id } else page.items, cursor = page.nextCursor, all = s.all && page.nextCursor != null && page.nextCursor != from) }
+                    paging.update { s ->
+                        val followed = if (from == null) emptySet() else s.followed + from
+                        // why: a source whose cursors cycle would be read, and its pages repeated, forever; the page's items are kept, its cursor is dropped
+                        val next = page.nextCursor?.takeIf { it !in followed }
+                        s.copy(
+                            // why: a source may list an item twice, and the page's rows are told apart by their ids
+                            items = (if (more) s.items.orEmpty() + page.items else page.items).distinctBy { it.id },
+                            cursor = next,
+                            followed = followed,
+                            allLeft = if (next == null) 0 else (s.allLeft - 1).coerceAtLeast(0),
+                        )
+                    }
                 }.onFailure { e ->
                     // why: a failed page is shown, never fatal
-                    paging.update { it.copy(loadError = e.errorText(), all = false) }
+                    paging.update { it.copy(loadError = e.errorText(), allLeft = 0) }
                 }
             } finally {
                 // why: a first page that failed still leaves the error state with an empty list, never the skeleton
@@ -219,12 +234,16 @@ internal class RemotePlaylistViewModel(
         val items: List<Item>? = null,
         val cursor: String? = null,
         val loading: Boolean = false,
-        /** Every page left is wanted, one after the other. */
-        val all: Boolean = false,
+        /** The cursors already read from, since the first page. */
+        val followed: Set<String> = emptySet(),
+        /** How many more pages [loadAll] may ask for, one after the other; 0 while it does not run. */
+        val allLeft: Int = 0,
         val saving: Boolean = false,
         val loadError: String? = null,
         val saveError: String? = null,
-    )
+    ) {
+        val all: Boolean get() = allLeft > 0
+    }
 
     private companion object {
         // why: the state keeps running through a configuration change, then stops once nothing reads it
