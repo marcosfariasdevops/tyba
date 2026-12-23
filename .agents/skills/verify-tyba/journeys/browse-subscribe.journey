@@ -17,7 +17,7 @@ subscriptions
 expect Shorts Only
 shot subscriptions
 click Filters
-desc Include: Retro
+click Retro
 click Apply
 expect Shorts Only
 shot retro-group

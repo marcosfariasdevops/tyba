@@ -35,5 +35,5 @@ Preconditions:
 ## Gotchas
 
 - `Refresh` and the start-up refresh would reach the network. In a journey they do nothing useful, so a new-uploads claim needs the live path.
-- The tag bar scrolls sideways; the filter panel holds the type, source, Hide finished and frequency rows.
+- The tag bar scrolls sideways; the filter panel holds the type, group, source and frequency chips and the Hide finished switch.
 - The empty Feed ("No subscriptions yet", "Go to Subscriptions") needs `seed empty`.
