@@ -784,6 +784,12 @@ class ScreenshotTest {
         waitForIdle()
     }
 
+    // why: beside its header the page has the list's tools in the bar, which does not scroll; elsewhere they are in the list
+    private fun ComposeUiTest.showTool(m: SemanticsMatcher) {
+        waitUntil(timeoutMillis = 10_000) { onAllNodesWithTag("detail-header").fetchSemanticsNodes().isNotEmpty() }
+        if (onAllNodes(m).fetchSemanticsNodes().isEmpty()) scrollPageTo(m)
+    }
+
     /** A comic page: what to continue, the shelf of volumes and the chosen one's chapters, read, part read and new. */
     @Test fun seriesVolumes() = everyClass("series-volumes", ::seedLongComic) { openWork("The Lighthouse Ledger") }
 
@@ -796,7 +802,7 @@ class ScreenshotTest {
     /** The search, filters and order over the chapters. */
     @Test fun seriesTools() = everyClass("series-tools", ::seedLongComic) {
         openWork("The Lighthouse Ledger")
-        scrollPageTo(hasTestTag("volume-tools"))
+        showTool(hasTestTag("volume-tools"))
         clickTag("volume-tools")
         scrollPageTo(hasTestTag("entry-unfinished"))
         clickTag("entry-unfinished")
@@ -814,7 +820,7 @@ class ScreenshotTest {
     /** The list a long shelf opens as. */
     @Test fun seriesVolumePicker() = everyClass("series-volume-picker", ::seedLongComic) {
         openWork("The Lighthouse Ledger")
-        scrollPageTo(hasContentDescription("Volume options"))
+        showTool(hasContentDescription("Volume options"))
         onNode(hasContentDescription("Volume options")).performClick()
         clickTag("volume-see-all")
     }
