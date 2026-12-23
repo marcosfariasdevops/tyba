@@ -70,7 +70,7 @@ class SettingsInventoryTest : UiTest() {
         SettingsSection.ACCESSIBILITY to listOf("lang_title", "a11y_animations", "a11y_cc_cc", "a11y_cc_intensity", "a11y_cc_scope"),
         SettingsSection.SCREEN_LAYOUTS to listOf("appearance_screen_feed", "appearance_screen_feed_comics", "appearance_screen_history", "appearance_screen_downloads", "appearance_screen_browse", "appearance_screen_channel", "appearance_screen_remote_playlist", "appearance_screen_playlists", "appearance_screen_playlist", "appearance_screen_subscriptions", "appearance_screen_groups", "appearance_screen_series", "appearance_screen_search"),
         SettingsSection.SHORTCUTS to listOf("shortcuts_reset_all"),
-        SettingsSection.QUALITY to listOf("playback_quality", "playback_audio_quality", "playback_music_audio_only", "playback_skip_silence", "playback_keep_awake", "playback_normalize_volume", "distractions_comments"),
+        SettingsSection.QUALITY to listOf("playback_quality", "playback_audio_quality", "playback_music_audio_only", "playback_autoplay", "playback_skip_silence", "playback_keep_awake", "playback_normalize_volume", "distractions_comments"),
         SettingsSection.AUDIO to listOf("playback_audio"),
         SettingsSection.CAPTIONS to listOf("playback_captions"),
         SettingsSection.GESTURES to listOf("gestures_enabled", "gestures_swipe_up", "gestures_swipe_down", "gestures_minimize", "gestures_brightness", "gestures_volume", "gestures_volume_scope", "gestures_brightness_scope", "gestures_double_tap", "gestures_hold_speed", "gestures_pinch_zoom"),
