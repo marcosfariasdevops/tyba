@@ -194,6 +194,7 @@ internal fun SearchResults(
                 FilteredResults(shown, keys, env.names, filters, env.width) { results, mainWidth ->
                     val mainLayout = gridLayout(density, mainWidth)
                     val groups = groupBySource(results.rows, keys)
+                    val tellSeries = results.rows.tellSeries()
                     // why: a source's own page starts without these filters, so while one is on every row it leaves is here and not behind "See all"
                     val perSource = if (results.narrowed) Int.MAX_VALUE else rowsPerSource(groups.size)
                     val strip = channels.isNotEmpty() && !results.narrowed
@@ -244,7 +245,7 @@ internal fun SearchResults(
                                     if (groups.size > 1 && !results.narrowed) TextButton({ onSeeAll(source) }) { Text(stringResource(Res.string.browse_see_all_n, rows.size)) }
                                 }
                             }
-                            sourcedItems(rows.take(perSource), mainLayout, env, showSource = false)
+                            sourcedItems(rows.take(perSource), mainLayout, env, showSource = false, seriesBadge = tellSeries)
                         }
                         if (results.narrowed) {
                             if (more) narrowedTail(end, session.search::loadMore)
