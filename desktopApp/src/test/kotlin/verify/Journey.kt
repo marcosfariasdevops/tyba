@@ -385,6 +385,7 @@ class Journey {
 
     /** The nodes whose text or description has the rest of [arg], in a node tagged with its first word. */
     private fun within(arg: String): SemanticsMatcher {
+        require(' ' in arg) { "a tag and a text, not \"$arg\"" }
         val tag = hasTestTag(arg.substringBefore(' '))
         val text = arg.substringAfter(' ')
         return (hasText(text, substring = true) or hasContentDescription(text, substring = true)) and (tag or hasAnyAncestor(tag))
