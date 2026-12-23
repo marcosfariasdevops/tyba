@@ -41,6 +41,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusDirection
@@ -56,6 +57,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.repeatOnLifecycle
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.InboxEvent
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Subscription
@@ -127,14 +129,14 @@ internal fun inboxColumns(width: Dp, margin: Dp, fontScale: Float): Int {
 }
 
 /**
- * The Feed's Inbox (docs/ui.md): a card per work or channel with something new, in as many columns as [width] holds. [pending] is null while they
+ * The Feed's Inbox (docs/ui.md): a card per work or channel with something new, in as many columns as [width] holds. [groups] is null while they
  * load, which shows card skeletons; an empty list draws [empty]. [opened] holds how many entries each opened card lists, by its group's id, and
  * [onShow] changes it, null for closed. [scope] names what narrows the list, for the act that marks all of it seen; null when nothing does. The
  * acts on the whole list wait until it is [settled].
  */
 @Composable
 internal fun InboxList(
-    pending: List<InboxGroup>?,
+    groups: List<InboxGroup>?,
     state: LazyGridState,
     width: Dp,
     opened: Map<String, Int>,
@@ -149,14 +151,13 @@ internal fun InboxList(
     zone: TimeZone,
     empty: @Composable () -> Unit,
 ) {
-    val groups = heldInPlace(pending, scope)
     if (groups != null && groups.isEmpty()) {
         empty()
         return
     }
     val margin = LocalShell.current.window.windowMargin
     val columns = inboxColumns(width, margin, LocalDensity.current.fontScale)
-    // why: kept for the whole list, so a card scrolled back into view has its rows at once
+    // why: only hands the first cards the rows the list waited for; kept longer, they would be old by the time a card comes back into view
     val loaded = remember { mutableStateMapOf<String, List<InboxEvent>>() }
     var placed by remember { mutableStateOf(false) }
     // why: a list drawn before its cards have their rows is shorter than the place it was left at, and would forget it
@@ -170,7 +171,10 @@ internal fun InboxList(
         }
         SideEffect(Unit) { placed = true }
     }
-    val waiting = rememberSkeletonDelay()
+    LaunchedEffect(loaded) {
+        withFrameNanos {}
+        loaded.clear()
+    }
     val stops = remember { mutableMapOf<String, FocusRequester>() }
     val manager = LocalFocusManager.current
     val lines = remember(groups, columns) { groups.orEmpty().chunked(columns).map { if (columns == 1) LineRoom() else lineRoom(it) } }
@@ -187,7 +191,8 @@ internal fun InboxList(
             }
             itemsIndexed(groups.orEmpty(), key = { _, group -> group.key.id }, contentType = { _, _ -> "work" }) { i, group ->
                 val id = group.key.id
-                LoadEntries(group.key, entries, loaded)
+                val flow = remember(id) { entries(group.key) }
+                val listed by flow.collectAsStateWithLifecycle(remember(id) { loaded[id] })
                 val beside by rememberUpdatedState(listOfNotNull(groups?.getOrNull(i + 1), groups?.getOrNull(i - 1)).map { it.key.id })
                 val focus = remember(id) {
                     CardFocus(stops.getOrPut(id) { FocusRequester() }) {
@@ -198,7 +203,7 @@ internal fun InboxList(
                 InboxCard(
                     group = group,
                     // why: a work leaves a moment after its last entry does, and until then it counts what its group says
-                    entries = loaded[id]?.ifEmpty { null },
+                    entries = listed?.ifEmpty { null },
                     shown = opened[id],
                     room = lines[i / columns],
                     follow = remember(subscriptions, group.follows) { subscriptions.followOf(group) },
@@ -213,7 +218,6 @@ internal fun InboxList(
                         if (shown == null && above) state.requestScrollToItem(i + 1)
                         onShow(id, shown)
                     },
-                    waiting = waiting,
                     modifier = Modifier.padding(bottom = cardGap(margin)),
                 )
             }
@@ -222,28 +226,13 @@ internal fun InboxList(
     }
 }
 
-/**
- * [pending] with each work at the place its newest entry gave it while the list is on screen under one [scope]. Marking that entry seen would
- * otherwise send the card down the list and put another work's check under the pointer; a newer entry still brings it up.
- */
-@Composable
-private fun heldInPlace(pending: List<InboxGroup>?, scope: String?): List<InboxGroup>? {
-    val newest = remember(scope) { HashMap<String, Long>() }
-    return remember(pending, newest) {
-        pending?.onEach { newest[it.key.id] = maxOf(newest[it.key.id] ?: Long.MIN_VALUE, it.newestAtMillis) }?.sortedByDescending { newest[it.key.id] }
-    }
-}
-
-/** Keeps [into] at the pending entries of [group] while it is on screen. */
+/** Puts the pending entries of [group] in [into], for a list that waits for them. */
 @Composable
 private fun LoadEntries(group: InboxGroupKey, entries: (InboxGroupKey) -> Flow<List<InboxEvent>>, into: MutableMap<String, List<InboxEvent>>) {
     val flow = remember(group) { entries(group) }
     val owner = LocalLifecycleOwner.current
     LaunchedEffect(flow, owner) {
-        owner.repeatOnLifecycle(Lifecycle.State.STARTED) {
-            // why: a work whose last entry was just marked seen leaves with the next list of groups; until then it keeps the rows it had
-            flow.collect { if (it.isNotEmpty() || group.id !in into) into[group.id] = it }
-        }
+        owner.repeatOnLifecycle(Lifecycle.State.STARTED) { flow.collect { into[group.id] = it } }
     }
 }
 

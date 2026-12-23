@@ -484,13 +484,15 @@ internal class FeedViewModel(
     /** Whether the Inbox lists what its search field says; false during the typing pause, when an act that names the search would reach other entries. */
     val inboxSettled: Flow<Boolean> = combine(handle.getStateFlow(QUERY_INBOX, ""), inboxText.onStart { emit("") }) { typed, read -> typed.trim() == read }.distinctUntilChanged()
 
+    private val inboxPlaces = InboxPlaces()
+
     private val inboxView = inbox.view(combine(inboxPicks, inboxText) { picks, text -> picks.copy(text = text) })
 
-    /** The pending Inbox groups with the entries that pass the search and the media of the picked feed with the picks both tabs share, or the highlight's scope; newest group first. */
-    val inboxGroups: Flow<List<InboxGroup>> = inboxView.groups
+    /** The pending Inbox groups with the entries that pass the search and the media of the picked feed with the picks both tabs share, or the highlight's scope, in the order of [InboxPlaces]. */
+    val inboxGroups: Flow<List<InboxGroup>> = inboxView.listing.map(inboxPlaces::ordered).onStart { inboxPlaces.clear() }
 
     /** What the Inbox's rows read and do under the same picks. */
-    val inboxActs = InboxActs(inbox, inboxView, viewModelScope)
+    val inboxActs = InboxActs(inbox, inboxView, inboxPlaces, viewModelScope)
 
     /** The number of pending Inbox groups, never narrowed by local filters. */
     val inboxBadge: Flow<Int> = inbox.pendingGroupCount()

@@ -11,20 +11,22 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.launch
 
 /**
- * What the rows of the Feed's Inbox read and do over [inbox] (docs/ui.md), within what [view] lets the list show; the work runs in [scope].
- * None of it writes the finished state.
+ * What the rows of the Feed's Inbox read and do over [inbox] (docs/ui.md), within what [view] lets the list show and at the [places] of its cards; the work
+ * runs in [scope]. None of it writes the finished state.
  */
-internal class InboxActs(private val inbox: InboxRepository, private val view: InboxView, private val scope: CoroutineScope) {
+internal class InboxActs(private val inbox: InboxRepository, private val view: InboxView, private val places: InboxPlaces, private val scope: CoroutineScope) {
     /** The pending entries of one group under the filter: reading order in a series, newest first of a publisher. */
     fun entries(key: InboxGroupKey): Flow<List<InboxEvent>> = view.entries(key)
 
     /** Acknowledges the one entry [event] that was opened; the others of its group stay pending. */
     fun opened(event: InboxEvent) {
+        places.hold(event)
         scope.launch { inbox.acknowledge(setOf(event.entryKey), InboxAckOrigin.OPEN) }
     }
 
     /** Marks the one entry [event] seen, then hands [done] what undoes it. */
     fun markSeen(event: InboxEvent, done: suspend (AckToken) -> Unit) {
+        places.hold(event)
         scope.launch { done(inbox.acknowledge(setOf(event.entryKey), InboxAckOrigin.MARK_SEEN)) }
     }
 

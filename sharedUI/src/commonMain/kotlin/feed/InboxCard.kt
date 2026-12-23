@@ -32,7 +32,6 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Stable
-import androidx.compose.runtime.State
 import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -92,6 +91,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.entryLabel
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.entryNumberText
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.itemLabel
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.masked
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberSkeletonDelay
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.sfwBlur
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.feed_highlight_counts
@@ -138,7 +138,7 @@ private val PORTRAIT_HEIGHT = 132.dp
 private val SQUARE_SIZE = 112.dp
 private val ROW_HEIGHT = 48.dp
 
-/** What a card keeps free where it holds less than its neighbours, so the cards of one line end level; a single column keeps nothing free. */
+/** What a card keeps free where it holds less than its neighbours, so the cards of one line end level while no text wraps; a single column keeps nothing free. */
 internal data class LineRoom(val header: Dp = 0.dp, val rows: Int = 0, val more: Boolean = false)
 
 /** The room of the cards of [line], side by side. */
@@ -166,12 +166,13 @@ internal fun InboxCard(
     focus: CardFocus,
     events: InboxEvents,
     onShow: (Int?) -> Unit,
-    waiting: State<Boolean>,
     modifier: Modifier = Modifier,
 ) {
     val count = entries?.size ?: group.pendingCount
     val rows = entries?.take(shown ?: FIRST_ENTRIES)
-    val reserved = minOf(FIRST_ENTRIES, count)
+    // why: an opened card scrolled back into view keeps its height until its rows are read, or the list would jump
+    val reserved = minOf(shown ?: FIRST_ENTRIES, count)
+    val waiting = entries == null && rememberSkeletonDelay().value
     val shape = MaterialTheme.shapes.large
     val open = pageOpener(group, follow, art)
     val held = remember { HeldFocus() }
@@ -194,7 +195,7 @@ internal fun InboxCard(
                 }
             }
             if (rows == null) {
-                repeat(reserved) { EntrySkeleton(waiting.value) }
+                repeat(reserved) { EntrySkeleton(waiting) }
             } else {
                 val sections = remember(entries) { entries.distinctBy { it.entry?.section }.size > 1 }
                 rows.forEachIndexed { i, event ->
@@ -252,7 +253,7 @@ private fun CardMenu(group: InboxGroup, entries: List<InboxEvent>?, today: Local
 }
 
 @Composable
-private fun CardHeader(group: InboxGroup, count: Int, entries: List<InboxEvent>?, room: Dp, follow: Subscription?, art: WorkArt, page: PageOpener, events: InboxEvents, waiting: State<Boolean>) {
+private fun CardHeader(group: InboxGroup, count: Int, entries: List<InboxEvent>?, room: Dp, follow: Subscription?, art: WorkArt, page: PageOpener, events: InboxEvents, waiting: Boolean) {
     val blurred = group.visibility != ContentVisibility.SHOW
     val type = group.mainType
     val cover = coverShape(group.key, type)
@@ -279,7 +280,7 @@ private fun CardHeader(group: InboxGroup, count: Int, entries: List<InboxEvent>?
             if (first != null) {
                 OpenButton(first, newest = group.key is InboxGroupKey.Publisher && count > 1, Modifier.testTag("feed-inbox-open-${group.key.id}")) { events.onOpen(first) }
             } else {
-                Box(Modifier.fillMaxWidth().height(ROW_HEIGHT)) { if (waiting.value) SkeletonBlock(Modifier.matchParentSize(), CircleShape) }
+                Box(Modifier.fillMaxWidth().height(ROW_HEIGHT)) { if (waiting) SkeletonBlock(Modifier.matchParentSize(), CircleShape) }
             }
         }
     }
@@ -366,7 +367,7 @@ private fun OpenButton(event: InboxEvent, newest: Boolean, modifier: Modifier, o
 @Composable
 private fun isBlurred(event: InboxEvent): Boolean = LocalContentGate.current.visibility(event) != ContentVisibility.SHOW
 
-/** Whether the row that is about to leave, or its card's menu, has the keyboard focus; a tap leaves the focus alone. */
+/** Whether what is about to leave (a row, a card or a button) has the keyboard focus; a tap leaves the focus alone. */
 private class HeldFocus {
     var held = false
 }
@@ -424,15 +425,26 @@ internal fun namesNumber(title: String, number: String): Boolean = Regex("(?<![\
 @Composable
 private fun CardFoot(group: InboxGroup, count: Int, rows: List<InboxEvent>?, shown: Int?, today: LocalDate, zone: TimeZone, onShow: (Int?) -> Unit) {
     val hidden = (count - (shown ?: FIRST_ENTRIES)).coerceAtLeast(0)
+    val first = remember { FocusRequester() }
+    val held = remember { HeldFocus() }
     val state = stringResource(if (shown == null) CoreRes.string.common_collapsed else CoreRes.string.common_expanded)
     Row(Modifier.fillMaxWidth().padding(horizontal = Spacing.xs), Arrangement.SpaceBetween, Alignment.CenterVertically) {
         // why: one button that changes its words, so the keyboard focus stays on it
         TextButton(
             { onShow(if (hidden > 0) (shown ?: 0) + ENTRY_STEP else null) },
-            Modifier.semantics { stateDescription = state }.testTag("feed-inbox-more-${group.key.id}"),
+            Modifier.focusRequester(first).semantics { stateDescription = state }.testTag("feed-inbox-more-${group.key.id}"),
         ) { FootLabel(if (hidden > 0) stringResource(Res.string.feed_inbox_more, hidden) else stringResource(Res.string.feed_inbox_less)) }
         if (shown != null) {
-            if (hidden > 0) TextButton({ onShow(null) }, Modifier.testTag("feed-inbox-less-${group.key.id}")) { FootLabel(stringResource(Res.string.feed_inbox_less)) }
+            if (hidden > 0) {
+                TextButton(
+                    {
+                        // why: this button goes when the card closes, and keyboard focus would go with it
+                        if (held.held) first.requestFocus()
+                        onShow(null)
+                    },
+                    Modifier.onFocusChanged { held.held = it.hasFocus }.testTag("feed-inbox-less-${group.key.id}"),
+                ) { FootLabel(stringResource(Res.string.feed_inbox_less)) }
+            }
         } else {
             val oldest = rememberDateLabel(group.oldestPendingAtMillis, today, zone)
             val listed = rows.orEmpty().map { rememberDateLabel(it.eventAtMillis, today, zone) }

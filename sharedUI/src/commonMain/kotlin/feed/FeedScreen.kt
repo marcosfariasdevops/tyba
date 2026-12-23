@@ -916,7 +916,7 @@ private fun FeedInbox(
         onPlay(event.toPlayItem())
     }
     InboxList(
-        pending = groups,
+        groups = groups,
         state = list,
         width = width,
         opened = opened,
