@@ -507,7 +507,7 @@ public class PlayerController internal constructor(
     private fun apply(s: PlaybackSession, source: MediaSource, play: Boolean) {
         val following = watchControl != null
         if (following) engine.pause()
-        s.loaded()
+        s.loaded(source.startMillis)
         engine.load(source.copy(relay = s.relay))
         engine.setSpeed(s.speed)
         if (play && !following) engine.play() else engine.pause()
@@ -1018,8 +1018,13 @@ public class PlayerController internal constructor(
 
     /** [np] failed with [message] while it played: [retry] and Play start it again at its part, where [es] left it. */
     private suspend fun stopped(np: NowPlaying, es: EngineState, message: String) {
-        // why: a live item starts at its edge, and one that failed at its very end has nothing left to go on with, so those start as an open does
-        val left = es.positionMillis.takeIf { at -> es.started && !np.live && es.durationMillis?.let { at < it - PREMATURE_END_MILLIS } != false }
+        // why: a live item starts at its edge, and one that failed at its very end has nothing left to go on with, so those start as an open does;
+        // until the engine starts its position says nothing, so the place is the one it was to start at
+        val left = when {
+            np.live -> null
+            !es.started -> session?.startMillis
+            else -> es.positionMillis.takeIf { at -> es.durationMillis?.let { at < it - PREMATURE_END_MILLIS } != false }
+        }
         failedStart = FailedStart(np.item, np.partIndex, np.detail.takeIf { np.partIndex != null }, left, error = null)
         // why: it played, however it was opened
         playWhenLoaded = true

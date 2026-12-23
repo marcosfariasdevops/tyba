@@ -225,7 +225,7 @@ private fun LazyGridScope.remoteRows(list: RemoteRows, events: RemotePlaylistEve
         loaded.isEmpty() -> {
             partNote()
             // why: with pages left that nobody read, it is not known to be empty
-            if (!state.loadFailed && (!part || state.hiddenBy != null)) {
+            if (!state.loadFailed && (state.cursor == null || state.hiddenBy != null)) {
                 item(key = "empty", span = { GridItemSpan(maxLineSpan) }) {
                     GateOrEmpty(state.hiddenBy, events.onSfwOff) {
                         EmptyState(Icons.Outlined.VideoLibrary, stringResource(Res.string.playlist_remote_empty), Modifier.heightIn(max = 320.dp))
