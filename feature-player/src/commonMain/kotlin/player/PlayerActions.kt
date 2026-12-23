@@ -137,16 +137,24 @@ fun playerVotes(): Votes? = LocalPlayerActions.current.votes()
 /** The like count the actions bar and the details both show: the source's own, else the RYD one. */
 fun playerLikes(n: NowPlaying, votes: Votes?): Long? = n.detail?.likes ?: votes?.likes
 
+/** What can be done with [n] now, as the player's buttons and menus offer it. */
 @Composable
-fun PlayerActions(n: NowPlaying, compact: Boolean, modifier: Modifier = Modifier) {
+internal fun rememberOffered(n: NowPlaying): List<ItemOffer> {
     val host = LocalPlayerActions.current
     val menu = host.menu
     val context = remember(host, n.item, n.live, n.offline, n.streams, n.audioOnly) { host.context(n) }
     val offered by remember(menu, n.item, context) { menu.offered(n.item, context) }
         .collectAsStateWithLifecycle(remember(menu, n.item, context) { menu.offeredNow(n.item, context) })
+    return offered
+}
+
+@Composable
+fun PlayerActions(n: NowPlaying, compact: Boolean, modifier: Modifier = Modifier) {
+    val host = LocalPlayerActions.current
+    val offered = rememberOffered(n)
     var saving by remember { mutableStateOf(false) }
     val notices = host.notices
-    val perform = rememberPerform(menu.perform, n.item, notices, host.scope, { saving = true })
+    val perform = rememberPerform(host.menu.perform, n.item, notices, host.scope, { saving = true })
     val votes = playerVotes()
     val likes = playerLikes(n, votes)
     val likeCount = likes?.let(::compactCount)

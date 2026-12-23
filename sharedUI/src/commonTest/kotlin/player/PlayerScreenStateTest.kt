@@ -355,6 +355,19 @@ class PlayerScreenStateTest {
         assertEquals(0, t.collapsed)
     }
 
+    @Test fun leavingTheVideoLeavesItsLockAndDrawerBehind() = runTest {
+        val t = screen()
+        t.controller.play(rss("a"))
+        t.s.lockControls()
+        t.s.leaveVideo()
+        assertFalse(t.s.controlsLocked)
+        t.s.openDrawer(PlayerDrawerTab.CHAPTERS)
+        t.s.leaveVideo()
+        assertNull(t.s.drawerTab)
+        t.s.collapse()
+        assertEquals(1, t.collapsed, "the first press collapses")
+    }
+
     @Test fun holdSpeedBoostsTemporarilyAndRestoresPreviousSpeed() = runTest {
         val t = screen()
         t.controller.play(rss("a"))

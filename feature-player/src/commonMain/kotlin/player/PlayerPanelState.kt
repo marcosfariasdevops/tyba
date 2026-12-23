@@ -20,6 +20,9 @@ class PlayerQueue(
     val onRemove: (Long) -> Unit,
     /** Puts an entry back at the index it was removed from. */
     val onRestore: (QueueEntry, Int) -> Unit,
+    /** Puts what is up next in a random order and returns the order it had, for [onOrder] to undo it. */
+    val onShuffle: suspend () -> List<Long> = { emptyList() },
+    val onOrder: suspend (List<Long>) -> Unit = {},
 )
 
 /** The playing item's bookmarks (docs/player.md) and what the side panel does to them: add one here, edit a note, delete one. */
