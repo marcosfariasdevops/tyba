@@ -6,6 +6,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.lifecycle.SavedStateHandle
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.ItemActions
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.subscriptions.SubscriptionRepository
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ChannelRoute
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ContentGateUseCase
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.InstalledSources
@@ -30,10 +31,10 @@ internal class TestCore(graph: TestGraph) {
     val titles = TitlesChangesUseCase(graph.titles)
 }
 
-/** The Subscriptions ViewModel over [graph], as Koin builds it at the destination (docs/ui.md), with [handle] as its saved state. */
-internal fun testSubscriptionsViewModel(graph: TestGraph, handle: SavedStateHandle = SavedStateHandle()): SubscriptionsViewModel {
+/** The Subscriptions ViewModel over [graph], as Koin builds it at the destination (docs/ui.md), with [handle] as its saved state; [subscriptions] stands in for the stored ones. */
+internal fun testSubscriptionsViewModel(graph: TestGraph, handle: SavedStateHandle = SavedStateHandle(), subscriptions: SubscriptionRepository = graph.subscriptions): SubscriptionsViewModel {
     val core = TestCore(graph)
-    return SubscriptionsViewModel(graph.subscriptions, graph.groups, graph.mediaLinkRepository, graph.feed, graph.titles, graph.prefs, core.density, core.sources, handle)
+    return SubscriptionsViewModel(subscriptions, graph.groups, graph.mediaLinkRepository, graph.feed, graph.inbox, graph.titles, graph.prefs, core.density, core.sources, handle)
 }
 
 /** The Groups ViewModel over [graph], as Koin builds it at the destination (docs/ui.md), with [handle] as its saved state. */

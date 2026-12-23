@@ -12,6 +12,7 @@ import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isRoot
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onLast
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performImeAction
 import androidx.compose.ui.test.performMouseInput
@@ -81,7 +82,8 @@ internal fun ComposeUiTest.openSubscriptions() = tap((hasText("Subscriptions") o
 @OptIn(ExperimentalTestApi::class)
 internal fun ComposeUiTest.openGroups() {
     openSubscriptions()
-    clickDesc("Manage groups")
+    onNodeWithTag("subs-more").performClick()
+    click("Manage groups")
 }
 
 @OptIn(ExperimentalTestApi::class)
