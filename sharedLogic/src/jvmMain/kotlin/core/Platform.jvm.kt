@@ -95,7 +95,14 @@ private fun desktopPlatform(): String {
         runCatching { File(p).readLines() }.getOrNull()?.firstOrNull { it.startsWith("PRETTY_NAME=") }?.substringAfter('=')?.trim('"')?.takeIf { it.isNotBlank() }
     }
     val system = release ?: "${System.getProperty("os.name")} ${System.getProperty("os.version")}"
-    return if (System.getenv("FLATPAK_ID") != null) "$system · Flatpak" else system
+    return listOfNotNull(system, linuxPackage()).joinToString(" · ")
+}
+
+/** The Linux package this run comes from, or null outside one: the Flatpak's sandbox and the AppImage's runtime each set a variable of their own. */
+public fun linuxPackage(env: (String) -> String? = System::getenv): String? = when {
+    env("FLATPAK_ID") != null -> "Flatpak"
+    env("APPIMAGE") != null -> "AppImage"
+    else -> null
 }
 
 private fun hostName(): String = System.getenv("HOSTNAME")?.takeIf { it.isNotBlank() }
