@@ -135,7 +135,8 @@ class DownloadsScreenTest : UiTest() {
     // why: on Android a menu is a window of its own, so its place in the window says nothing about the row's
     private fun SemanticsNodeInteraction.boundsOnScreen() = fetchSemanticsNode().let { Rect(it.positionOnScreen, it.size.toSize()) }
 
-    @Test fun theMenuOpensAtItsButtonOrWhereTheRowIsPressed() = runComposeUiTest(900, 800) {
+    // why: the window has room for the whole menu under the row, or it would move up over it
+    @Test fun theMenuOpensAtItsButtonOrWhereTheRowIsPressed() = runComposeUiTest(900, 1100) {
         show(FakeDownloads(listOf(item("a", DownloadStatus.RUNNING))), desktop = true)
         val pin = hasText("Pin") and hasClickAction()
         val button = button("Video a", "More").boundsOnScreen()
@@ -152,7 +153,7 @@ class DownloadsScreenTest : UiTest() {
         assertTrue(atPress.left - (row.left + 200f) in -1f..24f, "$atPress is not at the press in $row")
     }
 
-    @Test fun rightToLeftTheMenuOpensAtItsButtonOrWhereTheRowIsPressed() = runComposeUiTest(900, 800) {
+    @Test fun rightToLeftTheMenuOpensAtItsButtonOrWhereTheRowIsPressed() = runComposeUiTest(900, 1100) {
         show(FakeDownloads(listOf(item("a", DownloadStatus.RUNNING))), desktop = true, direction = LayoutDirection.Rtl)
         val pin = hasText("Pin") and hasClickAction()
         val button = button("Video a", "More").boundsOnScreen()
@@ -273,7 +274,7 @@ class DownloadsScreenTest : UiTest() {
         onAllNodes(hasContentDescription("More") and hasAnyAncestor(hasTestTag("downloads-series")))[0].performClick()
         waitUntil(timeoutMillis = 5_000) { onAllNodes(hasText("Pin")).fetchSemanticsNodes().isNotEmpty() }
         assertNoNames()
-        onNode(hasText("Thumbnails")).assertDoesNotExist()
+        onNode(hasText("View thumbnail")).assertDoesNotExist()
     }
 
     @Test fun aBlurredComicsChaptersHaveNoNameInThePane() = runComposeUiTest(900, 800) { assertBlurredPage(ContentType.COMIC, 900.dp) }

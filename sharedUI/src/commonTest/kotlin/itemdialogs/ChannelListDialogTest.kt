@@ -11,6 +11,7 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.CreatorRef
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Post
@@ -179,7 +180,7 @@ class ChannelListDialogTest : UiTest() {
 
         onNodeWithContentDescription(s(CoreRes.string.common_more)).performClick()
         waitUntil { onAllNodesWithText("Alpha & Beta").fetchSemanticsNodes().isNotEmpty() }
-        onNodeWithText("Alpha & Beta").performClick()
+        onNodeWithText(s(CoreRes.string.channel_open)).performScrollTo().performClick()
         waitUntil { onAllNodesWithTag("channel-list-dialog").fetchSemanticsNodes().isNotEmpty() }
         onNodeWithTag("channel-list-dialog").assertExists()
     }

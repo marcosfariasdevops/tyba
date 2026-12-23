@@ -100,9 +100,11 @@ globalThis.extension = {
         waitFor(chapter(1))
         waitForIdle()
         onAllNodes(hasContentDescription("More") and hasAnyAncestor(chapter(1))).onFirst().performClick()
-        waitFor(hasText("Languages"))
+        waitFor(hasText("Read in") and hasText("4 versions"))
+        assertEquals(0, count(hasTestTag("entry-language-c1-en")))
+        onNode(hasText("Read in")).performClick()
         for (id in listOf("c1-pt", "c1-en", "c1-ja", "c1-ko")) waitFor(hasTestTag("entry-language-$id"))
-        waitFor(hasText("English · EN Scans"))
+        waitFor(hasText("English") and hasText("EN Scans"))
     }
 
     @Test fun theMenuMarksTheChapterWhicheverReleaseWasRead() = runComposeUiTest(420, 2000) {
@@ -112,7 +114,7 @@ globalThis.extension = {
             onAllNodes(hasContentDescription("More") and hasAnyAncestor(chapter(1))).onFirst().performClick()
             waitFor(hasText(action) and hasClickAction())
             onNode(hasText(action) and hasClickAction()).performClick()
-            waitUntilDoesNotExist(hasText("Languages"), 10_000)
+            waitUntilDoesNotExist(hasText("Read in"), 10_000)
         }
         val cleared = mutableListOf<Set<String>>()
         val history = object : HistoryRepository by lib.history {
@@ -144,7 +146,7 @@ globalThis.extension = {
         onAllNodes(hasContentDescription("More") and hasAnyAncestor(chapter(9))).onFirst().performClick()
         waitForIdle()
         assertEquals(0, onAllNodesWithTag("entry-language-s1").fetchSemanticsNodes().size)
-        assertEquals(0, count(hasText("Languages")))
+        assertEquals(0, count(hasText("Read in")))
     }
 
     @Test fun selectingARowSelectsEveryTranslation() = runComposeUiTest(420, 2000) {
