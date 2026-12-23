@@ -1,0 +1,237 @@
+package io.gitlab.marcosfariasdev.tyba.sharedlogic.series
+
+import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
+import io.gitlab.marcosfariasdev.tyba.extensionapi.EntryRef
+import io.gitlab.marcosfariasdev.tyba.extensionapi.Item
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.ReusePages
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.ReusePagesPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.InstalledExtension
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Repo
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.testDatabase
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.HttpFetcher
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.HttpResponse
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.Keys
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.lenientJson
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.manifest
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
+import io.gitlab.marcosfariasdev.tyba.testing.TestGraph
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.yield
+import kotlinx.serialization.encodeToString
+import kotlin.io.encoding.Base64
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFails
+import kotlin.test.assertFailsWith
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+
+private const val SRC = "far.ext"
+
+/** The pages an opening reads of a volume beside the way to the open chapter. */
+private const val NEAR = 5
+
+/**
+ * The entry after and before one (docs/library.md), over a source whose volumes are long: each page is one request, `volume/page`, and holds two chapters named
+ * `volume-number`.
+ */
+class SectionNeighboursTest {
+    private val keys = Keys()
+    private val asked = mutableListOf<String>()
+    private val lock = Mutex()
+    private var down = emptySet<String>()
+    private var added = emptySet<String>()
+    private var gate: CompletableDeferred<Unit>? = null
+    private var now = 1_000_000L
+
+    /** A source whose volumes have [pages] pages; [cursor] is the JavaScript for the cursor that page `p` of volume `v` gives, and [items] the one for what it holds. */
+    private fun bundle(pages: Map<String, Int>, cursor: String = "p < size[v] ? String(p + 1) : undefined", items: String = "[ch(v, 2 * p - 1), ch(v, 2 * p)]") = """
+const size = { ${pages.entries.joinToString { "${it.key}: ${it.value}" }} };
+const ch = (v, n) => ({ id: v + "-" + n, type: "comic", title: "Chapter " + n, url: "https://example.org/c" + n,
+  entry: { seriesId: "w", seriesTitle: "Work", sectionId: v, section: Number(v.slice(1)), number: n } });
+globalThis.extension = {
+  async series(id) { return { id, title: "Work", url: "https://example.org/w", type: "comic", sections: Object.keys(size).map((v) => ({ id: v, title: v, number: Number(v.slice(1)) })) }; },
+  async section(seriesId, v, cursor) {
+    const p = cursor ? Number(cursor) : 1;
+    const more = (await http.get("https://example.org/" + v + "/" + p)).body;
+    const items = $items;
+    return { items: more === "new" ? [...items, ch(v, 2 * p + 1)] : items, nextCursor: $cursor };
+  } };"""
+
+    private suspend fun graph(bundle: String): TestGraph {
+        val http = HttpFetcher { request ->
+            val page = request.url.removePrefix("https://example.org/")
+            lock.withLock { asked += page }
+            gate?.await()
+            if (page in down) error("offline")
+            HttpResponse(request.url, 200, emptyMap(), if (page in added) "new" else "old")
+        }
+        val l = TestGraph(testDatabase(), extensionHttp = http, scope = CoroutineScope(UnconfinedTestDispatcher()), clock = { now })
+        val mb = lenientJson.encodeToString(manifest().copy(id = SRC))
+        l.db.extensions().insertRepos(listOf(Repo("https://repo.test/index.json", Base64.encode(keys.public))))
+        l.db.extensions().upsertInstalled(
+            InstalledExtension(SRC, "https://repo.test/index.json", "Test", "1.0.0", mb, bundle, keys.sign(mb.encodeToByteArray(), bundle.encodeToByteArray())),
+        )
+        return l
+    }
+
+    private fun check(bundle: String, block: suspend (SeriesRepository, TestGraph) -> Unit) = runBlocking<Unit> {
+        val l = graph(bundle)
+        try {
+            block(l.seriesRepository, l)
+        } finally {
+            l.scope.cancel()
+        }
+    }
+
+    private val long = bundle(mapOf("v1" to 12, "v2" to 8, "v3" to 1))
+
+    private fun ref(id: String) = EntryRef("w", "Work", id.substringBefore('-'), id.substringBefore('-').drop(1).toInt())
+
+    private suspend fun SeriesRepository.next(id: String, further: Boolean = true, skipRead: Boolean = false) = readerNext(SRC, ref(id), id, skipRead, further)?.id
+    private suspend fun SeriesRepository.previous(id: String, further: Boolean = true) = readerPrevious(SRC, ref(id), id, further)?.id
+
+    /** The pages asked for since the last call, in order. */
+    private fun pages(): List<String> = asked.toList().also { asked.clear() }
+    private fun pagesOf(volume: String, pages: IntRange) = pages.map { "$volume/$it" }
+
+    @Test fun aChapterPastTheFirstPagesHasBothNeighbours() = check(long) { series, _ ->
+        assertEquals("v1-14" to "v1-16", series.previous("v1-15") to series.next("v1-15"))
+        assertEquals("v1-16" to "v1-18", series.previous("v1-17") to series.next("v1-17"), "over the page before it")
+        assertEquals("v1-17" to "v1-19", series.previous("v1-18") to series.next("v1-18"), "onto the page after it")
+        assertEquals("v1-14" to "v1-16", series.previousEntry(SRC, ref("v1-15"), "v1-15")?.id to series.nextEntry(SRC, ref("v1-15"), "v1-15")?.id)
+    }
+
+    @Test fun theVolumesOfAnyLengthFollowOneAnother() = check(long) { series, _ ->
+        assertEquals("v2-1", series.next("v1-24"))
+        assertEquals("v1-24", series.previous("v2-1"), "the last chapter of a volume of twelve pages, not of its fifth")
+        assertEquals("v3-1", series.next("v2-16"))
+        assertEquals("v2-16", series.previous("v3-1"))
+        assertNull(series.previous("v1-1"))
+        assertNull(series.next("v3-2"))
+    }
+
+    @Test fun anOpeningWithinTheFirstPagesAsksForThePagesUpToItOnce() = check(long) { series, _ ->
+        assertEquals("v1-2" to "v1-4", series.previous("v1-3", further = false) to series.next("v1-3", further = false))
+        assertEquals(pagesOf("v1", 1..2), pages())
+        assertEquals("v1-3" to "v1-5", series.previous("v1-4", further = false) to series.next("v1-4", further = false))
+        assertEquals(pagesOf("v1", 3..3), pages(), "the next chapter's opening asks only for the page it goes on to")
+    }
+
+    @Test fun twoLookupsAtOnceAskForAPageOnce() = check(long) { series, _ ->
+        val both = CoroutineScope(Dispatchers.Default)
+        assertEquals(listOf("v1-14", "v1-16"), listOf(both.async { series.previous("v1-15") }, both.async { series.next("v1-15") }).awaitAll())
+        assertEquals(pagesOf("v1", 1..8), pages())
+        both.cancel()
+    }
+
+    @Test fun anOpeningLeavesTheRestOfALongVolumeBeforeItForLater() = check(long) { series, _ ->
+        assertFailsWith<WalkUnfinishedException> { series.previous("v2-1", further = false) }
+        assertEquals(pagesOf("v2", 1..1) + pagesOf("v1", 1..NEAR), pages())
+        assertEquals("v1-24", series.previous("v2-1"))
+        assertEquals(pagesOf("v1", NEAR + 1..12), pages(), "it goes on from the pages there are")
+    }
+
+    @Test fun aCursorThatComesBackEndsTheVolume() = check(bundle(mapOf("v1" to 12, "v2" to 1), cursor = """v === "v1" && p === 12 ? "3" : p < size[v] ? String(p + 1) : undefined""")) { series, _ ->
+        assertEquals("v1-23" to "v2-1", series.previous("v1-24") to series.next("v1-24"))
+        assertEquals("v1-24", series.previous("v2-1"))
+        assertTrue(pages().size <= 14, "each page once")
+    }
+
+    @Test fun pagesWithNothingNewDoNotGoOnForEver() = check(bundle(mapOf("v1" to 7, "v2" to 1), cursor = """v === "v1" ? String(p + 1) : undefined""", items = """p > size[v] ? [] : [ch(v, 2 * p - 1), ch(v, 2 * p)]""")) { series, _ ->
+        assertEquals("v2-1", series.next("v1-14"))
+        assertEquals("v1-14", series.previous("v2-1"))
+        assertTrue(pages().size <= 7 + 20 + 1, "each page once, and twenty empty ones")
+    }
+
+    @Test fun aPageThatFailsIsNotTheEndAndIsAskedForAgain() = check(long) { series, _ ->
+        down = setOf("v1/7")
+        assertFails { series.next("v1-15") }
+        assertFails { series.previous("v1-15") }
+        assertEquals(pagesOf("v1", 1..7) + "v1/7", pages())
+        down = emptySet()
+        assertEquals("v1-14" to "v1-16", series.previous("v1-15") to series.next("v1-15"))
+        assertEquals(pagesOf("v1", 7..8), pages(), "only from the page that failed")
+        now += 61_000
+        down = setOf("v1/9")
+        assertFails { series.next("v1-16") }
+        down = emptySet()
+        pages()
+        assertEquals("v1-17", series.next("v1-16"))
+        assertEquals(pagesOf("v1", 1..9), pages(), "the cursor of an old page may be what failed")
+    }
+
+    @Test fun aChapterListedMeanwhileIsFound() = check(long) { series, _ ->
+        assertEquals("v3-1", series.previous("v3-2"))
+        assertNull(series.next("v3-2"))
+        now += 61_000
+        added = setOf("v3/1")
+        assertEquals("v3-3", series.next("v3-2"), "the last page is asked for again")
+        pages()
+        assertEquals("v1-14", series.previous("v1-15"))
+        now += 61_000
+        added = setOf("v1/12")
+        assertEquals("v1-24", series.previous("v1-25"), "a new chapter opened from the feed")
+    }
+
+    @Test fun aChapterTheVolumeDoesNotListCostsItsPagesOnce() = check(long) { series, _ ->
+        assertNull(series.previous("v2-99"))
+        assertNull(series.next("v2-99"))
+        assertEquals(pagesOf("v2", 1..8), pages())
+    }
+
+    @Test fun aRefreshOfTheVolumeDropsThePagesKept() = check(long) { series, _ ->
+        series.next("v1-15")
+        series.sectionEntries(SRC, "w", "v1")
+        pages()
+        assertEquals("v1-16", series.next("v1-15"))
+        assertEquals(pagesOf("v1", 2..8), pages())
+    }
+
+    @Test fun pagesAreReusedAsLongAsTheSettingSays() = check(long) { series, l ->
+        series.next("v1-15")
+        now += 31 * 60_000
+        pages()
+        series.next("v1-15")
+        assertEquals(pagesOf("v1", 1..8), pages())
+        l.prefs.set(ReusePagesPref, ReusePages.OFF)
+        series.next("v1-15")
+        assertEquals(pagesOf("v1", 1..8), pages(), "never means always ask the source")
+    }
+
+    @Test fun aLookupLeftAsksForNothingMore() = check(long) { series, _ ->
+        val held = CompletableDeferred<Unit>().also { gate = it }
+        val lookup = CoroutineScope(Dispatchers.Default).launch {
+            series.next("v1-15")
+            awaitCancellation()
+        }
+        while (lock.withLock { asked.isEmpty() }) yield()
+        lookup.cancelAndJoin()
+        held.complete(Unit)
+        assertEquals(pagesOf("v1", 1..1), pages())
+    }
+
+    @Test fun finishedChaptersArePassedOverHoweverMany() = check(bundle(mapOf("v1" to 120))) { series, l ->
+        for (n in 2..210) l.history.markWatched(PlayItem(SRC, "v1-$n", ContentType.COMIC, "Chapter $n", "https://example.org/c$n", entry = ref("v1-$n").copy(number = n.toDouble())))
+        assertFailsWith<WalkUnfinishedException> { series.next("v1-1", further = false, skipRead = true) }
+        assertEquals("v1-211", series.next("v1-1", skipRead = true))
+        assertEquals(pagesOf("v1", 1..106), pages(), "each page once")
+    }
+
+    @Test fun aWalkGoesOnFromThePagesItIsGiven() = check(long) { series, _ ->
+        val walk = series.walk(SRC, ref("v1-1"), listOf(Item("v1-1", ContentType.COMIC, "Chapter 1", "u")), "2")
+        assertEquals(listOf("v1-1", "v1-3", "v1-4"), walk.more().items.map { it.id })
+    }
+}

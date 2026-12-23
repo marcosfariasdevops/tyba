@@ -53,6 +53,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.reader.ReadingModePref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.reader.TapZonesSeenPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.series.SeriesInfo
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.series.SeriesRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.series.WalkUnfinishedException
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.toWire
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.watch.Command
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.watch.ReaderPosition
@@ -81,17 +82,28 @@ private const val PAGES = 24
 
 private fun entry(number: Int) = EntryRef("w", "The Lighthouse Ledger", "v3", 3, number.toDouble())
 
-/** [real], with one volume of three chapters of [pages] pages each, after [before] pages of ten chapters; while [failing], the list of chapters cannot be had. */
+/**
+ * [real], with one volume of three chapters of [pages] pages each, after [before] pages of ten chapters; while [failing], the list of chapters cannot
+ * be had. With [longBefore] the lookup of the previous chapter stops at the opening's pages, and [wentOn] counts how often it was told to go on. */
 private class OneVolume(real: SeriesRepository, private val pages: Int, private val before: Int) : SeriesRepository by real {
     var failing = false
+    var longBefore = false
+    var wentOn = 0
     private val chapters = listOf("The storm glass", "The keeper’s first night", "Ninety-two stairs").mapIndexed { i, title -> Item("c${10 + i}", ContentType.COMIC, title, "https://bar.test/${10 + i}", entry = entry(10 + i)) }
 
     override suspend fun chapterPages(source: String, itemId: String, forDownload: Boolean): Pages = Pages(List(pages) { PageImage("file:///absent-$it.png", 1000, 1500) })
     override suspend fun info(source: String, seriesId: String): SeriesInfo = SeriesInfo(source, Series("w", "The Lighthouse Ledger", "", type = ContentType.COMIC, sections = listOf(Section("v3", "Volume 3", 3))), followed = false)
     override suspend fun cachedSectionEntries(source: String, seriesId: String, sectionId: String, series: Series?): Page<Item>? = null
     override suspend fun sectionEntries(source: String, seriesId: String, sectionId: String, cursor: String?, series: Series?): Page<Item> = if (failing) error("offline") else page(cursor?.toInt() ?: 0)
-    override suspend fun readerPrevious(source: String, ref: EntryRef, currentId: String): Item = chapters.first()
-    override suspend fun readerNext(source: String, ref: EntryRef, currentId: String, skipRead: Boolean): Item = chapters.last()
+    override suspend fun readerNext(source: String, ref: EntryRef, currentId: String, skipRead: Boolean, further: Boolean): Item = chapters.last()
+    override suspend fun readerPrevious(source: String, ref: EntryRef, currentId: String, further: Boolean): Item {
+        if (further) {
+            wentOn++
+        } else if (longBefore) {
+            throw WalkUnfinishedException()
+        }
+        return chapters.first()
+    }
 
     private fun page(at: Int): Page<Item> = when {
         at < before -> Page(List(10) { chapter("e$at-$it", "Early", -1000 + at * 10 + it) }, "${at + 1}")
@@ -121,8 +133,8 @@ class ReaderBarsTest : UiTest() {
     private lateinit var volume: OneVolume
     private val openChapter = PlayItem(SRC, "c11", ContentType.COMIC, "The keeper’s first night", "https://bar.test/11", entry = entry(11))
 
-    private fun ComposeUiTest.open(startPage: Int = 0, mode: ReadingMode = ReadingMode.PAGED_LTR, pages: Int = PAGES, window: WindowControls? = null, graph: TestGraph = testGraph(), before: Int = 0) {
-        volume = OneVolume(graph.seriesRepository, pages, before)
+    private fun ComposeUiTest.open(startPage: Int = 0, mode: ReadingMode = ReadingMode.PAGED_LTR, pages: Int = PAGES, window: WindowControls? = null, graph: TestGraph = testGraph(), before: Int = 0, longBefore: Boolean = false) {
+        volume = OneVolume(graph.seriesRepository, pages, before).also { it.longBefore = longBefore }
         // why: the overlay of the tap zones covers the first chapter a device opens
         runBlocking {
             graph.prefs.set(TapZonesSeenPref, true)
@@ -159,6 +171,28 @@ class ReaderBarsTest : UiTest() {
         waitForIdle()
         mainClock.advanceTimeBy(1_000)
         waitForIdle()
+    }
+
+    @Test fun theWayToAFarPreviousChapterWaitsForItsButton() = runComposeUiTest(1280, 800) {
+        open(longBefore = true)
+        settle()
+        assertEquals(0, volume.wentOn, "opening the first page did not go on by itself")
+        onNodeWithContentDescription("Previous chapter").performClick()
+        waitFor { ui.reading?.itemId == "c10" }
+        assertEquals(1, volume.wentOn)
+    }
+
+    @Test fun theWayToAFarPreviousChapterGoesOnWhereThePageNamesIt() {
+        for (mode in listOf(ReadingMode.PAGED_LTR, ReadingMode.VERTICAL)) {
+            runComposeUiTest(400, 800) {
+                open(mode = mode, longBefore = true)
+                settle()
+                assertEquals(0, volume.wentOn, "$mode")
+                onRoot().performKeyInput { pressKey(Key.PageUp) }
+                waitFor { says("Read previous") }
+                assertEquals("c11", ui.reading?.itemId, "the page is a stop")
+            }
+        }
     }
 
     @Test fun aWideTopBarNamesTheChapterAndShowsItsActionsAsButtons() = runComposeUiTest(1280, 800) {

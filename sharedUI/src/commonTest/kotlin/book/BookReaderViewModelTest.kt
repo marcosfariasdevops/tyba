@@ -3,14 +3,19 @@ package io.gitlab.marcosfariasdev.tyba.sharedui.book
 import androidx.lifecycle.ViewModel
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.EntryRef
+import io.gitlab.marcosfariasdev.tyba.extensionapi.Item
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.BookTextSizePref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.LOCAL_SOURCE
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.testEpub
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.BookHighlightColor
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.reader.workReaderPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.series.SeriesRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.series.WalkUnfinishedException
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.watch.ReaderPosition
 import io.gitlab.marcosfariasdev.tyba.sharedui.joinViewModels
+import io.gitlab.marcosfariasdev.tyba.sharedui.reader.Lookup
+import io.gitlab.marcosfariasdev.tyba.sharedui.reader.Neighbour
 import io.gitlab.marcosfariasdev.tyba.sharedui.testBookReaderViewModel
 import io.gitlab.marcosfariasdev.tyba.sharedui.testGraph
 import io.gitlab.marcosfariasdev.tyba.testing.TestGraph
@@ -56,7 +61,7 @@ class BookReaderViewModelTest {
         localBooks.file(book.itemId).toFile().writeBytes(testEpub(chapters = listOf("c1.xhtml" to "<p>First chapter</p>", "c2.xhtml" to "<p>Second chapter</p>")))
     }
 
-    private fun TestScope.viewModel(graph: TestGraph, item: PlayItem = book): BookReaderViewModel = testBookReaderViewModel(graph, item).also { vm ->
+    private fun TestScope.viewModel(graph: TestGraph, item: PlayItem = book, series: SeriesRepository = graph.seriesRepository): BookReaderViewModel = testBookReaderViewModel(graph, item, series).also { vm ->
         made += vm
         backgroundScope.launch { vm.uiState.collect {} }
     }
@@ -118,6 +123,25 @@ class BookReaderViewModelTest {
         assertTrue(graph.device.reading.value)
         vm.setReading(false)
         assertFalse(graph.device.reading.value)
+    }
+
+    @Test fun aBookOnThisDeviceHasNoNextEntry() = runTest {
+        assertEquals(Neighbour(lookup = Lookup.KNOWN), viewModel(testGraph()).uiState.first { it.next.lookup != Lookup.LOOKING }.next)
+    }
+
+    @Test fun aNextEntryNotFoundYetIsNotTheEndOfTheBook() = runTest {
+        val graph = testGraph()
+        var answer: (further: Boolean) -> Item = { if (it) error("offline") else throw WalkUnfinishedException() }
+        val series = object : SeriesRepository by graph.seriesRepository {
+            override suspend fun readerNext(source: String, ref: EntryRef, currentId: String, skipRead: Boolean, further: Boolean): Item = answer(further)
+        }
+        val vm = viewModel(graph, PlayItem("s", "e1", ContentType.BOOK, "Entry 1", "u", entry = EntryRef("w", "Work", "v1")), series)
+        assertEquals(Lookup.PAUSED, vm.uiState.first { it.next.lookup != Lookup.LOOKING }.next.lookup)
+        vm.lookNext()
+        vm.uiState.first { it.next.lookup == Lookup.FAILED }
+        answer = { Item("e2", ContentType.BOOK, "Entry 2", "u") }
+        vm.lookNext()
+        assertEquals("e2", vm.uiState.first { it.next.item != null }.next.item?.itemId)
     }
 
     @Test fun useDefaultsDropsTheWorksOwnSettings() = runTest {

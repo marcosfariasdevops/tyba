@@ -65,7 +65,7 @@ globalThis.extension = {
     return cursor === "p2" ? { items: [ep(2, 3)] } : { items: [ep(2, 1), ep(2, 2)], nextCursor: "p2" };
   } };"""
 
-// why: ten one-item pages, more than nextEntry reads, with a second section after them
+// why: ten one-item pages, more than an opening reads of the volume beside it, with a second section after them
 private const val LONG_SECTION_BUNDLE = """
 const ep = (s, n) => ({ id: "e" + s + n, type: "video", title: "S" + s + "E" + n, url: "https://example.org/e" + s + n,
   entry: { seriesId: "sr", seriesTitle: "Show", sectionId: "s" + s, section: s, number: n } });
@@ -295,10 +295,10 @@ class SeriesTest {
         l.scope.cancel()
     }
 
-    @Test fun walkReadsOnlyAFewPagesOfALongSection() = runBlocking<Unit> {
+    @Test fun walkReadsALongSectionAsFarAsTheEntry() = runBlocking<Unit> {
         val l = graph(LONG_SECTION_BUNDLE)
-        assertEquals(5, SectionWalk(l.seriesRepository, SOURCE, ref("s1")).load("e19").items.size, "the page cap")
-        assertNull(l.seriesRepository.nextEntry(SOURCE, ref("s1"), "e19"), "an entry past the cap is not found")
+        assertEquals(9, SectionWalk(l.seriesRepository, SOURCE, ref("s1")).load("e19").items.size)
+        assertEquals("e110", l.seriesRepository.nextEntry(SOURCE, ref("s1"), "e19")!!.id)
         assertEquals("e16", SectionWalk(l.seriesRepository, SOURCE, ref("s1")).load("e15").next("e15")!!.id, "the entry after the last page read comes from the page after it")
         l.scope.cancel()
     }

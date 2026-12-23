@@ -58,6 +58,20 @@ class ReaderTransitionTest : UiTest() {
         assertEquals(1, goes)
     }
 
+    @Test fun aChapterThatCouldNotBeLookedUpIsNotTheEnd() {
+        for ((end, failed, none) in listOf(Triple(true, "The next chapter did not load", "You have reached the end"), Triple(false, "The previous chapter did not load", "This is the first chapter"))) {
+            runComposeUiTest {
+                var looks = 0
+                setContent { TestHost(testGraph()) { TransitionPage(end, "Ch. 1", Edge(null, lookup = Lookup.FAILED), onGo = {}, onClose = {}, onLook = { looks++ }) } }
+                waitForIdle()
+                onNodeWithText(failed).assertExists()
+                onNodeWithText(none).assertDoesNotExist()
+                onNodeWithText("Retry").performClick()
+                assertEquals(1, looks)
+            }
+        }
+    }
+
     @Test fun aLoadingPageShowsItsPlaceholder() = runComposeUiTest {
         setContent { TestHost(testGraph()) { Box(Modifier.size(300.dp)) { PagePlaceholder(PORTRAIT_RATIO) } } }
         onNodeWithTag("reader-page-loading").assertExists()

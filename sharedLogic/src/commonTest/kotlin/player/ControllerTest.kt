@@ -51,6 +51,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
@@ -149,6 +150,17 @@ private const val PAGED_SERIES_BUNDLE = """const ep = n => ({ id: "e1" + n, type
 globalThis.extension = {
   series(id) { return { id, title: "Show", url: "https://e/sr", sections: [{ id: "s1", title: "Section 1", number: 1 }] }; },
   section(seriesId, sectionId, cursor) { return cursor === "p2" ? { items: [ep(3)] } : { items: [ep(1), ep(2)], nextCursor: "p2" }; },
+  streams(id) { return { streams: [{ url: "https://e/" + id, kind: "progressive", height: 720 }] }; } };"""
+
+// why: s1 has nine pages of one entry each, more than an opening reads of the section beside it; e18 and what follows it cannot be had while the page is down
+private const val LONG_SERIES_BUNDLE = """const ep = (s, n) => ({ id: "e" + s + n, type: "video", title: "S" + s + "E" + n, url: "https://e/e" + s + n });
+globalThis.extension = {
+  series(id) { return { id, title: "Show", url: "https://e/sr", sections: [{ id: "s1", title: "Section 1", number: 1 }, { id: "s2", title: "Section 2", number: 2 }] }; },
+  section(seriesId, sectionId, cursor) {
+    const n = Number(cursor || 1);
+    if (seriesId === "down" && n === 8) throw new Error("down");
+    return sectionId === "s2" ? { items: [ep(2, 1)] } : { items: [ep(1, n)], nextCursor: n < 9 ? String(n + 1) : undefined };
+  },
   streams(id) { return { streams: [{ url: "https://e/" + id, kind: "progressive", height: 720 }] }; } };"""
 
 private const val LANG_BUNDLE = """globalThis.extension = {
@@ -1233,6 +1245,59 @@ class ControllerTest {
             c.nowPlaying.await { it?.let { it.item.itemId == "e13" && it.entries.size == 3 } == true }
             assertTrue(c.nowPlaying.value!!.lastEntry)
         }
+    }
+
+    @Test fun anEntryFarIntoALongSectionHasItsNeighboursAndPlaysOn() = runTest {
+        withSeries(LONG_SERIES_BUNDLE) { _, e, c ->
+            c.play(entry("e18", 1))
+            c.nowPlaying.await { it?.entries?.size == 8 }
+            assertEquals(7, c.nowPlaying.value!!.entryIndex)
+            assertEquals(true to true, e.navigation)
+            e.end()
+            c.onEvent(EngineEvent.Ended)
+            assertEquals("https://e/e19", e.loaded.last().url)
+            c.nowPlaying.await { it?.entries?.size == 9 }
+            c.previous()
+            assertEquals("https://e/e18", e.loaded.last().url)
+        }
+    }
+
+    @Test fun previousGoesToTheLastEntryOfALongSection() = runTest {
+        withSeries(LONG_SERIES_BUNDLE) { _, e, c ->
+            c.play(entry("e21", 2))
+            c.nowPlaying.await { it?.entries?.isNotEmpty() == true }
+            c.previous()
+            assertEquals("https://e/e19", e.loaded.last().url)
+        }
+    }
+
+    @Test fun theEntriesBeforeAPageThatFailsAreListed() = runTest {
+        withSeries(LONG_SERIES_BUNDLE) { _, _, c ->
+            c.play(entry("e19", 1).let { it.copy(entry = it.entry!!.copy(seriesId = "down")) })
+            c.nowPlaying.await { it?.entries?.size == 7 }
+            assertEquals("8", c.nowPlaying.value!!.entriesCursor)
+            assertNull(c.nowPlaying.value!!.error)
+        }
+    }
+
+    @Test fun anotherItemIsNotHeldUpByTheWalkToTheEntryBefore() = runTest {
+        val looking = CompletableDeferred<Unit>()
+        val ref = EntryRef("sr", "Show", "s2", 2, 1.0)
+        val source = object : NavigationSource by GatedSource(emptyList(), pointer = -1) {
+            override suspend fun entries(item: PlayItem, ref: EntryRef) = EntriesPage(listOf(Item("a", ContentType.PODCAST, "A", "u")), null, last = true)
+
+            override suspend fun previousEntry(np: NowPlaying): PlayItem? {
+                looking.complete(Unit)
+                awaitCancellation()
+            }
+        }
+        val c = PlayerController(playerParts(testGraph()), FakeEngine(), backgroundScope, { "en" }, tempDirectory(), source)
+        c.play(rss("a").copy(entry = ref))
+        val back = backgroundScope.launch { c.previous() }
+        looking.await()
+        c.play(rss("b"))
+        back.join()
+        assertEquals("b", c.nowPlaying.value!!.item.itemId)
     }
 
     @Test fun aPlainItemHasNoEntries() = runTest {
