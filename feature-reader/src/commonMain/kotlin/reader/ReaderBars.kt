@@ -113,6 +113,7 @@ private fun barHoldsActions(beside: Dp): Boolean = paneSizeClass(readerWidth() -
 
 /** What the bottom bar takes from the window's bottom edge, its margin included. */
 @Composable
+@ReadOnlyComposable
 internal fun bottomBarSpace(): Dp = if (barsFloat()) FLOATING_BAR + Spacing.lg else DOCKED_BAR
 
 /** An action of a reader's top bar: a button, or a row of its More options. [menuOnly]: a row even when it is the only one. */

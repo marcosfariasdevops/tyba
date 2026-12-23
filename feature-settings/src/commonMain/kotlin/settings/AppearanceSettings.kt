@@ -45,6 +45,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.pref
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ChoiceRow
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalDesktop
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalTray
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.OpenSection
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Section
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Setting
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SettingNote
@@ -85,7 +86,7 @@ private val LayoutScreen.catalogueEntry: Setting
 
 /** Appearance & accessibility › Theme. */
 @Composable
-fun ThemeSection(model: SettingsModel, shown: SettingsSection?) = Section(SettingsSection.THEME, shown, grouped = false) {
+fun ThemeSection(model: SettingsModel, shown: SettingsSection?) = OpenSection(SettingsSection.THEME, shown) {
     ThemePicker(model)
     SettingsGroup { PaletteRow(model) }
 }
