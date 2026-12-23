@@ -4,7 +4,7 @@
     <string name="appearance_mode_system">Sistema</string>
     <string name="appearance_mode_light">Claro</string>
     <string name="appearance_mode_dark">Escuro</string>
-    <string name="appearance_high_contrast_note">O alto contraste é amarelo sobre preto, com contornos visíveis. Ele substitui as cores abaixo e sincroniza com seus outros dispositivos.</string>
+    <string name="appearance_high_contrast_note">O alto contraste é amarelo sobre preto, com contornos visíveis. Ele substitui as cores abaixo e sincroniza: escolher outro tema o desativa em todos os seus dispositivos.</string>
     <string name="appearance_interface_auto">Automático</string>
     <string name="appearance_interface_desktop">Desktop</string>
     <string name="appearance_quality_low">Baixa</string>

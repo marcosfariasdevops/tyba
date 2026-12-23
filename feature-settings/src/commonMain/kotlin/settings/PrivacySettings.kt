@@ -13,6 +13,7 @@ import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.privacy_search_c
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ConfirmDialog
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalNotices
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.NavRow
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.OpensIcon
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Section
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Setting
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SettingRow
@@ -51,7 +52,7 @@ private fun SearchPrivacyRows(model: SettingsModel) {
     var confirm by remember { mutableStateOf(false) }
     SwitchRow(Setting.privacySearchHistory, model.prefs)
     SwitchRow(Setting.privacySearchSuggestions, model.prefs)
-    SettingRow(Setting.privacySearchClear, onClick = { confirm = true })
+    SettingRow(Setting.privacySearchClear, onClick = { confirm = true }) { OpensIcon() }
     if (confirm) {
         ConfirmDialog(
             stringResource(SettingsRes.string.privacy_search_clear_confirm),

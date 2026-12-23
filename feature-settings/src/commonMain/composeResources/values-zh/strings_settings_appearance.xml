@@ -4,7 +4,7 @@
     <string name="appearance_mode_system">系统</string>
     <string name="appearance_mode_light">浅色</string>
     <string name="appearance_mode_dark">深色</string>
-    <string name="appearance_high_contrast_note">高对比度为黑底黄字，轮廓清晰。它会替代下方的颜色，并与你的其他设备同步。</string>
+    <string name="appearance_high_contrast_note">高对比度为黑底黄字，轮廓清晰。它会替代下方的颜色并保持同步：选择其他主题会在你的所有设备上将其关闭。</string>
     <string name="appearance_interface_auto">自动</string>
     <string name="appearance_interface_desktop">桌面</string>
     <string name="appearance_quality_low">低</string>

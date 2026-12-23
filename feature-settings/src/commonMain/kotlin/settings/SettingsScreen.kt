@@ -45,6 +45,7 @@ import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.PointerEventType
+import androidx.compose.ui.input.pointer.PointerType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.Dp
@@ -303,18 +304,34 @@ private fun CategoryList(picked: SettingsCategory?, scroll: ScrollState, end: Dp
 @Composable
 private fun CategoryItem(category: SettingsCategory, picked: SettingsCategory?, keyboard: Boolean, onClick: () -> Unit) {
     val title = stringResource(category.title)
+    val hint = stringResource(category.hint)
+    val said = "$title, $hint"
     val open = category == picked
     val tip = rememberTooltipState()
     var focused by remember { mutableStateOf(false) }
-    val quiet = open || (focused && !keyboard)
+    var pointed by remember { mutableStateOf(false) }
     // why: the page beside the list shows what the open category holds, and a click leaves the focus on it: its tooltip would stay over its neighbour and take the click meant for it. Turning the box's input off instead builds the item anew in the middle of a press, and the click is lost
-    LaunchedEffect(quiet, tip.isVisible) { if (quiet) tip.dismiss() }
+    LaunchedEffect(open, tip.isVisible) { if (open || (focused && !keyboard && !pointed)) tip.dismiss() }
     TooltipBox(
         positionProvider = TooltipDefaults.rememberTooltipPositionProvider(TooltipAnchorPosition.Above),
-        tooltip = { PlainTooltip { Text(stringResource(category.hint)) } },
+        tooltip = { PlainTooltip { Text(hint) } },
         state = tip,
-        modifier = Modifier.onFocusChanged { focused = it.hasFocus },
+        modifier = Modifier.onFocusChanged { focused = it.hasFocus }.onPointed { pointed = it },
     ) {
-        if (picked == null) SectionButton(title, category.icon, onClick) else SectionItem(title, category.icon, open, onClick)
+        if (picked == null) SectionButton(title, category.icon, onClick, said) else SectionItem(title, category.icon, open, onClick, description = said)
+    }
+}
+
+/** Says whether a mouse rests on this or a finger holds it. */
+private fun Modifier.onPointed(change: (Boolean) -> Unit): Modifier = pointerInput(Unit) {
+    awaitPointerEventScope {
+        while (true) {
+            val event = awaitPointerEvent(PointerEventPass.Initial)
+            when (event.type) {
+                PointerEventType.Enter, PointerEventType.Press -> change(true)
+                PointerEventType.Exit -> change(false)
+                PointerEventType.Release -> change(event.changes.any { it.type == PointerType.Mouse })
+            }
+        }
     }
 }
