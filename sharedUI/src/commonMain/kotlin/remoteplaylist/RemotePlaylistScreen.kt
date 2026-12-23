@@ -223,8 +223,8 @@ private fun LazyGridScope.remoteRows(list: RemoteRows, events: RemotePlaylistEve
 
         else -> {
             playlistTools(list.tools, layout, sort)
-            // why: a page that failed stops the paging, so what arrived says that it is not all and offers to go on
-            if (state.cursor != null && (list.tools.view.changes || state.loadFailed || state.loadingAll)) {
+            // why: a page that failed and pages that add nothing stop the paging, so what arrived says that it is not all and offers to go on
+            if (state.cursor != null && (list.tools.view.changes || state.loadFailed || state.stalled || state.loadingAll)) {
                 item(key = "part-loaded", span = { GridItemSpan(maxLineSpan) }, contentType = "note") {
                     PartLoadedNote(stringResource(CoreRes.string.playlists_count, loaded.size), state.loadingAll, layout.inset, events.onAll)
                 }
@@ -237,7 +237,7 @@ private fun LazyGridScope.remoteRows(list: RemoteRows, events: RemotePlaylistEve
     }
     state.cursor?.let { more ->
         // why: a search that leaves few rows keeps the end in view, which would load every page unasked; the note above the rows offers that instead
-        if (loaded != null && !state.loadFailed && !list.tools.view.changes) {
+        if (loaded != null && !state.loadFailed && !state.stalled && !list.tools.view.changes) {
             // why: full width, so the trigger takes no grid cell and the first skeleton row starts in the first column
             item(key = "more-trigger", span = { GridItemSpan(maxLineSpan) }, contentType = "more") {
                 DisposableEffect(more) {

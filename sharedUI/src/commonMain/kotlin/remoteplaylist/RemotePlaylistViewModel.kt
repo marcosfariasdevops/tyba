@@ -57,7 +57,7 @@ internal data class RemoteEntry(val ui: MediaItemUi, val publishedAtMillis: Long
 /**
  * What a source playlist's page draws (docs/library.md). [items] is what the content gate leaves of the loaded ones, null until the first page answers,
  * [partial] says that it hides some and [hiddenBy] that it hides them all; [covers] are the pictures of the first ones it shows in clear; [cursor] is the next page's, null on the last;
- * [busy] is a page loading, [loadingAll] every page left, and [saving] a save running; [saved] is the library's copy of this playlist, null while it is not saved;
+ * [stalled] says that the last pages added nothing, which stops the paging too; [busy] is a page loading, [loadingAll] every page left, and [saving] a save running; [saved] is the library's copy of this playlist, null while it is not saved;
  * [error] is the text of the last failed load or save, [loadFailed] whether that was the load, which stops paging; [density] is the page's layout,
  * [sources] the installed extensions, which name its source, and [resume] where the playlist goes on among [items].
  */
@@ -68,6 +68,7 @@ internal data class RemotePlaylistUiState(
     val hiddenBy: HiddenBy? = null,
     val covers: List<String?> = emptyList(),
     val cursor: String? = null,
+    val stalled: Boolean = false,
     val busy: Boolean = false,
     val loadingAll: Boolean = false,
     val saving: Boolean = false,
@@ -125,6 +126,7 @@ internal class RemotePlaylistViewModel(
             hiddenBy = e?.hiddenBy,
             covers = e?.covers.orEmpty(),
             cursor = p.cursor,
+            stalled = p.stalled,
             busy = p.loading,
             loadingAll = p.all,
             saving = p.saving,
@@ -148,8 +150,10 @@ internal class RemotePlaylistViewModel(
     /** Loads the first page again. */
     fun refresh() = load(more = false)
 
-    /** Loads the page after the last one, when there is one. */
-    fun loadMore() = load(more = true)
+    /** Loads the page after the last one, when there is one; after [EMPTY_PAGES_MAX] pages that added nothing only [loadAll] goes on. */
+    fun loadMore() {
+        if (!paging.value.stalled) load(more = true)
+    }
 
     /**
      * Loads every page left, for a search or an order over all of the playlist. A failure stops it and keeps what was loaded; another call goes on from there.
@@ -206,10 +210,13 @@ internal class RemotePlaylistViewModel(
                         val followed = if (from == null) emptySet() else s.followed + from
                         // why: a source whose cursors cycle would be read, and its pages repeated, forever; the page's items are kept, its cursor is dropped
                         val next = page.nextCursor?.takeIf { it !in followed }
+                        val before = if (more) s.items.orEmpty() else emptyList()
+                        // why: a source may list an item twice, and the page's rows are told apart by their ids
+                        val items = (before + page.items).distinctBy { it.id }
                         s.copy(
-                            // why: a source may list an item twice, and the page's rows are told apart by their ids
-                            items = (if (more) s.items.orEmpty() + page.items else page.items).distinctBy { it.id },
+                            items = items,
                             cursor = next,
+                            emptyPages = if (items.size > before.size) 0 else (if (more) s.emptyPages else 0) + 1,
                             followed = followed,
                             allLeft = if (next == null) 0 else (s.allLeft - 1).coerceAtLeast(0),
                         )
@@ -236,6 +243,8 @@ internal class RemotePlaylistViewModel(
         val loading: Boolean = false,
         /** The cursors already read from, since the first page. */
         val followed: Set<String> = emptySet(),
+        /** How many of the last pages added no item. */
+        val emptyPages: Int = 0,
         /** How many more pages [loadAll] may ask for, one after the other; 0 while it does not run. */
         val allLeft: Int = 0,
         val saving: Boolean = false,
@@ -243,10 +252,14 @@ internal class RemotePlaylistViewModel(
         val saveError: String? = null,
     ) {
         val all: Boolean get() = allLeft > 0
+        val stalled: Boolean get() = emptyPages >= EMPTY_PAGES_MAX
     }
 
     private companion object {
         // why: the state keeps running through a configuration change, then stops once nothing reads it
         const val STOP_AFTER_MILLIS = 5_000L
+
+        // why: a page that adds nothing leaves the end of the list in view, which asks for the next one, forever when the source always names another
+        const val EMPTY_PAGES_MAX = 5
     }
 }
