@@ -32,6 +32,8 @@ public data class TabState(
     val moreFailed: Boolean = false,
 )
 
+private val TabPage.isEmpty: Boolean get() = items.isEmpty() && playlists.isEmpty() && posts.isEmpty()
+
 /** What a channel tab shows: skeletons until a page arrives, an empty state, or its playlists, posts or items. */
 public enum class TabView { LOADING, EMPTY, PLAYLISTS, POSTS, ITEMS }
 
@@ -169,7 +171,11 @@ public class ChannelTabs(
     private fun load(tab: CreatorTab, more: Boolean) {
         val st = loadedStates.getValue(tab)
         if (st.value.loading) return
-        change(tab) { it.copy(loading = true, loadingMore = more, error = null, moreFailed = false) }
+        change(tab) {
+            // why: the empty page of a first page that failed says nothing of the tab, which is loading as it was before
+            val page = it.page.takeUnless { p -> !more && it.error != null && p?.isEmpty == true }
+            it.copy(page = page, loading = true, loadingMore = more, error = null, moreFailed = false)
+        }
         scope.launch {
             try {
                 runCatchingExceptions {
