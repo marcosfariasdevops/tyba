@@ -29,6 +29,9 @@ public interface DownloadsRepository {
 
     /** The done rows among [rows] whose item was read to its end. */
     public suspend fun readRows(rows: List<DownloadEntry>): List<DownloadEntry>
+
+    /** What is still free where the downloads go, in bytes; null when the system does not say. */
+    public suspend fun freeBytes(): Long?
 }
 
 /** [DownloadsRepository] over the app's [DownloadManager], which Koin holds one of. */
@@ -54,4 +57,6 @@ public class ManagerDownloads(private val manager: DownloadManager) : DownloadsR
     override suspend fun deleteAll(rows: List<DownloadEntry>): Unit = manager.deleteAll(rows)
 
     override suspend fun readRows(rows: List<DownloadEntry>): List<DownloadEntry> = manager.readRows(rows)
+
+    override suspend fun freeBytes(): Long? = manager.freeBytes()
 }

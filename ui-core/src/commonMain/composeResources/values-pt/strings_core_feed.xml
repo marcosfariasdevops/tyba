@@ -21,6 +21,8 @@
     <string name="feed_recent_window_hint">Até quando voltam a lista Recentes e os destaques do Feed</string>
     <string name="feed_hide_finished">Ocultar concluídos em Recentes</string>
     <string name="feed_hide_finished_hint">Recentes começa sem o que você concluiu. Ocultar concluídos nos filtros do Feed vale mais naquela tela e não muda esta configuração. Pendentes não é afetado.</string>
+    <string name="feed_also_new">Novidades também</string>
+    <string name="feed_also_new_setting_hint">O que mais há de novo do que você segue, em cartões no Feed</string>
     <string name="feed_kind_automatic">Automático</string>
     <string name="feed_kind_all">Todos</string>
     <string name="feed_kind_videos">Vídeos</string>

@@ -32,6 +32,7 @@ import kotlinx.coroutines.flow.flow
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
+import kotlin.time.Clock
 
 /** The History section drawn from HistoryViewModel over FakeHistoryRepository (docs/ui.md): its events reach the ViewModel and the repository. */
 @OptIn(ExperimentalTestApi::class)
@@ -65,6 +66,38 @@ class HistoryScreenTest : UiTest() {
         onNode(hasText("Laptop")).performClick()
         waitUntil(timeoutMillis = 5_000) { onAllNodes(card("Watched here")).fetchSemanticsNodes().isEmpty() }
         onNode(card("Watched on the laptop")).assertExists()
+    }
+
+    @Test fun statisticsOpenFromTheOverflowMenuAndBackReturns() = runComposeUiTest {
+        val graph = testGraph()
+        val repo = FakeHistoryRepository(listOf(row("a", "Gardening basics", 1)))
+        setContent { TestHost(graph, shell = testShell(expanded = true)) { HistoryScreen({}, 800.dp, SectionBar("History", null), sectionHistoryViewModel(graph, history = repo, paused = { paused })) } }
+        onNode(hasContentDescription("View")).assertExists()
+        onNode(hasContentDescription("More options")).performClick()
+        onNode(hasText("Stats")).performClick()
+        waitUntil(timeoutMillis = 5_000) { onAllNodes(hasText("30 days")).fetchSemanticsNodes().isNotEmpty() }
+        onNode(hasContentDescription("Back")).performClick()
+        waitUntil(timeoutMillis = 5_000) { onAllNodes(card("Gardening basics")).fetchSemanticsNodes().isNotEmpty() }
+    }
+
+    @Test fun onAPhoneTheLayoutIsInTheOverflowMenu() = runComposeUiTest(400, 800) {
+        val graph = testGraph()
+        val repo = FakeHistoryRepository(listOf(row("a", "Gardening basics", 1)))
+        setContent { TestHost(graph, shell = testShell()) { HistoryScreen({}, 400.dp, SectionBar("History", null), sectionHistoryViewModel(graph, history = repo, paused = { paused })) } }
+        assertTrue(onAllNodes(hasContentDescription("View")).fetchSemanticsNodes().isEmpty())
+        onNode(hasContentDescription("More options")).performClick()
+        onNode(hasText("View")).performClick()
+        waitUntil(timeoutMillis = 5_000) { onAllNodes(hasTestTag("view-options")).fetchSemanticsNodes().isNotEmpty() }
+    }
+
+    @Test fun onlyWhatWasOpenedTodaySaysHowLongAgo() = runComposeUiTest {
+        val graph = testGraph()
+        val now = Clock.System.now().toEpochMilliseconds()
+        val repo = FakeHistoryRepository(listOf(row("a", "Gardening basics", now).copy(creatorName = "Studio"), row("b", "Rust compiler tour", 2).copy(creatorName = "Studio")))
+        setContent { TestHost(graph, shell = testShell(expanded = true)) { HistoryScreen({}, 800.dp, SectionBar("History", null), sectionHistoryViewModel(graph, history = repo, paused = { paused })) } }
+        waitUntil(timeoutMillis = 5_000) { onAllNodes(card("Gardening basics")).fetchSemanticsNodes().isNotEmpty() }
+        onNode(card("Gardening basics") and hasContentDescription("Studio · ", substring = true)).assertExists()
+        onNode(card("Rust compiler tour") and hasContentDescription("Studio", substring = true) and !hasContentDescription("Studio · ", substring = true)).assertExists()
     }
 
     @Test fun loadingShowsNoSkeletonBefore200Ms() = runComposeUiTest(400, 800) {

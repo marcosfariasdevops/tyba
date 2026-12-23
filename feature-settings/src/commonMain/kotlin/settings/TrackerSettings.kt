@@ -39,10 +39,12 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.trackerAccountPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.ScoreScale
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ChoiceRow
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ConfirmDialog
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.GroupInset
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Section
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Setting
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SettingNote
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SettingRow
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.SettingsGroup
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SettingsModel
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SettingsSection
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Spacing
@@ -143,16 +145,18 @@ fun TrackersSection(model: SettingsModel, shown: SettingsSection?) = Section(Set
 
 /** Feed & library › Tracking: automatic tracking and the score scale of each type, which hold with or without a tracker. */
 @Composable
-fun TrackingDefaultsSection(model: SettingsModel, shown: SettingsSection?) = Section(SettingsSection.TRACKING, shown) {
-    SwitchRow(Setting.trackingAuto, model.prefs)
+fun TrackingDefaultsSection(model: SettingsModel, shown: SettingsSection?) = Section(SettingsSection.TRACKING, shown, grouped = false) {
+    SettingsGroup { SwitchRow(Setting.trackingAuto, model.prefs) }
     // why: a plain label, not a heading: ScreensSemanticsTest counts one heading per section
-    Text(stringResource(SettingsRes.string.tracking_scale), Modifier.padding(start = Spacing.gutter, top = Spacing.lg, bottom = Spacing.xs), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+    Text(stringResource(SettingsRes.string.tracking_scale), Modifier.padding(start = GroupInset, top = Spacing.lg, bottom = Spacing.xs), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
     val scales = ScoreScale.entries.map { it to stringResource(it.label) }
-    ChoiceRow(Setting.trackingScaleVideo, model.prefs, scales)
-    ChoiceRow(Setting.trackingScalePodcast, model.prefs, scales)
-    ChoiceRow(Setting.trackingScaleMusic, model.prefs, scales)
-    ChoiceRow(Setting.trackingScaleComic, model.prefs, scales)
-    ChoiceRow(Setting.trackingScaleBook, model.prefs, scales)
+    SettingsGroup {
+        ChoiceRow(Setting.trackingScaleVideo, model.prefs, scales)
+        ChoiceRow(Setting.trackingScalePodcast, model.prefs, scales)
+        ChoiceRow(Setting.trackingScaleMusic, model.prefs, scales)
+        ChoiceRow(Setting.trackingScaleComic, model.prefs, scales)
+        ChoiceRow(Setting.trackingScaleBook, model.prefs, scales)
+    }
 }
 
 private val ScoreScale.label: StringResource get() = when (this) {

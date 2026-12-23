@@ -1,6 +1,11 @@
 <resources>
     <string name="downloads_empty">Nothing downloaded yet.</string>
     <string name="downloads_section_empty">None</string>
+    <string name="downloads_downloading">Downloading</string>
+    <string name="downloads_on_device">On this device</string>
+    <string name="downloads_used">%1$s used</string>
+    <string name="downloads_free">%1$s free</string>
+    <string name="downloads_storage">Storage</string>
     <string name="downloads_queued">Queued</string>
     <string name="downloads_progress">%1$s of %2$s</string>
     <string name="downloads_paused">Paused</string>
@@ -28,17 +33,9 @@
         <item quantity="other">%1$d chapters · %2$s</item>
     </plurals>
     <string name="downloads_in_progress">In progress · %1$d</string>
-    <plurals name="downloads_comics_section">
-        <item quantity="one">Comics · %1$d series · %2$s</item>
-        <item quantity="other">Comics · %1$d series · %2$s</item>
-    </plurals>
-    <plurals name="downloads_series_tile">
-        <item quantity="one">%1$d ch · %2$s</item>
-        <item quantity="other">%1$d ch · %2$s</item>
-    </plurals>
-    <plurals name="downloads_series_chapters">
-        <item quantity="one">%1$d of %2$d chapter</item>
-        <item quantity="other">%1$d of %2$d chapters</item>
+    <plurals name="downloads_series_section">
+        <item quantity="one">%1$d series · %2$s</item>
+        <item quantity="other">%1$d series · %2$s</item>
     </plurals>
     <plurals name="downloads_series_left">
         <item quantity="one">%1$d left</item>
@@ -61,12 +58,26 @@
         <item quantity="other">Delete %1$d read chapters?</item>
     </plurals>
     <string name="downloads_delete_read_none">No read chapters are downloaded</string>
-    <string name="downloads_delete_all_title">Delete all of %1$s?</string>
-    <plurals name="downloads_delete_all_body">
-        <item quantity="one">%1$d chapter is removed from this device.</item>
-        <item quantity="other">%1$d chapters are removed from this device.</item>
+    <string name="downloads_delete_seen">Delete finished episodes</string>
+    <plurals name="downloads_delete_seen_title">
+        <item quantity="one">Delete %1$d finished episode?</item>
+        <item quantity="other">Delete %1$d finished episodes?</item>
     </plurals>
-    <string name="downloads_series_downloaded">Downloaded · Ch. %1$s</string>
+    <string name="downloads_delete_seen_none">No finished episodes are downloaded</string>
+    <string name="downloads_delete_seen_chapters">Delete finished chapters</string>
+    <plurals name="downloads_delete_seen_chapters_title">
+        <item quantity="one">Delete %1$d finished chapter?</item>
+        <item quantity="other">Delete %1$d finished chapters?</item>
+    </plurals>
+    <string name="downloads_delete_seen_chapters_none">No finished chapters are downloaded</string>
+    <string name="downloads_delete_seen_tracks">Delete finished tracks</string>
+    <plurals name="downloads_delete_seen_tracks_title">
+        <item quantity="one">Delete %1$d finished track?</item>
+        <item quantity="other">Delete %1$d finished tracks?</item>
+    </plurals>
+    <string name="downloads_delete_seen_tracks_none">No finished tracks are downloaded</string>
+    <string name="downloads_delete_all_title">Delete all of %1$s?</string>
+    <string name="downloads_delete_all_body">This removes %1$s from this device.</string>
     <string name="downloads_search">Search downloads</string>
     <string name="downloads_status_active">In progress</string>
     <string name="downloads_status_done">Downloaded</string>
