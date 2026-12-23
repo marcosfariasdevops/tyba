@@ -16,7 +16,7 @@ class ArchitectureTest {
     private val project = Konsist.scopeFromProject()
     private val sharedLogic = Konsist.scopeFromProject(moduleName = "sharedLogic")
     private val base = "io.gitlab.marcosfariasdev.tyba"
-    private val mainSets = listOf("/src/commonMain/", "/src/jvmSharedMain/", "/src/jvmMain/", "/src/androidMain/", "/src/main/")
+    private val mainSets = listOf("/src/commonMain/", "/src/jvmSharedMain/", "/src/skiaMain/", "/src/jvmMain/", "/src/androidMain/", "/src/iosMain/", "/src/main/")
     private val featureResourcePackages = listOf("$base.featurereader.resources", "$base.featureplayer.resources", "$base.featuresubscriptions.resources", "$base.featuresettings.resources")
 
     private fun assertNone(rule: String, found: List<String>) = assertTrue(found.isEmpty(), "$rule: $found")
@@ -271,8 +271,8 @@ class ArchitectureTest {
      * ADR 0002: core holds only what several features share. A file of `sharedui.core` or `sharedlogic.core` (or a subpackage), in any
      * main source set, is used by main code of at least two features (the package after `sharedlogic.` or `sharedui.`; the sharedUI
      * root and the apps are one, "app"), or by a core file that is. An `actual` is judged with its `expect` file (same name without
-     * `.android`, `.jvm` or `.jvmShared`), and what a platform file offers counts as one with it. A Koin module (`*Module`) and
-     * the apps' platform wiring (`Platform.android.kt`, `Platform.jvm.kt`) are exempt, and a ViewModel belongs to its destination, never to core.
+     * `.android`, `.jvm`, `.jvmShared`, `.skia` or `.ios`), and what a platform file offers counts as one with it. A Koin module (`*Module`) and
+     * the apps' platform wiring (`Platform.android.kt`, `Platform.jvm.kt`, `Platform.ios.kt`) are exempt, and a ViewModel belongs to its destination, never to core.
      */
     @Test fun coreHoldsOnlyWhatSeveralFeaturesShare() {
         val corePackages = listOf("$base.sharedlogic.core", "$base.sharedui.core")
@@ -291,10 +291,11 @@ class ArchitectureTest {
             return declared.filterNot { it is KoVisibilityModifierProvider && it.hasPrivateModifier }.map { it.name }.toSet()
         }
         // a unit is a file with its platform actuals, so an actual follows its expect
+        val platformSuffix = Regex("""\.(?:android|jvmShared|jvm|skia|ios)$""")
         val common = coreFiles.filter { "/src/commonMain/" in it.path }
         fun KoFileDeclaration.unitKey(): String {
             val module = path.substringBefore("/src/")
-            val own = "$module/${packagee?.name}/${name.removeSuffix(".android").removeSuffix(".jvmShared").removeSuffix(".jvm")}"
+            val own = "$module/${packagee?.name}/${name.replace(platformSuffix, "")}"
             if ("/src/commonMain/" in path || common.any { it.path.substringBefore("/src/") == module && "$module/${it.packagee?.name}/${it.name}" == own }) return own
             // an actual in a file of its own name goes with the common file that declares its expect
             val names = offered()

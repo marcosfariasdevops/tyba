@@ -11,10 +11,11 @@ import org.jetbrains.skia.Image
 import org.jetbrains.skia.ImageInfo
 import org.jetbrains.skia.Rect
 import org.jetbrains.skia.SamplingMode
+import org.jetbrains.skia.impl.use
 
 internal actual suspend fun decodeDescrambledPage(bytes: ByteArray, spec: PageDescramble, size: Pair<Int, Int>): Bitmap {
     val source = when (val format = pageImageFormat(bytes)) {
-        ImageFormat.AVIF, ImageFormat.JXL -> decodeDescrambledJavaImage(bytes, format, spec)
+        ImageFormat.AVIF, ImageFormat.JXL -> decodeWithoutSkia(bytes, format, spec)
         else -> decodePageRaster(bytes, spec)
     }
     val page = if (spec.rects.isEmpty()) source else source.use { copyPageTiles(it, spec) }
@@ -22,6 +23,9 @@ internal actual suspend fun decodeDescrambledPage(bytes: ByteArray, spec: PageDe
     if (page.width == width && page.height == height) return page
     return page.use { scalePage(it, width, height) }
 }
+
+/** The page in [bytes], a format Skia cannot decode (AVIF, JPEG XL), at its own size; [spec] is held against its source size first. */
+internal expect suspend fun decodeWithoutSkia(bytes: ByteArray, format: ImageFormat, spec: PageDescramble): Bitmap
 
 private fun decodePageRaster(bytes: ByteArray, spec: PageDescramble): Bitmap = Data.makeFromBytes(bytes).use { data ->
     Codec.makeFromData(data).use { codec ->

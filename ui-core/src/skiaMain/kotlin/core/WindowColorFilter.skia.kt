@@ -4,6 +4,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.RenderEffect
 import androidx.compose.ui.graphics.asComposeRenderEffect
 import androidx.compose.ui.graphics.graphicsLayer
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.concurrent.newLock
 import org.jetbrains.skia.ImageFilter
 import org.jetbrains.skia.RuntimeEffect
 import org.jetbrains.skia.RuntimeShaderBuilder
@@ -36,8 +37,9 @@ private val effect by lazy { RuntimeEffect.makeForShader(SKSL) }
 
 // why: a few matrices exist at a time (the user's setting, its intensity); the effect is built once per matrix, not on every draw
 private val filters = HashMap<List<Float>, RenderEffect>()
+private val filtersLock = newLock()
 
-private fun filterFor(matrix: List<Float>): RenderEffect = synchronized(filters) {
+private fun filterFor(matrix: List<Float>): RenderEffect = filtersLock.withLock {
     if (filters.size > MAX_FILTERS) filters.clear()
     filters.getOrPut(matrix) {
         val b = RuntimeShaderBuilder(effect)

@@ -8,6 +8,9 @@ import kotlin.test.assertTrue
 /** ADR 0002 keeps platform APIs in platform source sets, including jvmSharedMain. */
 class CommonMainJdkImportsTest {
     private val forbiddenPackages = listOf("java", "javax", "okhttp3", "org.bouncycastle", "com.google.zxing", "kotlin.jvm")
+
+    // why: skiaMain also compiles for iOS, which only a build with -Pios does (#1625)
+    private val neutralSets = listOf("/src/commonMain/", "/src/skiaMain/")
     private val allowedKotlinJvm = setOf("kotlin.jvm.JvmInline")
 
     // why: comments and strings may name a JVM type without using it; strings include raw strings and char literals
@@ -30,8 +33,8 @@ class CommonMainJdkImportsTest {
     )
 
     @Test fun commonMainImportsNoJvmApis() {
-        val files = Konsist.scopeFromProject().files.filter { "/src/commonMain/" in it.path }
-        assertTrue(files.isNotEmpty(), "no commonMain files found: is the project root right?")
+        val files = Konsist.scopeFromProject().files.filter { f -> neutralSets.any { it in f.path } }
+        assertTrue(files.isNotEmpty(), "no commonMain or skiaMain files found: is the project root right?")
         val found = files.flatMap { file ->
             val imports = file.imports.map { it.name }
             val violations = mutableListOf<String>()
@@ -60,8 +63,8 @@ class CommonMainJdkImportsTest {
     }
 
     @Test fun commonMainUsesNoJvmOnlyCollectionCalls() {
-        val files = Konsist.scopeFromProject().files.filter { "/src/commonMain/" in it.path }
-        assertTrue(files.isNotEmpty(), "no commonMain files found: is the project root right?")
+        val files = Konsist.scopeFromProject().files.filter { f -> neutralSets.any { it in f.path } }
+        assertTrue(files.isNotEmpty(), "no commonMain or skiaMain files found: is the project root right?")
         val found = files.flatMap { jvmCollectionCallViolations(it.path, it.text) }
         assertTrue(found.isEmpty(), "Use common Kotlin collections in commonMain: $found")
     }
