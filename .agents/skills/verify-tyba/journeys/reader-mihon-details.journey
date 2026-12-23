@@ -40,5 +40,5 @@ expect 1 chapter missing in between
 shot missing-chapter
 click Read next
 wait 1500
-expect Vol. 1 Ch. 3
+expect Vol. 1 Ch. 3 · Chapter 3
 shot chapter-3

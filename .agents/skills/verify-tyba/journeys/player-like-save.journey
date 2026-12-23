@@ -1,15 +1,13 @@
-# features/player.md: open a Browse result in the player, like it, open Save, then Save to playlist.
+# features/player.md: open a Browse result in the player, like it, then Save it to a playlist.
 size desktop
 click Browse
 submit cats
 card cats 1
-expect Like
+expect-desc Like
 shot player
-click Like
-expect Liked
+desc Like
+expect-desc Liked
 shot liked
-click Save
-shot save-menu
-click Save to playlist…
+desc Save
 expect New playlist
 shot save-picker

@@ -858,7 +858,7 @@ abstract class UiShots(private val sizeName: String, private val w: Int, private
         shot("settings-language-switch") {
             settings("Appearance & accessibility")
             click("System default")
-            click("简体中文")
+            onNodeWithTag("language-zh-cn").performScrollTo().performClick()
             settle()
             expectText("应用语言")
         }

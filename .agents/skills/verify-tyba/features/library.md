@@ -23,7 +23,7 @@ Preconditions:
 
 - **Collection.** `journeys/tracking-desktop.journey` and `journeys/tracking-phone.journey`.
 - **Queue.** Commands: `library Queue`, `shot queue`.
-- **History stats.** Commands: `library History`, `click Stats`, `click 30 days`, `shot history-stats-30d`.
+- **History stats.** Commands: `history-stats` (`library History`, then `Stats` in the bar's overflow menu), `click 30 days`, `shot history-stats-30d`.
 - **Bookmarks.** Commands: `library Bookmarks`, `expect-card Retro Bytes`, `card Retro Bytes`, `expect Play all`, `shot bookmarks-channel`.
 - **Playlists import dialog.** Commands: `library Playlists`, `expect-card Disliked`, `tag create-fab`, `click Add from link`, `expect Add a playlist from a link`, `shot playlist-import`.
 - **Proof.** `journeys/library-tour.journey`.

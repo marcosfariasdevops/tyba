@@ -21,7 +21,7 @@ Preconditions:
 - `seed showcase`, which installs Fake Channel, Fake Sources, Fake Tube and Fake Live.
 
 - **Extension page.** Commands: `settings Sources & extensions`, `click Installed`, `click Fake Channel`, `expect Can reach`, `shot extension-page`.
-- **Switch language.** Commands: `settings Appearance & accessibility`, `click System default`, `click 简体中文`, `expect 应用语言`, `shot language-zh`. The whole UI is now in Chinese, with the top bar reading 动态 · 媒体库 · 浏览.
+- **Switch language.** Commands: `settings Appearance & accessibility`, `click System default`, `tag language-zh-cn`, `expect 应用语言`, `shot language-zh`. The whole UI is now in Chinese, with the top bar reading 动态 · 媒体库 · 浏览.
 - **Stored.** `sql.py build/verify/<run> "SELECT value FROM settings WHERE key='device.language'"` returns `zh-CN`.
 - **Shortcuts (desktop).** Commands: `settings Appearance & accessibility`, `click Keyboard shortcuts`, `expect Reset all shortcuts`, `tag key-add-ToggleMute`, `expect Press keys…`.
 - **Proof.** `journeys/settings-language.journey` and `journeys/settings-shortcuts.journey`.

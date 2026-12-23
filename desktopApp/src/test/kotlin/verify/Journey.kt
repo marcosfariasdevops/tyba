@@ -46,6 +46,7 @@ import io.gitlab.marcosfariasdev.tyba.desktop.shots.click
 import io.gitlab.marcosfariasdev.tyba.desktop.shots.clickDesc
 import io.gitlab.marcosfariasdev.tyba.desktop.shots.expectCard
 import io.gitlab.marcosfariasdev.tyba.desktop.shots.expectText
+import io.gitlab.marcosfariasdev.tyba.desktop.shots.historyStats
 import io.gitlab.marcosfariasdev.tyba.desktop.shots.library
 import io.gitlab.marcosfariasdev.tyba.desktop.shots.openSubscriptions
 import io.gitlab.marcosfariasdev.tyba.desktop.shots.pickChip
@@ -277,6 +278,8 @@ class Journey {
                             log("ok    line $n: $line (${System.currentTimeMillis() - t0} ms)")
                         } catch (t: Throwable) {
                             log("FAIL  line $n: $line: ${t.message?.lineSequence()?.firstOrNull()}")
+                            // why: Koin says which class it could not create, and only the innermost cause says why
+                            generateSequence(t.cause) { it.cause }.lastOrNull()?.let { log("      cause: ${it.brief()}") }
                             runCatching { capture("FAILED-line-$n") }
                             throw t
                         }
@@ -287,6 +290,8 @@ class Journey {
             }
         } catch (t: Throwable) {
             failure = t
+            // why: a coroutine that failed on its own, or the time limit, is thrown once the steps are over, and no line of the journey names it
+            log("      thrown: ${t.brief()}")
         } finally {
             recording?.use {
                 it.dump(File(out, "journey.jfr").toPath())
@@ -298,6 +303,8 @@ class Journey {
         log(if (failure == null) "PASS" else "FAILED")
         failure?.let { throw it }
     }
+
+    private fun Throwable.brief(): String = "${this::class.simpleName}: ${message?.lineSequence()?.firstOrNull()}${stackTrace.firstOrNull { "tyba" in it.className }?.let { " at $it" }.orEmpty()}"
 
     /**
      * Runs [block] on the Swing event thread, where the App runs: zoomimage, which the comic reader zooms with, refuses any other thread
@@ -415,6 +422,8 @@ class Journey {
             "settings" -> settings(arg.ifEmpty { null })
 
             "library" -> library(need())
+
+            "history-stats" -> historyStats()
 
             "subscriptions" -> openSubscriptions()
 

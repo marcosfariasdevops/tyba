@@ -7,6 +7,6 @@ expect Can reach
 shot extension-page
 settings Appearance & accessibility
 click System default
-click 简体中文
+tag language-zh-cn
 expect 应用语言
 shot language-zh

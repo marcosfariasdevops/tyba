@@ -20,6 +20,7 @@ nth 2 Follow
 expect Following
 shot mirror-followed
 click Browse
+desc Clear search
 click Fake Channel
 click Shows
 card Fixture Comic
@@ -31,9 +32,10 @@ nth 2 Follow
 expect Following
 shot sr2-followed
 click Browse
+click Fake Channel
 click Comics
 card Fixture Comic
-expect Start reading · Vol. 1 Ch. 1
+expect Continue · Vol. 1 Ch. 1      # the seeded history holds a page of it
 shot cm1-page
 click Follow
 expect Follow Fixture Comic
@@ -53,7 +55,7 @@ nth 3 Link
 expect New media link with Fixture Comic and Fixture Comic
 shot link-picker
 tag link-picker-new
-expect Media link
+expect-desc Fixture Comic, Comic on Fake Channel
 wait 1000
 shot link-two-members
 desc More options
@@ -90,14 +92,16 @@ shot playing-s1e1
 desc Pause        # a pause writes the progress to history
 key Escape        # the player shrinks to the mini player, the page shows again
 wait 1000
+desc Close        # the mini player
 expect Video · S1 E1
 shot continue-video
-desc Close        # the mini player
 tag link-tab-member 2
-expect-card Chapter 1, Vol. 1 Ch. 1
+expect-card Chapter 1
 shot cm1-tab
-card Chapter 1, Vol. 1 Ch. 1
+card Chapter 1
 wait 1500
+key Home          # the seeded history is past the last page
+wait 1000
 shot reader-page-1
 key Left          # right to left: the left arrow turns forward
 wait 1000
@@ -105,26 +109,36 @@ desc Close the reader
 wait 1000
 expect Comic · Vol. 1 Ch. 1 · p. 2/6
 shot continue-both
-# 6. Copies: chapter 10.5 shows once in Recent (from Fake Channel by the source order), Mark as watched marks the mirror's copy too.
+# 6. Copies: chapter 10.5 shows once in Recent (from Fake Channel by the source order), Mark as read marks the mirror's copy too.
 tag link-tab-recent
 scroll Chapter 10.5
 shot copy-once-source-order
 more Chapter 10.5
 expect Play on Fake Sources
 shot copy-menu-source-order
-click Mark as watched
+click Mark as read
 wait 1000
+scroll Fixture Comic, Comic on Fake Sources      # back to the tabs
 tag link-tab-member 4
 click Arc 3
 wait 1000
 shot mirror-copy-watched
 click Feed
-chip Comic
-expect-card Chapter 10.5
+tag feed-media-COMICS         # the Comics feed has a card per work, so the chapter is looked for in its work's card under All
+expect Fixture Comic
+shot feed-comics
+tag feed-media-all
+wait 1500
+scroll Show Chapters
+desc Show Chapters
+wait 500
+scroll Chapter 10.5
 shot feed-comic-source-order
+click Feed        # back to the top, with the bar
+wait 1000
 subscriptions
 click Fixture Comic         # the media link's one row
-expect Media link
+expect-desc Fixture Comic, Comic on Fake Channel
 tag link-preference
 expect Prefer Fake Sources
 shot preference-menu
@@ -136,12 +150,18 @@ shot copy-once-preferred
 more Chapter 10.5
 expect Play on Fake Channel
 shot copy-menu-preferred
+scroll Fixture Comic, Comic on Fake Sources
 tag link-tab-recent          # the click that closes the menu
 click Feed
-expect-card Chapter 10.5
+wait 1500
+scroll Show Chapters
+desc Show Chapters
+wait 500
+scroll Chapter 10.5
 shot feed-comic-preferred
-chip Comic                   # off again
 # 7. A group with the media link ticked holds its followed members' items, under its own chip.
+click Feed
+wait 1000
 subscriptions
 tag subs-more
 click Manage groups
@@ -155,10 +175,17 @@ shot group-editor-ticked
 click Save
 wait 1000
 click Feed
-chip Fixture
+tag feed-filter-action
+click Fixture
+tag feed-filter-apply
 expect-card Chapter 12
+scroll Show Episodes
+desc Show Episodes
+wait 500
 expect-card Episode 2
 absent Clip 1
 shot feed-fixture-group
+click Feed
+wait 1000
 subscriptions
 shot subscriptions-one-row
