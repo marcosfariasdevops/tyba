@@ -296,6 +296,38 @@ class FeedSavedViewsTest : UiTest() {
         assertFalse(vm.savedViews.first { !it.changed }.changed)
     }
 
+    @Test fun aViewBringsAHiddenSourceBack() = runTest {
+        seed()
+        graph.db.subscriptions().upsert(Subscription("yt", "c3", "Channel c3"))
+        graph.db.feed().upsertAll(listOf(FeedItem("yt", "ic3", "c3", "Channel c3", ContentType.VIDEO, "Item c3", "uc3", publishedAtMillis = NOW - 1_000, fetchedAtMillis = NOW)))
+        val vm = viewModel()
+        vm.loaded()
+        val picks = FeedFilter(excludedSources = setOf("rss"))
+        vm.select(picks)
+        val id = vm.saved("No RSS")
+        assertEquals(listOf(ViewFacet(FacetKind.SOURCE.name, "rss", excluded = true)), stored.views(ViewSurface.FEED).first { it.isNotEmpty() }.single().query.facets)
+
+        vm.viewEvents.open(null)
+        vm.uiState.first { it.selection == FeedFilter() && it.items?.size == 3 }
+        vm.viewEvents.open(id)
+        assertEquals(listOf("ic3"), vm.uiState.first { it.selection == picks && it.items?.size == 1 }.items.orEmpty().map { it.itemId })
+        assertTrue(vm.savedViews.first { it.active?.whole == true && !it.changed }.canSave)
+    }
+
+    @Test fun aViewThatHidesASourceNowGoneStillOpensAndIsNotBlocked() = runTest {
+        seed()
+        val id = stored.create(ViewSurface.FEED, "No old site", ViewQuery(listOf(ViewFacet(FacetKind.SOURCE.name, "old", excluded = true, name = "Old site")), mode = "RECENT"))
+        val vm = viewModel()
+        vm.loaded()
+        vm.savedViews.first { it.entries.isNotEmpty() }
+        vm.viewEvents.open(id)
+        val views = vm.savedViews.first { it.active?.whole == false && !it.changed }
+        assertEquals(listOf("Old site"), views.active?.gone?.map { it.name })
+        assertFalse(views.blocked)
+        val shown = vm.uiState.first { it.selection.excludedSources == setOf("old") && it.items?.size == 2 }
+        assertEquals(listOf<AppliedChoice>(AppliedChoice.Source("old", excluded = true)), shown.applied)
+    }
+
     @Test fun aViewWhoseChannelIsGoneOpensUnchanged() = runTest {
         seed()
         val id = stored.create(ViewSurface.FEED, "Old channel", ViewQuery(listOf(ViewFacet(CHANNEL_FACET, "rss/old", name = "Old channel")), mode = "RECENT"))
@@ -328,7 +360,8 @@ class FeedSavedViewsTest : UiTest() {
         fun query(vararg facets: ViewFacet, mode: String = "RECENT") = ViewQuery(comics.facets + facets, mode = mode)
         fun blocked(query: ViewQuery) = FeedPlace().fit(SavedView("a", "A", query)).let { it.unreadable && it.blocked }
         assertFalse(blocked(query(ViewFacet(GROUP_FACET, "1"), ViewFacet(CHANNEL_FACET, "rss/c1"))))
-        assertTrue(blocked(query(ViewFacet(FacetKind.SOURCE.name, "rss", excluded = true))))
+        assertFalse(blocked(query(ViewFacet(FacetKind.SOURCE.name, "rss", excluded = true))))
+        assertTrue(blocked(query(ViewFacet(FacetKind.SOURCE.name, "rss"), ViewFacet(FacetKind.SOURCE.name, "rss", excluded = true))))
         assertTrue(blocked(query(ViewFacet(CHANNEL_FACET, "rss/c1", excluded = true))))
         assertTrue(blocked(query(ViewFacet(GROUP_FACET, "1"), ViewFacet(GROUP_FACET, "2"))))
         assertTrue(blocked(query(ViewFacet(FacetKind.FREQUENCY.name, "SOMETIMES"))))
