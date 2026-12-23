@@ -60,7 +60,10 @@ public fun captionsToRead(np: NowPlaying, saved: String): Subtitle? {
 }
 
 /** Whether turning audio only off may bring a picture to [np]. */
-public fun offersPicture(np: NowPlaying): Boolean {
-    val streams = np.streams?.takeIf { np.audioOnly } ?: return false
+public fun offersPicture(np: NowPlaying): Boolean = np.audioOnly && np.streams != null && hasPicture(np)
+
+/** Whether the source may have a picture for [np]; until its streams are known, all but speech and music does. */
+public fun hasPicture(np: NowPlaying): Boolean {
+    val streams = np.streams ?: return !np.speech && !isMusic(np.item, np.detail)
     return if (np.speech) hasAdaptive(streams) || streams.streams.any { it.statesPicture() } else streams.streams.any { it.kind != StreamKind.AUDIO_ONLY }
 }

@@ -458,10 +458,10 @@ private fun AudioPage(
     var loaded by remember(n.item.source, n.item.itemId) { mutableStateOf<String?>(null) }
     val colour = backdropColour(remember(candidates, n.item.type) { DetailArt.Cover(candidates, n.item.type, CardShape.SQUARE) }, n.item.source, blurred, loaded)
     val scroll = rememberScrollState()
-    val atTop by remember(scroll) { derivedStateOf { scroll.value == 0 } }
-    // why: the cover scrolls with a page taller than its window, so it takes only the swipe that collapses, and not while there is page above to scroll back to
-    val swipes = gestures.copy(off = gestures.off + Gesture.SWIPE_UP_FULLSCREEN + setOfNotNull(Gesture.SWIPE_DOWN_MINIMIZE.takeIf { !atTop }))
-    val cover = @Composable { m: Modifier ->
+    val scrolledToTop by remember(scroll) { derivedStateOf { scroll.value == 0 } }
+    val cover = @Composable { m: Modifier, atTop: Boolean ->
+        // why: the cover scrolls with a page taller than its window, so it takes only the swipe that collapses, and not while there is page above to scroll back to
+        val swipes = gestures.copy(off = gestures.off + Gesture.SWIPE_UP_FULLSCREEN + setOfNotNull(Gesture.SWIPE_DOWN_MINIMIZE.takeIf { !atTop }))
         Box(m.testTag("audio-cover").playerGestures(swipes, fullscreen = false, setFullscreen = {}, onMinimize = events.onCollapse, onVolumeByHeightFraction = {}, onBrightnessByHeightFraction = {}, onLevelEnd = {})) {
             Thumbnail(
                 candidates, n.item.type, Modifier.fillMaxSize(), shape = MaterialTheme.shapes.extraLarge, aspect = CardShape.SQUARE.aspect, itemSource = n.item.source, decorative = true,
@@ -490,11 +490,12 @@ private fun AudioPage(
                     }
                     if (low) {
                         Row(Modifier.fillMaxSize().padding(horizontal = Spacing.xl), Arrangement.spacedBy(Spacing.xl), Alignment.CenterVertically) {
-                            cover(Modifier.size(coverMax))
+                            // why: beside the controls the cover does not scroll, whatever was scrolled before the window turned
+                            cover(Modifier.size(coverMax), true)
                             Column(Modifier.weight(1f).heightIn(max = room).verticalScroll(rememberScrollState()), horizontalAlignment = Alignment.CenterHorizontally) { controls(Modifier) }
                         }
                     } else {
-                        CoverOverControls(room, Modifier.verticalScroll(scroll), cover = { cover(Modifier) }) { controls(Modifier.padding(horizontal = side)) }
+                        CoverOverControls(room, Modifier.verticalScroll(scroll), cover = { cover(Modifier, scrolledToTop) }) { controls(Modifier.padding(horizontal = side)) }
                     }
                 }
             }
@@ -567,7 +568,7 @@ private fun PageMenu(player: PlayerUi, n: NowPlaying, es: EngineState, data: Aud
     val watch = host.together().start(n.item, position = host.positionMillis)
     val perform = rememberPerform(host.menu.perform, n.item, host.notices, host.scope, {})
     // why: the item menu offers only a fresh download, and the page has no button that tries a failed one again
-    val retry = rememberOffered(n).firstOrNull { it is ItemOffer.Download && it.offer == DownloadOffer.RETRY }
+    val retry = rememberOffered(n).firstNotNullOfOrNull { a -> (a as? ItemOffer.Download)?.takeIf { it.offer == DownloadOffer.RETRY } }
     ItemMenu(
         menu,
         { menu = false },
@@ -576,6 +577,7 @@ private fun PageMenu(player: PlayerUi, n: NowPlaying, es: EngineState, data: Aud
         extra = listOfNotNull(
             ItemAction(stringResource(PlayerRes.string.audio_options), Icons.Default.Tune) { options = true },
             retry?.let { ItemAction(stringResource(CoreRes.string.dlmenu_download), Icons.Default.Download) { perform(it) } },
+            retry?.let { otherFormatRetry(n, it, perform) },
             ItemAction(stringResource(PlayerRes.string.player_previous), Icons.Default.SkipPrevious) { controller.perform(PlayerAction.Previous) },
             ItemAction(stringResource(PlayerRes.string.player_next), Icons.Default.SkipNext) { controller.perform(PlayerAction.Next) },
             if (offersPicture(n)) ItemAction(stringResource(PlayerRes.string.audio_play_video), Icons.Default.Videocam) { controller.setAudioOnly(false) } else null,

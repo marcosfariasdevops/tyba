@@ -24,6 +24,7 @@
     <string name="player_downloading">Downloading</string>
     <string name="player_downloaded">Downloaded</string>
     <string name="player_download_unavailable">Download unavailable</string>
+    <string name="player_download_video">Download video</string>
     <string name="player_volume">Volume</string>
     <string name="player_brightness">Brightness</string>
     <string name="player_mute">Mute</string>
