@@ -13,6 +13,9 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.queue.upNext
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.series.SectionWalk
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.series.SeriesRepository
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.withContext
+import kotlin.coroutines.CoroutineContext
+import kotlin.coroutines.EmptyCoroutineContext
 
 internal const val PLAYED_CAP = 50
 internal const val RESTART_MILLIS = 5_000L
@@ -30,7 +33,7 @@ internal interface NavigationSource {
     suspend fun nextEntry(np: NowPlaying): PlayItem?
     suspend fun previousEntry(np: NowPlaying): PlayItem?
 
-    /** The section of [item]'s entry [ref], from the cache when it holds it; null when it failed (logged). */
+    /** The section of [item]'s entry [ref] as far as the page that holds it, from the cache when it does; what was read before a page that failed (logged), null when that was the first. */
     suspend fun entries(item: PlayItem, ref: EntryRef): EntriesPage?
 
     /** [np]'s entries with the next page appended; null when it failed (logged). */
@@ -45,7 +48,7 @@ internal class RepositoryNavigation(private val queueRepository: QueueRepository
 
     override suspend fun retreatQueue(playing: PlayItem): PlayItem? = queueRepository.retreatQueue(playing)
 
-    private fun walkOf(np: NowPlaying, ref: EntryRef) = SectionWalk(series, np.item.source, ref, np.entries, np.entriesCursor)
+    private fun walkOf(np: NowPlaying, ref: EntryRef) = series.walk(np.item.source, ref, np.entries, np.entriesCursor)
 
     override suspend fun nextEntry(np: NowPlaying): PlayItem? {
         val ref = np.entryRef ?: return null
@@ -70,11 +73,13 @@ internal class RepositoryNavigation(private val queueRepository: QueueRepository
     }
 
     override suspend fun entries(item: PlayItem, ref: EntryRef): EntriesPage? {
+        var read: SectionWalk? = null
         val walk = runCatchingExceptions {
-            SectionWalk(series, item.source, ref).load(item.itemId, cached = true)
+            series.walk(item.source, ref).firstPage(item.itemId).also { read = it }.reach(item.itemId) { read = it }
         }.getOrElse { e ->
             println("(tyba.player) section ${ref.seriesId}/${ref.sectionId} failed: ${e.errorText()}")
-            return null
+            // why: the Episodes panel lists what there is and asks for the rest again as it scrolls
+            read ?: return null
         }
         return EntriesPage(walk.items, walk.cursor, walk.isLast(item.itemId))
     }
@@ -131,15 +136,15 @@ internal class Navigation(val source: NavigationSource) {
         return at > 0 && queue[at].source == item.source && queue[at].itemId == item.itemId
     }
 
-    /** The queue's next item, else the next entry when one may follow. */
-    suspend fun nextItem(np: NowPlaying?): PlayItem? = // why: the cached queue can lag the table by one emission, so the table decides
-        source.advanceQueue() ?: if (np != null && entryMayFollow(np)) source.nextEntry(np) else null
+    /** The queue's next item, else the next entry when one may follow, looked for in [walking]. */
+    suspend fun nextItem(np: NowPlaying?, walking: CoroutineContext = EmptyCoroutineContext): PlayItem? = // why: the cached queue can lag the table by one emission, so the table decides
+        source.advanceQueue() ?: if (np != null && entryMayFollow(np)) withContext(walking) { source.nextEntry(np) } else null
 
-    /** The queue's previous item, else the previous entry, else the back-stack's last (removed); null: restart. */
-    suspend fun previousItem(np: NowPlaying): PlayItem? {
+    /** The queue's previous item, else the previous entry, looked for in [walking], else the back-stack's last (removed); null: restart. */
+    suspend fun previousItem(np: NowPlaying, walking: CoroutineContext = EmptyCoroutineContext): PlayItem? {
         // why: the queue wins; only without it does the series walk (and its source) get asked
         return source.retreatQueue(np.item)
-            ?: (if (entryMayPrecede(np)) source.previousEntry(np) else null)
+            ?: (if (entryMayPrecede(np)) withContext(walking) { source.previousEntry(np) } else null)
             ?: played.removeLastOrNull()
     }
 

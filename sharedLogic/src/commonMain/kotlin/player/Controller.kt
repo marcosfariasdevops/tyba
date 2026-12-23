@@ -44,6 +44,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
@@ -56,6 +57,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -289,7 +291,7 @@ public class PlayerController internal constructor(
         engine.setQueueNavigation(hasPrevious = previous, hasNext = next)
     }
 
-    /** Loads the section of the playing entry into [NowPlaying.entries]; a failure leaves the list empty, playback goes on. */
+    /** Loads the section of the playing entry, up to its page, into [NowPlaying.entries]; a failure leaves what was read before it, playback goes on. */
     private suspend fun loadEntries(item: PlayItem, ref: EntryRef) {
         if (ref.sectionId == null) return
         val page = navigation.source.entries(item, ref) ?: return
@@ -870,9 +872,11 @@ public class PlayerController internal constructor(
         if (control != null) return navigateWatch(control, forward = true)
         navigation.nextPart(_nowPlaying.value)?.let { return partJob(it).join() }
         launchLoad {
+            // why: the way to the next entry can be many pages, so a later request does cancel the walk, which has moved nothing yet
+            val walking = currentCoroutineContext().job
             // why: the queue pointer moves only together with the item becoming the playing one, so a later request cannot cancel between them
             val target = withContext(NonCancellable) {
-                navigation.nextItem(_nowPlaying.value)?.takeIf { !handedOver(it) }?.also { prelude(it, push = true) }
+                navigation.nextItem(_nowPlaying.value, walking)?.takeIf { !handedOver(it) }?.also { prelude(it, push = true) }
             }
             target?.let { load(it, null, null, null) }
         }.join()
@@ -885,10 +889,11 @@ public class PlayerController internal constructor(
         if (navigation.restarts(engine.state.value.positionMillis)) return seekTo(0)
         navigation.previousPart(np)?.let { return partJob(it).join() }
         launchLoad {
+            val walking = currentCoroutineContext().job
             // why: the back-stack entry is removed only together with the item becoming the playing one
             val back = withContext(NonCancellable) {
                 val playing = _nowPlaying.value ?: return@withContext null
-                val b = navigation.previousItem(playing)
+                val b = navigation.previousItem(playing, walking)
                 if (b == null) seekTo(0)
                 b?.takeIf { !handedOver(it) }?.also { prelude(it, push = false) }
             }
