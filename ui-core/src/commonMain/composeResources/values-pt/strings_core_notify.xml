@@ -7,7 +7,7 @@
     <string name="notify_every">Verificar a cada</string>
     <string name="notify_channel">Avisar sobre envios</string>
     <string name="notify_for">Avisar sobre</string>
-    <string name="notify_for_hint">Quais canais avisam, a menos que o sino do canal diga outra coisa. O sino fica no menu do canal em Inscrições e na página dele.</string>
+    <string name="notify_for_hint">Quais canais avisam, a menos que o sino do canal diga outra coisa. O sino fica no cartão do canal em Inscrições e na página dele.</string>
     <string name="notify_mode_default">Padrão</string>
     <string name="notify_mode_always">Sempre</string>
     <string name="notify_mode_never">Nunca</string>
@@ -16,7 +16,7 @@
     <string name="notify_system">Notificações do Android</string>
     <string name="notify_system_hint">Se o Android deixa o Tyba avisar você</string>
     <string name="notify_follows">Sino e Pendentes de cada inscrição</string>
-    <string name="notify_follows_hint">Na página de uma inscrição ou no menu dela em Inscrições, o sino diz se ela avisa e Mostrar em Pendentes diz se ela aparece em Pendentes. Nenhum dos dois muda o que é atualizado.</string>
+    <string name="notify_follows_hint">Na página de uma inscrição ou no cartão dela em Inscrições, o sino diz se ela avisa e Mostrar em Pendentes diz se ela aparece em Pendentes. Nenhum dos dois muda o que é atualizado.</string>
     <string name="refresh_battery">Limites de bateria</string>
     <string name="refresh_battery_hint">O que as configurações de bateria do Android fazem com a atualização em segundo plano</string>
 </resources>

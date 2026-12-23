@@ -33,7 +33,8 @@ import kotlin.test.assertEquals
 class ViewColumnSliderTest : UiTest() {
     @Test
     fun viewMenuShowsTheColumnSliderOnAPhoneInPortrait() {
-        for (screen in LayoutScreen.entries) {
+        // why: one card of these fills a phone, so there is no count to choose
+        for (screen in LayoutScreen.entries.filterNot { it.rowCard }) {
             runComposeUiTest {
                 val lib = testGraph()
                 runBlocking { lib.prefs.set(screen.pref, FeedDensity(columns = 2)) }

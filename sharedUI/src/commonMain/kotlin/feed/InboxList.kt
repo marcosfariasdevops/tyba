@@ -165,7 +165,7 @@ internal fun InboxList(
     if (!placed) {
         val from = (state.firstVisibleItemIndex - 1).coerceAtLeast(0)
         val first = groups?.drop(from)?.take(FIRST_CARDS)
-        first?.forEach { key(it.key.id) { LoadEntries(it.key, entries, loaded) } }
+        first?.forEach { group -> key(group.key.id) { LoadEntries(group.key, entries) { loaded[group.key.id] = it } } }
         if (first == null || first.any { it.key.id !in loaded }) {
             InboxSkeleton(columns, margin)
             return
@@ -227,13 +227,14 @@ internal fun InboxList(
     }
 }
 
-/** Puts the pending entries of [group] in [into], for a list that waits for them. */
+/** Hands the pending entries of [group] to [onLoaded], for a list that waits for them. */
 @Composable
-private fun LoadEntries(group: InboxGroupKey, entries: (InboxGroupKey) -> Flow<List<InboxEvent>>, into: MutableMap<String, List<InboxEvent>>) {
+private fun LoadEntries(group: InboxGroupKey, entries: (InboxGroupKey) -> Flow<List<InboxEvent>>, onLoaded: (List<InboxEvent>) -> Unit) {
     val flow = remember(group) { entries(group) }
     val owner = LocalLifecycleOwner.current
+    val hand by rememberUpdatedState(onLoaded)
     LaunchedEffect(flow, owner) {
-        owner.repeatOnLifecycle(Lifecycle.State.STARTED) { flow.collect { into[group.id] = it } }
+        owner.repeatOnLifecycle(Lifecycle.State.STARTED) { flow.collect { hand(it) } }
     }
 }
 
