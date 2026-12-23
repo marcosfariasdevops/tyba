@@ -56,6 +56,7 @@ import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
@@ -83,6 +84,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.toPlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.IconAction
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ItemAction
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ItemMenu
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalContentGate
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalShell
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.MediaItemUi
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.OverflowItem
@@ -143,14 +145,14 @@ internal fun DownloadRow(shown: ShownDownload, items: Map<String, MediaItemUi>, 
     is ShownDownload.Series -> SeriesDownloadRow(shown.series, items, layout, events, onPlay, onOpen, modifier)
 }
 
-/** One download that is in no series; in the page of its series ([inSeries]) it says which entry it is and not whose. */
+/** One download that is in no series; in the page of its series ([inSeries]) it says which entry it is and not whose, and is blurred with it ([seriesBlurred]). */
 @Composable
-internal fun ItemDownloadRow(e: DownloadEntry, shown: MediaItemUi?, layout: RowLayout, events: RowEvents, onPlay: (PlayItem) -> Unit, modifier: Modifier = Modifier, inSeries: Boolean = false) {
+internal fun ItemDownloadRow(e: DownloadEntry, shown: MediaItemUi?, layout: RowLayout, events: RowEvents, onPlay: (PlayItem) -> Unit, modifier: Modifier = Modifier, inSeries: Boolean = false, seriesBlurred: Boolean = false) {
     val ui = remember(e, shown) { shown ?: MediaItemUi(e.toPlayItem()) }
     val item = ui.item
     val visibility = rememberVisibility(item)
     if (visibility == ContentVisibility.HIDE) return
-    val blurred = visibility == ContentVisibility.BLUR
+    val blurred = seriesBlurred || visibility == ContentVisibility.BLUR
     val done = e.status == DownloadStatus.DONE
     val who = if (inSeries) e.entry?.let { entryLabel(Terms.of(e.type), it.section, it.number) } else creatorLine(item)
     val play = playAction(e.type.readable) { onPlay(item) }
@@ -169,12 +171,39 @@ internal fun ItemDownloadRow(e: DownloadEntry, shown: MediaItemUi?, layout: RowL
     )
 }
 
+/** How the gate shows a series: blurred as soon as one of its rows is, as a source may rate only some of them. */
+@Composable
+internal fun rememberVisibility(s: SeriesDownloads): ContentVisibility {
+    val gate = LocalContentGate.current
+    return remember(s, gate) {
+        val rows = s.rows.map { gate.visibility(it) }
+        when {
+            ContentVisibility.BLUR in rows -> ContentVisibility.BLUR
+            ContentVisibility.SHOW in rows -> ContentVisibility.SHOW
+            else -> ContentVisibility.HIDE
+        }
+    }
+}
+
+/** A title that reads as dots while it is [blurred]. */
+@Composable
+internal fun GatedTitle(title: String, blurred: Boolean, style: TextStyle, modifier: Modifier = Modifier, maxLines: Int = 2) {
+    val label = stringResource(CoreRes.string.sfw_blurred)
+    Text(
+        if (blurred) title.masked() else title,
+        modifier.sfwBlur(blurred).then(if (blurred) Modifier.semantics { contentDescription = label } else Modifier),
+        style = style,
+        maxLines = maxLines,
+        overflow = TextOverflow.Ellipsis,
+    )
+}
+
 /** The downloads of a series as one row: how many are there, what is still going on, and one button for all of them, which plays the first one left to see once nothing is. */
 @Composable
 private fun SeriesDownloadRow(s: SeriesDownloads, items: Map<String, MediaItemUi>, layout: RowLayout, events: DownloadsEvents, onPlay: (PlayItem) -> Unit, onOpen: (SeriesDownloads) -> Unit, modifier: Modifier) {
     val first = s.rows.first()
     val item = remember(first) { first.toPlayItem() }
-    val visibility = rememberVisibility(item)
+    val visibility = rememberVisibility(s)
     if (visibility == ContentVisibility.HIDE) return
     val alone = s.rows.singleOrNull()
     val state = rowState(s.rows)
@@ -312,7 +341,6 @@ private fun RowCard(
     val type = MaterialTheme.typography
     val shape = MaterialTheme.shapes.large
     val label = stringResource(state.label)
-    val blurredLabel = stringResource(CoreRes.string.sfw_blurred)
     val more = stringResource(CoreRes.string.common_more)
     var open by remember { mutableStateOf(false) }
     // why: kept once the menu closes, which fades out where it stood
@@ -344,13 +372,7 @@ private fun RowCard(
             Row(Modifier.fillMaxWidth().heightIn(min = 80.dp).padding(start = Spacing.md, top = Spacing.sm, end = Spacing.xs, bottom = Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
                 Box(Modifier.width(COVER)) { cover() }
                 Column(Modifier.weight(1f).padding(horizontal = Spacing.md)) {
-                    Text(
-                        if (blurred) title.masked() else title,
-                        Modifier.sfwBlur(blurred).then(if (blurred) Modifier.semantics { contentDescription = blurredLabel } else Modifier),
-                        style = type.titleSmall,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis,
-                    )
+                    GatedTitle(title, blurred, type.titleSmall)
                     val line = buildAnnotatedString {
                         meta.problem?.let { withStyle(SpanStyle(colors.error)) { append(it) } }
                         if (meta.problem != null && meta.facts.isNotEmpty()) append(" · ")

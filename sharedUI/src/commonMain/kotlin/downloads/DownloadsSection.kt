@@ -76,6 +76,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.chapterRanges
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.downloadKey
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.rowActions
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.usedBytes
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ContentVisibility
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.FeedKind
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.CardShape
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
@@ -126,6 +127,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.entryCountText
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.entryNumbers
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.gridLayout
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.loadingSkeletons
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.masked
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.paneSizeClass
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberBarScroll
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberBarSearch
@@ -424,7 +426,7 @@ private fun DownloadDialogs(state: DownloadsUiState, events: DialogEvents) {
     val s = state.selected
     if (state.confirmAll && s != null) {
         ConfirmDialog(
-            title = stringResource(Res.string.downloads_delete_all_title, s.title),
+            title = stringResource(Res.string.downloads_delete_all_title, if (rememberVisibility(s) == ContentVisibility.BLUR) s.title.masked() else s.title),
             text = stringResource(Res.string.downloads_delete_all_body, entryCountText(Terms.of(s.type).entry, s.rows.size)),
             confirmLabel = stringResource(CoreRes.string.common_delete),
             destructive = true,
@@ -518,13 +520,14 @@ private val ComicTile = 120.dp
 /** A series on the shelf: its cover with the count of done chapters and, while chapters are on their way, a progress ring; then its name and size. */
 @Composable
 internal fun SeriesTile(s: SeriesDownloads, selected: Boolean, modifier: Modifier = Modifier, onClick: () -> Unit) {
+    val blurred = rememberVisibility(s) == ContentVisibility.BLUR
     Column(
         modifier.clip(MaterialTheme.shapes.medium)
             .background(if (selected) MaterialTheme.colorScheme.secondaryContainer else Color.Transparent)
             .selectable(selected = selected, role = Role.RadioButton, onClick = onClick).padding(Spacing.sm).testTag("downloads-series-tile"),
     ) {
         Box {
-            Thumbnail(s.cover, s.type, Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.medium, aspect = s.coverAspect, itemSource = s.source)
+            Thumbnail(s.cover, s.type, Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.medium, aspect = s.coverAspect, blurred = blurred, itemSource = s.source)
             if (s.done > 0) {
                 Badge(Alignment.TopEnd) {
                     Row(horizontalArrangement = Arrangement.spacedBy(3.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -539,7 +542,7 @@ internal fun SeriesTile(s: SeriesDownloads, selected: Boolean, modifier: Modifie
                 }
             }
         }
-        Text(s.title, Modifier.padding(top = Spacing.sm), style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        GatedTitle(s.title, blurred, MaterialTheme.typography.titleSmall, Modifier.padding(top = Spacing.sm))
         Text(
             stringResource(Res.string.downloads_section, entryCountText(Terms.of(s.type).entry, s.rows.size), bytes(s.bytes)),
             style = MaterialTheme.typography.bodySmall,
@@ -560,6 +563,7 @@ private fun SeriesDownloadsPage(s: SeriesDownloads, items: Map<String, MediaItem
     val shell = LocalShell.current
     val notices = LocalNotices.current
     val scope = rememberCoroutineScope()
+    val blurred = rememberVisibility(s) == ContentVisibility.BLUR
     val pending = s.rows.filter { it.status != DownloadStatus.DONE }
     val done = s.rows.filter { it.status == DownloadStatus.DONE }
     val words = DeleteFinished.of(s.type)
@@ -584,15 +588,15 @@ private fun SeriesDownloadsPage(s: SeriesDownloads, items: Map<String, MediaItem
     }
     val seriesList = rememberLazyListState()
     Column(Modifier.fillMaxSize().testTag("downloads-series")) {
-        if (onBack != null) AppBar(s.title, onBack) { menu() }
+        if (onBack != null) AppBar(if (blurred) s.title.masked() else s.title, onBack) { menu() }
         Box(Modifier.fillMaxSize()) {
             LazyColumn(Modifier.fillMaxSize(), seriesList, contentPadding = PaddingValues(bottom = Spacing.lg)) {
                 item(key = "header", contentType = "header") {
                     Column(Modifier.padding(horizontal = inset, vertical = Spacing.sm)) {
                         Row {
-                            Thumbnail(s.cover, s.type, Modifier.width(72.dp), shape = MaterialTheme.shapes.medium, aspect = s.coverAspect, itemSource = s.source)
+                            Thumbnail(s.cover, s.type, Modifier.width(72.dp), shape = MaterialTheme.shapes.medium, aspect = s.coverAspect, blurred = blurred, itemSource = s.source)
                             Column(Modifier.weight(1f).padding(start = Spacing.md)) {
-                                if (onBack == null) Text(s.title, style = MaterialTheme.typography.titleLarge, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                                if (onBack == null) GatedTitle(s.title, blurred, MaterialTheme.typography.titleLarge)
                                 Text(seriesSummary(s, seriesWords(s)), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
                             if (onBack == null) {
@@ -619,14 +623,14 @@ private fun SeriesDownloadsPage(s: SeriesDownloads, items: Map<String, MediaItem
                 }
                 if (pending.isNotEmpty()) {
                     item(key = "pending", contentType = "title") { SectionHeader(stringResource(Res.string.downloads_in_progress, pending.size), inset = inset) }
-                    items(pending, key = { "${it.source}/${it.itemId}" }, contentType = { "chapter" }) { EntryRow(it, items, inset, events.row, onPlay) }
+                    items(pending, key = { "${it.source}/${it.itemId}" }, contentType = { "chapter" }) { EntryRow(it, items, blurred, inset, events.row, onPlay) }
                 }
                 if (done.isNotEmpty()) {
                     item(key = "done", contentType = "title") {
                         val numbers = entryNumbers(Terms.of(s.type), chapterRanges(done.mapNotNull { it.entry?.number }))
                         SectionHeader(stringResource(Res.string.downloads_section, stringResource(Res.string.downloads_status_done), numbers), inset = inset)
                     }
-                    items(done, key = { "${it.source}/${it.itemId}" }, contentType = { "chapter" }) { EntryRow(it, items, inset, events.row, onPlay) }
+                    items(done, key = { "${it.source}/${it.itemId}" }, contentType = { "chapter" }) { EntryRow(it, items, blurred, inset, events.row, onPlay) }
                 }
             }
             ListScrollbar(seriesList, Modifier.align(Alignment.CenterEnd).fillMaxHeight())
@@ -636,14 +640,14 @@ private fun SeriesDownloadsPage(s: SeriesDownloads, items: Map<String, MediaItem
 
 /** The row of one entry of a series: a chapter, or an episode with every action it has in the list. */
 @Composable
-private fun EntryRow(e: DownloadEntry, items: Map<String, MediaItemUi>, inset: Dp, row: RowEvents, onPlay: (PlayItem) -> Unit) {
-    if (e.type.readable) return ChapterRow(e, inset, row, onPlay)
-    ItemDownloadRow(e, items[downloadKey(e.source, e.itemId)], RowLayout(labelled = false), row, onPlay, Modifier.padding(horizontal = inset, vertical = Spacing.xs), inSeries = true)
+private fun EntryRow(e: DownloadEntry, items: Map<String, MediaItemUi>, blurred: Boolean, inset: Dp, row: RowEvents, onPlay: (PlayItem) -> Unit) {
+    if (e.type.readable) return ChapterRow(e, blurred, inset, row, onPlay)
+    ItemDownloadRow(e, items[downloadKey(e.source, e.itemId)], RowLayout(labelled = false), row, onPlay, Modifier.padding(horizontal = inset, vertical = Spacing.xs), inSeries = true, seriesBlurred = blurred)
 }
 
 /** A compact chapter row: its number, title and state, a thin bar while it downloads, and one button ([chapterAction]); a done one opens in the reader. */
 @Composable
-private fun ChapterRow(e: DownloadEntry, inset: Dp, row: RowEvents, onPlay: (PlayItem) -> Unit) {
+private fun ChapterRow(e: DownloadEntry, blurred: Boolean, inset: Dp, row: RowEvents, onPlay: (PlayItem) -> Unit) {
     val done = e.status == DownloadStatus.DONE
     val problem = e.status == DownloadStatus.FAILED || e.status == DownloadStatus.MISSING
     Row(
@@ -653,7 +657,7 @@ private fun ChapterRow(e: DownloadEntry, inset: Dp, row: RowEvents, onPlay: (Pla
     ) {
         Text(chapterNumber(e), Modifier.width(40.dp), style = MaterialTheme.typography.titleSmall, maxLines = 1)
         Column(Modifier.weight(1f).padding(vertical = Spacing.xs)) {
-            Text(e.title, style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            GatedTitle(e.title, blurred, MaterialTheme.typography.bodyMedium, maxLines = 1)
             Text(
                 downloadStatus(e),
                 style = MaterialTheme.typography.bodySmall,
