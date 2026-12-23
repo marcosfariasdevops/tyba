@@ -8,6 +8,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotDisplayed
@@ -25,6 +26,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.test.performMouseInput
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.pressKey
 import androidx.compose.ui.test.requestFocus
 import io.gitlab.marcosfariasdev.tyba.sharedui.TestHost
@@ -225,6 +227,35 @@ class SettingsListDetailTest : UiTest() {
         assertTrue(hint(SettingsCategory.APPEARANCE).isEmpty())
         onNodeWithText(s(SettingsCategory.APPEARANCE.title)).performKeyInput { pressKey(Key.Tab) }
         waitUntil { hint(SettingsCategory.PLAYBACK).isNotEmpty() }
+    }
+
+    @Test fun aLongPressShowsWhatTheFocusedCategoryHolds() = runComposeUiTest(400, 1000) {
+        val graph = testGraph()
+        setContent { TestHost(graph) { SettingsScreen(null, {}, null, slots = rememberSettingsSlots(lock = null, onJoinWatch = {})) } }
+        fun hint() = onAllNodesWithText(s(SettingsCategory.READING.hint)).fetchSemanticsNodes()
+        val item = onNodeWithText(s(SettingsCategory.READING.title))
+        item.requestFocus()
+        mainClock.advanceTimeBy(1_000)
+        waitForIdle()
+        assertTrue(hint().isEmpty())
+        mainClock.autoAdvance = false
+        item.performTouchInput { down(center) }
+        mainClock.advanceTimeBy(1_000)
+        assertTrue(hint().isNotEmpty())
+        item.performTouchInput { up() }
+        mainClock.autoAdvance = true
+    }
+
+    @Test fun aScreenReaderReadsWhatACategoryHoldsWithItsName() {
+        val said = listOf(SettingsCategory.APPEARANCE, SettingsCategory.NETWORK).map { "${s(it.title)}, ${s(it.hint)}" }
+        listOf(400, 1300).forEach { width ->
+            runComposeUiTest(width, 1000) {
+                val graph = testGraph()
+                val shell = if (width == 400) testShell() else testShell(rail = true, large = true)
+                setContent { TestHost(graph, shell = shell) { SettingsScreen(null, {}, null, slots = rememberSettingsSlots(lock = null, onJoinWatch = {})) } }
+                said.forEach { onNodeWithContentDescription(it).assert(hasClickAction()) }
+            }
+        }
     }
 
     @Test fun theOpenCategoryLeavesTheNextOneFreeToClick() = runComposeUiTest(1300, 900) {
