@@ -1602,14 +1602,15 @@ fun viewIcon(d: FeedDensity): ImageVector = if (d.list) Icons.AutoMirrored.Fille
 /**
  * The layout options of a [screen], open over it until [onDismiss]; [ViewAction] opens them, or an item of the screen's overflow menu. Where the Feed's View
  * pane levitates (a one-pane window) they are a bottom sheet; from expanded they are a menu under what they are drawn beside, as the item menu is.
+ * [autoColumns] is how many columns Auto's grid has here, on a screen that does not leave it to [LayoutScreen.columnsFor].
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun ViewOptions(screen: LayoutScreen, current: FeedDensity?, width: Dp, onSet: (FeedDensity) -> Unit, onDismiss: () -> Unit, extra: @Composable () -> Unit = {}) {
+fun ViewOptions(screen: LayoutScreen, current: FeedDensity?, width: Dp, onSet: (FeedDensity) -> Unit, onDismiss: () -> Unit, extra: @Composable () -> Unit = {}, autoColumns: Int? = null) {
     val body: @Composable (Modifier) -> Unit = { m ->
         Column(m.testTag("view-options")) {
             Text(stringResource(CoreRes.string.feed_view), Modifier.padding(bottom = Spacing.md).semantics { heading() }, style = MaterialTheme.typography.titleMedium)
-            LayoutPanel(screen, current ?: screen.default, width.value.toInt(), onSet)
+            LayoutPanel(screen, current ?: screen.default, width.value.toInt(), autoColumns, onSet)
             extra()
         }
     }
@@ -1624,8 +1625,8 @@ fun ViewOptions(screen: LayoutScreen, current: FeedDensity?, width: Dp, onSet: (
 fun columnCount(n: Int) = if (n == 1) stringResource(CoreRes.string.layout_one) else stringResource(CoreRes.string.layout_columns, n)
 
 @Composable
-fun LayoutPanel(screen: LayoutScreen, d: FeedDensity, w: Int, set: (FeedDensity) -> Unit) = Column(Modifier.fillMaxWidth()) {
-    val shown = screen.columnsFor(d, w, LocalCompactWindow.current)
+fun LayoutPanel(screen: LayoutScreen, d: FeedDensity, w: Int, autoColumns: Int?, set: (FeedDensity) -> Unit) = Column(Modifier.fillMaxWidth()) {
+    val shown = autoColumns.takeIf { d == FeedDensity.AUTO } ?: screen.columnsFor(d, w, LocalCompactWindow.current)
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween)) {
         // why: a column count means something else in the other mode, so switching starts from Auto
         ModeToggle(!d.list, Icons.Default.GridView, stringResource(CoreRes.string.layout_grid), ButtonGroupDefaults.connectedLeadingButtonShapes()) { set(FeedDensity.AUTO) }

@@ -10,6 +10,7 @@ import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasScrollToIndexAction
 import androidx.compose.ui.test.hasTestTag
@@ -21,6 +22,8 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performCustomAccessibilityActionWithLabel
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.waitUntilAtLeastOneExists
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentRating
@@ -90,7 +93,7 @@ class MediaLinkScreenTest : UiTest() {
 
     private fun ComposeUiTest.openMember(n: Int) {
         waitUntil(timeoutMillis = 5_000) { onAllNodesWithTag("link-tab-member").fetchSemanticsNodes().size > n }
-        onAllNodesWithTag("link-tab-member")[n].performClick()
+        onAllNodesWithTag("link-tab-member")[n].performScrollTo().performClick()
         waitUntilAtLeastOneExists(hasTestTag("link-member"), 5_000)
     }
 
@@ -280,11 +283,40 @@ class MediaLinkScreenTest : UiTest() {
         waitUntilAtLeastOneExists(entry("Upload 45"), 5_000)
     }
 
+    @Test fun aMembersTabIsBackAtItsRowAfterRecent() = runComposeUiTest(420, 1000) {
+        open { link ->
+            val code = """globalThis.extension = {
+  async creator(id) { return { id, name: "Pier films", url: "https://t.test/c" }; },
+  async uploads(id) { return { items: Array.from({ length: 60 }, (_, i) => ({ id: "u" + i, type: "video", title: "Upload " + (i + 10), url: "https://t.test/u" + i })) }; } };"""
+            install(code)
+            val pier = Subscription("t.ext", "pier", "Pier films")
+            db.subscriptions().insertIgnore(listOf(pier))
+            mediaLinkRepository.addToMediaLink(link, pier.asMember())
+        }
+        openMember(2)
+        waitUntilAtLeastOneExists(entry("Upload 10"), 10_000)
+        onNode(hasScrollToIndexAction()).performScrollToNode(entry("Upload 45"))
+        waitForIdle()
+        val top = onAllNodes(entry("Upload 45")).onFirst().getUnclippedBoundsInRoot().top.value
+        // why: the row of tabs is wider than the page, and a tab out of it takes no click
+        onNodeWithTag("link-tab-recent").performScrollTo().performClick()
+        waitUntil(timeoutMillis = 5_000) { onAllNodesWithTag("link-member").fetchSemanticsNodes().isEmpty() }
+        onNode(hasScrollToIndexAction()).performScrollToIndex(10)
+        onAllNodesWithTag("link-tab-member")[2].performScrollTo().performClick()
+        waitUntilAtLeastOneExists(entry("Upload 45"), 10_000)
+        waitForIdle()
+        assertEquals(top, onAllNodes(entry("Upload 45")).onFirst().getUnclippedBoundsInRoot().top.value, 1f)
+    }
+
+    private suspend fun TestGraph.install(code: String) {
+        val manifest = """{"id":"t.ext","name":"T","version":"1.0.0","minApi":"2.0.0","audience":"general","domains":["t.test"],"capabilities":["creator"]}"""
+        extensions.installUnsigned(parseUnsignedExtension(manifest.encodeToByteArray(), code.encodeToByteArray()), approved = setOf("t.test"))
+    }
+
     /** Adds a followed series of a general source to [link], whose own rating is known only once its source is asked. */
     private suspend fun TestGraph.addUnreadEroticSeries(link: Long) {
         val code = """globalThis.extension = { async series(id) { return { id, title: "Night lamps", url: "https://t.test/s", contentRating: "erotica", sections: [] }; } };"""
-        val manifest = """{"id":"t.ext","name":"T","version":"1.0.0","minApi":"2.0.0","audience":"general","domains":["t.test"],"capabilities":["creator"]}"""
-        extensions.installUnsigned(parseUnsignedExtension(manifest.encodeToByteArray(), code.encodeToByteArray()), approved = setOf("t.test"))
+        install(code)
         val night = Subscription("t.ext", "night", "Night lamps", kind = SubscriptionKind.SERIES)
         db.subscriptions().insertIgnore(listOf(night))
         mediaLinkRepository.addToMediaLink(link, night.asMember(ContentType.COMIC))

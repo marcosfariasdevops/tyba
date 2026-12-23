@@ -111,7 +111,7 @@ private fun Synopsis(s: DetailSynopsis, style: TextStyle, tag: String) = LinkedT
 private class FactLine(val kind: DetailFactKind, val values: List<DetailTag>) {
     constructor(kind: DetailFactKind, value: String?) : this(kind, listOf(DetailTag(value.orEmpty())))
 
-    constructor(fact: DetailFact) : this(fact.kind, listOf(DetailTag(fact.value, fact.onOpen)))
+    constructor(fact: DetailFact) : this(fact.kind, fact.values)
 }
 
 /** What [identity] states about itself and [about]'s own facts, which win over it, in the order of [DetailFactKind]. */

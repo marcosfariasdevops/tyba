@@ -2,6 +2,7 @@ package io.gitlab.marcosfariasdev.tyba.sharedui.detail
 
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.ScrollState
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -42,9 +43,18 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.node.ModifierNodeElement
+import androidx.compose.ui.node.requireLayoutCoordinates
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.relocation.BringIntoViewModifierNode
+import androidx.compose.ui.relocation.bringIntoView
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -55,11 +65,13 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentRating
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.FeedDensity
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ContentVisibility
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.HiddenBy
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.BarAction
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.BarScroll
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.GateOrEmpty
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.GridLayout
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.HeaderBeside
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalContentGate
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalGridMargin
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.MediaGrid
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.RefreshBox
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Spacing
@@ -67,11 +79,12 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.atLeastExpanded
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.barColour
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.barScroll
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.gridLayout
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.imageActionColors
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.masked
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.pageActionColors
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.paneSizeClass
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.about_title
-import kotlinx.coroutines.flow.first
 import org.jetbrains.compose.resources.stringResource
 
 /** The two halves of a detail page on one pane. */
@@ -95,11 +108,24 @@ class DetailContents(
     val sections: DetailSections? = null,
     /** [items] are only the loading rows so far. Once they are the real ones, a page the user comes back to returns to the row it was left at. */
     val loading: Boolean = false,
+    /** The contents' own search, when they have one. */
+    val search: DetailSearch? = null,
+    /** What the page's overflow has first in one column, about the contents: their View, which is a button of the bar over them from expanded. */
+    val overflow: List<DetailAction> = emptyList(),
 )
 
 /**
+ * A search of the contents. [open] is its button, in the header's row of actions while a creator's header shows and else in the bar ([DetailBar.search]).
+ * While [query] is not null the screen's bar is the field, and in one column the contents take the page: no header, and no About among their tabs. They
+ * start at their first row for each new query and return to where they were with the last.
+ */
+@Immutable
+class DetailSearch(val query: String?, val open: DetailAction)
+
+/**
  * The contents' own tabs, [selected] by key, in one row with About, so a page has no tab row under another. They stay from expanded, where About is
- * in the supporting pane; a single section only names the contents' tab. The rows are always the selected section's.
+ * in the supporting pane; a single section only names the contents' tab. The rows are always the selected section's. The tabs hold still while the rows
+ * scroll, and each section keeps the row it was left at.
  */
 @Immutable
 class DetailSections(val all: List<DetailSection>, val selected: String, val onSelect: (key: String) -> Unit)
@@ -120,12 +146,13 @@ class DetailSection(
 /**
  * A page's tab and scroll positions, kept across a resize, Back and process death. Contents, About and the supporting pane each have their own;
  * a wide page shows everything, whatever [tab] says, and the narrow one comes back to it. [contentsGrid] counts the page's header and tabs
- * before the rows on a narrow page and only the rows on a wide one, so paging counts from its end.
+ * before the rows on a narrow page and only the rows on a wide one or while they are searched, so paging counts from its end.
  */
 @Stable
 class DetailPageState internal constructor(
     private val picked: MutableState<DetailTab>,
-    private val wide: MutableState<Boolean?>,
+    private val bare: MutableState<Boolean?>,
+    private val places: MutableState<Map<String, Pair<Int, Int>>>,
     val contentsGrid: LazyGridState,
     val aboutGrid: LazyGridState,
     val paneScroll: ScrollState,
@@ -136,12 +163,20 @@ class DetailPageState internal constructor(
     private var left: Pair<Int, Int>? = null
     private var settled = false
 
+    // why: the row a section goes back to once its rows are in, for the same reason; the grid cannot hold it, as what was on screen has gone
+    private var awaited: Pair<Int, Int>? = null
+
+    // why: what the contents were at the last arrangement, to tell what changed since
+    private var section: String? = null
+    private var query: String? = null
+    private var arranged = false
+
     fun select(tab: DetailTab) {
         if (tab == picked.value) return
         val from = gridOf(picked.value)
         val to = gridOf(tab)
         // why: both grids start with the header, so it stays where it is under the tap; once it is scrolled away the other tab starts under its tabs, not at a header again
-        if (wide.value != true) {
+        if (bare.value != true) {
             if (from.firstVisibleItemIndex == 0) {
                 to.requestScrollToItem(0, from.firstVisibleItemScrollOffset)
             } else if (to.firstVisibleItemIndex == 0) {
@@ -152,58 +187,107 @@ class DetailPageState internal constructor(
     }
 
     /**
-     * Moves the contents to the same row when the page turns [beside] or back, since only the narrow list has [lead] items of the page (header, tabs)
-     * before the rows. Contents at their start show the header again, and a header or tabs at the top give the first row.
+     * Keeps the contents' place as the page changes around them. When it turns [bare], with nothing of its own before the rows, or back, they move to the same
+     * row, as the other list has [lead] items of the page (header, tabs) before it: contents at their start show the header again, and a header or tabs at
+     * the top give the first row. [cover] is how much of the narrow list its tabs hide once they are stuck to its top. A [section] picked shows the row it was left at under its tabs; one left at its start, a header that shows if there is one. A new [query] starts at the
+     * first row, and without one they are back where they were. While the rows are only [loading] ones, a row to go back to waits for [settle].
      */
     // why: a grid left alone holds its place by the first item's key, which hides the header above that row, and a restored grid has only the index
-    internal fun arrange(beside: Boolean, lead: Int) {
-        shift(beside, lead)
+    internal fun arrange(bare: Boolean, lead: Int, cover: Int, section: String?, query: String?, loading: Boolean) {
+        val wasBare = this.bare.value ?: bare
+        val opened = arranged && this.query == null && query != null
+        val closed = arranged && this.query != null && query == null
+        // why: the sections are not known until the page's header loads, and the first one known is the one the place is of
+        val switched = this.section != null && section != null && this.section != section
+        val leaving = this.section.orEmpty()
+        val at = awaited ?: row(wasBare, lead, cover)
+        if (this.query == null && (switched || opened)) places.value = placed(places.value, leaving, at)
+        when {
+            closed || (switched && query == null) -> {
+                val place = places.value[section.orEmpty()]
+                // why: a section shorter than the page brings the header back by itself, so one that shows does not say the others are at their start
+                val header = place == null && !bare && !closed && contentsGrid.firstVisibleItemIndex == 0
+                if (header) forget() else goTo(place, bare, lead, cover, loading, tabs = switched)
+            }
+
+            query != null && (switched || (arranged && query != this.query && !(opened && query.isEmpty()))) -> {
+                forget()
+                contentsGrid.requestScrollToItem(0)
+            }
+
+            // why: contents at their start are a page nobody has scrolled, whose header shows
+            wasBare != bare -> goTo(at?.takeUnless { wasBare && it == START }, bare, lead, cover, loading, tabs = false)
+        }
+        this.bare.value = bare
+        this.section = section ?: this.section
+        this.query = query
+        arranged = true
         if (left == null) left = contentsGrid.firstVisibleItemIndex to contentsGrid.firstVisibleItemScrollOffset
     }
 
-    /** Forgets the row the page was left at once the contents are scrolled: whoever scrolls the loading rows has picked another place. */
+    /** Forgets the row the contents would go back to whenever they are scrolled: whoever scrolls the loading rows has picked another place. */
     // why: a request to scroll, as the page's own are, is not a scroll in progress; a drag, a wheel or a key is
-    internal suspend fun settleOnScroll() {
-        snapshotFlow { contentsGrid.isScrollInProgress }.first { it }
+    internal suspend fun settleOnScroll() = snapshotFlow { contentsGrid.isScrollInProgress }.collect { if (it) forget() }
+
+    private fun forget() {
         settled = true
+        awaited = null
     }
 
-    /** Puts the contents back at the row the page was left at, once, when their real rows are in. */
-    internal fun settle() {
+    /** Puts the contents back at the row the page or their section was left at, once, when their real rows are in; [bare], [lead] and [cover] are [arrange]'s. */
+    internal fun settle(bare: Boolean, lead: Int, cover: Int) {
+        val row = awaited
+        awaited = null
+        if (row != null) show(row, bare, lead, cover, tabs = false)
         if (settled) return
         settled = true
         val (index, offset) = left ?: return
         if (index > contentsGrid.firstVisibleItemIndex) contentsGrid.requestScrollToItem(index, offset)
     }
 
-    private fun shift(beside: Boolean, lead: Int) {
-        val was = wide.value
-        if (was == beside) return
-        wide.value = beside
-        if (was == null) return
-        val first = contentsGrid.firstVisibleItemIndex
-        val offset = contentsGrid.firstVisibleItemScrollOffset
-        when {
-            beside && first < lead -> contentsGrid.requestScrollToItem(0)
-            beside -> contentsGrid.requestScrollToItem(first - lead, offset)
-            first == 0 && offset == 0 -> contentsGrid.requestScrollToItem(0)
-            else -> contentsGrid.requestScrollToItem(first + lead, offset)
+    /** The row at the top of the contents, under any tabs, counted without the page's own [lead] items, and how far into it; null while the header shows. */
+    private fun row(bare: Boolean, lead: Int, cover: Int): Pair<Int, Int>? {
+        // why: loading rows may be too few to hold the place of a page come back to
+        val (first, offset) = left.takeUnless { settled } ?: (contentsGrid.firstVisibleItemIndex to contentsGrid.firstVisibleItemScrollOffset)
+        return when {
+            bare -> first to offset
+            first >= lead -> first - lead to offset + cover
+            first == TABS_INDEX && cover > 0 -> 0 to offset
+            else -> null
         }
+    }
+
+    private fun placed(all: Map<String, Pair<Int, Int>>, section: String, row: Pair<Int, Int>?) = if (row == null) all - section else all + (section to row)
+
+    /** Goes to [row] as [show] does, at once or, while there are only [loading] rows, first to their start and to [row] when [settle] is called. */
+    private fun goTo(row: Pair<Int, Int>?, bare: Boolean, lead: Int, cover: Int, loading: Boolean, tabs: Boolean) {
+        settled = true
+        awaited = row.takeIf { loading }
+        show(if (loading && row != null) START else row, bare, lead, cover, tabs)
+    }
+
+    /** Goes to [row], or without one to the start: the header, or the [tabs] when it was not in view. */
+    private fun show(row: Pair<Int, Int>?, bare: Boolean, lead: Int, cover: Int, tabs: Boolean) = when {
+        row == null -> contentsGrid.requestScrollToItem(if (bare || !tabs) 0 else TABS_INDEX)
+        bare -> contentsGrid.requestScrollToItem(row.first, row.second)
+        else -> contentsGrid.requestScrollToItem(row.first + lead, row.second - cover)
     }
 
     private fun gridOf(tab: DetailTab) = if (tab == DetailTab.ABOUT) aboutGrid else contentsGrid
 }
 
 private const val TABS_INDEX = 1
+private val START = 0 to 0
 
 @Composable
 fun rememberDetailPageState(): DetailPageState {
     val picked = rememberSaveable { mutableStateOf(DetailTab.CONTENTS) }
-    val wide = rememberSaveable { mutableStateOf<Boolean?>(null) }
+    val bare = rememberSaveable { mutableStateOf<Boolean?>(null) }
+    val places = rememberSaveable { mutableStateOf(emptyMap<String, Pair<Int, Int>>()) }
     val contents = rememberLazyGridState()
     val about = rememberLazyGridState()
     val pane = rememberScrollState()
-    return remember(picked, wide, contents, about, pane) { DetailPageState(picked, wide, contents, about, pane) }
+    return remember(picked, bare, places, contents, about, pane) { DetailPageState(picked, bare, places, contents, about, pane) }
 }
 
 /**
@@ -214,7 +298,8 @@ fun rememberDetailPageState(): DetailPageState {
  * Without [contents] the page stays one column at every width. A page whose contents are still to load passes them from its first composition, with
  * loading rows and [DetailContents.loading]: null meanwhile, it would show another layout and lose the row it was left at.
  *
- * The cover's colour is behind the top of the page, bar included ([backdropColour]); from expanded each pane has it.
+ * The cover's colour is behind the top of the page, bar included ([backdropColour]); from expanded each pane has it. A creator's banner is in its place over
+ * the header, across the page or the pane, and only the contents beside it have the colour ([CreatorBanner]).
  *
  * A screen adopts it by mapping its state to a [DetailModel] and its list to [DetailContents], and drawing its `AppBar` in [bar] with what
  * [DetailBar] gives it. The bar holds Back, View and what is not in the header, and is over the contents alone from expanded; [barScroll]
@@ -243,43 +328,72 @@ fun DetailPage(
     val visibility = identity.visibility()
     val about = model.about.takeIf { visibility == ContentVisibility.SHOW }
     val beside = contents != null && paneSizeClass(width).atLeastExpanded
-    val grid = if (about != null && contents != null && state.tab == DetailTab.ABOUT) state.aboutGrid else state.contentsGrid
+    val searching = contents?.search?.query != null
+    // why: with the header beside them or put away for a search, the rows are the whole list and their tabs are over it
+    val bare = beside || searching
+    val grid = if (about != null && contents != null && !searching && state.tab == DetailTab.ABOUT) state.aboutGrid else state.contentsGrid
     var paneHeader by remember { mutableIntStateOf(0) }
     val headerGone by remember(state, grid, beside) { derivedStateOf { if (beside) paneHeader in 1..state.paneScroll.value else grid.firstVisibleItemIndex > 0 } }
     val ownTabs = contents?.sections.needTabs()
-    // why: only the rows the narrow list has and the wide one lacks move a row's place, and the sections' tabs are in both
-    val lead = TABS_INDEX + (if (contents != null && (about != null || ownTabs)) 1 else 0) - (if (ownTabs) 1 else 0)
+    val lead = TABS_INDEX + (if (contents != null && (about != null || ownTabs)) 1 else 0)
+    val cover = if (ownTabs) with(LocalDensity.current) { SectionTabHeight.roundToPx() } else 0
+    val section = contents?.sections?.selected?.takeIf { it.isNotEmpty() }
     // why: runs before the grid is measured, so the contents never show at the other layout's place
     SideEffect {
-        state.arrange(beside, lead)
-        if (contents?.loading == false) state.settle()
+        state.arrange(bare, lead, cover, section, contents?.search?.query, contents?.loading == true)
+        if (contents?.loading == false) state.settle(bare, lead, cover)
     }
     LaunchedEffect(state) { state.settleOnScroll() }
     val hidden = visibility == ContentVisibility.HIDE
     var loaded by remember { mutableStateOf<String?>(null) }
+    var drawn by remember { mutableStateOf<String?>(null) }
     val onArt = remember { { url: String -> loaded = url } }
-    val backdrop = backdropColour(identity.art.takeUnless { hidden }, identity.source, visibility == ContentVisibility.BLUR, loaded)
+    val blurred = visibility == ContentVisibility.BLUR
+    val banner = identity.bannered?.banner.takeUnless { hidden }
+    val backdrop = backdropColour(identity.art.takeUnless { hidden }, identity.source, blurred, loaded, drawn)
     val title = when {
         hidden || !headerGone -> ""
-        visibility == ContentVisibility.BLUR -> identity.title.masked()
+        blurred -> identity.title.masked()
         else -> identity.title
     }
     val column: @Composable (Dp, Boolean) -> Unit = { columnWidth, headerBeside ->
         Box(Modifier.barScroll(barScroll).fillMaxSize()) {
-            if (headerBeside) {
-                Backdrop(backdrop, ContentsBackdrop)
-            } else {
-                Backdrop(backdrop, ColumnBackdrop, offset = { if (grid.firstVisibleItemIndex > 0) null else grid.firstVisibleItemScrollOffset })
+            when {
+                headerBeside -> Backdrop(backdrop, ContentsBackdrop)
+
+                searching -> Unit
+
+                banner != null -> {
+                    // why: the header goes up with the rows and with the bar over them, which leaves too
+                    val up = Modifier.graphicsLayer { translationY = if (headerGone) -size.height else (barScroll?.top?.state?.heightOffset ?: 0f) - grid.firstVisibleItemScrollOffset }
+                    CreatorBanner(banner, identity.source, blurred, columnBannerHeight(columnWidth), backdrop, up) { drawn = it }
+                }
+
+                else -> Backdrop(backdrop, ColumnBackdrop, offset = { if (grid.firstVisibleItemIndex > 0) null else grid.firstVisibleItemScrollOffset })
             }
             Column(Modifier.fillMaxSize()) {
                 val chrome = barColour()
-                val container by animateColorAsState(if (headerBeside || !headerGone) chrome.copy(alpha = 0f) else chrome, MaterialTheme.motionScheme.fastEffectsSpec())
-                bar(DetailBar(title, container, headerBeside, gate.ratingOf(identity)) { if (!headerBeside && !hidden) DetailMoreActions(model.actions, round = false) })
+                val headerShows = headerBeside || (!headerGone && !searching)
+                val container by animateColorAsState(if (headerShows) chrome.copy(alpha = 0f) else chrome, MaterialTheme.motionScheme.fastEffectsSpec())
+                val overImage = banner != null && !headerBeside && headerShows
+                bar(
+                    DetailBar(
+                        title,
+                        container,
+                        headerBeside,
+                        gate.ratingOf(identity),
+                        overImage,
+                        search = { if (!overImage && !hidden) contents?.search?.open?.let { BarAction(it.icon, it.label, it.onClick, it.enabled) } },
+                        actions = {
+                            if (!headerBeside && !hidden) DetailMoreActions(model.actions, round = overImage, contents?.overflow.orEmpty(), if (overImage) imageActionColors() else pageActionColors())
+                        },
+                    ),
+                )
                 if (hidden) {
                     Box(Modifier.weight(1f)) { GateOrEmpty(gate.emptiedBy(listOf(identity), { it.source.orEmpty() }, { it.rating }) ?: HiddenBy.AGE_LIMIT, onSfwOff) {} }
                 } else {
                     RefreshBox(refreshing, onRefresh ?: {}, enabled = onRefresh != null) {
-                        DetailColumn(model, about, contents, columnWidth, headerBeside, state, onSfwOff, onArt)
+                        DetailColumn(model, about, contents, columnWidth, headerBeside, chrome.takeIf { headerGone }, state, onSfwOff, onArt)
                     }
                 }
             }
@@ -293,11 +407,12 @@ fun DetailPage(
             tag,
             header = { paneWidth ->
                 Box {
-                    Backdrop(backdrop, PaneBackdrop)
+                    if (banner == null) Backdrop(backdrop, PaneBackdrop) else CreatorBanner(banner, identity.source, blurred, paneBannerHeight(), backdrop) { drawn = it }
                     Column {
                         // why: the pane reaches the top of the window, where a bar would keep clear of the system's; the header is gone once that room is scrolled away too
-                        val place = Modifier.onSizeChanged { paneHeader = it.height }.windowInsetsPadding(TopAppBarDefaults.windowInsets.only(WindowInsetsSides.Top)).padding(top = PaneTop)
-                        DetailHeader(model, paneWidth, Spacing.lg, onSfwOff, place, DetailHeaderPlace.PANE, onArt)
+                        val measured = Modifier.onSizeChanged { paneHeader = it.height }
+                        val place = if (banner == null) measured.windowInsetsPadding(TopAppBarDefaults.windowInsets.only(WindowInsetsSides.Top)).padding(top = PaneTop) else measured
+                        DetailHeader(model, paneWidth, Spacing.lg, onSfwOff, place, DetailHeaderPlace.PANE, onArt = onArt)
                         DetailAboutContent(model, titled = true, Modifier.padding(horizontal = Spacing.lg))
                     }
                 }
@@ -314,22 +429,55 @@ private val PaneTop = 20.dp
  * What a page gives the bar its screen draws: the [title], empty while any of the header shows and then the page's, masked when the gate blurs it; the
  * [container] to pass on to `AppBar`, clear over the backdrop; and [actions], the page's own to put last in the bar, of which there are none while a pane has them.
  * With the header [beside], the bar is over the contents alone and may hold their own controls, whose words go by [rating], as `DetailContents.items` does.
+ * [overImage] says a creator's banner is behind the bar, to pass on to `AppBar`; [search] is the button of the contents' search, before their View, while the
+ * header does not have it.
  */
 @Immutable
-class DetailBar(val title: String, val container: Color, val beside: Boolean, val rating: ContentRating?, val actions: @Composable () -> Unit)
+class DetailBar(
+    val title: String,
+    val container: Color,
+    val beside: Boolean,
+    val rating: ContentRating?,
+    val overImage: Boolean,
+    val search: @Composable () -> Unit,
+    val actions: @Composable () -> Unit,
+)
 
-/** The main column: the header unless it is [beside], the tabs when there is a choice, then the picked half. */
+/** The main column: the header unless it is [beside] or put away for a search, the tabs when there is a choice, in [stuck] once the header is gone, then the picked half. */
 @Composable
-private fun DetailColumn(model: DetailModel, about: DetailAbout?, contents: DetailContents?, width: Dp, beside: Boolean, state: DetailPageState, onSfwOff: () -> Unit, onArt: (url: String) -> Unit) {
-    val inColumn = about != null && !beside
-    val tabs = contents != null && (inColumn || contents.sections.needTabs())
+private fun DetailColumn(
+    model: DetailModel,
+    about: DetailAbout?,
+    contents: DetailContents?,
+    width: Dp,
+    beside: Boolean,
+    stuck: Color?,
+    state: DetailPageState,
+    onSfwOff: () -> Unit,
+    onArt: (url: String) -> Unit,
+) = Column {
+    val searching = contents?.search?.query != null
+    val bare = beside || searching
+    val inColumn = about != null && !bare
+    val sections = contents?.sections?.takeIf { it.needTabs() }
+    val tabs = contents != null && !bare && (inColumn || sections != null)
     val showsAbout = inColumn && (contents == null || state.tab == DetailTab.ABOUT)
     val shown = contents.takeUnless { showsAbout }
     val rating = LocalContentGate.current.ratingOf(model.identity)
     val layout = shown?.layout?.invoke(width) ?: gridLayout(FeedDensity(list = true), width, multiColumnList = false)
+    if (sections != null && bare) SectionTabs(sections, about = false, state)
     MediaGrid(layout, if (contents != null && showsAbout) state.aboutGrid else state.contentsGrid) {
-        if (!beside) item(key = "detail-header", span = { GridItemSpan(maxLineSpan) }, contentType = "detail-header") { DetailHeader(model, width, layout.inset, onSfwOff, place = DetailHeaderPlace.COLUMN, onArt = onArt) }
-        if (tabs) item(key = "detail-tabs", span = { GridItemSpan(maxLineSpan) }, contentType = "detail-tabs") { DetailTabs(contents, about = inColumn, state, layout.inset) }
+        if (!bare) {
+            item(key = "detail-header", span = { GridItemSpan(maxLineSpan) }, contentType = "detail-header") {
+                DetailHeader(model, width, layout.inset, onSfwOff, place = DetailHeaderPlace.COLUMN, search = contents?.search?.open, onArt = onArt)
+            }
+        }
+        if (tabs && sections != null) {
+            // why: clear while the header shows, as the backdrop reaches under the tabs
+            stickyHeader(key = "detail-tabs", contentType = "detail-tabs") { SectionTabs(sections, about = inColumn, state, Modifier.across(width).then(StuckFocus(stuck != null)).background(stuck ?: Color.Transparent)) }
+        } else if (tabs) {
+            item(key = "detail-tabs", span = { GridItemSpan(maxLineSpan) }, contentType = "detail-tabs") { ContentsAndAboutTabs(state.tab, contents.sections?.all?.singleOrNull()?.label ?: contents.label, state::select) }
+        }
         if (showsAbout) {
             item(key = "detail-about", span = { GridItemSpan(maxLineSpan) }, contentType = "detail-about") {
                 DetailAboutContent(model, titled = !tabs, Modifier.padding(horizontal = layout.inset))
@@ -339,18 +487,43 @@ private fun DetailColumn(model: DetailModel, about: DetailAbout?, contents: Deta
     }
 }
 
+/** As wide as the page, [width], from inside the grid's own margins, which are the same at both sides. */
+private fun Modifier.across(width: Dp) = layout { measurable, constraints ->
+    val full = width.roundToPx().coerceAtLeast(constraints.maxWidth)
+    val placeable = measurable.measure(constraints.copy(minWidth = full, maxWidth = full))
+    layout(constraints.maxWidth, placeable.height) { placeable.place((constraints.maxWidth - full) / 2, 0) }
+}
+
 // why: one section is the contents, so it shares two even tabs with About as any other page does, and needs none without it
 private fun DetailSections?.needTabs() = this != null && all.size > 1
 
-/** One row of tabs: the contents' [DetailSections], or the contents under one name, then About when it is in this column ([about]). */
+/**
+ * Keeps a tab that takes the focus from scrolling the list while the tabs are [stuck] to its top, where they are always in view: the list takes what is under
+ * its stuck header for hidden, the header's own tabs too.
+ */
+private data class StuckFocus(val stuck: Boolean) : ModifierNodeElement<StuckFocusNode>() {
+    override fun create() = StuckFocusNode(stuck)
+
+    override fun update(node: StuckFocusNode) {
+        node.stuck = stuck
+    }
+}
+
+private class StuckFocusNode(var stuck: Boolean) :
+    Modifier.Node(),
+    BringIntoViewModifierNode {
+    override suspend fun bringIntoView(childCoordinates: LayoutCoordinates, boundsProvider: () -> Rect?) {
+        if (stuck) return
+        bringIntoView { boundsProvider()?.translate(requireLayoutCoordinates().localPositionOf(childCoordinates)) }
+    }
+}
+
+/** One row of tabs across the page: the contents' [sections], then About when it is in this column ([about]). */
 @Composable
-private fun DetailTabs(contents: DetailContents, about: Boolean, state: DetailPageState, inset: Dp) {
-    val sections = contents.sections
-    if (sections == null || !sections.needTabs()) return ContentsAndAboutTabs(state.tab, sections?.all?.singleOrNull()?.label ?: contents.label, state::select)
+private fun SectionTabs(sections: DetailSections, about: Boolean, state: DetailPageState, modifier: Modifier = Modifier) {
     val showsAbout = about && state.tab == DetailTab.ABOUT
     val open = if (showsAbout) sections.all.size else sections.all.indexOfFirst { it.key == sections.selected }.coerceAtLeast(0)
-    // why: clear, as the backdrop reaches under the tabs
-    PrimaryScrollableTabRow(open, Modifier.testTag("detail-sections"), containerColor = Color.Transparent, minTabWidth = 0.dp, edgePadding = (inset - Spacing.md).coerceAtLeast(0.dp)) {
+    PrimaryScrollableTabRow(open, modifier.fillMaxWidth().testTag("detail-sections"), containerColor = Color.Transparent, minTabWidth = 0.dp, edgePadding = (LocalGridMargin.current - Spacing.md).coerceAtLeast(0.dp)) {
         sections.all.forEachIndexed { i, s ->
             val description = s.description
             SectionTab(
@@ -372,11 +545,13 @@ private fun DetailTabs(contents: DetailContents, about: Boolean, state: DetailPa
     }
 }
 
+private val SectionTabHeight = 48.dp
+
 @Composable
 private fun SectionTab(selected: Boolean, onClick: () -> Unit, modifier: Modifier, content: @Composable () -> Unit) = Tab(
     selected,
     onClick,
-    modifier.height(48.dp),
+    modifier.height(SectionTabHeight),
     selectedContentColor = MaterialTheme.colorScheme.primary,
     unselectedContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
 ) { Box(Modifier.padding(horizontal = Spacing.md)) { content() } }

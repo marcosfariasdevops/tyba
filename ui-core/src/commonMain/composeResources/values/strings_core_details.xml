@@ -35,6 +35,7 @@
     <string name="detail_fact_views">Views</string>
     <string name="detail_fact_likes">Likes</string>
     <string name="detail_fact_source">Source</string>
+    <string name="detail_fact_groups">Your groups</string>
     <string name="detail_fact_items">Items</string>
     <string name="detail_fact_schedule">Schedule</string>
     <string name="detail_fact_updated">Updated</string>

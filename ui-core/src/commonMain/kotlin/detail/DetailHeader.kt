@@ -1,6 +1,5 @@
 package io.gitlab.marcosfariasdev.tyba.sharedui.detail
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -10,6 +9,7 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -34,6 +34,7 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButtonColors
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -43,15 +44,10 @@ import androidx.compose.material3.ToggleButtonDefaults
 import androidx.compose.material3.TonalToggleButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.ReadOnlyComposable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
@@ -61,13 +57,12 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import coil3.compose.AsyncImage
-import coil3.compose.LocalPlatformContext
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentRating
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.EntryTerm
@@ -81,7 +76,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.Avatar
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.BarAction
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalContentGate
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Mosaic
-import io.gitlab.marcosfariasdev.tyba.sharedui.core.NotifyBellAction
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.OverflowAction
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.OverflowItem
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.RoundAction
@@ -92,9 +86,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.TybaTheme
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.atLeastMedium
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.entryCountText
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.masked
-import io.gitlab.marcosfariasdev.tyba.sharedui.core.mediaCorrection
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.pageActionColors
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.paneSizeClass
-import io.gitlab.marcosfariasdev.tyba.sharedui.core.sourceImageModel
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.typeLabel
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.a11y_sr_loading
@@ -158,22 +151,43 @@ enum class DetailHeaderPlace {
 }
 
 /** Text so large that names beside a cover would break inside their words on a phone. */
-private const val LARGE_TEXT = 1.5f
+internal const val LARGE_TEXT = 1.5f
 
 /**
  * A detail page's header (docs/ui.md): the art, the whole title, what identifies it, the primary action, the other actions and the user's
- * progress, in a header [width] wide whose text starts at [inset]. The art is beside the rest, or above it in a [DetailHeaderPlace.PANE] and for large
+ * progress, in a header [width] wide whose text starts at [inset]. A page's header of a creator with a banner is a [CreatorHeader]. The art is beside the rest, or above it in a [DetailHeaderPlace.PANE] and for large
  * text on a phone. [DetailPage] draws it; a surface that is not a page (the player's details) can draw it alone.
  *
  * It reads the content gate itself: hidden, it draws nothing; blurred, it keeps the media family, a masked title and the actions, without the
  * creator, source, counts, entry labels, messages or notice, and offers [onSfwOff].
+ *
+ * [search] is the button of the contents' own search, in the row of actions of a creator in one column.
  */
 @Composable
-fun DetailHeader(model: DetailModel, width: Dp, inset: Dp, onSfwOff: () -> Unit, modifier: Modifier = Modifier, place: DetailHeaderPlace = DetailHeaderPlace.ALONE, onArt: (url: String) -> Unit = {}) {
+fun DetailHeader(
+    model: DetailModel,
+    width: Dp,
+    inset: Dp,
+    onSfwOff: () -> Unit,
+    modifier: Modifier = Modifier,
+    place: DetailHeaderPlace = DetailHeaderPlace.ALONE,
+    search: DetailAction? = null,
+    onArt: (url: String) -> Unit = {},
+) {
     val identity = model.identity
     val visibility = identity.visibility()
     if (visibility == ContentVisibility.HIDE) return
     val blurred = visibility == ContentVisibility.BLUR
+    val end: @Composable () -> Unit = {
+        if (blurred) {
+            TextButton(onSfwOff) { ButtonContent(Icons.Default.Visibility, stringResource(CoreRes.string.gate_empty_sfw_off)) }
+        } else {
+            model.notice?.invoke()
+        }
+    }
+    // why: with no page around it there is nothing for the banner to be across
+    val creator = identity.bannered.takeUnless { place == DetailHeaderPlace.ALONE }
+    if (creator != null) return CreatorHeader(model, creator, width, inset, pane = place == DetailHeaderPlace.PANE, blurred, search, onArt, modifier, end)
     // why: docs/ui.md, the header can sit in a pane, so its own width decides
     val wide = paneSizeClass(width).atLeastMedium
     val stacked = place == DetailHeaderPlace.PANE || (!wide && LocalDensity.current.fontScale >= LARGE_TEXT)
@@ -183,7 +197,6 @@ fun DetailHeader(model: DetailModel, width: Dp, inset: Dp, onSfwOff: () -> Unit,
         verticalArrangement = Arrangement.spacedBy(Spacing.sm),
         horizontalAlignment = if (stacked) Alignment.CenterHorizontally else Alignment.Start,
     ) {
-        if (!blurred) identity.banner?.let { DetailBanner(it, identity.source, ((width - inset * 2) / 6).coerceAtMost(BannerMaxHeight)) }
         // why: on a phone the year and the source are in About, so the names stay as high as the cover
         val brief = place == DetailHeaderPlace.COLUMN && !wide && model.about != null
         when {
@@ -213,16 +226,12 @@ fun DetailHeader(model: DetailModel, width: Dp, inset: Dp, onSfwOff: () -> Unit,
                 DetailActionRow(model.actions, more = place != DetailHeaderPlace.COLUMN)
             }
         }
-        if (blurred) {
-            TextButton(onSfwOff) { ButtonContent(Icons.Default.Visibility, stringResource(CoreRes.string.gate_empty_sfw_off)) }
-        } else {
-            model.notice?.invoke()
-        }
+        end()
     }
 }
 
 /** What the buttons and the progress fill of a pane or a wide page, across which they would be bars; on a phone they fill it all. */
-private val ActionsWidth = Modifier.widthIn(max = Sizes.textMax).fillMaxWidth()
+internal val ActionsWidth = Modifier.widthIn(max = Sizes.textMax).fillMaxWidth()
 
 /** The art over the names and both over the buttons; the actions without a label share a line with the progress. */
 @Composable
@@ -242,29 +251,12 @@ private fun StackedHeader(model: DetailModel, blurred: Boolean, more: Boolean, o
     if (oneLine) DetailActionRow(model.actions, ActionsWidth, more) else LabelledActions(model.actions, ActionsWidth)
     if (icons > 0 && !oneLine) {
         Row(ActionsWidth, Arrangement.spacedBy(Spacing.sm), Alignment.CenterVertically) {
-            bell?.let { NotifyBellAction(it.mode, it.onMode, it.inInbox, it.onInbox) }
+            bell?.button?.invoke()
             if (more) DetailMoreActions(model.actions, round = true)
             if (shares) DetailProgressSummary(progress, Modifier.weight(1f).padding(start = Spacing.sm), Alignment.End)
         }
     }
     if (progress != null && !shares) DetailProgressSummary(progress, ActionsWidth)
-}
-
-private val BannerMaxHeight = 120.dp
-
-@Composable
-private fun DetailBanner(url: String, source: String?, height: Dp) {
-    var failed by remember(url) { mutableStateOf(false) }
-    if (failed) return
-    Box(Modifier.fillMaxWidth().height(height).clip(MaterialTheme.shapes.large).background(MaterialTheme.colorScheme.surfaceContainerHigh).testTag("detail-banner")) {
-        AsyncImage(
-            sourceImageModel(LocalPlatformContext.current, url, source),
-            null,
-            Modifier.fillMaxSize().mediaCorrection(),
-            onError = { failed = true },
-            contentScale = ContentScale.Crop,
-        )
-    }
 }
 
 /** The art beside a phone's names, or the large one of a pane and a wide page; the widths of each shape, whose heights follow. */
@@ -322,10 +314,18 @@ private fun DetailArtwork(art: DetailArt, identity: DetailIdentity, size: ArtSiz
 /** The names a header has room for; About lists every one. */
 private const val HEADER_CREATORS = 3
 
-/** The title, up to [HEADER_CREATORS] creators, then in one line what it is; [brief] leaves the year and the source to About. */
+/** The title, up to [HEADER_CREATORS] creators, then in one [line] what it is; [brief] leaves the year and the source to About. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun DetailNames(identity: DetailIdentity, blurred: Boolean, brief: Boolean, modifier: Modifier = Modifier, centred: Boolean = false) = Column(
+internal fun DetailNames(
+    identity: DetailIdentity,
+    blurred: Boolean,
+    brief: Boolean,
+    modifier: Modifier = Modifier,
+    centred: Boolean = false,
+    title: TextStyle = MaterialTheme.typography.headlineSmall,
+    line: TextStyle = if (centred) MaterialTheme.typography.bodySmall else MaterialTheme.typography.bodyMedium,
+) = Column(
     modifier,
     horizontalAlignment = if (centred) Alignment.CenterHorizontally else Alignment.Start,
 ) {
@@ -336,7 +336,7 @@ private fun DetailNames(identity: DetailIdentity, blurred: Boolean, brief: Boole
     Text(
         if (blurred) identity.title.masked() else identity.title,
         Modifier.semantics { heading() }.testTag("detail-title"),
-        style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.SemiBold),
+        style = title.copy(fontWeight = FontWeight.SemiBold),
         textAlign = align,
     )
     val creators = if (blurred) emptyList() else identity.creators.take(HEADER_CREATORS)
@@ -369,7 +369,7 @@ private fun DetailNames(identity: DetailIdentity, blurred: Boolean, brief: Boole
     if (facts.isNotEmpty()) {
         Text(
             facts.joinToString(" · "),
-            style = if (centred) MaterialTheme.typography.bodySmall else MaterialTheme.typography.bodyMedium,
+            style = line,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             textAlign = align,
         )
@@ -452,25 +452,26 @@ private const val ONE_LINE = 3
 private val DetailActions.labels: Int get() = listOfNotNull(save, follow).size + labelled.size
 private val DetailActions.labelled: List<DetailAction> get() = secondary.take((LABELS - listOfNotNull(save, follow).size).coerceAtLeast(0))
 private val DetailActions.unlabelled: List<DetailAction> get() = secondary.drop(labelled.size)
-private val DetailActions.bell: DetailBell? get() = follow?.takeIf { it.followed }?.bell
+private val DetailActions.bell: DetailBell? get() = follow?.takeIf { it.followed && !it.pending }?.bell
 
 /** How many buttons [DetailMoreActions] draws: the first action without a label, and the overflow with the others. */
 private val DetailActions.moreIcons: Int get() = (if (unlabelled.isEmpty()) 0 else 1) + (if (unlabelled.size > 1 || overflow.isNotEmpty()) 1 else 0)
 
 /**
- * Everything in [actions] but the primary one, as [DetailHeader] lays them out: the labelled buttons, the bell, and with [more] what has no label. A page
- * of several objects (a media link) draws it alone for the one that shows.
+ * Everything in [actions] but the primary one, as [DetailHeader] lays them out: the labelled buttons, [tall] ones where no primary is over them, the bell, the
+ * contents' [search], and with [more] what has no label. A page of several objects (a media link) draws it alone for the one that shows.
  */
 @Composable
-fun DetailActionRow(actions: DetailActions, modifier: Modifier = Modifier, more: Boolean = true) = LabelledActions(actions, modifier) {
-    actions.bell?.let { NotifyBellAction(it.mode, it.onMode, it.inInbox, it.onInbox) }
+fun DetailActionRow(actions: DetailActions, modifier: Modifier = Modifier, more: Boolean = true, search: DetailAction? = null, tall: Boolean = false) = LabelledActions(actions, modifier, tall) {
+    actions.bell?.button?.invoke()
+    search?.let { RoundAction(it.icon, it.label, it.onClick, Modifier.testTag("detail-search"), it.enabled) }
     if (more) DetailMoreActions(actions, round = true)
 }
 
 /** Save, Follow and what [labelled] leaves room for, as wide as each other, then [trailing] on the same line where it fits. */
 @OptIn(ExperimentalLayoutApi::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-private fun LabelledActions(actions: DetailActions, modifier: Modifier = Modifier, trailing: (@Composable () -> Unit)? = null) {
+private fun LabelledActions(actions: DetailActions, modifier: Modifier = Modifier, tall: Boolean = false, trailing: (@Composable () -> Unit)? = null) {
     val save = actions.save
     val follow = actions.follow
     val labelled = actions.labelled
@@ -481,14 +482,16 @@ private fun LabelledActions(actions: DetailActions, modifier: Modifier = Modifie
         verticalArrangement = Arrangement.spacedBy(Spacing.sm),
         itemVerticalAlignment = Alignment.CenterVertically,
     ) {
-        val button = Modifier.weight(1f).heightIn(min = Sizes.touchTarget)
+        val button = Modifier.weight(1f).heightIn(min = if (tall) ButtonDefaults.MediumContainerHeight else Sizes.touchTarget)
         val padding = PaddingValues(horizontal = Spacing.lg, vertical = Spacing.xs)
         save?.let {
             FilledTonalButton(it.onClick, ButtonDefaults.shapes(), button.testTag("detail-save"), enabled = it.enabled, contentPadding = padding) {
                 ButtonContent(if (it.status == null) Icons.Default.LibraryAdd else Icons.Default.LibraryAddCheck, it.status ?: stringResource(CoreRes.string.detail_save))
             }
         }
-        follow?.let {
+        // why: as wide and tall as the button to come, so what is known later moves nothing
+        if (follow?.pending == true) FilledTonalButton({}, button.testTag("detail-follow-pending"), enabled = false, contentPadding = padding) { Text(stringResource(CoreRes.string.a11y_sr_loading)) }
+        follow?.takeUnless { it.pending }?.let {
             val scheme = MaterialTheme.colorScheme
             TonalToggleButton(
                 it.followed,
@@ -508,16 +511,19 @@ private fun LabelledActions(actions: DetailActions, modifier: Modifier = Modifie
     }
 }
 
-/** The actions without a label: the first of them as an icon, then the overflow. In the page's bar, or [round] among the header's buttons. */
+/**
+ * The actions without a label: the first of them as an icon, then the overflow, which starts with [before]. In the page's bar, or [round] among the header's
+ * buttons and over an image, in [colors].
+ */
 @Composable
-internal fun DetailMoreActions(actions: DetailActions, round: Boolean) {
-    if (actions.moreIcons == 0) return
+internal fun DetailMoreActions(actions: DetailActions, round: Boolean, before: List<DetailAction> = emptyList(), colors: IconButtonColors = pageActionColors()) {
     val first = actions.unlabelled.firstOrNull()
-    val overflow = actions.unlabelled.drop(1) + actions.overflow
+    val overflow = before + actions.unlabelled.drop(1) + actions.overflow
+    if (first == null && overflow.isEmpty()) return
     Row(Modifier.testTag("detail-more"), Arrangement.spacedBy(if (round) Spacing.sm else 0.dp)) {
-        first?.let { if (round) RoundAction(it.icon, it.label, it.onClick, enabled = it.enabled) else BarAction(it.icon, it.label, it.onClick, it.enabled) }
+        first?.let { if (round) RoundAction(it.icon, it.label, it.onClick, enabled = it.enabled, colors = colors) else BarAction(it.icon, it.label, it.onClick, it.enabled) }
         if (overflow.isNotEmpty()) {
-            OverflowAction(round) { close ->
+            OverflowAction(round, colors) { close ->
                 overflow.forEach { a ->
                     OverflowItem(a.label, a.icon, a.enabled) {
                         close()

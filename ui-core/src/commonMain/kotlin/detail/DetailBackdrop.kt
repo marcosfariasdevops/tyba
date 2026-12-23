@@ -78,14 +78,14 @@ fun backdropStrength(colour: Color, surface: Color, texts: List<Color>, ratio: D
 
 /**
  * The backdrop's colour for [art], as strong as the page's text allows; transparent until the header has drawn the art, [loaded] being the image it drew,
- * without any, and while it is [blurred]. It fades in, so it is read where it is drawn.
+ * without any, and while it is [blurred]. Once a creator's banner is the image [drawn] over the page, the colour is the banner's. It fades in, so it is read where it is drawn.
  */
 @Composable
-fun backdropColour(art: DetailArt?, source: String?, blurred: Boolean, loaded: String?): () -> Color {
+fun backdropColour(art: DetailArt?, source: String?, blurred: Boolean, loaded: String?, drawn: String? = null): () -> Color {
     val scheme = MaterialTheme.colorScheme
     val ratio = if (LocalAccessibility.current.highContrast) READABLE_HIGH else READABLE
     // why: a cover's colour would tell a blurred page's work as its art does
-    val colour = artColour(art.takeUnless { blurred }, source, loaded)
+    val colour = artColour(art.takeUnless { blurred }, source, loaded, drawn)
     val shown = remember(colour, scheme, ratio) {
         colour?.let { it.copy(alpha = backdropStrength(it, scheme.surface, listOf(scheme.onSurface, scheme.onSurfaceVariant, scheme.primary, scheme.error), ratio)) }
     }
@@ -94,7 +94,7 @@ fun backdropColour(art: DetailArt?, source: String?, blurred: Boolean, loaded: S
 }
 
 @Composable
-private fun artColour(art: DetailArt?, source: String?, loaded: String?): Color? {
+private fun artColour(art: DetailArt?, source: String?, loaded: String?, drawn: String?): Color? {
     val context = LocalPlatformContext.current
     val pinned = (art as? DetailArt.Cover)?.pinned
     val images = when (art) {
@@ -104,7 +104,8 @@ private fun artColour(art: DetailArt?, source: String?, loaded: String?): Color?
         null -> emptyList()
     }
     // why: only the image the header drew, which is in the cache by then: the header tries it again after a failure, and one fetch serves both
-    val image = images.firstOrNull { it.first == loaded }
+    val banner = (art as? DetailArt.Portrait)?.banner?.imageUrl?.takeIf { it == drawn }
+    val image = if (banner != null) banner to source else images.firstOrNull { it.first == loaded }
     // why: a page builds its art again on every state, so the load goes by what the art is
     val colour by produceState<Color?>(null, context, pinned, image) {
         value = if (pinned != null) loadColour(context, pinned, null) else image?.let { (url, from) -> loadColour(context, url, from) }

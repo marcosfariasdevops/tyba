@@ -925,7 +925,7 @@ class ScreenshotTest {
         DetailPage(shown, "detail", {}, { bar -> AppBar(bar.title, onBack = {}, container = bar.container) { bar.actions() } }, contents = rows())
     }
 
-    @Test fun detailRich() = detailShot("detail-rich") { links, thumbs -> richDetail(links, cover = thumbs.thumb(5), banner = thumbs.thumb(1)) }
+    @Test fun detailRich() = detailShot("detail-rich") { links, thumbs -> richDetail(links, cover = thumbs.thumb(5)) }
 
     // why: from expanded About sits under the header, which detail-rich already shows
     @Test fun detailAbout() = detailShot("detail-about", listOf(Width.COMPACT, Width.MEDIUM), steps = { clickTag("detail-tab-about") }) { links, thumbs -> richDetail(links, cover = thumbs.thumb(5)) }
@@ -933,7 +933,7 @@ class ScreenshotTest {
     @Test fun detailSparse() = detailShot("detail-sparse") { _, _ -> sparseDetail() }
 
     @Test fun detailBlurred() = detailShot("detail-blurred", gate = ContentGate(sfwMode = true, style = SfwStyle.BLUR)) { links, thumbs ->
-        richDetail(links, rating = ContentRating.EROTICA, cover = thumbs.thumb(5), banner = thumbs.thumb(1))
+        richDetail(links, rating = ContentRating.EROTICA, cover = thumbs.thumb(5))
     }
 
     // why: a source has channel pages only with an extension that declares them; its answers are the cached ones, so the bundle is never run

@@ -44,6 +44,7 @@ import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.IconButtonColors
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.LinearWavyProgressIndicator
 import androidx.compose.material3.LocalContentColor
@@ -240,7 +241,8 @@ private fun ScrollToTopOnReselect(place: PlaceRoot, state: Any, toTop: suspend (
  * A [search] replaces the title with Material's search bar ([ScreenSearchBar]). [scroll] (from [rememberBarScroll], its [BarKind] matching the
  * bar drawn) hides or collapses the bar with the screen's content, which carries [barScroll]. A [flexible] bar is Material's medium flexible
  * one, for a page named by its content: the title is large over the content and collapses on scroll, to two lines when long. A [subtitle] sits under a small bar's title.
- * [container] is the bar's colour, [barColour] unless the page draws something behind its bar.
+ * [container] is the bar's colour, [barColour] unless the page draws something behind its bar; [overImage], that is an image, so the back button
+ * stands on a scrim.
  */
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -253,6 +255,7 @@ fun AppBar(
     flexible: Boolean = false,
     subtitle: String? = null,
     container: Color = barColour(),
+    overImage: Boolean = false,
     actions: @Composable RowScope.() -> Unit = {},
 ) {
     val shell = LocalShell.current
@@ -263,7 +266,8 @@ fun AppBar(
     }
     // why: from rail width the chips fit beside the title (they scroll), so they share its row instead of adding one
     val filtersBesideTitle = filters != null && shell.rail && !flexible
-    val extraMargin = (LocalGridMargin.current - Spacing.gutter).coerceAtLeast(0.dp)
+    // why: a button's scrim is as wide as its target, so it needs a gap to the edge that a bare icon has within its own
+    val extraMargin = (LocalGridMargin.current - Spacing.gutter).coerceAtLeast(if (overImage) Spacing.xs else 0.dp)
     val titleContent: @Composable () -> Unit = {
         Row(verticalAlignment = Alignment.CenterVertically) {
             if (subtitle == null) {
@@ -278,7 +282,14 @@ fun AppBar(
             if (filtersBesideTitle) Box(Modifier.weight(1f)) { filters() }
         }
     }
-    val navigationIcon: @Composable () -> Unit = { if (onBack != null) IconAction(Icons.AutoMirrored.Filled.ArrowBack, stringResource(CoreRes.string.nav_back), onBack) }
+    val navigationIcon: @Composable () -> Unit = {
+        val back = stringResource(CoreRes.string.nav_back)
+        when {
+            onBack == null -> Unit
+            overImage -> RoundAction(Icons.AutoMirrored.Filled.ArrowBack, back, onBack, colors = imageActionColors())
+            else -> IconAction(Icons.AutoMirrored.Filled.ArrowBack, back, onBack)
+        }
+    }
     // why: Material's bar insets its content by 16dp; from medium the window margin is 24dp, and the grid below sits on it
     val insets = barInsets().add(WindowInsets(left = extraMargin, right = extraMargin))
     val colors = TopAppBarDefaults.topAppBarColors(containerColor = container, scrolledContainerColor = container)
@@ -314,13 +325,13 @@ fun barColour(): Color = if (LocalShell.current.rail) MaterialTheme.colorScheme.
 
 /**
  * The bar's overflow menu (docs/ui.md): the last action on the bar, a ⋮ opening a menu of the screen's rarer and destructive actions.
- * [items] gets a close function to call before running an item. A [round] one is a [RoundAction], for a row of them in the page.
+ * [items] gets a close function to call before running an item. A [round] one is a [RoundAction] in these [colors], for a row of them in the page or a bar over an image.
  */
 @Composable
-fun OverflowAction(round: Boolean = false, items: @Composable ColumnScope.(close: () -> Unit) -> Unit) = Box {
+fun OverflowAction(round: Boolean = false, colors: IconButtonColors = pageActionColors(), items: @Composable ColumnScope.(close: () -> Unit) -> Unit) = Box {
     var open by remember { mutableStateOf(false) }
     val label = stringResource(CoreRes.string.common_more_options)
-    if (round) RoundAction(Icons.Default.MoreVert, label, { open = true }) else BarAction(Icons.Default.MoreVert, label, { open = true })
+    if (round) RoundAction(Icons.Default.MoreVert, label, { open = true }, colors = colors) else BarAction(Icons.Default.MoreVert, label, { open = true })
     DropdownMenu(open, { open = false }) { items { open = false } }
 }
 
@@ -358,16 +369,26 @@ fun IconAction(
     }
 }
 
+/** What a [RoundAction] is in among the buttons of a page. */
+@Composable
+fun pageActionColors(): IconButtonColors = IconButtonDefaults.filledIconButtonColors(MaterialTheme.colorScheme.surfaceContainerHigh, MaterialTheme.colorScheme.onSurface)
+
+/** What a [RoundAction] is in over an image, light or dark. */
+@Composable
+fun imageActionColors(): IconButtonColors = IconButtonDefaults.filledIconButtonColors(if (LocalAccessibility.current.highContrast) Scrim else MaterialTheme.colorScheme.scrim.copy(alpha = IMAGE_SCRIM), OnScrim)
+
+private const val IMAGE_SCRIM = 0.45f
+
 /** An icon button on a round container as large as its touch target, for an action in the page beside its labelled buttons. */
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-fun RoundAction(icon: ImageVector, label: String, onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true) = Tip(label, TooltipAnchorPosition.Below) {
+fun RoundAction(icon: ImageVector, label: String, onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true, colors: IconButtonColors = pageActionColors()) = Tip(label, TooltipAnchorPosition.Below) {
     FilledIconButton(
         onClick,
         IconButtonDefaults.shapes(),
         modifier.size(Sizes.touchTarget),
         enabled,
-        IconButtonDefaults.filledIconButtonColors(MaterialTheme.colorScheme.surfaceContainerHigh, MaterialTheme.colorScheme.onSurface),
+        colors,
     ) { Icon(icon, label) }
 }
 

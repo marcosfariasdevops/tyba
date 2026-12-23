@@ -35,6 +35,7 @@
     <string name="detail_fact_views">Visualizações</string>
     <string name="detail_fact_likes">Curtidas</string>
     <string name="detail_fact_source">Fonte</string>
+    <string name="detail_fact_groups">Seus grupos</string>
     <string name="detail_fact_items">Itens</string>
     <string name="detail_fact_schedule">Frequência</string>
     <string name="detail_fact_updated">Atualizada</string>
