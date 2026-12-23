@@ -39,6 +39,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.SettingNote
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SettingRow
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SettingsModel
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Spacing
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.TileInset
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.TrailingIcon
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.groupTile
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.landsOn
@@ -62,7 +63,7 @@ fun HiddenWordsSettings(model: SettingsModel) {
     var inChannel by remember { mutableStateOf(false) }
     var invalid by remember { mutableStateOf(false) }
     SettingNote(stringResource(CoreRes.string.hidden_words_title) + ": " + stringResource(CoreRes.string.hidden_words_hint), Modifier.landsOn(Setting.hiddenWordsTitle))
-    Column(Modifier.groupTile().fillMaxWidth().padding(horizontal = Spacing.gutter, vertical = Spacing.md).testTag("hidden-words-form"), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+    Column(Modifier.groupTile().fillMaxWidth().padding(horizontal = TileInset, vertical = Spacing.md).testTag("hidden-words-form"), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
         OutlinedTextField(
             value = text,
             onValueChange = {

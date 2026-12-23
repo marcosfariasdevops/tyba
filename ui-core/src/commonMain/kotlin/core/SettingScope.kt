@@ -28,5 +28,5 @@ fun ScopeLabel(scope: PrefScope, modifier: Modifier = Modifier) = Text(
 /** The [ScopeLabel] of [section] as a line over its rows, where they have no header to carry it: a page of its own, or the only section of a category. */
 @Composable
 fun SectionScopeLine(section: SettingsSection) {
-    Setting.scopeOf(section)?.let { ScopeLabel(it, Modifier.padding(horizontal = GroupInset + Spacing.gutter, vertical = Spacing.xs)) }
+    Setting.scopeOf(section)?.let { ScopeLabel(it, Modifier.padding(horizontal = GroupInset, vertical = Spacing.xs)) }
 }

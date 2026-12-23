@@ -46,7 +46,6 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -90,6 +89,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.SettingRow
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SettingsSection
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Spacing
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SwitchRow
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.TileInset
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.groupTile
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.landsOn
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.openWeb
@@ -448,7 +448,7 @@ private fun PairedDeviceRows(overview: SyncOverview?, onOpen: (String) -> Unit) 
                 onClick = { onOpen(p.device.id) },
                 leading = { Icon(deviceIcon(p), null) },
             ) { Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint = MaterialTheme.colorScheme.onSurfaceVariant) }
-            p.status.progress?.let { f -> LinearProgressIndicator({ f }, Modifier.fillMaxWidth().padding(horizontal = Spacing.gutter)) }
+            p.status.progress?.let { f -> LinearProgressIndicator({ f }, Modifier.fillMaxWidth().padding(horizontal = TileInset)) }
         }
     }
 }
@@ -494,7 +494,7 @@ internal fun peerPresence(p: PeerOverview): String? = when (p.state) {
 @Composable
 private fun SyncDataChips(state: DevicesUiState, events: DevicesEvents) {
     FlowRow(
-        Modifier.groupTile().padding(horizontal = Spacing.gutter, vertical = Spacing.md),
+        Modifier.groupTile().padding(horizontal = TileInset, vertical = Spacing.md),
         horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
         verticalArrangement = Arrangement.spacedBy(Spacing.sm),
     ) {
@@ -529,7 +529,7 @@ private fun ConnectionRows(state: DevicesUiState) {
         onClick = { guide = !guide },
         leading = { Icon(Icons.Default.Security, null) },
     ) { Icon(if (guide) Icons.Default.ExpandLess else Icons.Default.ExpandMore, null) }
-    if (guide) FirewallGuide(port, Modifier.groupTile().padding(horizontal = Spacing.gutter, vertical = Spacing.md))
+    if (guide) FirewallGuide(port, Modifier.groupTile().padding(horizontal = TileInset, vertical = Spacing.md))
 }
 
 /**

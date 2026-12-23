@@ -11,9 +11,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.ChevronRight
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -31,7 +28,6 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -68,6 +64,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.diagnostics.THREADS
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.diagnostics.currentSession
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ConfirmDialog
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalNotices
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.OpensIcon
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SectionHeader
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SettingRow
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Spacing
@@ -108,19 +105,18 @@ fun DiagnosticsPage(onClose: () -> Unit) {
     val crashes = remember(part) { CrashReports.store?.reports()?.size ?: 0 }
     val changes = Diagnostics.memory?.changes?.collectAsStateWithLifecycle()?.value
     val now = remember(changes) { Diagnostics.memory?.entries()?.lastOrNull { it is HistoryEntry.Sample } as HistoryEntry.Sample? }
-    val chevron: @Composable () -> Unit = { Icon(Icons.Default.ChevronRight, null, tint = MaterialTheme.colorScheme.onSurfaceVariant) }
     FullWindowPage(stringResource(CoreRes.string.diagnostics), onClose) {
         ScrollingText {
             SettingRow(
                 stringResource(SettingsRes.string.crash_reports),
                 if (crashes == 0) stringResource(SettingsRes.string.crash_reports_empty) else stringResource(SettingsRes.string.crash_reports_count, crashes),
                 onClick = { part = DiagnosticsPart.CRASHES },
-            ) { chevron() }
+            ) { OpensIcon() }
             SettingRow(
                 stringResource(SettingsRes.string.memory_title),
                 now?.let { stringResource(SettingsRes.string.memory_now_hint, mb(it.values["rss"] ?: it.values["pss"])) } ?: stringResource(SettingsRes.string.memory_empty),
                 onClick = { part = DiagnosticsPart.MEMORY },
-            ) { chevron() }
+            ) { OpensIcon() }
             Text(stringResource(SettingsRes.string.crash_reports_hint), Modifier.padding(horizontal = Spacing.gutter, vertical = Spacing.md), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }

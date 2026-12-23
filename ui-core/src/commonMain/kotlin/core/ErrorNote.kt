@@ -40,7 +40,7 @@ fun errorSummary(text: String): String = text.lineSequence().map { it.trim() }.f
 @Composable
 fun ErrorNote(full: String, summary: String = errorSummary(full), onRetry: (() -> Unit)? = null, tag: String = "error-note") {
     var details by remember { mutableStateOf(false) }
-    Column(Modifier.groupTile().testTag(tag).padding(start = Spacing.gutter, end = Spacing.sm, top = Spacing.md)) {
+    Column(Modifier.groupTile().testTag(tag).padding(start = TileInset, end = Spacing.sm, top = Spacing.md)) {
         Text(summary, Modifier.padding(end = Spacing.sm), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.error, maxLines = SUMMARY_LINES, overflow = TextOverflow.Ellipsis)
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) {
             TextButton({ details = true }, Modifier.testTag("$tag-details")) { Text(stringResource(CoreRes.string.error_details)) }

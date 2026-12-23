@@ -167,6 +167,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.GroupInset
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.IconAction
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalQrScanner
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalShell
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.OpensIcon
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Section
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SectionHeader
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SectionScopeLine
@@ -178,6 +179,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.SettingsModel
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SettingsSection
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Spacing
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SwitchRow
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.TileInset
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.host
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.landsOn
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberPref
@@ -224,7 +226,7 @@ private fun NetworkRows(model: SettingsModel) {
         Modifier.testTag("proxy-row"),
         onClick = { editProxy = true },
         supporting = proxyWarning,
-    )
+    ) { OpensIcon() }
     val services = DohService.entries.map { it to (it.brand ?: stringResource(if (it == DohService.OFF) SettingsRes.string.net_doh_off else SettingsRes.string.net_doh_custom)) }
     ChoiceRow(Setting.netDoh, services, doh.service) { pick ->
         if (pick == DohService.CUSTOM) {
@@ -238,12 +240,12 @@ private fun NetworkRows(model: SettingsModel) {
         val labels = variants.map { it to stringResource(variantName(it.variant)) }
         ChoiceRow(Setting.netDohFilter, labels, doh) { pick -> scope.launch { networkPrefs.pickDohVariant(pick) } }
     }
-    if (doh == DohProvider.CUSTOM) SettingRow(Setting.netDohUrl, dohUrl, onClick = { editUrl = true })
+    if (doh == DohProvider.CUSTOM) SettingRow(Setting.netDohUrl, dohUrl, onClick = { editUrl = true }) { OpensIcon() }
     val pendingUrl by networkPrefs.pendingDohUrl().collectAsStateWithLifecycle(null)
     pendingUrl?.let { url ->
         Column(Modifier.testTag("doh-pending")) {
             SettingNote(stringResource(SettingsRes.string.net_doh_pending, url))
-            Row(Modifier.fillMaxWidth().padding(horizontal = Spacing.gutter), horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+            Row(Modifier.fillMaxWidth().padding(horizontal = TileInset), horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
                 Button({ scope.launch { networkPrefs.confirmDohUrl() } }, Modifier.testTag("doh-pending-use")) { Text(stringResource(SettingsRes.string.net_doh_pending_use)) }
                 OutlinedButton({ scope.launch { networkPrefs.keepCurrentDoh() } }, Modifier.testTag("doh-pending-keep")) { Text(stringResource(SettingsRes.string.net_doh_pending_keep)) }
             }
@@ -335,7 +337,7 @@ fun WireGuardRows(model: SettingsModel) {
     val usable = (source == TunnelSource.FILES && servers.isNotEmpty()) || (source == TunnelSource.PROVIDER && account != null)
 
     SectionScopeLine(SettingsSection.WIREGUARD)
-    SectionHeader(stringResource(SettingsRes.string.net_wireguard_tunnel), WireGuardHeaderInset, help = stringResource(SettingsRes.string.net_tunnel_help), learnMore = LocalShell.current.nav::openTunnelInfo)
+    SectionHeader(stringResource(SettingsRes.string.net_wireguard_tunnel), GroupInset, help = stringResource(SettingsRes.string.net_tunnel_help), learnMore = LocalShell.current.nav::openTunnelInfo)
     SettingsGroup {
         Box(Modifier.testTag("tunnel-switch")) { SwitchRow(Setting.netTunnel, model.prefs, enabled = !unavailable && usable, supporting = tunnelWarning) }
         if (unavailable) SettingNote(stringResource(SettingsRes.string.net_tunnel_unavailable))
@@ -412,7 +414,7 @@ fun WireGuardRows(model: SettingsModel) {
         }
     }
 
-    SectionHeader(stringResource(SettingsRes.string.net_wireguard_server), WireGuardHeaderInset)
+    SectionHeader(stringResource(SettingsRes.string.net_wireguard_server), GroupInset)
     SettingsGroup {
         if (account != null) {
             val anywhere = stringResource(SettingsRes.string.net_tunnel_anywhere)
@@ -450,7 +452,7 @@ fun WireGuardRows(model: SettingsModel) {
         if (account == null && servers.isEmpty()) SettingNote(stringResource(SettingsRes.string.net_wireguard_server_empty))
     }
 
-    SectionHeader(stringResource(SettingsRes.string.net_tunnel_rotation), WireGuardHeaderInset)
+    SectionHeader(stringResource(SettingsRes.string.net_tunnel_rotation), GroupInset)
     SettingsGroup {
         Box(Modifier.testTag("tunnel-rotate-video")) { SwitchRow(Setting.netTunnelRotateVideo, model.prefs, enabled = !unavailable) }
         val every = listOf(
@@ -494,7 +496,6 @@ fun WireGuardRows(model: SettingsModel) {
 }
 
 // why: the page's headers sit outside its groups, lined up with the rows' text as a category page's section headers are
-private val WireGuardHeaderInset = GroupInset + Spacing.gutter
 
 @Composable
 private fun failureText(f: ProviderAdd.Failed): String = when (f.reason) {

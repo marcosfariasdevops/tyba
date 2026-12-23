@@ -21,6 +21,8 @@
     <string name="feed_recent_window_hint">How far back Recent and its highlights go in the Feed</string>
     <string name="feed_hide_finished">Hide finished in Recent</string>
     <string name="feed_hide_finished_hint">Recent starts without what you finished. Hide finished in the Feed's filters wins in that view and leaves this setting as it is. The Inbox is not affected.</string>
+    <string name="feed_also_new">Also new</string>
+    <string name="feed_also_new_setting_hint">What else is new from what you follow, as cards in the Feed</string>
     <string name="feed_kind_automatic">Automatic</string>
     <string name="feed_kind_all">All</string>
     <string name="feed_kind_videos">Videos</string>
