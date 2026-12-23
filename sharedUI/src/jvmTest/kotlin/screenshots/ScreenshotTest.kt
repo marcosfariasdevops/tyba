@@ -796,8 +796,8 @@ class ScreenshotTest {
         openWork("The Lighthouse Ledger")
         scrollPageTo(hasTestTag("volume-tools"))
         clickTag("volume-tools")
-        scrollPageTo(hasTestTag("entry-tools"))
-        clickTag("entry-newest")
+        scrollPageTo(hasTestTag("entry-unfinished"))
+        clickTag("entry-unfinished")
     }
 
     /** Picked chapters and the bar that acts on them. */
@@ -812,7 +812,8 @@ class ScreenshotTest {
     /** The list a long shelf opens as. */
     @Test fun seriesVolumePicker() = everyClass("series-volume-picker", ::seedLongComic) {
         openWork("The Lighthouse Ledger")
-        scrollPageTo(hasTestTag("volume-see-all"))
+        scrollPageTo(hasContentDescription("Volume options"))
+        onNode(hasContentDescription("Volume options")).performClick()
         clickTag("volume-see-all")
     }
 

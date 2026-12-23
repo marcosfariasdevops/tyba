@@ -7,16 +7,16 @@ import androidx.room.Query
 import androidx.room.Upsert
 import kotlinx.coroutines.flow.Flow
 
-/** The key of a finished download. */
-public data class DoneKey(val source: String, val itemId: String)
+/** How far the download of an item is, and why it failed. */
+public data class DownloadState(val source: String, val itemId: String, val status: DownloadStatus, val error: String?)
 
 /** The status and kind of a download that is running or queued. */
 public data class ActiveDownload(val status: DownloadStatus, val kind: DownloadKind)
 
 @Dao
 public interface DownloadDao {
-    @Query("SELECT source, itemId FROM downloads WHERE status = 'DONE'")
-    public fun observeDoneKeys(): Flow<List<DoneKey>>
+    @Query("SELECT source, itemId, status, error FROM downloads")
+    public fun observeStates(): Flow<List<DownloadState>>
 
     @Query("SELECT DISTINCT status, kind FROM downloads WHERE status IN ('RUNNING', 'QUEUED')")
     public fun observeActive(): Flow<List<ActiveDownload>>

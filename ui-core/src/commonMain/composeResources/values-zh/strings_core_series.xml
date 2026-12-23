@@ -33,6 +33,7 @@
     <string name="series_volume_done">已读</string>
     <string name="series_volume_progress">%1$d/%2$d</string>
     <string name="series_volume_finished_count">已读 %1$d</string>
+    <string name="series_volume_finished_of">已读 %1$d/%2$d</string>
     <string name="series_volume_download">下载本卷</string>
     <string name="series_volumes">卷</string>
     <string name="series_cover_view">查看封面</string>
@@ -65,6 +66,7 @@
     <string name="series_season_download_load_failed">无法加载剧集：%1$s</string>
     <string name="series_season_done">已看完</string>
     <string name="series_season_finished_count">已看 %1$d</string>
+    <string name="series_season_finished_of">已看 %1$d/%2$d</string>
     <string name="series_season_download">下载本季</string>
     <string name="series_seasons">季</string>
     <string name="series_season_new">新建季</string>

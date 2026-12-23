@@ -33,6 +33,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.bitmapPixels
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.bitmapWidth
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.contrastRatio
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.extensionSource
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -75,22 +76,25 @@ fun backdropStrength(colour: Color, surface: Color, texts: List<Color>, ratio: D
         .lastOrNull() ?: 0f
 }
 
-/** The backdrop's colour for [art], as strong as the page's text allows; transparent until the art has loaded, without any, and while it is [blurred]. */
+/**
+ * The backdrop's colour for [art], as strong as the page's text allows; transparent until the header has drawn the art, [loaded] being the image it drew,
+ * without any, and while it is [blurred]. It fades in, so it is read where it is drawn.
+ */
 @Composable
-internal fun backdropColour(art: DetailArt?, source: String?, blurred: Boolean): Color {
+internal fun backdropColour(art: DetailArt?, source: String?, blurred: Boolean, loaded: String?): () -> Color {
     val scheme = MaterialTheme.colorScheme
     val ratio = if (LocalAccessibility.current.highContrast) READABLE_HIGH else READABLE
     // why: a cover's colour would tell a blurred page's work as its art does
-    val colour = artColour(art.takeUnless { blurred }, source)
+    val colour = artColour(art.takeUnless { blurred }, source, loaded)
     val shown = remember(colour, scheme, ratio) {
         colour?.let { it.copy(alpha = backdropStrength(it, scheme.surface, listOf(scheme.onSurface, scheme.onSurfaceVariant, scheme.primary, scheme.error), ratio)) }
     }
-    val faded by animateColorAsState(shown ?: Color.Transparent, MaterialTheme.motionScheme.slowEffectsSpec())
-    return faded
+    val faded = animateColorAsState(shown ?: Color.Transparent, MaterialTheme.motionScheme.slowEffectsSpec())
+    return remember(faded) { { faded.value } }
 }
 
 @Composable
-private fun artColour(art: DetailArt?, source: String?): Color? {
+private fun artColour(art: DetailArt?, source: String?, loaded: String?): Color? {
     val context = LocalPlatformContext.current
     val pinned = (art as? DetailArt.Cover)?.pinned
     val images = when (art) {
@@ -99,20 +103,22 @@ private fun artColour(art: DetailArt?, source: String?): Color? {
         is DetailArt.Collage -> art.thumbnails.mapIndexedNotNull { i, url -> url?.let { it to (art.sources.getOrNull(i) ?: source) } }.take(1)
         null -> emptyList()
     }
+    // why: only the image the header drew, which is in the cache by then: the header tries it again after a failure, and one fetch serves both
+    val image = images.firstOrNull { it.first == loaded }
     // why: a page builds its art again on every state, so the load goes by what the art is
-    val colour by produceState<Color?>(null, context, pinned, images) {
-        value = if (pinned != null) loadColour(context, pinned, null) else images.firstNotNullOfOrNull { (url, from) -> loadColour(context, url, from) }
+    val colour by produceState<Color?>(null, context, pinned, image) {
+        value = if (pinned != null) loadColour(context, pinned, null) else image?.let { (url, from) -> loadColour(context, url, from) }
     }
     return colour
 }
 
 private val SAMPLE = BackdropBlur(radius = 2)
 
-private suspend fun loadColour(context: PlatformContext, data: Any, source: String?): Color? {
+private suspend fun loadColour(context: PlatformContext, data: Any, source: String?, dispatcher: CoroutineDispatcher = Dispatchers.Default): Color? {
     // why: Android decodes into memory the app cannot read unless the request transforms the image, and a blurred copy also spares the count the noise
     val request = ImageRequest.Builder(context).data(data).size(SAMPLE_PX).transformations(SAMPLE).apply { if (data is String) extensionSource(source, data) }.build()
     val image = (SingletonImageLoader.get(context).execute(request) as? SuccessResult)?.image ?: return null
-    return withContext(Dispatchers.Default) {
+    return withContext(dispatcher) {
         val bitmap = image.toBitmap()
         val pixel = bitmapPixels(bitmap)
         val width = bitmapWidth(bitmap)
@@ -122,9 +128,10 @@ private suspend fun loadColour(context: PlatformContext, data: Any, source: Stri
 
 /** The cover's [colour] behind the top [height] of a page, fading to nothing; [offset] is how far the page's header has scrolled up from under the bar, null once it is gone. */
 @Composable
-internal fun Backdrop(colour: Color, height: Dp, modifier: Modifier = Modifier, offset: () -> Int? = { 0 }) = Box(
+internal fun Backdrop(colour: () -> Color, height: Dp, modifier: Modifier = Modifier, offset: () -> Int? = { 0 }) = Box(
     modifier.fillMaxWidth().height(height).testTag("detail-backdrop").drawBehind {
         val up = offset() ?: return@drawBehind
-        drawRect(Brush.verticalGradient(listOf(colour, colour.copy(alpha = 0f)), startY = -up.toFloat(), endY = size.height - up))
+        val top = colour()
+        drawRect(Brush.verticalGradient(listOf(top, top.copy(alpha = 0f)), startY = -up.toFloat(), endY = size.height - up))
     },
 )

@@ -38,6 +38,7 @@ import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.hasScrollToIndexAction
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
@@ -371,6 +372,19 @@ class DetailPageTest : UiTest() {
         onNodeWithTag("bar").assertTextEquals(RICH_TITLE)
     }
 
+    @Test fun theBarHasNoTitleWhileTheLastOfThePanesHeaderShows() = runComposeUiTest(1300, 500) {
+        show { richDetail(it, calls) }
+        val pane = onNodeWithTag("t-header-pane").getUnclippedBoundsInRoot()
+        val left = (onNodeWithTag("detail-header").getUnclippedBoundsInRoot().bottom - pane.top).value
+        val scroll = onNode(hasScrollAction() and (hasTestTag("t-header-pane") or hasAnyAncestor(hasTestTag("t-header-pane"))))
+        scroll.performSemanticsAction(SemanticsActions.ScrollBy) { it(0f, left - 2f) }
+        waitForIdle()
+        onNodeWithTag("bar").assertTextEquals("")
+        scroll.performSemanticsAction(SemanticsActions.ScrollBy) { it(0f, 20f) }
+        waitForIdle()
+        onNodeWithTag("bar").assertTextEquals(RICH_TITLE)
+    }
+
     @Test fun aBarWithNoTitleLeavesNoUnnamedHeading() = runComposeUiTest(420, 1000) {
         val graph = testGraph()
         setContent {
@@ -567,6 +581,16 @@ class DetailPageTest : UiTest() {
         assertEquals(listOf("creator"), calls.made)
         onNode(hasText("Bo Penciller") and inAbout).assertExists()
         onNode(hasText("Bo Penciller") and hasClickAction()).assertDoesNotExist()
+    }
+
+    @Test fun aFactKeepsTheOrderOfItsValuesWhicheverOpenSomething() = runComposeUiTest(420, 2000) {
+        val creators = listOf(DetailCreator("Ada"), DetailCreator("Bo"), DetailCreator("Cy", calls.on("creator")), DetailCreator("Di"))
+        show(contents = null) { DetailModel(DetailIdentity("Zine", "t.ext", creators = creators), about = DetailAbout()) }
+        val inAbout = hasAnyAncestor(hasTestTag("detail-about"))
+        val lefts = listOf("Ada, Bo", "Cy", "Di").map { onNode(hasText(it) and inAbout).getUnclippedBoundsInRoot().left }
+        assertEquals(lefts.sorted(), lefts)
+        assertEquals(3, lefts.distinct().size)
+        onNode(hasText("Cy") and hasClickAction() and inAbout).assertExists()
     }
 
     @Test fun aScreensFactReplacesTheIdentitysOwn() = runComposeUiTest(420, 2000) {

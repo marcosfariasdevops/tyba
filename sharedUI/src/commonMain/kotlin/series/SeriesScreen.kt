@@ -87,6 +87,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalShell
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SelectionActions
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SeriesItemsUi
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SeriesRoute
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.ShelfTools
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ShelfWords
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SourceRecovery
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Spacing
@@ -96,6 +97,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.ViewAction
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.VolumeActions
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.VolumeDialog
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.VolumeDialogs
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.atLeastExpanded
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.atLeastMedium
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.gridLayout
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.label
@@ -111,7 +113,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberTitleLanguage
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberTitleLanguageChipState
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.sectionLabel
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.seriesBody
-import io.gitlab.marcosfariasdev.tyba.sharedui.core.shelfLayout
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.show
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.shows
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.sourceImageModel
@@ -123,6 +124,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.detail.DetailContents
 import io.gitlab.marcosfariasdev.tyba.sharedui.detail.DetailPage
 import io.gitlab.marcosfariasdev.tyba.sharedui.detail.DetailSection
 import io.gitlab.marcosfariasdev.tyba.sharedui.detail.DetailSections
+import io.gitlab.marcosfariasdev.tyba.sharedui.detail.rememberDetailPageState
 import io.gitlab.marcosfariasdev.tyba.sharedui.library.rememberBookFilePicker
 import io.gitlab.marcosfariasdev.tyba.sharedui.medialink.AddToMediaLinkScreen
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
@@ -239,6 +241,9 @@ internal fun SeriesScreen(
         val width = maxWidth
         // why: docs/ui.md, the page can be a detail pane, so its bar follows the page's own size class: below medium the chip's More languages button is in the overflow
         val chipMoreInline = paneSizeClass(width).atLeastMedium
+        // why: the bar is over the contents alone where the page has its header beside them, so it holds their tools
+        val beside = paneSizeClass(width).atLeastExpanded
+        val page = rememberDetailPageState()
         val scroll = rememberBarScroll(BarKind.Small)
         val detail = seriesDetail(
             route,
@@ -288,12 +293,13 @@ internal fun SeriesScreen(
             } else if (isBook) {
                 bookContents(info?.contents, shelfState?.progress?.get(route.seriesId), body.first?.let { book -> { offset: Int -> onPlayFrom(book, offset.toLong()) } })
             } else {
-                seriesBody(body, layout, volumeActions, rating, ownTabs = false, onPlay)
+                // why: the bar of a selection takes the place of the tools, and a selection is narrowed with them
+                seriesBody(body, layout, volumeActions, rating, ownTabs = false, barTools = beside && shelfState?.selected.isNullOrEmpty(), onPlay)
             }
         }
         val contents = DetailContents(
             stringResource(if (isLocal) CoreRes.string.book_toc else body.terms.entry.titleRes()),
-            { w -> if (body.shelved || body.audio) shelfLayout(w) else gridLayout(settings.density, w) },
+            { w -> if (body.shelved || body.audio) body.layout(w) else gridLayout(settings.density, w) },
             items = rows,
             sections = sections,
             loading = body.loadingEntries,
@@ -315,6 +321,7 @@ internal fun SeriesScreen(
                                 WorkLanguagesAction(s, settings.workLanguages, settings.readingLanguages) { tags -> viewModel.pickLanguages(s, tags) }
                             }
                             if (!body.shelved && !body.audio) ViewAction(LayoutScreen.SERIES, settings.density, width, viewModel::setDensity)
+                            if (bar.beside && body.shelved && !isBook) ShelfTools(body, volumeActions, bar.rating) { scope.launch { page.contentsGrid.animateScrollToItem(0) } }
                             bar.actions()
                         }
                     }
@@ -322,6 +329,7 @@ internal fun SeriesScreen(
                 }
             },
             barScroll = scroll,
+            state = page,
             contents = contents,
             refreshing = refreshing,
             onRefresh = viewModel::refresh,

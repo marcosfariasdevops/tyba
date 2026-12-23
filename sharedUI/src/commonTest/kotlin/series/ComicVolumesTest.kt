@@ -76,7 +76,7 @@ globalThis.extension = {
         setContent { TestHost(lib, shell = testShell()) { SeriesScreen(SeriesRoute("c.ext", "m"), {}, onBack = {}, viewModel = remember { testSeriesViewModel(lib, SeriesRoute("c.ext", "m")) }) } }
         waitUntilAtLeastOneExists(hasContentDescription("Ch 2-4", substring = true), 5_000)
         onNodeWithTag("volume-v2").assertIsSelected()
-        waitUntilAtLeastOneExists(hasText("1/3"), 5_000)
+        waitUntilAtLeastOneExists(hasText("1 of 3"), 5_000)
     }
 
     // why: docs/ui.md, a wide page has the header beside one column of the shelf and its chapters, never a third pane

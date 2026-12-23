@@ -18,6 +18,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -27,6 +28,7 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentRating
@@ -95,6 +97,11 @@ class SeriesBody(
 ) {
     /** Its entries are listened to (music, a podcast, an audiobook), so they are rows with their number and length and never cards. */
     val audio: Boolean get() = entryShape == CardShape.SQUARE
+
+    /** The grid its entries list in on a column [width] wide, where the page has no layout of the user's for them: a shelf's, or that of a work to listen to. */
+    @Composable
+    @ReadOnlyComposable
+    fun layout(width: Dp): GridLayout = shelfLayout(width, episodes = shelved && !comic)
 
     /** What the shelf calls its volumes and entries. */
     val words: ShelfWords get() = ShelfWords.of(comic, terms.section)
@@ -234,7 +241,7 @@ class SeriesItemsUi(
 /**
  * [body]'s section tabs and entries, as items of a [MediaGrid]; a shelved series shows its shelf instead ([shelfVolumes]), [volumeActions] act on a
  * volume. An entry without a rating of its own goes by [rating]. A page that has the sections in its own tab row passes no [ownTabs]; under a media
- * link's member tabs they are secondary ones.
+ * link's member tabs they are secondary ones. With [barTools] the page draws the shelf's [ShelfTools] in its bar.
  */
 fun LazyGridScope.seriesBody(
     body: SeriesBody,
@@ -242,10 +249,11 @@ fun LazyGridScope.seriesBody(
     volumeActions: VolumeActions? = null,
     rating: ContentRating? = body.rating,
     ownTabs: Boolean = true,
+    barTools: Boolean = false,
     open: (PlayItem) -> Unit,
 ) {
     val b = body.ratedBy(rating)
-    if (b.shelved) return shelfVolumes(b, layout, open, volumeActions)
+    if (b.shelved) return shelfVolumes(b, layout, open, volumeActions, barTools)
     val section = b.section
     val page = b.page
     val terms = b.terms
