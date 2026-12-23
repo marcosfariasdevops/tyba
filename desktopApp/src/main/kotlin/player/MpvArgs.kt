@@ -118,8 +118,9 @@ internal fun hlsRateOf(variants: List<HlsVariant>, maxHeight: Int?): String {
 }
 
 // why: http-proxy covers HTTP and HTTPS only. A playlist from a server can name any other scheme, and FFmpeg opens those with sockets of its
-// own past the proxy, the DNS-over-HTTPS and the tunnel (#1663), so it opens nothing that is not here. ffmpeg has the same list (Ffmpeg.kt)
-internal const val MPV_PROTOCOLS = "http,https,tls,tcp,httpproxy,crypto,data"
+// own past the proxy, the DNS-over-HTTPS and the tunnel (#1663), so it opens nothing that is not here. mpv's curl opens http and https, so
+// tcp, tls and httpproxy stay out: a playlist can name httpproxy too, and it dials the host it is given
+internal const val MPV_PROTOCOLS = "http,https,crypto,data"
 
 // why: FFmpeg's RTSP, RTP and SDP readers are formats, not protocols, so MPV_PROTOCOLS does not stop them: only formats that read through a
 // protocol are here

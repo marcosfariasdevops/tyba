@@ -20,6 +20,8 @@ internal val MPV_OPTIONS = mapOf(
     "demuxer-max-back-bytes" to "$DEMUXER_BACK_BYTES",
     "keep-open" to "yes",
     "screenshot-format" to "png",
+    // why: without curl FFmpeg opens HTTPS itself, which MPV_PROTOCOLS refuses; mpv leaves curl off by default with some FFmpeg versions
+    "curl-enabled" to "yes",
     "curl-max-request-size" to CHUNK_BYTES,
     "volume-max" to "200",
     "stream-lavf-o" to "protocol_whitelist=[$MPV_PROTOCOLS]",
