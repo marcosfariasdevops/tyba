@@ -16,8 +16,10 @@ class CommonMainJdkImportsTest {
     private val forbiddenReferences = listOf(
         Regex("""(?<![A-Za-z0-9_])(?:java|javax)\.[A-Za-z_]""") to "fully qualified java/javax reference",
         Regex("""(?<![A-Za-z0-9_])kotlin\.jvm\.(?!JvmInline\b)[A-Za-z_]""") to "fully qualified kotlin.jvm reference",
-        Regex("""(?<![A-Za-z0-9_])System\s*\.\s*(?:currentTimeMillis|nanoTime|getProperty)\b""") to "JVM System call",
+        Regex("""(?<![A-Za-z0-9_])System\s*(?:\.|::)\s*(?:currentTimeMillis|nanoTime|getProperty)\b""") to "JVM System call",
         Regex("""(?<![A-Za-z0-9_])Runtime\s*\.\s*getRuntime\b""") to "JVM Runtime call",
+        Regex("""(?<![A-Za-z0-9_])Character\s*(?:\.|::)""") to "JVM Character call",
+        Regex("""(?<![A-Za-z0-9_])removeEldestEntry\b""") to "JVM LinkedHashMap.removeEldestEntry",
         Regex("""\.\s*javaClass\b""") to "JVM javaClass",
         Regex("""::\s*class\s*\.\s*java\b""") to "JVM ::class.java",
         Regex("""(?<![A-Za-z0-9_])Charsets\s*\.\s*""") to "JVM Charsets",
@@ -47,6 +49,10 @@ class CommonMainJdkImportsTest {
                 Regex("""(?<![A-Za-z0-9_.])@Volatile\b""").containsMatchIn(code)
             ) {
                 violations += "${file.path}: @Volatile without import kotlin.concurrent.Volatile"
+            }
+            // why: Dispatchers.IO is a member only on the JVM; the import finds the common one (#1625)
+            if ("kotlinx.coroutines.IO" !in imports && Regex("""(?<![A-Za-z0-9_])Dispatchers\s*\.\s*IO\b""").containsMatchIn(code)) {
+                violations += "${file.path}: Dispatchers.IO without import kotlinx.coroutines.IO"
             }
             violations
         }
