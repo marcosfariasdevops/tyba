@@ -206,7 +206,8 @@ public class PlayerController internal constructor(
         val partIndex: Int?,
         val reuse: Detail?,
         val startMillis: Long?,
-        val error: Throwable,
+        /** Null for an item that failed while it played, as [NowPlaying.errorCause] is. */
+        val error: Throwable?,
     )
     private var failedStart: FailedStart? = null
     private var loadJob: Job? = null
@@ -428,11 +429,7 @@ public class PlayerController internal constructor(
      */
     public fun retry(error: Throwable? = null) {
         val np = _nowPlaying.value ?: return
-        val failed = failedStart
-        if (failed == null) {
-            if (error == null && np.error != null) launchLoad { start(np.item, push = false, partIndex = np.partIndex, reuse = np.detail.takeIf { np.partIndex != null }) }
-            return
-        }
+        val failed = failedStart ?: return
         if (error != null && failed.error !== error) return
         if (np.error == null || np.errorCause !== failed.error || !sameItem(np.item, failed.item)) return
         launchLoad {
@@ -983,8 +980,7 @@ public class PlayerController internal constructor(
         val failure = es.error
         if (failure != null && es.loaded) {
             if (es.started) record(np, es.positionMillis, es.durationMillis)
-            _nowPlaying.value = np.copy(error = failure, errorCause = null)
-            _notices.emit(PlayerNotice.Failed(failure))
+            stopped(np, es, failure)
             return
         }
         val s = session ?: return
@@ -1020,6 +1016,17 @@ public class PlayerController internal constructor(
         }
     }
 
+    /** [np] failed with [message] while it played: [retry] and Play start it again at its part, where [es] left it. */
+    private suspend fun stopped(np: NowPlaying, es: EngineState, message: String) {
+        // why: a live item starts at its edge, and one that failed at its very end has nothing left to go on with, so those start as an open does
+        val left = es.positionMillis.takeIf { at -> es.started && !np.live && es.durationMillis?.let { at < it - PREMATURE_END_MILLIS } != false }
+        failedStart = FailedStart(np.item, np.partIndex, np.detail.takeIf { np.partIndex != null }, left, error = null)
+        // why: it played, however it was opened
+        playWhenLoaded = true
+        _nowPlaying.value = np.copy(error = message, errorCause = null)
+        _notices.emit(PlayerNotice.Failed(message))
+    }
+
     internal suspend fun onEvent(e: EngineEvent) {
         when (e) {
             EngineEvent.Ended -> {
@@ -1032,9 +1039,7 @@ public class PlayerController internal constructor(
                 val margin = maxOf(PREMATURE_END_MILLIS, minOf(total?.div(PREMATURE_END_FRACTION) ?: 0, PREMATURE_END_CAP_MILLIS))
                 if (!np.live && total != null && total - cur.positionMillis > margin) {
                     record(np, cur.positionMillis, total)
-                    val message = "The stream stopped before the end"
-                    _nowPlaying.value = np.copy(error = message, errorCause = null)
-                    _notices.emit(PlayerNotice.Failed(message))
+                    stopped(np, cur, "The stream stopped before the end")
                     return
                 }
                 if (watchControl == null && sleepTimer.itemEnded()) {

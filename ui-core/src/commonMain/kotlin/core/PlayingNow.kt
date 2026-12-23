@@ -63,8 +63,4 @@ private fun NowPlaying.state(engine: EngineState): PlayingState? = when {
 }
 
 /** Starts the item that failed again, as the player's own error does. */
-private fun PlayerUi.reopen() {
-    val np = controller.nowPlaying.value ?: return
-    val cause = np.errorCause
-    if (cause != null) controller.retry(cause) else open(np.item, expand = false)
-}
+private fun PlayerUi.reopen() = controller.retry(controller.nowPlaying.value?.errorCause)
