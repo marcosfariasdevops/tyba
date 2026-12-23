@@ -592,9 +592,9 @@ fun SectionHeader(text: String, inset: Dp = Spacing.gutter, help: String? = null
     }
 }
 
-/** The image when there is one that loads, otherwise the name's initial. */
+/** The image when there is one that loads, otherwise the name's initial; [onLoaded] gets the image once it is drawn. */
 @Composable
-fun Avatar(name: String, imageUrl: String? = null, size: Dp = Sizes.avatar, source: String? = null) {
+fun Avatar(name: String, imageUrl: String? = null, size: Dp = Sizes.avatar, source: String? = null, onLoaded: (url: String) -> Unit = {}) {
     Box(
         Modifier.size(size).clip(CircleShape).background(MaterialTheme.colorScheme.primaryContainer),
         contentAlignment = Alignment.Center,
@@ -609,7 +609,7 @@ fun Avatar(name: String, imageUrl: String? = null, size: Dp = Sizes.avatar, sour
             },
             color = MaterialTheme.colorScheme.onPrimaryContainer,
         )
-        if (imageUrl != null) AsyncImage(sourceImageModel(LocalPlatformContext.current, imageUrl, source), null, Modifier.fillMaxSize().mediaCorrection(), contentScale = ContentScale.Crop)
+        if (imageUrl != null) AsyncImage(sourceImageModel(LocalPlatformContext.current, imageUrl, source), null, Modifier.fillMaxSize().mediaCorrection(), contentScale = ContentScale.Crop, onSuccess = { onLoaded(imageUrl) })
     }
 }
 

@@ -11,13 +11,14 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
-import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.assertContentDescriptionEquals
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasContentDescription
@@ -477,9 +478,9 @@ class FeedShellUiTest : UiTest() {
         onNodeWithTag("feed-tag-group-$groupId").assertDoesNotExist()
     }
 
-    @Test fun inboxListsGroupsWithCountsAndExpandsToEntries() = runComposeUiTest {
+    @Test fun inboxListsACardPerWorkWithItsCountAndFirstEntries() = runComposeUiTest {
         val lib = seeded()
-        seedInboxGroup(lib, "rss", "c1", "Video Channel", ContentType.VIDEO, listOf("ev1", "ev2"))
+        seedInboxGroup(lib, "rss", "c1", "Video Channel", ContentType.VIDEO, listOf("ev1", "ev2", "ev4"))
         seedInboxGroup(lib, "yt", "c2", "Comic Channel", ContentType.COMIC, listOf("ev3"))
         val played = mutableListOf<PlayItem>()
         setContent { TestHost(lib) { FeedScreen({ played += it }, onOpenSubscriptions = {}) } }
@@ -487,38 +488,33 @@ class FeedShellUiTest : UiTest() {
         onNodeWithTag("feed-mode-inbox").performClick()
         waitUntilAtLeastOneExists(hasText("Video Channel"))
         waitUntilAtLeastOneExists(hasText("Comic Channel"))
-        onNodeWithText("2 new").assertExists()
-        onNodeWithText("1 new").assertExists()
-        onNodeWithText("Title ev1").assertDoesNotExist()
-
-        onNodeWithText("Video Channel").performClick()
-        waitUntilAtLeastOneExists(hasText("Title ev1"))
+        onNodeWithTag("feed-inbox-work-publisher/rss/c1").assertTextEquals("Video Channel", "Video · 3 new")
+        onNodeWithTag("feed-inbox-work-publisher/yt/c2").assertTextEquals("Comic Channel", "Comic · 1 new")
         onNodeWithText("Title ev2").assertExists()
+        onNodeWithText("Title ev3").assertExists()
+        onNodeWithText("Title ev4").assertDoesNotExist()
         onNodeWithText("Title ev1").performClick()
         waitForIdle()
         assertEquals(listOf("ev1"), played.map { it.itemId })
     }
 
-    @Test fun anInboxGroupSaysWhetherItIsExpanded() = runComposeUiTest {
+    @Test fun anInboxCardSaysWhetherItIsExpanded() = runComposeUiTest {
         val lib = seeded()
-        seedInboxGroup(lib, "rss", "c1", "Video Channel", ContentType.VIDEO, listOf("ev1"))
+        seedInboxGroup(lib, "rss", "c1", "Video Channel", ContentType.VIDEO, listOf("ev1", "ev2", "ev3"))
         val collapsed = runBlocking { getString(CoreRes.string.common_collapsed) }
         val expanded = runBlocking { getString(CoreRes.string.common_expanded) }
         setContent { TestHost(lib) { FeedScreen({}, onOpenSubscriptions = {}) } }
         waitUntilAtLeastOneExists(hasTestTag("feed-mode-inbox"))
         onNodeWithTag("feed-mode-inbox").performClick()
-        val group = "feed-inbox-group-publisher/rss/c1"
-        waitUntilAtLeastOneExists(hasTestTag(group))
-        onNodeWithTag(group).assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, collapsed))
-        onNodeWithTag(group).assert(openLabel("Show new items"))
+        val more = "feed-inbox-more-publisher/rss/c1"
+        waitUntilAtLeastOneExists(hasTestTag(more))
+        onNodeWithTag(more).assertTextEquals("+1 more").assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, collapsed)).performClick()
 
-        onNodeWithTag(group).performClick()
-        waitUntilAtLeastOneExists(hasText("Title ev1"))
-        onNodeWithTag(group).assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, expanded))
-        onNodeWithTag(group).assert(openLabel("Hide new items"))
+        waitUntilAtLeastOneExists(hasText("Title ev3"))
+        onNodeWithTag(more).assertTextEquals("Show less").assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, expanded)).performClick()
+
+        waitUntil { onAllNodes(hasText("Title ev3")).fetchSemanticsNodes().isEmpty() }
     }
-
-    private fun openLabel(label: String) = SemanticsMatcher("click label is $label") { it.config.getOrNull(SemanticsActions.OnClick)?.label == label }
 
     private val adultGroup = "feed-inbox-group-publisher/rss/adult"
 
@@ -542,11 +538,10 @@ class FeedShellUiTest : UiTest() {
         waitUntilAtLeastOneExists(hasContentDescription("Inbox, 2 groups pending"))
         onNodeWithTag("feed-mode-inbox").performClick()
         waitUntilAtLeastOneExists(hasTestTag(adultGroup))
-        onNodeWithTag(adultGroup).assert(hasContentDescription(label))
+        onNodeWithTag("feed-inbox-work-publisher/rss/adult").assert(hasContentDescription(label))
         onNodeWithText("Video Channel").assertExists()
-
-        onNodeWithTag(adultGroup).performClick()
         waitUntil { onAllNodes(hasContentDescription(label)).fetchSemanticsNodes().size == 2 }
+        onNodeWithTag("feed-inbox-open-publisher/rss/adult").assertContentDescriptionEquals("Watch")
         onNode(hasText("Secret", substring = true), useUnmergedTree = true).assertDoesNotExist()
         onNode(hasText("secret1", substring = true), useUnmergedTree = true).assertDoesNotExist()
     }

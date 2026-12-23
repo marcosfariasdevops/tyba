@@ -13,9 +13,11 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.entryTerm
 import io.gitlab.marcosfariasdev.tyba.extensionapi.sectionTerm
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.FeedItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.HistoryEntry
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.Measure
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.channelLabel
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.channelTargets
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.measure
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.progress
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.NowPlaying
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
@@ -32,12 +34,14 @@ import io.gitlab.marcosfariasdev.tyba.uicore.resources.entry_chapter_short
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.entry_episode_short
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.entry_issue_short
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.entry_label_join
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.entry_page_progress
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.entry_play_chapter
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.entry_play_episode
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.entry_play_issue
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.entry_play_track
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.entry_time_progress
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.entry_track_short
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.reader_page_n
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.reader_page_progress
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.section_arc_n
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.section_arc_short
@@ -203,6 +207,28 @@ fun timeProgress(e: HistoryEntry?): String? {
     val position = timePosition(e) ?: return null
     val length = e?.durationMillis?.takeIf { it > 0 } ?: return position
     return stringResource(CoreRes.string.entry_time_progress, position, duration(length / 1000))
+}
+
+/**
+ * How far entry [e] of a list is read or watched: "Page 7 of 24", "42%" or "12:30 of 24:00", with the length its source gives ([lengthSeconds]) while
+ * history knows none. Null only for one not begun or finished.
+ */
+@Composable
+fun entryPlace(e: HistoryEntry?, lengthSeconds: Long? = null): String? {
+    val progress = e?.progress?.takeUnless { it.finished } ?: return null
+    progress.pageLabel?.let { return stringResource(CoreRes.string.entry_page_progress, it.page, it.count) }
+    progress.percent?.let { return stringResource(CoreRes.string.book_row_percent, it) }
+    return when (e.type.measure) {
+        Measure.TEXT -> null
+
+        Measure.PAGES -> stringResource(CoreRes.string.reader_page_n, progress.resumePage + 1)
+
+        Measure.TIME -> {
+            val position = duration(e.positionMillis / 1000)
+            val length = e.durationMillis?.takeIf { it > 0 }?.let { it / 1000 } ?: lengthSeconds?.takeIf { it > 0 }
+            if (length == null) position else stringResource(CoreRes.string.entry_time_progress, position, duration(length))
+        }
+    }
 }
 
 /** Where the entry a page continues with goes on, as its button says it, from its history row: "42%", "12:30". Null where it starts over, and for a comic, whose row says the page. */

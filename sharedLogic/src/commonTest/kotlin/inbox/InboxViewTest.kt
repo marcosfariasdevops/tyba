@@ -91,6 +91,22 @@ class InboxViewTest {
         assertEquals(listOf("sun"), lib.inbox.entries(listed.single().key).first().map { it.itemId })
     }
 
+    @Test fun namesTheFilterThatListedItsGroups() = runTest {
+        val lib = testGraph(now = INBOX_START + INBOX_DAY)
+        lib.follow("rss", "c1")
+        lib.db.inbox().insertIgnore(listOf(inboxEvent("sun", title = "Sun")))
+        val filter = MutableStateFlow(InboxFilter())
+        val listing = lib.inbox.view(filter).listing.stateIn(backgroundScope, SharingStarted.Eagerly, null)
+        val all = listing.first { it?.groups?.size == 1 }
+        assertEquals(InboxFilter(), all?.filter)
+
+        // why: it lists the same group, and is another listing all the same
+        filter.value = InboxFilter(text = "sun")
+
+        assertEquals(all?.copy(filter = InboxFilter(text = "sun")), listing.first { it?.filter?.text == "sun" })
+        assertEquals(all?.groups?.single()?.key, lib.db.inbox().list().single().groupKey)
+    }
+
     @Test fun switchesBetweenAFilterAndNone() = runTest {
         val lib = testGraph(now = INBOX_START + INBOX_DAY)
         lib.follow("rss", "c1")
