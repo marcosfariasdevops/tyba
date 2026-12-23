@@ -12,6 +12,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.toQueueEntry
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
+import kotlin.random.Random
 
 /** The play queue (docs/player.md): played rows above the pointer, the pointer row, and up next; the player walks it with [advanceQueue] and [retreatQueue]. */
 public interface QueueRepository {
@@ -38,6 +39,12 @@ public interface QueueRepository {
 
     /** Moves entry [id] to index [to] (clamped); the pointer stays on its own row, so crossing it changes played or up next. */
     public suspend fun moveInQueue(id: Long, to: Int)
+
+    /** Puts what is up next in a random order and returns the ids in the order they had, for [orderUpNext] to undo it. */
+    public suspend fun shuffleUpNext(random: Random = Random.Default): List<Long>
+
+    /** Puts what is up next in the order of [ids]; a row that is not among them follows in the order it has. */
+    public suspend fun orderUpNext(ids: List<Long>)
 
     public suspend fun clearQueue()
 
@@ -131,6 +138,23 @@ internal class RoomQueueRepository(private val db: TybaDatabase, private val gat
             val e = q.find { it.id == id } ?: return@edit q
             val rest = q - e
             rest.toMutableList().apply { add(to.coerceIn(0, rest.size), e) }
+        }
+    }
+
+    override suspend fun shuffleUpNext(random: Random): List<Long> {
+        var before = emptyList<Long>()
+        edit { q ->
+            before = q.upNext().map { it.id }
+            q.take(q.size - before.size) + q.upNext().shuffled(random)
+        }
+        return before
+    }
+
+    override suspend fun orderUpNext(ids: List<Long>) {
+        val place = ids.withIndex().associate { (i, id) -> id to i }
+        edit { q ->
+            val next = q.upNext()
+            q.take(q.size - next.size) + next.sortedBy { place[it.id] ?: ids.size }
         }
     }
 
