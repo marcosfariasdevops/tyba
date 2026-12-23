@@ -285,6 +285,11 @@ globalThis.extension = {
         onNode(hasContentDescription("Pilot", substring = true) and hasContentDescription("12:30", substring = true)).assertDoesNotExist()
     }
 
+    @Test fun anEpisodeIsReadOutWithTheNumberItsTitleLeavesOut() = runComposeUiTest(420, 2000) {
+        show(seededGraph(releasesCode))
+        waitUntilAtLeastOneExists(hasTestTag("episode") and hasContentDescription("1. Pilot", substring = true), 5_000)
+    }
+
     @Test fun aSpecialWithoutANumberIsOfferedByItsGroup() = runComposeUiTest(420, 2000) {
         val lib = seededGraph(releasesCode)
         watched("special", EntryRef("a", "Anime", "sp", null, null), finished = false, positionMillis = 750_000, at = 1)

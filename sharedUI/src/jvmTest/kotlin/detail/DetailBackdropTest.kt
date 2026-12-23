@@ -40,9 +40,11 @@ import kotlin.test.assertTrue
 /** docs/ui.md, "Detail pages": the top of a page takes its cover's colour, and a masked page's does not tell it. */
 @OptIn(ExperimentalTestApi::class, coil3.annotation.ExperimentalCoilApi::class, coil3.annotation.DelicateCoilApi::class)
 class DetailBackdropTest : UiTest() {
-    private fun greenCover(): String {
+    private fun greenCover() = cover(0x11998E)
+
+    private fun cover(rgb: Int): String {
         val image = BufferedImage(40, 60, BufferedImage.TYPE_INT_RGB)
-        for (x in 0 until 40) for (y in 0 until 60) image.setRGB(x, y, 0x11998E)
+        for (x in 0 until 40) for (y in 0 until 60) image.setRGB(x, y, rgb)
         val file = Files.createTempFile("cover", ".png").toFile().apply { deleteOnExit() }
         ImageIO.write(image, "png", file)
         return "file://" + file.absolutePath
@@ -57,23 +59,29 @@ class DetailBackdropTest : UiTest() {
     /** Serves the cover once [answer] lets a request through, and fails the request where it says false. */
     private fun serveCover(answer: suspend () -> Boolean) {
         val file = greenCover()
+        serve { if (answer()) file else null }
+    }
+
+    /** Serves each request the file [answer] gives for its address, and fails it where there is none. */
+    private fun serve(answer: suspend (url: String) -> String?) {
         SingletonImageLoader.setUnsafe { context ->
             ImageLoader.Builder(context).components {
                 add(
                     Interceptor { chain ->
                         asked.incrementAndGet()
-                        if (answer()) chain.withRequest(chain.request.newBuilder().data(file).build()).proceed() else ErrorResult(null, chain.request, IOException("offline"))
+                        val file = answer(chain.request.data.toString())
+                        if (file != null) chain.withRequest(chain.request.newBuilder().data(file).build()).proceed() else ErrorResult(null, chain.request, IOException("offline"))
                     },
                 )
             }.build()
         }
     }
 
-    private fun ComposeUiTest.show(rating: ContentRating, gate: ContentGate = ContentGate(), cover: String = greenCover()) {
+    private fun ComposeUiTest.show(rating: ContentRating, gate: ContentGate = ContentGate(), cover: String = greenCover(), art: DetailArt? = null) {
         val graph = testGraph()
         setContent {
             TestHost(graph) {
-                val model = remember { richDetail(testLinkEvents(graph), rating = rating, cover = cover) }
+                val model = remember { richDetail(testLinkEvents(graph), rating = rating, cover = cover, art = art) }
                 TybaTheme(colors = TybaDark) {
                     CompositionLocalProvider(LocalContentGate provides gate) { Surface { DetailPage(model, "t", {}, { SideEffect { bars++ } }, contents = rows()) } }
                 }
@@ -126,6 +134,21 @@ class DetailBackdropTest : UiTest() {
         repeat(5) { letLoad() }
         assertEquals(1, asked.get())
         arrived.complete(Unit)
+        waitUntil(timeoutMillis = 10_000) { corner().let { it.green > it.red + 0.2f } }
+    }
+
+    @Test fun aCollageColoursThePageWithItsFirstCoverWhicheverLoadsLast() = runComposeUiTest(420, 1000) {
+        val covers = listOf(0x11998E, 0x99111A, 0x1A1199).mapIndexed { i, rgb -> "https://example.org/$i.png" to cover(rgb) }.toMap()
+        val turns = covers.keys.associateWith { CompletableDeferred<Unit>() }
+        serve { url ->
+            turns.getValue(url).await()
+            covers.getValue(url)
+        }
+        show(ContentRating.SAFE, art = DetailArt.Collage(covers.keys.toList()))
+        for (turn in turns.values) {
+            turn.complete(Unit)
+            repeat(5) { letLoad() }
+        }
         waitUntil(timeoutMillis = 10_000) { corner().let { it.green > it.red + 0.2f } }
     }
 

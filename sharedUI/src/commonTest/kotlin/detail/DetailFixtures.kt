@@ -36,11 +36,12 @@ internal fun richDetail(
     followed: Boolean = true,
     cover: String? = null,
     banner: String? = null,
+    art: DetailArt? = null,
 ) = DetailModel(
     identity = DetailIdentity(
         title = RICH_TITLE,
         source = "t.ext",
-        art = DetailArt.Cover(listOfNotNull(cover), ContentType.COMIC, CardShape.PORTRAIT, onOpen = calls.on("cover")),
+        art = art ?: DetailArt.Cover(listOfNotNull(cover), ContentType.COMIC, CardShape.PORTRAIT, onOpen = calls.on("cover")),
         rating = rating,
         sourceName = "Fixture Comics",
         creators = listOf(DetailCreator("Ada Inkwell", calls.on("creator")), DetailCreator("Bo Penciller")),

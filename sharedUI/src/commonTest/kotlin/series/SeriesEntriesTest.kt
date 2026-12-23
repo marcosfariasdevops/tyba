@@ -36,6 +36,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.HistoryEntry
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Subscription
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.SubscriptionKind
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.testDatabase
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.UNAVAILABLE_ERROR
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.parseUnsignedExtension
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.toDownloadEntry
@@ -200,6 +201,56 @@ globalThis.extension = {
         onAllNodes(hasContentDescription("Download") and hasClickAction()).assertCountEquals(0)
     }
 
+    private fun failed(n: Int, error: String) = runBlocking {
+        val chapter = PlayItem(SRC, "c$n", ContentType.COMIC, "Tale $n", "https://c.test/$n")
+        db.downloads().upsert(chapter.toDownloadEntry(DownloadKind.MANUAL, audioOnly = false, height = null, nowMillis = 1).copy(status = DownloadStatus.FAILED, error = error))
+    }
+
+    @Test fun aFailedDownloadIsTriedAgainWithTheRowsButton() = runComposeUiTest(420, 2000) {
+        failed(1, "HTTP 503")
+        open(seededGraph())
+        onNode(hasContentDescription("Download") and hasClickAction() and hasAnyAncestor(chapter(1))).performClick()
+        waitUntil(timeoutMillis = 10_000) { runBlocking { db.downloads().get(SRC, "c1") }?.status == DownloadStatus.QUEUED }
+    }
+
+    @Test fun aChapterThatCannotBeDownloadedHasNoButtonForIt() = runComposeUiTest(420, 2000) {
+        failed(1, UNAVAILABLE_ERROR)
+        open(seededGraph())
+        val button = hasContentDescription("Download") and hasClickAction()
+        waitGone(button and hasAnyAncestor(chapter(1)))
+        onNode(button and hasAnyAncestor(chapter(2))).assertExists()
+    }
+
+    @Test fun aChapterIsReadOutWithTheNumberItsTitleLeavesOut() = runComposeUiTest(420, 2000) {
+        val code = """
+const ch = (n, title) => ({ id: "c" + n, type: "comic", title, url: "https://c.test/" + n, entry: { seriesId: "m", seriesTitle: "Manga", sectionId: "v1", section: 1, number: n } });
+globalThis.extension = {
+  async series(id) { return { id, title: "Manga", url: "https://c.test/m", type: "comic", sectionLabel: "volume", sections: [ { id: "v1", title: "Volume 1", number: 1, entryCount: 2 } ] }; },
+  async section() { return { items: [ch(1, "The Harbor"), ch(2, "Tale 2")] }; } };"""
+        open(graphOf(code))
+        onNode(hasContentDescription("1. The Harbor", substring = true)).assertExists()
+        onNode(hasContentDescription("2. Tale 2", substring = true)).assertDoesNotExist()
+    }
+
+    @Test fun aSelectionOnAWidePageCanStillBeNarrowed() = runComposeUiTest(1300, 1000) {
+        val lib = seededGraph()
+        setContent { TestHost(lib, shell = testShell(rail = true, large = true)) { SeriesScreen(SeriesRoute(SRC, "m"), {}, onBack = {}, viewModel = remember { testSeriesViewModel(lib, SeriesRoute(SRC, "m")) }) } }
+        waitFor(chapter(1))
+        onNode(chapter(2)).performTouchInput { longClick() }
+        waitFor(hasText("1 selected"))
+        onNode(hasContentDescription("Volume options")).assertExists()
+        onNodeWithTag("volume-sort").assertExists()
+        onNodeWithTag("volume-tools").performClick()
+        waitFor(hasTestTag("entry-search"))
+        onNodeWithTag("entry-search").performTextInput("tale 2")
+        waitGone(chapter(1))
+        onNode(hasContentDescription("More options") and hasAnyAncestor(hasTestTag("chapter-selection"))).performClick()
+        waitFor(hasText("Select all") and hasClickAction())
+        onNode(hasText("Select all") and hasClickAction()).performClick()
+        waitGone(hasText("Select all"))
+        onNode(hasText("1 selected")).assertExists()
+    }
+
     @Test fun aWidePageHasItsToolsInTheBarAndItsFiltersInView() = runComposeUiTest(1300, 1000) {
         history(1, finished = true)
         val lib = seededGraph()
@@ -273,8 +324,9 @@ globalThis.extension = {
         assertTrue(top(2) < top(1))
         onNodeWithTag("volume-sort").performClick()
         onNodeWithTag("entry-newest").assertIsSelected()
-        onNodeWithTag("entry-oldest").performClick()
-        waitGone(hasTestTag("entry-oldest"))
+        // why: an own volume keeps the order the user put, so the other order is not one of age
+        onNode(hasTestTag("entry-default") and hasText("Default order")).performClick()
+        waitGone(hasTestTag("entry-default"))
         assertTrue(top(1) < top(2))
     }
 
