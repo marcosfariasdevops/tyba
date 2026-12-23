@@ -226,11 +226,22 @@ globalThis.extension = {
         waitUntilAtLeastOneExists(hasContentDescription("Episode 2-2", substring = true) and hasContentDescription("12:30", substring = true), 5_000)
     }
 
-    @Test fun theEpisodeBeingWatchedSaysItsTimeAndItsLength() = runComposeUiTest(420, 2000) {
+    @Test fun theEpisodeBeingWatchedSaysWhatIsLeftOfIt() = runComposeUiTest(420, 2000) {
         val lib = seededGraph()
         watched(2, 2, finished = false, positionMillis = 750_000)
         show(lib)
-        waitUntilAtLeastOneExists(hasTestTag("episode-current") and hasContentDescription("12:30 of 24:00", substring = true), 5_000)
+        waitUntilAtLeastOneExists(hasTestTag("episode-current") and hasContentDescription("11 min left", substring = true), 5_000)
+        onNodeWithTag("card-progress", useUnmergedTree = true).assertExists()
+    }
+
+    @Test fun anEpisodeOpenedButNotBegunReadsAsNotStarted() = runComposeUiTest(420, 2000) {
+        val lib = seededGraph()
+        watched(2, 2, finished = false, positionMillis = 500)
+        show(lib)
+        waitUntilAtLeastOneExists(hasContentDescription("Episode 2-2", substring = true), 5_000)
+        onNodeWithTag("episode-current").assertDoesNotExist()
+        onNode(hasContentDescription("0:00", substring = true)).assertDoesNotExist()
+        onNodeWithTag("card-progress", useUnmergedTree = true).assertDoesNotExist()
     }
 
     @Test fun episodesAreRowsOnAPhoneAndAGridOnAWidePage() = runComposeUiTest(1300, 1400) {
