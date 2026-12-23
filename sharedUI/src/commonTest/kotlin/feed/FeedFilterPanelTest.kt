@@ -13,9 +13,7 @@ import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsDisplayed
-import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsFocused
-import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertTopPositionInRootIsEqualTo
@@ -29,7 +27,6 @@ import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isFocused
 import androidx.compose.ui.test.isHeading
 import androidx.compose.ui.test.onAllNodesWithTag
-import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -67,13 +64,13 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.feed_hide_watched_here_hides
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.feed_hide_watched_here_shows
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.feed_hide_watched_same
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.feed_sources_only_shown
 import io.gitlab.marcosfariasdev.tyba.sharedui.runComposeUiTest
 import io.gitlab.marcosfariasdev.tyba.sharedui.testGraph
 import io.gitlab.marcosfariasdev.tyba.sharedui.testShell
 import io.gitlab.marcosfariasdev.tyba.sharedui.windowInfo
 import io.gitlab.marcosfariasdev.tyba.testing.publish
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.filter_excluded
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.help_for
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
@@ -227,23 +224,29 @@ class FeedFilterPanelTest : UiTest() {
         waitUntilAtLeastOneExists(hasText(text(Res.string.feed_hide_watched_here_shows)))
     }
 
-    @Test fun theFeedShowsSourcesButHidesNoneAndSaysSo() = runComposeUiTest(1440, 900) {
+    @Test fun aSourceIsHiddenShownOrNeitherAndItsChipSaysNo() = runComposeUiTest(1440, 900) {
         val lib = seeded()
-        val note = runBlocking { getString(Res.string.feed_sources_only_shown) }
         setContent { TestHost(lib, shell = testShell(rail = true)) { FeedScreen({}, onOpenSubscriptions = {}) } }
         openEditor(expanded = true)
         pickFilter("feed-filter-source-other")
         waitUntil { filterHolds("feed-filter-source-other", Polarity.INCLUDE) }
-        onNodeWithText(note).assertDoesNotExist()
 
         tapsSet("feed", Polarity.EXCLUDE)
-        waitUntilAtLeastOneExists(hasText(note))
-        onNodeWithTag("feed-filter-source-rss").assertIsNotEnabled()
-        // why: what a tap does changes no pick, so the source stays picked and says so
+        // why: what a tap does changes no pick by itself; the tap that follows moves the source to the other side
         assertTrue(filterHolds("feed-filter-source-other", Polarity.INCLUDE))
-        tapsSet("feed", Polarity.INCLUDE)
-        waitUntil { onAllNodesWithText(note).fetchSemanticsNodes().isEmpty() }
-        onNodeWithTag("feed-filter-source-rss").assertIsEnabled()
+        pickFilter("feed-filter-source-other", Polarity.EXCLUDE)
+        waitUntil { filterHolds("feed-filter-source-other", Polarity.EXCLUDE) }
+        onNodeWithTag("feed-filter-apply").performClick()
+        waitForEditorClosed()
+
+        waitUntil { onAllNodes(hasContentDescription("Vid upload", substring = true)).fetchSemanticsNodes().isEmpty() }
+        onNode(hasContentDescription("Pod upload", substring = true)).assertExists()
+        val label = runBlocking { getString(CoreRes.string.filter_excluded, "other") }
+        onNodeWithTag("feed-active-source-other").assert(hasText(label))
+        onNodeWithTag("feed-filter-action").assert(hasText("Filters · 1"))
+
+        onNodeWithTag("feed-active-source-other").performClick()
+        waitUntilAtLeastOneExists(hasContentDescription("Vid upload", substring = true))
     }
 
     @Test fun theGroupsStandInTheOrderOfTheFrame() = runComposeUiTest(1440, 900) {

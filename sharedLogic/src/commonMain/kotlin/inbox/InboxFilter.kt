@@ -23,6 +23,8 @@ public data class InboxFilter(
     val excludedTypes: Set<ContentType> = emptySet(),
     /** Only the entries of follows on these sources; empty keeps every source. */
     val sources: Set<String> = emptySet(),
+    /** Sources whose follows' entries are left out; an exclusion wins over an included source. */
+    val excludedSources: Set<String> = emptySet(),
     /** Only the entries of these follows; null keeps every follow, and an empty set none. */
     val follows: Set<SubKey>? = null,
     /** Follows whose entries are left out; an exclusion wins over an included follow. */
@@ -59,6 +61,7 @@ public data class InboxFilter(
         (groupTypes.isEmpty() || type in groupTypes)
 
     private fun acceptsFollow(follow: SubKey, type: ContentType): Boolean = (sources.isEmpty() || follow.source in sources) &&
+        follow.source !in excludedSources &&
         (follows == null || follow in follows) &&
         follow !in excludedFollows &&
         type !in excludedFollowTypes[follow].orEmpty()
@@ -87,6 +90,7 @@ public fun FeedFilter.inInbox(grouped: GroupedSubscriptions, mode: CategoryMode,
         types = types,
         excludedTypes = excludedTypes,
         sources = sources,
+        excludedSources = excludedSources,
         follows = kept.reduceOrNull { a, b -> a intersect b },
         excludedFollows = whole.flatMapTo(HashSet()) { g -> grouped.membersOf(g.id).map { it.key } } +
             grouped.followsWith(excludedFrequencies) { it.frequency() } +

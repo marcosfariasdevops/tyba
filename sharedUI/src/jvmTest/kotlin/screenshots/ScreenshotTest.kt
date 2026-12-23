@@ -440,7 +440,7 @@ class ScreenshotTest {
 
     @Test fun feedInbox() = everyClass("feed-inbox", ::seedInbox) {
         clickTag("feed-mode-inbox")
-        clickTag("feed-inbox-group-publisher/fake-tube/ib-videos")
+        clickTag("feed-inbox-more-publisher/fake-tube/ib-videos")
     }
 
     // why: the media chips come from the feed's items, and the showcase's feed holds no comic
@@ -449,7 +449,7 @@ class ScreenshotTest {
         seedComics(graph, thumbs)
     }
 
-    /** The Comics chip narrows the Inbox, so the act on all of it names the scope; the group's menu is open over it. */
+    /** The Comics chip narrows the Inbox, so the act on all of it names the scope; the work's menu is open over it. */
     @Test fun feedInboxFiltered() = everyClass("feed-inbox-filtered", ::seedInboxAndComics) {
         clickTag("feed-mode-inbox")
         pickFamily("COMICS")
@@ -470,7 +470,7 @@ class ScreenshotTest {
         val card = "feed-highlight-work-fake-tube-hl-weekly"
         waitUntil(timeoutMillis = 10_000) { onAllNodesWithTag(card).fetchSemanticsNodes().isNotEmpty() }
         clickTag(card)
-        clickTag("feed-inbox-group-publisher/fake-tube/hl-weekly")
+        clickTag("feed-inbox-more-publisher/fake-tube/hl-weekly")
     }
 
     @Test fun feedInboxEmpty() = everyClass("feed-inbox-empty") { clickTag("feed-mode-inbox") }

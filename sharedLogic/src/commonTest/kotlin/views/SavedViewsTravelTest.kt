@@ -10,7 +10,9 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertNotNull
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 /** Saved views through a backup and through sync. */
 class SavedViewsTravelTest {
@@ -37,6 +39,26 @@ class SavedViewsTravelTest {
         dst.backup.restore(src.backup.export())
         views(dst).views(ViewSurface.FEED).first { it == saved }
         assertEquals(a, views(dst).startView(ViewSurface.FEED).first { it != null })
+    }
+
+    @Test fun aHiddenSourceTravelsInABackupAndThroughSyncInTheFormEveryVersionReads() = runTest {
+        val src = testGraph()
+        val hidden = ViewFacet("SOURCE", "rss", excluded = true, name = "RSS")
+        val id = views(src).create(ViewSurface.FEED, "No RSS", ViewQuery(listOf(ViewFacet("SOURCE", "yt"), hidden), mode = "RECENT"))
+        // why: a version that cannot hide a source tells of a view it cannot show whole, so the form stays the first one
+        assertTrue("\"form\":1" in assertNotNull(src.db.settings().get("view.feed.$id")))
+        val saved = src.saved(1).single()
+
+        val restored = testGraph()
+        restored.backup.restore(src.backup.export())
+        assertEquals(saved, restored.saved(1).single())
+
+        val synced = testGraph()
+        // why: the store logs what is written after it starts, so the view is saved again under it
+        val from = SyncStore(src.db).also { it.start("a") }
+        views(src).rename(ViewSurface.FEED, id, "Without RSS")
+        pull(SyncStore(synced.db).also { it.start("b") }, from, "b")
+        assertEquals(saved.copy(name = "Without RSS"), synced.saved(1).single())
     }
 
     @Test fun aMergeKeepsTheLocalViewsAndAReplaceTakesTheBackups() = runTest {

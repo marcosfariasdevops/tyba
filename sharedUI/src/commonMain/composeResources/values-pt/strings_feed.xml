@@ -19,7 +19,6 @@
     <string name="feed_search">Pesquisar no feed</string>
     <string name="feed_search_empty">Nada no feed corresponde a “%1$s”.</string>
     <string name="feed_search_sources">Buscar nas suas fontes</string>
-    <string name="feed_sources_only_shown">O Feed pode mostrar só as fontes escolhidas, não ocultar uma.</string>
     <string name="feed_frequency_help">Inscrições pelo intervalo habitual entre os envios recentes, por família de mídia; um intervalo menor que o primeiro nível da família conta como esse nível. Vídeos: Diário (até um dia e meio), Alguns por semana (até 4 dias), Semanal (até 2 semanas), Raro (mais que isso, ou poucos envios para saber). Quadrinhos, podcasts, livros, audiolivros e séries de vídeos: Semanal (até 10 dias, incluindo intervalos menores), Quinzenal (até 20 dias), Mensal (até 45 dias), Raro (mais que isso, ou poucos envios para saber). Música (lançamentos, não faixas): Mensal (até 4 meses, incluindo intervalos menores), Raro (mais que isso, ou poucos envios para saber).\n\nEscolher mais de uma mostra inscrições de qualquer frequência escolhida. Todo feed oferece só as frequências em que as inscrições que ele mostra caem (Diário, Alguns por semana, Semanal, Quinzenal, Mensal, Raro): Automático e Todos contam todas as inscrições, e um feed de tipo conta as inscrições da família dele. Uma frequência escolhida continua filtrando a lista quando nenhuma inscrição mostrada se encaixa nela; o chip dela fica, para você remover.</string>
     <string name="feed_also_new_label">Novidades também</string>
     <string name="feed_also_new_subtitle">Novidades do que você segue</string>
@@ -88,16 +87,40 @@
         <item quantity="other">%1$d grupos em Pendentes</item>
     </plurals>
     <string name="feed_inbox_caught_up">Tudo em dia</string>
-    <string name="feed_inbox_show">Mostrar novidades</string>
-    <string name="feed_inbox_hide">Ocultar novidades</string>
-    <string name="feed_inbox_dates">%1$s · mais antigo: %2$s</string>
-    <string name="feed_inbox_open_first">Abrir o primeiro pendente</string>
+    <plurals name="feed_inbox_works">
+        <item quantity="one">%1$d obra</item>
+        <item quantity="other">%1$d obras</item>
+    </plurals>
+    <plurals name="feed_inbox_works_new">
+        <item quantity="one">%1$d obra com novidades</item>
+        <item quantity="other">%1$d obras com novidades</item>
+    </plurals>
+    <string name="feed_inbox_more">Mais %1$d</string>
+    <string name="feed_inbox_less">Mostrar menos</string>
+    <string name="feed_inbox_oldest">mais antigo: %1$s</string>
+    <string name="feed_inbox_open_oldest">Abrir o mais antigo</string>
+    <string name="feed_inbox_watch">Assistir</string>
+    <string name="feed_inbox_watch_newest">Assistir ao mais novo</string>
+    <string name="feed_inbox_read">Ler</string>
+    <string name="feed_inbox_read_newest">Ler o mais novo</string>
+    <string name="feed_inbox_play">Ouvir</string>
+    <string name="feed_inbox_play_newest">Ouvir o mais novo</string>
+    <string name="feed_inbox_watch_episode">Assistir ao episódio %1$s</string>
+    <string name="feed_inbox_play_episode">Ouvir episódio %1$s</string>
+    <string name="feed_inbox_play_chapter">Ouvir capítulo %1$s</string>
+    <string name="feed_inbox_play_track">Ouvir faixa %1$s</string>
+    <string name="feed_inbox_read_chapter">Ler capítulo %1$s</string>
+    <string name="feed_inbox_read_volume">Ler volume %1$d</string>
     <string name="feed_inbox_mark_entry">Marcar como visto</string>
-    <string name="feed_inbox_mark_group">Marcar grupo como visto</string>
+    <plurals name="feed_inbox_mark_group">
+        <item quantity="one">Marcar como visto</item>
+        <item quantity="other">Marcar os %1$d como vistos</item>
+    </plurals>
     <string name="feed_inbox_mark_all">Marcar tudo como visto</string>
     <string name="feed_inbox_scope_search">“%1$s”</string>
     <string name="feed_inbox_mark_scope">Marcar como visto: %1$s</string>
     <string name="feed_inbox_mark_older">Marcar como vistos os mais antigos que…</string>
+    <string name="feed_inbox_mark_older_short">Mais antigos que…</string>
     <string name="feed_inbox_older_title">Marcar como vistos os mais antigos que</string>
     <plurals name="feed_inbox_older_days">
         <item quantity="one">%1$d dia</item>
