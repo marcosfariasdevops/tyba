@@ -85,7 +85,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.pageActionColors
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.paneSizeClass
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.about_title
-import kotlinx.coroutines.flow.first
 import org.jetbrains.compose.resources.stringResource
 
 /** The two halves of a detail page on one pane. */
@@ -164,6 +163,9 @@ class DetailPageState internal constructor(
     private var left: Pair<Int, Int>? = null
     private var settled = false
 
+    // why: the row a section goes back to once its rows are in, for the same reason; the grid cannot hold it, as what was on screen has gone
+    private var awaited: Pair<Int, Int>? = null
+
     // why: what the contents were at the last arrangement, to tell what changed since
     private var section: String? = null
     private var query: String? = null
@@ -187,28 +189,34 @@ class DetailPageState internal constructor(
     /**
      * Keeps the contents' place as the page changes around them. When it turns [bare], with nothing of its own before the rows, or back, they move to the same
      * row, as the other list has [lead] items of the page (header, tabs) before it: contents at their start show the header again, and a header or tabs at
-     * the top give the first row. [cover] is how much of the narrow list its tabs hide once they are stuck to its top. A [section] picked shows the row it was left at under its tabs, or a header that shows stays. A new [query] starts at the
-     * first row, and without one they are back where they were.
+     * the top give the first row. [cover] is how much of the narrow list its tabs hide once they are stuck to its top. A [section] picked shows the row it was left at under its tabs; one left at its start, a header that shows if there is one. A new [query] starts at the
+     * first row, and without one they are back where they were. While the rows are only [loading] ones, a row to go back to waits for [settle].
      */
     // why: a grid left alone holds its place by the first item's key, which hides the header above that row, and a restored grid has only the index
-    internal fun arrange(bare: Boolean, lead: Int, cover: Int, section: String?, query: String?) {
+    internal fun arrange(bare: Boolean, lead: Int, cover: Int, section: String?, query: String?, loading: Boolean) {
         val wasBare = this.bare.value ?: bare
         val opened = arranged && this.query == null && query != null
         val closed = arranged && this.query != null && query == null
         // why: the sections are not known until the page's header loads, and the first one known is the one the place is of
         val switched = this.section != null && section != null && this.section != section
         val leaving = this.section.orEmpty()
-        if (this.query == null && (switched || opened)) places.value = placed(places.value, leaving, row(wasBare, lead, cover))
+        val at = awaited ?: row(wasBare, lead, cover)
+        if (this.query == null && (switched || opened)) places.value = placed(places.value, leaving, at)
         when {
             closed || (switched && query == null) -> {
-                settled = true
-                val header = !bare && !closed && contentsGrid.firstVisibleItemIndex == 0
-                if (!header) show(places.value[section.orEmpty()], bare, lead, cover, tabs = switched)
+                val place = places.value[section.orEmpty()]
+                // why: a section shorter than the page brings the header back by itself, so one that shows does not say the others are at their start
+                val header = place == null && !bare && !closed && contentsGrid.firstVisibleItemIndex == 0
+                if (header) forget() else goTo(place, bare, lead, cover, loading, tabs = switched)
             }
 
-            query != null && (switched || (arranged && query != this.query && !(opened && query.isEmpty()))) -> contentsGrid.requestScrollToItem(0)
+            query != null && (switched || (arranged && query != this.query && !(opened && query.isEmpty()))) -> {
+                forget()
+                contentsGrid.requestScrollToItem(0)
+            }
 
-            else -> shift(wasBare, bare, lead, cover)
+            // why: contents at their start are a page nobody has scrolled, whose header shows
+            wasBare != bare -> goTo(at?.takeUnless { wasBare && it == START }, bare, lead, cover, loading, tabs = false)
         }
         this.bare.value = bare
         this.section = section ?: this.section
@@ -217,15 +225,20 @@ class DetailPageState internal constructor(
         if (left == null) left = contentsGrid.firstVisibleItemIndex to contentsGrid.firstVisibleItemScrollOffset
     }
 
-    /** Forgets the row the page was left at once the contents are scrolled: whoever scrolls the loading rows has picked another place. */
+    /** Forgets the row the contents would go back to whenever they are scrolled: whoever scrolls the loading rows has picked another place. */
     // why: a request to scroll, as the page's own are, is not a scroll in progress; a drag, a wheel or a key is
-    internal suspend fun settleOnScroll() {
-        snapshotFlow { contentsGrid.isScrollInProgress }.first { it }
+    internal suspend fun settleOnScroll() = snapshotFlow { contentsGrid.isScrollInProgress }.collect { if (it) forget() }
+
+    private fun forget() {
         settled = true
+        awaited = null
     }
 
-    /** Puts the contents back at the row the page was left at, once, when their real rows are in. */
-    internal fun settle() {
+    /** Puts the contents back at the row the page or their section was left at, once, when their real rows are in; [bare], [lead] and [cover] are [arrange]'s. */
+    internal fun settle(bare: Boolean, lead: Int, cover: Int) {
+        val row = awaited
+        awaited = null
+        if (row != null) show(row, bare, lead, cover, tabs = false)
         if (settled) return
         settled = true
         val (index, offset) = left ?: return
@@ -234,8 +247,8 @@ class DetailPageState internal constructor(
 
     /** The row at the top of the contents, under any tabs, counted without the page's own [lead] items, and how far into it; null while the header shows. */
     private fun row(bare: Boolean, lead: Int, cover: Int): Pair<Int, Int>? {
-        val first = contentsGrid.firstVisibleItemIndex
-        val offset = contentsGrid.firstVisibleItemScrollOffset
+        // why: loading rows may be too few to hold the place of a page come back to
+        val (first, offset) = left.takeUnless { settled } ?: (contentsGrid.firstVisibleItemIndex to contentsGrid.firstVisibleItemScrollOffset)
         return when {
             bare -> first to offset
             first >= lead -> first - lead to offset + cover
@@ -246,17 +259,18 @@ class DetailPageState internal constructor(
 
     private fun placed(all: Map<String, Pair<Int, Int>>, section: String, row: Pair<Int, Int>?) = if (row == null) all - section else all + (section to row)
 
+    /** Goes to [row] as [show] does, at once or, while there are only [loading] rows, first to their start and to [row] when [settle] is called. */
+    private fun goTo(row: Pair<Int, Int>?, bare: Boolean, lead: Int, cover: Int, loading: Boolean, tabs: Boolean) {
+        settled = true
+        awaited = row.takeIf { loading }
+        show(if (loading && row != null) START else row, bare, lead, cover, tabs)
+    }
+
     /** Goes to [row], or without one to the start: the header, or the [tabs] when it was not in view. */
     private fun show(row: Pair<Int, Int>?, bare: Boolean, lead: Int, cover: Int, tabs: Boolean) = when {
         row == null -> contentsGrid.requestScrollToItem(if (bare || !tabs) 0 else TABS_INDEX)
         bare -> contentsGrid.requestScrollToItem(row.first, row.second)
         else -> contentsGrid.requestScrollToItem(row.first + lead, row.second - cover)
-    }
-
-    private fun shift(wasBare: Boolean, bare: Boolean, lead: Int, cover: Int) {
-        if (wasBare == bare) return
-        // why: contents at their start are a page nobody has scrolled, whose header shows
-        show(row(wasBare, lead, cover)?.takeUnless { wasBare && it == START }, bare, lead, cover, tabs = false)
     }
 
     private fun gridOf(tab: DetailTab) = if (tab == DetailTab.ABOUT) aboutGrid else contentsGrid
@@ -326,8 +340,8 @@ fun DetailPage(
     val section = contents?.sections?.selected?.takeIf { it.isNotEmpty() }
     // why: runs before the grid is measured, so the contents never show at the other layout's place
     SideEffect {
-        state.arrange(bare, lead, cover, section, contents?.search?.query)
-        if (contents?.loading == false) state.settle()
+        state.arrange(bare, lead, cover, section, contents?.search?.query, contents?.loading == true)
+        if (contents?.loading == false) state.settle(bare, lead, cover)
     }
     LaunchedEffect(state) { state.settleOnScroll() }
     val hidden = visibility == ContentVisibility.HIDE
