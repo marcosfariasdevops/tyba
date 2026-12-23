@@ -97,9 +97,10 @@ internal fun shelfEnv(
     icons: Map<String, ByteArray> = emptyMap(),
     density: FeedDensity = FeedDensity.AUTO,
     prefs: PrefStore? = null,
+    languages: Map<String, List<String>> = emptyMap(),
     // why: last, so the tests' trailing lambda stays the subscribe action
     onSubscribe: (SubscribeRequest) -> Unit = {},
-): ShelfEnv = ShelfEnv(width, subs, names, icons, density, ItemMenuEvents({ _, _ -> emptyFlow() }, { _, _ -> emptyList() }, { _, _ -> null }, { _, _ -> }), {}, ItemStatuses(), onSubscribe, prefs)
+): ShelfEnv = ShelfEnv(width, subs, names, icons, density, ItemMenuEvents({ _, _ -> emptyFlow() }, { _, _ -> emptyList() }, { _, _ -> null }, { _, _ -> }), {}, ItemStatuses(), onSubscribe, prefs, languages)
 
 /** Settings › Sources & extensions' ViewModel over [graph], as Koin builds it (docs/ui.md), with [handle] as its saved state. */
 internal fun sectionExtensionsViewModel(graph: TestGraph, handle: SavedStateHandle = SavedStateHandle()): ExtensionsViewModel = ExtensionsViewModel(

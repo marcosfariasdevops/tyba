@@ -454,7 +454,7 @@ abstract class UiShots(private val sizeName: String, private val w: Int, private
             click("Download…")
             expectText("Download chapters")
         }
-        // docs/library.md: a type's home (sources as tiles, pinned shelves), another type, a source's page, a section's page and Manage shelves
+        // docs/library.md: a type's home (a card per source, pinned shelves), another type, a source's page, a section's page and Manage shelves
         shot("browse") { click("Browse") }
         shot("browse-type-comics") {
             click("Browse")
@@ -467,7 +467,13 @@ abstract class UiShots(private val sizeName: String, private val w: Int, private
         shot("browse-section-page") { browseSection("Fake Channel", "Recent") }
         shot("browse-manage-shelves") {
             click("Browse")
-            clickDesc("Manage shelves")
+            // why: a phone's bar keeps it in the overflow
+            if (sizeName == "phone") {
+                clickDesc("More options")
+                click("Manage shelves")
+            } else {
+                clickDesc("Manage shelves")
+            }
             expectText("Done")
         }
         shot("browse-pin-from-section") {
