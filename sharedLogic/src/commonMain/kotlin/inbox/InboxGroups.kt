@@ -1,5 +1,6 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.inbox
 
+import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.InboxEvent
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.InboxGroupRow
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.SubKey
@@ -31,6 +32,18 @@ internal fun inboxGroups(parts: List<InboxGroupRow>, gate: ContentGate): List<In
         )
     }
     .sortedWith(compareByDescending<InboxGroup> { it.newestAtMillis }.thenBy { it.key.orderKey() })
+
+/** What the Inbox holds of one follow: how many entries are [pending], and whether one of them is a live stream seen not long ago ([live]). */
+public data class FollowNews(val pending: Int, val live: Boolean = false)
+
+// why: no source says when a stream ended, so one that is older than most broadcasts last counts as a plain entry again
+internal const val LIVE_NEWS_MILLIS: Long = 12L * 60 * 60 * 1000
+
+/** What [parts] hold of each follow under [gate] at [now]; the entries the gate hides count nowhere, as in [inboxGroups]. */
+internal fun followNews(parts: List<InboxGroupRow>, gate: ContentGate, now: Long): Map<SubKey, FollowNews> = parts
+    .filter { gate.visibility(it.source, it.contentRating) != ContentVisibility.HIDE }
+    .groupBy { SubKey(it.subSource, it.subCreatorId) }
+    .mapValues { (_, own) -> FollowNews(own.sumOf { it.pendingCount }, own.any { it.type == ContentType.LIVE && now - it.newestAtMillis in 0..LIVE_NEWS_MILLIS }) }
 
 /** The group this event is listed in. */
 public val InboxEvent.groupKey: InboxGroupKey

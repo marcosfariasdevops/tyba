@@ -7,7 +7,7 @@
     <string name="notify_every">Check every</string>
     <string name="notify_channel">Notify about uploads</string>
     <string name="notify_for">Notify for</string>
-    <string name="notify_for_hint">Which channels notify unless their own bell says otherwise. A channel's bell is in its menu in Subscriptions and on its page.</string>
+    <string name="notify_for_hint">Which channels notify unless their own bell says otherwise. A channel's bell is on its card in Subscriptions and on its page.</string>
     <string name="notify_mode_default">Default</string>
     <string name="notify_mode_always">Always</string>
     <string name="notify_mode_never">Never</string>
@@ -16,7 +16,7 @@
     <string name="notify_system">Android notifications</string>
     <string name="notify_system_hint">Whether Android lets Tyba notify you</string>
     <string name="notify_follows">Bell and Inbox of each follow</string>
-    <string name="notify_follows_hint">On a follow's page or in its menu in Subscriptions, its bell says whether it notifies and Show in Inbox whether the Inbox lists it. Neither changes what is refreshed.</string>
+    <string name="notify_follows_hint">On a follow's page or on its card in Subscriptions, its bell says whether it notifies and Show in Inbox whether the Inbox lists it. Neither changes what is refreshed.</string>
     <string name="refresh_battery">Battery limits</string>
     <string name="refresh_battery_hint">What Android's battery settings do to background refresh</string>
 </resources>
