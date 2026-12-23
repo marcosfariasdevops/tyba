@@ -21,6 +21,9 @@ import androidx.compose.ui.test.assertHasClickAction
 import androidx.compose.ui.test.assertHasNoClickAction
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertTextEquals
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isSelected
 import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
@@ -131,14 +134,13 @@ class CommentsBelowTest {
         waitUntil { runCatching { onNodeWithText("first comment").assertExists() }.isSuccess }
     }
 
-    @Test fun theThreeOrdersShowAndReportTheChoice() = runComposeUiTest {
+    @Test fun theHeadingsMenuHasTheThreeOrdersAndReportsTheChoice() = runComposeUiTest {
         val picked = mutableListOf<CommentOrder>()
         setContent {
-            TestHost(testGraph()) {
-                Page { CommentsBelow(threads(testGraph()) { pages.getValue(it) }, item, {}, it, links(), order = CommentOrder.LIKED, onOrder = { o -> picked += o }) }
-            }
+            TestHost(testGraph()) { CommentsHeading(CommentOrder.LIKED, { o -> picked += o }) }
         }
-        onNodeWithText("Most liked").assertExists()
+        onNodeWithTag("comments-order").assertTextEquals("Most liked").performClick()
+        onNode(hasText("Most liked") and isSelected()).assertExists()
         onNodeWithText("Most recent").assertExists()
         onNodeWithText("Hearted by creator").performClick()
         assertEquals(listOf(CommentOrder.HEARTED), picked)
@@ -156,10 +158,14 @@ class CommentsBelowTest {
         setContent {
             TestHost(testGraph()) {
                 var order by remember { mutableStateOf(CommentOrder.LIKED) }
-                Page { CommentsBelow(threads(testGraph()) { hearted.getValue(it) }, item, {}, it, links(), order = order, onOrder = { o -> order = o }) }
+                Page {
+                    CommentsHeading(order, { o -> order = o })
+                    CommentsBelow(threads(testGraph()) { hearted.getValue(it) }, item, {}, it, links(), order = order)
+                }
             }
         }
         waitUntil { runCatching { onNodeWithText("plain one").assertExists() }.isSuccess }
+        onNodeWithTag("comments-order").performClick()
         onNodeWithText("Hearted by creator").performClick()
         waitForIdle()
         onNodeWithText("loved one").assertExists()

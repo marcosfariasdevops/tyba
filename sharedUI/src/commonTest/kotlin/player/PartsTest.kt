@@ -39,15 +39,15 @@ class PartsTest {
         assertEquals(all, panelTabs(true, true, true, chat = true, parts = true, transcript = true, bookmarks = true).row)
         assertFalse(PanelTab.BOOKMARKS in panelTabs(true, true, true, bookmarks = true, bookmarked = false).row)
         assertFalse(PanelTab.BOOKMARKS in panelTabs(true, true, true, bookmarks = true, bookmarked = false).enabled)
-        assertEquals(listOf(PanelTab.CHAPTERS, PanelTab.BOOKMARKS, PanelTab.UP_NEXT, PanelTab.QUEUE), panelTabs(false, false, false).row)
-        assertEquals(listOf(PanelTab.PARTS, PanelTab.CHAPTERS, PanelTab.BOOKMARKS, PanelTab.UP_NEXT, PanelTab.QUEUE), panelTabs(false, false, false, parts = true).row)
-        assertEquals(listOf(PanelTab.CHAT, PanelTab.CHAPTERS, PanelTab.BOOKMARKS, PanelTab.UP_NEXT, PanelTab.QUEUE), panelTabs(false, false, false, chat = true).row)
+        assertEquals(listOf(PanelTab.QUEUE, PanelTab.UP_NEXT, PanelTab.CHAPTERS, PanelTab.BOOKMARKS), panelTabs(false, false, false).row)
+        assertEquals(listOf(PanelTab.PARTS, PanelTab.QUEUE, PanelTab.UP_NEXT, PanelTab.CHAPTERS, PanelTab.BOOKMARKS), panelTabs(false, false, false, parts = true).row)
+        assertEquals(listOf(PanelTab.CHAT, PanelTab.QUEUE, PanelTab.UP_NEXT, PanelTab.CHAPTERS, PanelTab.BOOKMARKS), panelTabs(false, false, false, chat = true).row)
         val hidden = panelTabs(true, false, true, upNextHidden = true)
-        assertEquals(listOf(PanelTab.CHAPTERS, PanelTab.BOOKMARKS, PanelTab.QUEUE), hidden.row)
-        assertEquals(listOf(PanelTab.CHAPTERS, PanelTab.QUEUE), hidden.enabled)
+        assertEquals(listOf(PanelTab.QUEUE, PanelTab.CHAPTERS, PanelTab.BOOKMARKS), hidden.row)
+        assertEquals(listOf(PanelTab.QUEUE, PanelTab.CHAPTERS), hidden.enabled)
         val empty = panelTabs(false, false, true)
         assertEquals(listOf(PanelTab.QUEUE), empty.enabled)
-        assertEquals(listOf(PanelTab.CHAPTERS, PanelTab.BOOKMARKS, PanelTab.UP_NEXT, PanelTab.QUEUE), empty.row)
+        assertEquals(listOf(PanelTab.QUEUE, PanelTab.UP_NEXT, PanelTab.CHAPTERS, PanelTab.BOOKMARKS), empty.row)
         assertEquals(PanelTab.UP_NEXT, shownTab(panelTabs(false, true, false).enabled, null))
     }
 
@@ -65,6 +65,14 @@ class PartsTest {
     @Test fun entryNumbers() {
         assertEquals("5", entryNumberText(5.0))
         assertEquals("12.5", entryNumberText(12.5))
+    }
+
+    @Test fun aTitleHasItsEntrysNumberBeforeItOnce() {
+        assertEquals("2. Low water", numberedTitle(2.0, "Low water"))
+        assertEquals("12.5. Between", numberedTitle(12.5, "Between"))
+        assertEquals("Low water", numberedTitle(null, "Low water"))
+        assertEquals("2 - Low water", numberedTitle(2.0, "2 - Low water"))
+        assertEquals("2. 20 leagues", numberedTitle(2.0, "20 leagues"))
     }
 
     @Test fun position() {

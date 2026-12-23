@@ -1,6 +1,5 @@
 package io.gitlab.marcosfariasdev.tyba.sharedui.player
 
-import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Description
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -11,6 +10,8 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotDisplayed
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -20,12 +21,12 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.runComposeUiTest
 import kotlin.test.Test
 
 @OptIn(ExperimentalTestApi::class)
-class ConnectedTabsTest : UiTest() {
+class ChipTabsTest : UiTest() {
     @Test
-    fun eachButtonIsOneTabSelectedOrNotWithoutAnOnOffState() = runComposeUiTest {
+    fun eachChipIsOneTabSelectedOrNotWithoutAnOnOffState() = runComposeUiTest {
         setContent {
             var picked by remember { mutableIntStateOf(0) }
-            ConnectedTabs(listOf(ConnectedTab("Description", Icons.Default.Description), ConnectedTab("Comments", Icons.Default.Description)), picked, { picked = it })
+            ChipTabs(listOf(ChipTab("Description"), ChipTab("Comments")), picked, { picked = it })
         }
         val tab = SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Tab)
         val noToggle = SemanticsMatcher.keyNotDefined(SemanticsProperties.ToggleableState)
@@ -33,5 +34,14 @@ class ConnectedTabsTest : UiTest() {
         onNodeWithContentDescription("Comments").assert(tab).assert(noToggle).assertIsNotSelected().performClick()
         onNodeWithContentDescription("Comments").assertIsSelected()
         onNodeWithContentDescription("Description").assertIsNotSelected()
+    }
+
+    @Test
+    fun aRowWiderThanItsPlaceStartsAtTheSelectedChip() = runComposeUiTest(300, 200) {
+        val names = List(8) { "Section $it" }
+        setContent { ChipTabs(names.map { ChipTab(it) }, 7, {}) }
+        waitForIdle()
+        onNodeWithContentDescription("Section 7").assertIsDisplayed()
+        onNodeWithContentDescription("Section 0").assertIsNotDisplayed()
     }
 }
