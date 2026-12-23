@@ -639,4 +639,181 @@ export function proposals(H, penpot) {
     cats(f, 16, 80, 358, 72, "");
     H.nav(f, true, 3);
   }
+
+  // Three ways to reach a source, drawn to choose one
+  const LETTERS = [...S.keys()].slice(4).sort((a, b) => S[a].localeCompare(S[b]));
+  const icon = (p, i, x, y, s) => H.rect(p, "source icon", x, y, s, s, P[(i * 3 + 8) % 10], s * 0.28);
+  const line = (p, x, y, w, i, o = {}) => {
+    const h = o.h || 48,
+      c = H.box(p, "source/" + S[i], x, y, w, h, o.on ? "secondaryContainer" : null, h / 2);
+    icon(c, i, 12, h / 2 - 14, 28);
+    H.text(c, S[i], 52, h / 2 - 10, 14, o.on ? 600 : 500, o.on ? "onSecondaryContainer" : "onSurface", { lh: 20 });
+    if (o.pin) H.icon(c, "pin", w - 36, h / 2 - 9, 18, o.on ? "onSecondaryContainer" : "onSurfaceVariant");
+  };
+  const covers = (p, x, y, rows, cols, w, gap, o = 0) => {
+    for (let i = 0; i < rows * cols; i++)
+      card(
+        p,
+        x + (i % cols) * (w + gap),
+        y + Math.floor(i / cols) * (w * 1.5 + 64),
+        w,
+        P[(i * 3 + o) % 10],
+        T[(i + o) % 8],
+        i % 3 ? "Ongoing" : "Complete",
+        {
+          r: 0.6667,
+          more: false,
+        },
+      );
+  };
+  const sections = (p, x, y, w, a = ["Popular", "Just updated", "New", "Complete"]) => {
+    const r = H.row(p, "sections", x, y, w, 32, true);
+    a.forEach((l, i) => H.chip(r, l, i ? undefined : "in"));
+  };
+  {
+    const [f, l] = H.sx("Sources A, a list beside the content", 0, 3560, 2, 296);
+    l.name = "sources pane";
+    H.srch(l, 16, 8, 264, "Find a source");
+    const home = H.box(l, "all sources", 8, 76, 280, 48, null, 24);
+    H.icon(home, "grid", 14, 12, 24, "onSurfaceVariant");
+    H.text(home, "All sources", 52, 14, 14, 500, "onSurface", { lh: 20 });
+    H.text(home, "28", 220, 16, 12, 400, "onSurfaceVariant", { w: 40, lh: 16, align: "right" });
+    H.text(l, "Pinned", 24, 136, 14, 600, "primary", { lh: 20 });
+    [0, 2, 3, 6].forEach((i, k) => line(l, 8, 160 + k * 48, 280, i, { on: !k, pin: true }));
+    H.text(l, "A to Z", 24, 364, 14, 600, "primary", { lh: 20 });
+    LETTERS.filter((i) => i !== 6)
+      .slice(0, 9)
+      .forEach((i, k) => line(l, 8, 388 + k * 48, 280, i));
+    const m = H.box(f, "content pane", 400, 8, 872, 784, "surface", 16);
+    m.clipContent = true;
+    H.srch(m, 24, 8, 640, "Search in Harbor Comics");
+    H.tools(m, 864, 24, ["pin", "more"]);
+    H.text(m, "Harbor Comics", 24, 80, 22, 600, "onSurface", { lh: 28 });
+    H.text(m, "Comics · English, Português", 24, 110, 14, 400, "onSurfaceVariant", { lh: 20 });
+    sections(m, 24, 146, 824);
+    covers(m, 24, 194, 3, 6, 124, 16, 1);
+  }
+  {
+    const [, m] = H.sx("Sources B, type where to go", 1360, 3560, 2);
+    H.text(m, "Your sources", 24, 88, 18, 600, "onSurface", { lh: 24 });
+    H.text(m, "See all", 1092, 90, 14, 600, "primary", { w: 60, lh: 20, align: "right" });
+    for (let i = 0; i < 12; i++) {
+      const x = 24 + i * 95.5;
+      icon(m, i, x + 10, 124, 56);
+      H.text(m, S[i], x - 8, 186, 12, 500, "onSurface", { w: 92, lh: 16, align: "center" });
+    }
+    row(m, 24, 232, "Popular this week", "Harbor Comics", 8, 127, 1152, 1);
+    row(m, 24, 520, "Just updated", "Fixture Comics", 8, 127, 1152, 4);
+    H.rect(m, "scrim", 0, 0, 1176, 784, { c: "#000000", o: 0.32 });
+    const v = H.box(m, "search view", 24, 8, 720, 476, "surfaceContainerHigh", 28);
+    H.icon(v, "search", 16, 16, 24, "onSurface");
+    H.text(v, "har", 52, 16, 16, 400, "onSurface", { lh: 24 });
+    H.rect(v, "cursor", 76, 18, 2, 20, "primary");
+    H.icon(v, "x", 680, 16, 24, "onSurfaceVariant");
+    H.rect(v, "divider", 0, 56, 720, 1, "outlineVariant");
+    H.text(v, "Go to source", 24, 72, 14, 600, "primary", { lh: 20 });
+    [0, 25].forEach((i, k) => {
+      line(v, 8, 96 + k * 56, 704, i, { on: !k, h: 56 });
+      H.text(v, k ? "" : "Enter", 610, 116, 12, 500, "onSecondaryContainer", { w: 86, lh: 16, align: "right" });
+    });
+    H.text(v, "Search “har” in", 24, 224, 14, 600, "primary", { lh: 20 });
+    [
+      ["search", "All 28 sources"],
+      [0, "Harbor Comics"],
+      [2, "Paper Press"],
+      [3, "Lantern Scans"],
+    ].forEach(([i, t], k) => {
+      if (typeof i === "string") H.icon(v, i, 22, 264, 24, "onSurfaceVariant");
+      else icon(v, i, 20, 262 + k * 52, 28);
+      H.text(v, t, 60, 266 + k * 52, 14, 500, "onSurface", { lh: 20 });
+    });
+  }
+  {
+    const [, m] = H.sx("Sources C, a tab for each source", 2720, 3560, 2);
+    H.srch(m, 24, 8, 720, "Search in Harbor Comics");
+    H.tools(m, 1168, 24, ["more"]);
+    const t = H.box(m, "source tabs", 0, 72, 1176, 48, null);
+    let x = 24;
+    [["Home"], ["Harbor Comics", 0], ["Paper Press", 2], ["Lantern Scans", 3], ["Fixture Comics", 6], ["Fog House", 16]].forEach(
+      ([l, i], k) => {
+        const w = l.length * 7.4 + (i === undefined ? 32 : 60);
+        if (i !== undefined) icon(t, i, x + 14, 13, 22);
+        H.text(t, l, x + (i === undefined ? 16 : 44), 14, 14, 600, k === 1 ? "primary" : "onSurfaceVariant", { lh: 20 });
+        if (k === 1) H.rect(t, "indicator", x + 14, 45, w - 28, 3, "primary", [3, 3, 0, 0]);
+        x += w;
+      },
+    );
+    H.rect(t, "divider", 0, 47, 1176, 1, "outlineVariant");
+    H.btn(m, "All 28", 1040, 76, 112, 40, "secondaryContainer", "onSecondaryContainer", "grid");
+    sections(m, 24, 136, 700);
+    covers(m, 24, 184, 3, 8, 127, 16, 1);
+    const g = H.box(m, "all sources", 592, 124, 560, 496, "surfaceContainerHigh", 28);
+    const q = H.box(g, "filter", 16, 16, 528, 48, "surfaceContainerHighest", 24);
+    H.icon(q, "search", 14, 12, 24, "onSurfaceVariant");
+    H.text(q, "Find a source", 48, 12, 16, 400, "onSurfaceVariant", { lh: 24 });
+    for (let i = 0; i < 24; i++) {
+      const cx = 16 + (i % 3) * 176,
+        cy = 80 + Math.floor(i / 3) * 50;
+      icon(g, i, cx + 8, cy + 10, 28);
+      H.text(g, S[i], cx + 46, cy + 14, 14, 500, "onSurface", { lh: 20 });
+    }
+  }
+  {
+    const f = H.sc("Sources A · compact", 0, 4460);
+    H.srch(f, 16, 8, 318, "Search in Harbor Comics");
+    H.icon(f, "more", 350, 24, 24, "onSurface");
+    const r = H.row(f, "source and sections", 16, 76, 600, 32, true);
+    H.chip(r, "Harbor Comics", "in", "down");
+    ["Popular", "Just updated", "New"].forEach((l) => H.chip(r, l));
+    covers(f, 16, 124, 2, 3, 108, 17, 1);
+    H.rect(f, "scrim", 0, 0, 390, 844, { c: "#000000", o: 0.32 });
+    const b = H.box(f, "sources sheet", 0, 220, 390, 624, "surfaceContainerLow", [28, 28, 0, 0]);
+    H.rect(b, "drag handle", 179, 16, 32, 4, "onSurfaceVariant", 2);
+    H.srch(b, 16, 36, 358, "Find a source");
+    H.text(b, "Pinned", 24, 108, 14, 600, "primary", { lh: 20 });
+    [0, 2, 3, 6].forEach((i, k) => line(b, 8, 132 + k * 48, 374, i, { on: !k, pin: true }));
+    H.text(b, "A to Z", 24, 336, 14, 600, "primary", { lh: 20 });
+    LETTERS.filter((i) => i !== 6)
+      .slice(0, 5)
+      .forEach((i, k) => line(b, 8, 360 + k * 48, 374, i));
+  }
+  {
+    const f = H.sc("Sources B · compact", 1360, 4460);
+    H.icon(f, "back", 16, 20, 24, "onSurface");
+    H.text(f, "har", 56, 20, 16, 400, "onSurface", { lh: 24 });
+    H.rect(f, "cursor", 80, 22, 2, 20, "primary");
+    H.icon(f, "x", 350, 20, 24, "onSurfaceVariant");
+    H.rect(f, "divider", 0, 64, 390, 1, "outlineVariant");
+    H.text(f, "Go to source", 24, 80, 14, 600, "primary", { lh: 20 });
+    [0, 25].forEach((i, k) => line(f, 8, 104 + k * 56, 374, i, { h: 56 }));
+    H.text(f, "Search “har” in", 24, 232, 14, 600, "primary", { lh: 20 });
+    [
+      ["search", "All 28 sources"],
+      [0, "Harbor Comics"],
+      [2, "Paper Press"],
+      [3, "Lantern Scans"],
+    ].forEach(([i, t], k) => {
+      if (typeof i === "string") H.icon(f, i, 22, 272, 24, "onSurfaceVariant");
+      else icon(f, i, 20, 270 + k * 56, 28);
+      H.text(f, t, 60, 274 + k * 56, 14, 500, "onSurface", { lh: 20 });
+    });
+  }
+  {
+    const f = H.sc("Sources C · compact", 2720, 4460);
+    H.srch(f, 16, 8, 318, "Search in Harbor Comics");
+    H.icon(f, "more", 350, 24, 24, "onSurface");
+    const t = H.box(f, "source tabs", 0, 72, 390, 48, null);
+    H.text(t, "Home", 16, 14, 14, 600, "onSurfaceVariant", { lh: 20 });
+    icon(t, 0, 76, 13, 22);
+    H.text(t, "Harbor Comics", 106, 14, 14, 600, "primary", { lh: 20 });
+    H.rect(t, "indicator", 76, 45, 126, 3, "primary", [3, 3, 0, 0]);
+    icon(t, 2, 224, 13, 22);
+    H.text(t, "Paper Pr", 254, 14, 14, 600, "onSurfaceVariant", { lh: 20 });
+    H.rect(t, "all sources", 326, 0, 64, 47, "surface");
+    H.icon(t, "grid", 346, 12, 24, "primary");
+    H.rect(t, "divider", 0, 47, 390, 1, "outlineVariant");
+    sections(f, 16, 132, 600);
+    covers(f, 16, 180, 3, 3, 108, 17, 1);
+    H.nav(f, true, 2);
+  }
 }
