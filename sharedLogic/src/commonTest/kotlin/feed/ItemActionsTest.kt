@@ -253,6 +253,19 @@ class ItemActionsTest {
         assertEquals(false, lib.db.downloads().get("s", "i")?.audioOnly)
     }
 
+    @Test fun aDownloadThatKeepsTheFormatPicksOneOnlyForAnItemWithoutARow() = runTest {
+        val lib = testGraph()
+        val a = actions(lib)
+        val picked = Download(DownloadOffer.AVAILABLE, audioOnly = false, keepsFormat = true)
+        lib.db.downloads().upsert(row(DownloadStatus.FAILED).copy(audioOnly = true))
+        assertEquals(ItemFeedback.DownloadAdded, a.perform(item(), picked))
+        val resumed = lib.db.downloads().get("s", "i")
+        assertEquals(DownloadStatus.QUEUED to true, resumed?.status to resumed?.audioOnly)
+        lib.db.downloads().delete("s", "i")
+        a.perform(item(), picked.copy(audioOnly = true))
+        assertEquals(true, lib.db.downloads().get("s", "i")?.audioOnly)
+    }
+
     @Test fun likeTogglesAndReports() = runTest {
         val lib = testGraph()
         val a = actions(lib)

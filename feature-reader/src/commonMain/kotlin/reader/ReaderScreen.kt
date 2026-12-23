@@ -242,7 +242,7 @@ private class ChapterEvents(
     val seen: (page: Int) -> Unit,
     val leave: (page: Int) -> Unit,
     val pagesOf: suspend (PlayItem) -> Pages?,
-    val chapters: suspend () -> List<PlayItem>?,
+    val chapters: suspend (further: Boolean) -> ReaderChapterList,
     val resetToDefaults: () -> Unit,
     val info: ReaderInfoEvents,
 )

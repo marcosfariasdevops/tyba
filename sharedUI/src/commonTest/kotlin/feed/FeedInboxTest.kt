@@ -44,6 +44,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Subscription
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.testDatabase
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.inbox.InboxGroupKey
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.toPlayItem
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.medialink.asMember
 import io.gitlab.marcosfariasdev.tyba.sharedui.TestApp
 import io.gitlab.marcosfariasdev.tyba.sharedui.TestHost
 import io.gitlab.marcosfariasdev.tyba.sharedui.UiTest
@@ -85,7 +87,7 @@ class FeedInboxTest : UiTest() {
 
     private fun pendingIds(lib: TestGraph): Set<String> = runBlocking { lib.db.inbox().list() }.filter { it.ackAtMillis == null }.mapTo(HashSet()) { it.itemId }
 
-    private fun group(creator: String) = "feed-inbox-group-publisher/rss/$creator"
+    private fun group(creator: String, source: String = "rss") = "feed-inbox-group-publisher/$source/$creator"
 
     private fun menu(id: String) = "feed-inbox-menu-$id"
 
@@ -394,11 +396,38 @@ class FeedInboxTest : UiTest() {
         onNodeWithTag("feed-inbox-seen-rss/a1").performClick()
 
         gone("feed-inbox-seen-rss/a1")
-        assertTrue(isAbove("alpha", "beta"), "alpha moved below beta")
+        assertTrue(isAbove(group("alpha"), group("beta")), "alpha moved below beta")
+    }
+
+    @Test fun aCardThatHoldsACopyOfTheOpenedEntryKeepsItsPlaceToo() = runComposeUiTest(500, 1400) {
+        val shared = item("a1", "alpha").copy(title = "The same video", durationSeconds = 600)
+        val lib = library(
+            shared,
+            item("a2", "alpha", at = now - 5 * HOUR),
+            shared.copy(source = "web", itemId = "b1", creatorId = "beta", creatorName = "Beta", publishedAtMillis = now - HOUR),
+            item("b2", "beta", at = now - 6 * HOUR).copy(source = "web"),
+            item("c1", "gamma", at = now - 2 * HOUR),
+        )
+        // why: linked after both were recorded, so the two copies keep a key each and are listed under both works
+        runBlocking {
+            val subs = lib.db.subscriptions().list().associateBy { it.creatorId }
+            lib.mediaLinkRepository.newMediaLink(subs.getValue("alpha").asMember(), subs.getValue("beta").asMember())
+        }
+        openInbox(lib, group("gamma"))
+        waitUntilAtLeastOneExists(hasTestTag("feed-inbox-seen-web/b1"))
+        assertTrue(isAbove(group("beta", "web"), group("gamma")))
+
+        onNodeWithTag("feed-inbox-open-publisher/rss/alpha").performClick()
+        waitUntil { "a1" !in pendingIds(lib) }
+        runBlocking { lib.history.recordProgress(shared.toPlayItem(), positionMillis = 60_000, durationMillis = 600_000, live = false) }
+
+        gone("feed-inbox-seen-web/b1")
+        assertTrue(isAbove(group("alpha"), group("beta", "web")), "alpha moved below beta")
+        assertTrue(isAbove(group("beta", "web"), group("gamma")), "beta moved below gamma")
     }
 
     private fun ComposeUiTest.isAbove(first: String, second: String): Boolean {
-        val (top, below) = listOf(first, second).map { onAllNodesWithTag(group(it)).fetchSemanticsNodes().singleOrNull()?.positionInRoot?.y ?: return false }
+        val (top, below) = listOf(first, second).map { onAllNodesWithTag(it).fetchSemanticsNodes().singleOrNull()?.positionInRoot?.y ?: return false }
         return top < below
     }
 
@@ -409,12 +438,12 @@ class FeedInboxTest : UiTest() {
             item("b1", "beta", at = now - HOUR).copy(title = "match b"),
         )
         openInbox(lib, group("beta"))
-        waitUntil { isAbove("alpha", "beta") }
+        waitUntil { isAbove(group("alpha"), group("beta")) }
 
         onAllNodes(hasSetTextAction()).onLast().performTextInput("match")
 
         gone("feed-inbox-seen-rss/a1")
-        waitUntil { isAbove("beta", "alpha") }
+        waitUntil { isAbove(group("beta"), group("alpha")) }
     }
 
     @Test fun aChipOrdersTheCardsByWhatItLeavesAfterAMarkToo() = runComposeUiTest(500, 900) {
@@ -427,17 +456,17 @@ class FeedInboxTest : UiTest() {
         waitUntilAtLeastOneExists(hasTestTag("feed-inbox-seen-rss/a1"))
         onNodeWithTag("feed-media-COMICS").performClick()
         gone("feed-inbox-seen-rss/a1")
-        waitUntil { isAbove("beta", "alpha") }
+        waitUntil { isAbove(group("beta"), group("alpha")) }
         onNodeWithTag("feed-media-all").performClick()
-        waitUntil { isAbove("alpha", "beta") }
+        waitUntil { isAbove(group("alpha"), group("beta")) }
 
         waitUntilAtLeastOneExists(hasTestTag("feed-inbox-seen-rss/a1"))
         onNodeWithTag("feed-inbox-seen-rss/a1").performClick()
         gone("feed-inbox-seen-rss/a1")
-        assertTrue(isAbove("alpha", "beta"), "a marked card keeps its place")
+        assertTrue(isAbove(group("alpha"), group("beta")), "a marked card keeps its place")
         onNodeWithTag("feed-media-COMICS").performClick()
 
-        waitUntil { isAbove("beta", "alpha") }
+        waitUntil { isAbove(group("beta"), group("alpha")) }
     }
 
     @Test fun aClearedWorkComesBackToItsPlaceWithUndo() = runComposeUiTest(500, 900) {
@@ -455,7 +484,7 @@ class FeedInboxTest : UiTest() {
 
         waitUntilAtLeastOneExists(hasTestTag("feed-inbox-seen-rss/a2"))
         onNodeWithTag("feed-inbox-seen-rss/a1").assertDoesNotExist()
-        assertTrue(isAbove("alpha", "beta"), "the undo brought alpha back below beta")
+        assertTrue(isAbove(group("alpha"), group("beta")), "the undo brought alpha back below beta")
     }
 
     @Test fun aNumberTheTitleLeavesOutIsNamedBeforeIt() = runComposeUiTest {

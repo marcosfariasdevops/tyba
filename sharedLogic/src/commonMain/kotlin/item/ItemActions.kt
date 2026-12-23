@@ -78,8 +78,11 @@ public sealed interface ItemAction {
     /** Add to the queue, or remove when [on] (already up next). */
     public data class Queue(val on: Boolean) : ItemAction
 
-    /** Download the item (only its audio when [audioOnly]); does something only when [enabled]. */
-    public data class Download(val offer: DownloadOffer, val audioOnly: Boolean = false) : ItemAction {
+    /**
+     * Download the item (only its audio when [audioOnly]); does something only when [enabled]. With [keepsFormat] the format is for a new download alone,
+     * and a stopped one goes on in its own: for a button that stands for several items, or one that names no format.
+     */
+    public data class Download(val offer: DownloadOffer, val audioOnly: Boolean = false, val keepsFormat: Boolean = false) : ItemAction {
         val enabled: Boolean get() = offer == DownloadOffer.AVAILABLE || offer == DownloadOffer.RETRY
     }
 
@@ -265,7 +268,7 @@ public class ItemActions(
         }
 
         is ItemAction.Download -> if (action.enabled) {
-            downloads.download(item, action.audioOnly)
+            downloads.download(item, action.audioOnly, action.keepsFormat)
             ItemFeedback.DownloadAdded
         } else {
             null

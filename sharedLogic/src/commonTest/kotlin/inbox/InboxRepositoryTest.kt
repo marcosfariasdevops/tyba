@@ -114,6 +114,18 @@ class InboxRepositoryTest {
         assertEquals(listOf(true, true, false), listOf(1, 12, 13).map { live(it) })
     }
 
+    @Test fun aStreamDatedAheadDoesNotHideOneThatRuns() = runTest {
+        val lib = testGraph(now = INBOX_START + INBOX_HOUR)
+        lib.follow("rss", "c1")
+        val streams = listOf("running" to 0, "over" to -20, "scheduled" to 3).map { (id, hours) -> inboxEvent(id, publishedAtMillis = INBOX_START + hours * INBOX_HOUR).copy(type = ContentType.LIVE) }
+        lib.db.inbox().insertIgnore(streams)
+        assertEquals(FollowNews(3, live = true), lib.inbox.pendingByFollow().first()[SubKey("rss", "c1")])
+
+        lib.inbox.acknowledge(setOf("rss:running"), InboxAckOrigin.OPEN)
+
+        assertEquals(FollowNews(2), lib.inbox.pendingByFollow().first()[SubKey("rss", "c1")], "the scheduled one has not started")
+    }
+
     @OptIn(ExperimentalCoroutinesApi::class)
     @Test
     fun aStreamStopsBeingLiveWhileTheListIsOpen() = runTest {

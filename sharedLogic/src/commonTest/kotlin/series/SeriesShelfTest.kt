@@ -461,6 +461,21 @@ globalThis.extension = {
         assertEquals(listOf<String?>(null, null), asked)
     }
 
+    @Test fun aPageThatFailsKeepsThoseBeforeItAndTheRetryGoesOnFromThere() = run(pagedCode(35)) { lib, scope, _ ->
+        val asked = mutableListOf<String?>()
+        var down = true
+        val shelf = recorded(lib, scope, asked) { down && asked.last() == "21" }
+        val failed = shelf.until { it.walk == ShelfWalk.FAILED }
+        assertEquals("down", failed.walkError)
+        assertEquals((1..20).map { "c$it" }, failed.open?.chapters?.map { it.id })
+        assertEquals(true, failed.open?.more)
+        assertEquals(listOf(null, "11", "21"), asked)
+        down = false
+        on(scope) { shelf.retryWalk() }
+        assertEquals((1..35).map { "c$it" }, shelf.until { it.walk == ShelfWalk.DONE }.volumes.flatMap { v -> v.chapters.map { it.id } })
+        assertEquals(listOf(null, "11", "21", "21", "31"), asked)
+    }
+
     @Test fun restLoadsEveryPageAVolumeHasLeft() = run(pagedSectionsCode) { _, _, make ->
         val shelf = make(null, false)
         assertEquals(true, shelf.until { it.open?.chapters?.size == 2 }.open?.more)

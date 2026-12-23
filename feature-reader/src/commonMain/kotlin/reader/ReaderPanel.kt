@@ -30,11 +30,14 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.ReadOnlyComposable
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
@@ -67,10 +70,12 @@ private val PANEL_SPACE = Sizes.sidePanel + Spacing.lg
 
 /** The room an open [ReaderPanel] takes from the reader's bars, which stand beside it: none where it is a bottom sheet, which covers them. */
 @Composable
+@ReadOnlyComposable
 internal fun panelSpace(open: Boolean): Dp = if (open && panelIsBeside()) PANEL_SPACE else 0.dp
 
 // why: beside the panel the bars keep a medium window's width, under which their pills would not hold their actions
 @Composable
+@ReadOnlyComposable
 private fun panelIsBeside(): Boolean = paneSizeClass(readerWidth() - PANEL_SPACE).atLeastMedium
 
 /**
@@ -106,7 +111,7 @@ private fun SheetPanel(title: String, closeLabel: String, onDismiss: () -> Unit,
 }
 
 @Composable
-private fun SidePanel(title: String, closeLabel: String, onDismiss: () -> Unit, modifier: Modifier, content: @Composable ColumnScope.(close: (then: () -> Unit) -> Unit) -> Unit) {
+private fun SidePanel(title: String, closeLabel: String, onDismiss: () -> Unit, surfaceModifier: Modifier, content: @Composable ColumnScope.(close: (then: () -> Unit) -> Unit) -> Unit) {
     val shown = remember { MutableTransitionState(false).apply { targetState = true } }
     var closed by remember { mutableStateOf<(() -> Unit)?>(null) }
     val close: (() -> Unit) -> Unit = { then ->
@@ -117,7 +122,7 @@ private fun SidePanel(title: String, closeLabel: String, onDismiss: () -> Unit, 
     val reduce = reduceMotion()
     val then = closed
     if (then != null && shown.isIdle && !shown.currentState) {
-        LaunchedEffect(then) {
+        SideEffect(then) {
             onDismiss()
             then()
         }
@@ -129,10 +134,13 @@ private fun SidePanel(title: String, closeLabel: String, onDismiss: () -> Unit, 
             enter = if (reduce) navEnter(true) else navEnter(false) + slideInHorizontally { it / 2 },
             exit = if (reduce) navExit(true) else navExit(false) + slideOutHorizontally { it / 2 },
         ) {
-            // why: the keys work the panel once it is open, as they do in a sheet; the page takes them back when it closes or is tapped
-            LaunchedEffect(focus) { focus.requestFocus() }
+            // why: the keys work the panel once it is open, as they do in a sheet; the page takes them back when it closes or is tapped. The panel takes them a frame after it is placed
+            LaunchedEffect(focus) {
+                withFrameNanos {}
+                focus.requestFocus()
+            }
             Surface(
-                modifier.width(Sizes.sidePanel).fillMaxHeight().semantics {
+                surfaceModifier.width(Sizes.sidePanel).fillMaxHeight().semantics {
                     paneTitle = title
                     isTraversalGroup = true
                 }.onKeyEvent { e ->

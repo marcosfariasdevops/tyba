@@ -151,6 +151,13 @@ private suspend fun currentEvents(db: TybaDatabase, logical: LogicalEntry): List
     return byItem + logical.baseKeys.chunked(KEY_CHUNK).flatMap { db.inbox().currentEventsByEntryKeys(it) }
 }
 
+/** The events of every copy of the entry of [event], itself included, whatever keys they were recorded under. */
+internal suspend fun copiesOf(db: TybaDatabase, event: InboxEvent): List<InboxEvent> {
+    val logical = logicalEntry(db, event.source, event.itemId, event.creatorId, event.entry, db.feed()::entriesOfNumber)
+    // why: the row's own key can be one its copies no longer give (an undone copy recorded before a rematch), and an undo under it counts too
+    return (currentEvents(db, logical) + db.inbox().currentEventsByEntryKeys(listOf(event.entryKey))).filterNot { inDifferentSections(it.entry, event.entry) }
+}
+
 /**
  * Gives each pending event the earliest acknowledgement among its copies, whatever their entry keys: an acknowledgement synced from
  * another device, or merged from a backup, brings its whole row with the key that device had. An entry with an undone copy stays pending,
@@ -158,10 +165,7 @@ private suspend fun currentEvents(db: TybaDatabase, logical: LogicalEntry): List
  */
 internal suspend fun settleAcknowledgedCopies(db: TybaDatabase) {
     for (pending in db.inbox().pendingWithAcknowledgedCandidate(InboxAckOrigin.UNDONE)) {
-        val logical = logicalEntry(db, pending.source, pending.itemId, pending.creatorId, pending.entry, db.feed()::entriesOfNumber)
-        // why: the row's own key can be one its copies no longer give (an undone copy recorded before a rematch), and an undo under it counts too
-        val copies = (currentEvents(db, logical) + db.inbox().currentEventsByEntryKeys(listOf(pending.entryKey)))
-            .filterNot { inDifferentSections(it.entry, pending.entry) }
+        val copies = copiesOf(db, pending)
         if (copies.any { it.ackAtMillis == null && it.ackOrigin == InboxAckOrigin.UNDONE }) continue
         val twin = copies.filter { it.ackAtMillis != null }.minWithOrNull(compareBy<InboxEvent>({ it.ackAtMillis }, { it.source }, { it.itemId })) ?: continue
         val ackAt = twin.ackAtMillis ?: continue

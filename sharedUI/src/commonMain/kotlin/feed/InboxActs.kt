@@ -20,14 +20,19 @@ internal class InboxActs(private val inbox: InboxRepository, private val view: I
 
     /** Acknowledges the one entry [event] that was opened; the others of its group stay pending. */
     fun opened(event: InboxEvent) {
-        places.hold(event)
-        scope.launch { inbox.acknowledge(setOf(event.entryKey), InboxAckOrigin.OPEN) }
+        scope.launch {
+            // why: the history the opened entry writes later resolves its copies too, in whatever work they are
+            places.hold(inbox.groupsOf(event))
+            inbox.acknowledge(setOf(event.entryKey), InboxAckOrigin.OPEN)
+        }
     }
 
     /** Marks the one entry [event] seen, then hands [done] what undoes it. */
     fun markSeen(event: InboxEvent, done: suspend (AckToken) -> Unit) {
-        places.hold(event)
-        scope.launch { done(inbox.acknowledge(setOf(event.entryKey), InboxAckOrigin.MARK_SEEN)) }
+        scope.launch {
+            places.hold(inbox.groupsOf(event))
+            done(inbox.acknowledge(setOf(event.entryKey), InboxAckOrigin.MARK_SEEN))
+        }
     }
 
     /** Marks seen the entries of [keys] that pass the filter, or only those older than [olderThanMillis], then hands [done] what undoes it. */

@@ -195,8 +195,8 @@ class BookDownloadTest {
         testFile(folder, BOOK_INDEX).writeText("{}")
         val store = DownloadStore(t.lib.prefs, fakeHost(t.dir))
         fun row(path: String) = DownloadEntry(BOOK_SOURCE, "x", ContentType.BOOK, "T", "u", kind = DownloadKind.MANUAL, status = DownloadStatus.DONE, path = path, createdAtMillis = 1)
-        store.deleteFiles(row(epub.path), "T", t.a.toOkioPath())
-        store.deleteFiles(row(folder.path), "T", t.a.toOkioPath())
+        store.deleteFiles(row(epub.path), "T")
+        store.deleteFiles(row(folder.path), "T")
         assertTrue(epub.exists())
         assertTrue(folder.exists())
     }

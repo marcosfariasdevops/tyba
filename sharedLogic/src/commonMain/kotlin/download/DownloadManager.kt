@@ -153,9 +153,9 @@ public class DownloadManager(
     /**
      * Manual download (grill §2): height from downloadQuality(); an archived row becomes manual (never evicted); live is ignored. Takes the item off the removed list.
      * [audioOnly] is the format picked, null when nothing was: a new row is then the full item, and a stopped row resumes in its own format. A
-     * stopped row of the other format switches to the one picked; a queued, running or finished row keeps its own.
+     * stopped row of the other format switches to the one picked, unless it [keepsFormat]; a queued, running or finished row keeps its own.
      */
-    public suspend fun download(item: PlayItem, audioOnly: Boolean? = null) {
+    public suspend fun download(item: PlayItem, audioOnly: Boolean? = null, keepsFormat: Boolean = false) {
         if (!item.type.downloadable || item.kind == ItemKind.SERIES) return
         prefs.restoreRemovedDownload(downloadKey(item.source, item.itemId))
         // why: pages and an audiobook's chapters come in one format only
@@ -167,7 +167,7 @@ public class DownloadManager(
             else -> {
                 if (e.kind == DownloadKind.ARCHIVE) dao.upsert(e.copy(kind = DownloadKind.MANUAL))
                 if (e.stopped) {
-                    if (picked != null && picked != e.audioOnly) switchFormat(item.source, item.itemId, picked)
+                    if (!keepsFormat && picked != null && picked != e.audioOnly) switchFormat(item.source, item.itemId, picked)
                     resume(item.source, item.itemId)
                 } else if (e.kind != DownloadKind.ARCHIVE) {
                     return
@@ -184,7 +184,7 @@ public class DownloadManager(
         // why: nothing is claimed under the lock, so the partial files deleted are never those of a running download
         lock.withLock {
             val e = dao.get(source, itemId)?.takeIf { it.stopped } ?: return
-            store.deletePartials(fileBase(e), currentLocation().path.toPath())
+            store.deletePartials(fileBase(e))
             dao.upsert(e.copy(audioOnly = audioOnly, downloadedBytes = 0, totalBytes = null, error = null))
         }
     }
@@ -287,7 +287,7 @@ public class DownloadManager(
         lock.withLock { running[downloadKey(source, itemId)] }?.cancelAndJoin()
         val e = dao.get(source, itemId) ?: return null
         if (keepFinished && e.status == DownloadStatus.DONE) return null
-        store.deleteFiles(e, fileBase(e), currentLocation().path.toPath())
+        store.deleteFiles(e, fileBase(e))
         dao.delete(source, itemId)
         return RemovedDownload(source, itemId, e.title, e.creatorName, clock())
     }
@@ -317,7 +317,8 @@ public class DownloadManager(
             for (e in rows) {
                 if (e.status == DownloadStatus.DONE) continue
                 if (e.status == DownloadStatus.RUNNING) dao.upsert(e.copy(status = DownloadStatus.QUEUED))
-                store.deleteFiles(e, fileBase(e), from.path.toPath())
+                // why: only what a new start can do without; a file found again (an SD card put back) stays until its replacement is there
+                store.deletePartials(fileBase(e))
             }
             moveFiles(rows.filter { it.status == DownloadStatus.DONE }, target)
             store.choose(to)
@@ -459,7 +460,7 @@ public class DownloadManager(
                 fetcher.discard(art)
                 return
             }
-            store.deleteReplaced(e, art)
+            store.deleteReplaced(e, file, art.subtitles)
             if (e.kind == DownloadKind.ARCHIVE) evictArchive(skip = e.key)
         }.onFailure { t ->
             // why: what the source, the network or the disk throws is one failed attempt, recorded on the row, and an Error is too, so a row is
@@ -514,7 +515,7 @@ public class DownloadManager(
         check(temp.renameOver(folder)) { "cannot move ${temp.name} to ${folder.name}" }
         val size = names.sumOf { (folder / it).size() }
         // why: a pause after the check above still wins, and then the folder is not a download
-        if (dao.completeChapterIfRunning(e.source, e.itemId, folder.toString(), size, count, clock()) == 0) folder.deleteTree()
+        if (dao.completeChapterIfRunning(e.source, e.itemId, folder.toString(), size, count, clock()) == 0) folder.deleteTree() else store.deleteReplaced(e, folder)
     }
 
     // why: chapters go to `<base>.audiobook.part`, one file each, and the folder is renamed only when all are there, so a half book never looks finished (ADR 0010 and docs/library.md)
@@ -560,7 +561,7 @@ public class DownloadManager(
         check(temp.renameOver(folder)) { "cannot move ${temp.name} to ${folder.name}" }
         val size = (names + AUDIOBOOK_INDEX).sumOf { (folder / it).size() }
         // why: a pause after the check above still wins, and then the folder is not a download
-        if (dao.completeAudiobookIfRunning(e.source, e.itemId, folder.toString(), size, count, clock(), encodeDetail(detail)) == 0) folder.deleteTree()
+        if (dao.completeAudiobookIfRunning(e.source, e.itemId, folder.toString(), size, count, clock(), encodeDetail(detail)) == 0) folder.deleteTree() else store.deleteReplaced(e, folder)
     }
 
     // why: an EPUB goes to `<base>.epub.part` and an HTML book to `<base>.book.part`, renamed only when whole, so a half book never looks finished (ADR 0010 and docs/reader.md)
@@ -597,7 +598,7 @@ public class DownloadManager(
         val file = dir / "$base.epub"
         check(part.renameOver(file)) { "cannot move ${part.name} to ${file.name}" }
         // why: a pause after the fetch still wins, and then the file is not a download
-        if (dao.completeIfRunning(e.source, e.itemId, file.toString(), file.size(), clock(), null, null) == 0) file.deleteQuietly()
+        if (dao.completeIfRunning(e.source, e.itemId, file.toString(), file.size(), clock(), null, null) == 0) file.deleteQuietly() else store.deleteReplaced(e, file)
     }
 
     private suspend fun processHtmlBook(e: DownloadEntry, dir: Path, base: String, client: HttpClient, content: BookContent) {
@@ -612,7 +613,7 @@ public class DownloadManager(
         folder.deleteTree()
         check(temp.renameOver(folder)) { "cannot move ${temp.name} to ${folder.name}" }
         val count = folder.children().count { it.name.startsWith("img-") }
-        if (dao.completeChapterIfRunning(e.source, e.itemId, folder.toString(), size, count, clock()) == 0) folder.deleteTree()
+        if (dao.completeChapterIfRunning(e.source, e.itemId, folder.toString(), size, count, clock()) == 0) folder.deleteTree() else store.deleteReplaced(e, folder)
     }
 
     // why: the chapter this device opened last starts both; a history row sync brought from another device never does (ADR 0010)

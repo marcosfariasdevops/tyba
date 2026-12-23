@@ -104,13 +104,12 @@ class SectionWalkTest {
         l.scope.cancel()
     }
 
-    @Test fun theFirstPagesStopAtTheCapAndAtAPageThatFails() = runBlocking<Unit> {
+    @Test fun theFirstPageIsOnePageAndItsFailureIsTheCallers() = runBlocking<Unit> {
         val endless = graph(ENDLESS_BUNDLE)
-        assertEquals(listOf("c1", "c2", "c3", "c4", "c5"), SectionWalk(endless.seriesRepository, SRC, ref).firstPages("c1").items.map { it.id })
+        assertEquals(listOf("c1"), SectionWalk(endless.seriesRepository, SRC, ref).firstPage("c9").items.map { it.id })
         endless.scope.cancel()
         val broken = graph(BROKEN_BUNDLE)
-        assertEquals(listOf("c1"), SectionWalk(broken.seriesRepository, SRC, ref).firstPages("c1").items.map { it.id })
-        assertFails { SectionWalk(broken.seriesRepository, SRC, ref.copy(sectionId = "gone")).firstPages("c1") }
+        assertFails { SectionWalk(broken.seriesRepository, SRC, ref.copy(sectionId = "gone")).firstPage("c1") }
         broken.scope.cancel()
     }
 

@@ -117,6 +117,9 @@ public interface SeriesRepository {
     /** The chapter the reader opens before [currentId]: the mirror of [readerNext] without skipping read chapters. */
     public suspend fun readerPrevious(source: String, ref: EntryRef, currentId: String): Item?
 
+    /** What the reader visits of [seriesId]: the work's reading order and the Distractions rules as they are now, matched on a chapter's title and nothing else (docs/reader.md). */
+    public suspend fun readerVisit(source: String, seriesId: String): ChapterVisit
+
     /**
      * A chapter's page images: the downloaded pages first (file URIs, ADR 0010) unless [forDownload], else from the cache while fresh
      * (docs/network.md, [ReusePagesPref]), else from the source and stored. Throws [PagesUnsupported] for a source without `pages`.
@@ -270,7 +273,7 @@ internal class RoomSeriesRepository(
         val ref = last.entry ?: return null
         val next = runCatchingExceptions {
             // why: only a chapter opens in the reader, whose rules pass some over; an episode is stepped to in the player, which has none
-            val visit = if (last.type.readable) chapterVisit(last.source, ref.seriesId) else ChapterVisit(languageOrder(last.source, ref.seriesId))
+            val visit = if (last.type.readable) readerVisit(last.source, ref.seriesId) else ChapterVisit(languageOrder(last.source, ref.seriesId))
             nextEntry(last.source, ref, last.itemId, visit)
         }.getOrElse { e ->
             println("(tyba.series) continue after ${last.itemId} failed: ${e.errorText()}")
@@ -307,18 +310,17 @@ internal class RoomSeriesRepository(
         return null
     }
 
-    /** The visit for [seriesId]: the work's reading order and the Distractions rules as they are now, matched on the chapter's title and nothing else (docs/reader.md). */
-    private suspend fun chapterVisit(source: String, seriesId: String): ChapterVisit {
+    override suspend fun readerVisit(source: String, seriesId: String): ChapterVisit {
         val rules = prefs.distractionsNow()
         return ChapterVisit(languageOrder(source, seriesId)) { rules.hides(Surface.READER, Candidate(source, null, null, it.title, it.type, it.short, it.membersOnly)) }
     }
 
     override suspend fun readerNext(source: String, ref: EntryRef, currentId: String, skipRead: Boolean): Item? {
-        val visit = chapterVisit(source, ref.seriesId)
+        val visit = readerVisit(source, ref.seriesId)
         return if (skipRead) nextUnreadEntry(source, ref, currentId, visit) else nextEntry(source, ref, currentId, visit)
     }
 
-    override suspend fun readerPrevious(source: String, ref: EntryRef, currentId: String): Item? = previousEntry(source, ref, currentId, chapterVisit(source, ref.seriesId))
+    override suspend fun readerPrevious(source: String, ref: EntryRef, currentId: String): Item? = previousEntry(source, ref, currentId, readerVisit(source, ref.seriesId))
 
     override suspend fun chapterPages(source: String, itemId: String, forDownload: Boolean): Pages {
         if (!forDownload) streams.localPages(source, itemId)?.let { return it }

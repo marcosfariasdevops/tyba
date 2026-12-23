@@ -14,7 +14,8 @@ import kotlinx.coroutines.flow.Flow
  * One SQL-grouped part of a pending Inbox group ([isSeries] 1 for a series work, 0 for a followed publisher): its entries of one [source],
  * [contentRating], [type] and follow ([subSource], [subCreatorId]). An entry is in exactly one part, so the counts of a group's parts add up.
  * [videoSeries] says that they are videos or lives of a series, whose family is not the one of standalone videos.
- * Read per entry, a part is one entry, with its title and creator in [entryTitle] and [entryCreator]; else both are null.
+ * Read per entry, a part is one entry, with its title and creator in [entryTitle] and [entryCreator]; else both are null. [streamTimes] are the event
+ * times of a live part's streams, joined by commas, for the read that tells which of them run ([InboxDao.pendingGroupParts]); null in any other.
  */
 public data class InboxGroupRow(
     val isSeries: Int,
@@ -32,6 +33,7 @@ public data class InboxGroupRow(
     val entryTitle: String? = null,
     val entryCreator: String? = null,
     val videoSeries: Boolean = false,
+    val streamTimes: String? = null,
 )
 
 /**
@@ -175,6 +177,7 @@ public interface InboxDao {
             "MIN($EVENT_AT) AS oldestPendingAtMillis, " +
             "MAX(CASE WHEN :perEntry THEN e.title END) AS entryTitle, " +
             "MAX(CASE WHEN :perEntry THEN e.creatorName END) AS entryCreator, " +
+            "GROUP_CONCAT(CASE WHEN e.type = 'LIVE' THEN $EVENT_AT END) AS streamTimes, " +
             "$SERIES_EVENT AS videoSeries " +
             "FROM inbox_events e JOIN follow_states f ON f.source = e.subSource AND f.creatorId = e.subCreatorId AND f.generation = e.generation " +
             "WHERE $PENDING_ENTRY AND $SHOWN_KIND GROUP BY isSeries, groupSource, groupKeyId, e.source, e.contentRating, e.type, e.subSource, e.subCreatorId, videoSeries, " +

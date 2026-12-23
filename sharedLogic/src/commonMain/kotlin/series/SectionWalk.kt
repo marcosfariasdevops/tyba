@@ -3,7 +3,6 @@ package io.gitlab.marcosfariasdev.tyba.sharedlogic.series
 import io.gitlab.marcosfariasdev.tyba.extensionapi.EntryRef
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Item
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Series
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.runCatchingExceptions
 
 // why: a section is a few dozen entries; a source that never ends its pages must not hold the player or the reader
 private const val WALK_MAX_PAGES = 5
@@ -44,18 +43,8 @@ public class SectionWalk internal constructor(
         return fetch(WALK_MAX_PAGES) { all -> containing == null || all.any { it.id == containing } }
     }
 
-    /**
-     * This section's first pages, as many as [load] reads at most, from a cached first page that holds [containing] when there is one. A later page that fails
-     * ends the walk with what arrived; the first one's error propagates.
-     */
-    public suspend fun firstPages(containing: String): SectionWalk {
-        var walk = cachedPage(containing) ?: fetch(1) { true }
-        repeat(WALK_MAX_PAGES - 1) {
-            if (walk.cursor == null) return walk
-            walk = runCatchingExceptions { walk.more() }.getOrElse { return walk }
-        }
-        return walk
-    }
+    /** This section's first page, from the cache when the page there holds [containing]. Source errors propagate. */
+    public suspend fun firstPage(containing: String): SectionWalk = cachedPage(containing) ?: load()
 
     /** The cached first page, when it holds [containing] (or that is null). */
     private suspend fun cachedPage(containing: String?): SectionWalk? = sectionId?.let { id -> entries.cachedSectionEntries(source, ref.seriesId, id, series) }
@@ -67,24 +56,6 @@ public class SectionWalk internal constructor(
 
     /** [toEnd] with a smaller cap, for tests. */
     internal suspend fun toEnd(maxPages: Int): SectionWalk = fetch(maxPages) { false }
-
-    /** This walk with every page after the loaded ones, under the same limit as [toEnd]; itself when everything is loaded. Source errors propagate. */
-    public suspend fun rest(): SectionWalk {
-        val id = sectionId ?: return this
-        var all = items
-        var next = cursor
-        var seen = followed
-        var pages = 0
-        while (pages++ < WALK_TO_END_MAX_PAGES) {
-            val from = next ?: break
-            val page = entries.sectionEntries(source, ref.seriesId, id, from, series)
-            val step = follow(seen, from, page.nextCursor)
-            all = all + page.items
-            seen = step.first
-            next = step.second
-        }
-        return SectionWalk(entries, source, ref, all, next, seen, series)
-    }
 
     private suspend fun fetch(maxPages: Int, done: (List<Item>) -> Boolean): SectionWalk {
         val id = sectionId ?: return this

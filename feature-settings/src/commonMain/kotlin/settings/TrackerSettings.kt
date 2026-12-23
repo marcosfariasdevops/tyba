@@ -40,6 +40,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.ScoreScale
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ChoiceRow
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ConfirmDialog
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.GroupInset
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.OpenSection
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Section
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Setting
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SettingNote
@@ -145,7 +146,7 @@ fun TrackersSection(model: SettingsModel, shown: SettingsSection?) = Section(Set
 
 /** Feed & library › Tracking: automatic tracking and the score scale of each type, which hold with or without a tracker. */
 @Composable
-fun TrackingDefaultsSection(model: SettingsModel, shown: SettingsSection?) = Section(SettingsSection.TRACKING, shown, grouped = false) {
+fun TrackingDefaultsSection(model: SettingsModel, shown: SettingsSection?) = OpenSection(SettingsSection.TRACKING, shown) {
     SettingsGroup { SwitchRow(Setting.trackingAuto, model.prefs) }
     // why: a plain label, not a heading: ScreensSemanticsTest counts one heading per section
     Text(stringResource(SettingsRes.string.tracking_scale), Modifier.padding(start = GroupInset, top = Spacing.lg, bottom = Spacing.xs), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)

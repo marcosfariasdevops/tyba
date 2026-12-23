@@ -22,8 +22,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.reader.PagesUnsupported
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.reader.ReadingModePref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.reader.SkipReadPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.reader.WorkReaderSettings
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.series.ChapterVisit
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.series.SectionWalk
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.series.SeriesRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefStore
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.watch.LoadFailure
@@ -102,6 +100,7 @@ class ReaderViewModel(
     private val chapter = open.chapter
     private val startPage = open.startPage
     private val ref = chapter.entry
+    private val chapterWalk = ref?.let { ReaderChapterWalk(series, chapter, it) }
 
     /** The watch session this device takes part in, if any. */
     val session: StateFlow<SessionControl?> = watchTogether.session
@@ -170,15 +169,10 @@ class ReaderViewModel(
     suspend fun pagesOf(item: PlayItem): Pages? = neighbour { series.chapterPages(item.source, item.itemId) }
 
     /**
-     * The chapters of the volume the open one is in, one release each: the open one, else the one next and previous would open. Hidden chapters are listed
-     * too. Null when none can be had.
+     * The chapters of the volume the open one is in, loaded as far as the open one, or with [further] as far as another chapter than those there are
+     * (docs/reader.md). A chapter outside a volume has none.
      */
-    suspend fun chapters(): List<PlayItem>? = ref?.let { r ->
-        neighbour {
-            val listed = SectionWalk(series, chapter.source, r).firstPages(chapter.itemId).items
-            ChapterVisit(series.languageOrder(chapter.source, r.seriesId)).releases(listed, chapter.itemId).map { it.toPlayItem(chapter.source) }
-        }
-    }
+    suspend fun chapters(further: Boolean = false): ReaderChapterList = chapterWalk?.load(further) ?: ReaderChapterList(emptyList(), reached = false, ChapterListEnd.ALL)
 
     /** Drops the work's own reader settings, so it follows Settings › Reading again. */
     fun resetToDefaults() {
