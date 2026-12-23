@@ -1,6 +1,6 @@
 # UI
 
-The app's layout and navigation: destinations, bars, panes, dialogs, Settings and the desktop shell. Screens follow Material 3 Adaptive and Expressive, and use Material's own components wherever one exists. Screens that fill the window read the window size class (`currentWindowAdaptiveInfoV2()`: compact under 600 dp, medium 600, expanded 840, large, extra-large); content in a pane reads its own width.
+The app's layout and navigation: destinations, bars, panes, dialogs, Settings and the desktop shell. Screens follow Material 3 Adaptive and Expressive, and use Material's own components wherever one exists. The frames the owner approved are images in `design/frames`; [design.md](design.md) says how they are made. Screens that fill the window read the window size class (`currentWindowAdaptiveInfoV2()`: compact under 600 dp, medium 600, expanded 840, large, extra-large); content in a pane reads its own width.
 
 ## Destinations and navigation
 
