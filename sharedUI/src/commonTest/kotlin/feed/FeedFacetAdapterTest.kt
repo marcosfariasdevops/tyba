@@ -4,6 +4,7 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.FeedFilter
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.UploadFrequency
 import io.gitlab.marcosfariasdev.tyba.sharedui.filter.FacetKind
+import io.gitlab.marcosfariasdev.tyba.sharedui.filter.FacetSelection
 import io.gitlab.marcosfariasdev.tyba.sharedui.filter.FacetValue
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -79,12 +80,28 @@ class FeedFacetAdapterTest {
         assertEquals(filter, FeedFilter().withFacets(selection))
     }
 
+    @Test fun sourceIncludesAndExclusionsRoundTripThroughTheSourceFacet() {
+        val filter = FeedFilter(sources = setOf("yt"), excludedSources = setOf("rss"))
+        val selection = filter.toFacetSelection()
+        assertEquals(setOf(FacetValue(FacetKind.SOURCE, "yt")), selection.included[FacetKind.SOURCE])
+        assertEquals(setOf(FacetValue(FacetKind.SOURCE, "rss")), selection.excluded[FacetKind.SOURCE])
+        assertEquals(filter, FeedFilter().withFacets(selection))
+    }
+
+    @Test fun aSourceOnBothSidesIsOnlyHidden() {
+        val both = setOf(FacetValue(FacetKind.SOURCE, "rss"))
+        val facets = FacetSelection(mapOf(FacetKind.SOURCE to both + FacetValue(FacetKind.SOURCE, "yt")), mapOf(FacetKind.SOURCE to both))
+        assertEquals(FeedFilter(sources = setOf("yt"), excludedSources = setOf("rss")), FeedFilter().withFacets(facets))
+    }
+
     @Test fun everySupportedFieldRoundTripsTogether() {
         val filter = FeedFilter(
             groupId = 7L,
             types = setOf(ContentType.VIDEO, ContentType.PODCAST),
+            sources = setOf("yt"),
             categories = setOf("Gaming", "News"),
             frequencies = setOf(UploadFrequency.WEEKLY),
+            excludedSources = setOf("rss"),
             excludedGroups = setOf(3L),
             excludedTypes = setOf(ContentType.MUSIC),
             excludedCategories = setOf("Sports"),
