@@ -3,6 +3,7 @@ package io.gitlab.marcosfariasdev.tyba.sharedui.screenshots
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -114,7 +115,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.filter.Polarity
 import io.gitlab.marcosfariasdev.tyba.sharedui.filter.pickFilter
 import io.gitlab.marcosfariasdev.tyba.sharedui.medialink.MediaLinkScreen
 import io.gitlab.marcosfariasdev.tyba.sharedui.medialink.testMediaLinkViewModel
-import io.gitlab.marcosfariasdev.tyba.sharedui.player.MusicPlayer
+import io.gitlab.marcosfariasdev.tyba.sharedui.player.AudioPlayer
+import io.gitlab.marcosfariasdev.tyba.sharedui.player.AudioPlayerEvents
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.OpenVideoDetails
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.PlayerActionsTestHost
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.emptyQueue
@@ -1023,9 +1025,15 @@ class ScreenshotTest {
 
     @Test fun playerDetails() = sceneShot("player-details", listOf(Width.COMPACT, Width.MEDIUM)) { graph, _ -> OpenVideoDetails(graph, richPlaying()) }
 
-    // why: About has a card of its own only on a large window
-    @Test fun musicAbout() = sceneShot("music-about", listOf(Width.EXPANDED)) { graph, _ ->
-        PlayerActionsTestHost(graph) { MusicPlayer(remember { testPlayerUi(graph) }, richPlaying(type = ContentType.MUSIC), EngineState(), emptyQueue()) {} }
+    /** The audio page with nothing queued: the panel beside it, and the sheet that peeks on a phone. */
+    @Test fun audioPlayer() = sceneShot("audio-player", listOf(Width.COMPACT, Width.EXPANDED)) { graph, _ -> AudioScene(graph) }
+
+    @Test fun audioAbout() = sceneShot("audio-about", listOf(Width.EXPANDED), steps = { onNodeWithTag("audio-tab-about").performClick() }) { graph, _ -> AudioScene(graph) }
+
+    @OptIn(ExperimentalMaterial3Api::class)
+    @Composable
+    private fun AudioScene(graph: TestGraph) = PlayerActionsTestHost(graph) {
+        AudioPlayer(remember { testPlayerUi(graph) }, richPlaying(type = ContentType.MUSIC), EngineState(positionMillis = 600_000, durationMillis = 1_325_000), emptyQueue(), AudioPlayerEvents({}))
     }
 
     /** The book reader with no book to draw: its message under the bar with Back and Info. */

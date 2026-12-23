@@ -106,6 +106,10 @@ private val TRACK_HEIGHT = 6.dp
 private val TRACK_HEIGHT_HOVERED = 10.dp
 private val HANDLE = DpSize(4.dp, 18.dp)
 
+/** The same on a [SeekBar] that is large. */
+private val TRACK_HEIGHT_LARGE = 8.dp
+private val HANDLE_LARGE = DpSize(4.dp, 24.dp)
+
 /** The size [frame] takes above the bar: [FRAME_WIDTH] wide, or [FRAME_MAX_HEIGHT] tall for a portrait video, at the frame's own aspect. */
 fun frameSize(width: Int, height: Int): DpSize {
     val ratio = width.toFloat() / height.coerceAtLeast(1)
@@ -250,7 +254,10 @@ fun SeekBar(
     loopEndMillis: Long? = null,
     /** The owning extension source of the item whose comments are shown, so comment avatars carry session headers. */
     source: String? = null,
+    /** A thicker track and a taller handle, for a page whose main control the bar is. */
+    large: Boolean = false,
 ) {
+    val trackHeight = if (large) TRACK_HEIGHT_LARGE else TRACK_HEIGHT
     val end = durationMillis ?: 0
     val range = (end - seekableStartMillis).coerceAtLeast(0)
     val enabled = range > 0
@@ -350,7 +357,7 @@ fun SeekBar(
             if (heat != null && rise > 0.001f) {
                 val top = maxOf(1f, heat.max())
                 val step = w / (heat.size - 1)
-                val base = size.height / 2 - TRACK_HEIGHT.toPx() / 2
+                val base = size.height / 2 - trackHeight.toPx() / 2
                 val amp = HEAT_HEIGHT.toPx() * rise
                 val curve = Path().apply {
                     moveTo(0f, base)
@@ -378,7 +385,7 @@ fun SeekBar(
                     } else if (hover != null && hover >= a && hover <= b) {
                         TRACK_HEIGHT_HOVERED
                     } else {
-                        TRACK_HEIGHT
+                        trackHeight
                     }
                     ).toPx()
                 val y = (size.height - h) / 2
@@ -428,7 +435,7 @@ fun SeekBar(
                 }
             }
             if (enabled && !compact) {
-                val handle = HANDLE.toSize()
+                val handle = (if (large) HANDLE_LARGE else HANDLE).toSize()
                 // why: kept whole at both ends of the bar
                 val x = (shown * w - handle.width / 2).coerceIn(0f, (w - handle.width).coerceAtLeast(0f))
                 drawRoundRect(played, Offset(x, (size.height - handle.height) / 2), handle, CornerRadius(handle.width / 2))

@@ -42,11 +42,23 @@ internal class DownloadStore(private val prefs: PrefStore, private val host: Dow
     fun deleteFiles(e: DownloadEntry, base: String, dir: Path) {
         e.path?.takeIf(::managed)?.toPath()?.let { f -> if (f.isDirectory()) folderOf(e.path)?.deleteTree() else f.deleteQuietly() }
         decodeSubtitles(e.subtitlesJson).forEach { if (managed(it.url)) it.url.toPath().deleteQuietly() }
+        deletePartials(base, dir)
+    }
+
+    /** The temp files of [base] in [dir]. */
+    fun deletePartials(base: String, dir: Path) {
         listOf("part", "video.part", "audio.part", "part.total", "video.part.total", "audio.part.total").forEach { (dir / "$base.$it").deleteQuietly() }
         chapterTempDir(dir, base).deleteTree()
         bookTempDir(dir, base).deleteTree()
         audiobookTempDir(dir, base).deleteTree()
         listOf("epub.part", "epub.part.total").forEach { (dir / "$base.$it").deleteQuietly() }
+    }
+
+    /** Deletes the managed file and sidecars [old] still pointed at when it was fetched again as [new]: a missing file can be back (an SD card), and no row leads to it now. */
+    fun deleteReplaced(old: DownloadEntry, new: Artifact) {
+        val kept = (new.subtitles.map { it.url.toPath() } + new.file).map { it.canonical() }
+        (decodeSubtitles(old.subtitlesJson).map { it.url } + listOfNotNull(old.path)).filter(::managed).map { it.toPath() }
+            .filter { it.isFile() && it.canonical() !in kept }.forEach { it.deleteQuietly() }
     }
 
     /** Copies a DONE row's managed file and managed sidecars into [target] and returns the row for the copies; the originals stay until [deleteOriginals]. Null when there is no managed file to move. */

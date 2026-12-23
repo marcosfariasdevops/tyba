@@ -16,6 +16,7 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.CreatorRef
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Detail
 import io.gitlab.marcosfariasdev.tyba.extensionapi.EntryRef
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Item
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.distractions.UpNext
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.ChannelTarget
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.channelTargets
@@ -48,14 +49,14 @@ internal fun richPlaying(live: Boolean = false, type: ContentType = ContentType.
 /** An item whose source gave a title and nothing else. */
 internal fun sparsePlaying(type: ContentType = ContentType.VIDEO) = NowPlaying(PlayItem("t.ext", "z", type, "Untitled", ""), loading = false, detail = Detail(Item("z", type, "Untitled", "")))
 
-/** [content] with the actions the player gives its parts, over [graph]; the source is called "Fixture Tube". */
+/** [content] with the actions the player gives its parts, over [graph]; the source is called "Fixture Tube" and [upNext] is what it relates to the item. */
 @Composable
-internal fun PlayerActionsTestHost(graph: TestGraph, content: @Composable () -> Unit) {
+internal fun PlayerActionsTestHost(graph: TestGraph, upNext: UpNext = UpNext(emptyList(), false), content: @Composable () -> Unit) {
     val scope = rememberCoroutineScope()
     val notices = LocalNotices.current
     val actions = remember(graph) { testItemActions(graph) }
     val links = remember(graph) { testLinkEvents(graph) }
-    val host = PlayerActionsHost({}, { 0L }, { WatchControls.None }, scope, notices, remember(actions) { actions.menuEvents() }, links, actions::player, sourceName = { "Fixture Tube" })
+    val host = PlayerActionsHost({}, { 0L }, { WatchControls.None }, scope, notices, remember(actions) { actions.menuEvents() }, links, actions::player, upNext = { upNext }, sourceName = { "Fixture Tube" })
     CompositionLocalProvider(LocalPlayerActions provides host, content = content)
 }
 

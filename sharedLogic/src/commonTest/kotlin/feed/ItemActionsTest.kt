@@ -231,6 +231,28 @@ class ItemActionsTest {
         assertNull(a.perform(item(), Download(DownloadOffer.QUEUED)))
     }
 
+    @Test fun aPlainRetryInThePlayerKeepsTheFormatOfTheDownload() {
+        for (rowAudio in listOf(true, false)) {
+            for (playerAudio in listOf(true, false)) {
+                val context = ItemContext.Player(live = false, offline = false, audioOnly = playerAudio, choice = null)
+                val state = ItemState(download = row(DownloadStatus.FAILED).copy(audioOnly = rowAudio))
+                assertEquals(listOf(Download(DownloadOffer.RETRY, audioOnly = rowAudio)), itemActions(item(), context, state).filterIsInstance<Download>())
+            }
+        }
+    }
+
+    @Test fun performingARetryFetchesTheFormatItNames() = runTest {
+        val lib = testGraph()
+        val a = actions(lib)
+        val failed = row(DownloadStatus.FAILED)
+        lib.db.downloads().upsert(failed)
+        a.perform(item(), Download(DownloadOffer.RETRY, audioOnly = true))
+        assertEquals(true, lib.db.downloads().get("s", "i")?.audioOnly)
+        lib.db.downloads().upsert(failed.copy(audioOnly = true))
+        a.perform(item(), Download(DownloadOffer.RETRY, audioOnly = false))
+        assertEquals(false, lib.db.downloads().get("s", "i")?.audioOnly)
+    }
+
     @Test fun likeTogglesAndReports() = runTest {
         val lib = testGraph()
         val a = actions(lib)

@@ -40,6 +40,7 @@ class CommentsSheetTest {
     private val page = ReopenedPage()
     private val talked = PlayItem("tube", "v", ContentType.VIDEO, "Talked about", "https://tube.example.com/v")
     private val silent = PlayItem(RSS_SOURCE, "p", ContentType.VIDEO, "Silent", "https://x/p.mp4")
+    private val heard = PlayItem(RSS_SOURCE, "a", ContentType.PODCAST, "Heard", "https://x/a.mp3")
 
     private fun ComposeUiTest.open(item: PlayItem) {
         runOnIdle { ui.controller.open(item) }
@@ -135,6 +136,16 @@ class CommentsSheetTest {
         waitForTag("comments-sheet", shown = false)
         onAllNodes(isRoot()).onFirst().performKeyInput { pressKey(Key.Escape) }
         waitForTag("player-panel", shown = false)
+    }
+
+    @Test fun theSheetGoesWithTheVideoAndTheKeysReachTheAudioPage() = player {
+        openComments()
+        onNodeWithTag("comments-order").requestFocus()
+        open(heard)
+        waitForTag("audio-transport")
+        waitForTag("comments-sheet", shown = false)
+        onNode(isFocused()).performKeyInput { pressKey(Key.Escape) }
+        waitUntil(timeoutMillis = 5_000) { !ui.expanded }
     }
 
     @Test fun theSheetComesBackWithTheComments() = player {

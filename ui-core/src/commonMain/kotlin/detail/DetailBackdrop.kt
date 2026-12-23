@@ -81,7 +81,7 @@ fun backdropStrength(colour: Color, surface: Color, texts: List<Color>, ratio: D
  * without any, and while it is [blurred]. Once a creator's banner is the image [drawn] over the page, the colour is the banner's. It fades in, so it is read where it is drawn.
  */
 @Composable
-internal fun backdropColour(art: DetailArt?, source: String?, blurred: Boolean, loaded: String?, drawn: String?): () -> Color {
+fun backdropColour(art: DetailArt?, source: String?, blurred: Boolean, loaded: String?, drawn: String? = null): () -> Color {
     val scheme = MaterialTheme.colorScheme
     val ratio = if (LocalAccessibility.current.highContrast) READABLE_HIGH else READABLE
     // why: a cover's colour would tell a blurred page's work as its art does
@@ -129,7 +129,7 @@ private suspend fun loadColour(context: PlatformContext, data: Any, source: Stri
 
 /** The cover's [colour] behind the top [height] of a page, fading to nothing; [offset] is how far the page's header has scrolled up from under the bar, null once it is gone. */
 @Composable
-internal fun Backdrop(colour: () -> Color, height: Dp, modifier: Modifier = Modifier, offset: () -> Int? = { 0 }) = Box(
+fun Backdrop(colour: () -> Color, height: Dp, modifier: Modifier = Modifier, offset: () -> Int? = { 0 }) = Box(
     modifier.fillMaxWidth().height(height).testTag("detail-backdrop").drawBehind {
         val up = offset() ?: return@drawBehind
         val top = colour()

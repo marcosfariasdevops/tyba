@@ -244,7 +244,7 @@ private fun followShown(n: NowPlaying, channel: PlayerChannel): Boolean = n.item
 private val TARGET_OVER_TEXT = 10.dp
 
 /** Takes [TARGET_OVER_TEXT] less room above and below than it is touched in. */
-private fun Modifier.tightened() = layout { measurable, constraints ->
+internal fun Modifier.tightened() = layout { measurable, constraints ->
     val placeable = measurable.measure(constraints)
     val over = TARGET_OVER_TEXT.roundToPx()
     layout(placeable.width, (placeable.height - over * 2).coerceAtLeast(0)) { placeable.place(0, -over) }
@@ -256,7 +256,7 @@ private fun Modifier.tightened() = layout { measurable, constraints ->
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun SourceLine(n: NowPlaying, channel: PlayerChannel, compact: Boolean, modifier: Modifier) {
+internal fun SourceLine(n: NowPlaying, channel: PlayerChannel, compact: Boolean, modifier: Modifier) {
     // why: a multi-channel item opens the channel list instead of jumping to the primary (docs/library.md)
     var channelsDialog by remember(n.item) { mutableStateOf<List<ChannelTarget>?>(null) }
     var confirmUnsub by remember(n.item) { mutableStateOf(false) }

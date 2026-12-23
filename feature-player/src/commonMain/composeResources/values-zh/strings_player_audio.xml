@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="audio_playing_from">播放自 %1$s</string>
+    <string name="audio_play_video">播放视频</string>
+    <string name="audio_about">简介</string>
+    <string name="audio_queue_open">打开队列</string>
+    <string name="audio_next_in_queue">队列中的下一项</string>
+    <string name="audio_time_left">剩余 %1$s</string>
+    <string name="audio_shuffle">随机排列接下来的内容</string>
+    <string name="audio_shuffled">已随机排列队列</string>
+    <string name="audio_repeat">循环播放</string>
+    <string name="audio_bookmark">书签</string>
+    <string name="audio_options">播放选项</string>
+    <string name="audio_all_comments">全部评论</string>
+    <string name="audio_muted">已静音</string>
+</resources>

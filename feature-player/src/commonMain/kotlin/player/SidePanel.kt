@@ -154,43 +154,64 @@ fun SidePanel(
             Modifier.padding(vertical = Spacing.sm),
             PaddingValues(horizontal = Spacing.lg),
         )
-        val content = Modifier.weight(1f, fill = false)
-        when (shown) {
-            PanelTab.CHAT -> if (comments.chat != null) ChatPanel(comments.chat, content, n.item.source) else CommentsList(comments.track, positionMillis, onSeek, content)
+        PanelContent(shown, player, n, comments, positionMillis, durationMillis, onSeek, bookmarks, queue, done, Modifier.weight(1f, fill = false), thumbnail)
+    }
+}
 
-            PanelTab.PARTS -> if (showsEntries(n)) {
-                EntriesList(n, done.entries, { player.open(it.toPlayItem(n.item.source, n.item.sourceId)) }, player.controller::loadMoreEntries, content, thumbnail, host.menu)
+/** What [tab] holds, for the video's panel and the audio page's. */
+@Composable
+internal fun PanelContent(
+    tab: PanelTab,
+    player: PlayerUi,
+    n: NowPlaying,
+    comments: CommentsUi,
+    positionMillis: Long,
+    durationMillis: Long?,
+    onSeek: (Long) -> Unit,
+    bookmarks: PlayerBookmarks,
+    queue: PlayerQueue,
+    done: PartsDone,
+    content: Modifier,
+    thumbnail: Dp,
+) {
+    val host = LocalPlayerActions.current
+    val chapters = n.chapters
+    val related = host.upNext().items
+    when (tab) {
+        PanelTab.CHAT -> if (comments.chat != null) ChatPanel(comments.chat, content, n.item.source) else CommentsList(comments.track, positionMillis, onSeek, content)
+
+        PanelTab.PARTS -> if (showsEntries(n)) {
+            EntriesList(n, done.entries, { player.open(it.toPlayItem(n.item.source, n.item.sourceId)) }, player.controller::loadMoreEntries, content, thumbnail, host.menu)
+        } else {
+            // why: docs/library.md, an audiobook's chapters can be marked heard and the list opens with the place in the whole book
+            val onHeard: ((Int, Boolean) -> Unit)? = if (n.item.type != ContentType.AUDIOBOOK) {
+                null
             } else {
-                // why: docs/library.md, an audiobook's chapters can be marked heard and the list opens with the place in the whole book
-                val onHeard: ((Int, Boolean) -> Unit)? = if (n.item.type != ContentType.AUDIOBOOK) {
-                    null
-                } else {
-                    { i, heard -> n.parts.getOrNull(i)?.let { p -> done.onHeard(n.item, p, heard) } }
-                }
-                PartsList(n, done.parts, player.controller::playPart, content, positionMillis, onHeard, thumbnail)
+                { i, heard -> n.parts.getOrNull(i)?.let { p -> done.onHeard(n.item, p, heard) } }
             }
-
-            PanelTab.CHAPTERS -> ChapterList(chapters, rememberThumbnailCandidates(n.item), n.item.source, n.item.type, positionMillis, durationMillis, onSeek, content)
-
-            PanelTab.TRANSCRIPT -> TranscriptList(n.transcript, positionMillis, onSeek, content)
-
-            PanelTab.BOOKMARKS -> BookmarksPanel(bookmarks, positionMillis, !isLive(n), onSeek, content)
-
-            PanelTab.UP_NEXT -> LazyColumn(content, contentPadding = PaddingValues(vertical = Spacing.xs)) {
-                items(related, key = { it.id }) {
-                    val play = remember(it, n.item.source) { it.toPlayItem(n.item.source) }
-                    MediaRow(MediaItemUi(play), host.menu, { player.open(play) }, thumbnail = thumbnail)
-                }
-            }
-
-            PanelTab.QUEUE -> QueuePanel(queue, host.menu, modifier = content, thumbnail = thumbnail, playing = n.item)
+            PartsList(n, done.parts, player.controller::playPart, content, positionMillis, onHeard, thumbnail)
         }
+
+        PanelTab.CHAPTERS -> ChapterList(chapters, rememberThumbnailCandidates(n.item), n.item.source, n.item.type, positionMillis, durationMillis, onSeek, content)
+
+        PanelTab.TRANSCRIPT -> TranscriptList(n.transcript, positionMillis, onSeek, content)
+
+        PanelTab.BOOKMARKS -> BookmarksPanel(bookmarks, positionMillis, !isLive(n), onSeek, content)
+
+        PanelTab.UP_NEXT -> LazyColumn(content, contentPadding = PaddingValues(vertical = Spacing.xs)) {
+            items(related, key = { it.id }) {
+                val play = remember(it, n.item.source) { it.toPlayItem(n.item.source) }
+                MediaRow(MediaItemUi(play), host.menu, { player.open(play) }, thumbnail = thumbnail)
+            }
+        }
+
+        PanelTab.QUEUE -> QueuePanel(queue, host.menu, modifier = content, thumbnail = thumbnail, playing = n.item)
     }
 }
 
 private fun isEpisodesTab(n: NowPlaying): Boolean = n.detail?.partsKind == PartsKind.EPISODES || showsEntries(n)
 
-private fun tabLabel(tab: PanelTab, n: NowPlaying): StringResource = when (tab) {
+internal fun tabLabel(tab: PanelTab, n: NowPlaying): StringResource = when (tab) {
     PanelTab.PARTS -> if (showsEntries(n)) {
         Terms.of(n.item.type).entry.titleRes()
     } else if (n.item.type == ContentType.AUDIOBOOK) {

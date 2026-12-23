@@ -63,7 +63,6 @@ import io.gitlab.marcosfariasdev.tyba.featureplayer.resources.player_error_unava
 import io.gitlab.marcosfariasdev.tyba.featureplayer.resources.player_retry
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Spacing
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Tip
-import io.gitlab.marcosfariasdev.tyba.sharedui.core.host
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.openWeb
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.feed_open_in_browser
@@ -106,11 +105,11 @@ private fun PlaybackProblem.text() = when (this) {
 }
 
 /**
- * The failure of the playing item over the black video area: what kind it is, what to do, the source's own message under Details,
+ * The failure of the playing item, in [ink] over the black video area or on the audio page: what kind it is, what to do, the source's own message under Details,
  * and retry and open-in-browser. A short area (a phone's inline player) keeps the title and the buttons only.
  */
 @Composable
-fun PlaybackError(error: String, membersOnly: Boolean, url: String, onRetry: () -> Unit, modifier: Modifier = Modifier) {
+fun PlaybackError(error: String, membersOnly: Boolean, url: String, onRetry: () -> Unit, modifier: Modifier = Modifier, ink: Color = Color.White) {
     val problem = playbackProblem(error, membersOnly)
     val text = problem.text()
     var details by remember(error) { mutableStateOf(false) }
@@ -122,13 +121,13 @@ fun PlaybackError(error: String, membersOnly: Boolean, url: String, onRetry: () 
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(Spacing.sm),
         ) {
-            if (roomy) Icon(text.icon, null, Modifier.size(40.dp), tint = Color.White)
+            if (roomy) Icon(text.icon, null, Modifier.size(40.dp), tint = ink)
             if (roomy || !details) {
                 Text(
                     stringResource(text.title),
                     Modifier.semantics { heading() },
                     style = if (roomy) MaterialTheme.typography.titleLarge else MaterialTheme.typography.titleMedium,
-                    color = Color.White,
+                    color = ink,
                     textAlign = TextAlign.Center,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
@@ -140,7 +139,7 @@ fun PlaybackError(error: String, membersOnly: Boolean, url: String, onRetry: () 
                     Text(
                         body,
                         style = if (details) MaterialTheme.typography.bodySmall else MaterialTheme.typography.bodyMedium,
-                        color = Color.White.copy(alpha = 0.8f),
+                        color = ink.copy(alpha = 0.8f),
                         textAlign = TextAlign.Center,
                         maxLines = if (roomy) 6 else 2,
                         overflow = TextOverflow.Ellipsis,
@@ -154,17 +153,17 @@ fun PlaybackError(error: String, membersOnly: Boolean, url: String, onRetry: () 
                 }
                 if (url.isNotBlank()) {
                     OutlinedButton({ uri.openWeb(url) }) {
-                        Icon(Icons.AutoMirrored.Filled.OpenInNew, null, Modifier.size(ButtonDefaults.IconSize), tint = Color.White)
-                        Text(stringResource(CoreRes.string.feed_open_in_browser), Modifier.padding(start = ButtonDefaults.IconSpacing), color = Color.White)
+                        Icon(Icons.AutoMirrored.Filled.OpenInNew, null, Modifier.size(ButtonDefaults.IconSize), tint = ink)
+                        Text(stringResource(CoreRes.string.feed_open_in_browser), Modifier.padding(start = ButtonDefaults.IconSpacing), color = ink)
                     }
                 }
                 if (text.hint != null) {
                     val label = stringResource(if (details) PlayerRes.string.player_error_hide_details else PlayerRes.string.player_error_details)
                     // why: a phone's inline player has no width for a third labelled button
                     if (roomy) {
-                        TextButton({ details = !details }) { Text(label, color = Color.White.copy(alpha = 0.8f)) }
+                        TextButton({ details = !details }) { Text(label, color = ink.copy(alpha = 0.8f)) }
                     } else {
-                        Tip(label) { IconButton({ details = !details }) { Icon(if (details) Icons.Default.Info else Icons.Outlined.Info, label, tint = Color.White) } }
+                        Tip(label) { IconButton({ details = !details }) { Icon(if (details) Icons.Default.Info else Icons.Outlined.Info, label, tint = ink) } }
                     }
                 }
             }

@@ -39,11 +39,14 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.PlayerPanelWidthPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.SubtitleAppearance
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.SubtitleBackgroundAlphaPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.SubtitleScalePref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.SubtitlesLanguagePref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.captionsToRead
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.queue.QueueRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.series.SeriesRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.Pref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefStore
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.stream.StreamRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.stream.TranscriptCue
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.subscriptions.SubscriptionRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.watch.SessionControl
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.watch.WatchTogether
@@ -67,6 +70,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.mapLatest
 import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.transformLatest
 import kotlinx.coroutines.launch
 
 /** The settings the player reads (docs/player.md), each its stored value from the first frame on, but [gestures], which starts at the defaults. */
@@ -155,6 +159,16 @@ class PlayerViewModel(
     private val levels = combine(systemVolume, systemBrightness, panelWidth) { v, b, w -> Triple(v, b, w) }
     private val subtitles = combine(subScale, subBackground) { s, a -> SubtitleAppearance(s, a) }
 
+    private val reading = MutableStateFlow<NowPlaying?>(null)
+
+    /** The lines of the captions the item given to [readCaptions] has in place of a transcript; empty while they load and when there are none. */
+    val captions: StateFlow<List<TranscriptCue>> = combine(reading, prefs.pref(SubtitlesLanguagePref)) { n, saved -> n?.let { captionsToRead(it, saved) }?.let { it to n.streams?.playerHeaders.orEmpty() } }
+        .distinctUntilChanged()
+        .transformLatest { track ->
+            emit(emptyList())
+            if (track != null) emit(streams.captionLines(track.first, track.second))
+        }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_AFTER_MILLIS), emptyList())
+
     private val settings: Flow<PlayerSettings> = combine(prefs.gestures().onStart { emit(GestureSettings()) }, levels, commentsMode, commentOrder, combine(subtitles, ryd) { s, r -> s to r }) { g, l, m, o, s ->
         PlayerSettings(g, l.first, l.second, m, o, l.third, s.first, s.second)
     }
@@ -224,6 +238,11 @@ class PlayerViewModel(
         playing.value = n
     }
 
+    /** The item whose captions the audio page reads as a transcript, or null on any other page, where they are over the picture. */
+    fun readCaptions(n: NowPlaying?) {
+        reading.value = n
+    }
+
     fun setCommentsMode(mode: CommentsMode) = write(CommentsModePref, mode)
 
     fun setCommentOrder(order: CommentOrder) = write(CommentOrderPref, order)
@@ -256,6 +275,11 @@ class PlayerViewModel(
     fun restoreToQueue(entry: QueueEntry, index: Int) {
         viewModelScope.launch { queue.restoreToQueue(entry, index) }
     }
+
+    /** Shuffles what is up next and returns the order it had, for [orderUpNext]. */
+    suspend fun shuffleUpNext(): List<Long> = queue.shuffleUpNext()
+
+    suspend fun orderUpNext(ids: List<Long>) = queue.orderUpNext(ids)
 
     /** Saves a bookmark on [item] at [atMillis]; returns once it is stored, so the screen confirms it then. */
     suspend fun addBookmark(item: PlayItem, atMillis: Long, note: String) {

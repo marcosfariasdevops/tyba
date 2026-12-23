@@ -9,7 +9,9 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.runCatchingExceptions
 private const val WALK_MAX_PAGES = 5
 
 // why: a section is walked to its end only for a whole-series view or a download; a source whose pages never end must still let them finish
-internal const val WALK_TO_END_MAX_PAGES: Int = 1000
+
+/** The most pages one walk to the end of a paged list asks for. */
+public const val WALK_TO_END_MAX_PAGES: Int = 1000
 
 /**
  * The entries of one section of a series that are loaded so far, and the walk from them to the neighbouring entries, across pages and
