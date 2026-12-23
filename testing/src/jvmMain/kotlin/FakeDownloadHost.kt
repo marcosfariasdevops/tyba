@@ -25,6 +25,10 @@ public class FakeDownloadHost(
     public val fetched: MutableList<String> = mutableListOf()
 
     override fun locations(): List<DownloadLocation> = locations
+
+    /** What each folder's volume has left; a folder not in it is one the system does not tell about. */
+    public val free: MutableMap<Path, Long> = mutableMapOf()
+    override suspend fun freeBytes(folder: Path): Long? = free[folder]
     override fun unmetered(): Boolean {
         onUnmetered()
         return !metered

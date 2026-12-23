@@ -338,28 +338,18 @@ private fun CommentView(c: Comment, context: LinkContext, links: CommentLinks, i
         { shell.nav.openChannel(ChannelRoute(item.source, a.id, a.name, a.avatar)) }
     }
     val openLabel = stringResource(CoreRes.string.channel_open)
-    // why: an author with no id has no channel page, so avatar and name keep plain non-interactive semantics and cursor
-    val authorClick = if (openAuthor == null) {
-        Modifier
-    } else {
-        Modifier.pointerHoverIcon(PointerIcon.Hand).clickable(onClickLabel = openLabel, role = Role.Button, onClick = openAuthor)
-    }
-    val avatarClick = if (openAuthor == null) {
-        Modifier
-    } else {
-        Modifier.semantics { contentDescription = name.ifBlank { openLabel } }.then(authorClick)
-    }
+    val avatarName = if (openAuthor == null) Modifier else Modifier.semantics { contentDescription = name.ifBlank { openLabel } }
     val listed = remember(c.text) { chaptersInComment(c.text) }
     val chapters = listed?.mapIndexed { i, ch -> if (ch.title.isBlank()) ch.copy(title = stringResource(PlayerRes.string.comments_chapter_numbered, i + 1)) else ch }
     val using = use.current?.commentId == c.id
     CommentMenuArea(c, chapters, using, use, onSeek) {
         Row(horizontalArrangement = Arrangement.spacedBy(Spacing.md)) {
-            Box(Modifier.testTag("comment-avatar-${c.id}").clip(CircleShape).then(avatarClick)) {
+            Box(Modifier.testTag("comment-avatar-${c.id}").clip(CircleShape).then(avatarName).opensAuthor(openLabel, openAuthor)) {
                 Avatar(name, author?.avatar, if (reply) 28.dp else 36.dp, source = item.source)
             }
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-                    AuthorName(name, c.byCreator, authorClick, Modifier.weight(1f, fill = false))
+                    AuthorName(name, c.byCreator, openLabel, openAuthor, Modifier.weight(1f, fill = false))
                     if (c.pinned) Icon(Icons.Outlined.PushPin, stringResource(PlayerRes.string.comments_pinned), Modifier.size(14.dp), tint = muted)
                     c.publishedAtMillis?.let { Text(relativeTime(it), style = MaterialTheme.typography.bodySmall, color = muted, maxLines = 1) }
                 }
@@ -397,13 +387,17 @@ private fun CommentView(c: Comment, context: LinkContext, links: CommentLinks, i
     }
 }
 
-/** Who wrote a comment; the item's own creator ([byCreator]) is on a ground of its own colour. */
+/** Opens the author's channel on a click. */
+// why: an author with no id has no channel page ([onOpen] null), so avatar and name keep plain non-interactive semantics and cursor
+private fun Modifier.opensAuthor(label: String, onOpen: (() -> Unit)?): Modifier = if (onOpen == null) this else pointerHoverIcon(PointerIcon.Hand).clickable(onClickLabel = label, role = Role.Button, onClick = onOpen)
+
+/** Who wrote a comment, whose channel [onOpen] opens; the item's own creator ([byCreator]) is on a ground of its own colour. */
 @Composable
-private fun AuthorName(name: String, byCreator: Boolean, click: Modifier, modifier: Modifier = Modifier) {
+private fun AuthorName(name: String, byCreator: Boolean, openLabel: String, onOpen: (() -> Unit)?, modifier: Modifier = Modifier) {
     val colors = MaterialTheme.colorScheme
     Text(
         name,
-        modifier.clip(MaterialTheme.shapes.extraSmall).then(if (byCreator) Modifier.background(colors.primaryContainer) else Modifier).then(if (name.isNotBlank()) click else Modifier)
+        modifier.clip(MaterialTheme.shapes.extraSmall).then(if (byCreator) Modifier.background(colors.primaryContainer) else Modifier).opensAuthor(openLabel, onOpen.takeIf { name.isNotBlank() })
             .then(if (byCreator) Modifier.padding(horizontal = 6.dp, vertical = 2.dp) else Modifier),
         style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
         color = if (byCreator) colors.onPrimaryContainer else colors.onSurfaceVariant,

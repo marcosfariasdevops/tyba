@@ -29,7 +29,6 @@ import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 
 // why: a drawer's 56dp rows would push the last of fourteen sections out of an expanded window; a mouse needs 44dp (A11Y-48), a finger 48dp
@@ -41,7 +40,7 @@ private val itemHeight
 @Composable
 fun SectionItem(label: String, icon: ImageVector, selected: Boolean, onClick: () -> Unit, count: Int? = null, description: String? = null) {
     val style = MaterialTheme.typography.labelLarge
-    // why: Material's item is 56dp at least, so its height is fixed until a name needs the second line that keeps its end
+    // why: Material's item is 56dp at least, so its height is fixed until a name needs more lines; it takes all it needs, as large text would lose its end at any limit
     var tall by remember { mutableStateOf(false) }
     NavigationDrawerItem(
         label = {
@@ -49,8 +48,6 @@ fun SectionItem(label: String, icon: ImageVector, selected: Boolean, onClick: ()
                 label,
                 if (tall) Modifier.padding(vertical = Spacing.xs) else Modifier,
                 style = if (selected) style.copy(fontWeight = FontWeight.SemiBold) else style,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
                 // why: the fixed height can cut the second line of large text before it is counted
                 onTextLayout = { tall = it.lineCount > 1 || it.hasVisualOverflow },
             )
@@ -80,7 +77,7 @@ fun SectionButton(label: String, icon: ImageVector, onClick: () -> Unit, descrip
     // why: Material's drawer item, whose look this keeps: 16dp, a 24dp icon, 12dp, the label
     Row(Modifier.padding(start = Spacing.lg, top = Spacing.xs, end = Spacing.xl, bottom = Spacing.xs), Arrangement.spacedBy(Spacing.md), Alignment.CenterVertically) {
         Icon(icon, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
-        Text(label, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        Text(label, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 

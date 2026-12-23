@@ -40,6 +40,12 @@ class DesktopDownloadHost(
         DownloadLocation(File(System.getProperty("user.home"), "Videos/tyba").absolutePath),
     )
 
+    // why: File answers 0 for a path that is not there, and the download folder is made by the first download, so its nearest parent speaks for it;
+    // a volume with no size at all is one the system does not tell about, while a full one has 0 left
+    override suspend fun freeBytes(folder: Path): Long? = withContext(ioDispatcher) {
+        generateSequence(folder.toFile().absoluteFile) { it.parentFile }.firstOrNull { it.exists() }?.takeIf { it.totalSpace > 0 }?.usableSpace
+    }
+
     override fun unmetered() = !metered.value
 
     override val muxExtension = "mkv"

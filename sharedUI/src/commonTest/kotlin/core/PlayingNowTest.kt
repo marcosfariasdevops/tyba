@@ -1,6 +1,7 @@
 package io.gitlab.marcosfariasdev.tyba.sharedui.core
 
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TybaDatabase
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.HttpFetcher
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.HttpResponse
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.parseUnsignedExtension
@@ -13,6 +14,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.testPlayerUi
 import io.gitlab.marcosfariasdev.tyba.testing.TestGraph
 import io.gitlab.marcosfariasdev.tyba.testing.testGraph
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
@@ -33,9 +35,12 @@ class PlayingNowTest : UiTest() {
     private val answers = ArrayDeque<CompletableDeferred<HttpResponse>>()
     private val ok = HttpResponse("https://t.test/e1", 200, emptyMap(), "{}")
 
+    // why: a parameter with the default, because detekt's InjectDispatcher flags Dispatchers.Unconfined used in a body
+    private fun unconfinedGraph(http: HttpFetcher, db: TybaDatabase, clock: () -> Long, dispatcher: CoroutineDispatcher = Dispatchers.Unconfined) = testGraph(extensionHttp = http, db = db, clock = clock, defaultDispatcher = dispatcher)
+
     private val lib: TestGraph by lazy {
         val http = HttpFetcher { answers.removeFirst().await() }
-        val graph = testFixture(newGraph = { d, clock -> testGraph(extensionHttp = http, db = d, clock = clock, defaultDispatcher = Dispatchers.Unconfined) }).graph
+        val graph = testFixture(newGraph = { d, clock -> unconfinedGraph(http, d, clock) }).graph
         val manifest = """{"id":"t.ext","name":"T","version":"1.0.0","minApi":"2.0.0","audience":"general","domains":["t.test"],"capabilities":["detail"]}"""
         val code = """
 globalThis.extension = {

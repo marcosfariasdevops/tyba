@@ -1,4 +1,4 @@
-package io.gitlab.marcosfariasdev.tyba.sharedui.feed
+package io.gitlab.marcosfariasdev.tyba.sharedui.core
 
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.ExperimentalComposeUiApi
@@ -7,7 +7,7 @@ import androidx.compose.ui.input.InputModeManager
 import androidx.compose.ui.platform.LocalInputModeManager
 
 /**
- * Switches a test to keyboard input mode. A click puts Compose in touch mode, where a button or chip takes no focus, so focus returning to
+ * Switches a test to keyboard input mode, as a key press does on a device. The Android host starts in touch mode, and a click puts Compose in touch mode, where a button or chip takes no focus, so focus returning to
  * the filter action and Delete or Backspace on a focused chip (keyboard behaviour) need keyboard mode; after [use], act with semantics
  * actions or keys, since another click returns to touch mode.
  */

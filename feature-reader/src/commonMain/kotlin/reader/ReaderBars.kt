@@ -301,7 +301,7 @@ internal fun contentsAction(label: String, onClick: () -> Unit) = ReaderAction(l
 
 /**
  * The slider of both readers, over 0 to [max], with no gap around its thumb and no marks on its track. Letting go calls [onSeek] with the whole value nearest
- * to where it stopped; until then [before] and [after], the text around it, get that value. [rtl] runs it all from the right.
+ * to where it stopped; until then [before] and [after], the text around it, get that value. [tag] names the slider in tests. [rtl] runs it all from the right.
  */
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -312,7 +312,7 @@ internal fun RowScope.ReaderSlider(
     rtl: Boolean,
     onSeek: (Int) -> Unit,
     label: @Composable (Int) -> String,
-    sliderModifier: Modifier = Modifier,
+    tag: String,
     before: @Composable (Int) -> Unit = {},
     after: @Composable (Int) -> Unit = {},
 ) {
@@ -330,7 +330,7 @@ internal fun RowScope.ReaderSlider(
             Slider(
                 value = dragging ?: value.toFloat(),
                 onValueChange = { dragging = it },
-                modifier = sliderModifier.weight(1f).semantics { contentDescription = description },
+                modifier = Modifier.testTag(tag).weight(1f).semantics { contentDescription = description },
                 enabled = enabled,
                 onValueChangeFinished = {
                     dragging?.let { onSeek(it.roundToInt()) }

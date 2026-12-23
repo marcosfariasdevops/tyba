@@ -47,7 +47,6 @@ fun BookTocSheet(
     at: BookPosition,
     onPick: (BookPosition) -> Unit,
     onDismiss: () -> Unit,
-    modifier: Modifier = Modifier,
     bookmarks: List<BookBookmarkRow> = emptyList(),
     onPickBookmark: (BookBookmarkRow) -> Unit = {},
     startOnBookmarks: Boolean = false,
@@ -57,7 +56,7 @@ fun BookTocSheet(
     val current = remember(toc, at) { currentTocEntry(toc, at) }
     // why: a long contents list opened at its top hides where the reader is; two rows above it stay visible for context
     val list = rememberLazyListState((current - 2).coerceAtLeast(0))
-    ReaderPanel(stringResource(CoreRes.string.book_toc), stringResource(ReaderRes.string.book_toc_close), onDismiss, modifier.testTag("book-toc")) { close ->
+    ReaderPanel(stringResource(CoreRes.string.book_toc), stringResource(ReaderRes.string.book_toc_close), onDismiss, "book-toc") { close ->
         PrimaryTabRow(tab, containerColor = Color.Transparent) {
             Tab(tab == 0, { tab = 0 }, Modifier.testTag("book-toc-tab-contents"), text = { Text(stringResource(CoreRes.string.book_toc)) })
             Tab(tab == 1, { tab = 1 }, Modifier.testTag("book-toc-tab-bookmarks"), text = { Text(stringResource(ReaderRes.string.book_bookmarks)) })

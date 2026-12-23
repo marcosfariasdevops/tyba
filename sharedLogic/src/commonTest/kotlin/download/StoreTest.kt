@@ -16,7 +16,6 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFails
 import kotlin.test.assertFalse
-import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 
 class StoreTest {
@@ -29,10 +28,6 @@ class StoreTest {
     private val lib = TestGraph(Room.inMemoryDatabaseBuilder<TybaDatabase>().setDriver(BundledSQLiteDriver()).build())
     private fun store() = DownloadStore(lib.prefs, host)
     private fun row(path: String?, subs: List<Subtitle> = emptyList()) = DownloadEntry("s", "x", ContentType.VIDEO, "T", "u", kind = DownloadKind.MANUAL, status = DownloadStatus.DONE, path = path, subtitlesJson = encodeSubtitles(subs), createdAtMillis = 1)
-
-    @Test fun theFreeSpaceOfAFolderNotMadeYetIsItsParents() {
-        assertTrue(assertNotNull(freeBytesAt(testFile(a, "later/downloads"))) > 0)
-    }
 
     @Test fun managedContainment() {
         val s = store()

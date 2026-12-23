@@ -135,7 +135,7 @@ public class DownloadManager(
     public suspend fun currentLocation(): DownloadLocation = store.current()
 
     /** What is still free where the downloads go, in bytes; null when the system does not say. */
-    public suspend fun freeBytes(): Long? = freeBytesAt(currentLocation().path.toPath())
+    public suspend fun freeBytes(): Long? = host.freeBytes(currentLocation().path.toPath())
 
     /**
      * True while a row runs or is queued, also waiting for its retry, but not an archive waiting for Wi-Fi (that one starts on a

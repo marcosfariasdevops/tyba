@@ -11,6 +11,7 @@ import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.assertIsNotDisplayed
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
@@ -32,6 +33,7 @@ import androidx.compose.ui.test.requestFocus
 import io.gitlab.marcosfariasdev.tyba.sharedui.TestHost
 import io.gitlab.marcosfariasdev.tyba.sharedui.UiTest
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.CategoryGroup
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.KeyboardMode
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Setting
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SettingsCategory
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SettingsSection
@@ -219,9 +221,15 @@ class SettingsListDetailTest : UiTest() {
 
     @Test fun whatACategoryHoldsShowsToThePersonMovingByKeyboardAndNotWhenTheListOpens() = runComposeUiTest(400, 1000) {
         val graph = testGraph()
-        setContent { TestHost(graph) { SettingsScreen(null, {}, null, slots = rememberSettingsSlots(lock = null, onJoinWatch = {})) } }
+        val keyboard = KeyboardMode()
+        setContent {
+            keyboard.Capture()
+            TestHost(graph) { SettingsScreen(null, {}, null, slots = rememberSettingsSlots(lock = null, onJoinWatch = {})) }
+        }
+        runOnIdle { keyboard.use() }
         fun hint(c: SettingsCategory) = onAllNodesWithText(s(c.hint)).fetchSemanticsNodes()
         onNodeWithText(s(SettingsCategory.APPEARANCE.title)).requestFocus()
+        onNodeWithText(s(SettingsCategory.APPEARANCE.title)).assertIsFocused()
         mainClock.advanceTimeBy(1_000)
         waitForIdle()
         assertTrue(hint(SettingsCategory.APPEARANCE).isEmpty())

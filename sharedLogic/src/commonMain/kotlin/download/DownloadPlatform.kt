@@ -12,6 +12,3 @@ internal expect fun fileUri(path: Path): String
 
 /** Whether the download file or folder at [path], as a backup stores it, exists, following symlinks; false for a malformed path. */
 internal expect fun downloadPathExists(path: String): Boolean
-
-/** How many bytes the app may still write on the volume that holds [path], which need not exist yet; null when the system does not say. */
-internal expect fun freeBytesAt(path: Path): Long?

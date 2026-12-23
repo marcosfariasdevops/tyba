@@ -28,5 +28,5 @@ body:
   - type: input
     id: frame
     attributes:
-      label: Penpot frame
-      description: Only for a change to how a screen looks, and only if you have one. The link to its frame, without a share link that lets anyone edit the file.
+      label: Design frame
+      description: Only for a change to how a screen looks, and only if there is one. The name of its image in design/frames.

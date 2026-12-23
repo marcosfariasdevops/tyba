@@ -252,7 +252,7 @@ fun ReaderSettings(
     val defaultMode = rememberPref(prefs, ReadingModePref)
     val systemBrightness = rememberPref(prefs, SystemBrightnessPref).value
     var tab by rememberSaveable { mutableStateOf(ReaderTab.READING) }
-    ReaderPanel(stringResource(ReaderRes.string.reader_settings), stringResource(ReaderRes.string.reader_settings_close), onDismiss, Modifier.testTag("reader-settings")) { close ->
+    ReaderPanel(stringResource(ReaderRes.string.reader_settings), stringResource(ReaderRes.string.reader_settings_close), onDismiss, "reader-settings") { close ->
         SecondaryTabRow(tab.ordinal, containerColor = Color.Transparent) {
             ReaderTab.entries.forEach { t ->
                 Tab(t == tab, { tab = t }, Modifier.testTag("reader-tab-${t.name}"), text = { Text(stringResource(t.title), maxLines = 1, overflow = TextOverflow.Ellipsis) })

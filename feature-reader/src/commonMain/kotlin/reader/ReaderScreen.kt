@@ -805,6 +805,7 @@ private fun RowScope.PageProgress(screen: Int, last: Int, count: Int, rtl: Boole
     rtl,
     onSeek,
     label = { stringResource(CoreRes.string.reader_page_progress, pagesAt(it).first + 1, count) },
+    tag = "reader-slider",
     before = { PageNumbers(pagesAt(it), widest = if (spread) "$count–$count" else "$count") },
     after = { Text("$count", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant) },
 )
