@@ -27,7 +27,6 @@ import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
-import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.waitUntilAtLeastOneExists
 import androidx.compose.ui.test.waitUntilDoesNotExist
@@ -57,6 +56,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.NavState
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SectionBar
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SeriesRoute
 import io.gitlab.marcosfariasdev.tyba.sharedui.filter.FacetKind
+import io.gitlab.marcosfariasdev.tyba.sharedui.filter.Polarity
+import io.gitlab.marcosfariasdev.tyba.sharedui.filter.pickFilter
 import io.gitlab.marcosfariasdev.tyba.sharedui.library.LibraryScreen
 import io.gitlab.marcosfariasdev.tyba.sharedui.runComposeUiTest
 import io.gitlab.marcosfariasdev.tyba.sharedui.testGraph
@@ -102,13 +103,10 @@ class CollectionScreenTest : UiTest() {
 
     private fun card(title: String) = hasTestTag("tracked-card") and hasContentDescription(title)
 
-    /** Makes [choices] ("status-PLANNED-include") in the filter editor and applies them. */
-    private fun ComposeUiTest.filterBy(vararg choices: String) {
+    /** Taps [choices] ("status-PLANNED") in the filter editor with its switch on [to] and applies them. */
+    private fun ComposeUiTest.filterBy(vararg choices: String, to: Polarity = Polarity.INCLUDE) {
         onNodeWithTag("collection-filter-action").performClick()
-        choices.forEach { choice ->
-            waitUntilAtLeastOneExists(hasTestTag("collection-filter-$choice"), 10_000)
-            onNodeWithTag("collection-filter-$choice").performScrollTo().performClick()
-        }
+        choices.forEach { pickFilter("collection-filter-$it", to) }
         onNodeWithTag("collection-filter-apply").performClick()
         waitUntilDoesNotExist(hasTestTag("collection-filter-apply"), 10_000)
     }
@@ -127,19 +125,19 @@ class CollectionScreenTest : UiTest() {
         onNode(card("Beta")).assertExists()
         // why: the quick chip says it already, so no removable chip repeats it
         onNodeWithTag("collection-active-filters").assertDoesNotExist()
-        filterBy("status-PLANNED-include")
+        filterBy("status-PLANNED")
         waitUntilDoesNotExist(card("Beta"), 10_000)
         onNode(hasText("No works match")).assertExists()
         onAllNodes(hasText("Clear filters") and hasClickAction()).onLast().performClick()
         waitUntilAtLeastOneExists(card("Gamma"), 10_000)
-        filterBy("tag-Cozy-include")
+        filterBy("tag-Cozy")
         waitUntilDoesNotExist(card("Beta"), 10_000)
         onNode(card("Alpha")).assertExists()
     }
 
     @Test fun whatNarrowsTheWorksIsAChipThatLiftsIt() = runComposeUiTest(400, 900) {
         open(library(), wide = false)
-        filterBy("status-COMPLETED-exclude", "tag-Cozy-exclude")
+        filterBy("status-COMPLETED", "tag-Cozy", to = Polarity.EXCLUDE)
         waitUntilDoesNotExist(card("Alpha"), 10_000)
         onNode(card("Beta")).assertDoesNotExist()
         onNode(card("Gamma")).assertExists()
@@ -155,8 +153,8 @@ class CollectionScreenTest : UiTest() {
     @Test fun cancelLeavesTheWorksAsTheyWere() = runComposeUiTest(400, 900) {
         open(library(), wide = false)
         onNodeWithTag("collection-filter-action").performClick()
-        waitUntilAtLeastOneExists(hasTestTag("collection-filter-status-PLANNED-include"), 10_000)
-        onNodeWithTag("collection-filter-status-PLANNED-include").performScrollTo().performClick()
+        waitUntilAtLeastOneExists(hasTestTag("collection-filter-status-PLANNED"), 10_000)
+        pickFilter("collection-filter-status-PLANNED")
         onNodeWithTag("collection-filter-cancel").performClick()
         waitUntilDoesNotExist(hasTestTag("collection-filter-sheet"), 10_000)
         onNode(card("Alpha")).assertExists()

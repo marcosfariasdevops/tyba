@@ -245,7 +245,7 @@ private fun SubscriptionsContent(
                 width,
                 "subs",
                 name = facetLabel,
-                rowModifier = { value -> Modifier.inspectable(value, groups.orEmpty(), events.onInspect) },
+                chipModifier = { value -> Modifier.inspectable(value, groups.orEmpty(), events.onInspect) },
             ) { mainWidth ->
                 // why: only the list moves the bar; the editor's pane scrolling it away would change the pane's own height under the scroll
                 Column(Modifier.fillMaxSize().barScroll(scroll)) {

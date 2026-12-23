@@ -19,6 +19,7 @@
     <string name="feed_search">搜索动态</string>
     <string name="feed_search_empty">动态中没有与“%1$s”匹配的内容。</string>
     <string name="feed_search_sources">在你的来源中搜索</string>
+    <string name="feed_sources_only_shown">动态只能仅显示所选来源，不能隐藏某个来源。</string>
     <string name="feed_frequency_help">按媒体类别和近期上传的常见间隔分组；比该类别第一个档位更短的间隔计入该档位。视频：每天（最多一天半）、每周几次（最多 4 天）、每周（最多 2 周）、很少（更久，或上传太少无法判断）。漫画、播客、书籍、有声书和视频剧集：每周（最多 10 天，包括更短间隔）、每两周（最多 20 天）、每月（最多 45 天）、很少（更久，或上传太少无法判断）。音乐（按发行，不按单曲）：每月（最多 4 个月，包括更短间隔）、很少（更久，或上传太少无法判断）。\n\n选择多个时，显示属于任一所选频率的订阅。每个动态只提供它显示的订阅所落入的频率（每天、每周几次、每周、每两周、每月、很少）：自动和全部统计所有订阅，类型动态统计其类别下的订阅。已选的频率即使不再有所显示的订阅符合，也会继续筛选列表；其标签会保留，以便移除。</string>
     <string name="feed_also_new_label">还有新内容</string>
     <string name="feed_also_new_subtitle">你关注的新内容</string>

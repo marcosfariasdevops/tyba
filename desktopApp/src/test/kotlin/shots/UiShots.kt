@@ -580,7 +580,7 @@ abstract class UiShots(private val sizeName: String, private val w: Int, private
             shot("feed-frequency-help") {
                 onNodeWithTag("feed-filter-action").performClick()
                 onNodeWithTag("feed-filter-frequency-RARELY").performScrollTo()
-                clickDesc("Help: Upload frequency")
+                clickDesc("Help: Frequency")
             }
         }
         shot("settings-devices-firewall") {

@@ -12,6 +12,9 @@ val FacetValue.family: FeedKind? get() = if (kind == FacetKind.MEDIA) FeedKind.e
 val FacetSelection.quickFamily: FeedKind?
     get() = included[FacetKind.MEDIA]?.singleOrNull()?.takeIf { excluded[FacetKind.MEDIA].isNullOrEmpty() }?.family
 
+/** How many media values these picks show, or 0 when they hide some: what the quick row calls a mix that is no single family. */
+val FacetSelection.shownMedia: Int get() = if (excluded[FacetKind.MEDIA].isNullOrEmpty()) included[FacetKind.MEDIA].orEmpty().size else 0
+
 /**
  * The [rows] of one local list with the facet values of each ([facetsOf]), read once for both what the filters offer and what they leave. Every row the list
  * holds is here, so an offer never comes from a source or claims more than is loaded.

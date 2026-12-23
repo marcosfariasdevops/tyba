@@ -23,7 +23,7 @@ Preconditions:
 
 - **Open the dialog.** Commands: `click Browse`, `submit cats`, `desc More`, `click Follow Shorts Only`, `expect Add to groups`. The dialog "Follow Shorts Only" shows checkboxes Retro, Podcasts and Night shift, a New group field, and Cancel and Follow buttons.
 - **Pick a group and subscribe.** Commands: `click Retro`, `shot subscribe-dialog`, `click Follow`, `absent Add to groups`. The dialog closes.
-- **Second view.** Commands: `click Feed`, `subscriptions`, `expect Shorts Only`, `shot subscriptions`, then `click Filters`, `desc Include: Retro`, `click Apply`, `expect Shorts Only`, `shot retro-group`. "Shorts Only · Fake Channel · every ~1 h" shows with no filter and with the group Retro included.
+- **Second view.** Commands: `click Feed`, `subscriptions`, `expect Shorts Only`, `shot subscriptions`, then `click Filters`, `click Retro`, `click Apply`, `expect Shorts Only`, `shot retro-group`. "Shorts Only · Fake Channel · every ~1 h" shows with no filter and with only the group Retro shown.
 - **Stored.** `sql.py build/verify/<run> "SELECT name, source FROM subscriptions WHERE creatorId='fc-shorts'"` returns one row. `"SELECT g.name FROM group_members m JOIN user_groups g ON g.id=m.groupId WHERE m.creatorId='fc-shorts'"` returns `Retro`.
 - **Proof.** `journeys/browse-subscribe.journey` (checks both DB rows).
 

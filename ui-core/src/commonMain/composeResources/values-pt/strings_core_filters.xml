@@ -4,9 +4,7 @@
     <string name="filter_close">Fechar filtros</string>
     <string name="filter_apply">Aplicar</string>
     <string name="filter_reset">Redefinir</string>
-    <string name="filter_exclude">Excluir</string>
-    <string name="filter_excluded">Excluir: %1$s</string>
-    <string name="filter_included">Incluir: %1$s</string>
+    <string name="filter_excluded">Sem %1$s</string>
     <plurals name="filter_applied">
         <item quantity="one">Filtros, %1$d aplicado</item>
         <item quantity="other">Filtros, %1$d aplicados</item>
@@ -15,9 +13,22 @@
     <string name="filter_remove_exclusion">Remover exclusão: %1$s</string>
     <string name="filter_clear">Limpar filtros</string>
     <string name="filter_media_custom">Personalizado</string>
+    <plurals name="filter_media_types">
+        <item quantity="one">%1$d tipo</item>
+        <item quantity="other">%1$d tipos</item>
+    </plurals>
     <string name="filter_media_more">Mais tipos de mídia</string>
-    <string name="filter_sources">Fontes</string>
-    <string name="feed_frequency">Frequência de upload</string>
+    <string name="filter_tap_show">Mostrar só</string>
+    <string name="filter_tap_hide">Ocultar</string>
+    <string name="filter_tap_clear">Limpar</string>
+    <string name="filter_shown">Mostrado</string>
+    <string name="filter_hidden">Oculto</string>
+    <string name="filter_type">Tipo</string>
+    <string name="filter_group">Grupo</string>
+    <string name="filter_source">Fonte</string>
+    <string name="filter_category">Categoria</string>
+    <string name="filter_tag">Tag</string>
+    <string name="feed_frequency">Frequência</string>
     <string name="feed_frequency_daily">Diário</string>
     <string name="feed_frequency_few_per_week">Alguns por semana</string>
     <string name="feed_frequency_weekly">Semanal</string>

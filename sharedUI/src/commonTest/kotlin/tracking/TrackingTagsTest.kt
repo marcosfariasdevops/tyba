@@ -2,7 +2,6 @@ package io.gitlab.marcosfariasdev.tyba.sharedui.tracking
 
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.hasContentDescription
-import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onNodeWithTag
@@ -22,6 +21,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.TestHost
 import io.gitlab.marcosfariasdev.tyba.sharedui.UiTest
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LibrarySection
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.StartSectionPref
+import io.gitlab.marcosfariasdev.tyba.sharedui.filter.pickFilter
 import io.gitlab.marcosfariasdev.tyba.sharedui.library.LibraryScreen
 import io.gitlab.marcosfariasdev.tyba.sharedui.runComposeUiTest
 import io.gitlab.marcosfariasdev.tyba.sharedui.testGraph
@@ -46,10 +46,10 @@ class TrackingTagsTest : UiTest() {
         onNode(hasContentDescription("Beta")).assertExists()
         onNode(hasContentDescription("Gamma")).assertDoesNotExist()
         onNodeWithTag("collection-filter-action").performClick()
-        waitUntilAtLeastOneExists(hasTestTag("collection-filter-status-COMPLETED-include"), 10_000)
+        waitUntilAtLeastOneExists(hasTestTag("collection-filter-status-COMPLETED"), 10_000)
         // why: the list sets the tag itself, so its editor does not offer another
         onNodeWithTag("collection-filter-tag-Cozy").assertDoesNotExist()
-        onNodeWithTag("collection-filter-status-COMPLETED-include").performScrollTo().performClick()
+        pickFilter("collection-filter-status-COMPLETED")
         onNodeWithTag("collection-filter-apply").performClick()
         waitUntilDoesNotExist(hasContentDescription("Alpha"), 10_000)
         onNode(hasContentDescription("Beta")).assertExists()

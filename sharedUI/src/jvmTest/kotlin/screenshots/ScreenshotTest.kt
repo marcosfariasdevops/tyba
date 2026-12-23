@@ -110,6 +110,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.devices.BackgroundLimit
 import io.gitlab.marcosfariasdev.tyba.sharedui.devices.BackgroundReach
 import io.gitlab.marcosfariasdev.tyba.sharedui.devices.LocalBackgroundReach
 import io.gitlab.marcosfariasdev.tyba.sharedui.filter.FacetKind
+import io.gitlab.marcosfariasdev.tyba.sharedui.filter.Polarity
+import io.gitlab.marcosfariasdev.tyba.sharedui.filter.pickFilter
 import io.gitlab.marcosfariasdev.tyba.sharedui.medialink.MediaLinkScreen
 import io.gitlab.marcosfariasdev.tyba.sharedui.medialink.testMediaLinkViewModel
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.MusicPlayer
@@ -475,8 +477,9 @@ class ScreenshotTest {
 
     @Test fun feedFilterEditor() = everyClass("feed-filter-editor") {
         clickTag("feed-filter-action")
-        waitUntil(timeoutMillis = 10_000) { onAllNodesWithTag("feed-filter-type-VIDEO-include").fetchSemanticsNodes().isNotEmpty() }
-        onNodeWithTag("feed-filter-type-VIDEO-include").performScrollTo().performClick()
+        pickFilter("feed-filter-type-VIDEO")
+        pickFilter("feed-filter-type-SERIES")
+        pickFilter("feed-filter-type-PODCAST", Polarity.EXCLUDE)
         waitForIdle()
     }
 
@@ -550,14 +553,14 @@ class ScreenshotTest {
 
     @Test fun libraryNoMatches() = everyClass("library-no-matches", ::seedCollection) {
         open(s(Res.string.nav_library))
-        filterCollection("status-DROPPED-include", "tag-Cozy-include")
+        filterCollection(shown = listOf("status-DROPPED", "tag-Cozy"))
         clickTag("collection-filter-apply")
     }
 
     /** What narrows the collection: a media family, a status left out and a tag. */
     @Test fun libraryFiltered() = everyClass("library-filtered", ::seedCollection) {
         open(s(Res.string.nav_library))
-        filterCollection("media-SERIES-include", "status-DROPPED-exclude", "tag-Cozy-exclude")
+        filterCollection(shown = listOf("media-SERIES"), hidden = listOf("status-DROPPED", "tag-Cozy"))
         clickTag("collection-filter-apply")
     }
 
@@ -601,17 +604,15 @@ class ScreenshotTest {
 
     @Test fun libraryFilterEditor() = everyClass("library-filter-editor", ::seedCollection) {
         open(s(Res.string.nav_library))
-        filterCollection("media-SERIES-include", "status-DROPPED-exclude")
+        filterCollection(shown = listOf("media-SERIES"), hidden = listOf("status-DROPPED"))
     }
 
-    /** Opens the collection's filter editor and stages [choices] in it. */
-    private fun ComposeUiTest.filterCollection(vararg choices: String) {
+    /** Opens the collection's filter editor and stages what it shows only and what it hides. */
+    private fun ComposeUiTest.filterCollection(shown: List<String>, hidden: List<String> = emptyList()) {
         clickTag("collection-filter-action")
-        choices.forEach { choice ->
-            waitUntil(timeoutMillis = 10_000) { onAllNodesWithTag("collection-filter-$choice").fetchSemanticsNodes().isNotEmpty() }
-            onNodeWithTag("collection-filter-$choice").performScrollTo().performClick()
-            waitForIdle()
-        }
+        shown.forEach { pickFilter("collection-filter-$it") }
+        hidden.forEach { pickFilter("collection-filter-$it", Polarity.EXCLUDE) }
+        waitForIdle()
     }
 
     /** The list of statuses, tags and sections, a pane of its own on a phone. */
