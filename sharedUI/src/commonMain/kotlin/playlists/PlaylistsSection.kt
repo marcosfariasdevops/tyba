@@ -177,7 +177,7 @@ internal fun PlaylistsScreen(onPlay: (PlayItem) -> Unit, width: Dp, bar: Section
         return
     }
     val id = state.open
-    val scroll = rememberBarScroll()
+    val scroll = rememberBarScroll(place = LibraryRoute)
     if (id == null) {
         Box(Modifier.fillMaxSize()) {
             Column(Modifier.fillMaxSize().barScroll(scroll)) {

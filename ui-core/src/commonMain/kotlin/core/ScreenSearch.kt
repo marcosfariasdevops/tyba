@@ -73,9 +73,11 @@ enum class BarKind { Small, Search, Medium }
 class BarScroll(val top: TopAppBarScrollBehavior?, val search: SearchBarScrollBehavior?) {
     val connection: NestedScrollConnection get() = checkNotNull(top?.nestedScrollConnection ?: search?.nestedScrollConnection)
 
-    /** Brings a bar that scrolled away back whole, as a scroll up does. */
+    /** Brings a bar that scrolled away or shrank back whole, as a scroll up to the top does. */
     fun show() {
-        connection.onPreScroll(Offset(0f, WHOLE_BAR), NestedScrollSource.UserInput)
+        // why: a flexible bar takes no part in a scroll up until its content is at the top
+        top?.state?.heightOffset = 0f
+        search?.nestedScrollConnection?.onPreScroll(Offset(0f, WHOLE_BAR), NestedScrollSource.UserInput)
     }
 }
 
@@ -84,7 +86,7 @@ private const val WHOLE_BAR = 100_000f
 
 /**
  * Material's behaviour for [kind]: the bar returns on any scroll up; the flexible bar collapses its title until the content is at its top again.
- * With the [place] a small or search bar belongs to, selecting that place again returns the bar too, as [ScrollToTopOnReselect] does its list.
+ * With the [place] the bar belongs to, selecting that place again returns the bar whole too, as [ScrollToTopOnReselect] does its list.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
