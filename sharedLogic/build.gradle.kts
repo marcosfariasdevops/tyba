@@ -128,5 +128,8 @@ room { schemaDirectory("$projectDir/schemas") }
 dependencies {
     add("kspJvm", libs.room.compiler)
     add("kspAndroid", libs.room.compiler)
-    if (ios) add("kspIosArm64", libs.room.compiler)
+    if (ios) {
+        add("kspIosArm64", libs.room.compiler)
+        add("kspIosSimulatorArm64", libs.room.compiler)
+    }
 }
