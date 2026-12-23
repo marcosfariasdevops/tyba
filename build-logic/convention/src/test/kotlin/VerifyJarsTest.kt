@@ -33,7 +33,7 @@ class VerifyJarsTest {
         }
         val project = project(dir)
         val program = project.layout.file(project.provider { repositoryRoot().resolve("scripts/package/VerifyJars.java") })
-        VerifyJars(project.provider { project.layout.projectDirectory.dir("jars") }, program).execute(project.tasks.register("proguard").get())
+        VerifyJars(project.provider { project.layout.projectDirectory.dir("jars") }, program, "app/").execute(project.tasks.register("proguard").get())
     }
 
     @Test

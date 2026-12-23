@@ -124,11 +124,12 @@ tasks.matching { it.name == "proguardReleaseJars" }.configureEach {
     // why: ProGuard rewrites every class, so a signed jar (BouncyCastle) no longer matches its signature and the JVM refuses to load it
     val shrunk = layout.buildDirectory.dir("compose/tmp/main-release/proguard")
     doLast(StripJarSignatures(shrunk))
+    val ownClasses = "io/gitlab/marcosfariasdev/tyba/"
     // why: #1620, the stack maps ProGuard writes can be wrong, so the app's classes stay as compiled and every class is verified in the build
-    doLast(RestoreClasses(shrunk, "io/gitlab/marcosfariasdev/tyba/"))
+    doLast(RestoreClasses(shrunk, ownClasses))
     val verifier = layout.settingsDirectory.file("scripts/package/VerifyJars.java")
     inputs.file(verifier).withPropertyName("verifier").withPathSensitivity(PathSensitivity.NONE)
-    doLast(VerifyJars(shrunk, provider { verifier }))
+    doLast(VerifyJars(shrunk, provider { verifier }, ownClasses))
 }
 
 // why: jpackage packages only for the OS it runs on (packageDistributionForCurrentOS), so the host decides which launcher and native files

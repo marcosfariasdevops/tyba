@@ -10,12 +10,13 @@ private const val MODULES = "java.se,jdk.compiler,jdk.httpserver,jdk.jfr,jdk.man
 
 /**
  * Fails the task when the JVM's verifier refuses a class of the jars in [dir], which otherwise shows only when a user reaches it (#1620).
+ * A class under [prefix], the app's own, may not name an absent one either.
  * [program] (scripts/package/VerifyJars.java) loads them, in a JVM of its own: the Gradle daemon would keep the memory of 35000 classes.
  */
-class VerifyJars(private val dir: Provider<Directory>, private val program: Provider<RegularFile>) : Action<Task> {
+class VerifyJars(private val dir: Provider<Directory>, private val program: Provider<RegularFile>, private val prefix: String) : Action<Task> {
     override fun execute(task: Task) {
         val java = File(System.getProperty("java.home"), "bin/java").path
-        val process = ProcessBuilder(java, "--limit-modules", MODULES, program.get().asFile.path, dir.get().asFile.path).redirectErrorStream(true).start()
+        val process = ProcessBuilder(java, "--limit-modules", MODULES, program.get().asFile.path, dir.get().asFile.path, prefix).redirectErrorStream(true).start()
         val output = process.inputStream.bufferedReader().readText().trim()
         check(process.waitFor() == 0) { "classes that do not verify:\n$output" }
         task.logger.info(output)
