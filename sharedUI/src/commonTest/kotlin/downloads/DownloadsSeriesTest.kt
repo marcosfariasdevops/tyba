@@ -79,6 +79,16 @@ class DownloadsSeriesTest : UiTest() {
         assertEquals(listOf("Title z", "Series A", "Title b"), titles(DownloadSort.SIZE))
     }
 
+    @Test fun theSizeOrderCountsWhatHasArrivedOfASeriesToo() {
+        val rows = listOf(
+            row("1", size = 2),
+            row("2", DownloadStatus.RUNNING, number = 2.0).copy(downloadedBytes = 5),
+            video("half", 0, DownloadStatus.PAUSED).copy(downloadedBytes = 6),
+            video("gone", 9, DownloadStatus.MISSING),
+        )
+        assertEquals(listOf("Series A", "Title half", "Title gone"), shownDownloads(rows, seriesDownloads(rows), "", DownloadSort.SIZE).rows.map { it.title })
+    }
+
     @Test fun theNewestOrderPutsWhatIsOnItsWayFirst() {
         val rows = listOf(video("new", 1).copy(createdAtMillis = 9), video("old", 1).copy(createdAtMillis = 2), video("waits", 0, DownloadStatus.QUEUED))
         assertEquals(listOf("waits", "new", "old"), shownDownloads(rows, emptyList(), "", DownloadSort.RECENT).items.map { it.itemId })

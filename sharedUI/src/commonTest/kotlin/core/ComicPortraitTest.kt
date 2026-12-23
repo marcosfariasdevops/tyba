@@ -103,6 +103,17 @@ class ComicPortraitTest : UiTest() {
         assertEquals(1.5f, thumbs.maxOf { it.height / it.width }, 0.02f)
     }
 
+    @Test fun aHistoryEntryOfAWorkSaysWhichOfItsPartsWasOpened() = runComposeUiTest {
+        val lib = testGraph(testDatabase())
+        runBlocking {
+            lib.prefs.set(LayoutScreen.HISTORY.pref, FeedDensity.AUTO)
+            lib.db.history().upsert(HistoryEntry("s", "c", ContentType.VIDEO, "The long way back", "u", lastWatchedAtMillis = 1, partIndex = 3, partCount = 12, entry = EntryRef("cm", "Moon Saga", null, 1, 7.0)))
+        }
+        setContent { TestHost(lib, shell = testShell(expanded = true)) { HistoryScreen({}, 800.dp, SectionBar("History", null), testHistoryViewModel(lib)) } }
+        awaitHistoryCards()
+        onNode(hasContentDescription("Moon Saga", substring = true) and hasContentDescription("Part 3 of 12 · S1 E7", substring = true)).assertExists()
+    }
+
     @Test fun inOneColumnAHistoryComicSitsBesideItsCover() = runComposeUiTest {
         val db = testDatabase()
         val lib = testGraph(db)

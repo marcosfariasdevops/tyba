@@ -10,6 +10,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.pref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.DownloadEntry
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.DownloadKind
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.DownloadStatus
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.DownloadLocationPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.FakeDownloads
 import io.gitlab.marcosfariasdev.tyba.sharedui.UiTest
 import io.gitlab.marcosfariasdev.tyba.sharedui.filter.FacetKind
@@ -106,6 +107,15 @@ class DownloadsViewModelTest : UiTest() {
         assertEquals(100, vm.uiState.first { it.free != 900L }.free)
     }
 
+    @Test fun theFreeSpaceIsAskedAgainOnceTheDownloadsHaveMoved() = runTest {
+        val repo = FakeDownloads(listOf(chapter("1", 1.0)), free = 900)
+        val vm = viewModel(repo)
+        assertEquals(900, vm.uiState.first { it.free != null }.free)
+        repo.free = 100
+        graph.prefs.set(DownloadLocationPref, "/media/card")
+        assertEquals(100, vm.uiState.first { it.free != 900L }.free)
+    }
+
     @Test fun theFiltersTheSearchAndTheOrderAreKeptInTheSavedState() = runTest {
         val repo = FakeDownloads(listOf(chapter("1", 1.0), chapter("2", 2.0, DownloadStatus.QUEUED)))
         val handle = SavedStateHandle()
@@ -137,6 +147,24 @@ class DownloadsViewModelTest : UiTest() {
         vm.select("s/A")
         assertEquals("s/A", vm.uiState.first { it.selectedKey != null }.selectedKey)
         assertEquals("s/A", viewModel(repo, handle.restored()).uiState.first { it.selectedKey != null }.selected?.key)
+        repo.rows.value = emptyList()
+        assertNull(vm.uiState.first { it.rows?.isEmpty() == true }.selectedKey)
+    }
+
+    @Test fun anOpenSeriesOfEpisodesStaysOpenWithOneLeftAndClosesWithNone() = runTest {
+        fun episode(id: String, number: Double) = chapter(id, number).copy(type = ContentType.VIDEO)
+        val repo = FakeDownloads(listOf(episode("1", 1.0), episode("2", 2.0)))
+        val handle = SavedStateHandle()
+        val vm = viewModel(repo, handle)
+        vm.select("play:s/A")
+        assertEquals(2, vm.uiState.first { it.selected != null }.selected?.rows?.size)
+        repo.rows.value = listOf(episode("2", 2.0))
+        val left = vm.uiState.first { it.rows?.size == 1 }
+        assertEquals(listOf("2"), left.selected?.rows?.map { it.itemId })
+        assertEquals("play:s/A", viewModel(repo, handle.restored()).uiState.first { it.rows != null }.selectedKey)
+        vm.select(null)
+        assertEquals(listOf("2"), vm.uiState.first { it.selectedKey == null }.shown.items.map { it.itemId })
+        vm.select("play:s/A")
         repo.rows.value = emptyList()
         assertNull(vm.uiState.first { it.rows?.isEmpty() == true }.selectedKey)
     }

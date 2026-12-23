@@ -166,8 +166,43 @@ class DownloadsScreenTest : UiTest() {
         assertEquals(listOf("cancelAll e2"), repo.calls)
         button("Tidewatch", "More").performClick()
         onNode(hasText("Delete all")).performClick()
-        waitUntil(timeoutMillis = 5_000) { onAllNodes(hasText("2 episodes are removed from this device.")).fetchSemanticsNodes().isNotEmpty() }
+        waitUntil(timeoutMillis = 5_000) { onAllNodes(hasText("This removes 2 episodes from this device.")).fetchSemanticsNodes().isNotEmpty() }
         assertEquals(listOf("cancelAll e2"), repo.calls)
+    }
+
+    @Test fun deletingTracksNamesThemAsTheRowDoes() = runComposeUiTest(900, 800) {
+        show(FakeDownloads(listOf(episode(1, DownloadStatus.DONE, ContentType.MUSIC), episode(2, DownloadStatus.DONE, ContentType.MUSIC))))
+        row("Tidewatch").assert(hasText("2 tracks", substring = true)).performClick()
+        waitUntil(timeoutMillis = 5_000) { onAllNodesWithTag("downloads-series").fetchSemanticsNodes().isNotEmpty() }
+        onNode(hasContentDescription("More options") and hasAnyAncestor(hasTestTag("downloads-series"))).performClick()
+        onNode(hasText("Delete finished tracks")).assertExists()
+        onNode(hasText("Delete all")).performClick()
+        waitUntil(timeoutMillis = 5_000) { onAllNodes(hasText("This removes 2 tracks from this device.")).fetchSemanticsNodes().isNotEmpty() }
+    }
+
+    @Test fun aNarrowSeriesRowSaysThatAFileIsMissing() = runComposeUiTest(400, 800) {
+        show(FakeDownloads(listOf(episode(1, DownloadStatus.DONE), episode(2, DownloadStatus.MISSING))), 400.dp)
+        row("Tidewatch").assert(hasStateDescription("File missing")).assert(hasText("File missing", substring = true))
+    }
+
+    @Test fun aSectionOfTheGridCountsOnlyWhatItLists() = runComposeUiTest(900, 800) {
+        val sized = DownloadStatus.DONE
+        val episodes = listOf(episode(1, sized), episode(2, sized), episode(3, sized).copy(kind = DownloadKind.ARCHIVE)).map { it.copy(sizeBytes = 700_000_000) }
+        show(FakeDownloads(episodes + item("b", sized)), density = FeedDensity.AUTO)
+        onNode(hasText("Manual downloads · 640 MB")).assertExists()
+        onNode(hasText("Archive · 0 MB")).assertExists()
+    }
+
+    @Test fun aSeriesThatIsReadAndPlayedIsTwoRowsInAnyLayout() = runComposeUiTest(900, 800) {
+        val rows = List(2) { episode(it, DownloadStatus.DONE) } + List(2) { episode(it + 2, DownloadStatus.DONE, ContentType.COMIC) }
+        val graph = testGraph()
+        val vm = sectionDownloadsViewModel(graph, FakeDownloads(rows))
+        setContent { TestHost(graph, shell = testShell(expanded = true)) { DownloadsScreen({}, 900.dp, SectionBar("Downloads", null), vm) } }
+        waitUntil(timeoutMillis = 5_000) { onAllNodesWithTag("download-row").fetchSemanticsNodes().size == 2 }
+        onNode(hasTestTag("download-row") and hasText("2 episodes", substring = true)).assertExists()
+        onNode(hasTestTag("download-row") and hasText("2 chapters", substring = true)).assertExists()
+        vm.setDensity(FeedDensity.AUTO)
+        waitUntil(timeoutMillis = 5_000) { onAllNodesWithTag("downloads-series-tile").fetchSemanticsNodes().size == 2 }
     }
 
     @Test fun theGridKeepsTheShelfAndTheCards() = runComposeUiTest(900, 800) {
