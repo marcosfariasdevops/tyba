@@ -329,7 +329,11 @@ fun PlayerScreen(player: PlayerUi, onCollapse: () -> Unit, modifier: Modifier = 
     LoadTimedComments(comments.track, es.positionMillis)
     val bookmarkItem = np?.item
     val bookmarks = state.bookmarks
-    val queue = remember(viewModel, state.queue) { viewModel.queueOf(state.queue, scope, player::open) }
+    // why: docs/player.md, during a session its own autoplay rules, and its queue has the switch
+    val inSession = together.session != null
+    val queue = remember(viewModel, state.queue, settings.autoplay, inSession) {
+        viewModel.queueOf(state.queue, AutoplaySwitch(settings.autoplay, viewModel::setAutoplay).takeUnless { inSession }, scope, player::open)
+    }
     val marks = remember(viewModel, s, bookmarks) { PlayerBookmarks(bookmarks, s::addBookmark, viewModel::setBookmarkNote, viewModel::deleteBookmark) }
     val done = remember(viewModel, state.entryProgress, state.partProgress) { PartsDone(state.entryProgress, state.partProgress, viewModel::markPartHeard) }
     val channel = PlayerChannel(state.subscriptions, state.channelTargets, state.subscribing, state.groups, viewModel::showSubscribe, viewModel::subscribe, viewModel::unsubscribe)
@@ -1092,7 +1096,7 @@ private fun LevelBar(level: Float, icon: ImageVector, label: String, modifier: M
 }
 
 // why: a panel plays an entry through the screen's scope, as opening it expands the player and the panel may leave
-private fun PlayerViewModel.queueOf(entries: List<QueueEntry>, scope: CoroutineScope, open: (PlayItem) -> Unit) = PlayerQueue(entries, { e -> scope.launch { playFromQueue(e.id)?.let(open) } }, ::clearPlayed, ::clearQueue, ::moveInQueue, ::removeFromQueue, ::restoreToQueue, ::shuffleUpNext, ::orderUpNext)
+private fun PlayerViewModel.queueOf(entries: List<QueueEntry>, autoplay: AutoplaySwitch?, scope: CoroutineScope, open: (PlayItem) -> Unit) = PlayerQueue(entries, { e -> scope.launch { playFromQueue(e.id)?.let(open) } }, ::clearPlayed, ::clearQueue, ::moveInQueue, ::removeFromQueue, ::restoreToQueue, ::shuffleUpNext, ::orderUpNext, autoplay)
 
 @Composable
 private fun CompositionLocalWhite(content: @Composable () -> Unit) = androidx.compose.runtime.CompositionLocalProvider(

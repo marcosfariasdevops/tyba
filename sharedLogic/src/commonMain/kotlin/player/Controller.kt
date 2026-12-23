@@ -74,6 +74,9 @@ public const val AUDIO_ONLY_SETTING: String = "player.audioOnly"
 /** "true": music (a MUSIC item, or a source category of "Music") starts audio-only; the player's toggle still turns the video on. */
 public const val MUSIC_AUDIO_ONLY_SETTING: String = "player.musicAudioOnly"
 
+/** "false": what follows an item, from the queue or as the next episode, waits for Next or a pick. */
+public const val AUTOPLAY_SETTING: String = "player.autoplay"
+
 internal fun isMusic(item: PlayItem, detail: Detail?): Boolean = item.type == ContentType.MUSIC || detail?.item?.type == ContentType.MUSIC || detail?.category.equals("Music", ignoreCase = true)
 
 /** The language of the last captions picked; empty means off. */
@@ -131,6 +134,9 @@ public data class NowPlaying(
     val entryIndex: Int? get() = entries.indexOfFirst { it.id == item.itemId }.takeIf { it >= 0 }
     val parts: List<Part> get() = detail?.parts.orEmpty()
     val part: Part? get() = partIndex?.let { parts.getOrNull(it) }
+
+    /** [parts] are episodes, each with its own end for autoplay (docs/player.md); else they are one work, played on to its end, as an audiobook's always are. */
+    val partsAreEpisodes: Boolean get() = detail?.partsKind == PartsKind.EPISODES && item.type != ContentType.AUDIOBOOK
 
     /** Who reads an audiobook aloud (API 1.35.0): the detail's narrators, else its item's; empty when the source does not say. */
     val narrators: List<String> get() = detail?.narrators?.ifEmpty { detail.item.narrators }.orEmpty()
@@ -200,11 +206,13 @@ public class PlayerController internal constructor(
         val partIndex: Int?,
         val reuse: Detail?,
         val startMillis: Long?,
-        val autoplay: Boolean,
         val error: Throwable,
     )
     private var failedStart: FailedStart? = null
     private var loadJob: Job? = null
+
+    /** Whether the item being loaded plays once it is ready: as it was opened, or as [setPlaying] asked since. A failed start keeps it for its retry. */
+    private var playWhenLoaded = true
     private var segmentsJob: Job? = null
     private val _loop = MutableStateFlow(false)
 
@@ -410,8 +418,8 @@ public class PlayerController internal constructor(
     }
 
     private suspend fun start(item: PlayItem, push: Boolean, partIndex: Int? = null, reuse: Detail? = null, startMillis: Long? = null, autoplay: Boolean = true) {
-        prelude(item, push)
-        load(item, partIndex, reuse, startMillis, autoplay)
+        prelude(item, push, autoplay)
+        load(item, partIndex, reuse, startMillis)
     }
 
     /** Retries the current failed start with its original arguments, without moving the queue or saving history again; [error] rejects a stale callback. */
@@ -420,14 +428,13 @@ public class PlayerController internal constructor(
         if (error != null && failed.error !== error) return
         val np = _nowPlaying.value ?: return
         if (np.error == null || np.errorCause !== failed.error || !sameItem(np.item, failed.item)) return
-        failedStart = null
         launchLoad {
-            start(failed.item, push = false, partIndex = failed.partIndex, reuse = failed.reuse, startMillis = failed.startMillis, autoplay = failed.autoplay)
+            start(failed.item, push = false, partIndex = failed.partIndex, reuse = failed.reuse, startMillis = failed.startMillis, autoplay = playWhenLoaded)
         }
     }
 
     /** The part of a start that changes what is playing: saves the previous item, then makes [item] the playing one (loading). */
-    private suspend fun prelude(item: PlayItem, push: Boolean) {
+    private suspend fun prelude(item: PlayItem, push: Boolean, autoplay: Boolean = true) {
         failedStart = null
         segmentsJob?.cancel()
         val current = _nowPlaying.value
@@ -444,12 +451,13 @@ public class PlayerController internal constructor(
         if (push && current != null) navigation.left(current.item)
         updateNavigation()
         val newVideo = current == null || current.item.source != item.source || current.item.itemId != item.itemId
+        playWhenLoaded = autoplay
         _nowPlaying.value = NowPlaying(item)
         // why: the server must change before the stream URL is resolved, because the URL may be bound to the exit IP; parts and reloads of the same item keep the server
         if (newVideo) tunnelControl.beforeNewVideo()
     }
 
-    private suspend fun load(item: PlayItem, partIndex: Int?, reuse: Detail?, startMillis: Long?, autoplay: Boolean) {
+    private suspend fun load(item: PlayItem, partIndex: Int?, reuse: Detail?, startMillis: Long?) {
         var entry: EntryRef? = null
         val s = PlaybackSession(item, clock()).also { session = it }
         var index: Int? = null
@@ -468,7 +476,7 @@ public class PlayerController internal constructor(
             val source = (if (translation == null) p.source else p.source.copy(subtitles = p.source.subtitles.dropLast(1) + translation))
             s.relay = relay
             s.speed = p.speed
-            apply(s, source, autoplay)
+            apply(s, source, playWhenLoaded)
             entry = if (r.partIndex == null && r.detail?.parts.isNullOrEmpty()) r.detail?.item?.entry ?: item.entry else null
             // why: history rows store the entry of the item; a source may name it in detail() only
             val shown = if (entry != null && item.entry == null) item.copy(entry = entry) else item
@@ -484,7 +492,7 @@ public class PlayerController internal constructor(
             if (p.live) history.recordProgress(item, 0, null, true)
         }.onFailure { e ->
             val msg = e.errorText()
-            failedStart = FailedStart(item, partIndex, reuse, startMillis, autoplay, e)
+            failedStart = FailedStart(item, partIndex, reuse, startMillis, e)
             session = null
             _nowPlaying.update { it?.copy(loading = false, error = msg, errorCause = e) }
             _notices.emit(PlayerNotice.Failed(msg))
@@ -527,18 +535,32 @@ public class PlayerController internal constructor(
             setPlaying(!(if (selfPaused) false else state?.playing ?: false))
             return
         }
-        setPlaying(!engine.state.value.playing)
+        // why: a failed item has nothing to pause, whatever the engine still reports
+        setPlaying(_nowPlaying.value?.error != null || !engine.state.value.playing)
     }
 
-    /** Starts or pauses playback, including requests from the system media session. */
+    /** Starts or pauses the item on screen, including requests from the system media session: while it loads, once it is ready; Play on a failed one starts it again. */
     public fun setPlaying(playing: Boolean) {
         val control = watchControl
-        if (control != null) {
-            sendWatch(control, if (playing) Command.Play else Command.Pause)
-        } else if (playing) {
-            engine.play()
-        } else {
-            engine.pause()
+        val np = _nowPlaying.value
+        when {
+            control != null -> sendWatch(control, if (playing) Command.Play else Command.Pause)
+
+            // why: until the load ends the engine holds the item before this one
+            np?.loading == true -> playWhenLoaded = playing
+
+            !playing -> engine.pause()
+
+            np?.error != null -> {
+                playWhenLoaded = true
+                if (failedStart != null) retry() else open(np.item)
+            }
+
+            else -> {
+                // why: both engines stay at the end they reached until something seeks, and Play there means the item again
+                if (engine.state.value.ended && np?.live != true) startOver()
+                engine.play()
+            }
         }
     }
 
@@ -546,7 +568,8 @@ public class PlayerController internal constructor(
         val target = ms.coerceAtLeast(0)
         val control = watchControl
         if (control == null) {
-            engine.seekTo(target)
+            // why: a system Play at the end of an item seeks to its start first (Media3), which is the item again
+            if (target == 0L && engine.state.value.ended) startOver() else engine.seekTo(target)
             return
         }
         val state = control.state.value
@@ -835,7 +858,7 @@ public class PlayerController internal constructor(
             val target = withContext(NonCancellable) {
                 navigation.nextItem(_nowPlaying.value)?.takeIf { !handedOver(it) }?.also { prelude(it, push = true) }
             }
-            target?.let { load(it, null, null, null, true) }
+            target?.let { load(it, null, null, null) }
         }.join()
     }
 
@@ -853,7 +876,7 @@ public class PlayerController internal constructor(
                 if (b == null) seekTo(0)
                 b?.takeIf { !handedOver(it) }?.also { prelude(it, push = false) }
             }
-            back?.let { load(it, null, null, null, true) }
+            back?.let { load(it, null, null, null) }
         }.join()
     }
 
@@ -911,6 +934,14 @@ public class PlayerController internal constructor(
         }
         if (target != null) sendWatch(control, Command.PlayEntry(target.id, autoplay = true))
     }
+
+    private fun startOver() {
+        session?.looped()
+        engine.seekTo(0)
+    }
+
+    /** Whether what follows [np], which ended, starts by itself (docs/player.md, "Autoplay"): the next part of the same work always, an episode or the queue only with the setting on. */
+    private suspend fun goesOn(np: NowPlaying): Boolean = (navigation.nextPart(np) != null && !np.partsAreEpisodes) || prefs.prefValue(AutoplayPref)
 
     public suspend fun close() {
         loadJob?.cancel()
@@ -992,8 +1023,7 @@ public class PlayerController internal constructor(
                     return
                 }
                 if (watchControl == null && _loop.value && !np.live) {
-                    session?.looped()
-                    engine.seekTo(0)
+                    startOver()
                     engine.play()
                     return
                 }
@@ -1002,7 +1032,14 @@ public class PlayerController internal constructor(
                 record(np, d, d)
                 saveSession()
                 val control = watchControl
-                if (control != null) advanceWatchAfterEnd(control) else next()
+                if (control != null) {
+                    advanceWatchAfterEnd(control)
+                } else if (goesOn(np)) {
+                    next()
+                } else if (_nowPlaying.value?.playId == np.playId) {
+                    // why: an item picked while this end was saved keeps playing
+                    engine.pause()
+                }
             }
 
             EngineEvent.NextRequested -> next()

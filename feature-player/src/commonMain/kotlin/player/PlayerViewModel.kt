@@ -30,6 +30,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.channelTargets
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.creatorChannels
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.medialink.MediaLinkRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.AutoplayPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.CommentOrder
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.CommentOrderPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.CommentsMode
@@ -85,6 +86,7 @@ data class PlayerSettings(
     val subtitles: SubtitleAppearance = SubtitleAppearance(),
     /** Whether Return YouTube Dislike is on, which [PlayerUiState.votes] waits for. */
     val ryd: Boolean = false,
+    val autoplay: Boolean = AutoplayPref.default,
 )
 
 /**
@@ -155,6 +157,7 @@ class PlayerViewModel(
     private val subScale = prefs.prefState(SubtitleScalePref)
     private val subBackground = prefs.prefState(SubtitleBackgroundAlphaPref)
     private val ryd = prefs.prefState(IntegrationSwitch.RYD.pref)
+    private val autoplay = prefs.prefState(AutoplayPref)
 
     private val levels = combine(systemVolume, systemBrightness, panelWidth) { v, b, w -> Triple(v, b, w) }
     private val subtitles = combine(subScale, subBackground) { s, a -> SubtitleAppearance(s, a) }
@@ -169,8 +172,8 @@ class PlayerViewModel(
             if (track != null) emit(streams.captionLines(track.first, track.second))
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_AFTER_MILLIS), emptyList())
 
-    private val settings: Flow<PlayerSettings> = combine(prefs.gestures().onStart { emit(GestureSettings()) }, levels, commentsMode, commentOrder, combine(subtitles, ryd) { s, r -> s to r }) { g, l, m, o, s ->
-        PlayerSettings(g, l.first, l.second, m, o, l.third, s.first, s.second)
+    private val settings: Flow<PlayerSettings> = combine(prefs.gestures().onStart { emit(GestureSettings()) }, levels, commentsMode, commentOrder, combine(subtitles, ryd, autoplay) { s, r, a -> Triple(s, r, a) }) { g, l, m, o, s ->
+        PlayerSettings(g, l.first, l.second, m, o, l.third, s.first, s.second, s.third)
     }
 
     private val item: Flow<PlayItem?> = playing.map { it?.item }.distinctUntilChanged()
@@ -246,6 +249,8 @@ class PlayerViewModel(
     fun setCommentsMode(mode: CommentsMode) = write(CommentsModePref, mode)
 
     fun setCommentOrder(order: CommentOrder) = write(CommentOrderPref, order)
+
+    fun setAutoplay(on: Boolean) = write(AutoplayPref, on)
 
     fun setPanelWidth(index: Int) = write(PlayerPanelWidthPref, index)
 
@@ -327,6 +332,7 @@ class PlayerViewModel(
         panelWidth.value,
         SubtitleAppearance(subScale.value, subBackground.value),
         ryd.value,
+        autoplay.value,
     )
 
     private class Reads(

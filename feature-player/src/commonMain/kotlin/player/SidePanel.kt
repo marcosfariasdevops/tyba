@@ -181,7 +181,10 @@ internal fun PanelContent(
         PanelTab.CHAT -> if (comments.chat != null) ChatPanel(comments.chat, content, n.item.source) else CommentsList(comments.track, positionMillis, onSeek, content)
 
         PanelTab.PARTS -> if (showsEntries(n)) {
-            EntriesList(n, done.entries, { player.open(it.toPlayItem(n.item.source, n.item.sourceId)) }, player.controller::loadMoreEntries, content, thumbnail, host.menu)
+            Column(content) {
+                AutoplayRow(queue.autoplay)
+                EntriesList(n, done.entries, { player.open(it.toPlayItem(n.item.source, n.item.sourceId)) }, player.controller::loadMoreEntries, Modifier.weight(1f, fill = false), thumbnail, host.menu)
+            }
         } else {
             // why: docs/library.md, an audiobook's chapters can be marked heard and the list opens with the place in the whole book
             val onHeard: ((Int, Boolean) -> Unit)? = if (n.item.type != ContentType.AUDIOBOOK) {
@@ -189,7 +192,11 @@ internal fun PanelContent(
             } else {
                 { i, heard -> n.parts.getOrNull(i)?.let { p -> done.onHeard(n.item, p, heard) } }
             }
-            PartsList(n, done.parts, player.controller::playPart, content, positionMillis, onHeard, thumbnail)
+            Column(content) {
+                // why: the parts of one work play on to its end whatever the setting, so a switch over them would do nothing
+                if (n.partsAreEpisodes) AutoplayRow(queue.autoplay)
+                PartsList(n, done.parts, player.controller::playPart, Modifier.weight(1f, fill = false), positionMillis, onHeard, thumbnail)
+            }
         }
 
         PanelTab.CHAPTERS -> ChapterList(chapters, rememberThumbnailCandidates(n.item), n.item.source, n.item.type, positionMillis, durationMillis, onSeek, content)

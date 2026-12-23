@@ -10,6 +10,9 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.groups.GroupedSubscriptions
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.ChannelTarget
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
 
+/** Autoplay as the panels switch it (docs/player.md): whether it is [on], and [onChange] to store it. */
+class AutoplaySwitch(val on: Boolean, val onChange: (Boolean) -> Unit)
+
 /** The queue as the player's panels show it (docs/player.md): its [entries], and what a panel does to them. */
 class PlayerQueue(
     val entries: List<QueueEntry>,
@@ -23,6 +26,8 @@ class PlayerQueue(
     /** Puts what is up next in a random order and returns the order it had, for [onOrder] to undo it. */
     val onShuffle: suspend () -> List<Long> = { emptyList() },
     val onOrder: suspend (List<Long>) -> Unit = {},
+    /** The switch over the lists whose next item autoplay starts; null during a watch together session, which has its own. */
+    val autoplay: AutoplaySwitch? = null,
 )
 
 /** The playing item's bookmarks (docs/player.md) and what the side panel does to them: add one here, edit a note, delete one. */

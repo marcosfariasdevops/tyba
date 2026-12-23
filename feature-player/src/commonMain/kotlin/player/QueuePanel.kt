@@ -7,14 +7,17 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -28,6 +31,7 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import io.gitlab.marcosfariasdev.tyba.featureplayer.resources.PlayerRes
@@ -66,6 +70,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.reorderShift
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.slots
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.common_clear
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.playback_autoplay
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.player_undo
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.queue_clear_played
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.queue_empty
@@ -106,6 +111,7 @@ fun QueuePanel(
     val listState = rememberLazyListState()
     LaunchedEffect(entries.isNotEmpty()) { if (entries.isNotEmpty()) listState.scrollToItem(pointer.coerceAtLeast(0)) }
     Column(modifier) {
+        AutoplayRow(queue.autoplay)
         if (covers == null) ClearButtons(queue, pointer > 0)
         if (entries.isEmpty()) {
             Text(stringResource(CoreRes.string.queue_empty), Modifier.padding(16.dp), style = MaterialTheme.typography.bodyMedium)
@@ -154,6 +160,19 @@ fun QueuePanel(
             }
             if (covers != null) ClearButtons(queue, pointer > 0)
         }
+    }
+}
+
+/** Autoplay's switch over a list whose next item it starts, in line with the panel's chips; nothing without an [autoplay]. */
+@Composable
+internal fun AutoplayRow(autoplay: AutoplaySwitch?) {
+    if (autoplay == null) return
+    Row(
+        Modifier.fillMaxWidth().toggleable(autoplay.on, role = Role.Switch, onValueChange = autoplay.onChange).heightIn(min = Sizes.touchTarget).padding(horizontal = Spacing.lg).testTag("panel-autoplay"),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(stringResource(CoreRes.string.playback_autoplay), Modifier.weight(1f), style = MaterialTheme.typography.titleSmall)
+        Switch(autoplay.on, null)
     }
 }
 

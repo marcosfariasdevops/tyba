@@ -57,6 +57,7 @@
     <string name="settings_words_about">versão, código aberto, GitHub, suporte, ajuda, licença</string>
     <string name="settings_words_mode">escuro, claro, noite, dark</string>
     <string name="settings_words_pause_history">modo anônimo, privado, incognito</string>
+    <string name="settings_words_autoplay">autoplay, próximo episódio, tocar o próximo, continuar, parar no fim, maratona</string>
     <string name="settings_words_keep_awake">tela ligada, suspender, desligar a tela</string>
     <string name="settings_words_diagnostics">registros, logs, depuração, falha, erro, relatório</string>
     <string name="settings_words_changelog">notas da versão, novidades, versão</string>
