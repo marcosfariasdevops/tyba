@@ -27,9 +27,19 @@ if (!project) {
 }
 const commit = execFileSync("git", ["rev-parse", "--short", "HEAD"], { encoding: "utf8" }).trim();
 const name = `Tyba design ${new Date().toISOString().slice(0, 10)} ${commit}`;
+const files = async () => JSON.parse(await call(`get-project-files?project-id=${project.id}`));
+const before = new Set((await files()).map((f) => f.id));
 const form = new FormData();
 form.set("name", name);
 form.set("project-id", project.id);
 form.set("file", new Blob([fs.readFileSync("Tyba-design.penpot")], { type: "application/zip" }), "Tyba-design.penpot");
 await call("import-binfile", { method: "POST", body: form });
+// why: Penpot keeps the name written in the file, the same for every import
+const file = (await files()).find((f) => !before.has(f.id));
+if (!file) throw new Error(`the import made no file in ${project.name}`);
+await call("rename-file", {
+  method: "POST",
+  headers: { ...headers, "Content-Type": "application/json" },
+  body: JSON.stringify({ id: file.id, name }),
+});
 console.log(`${name} is in ${project.name}`);
