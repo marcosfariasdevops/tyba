@@ -11,7 +11,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.testGraph
 import io.gitlab.marcosfariasdev.tyba.sharedui.testSettingsModel
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.a11y_animations
-import io.gitlab.marcosfariasdev.tyba.uicore.resources.a11y_high_contrast
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.a11y_cc_cc
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.lang_title
 import kotlinx.coroutines.runBlocking
 import org.jetbrains.compose.resources.getString
 import kotlin.test.Test
@@ -25,7 +26,8 @@ class AccessibilitySettingsTest : UiTest() {
     fun settingsSection() = runComposeUiTest {
         val graph = testGraph()
         setContent { TestHost(graph) { AccessibilitySettings(testSettingsModel(graph), null) } }
-        onNodeWithText(s(CoreRes.string.a11y_high_contrast)).assertExists()
+        onNodeWithText(s(CoreRes.string.lang_title)).assertExists()
+        onNodeWithText(s(CoreRes.string.a11y_cc_cc)).assertExists()
         onNodeWithText(s(CoreRes.string.a11y_animations)).assertExists()
         assertEquals(SettingsCategory.APPEARANCE, SettingsSection.ACCESSIBILITY.category)
     }

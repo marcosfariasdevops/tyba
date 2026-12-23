@@ -142,7 +142,8 @@ shot feed-comic-preferred
 chip Comic                   # off again
 # 7. A group with the media link ticked holds its followed members' items, under its own chip.
 subscriptions
-desc Manage groups
+tag subs-more
+click Manage groups
 tag create-fab
 fill Name|Fixture
 scroll Ticking one puts its followed members in the group

@@ -78,7 +78,7 @@ class FeedDensityTest {
 
     @Test
     fun everyScreenFitsTwoColumnsOnAPhone() {
-        for (screen in LayoutScreen.entries) assertTrue(screen.maxColumnsFor(false, 360) >= 2, screen.name)
+        for (screen in LayoutScreen.entries.filterNot { it.rowCard }) assertTrue(screen.maxColumnsFor(false, 360) >= 2, screen.name)
     }
 
     @Test
@@ -121,10 +121,20 @@ class FeedDensityTest {
 
     @Test
     fun perScreenCardSizes() {
-        assertEquals(3, LayoutScreen.SUBSCRIPTIONS.columnsFor(FeedDensity.AUTO, 411))
+        assertEquals(1, LayoutScreen.SUBSCRIPTIONS.columnsFor(FeedDensity.AUTO, 411))
         assertEquals(4, LayoutScreen.PLAYLISTS.columnsFor(FeedDensity.AUTO, 1360))
         assertEquals(5, LayoutScreen.PLAYLISTS.maxColumnsFor(false, 1360))
         for (d in listOf(FeedDensity.AUTO, FeedDensity.LIST, grid(4))) for (w in listOf(0, 411, 1360)) assertEquals(feedColumns(d, w), LayoutScreen.FEED.columnsFor(d, w))
+    }
+
+    @Test
+    fun aCardThatIsARowTakesAsManyColumnsAsItsTextFits() {
+        fun columns(w: Int, density: FeedDensity = FeedDensity.AUTO) = LayoutScreen.SUBSCRIPTIONS.columnsFor(density, w)
+        assertEquals(listOf(1, 1, 2, 3, 4), listOf(0, 374, 640, 1144, 1464).map { columns(it) })
+        assertEquals(1, columns(374, grid(6)))
+        assertEquals(4, columns(1144, grid(6)))
+        assertEquals(1, LayoutScreen.SUBSCRIPTIONS.maxColumnsFor(false, 374))
+        assertEquals(feedColumns(FeedDensity.LIST, 1144), columns(1144, FeedDensity.LIST))
     }
 
     @Test
@@ -135,8 +145,8 @@ class FeedDensityTest {
         assertEquals(1, feedColumns(FeedDensity.LIST, 411, compactWindow = true))
         assertEquals(1, feedColumns(grid(1), 411, compactWindow = true))
         assertEquals(2, LayoutScreen.PLAYLISTS.columnsFor(FeedDensity.AUTO, 411, compactWindow = true))
-        // why: channel cards are already smaller than the compact card, so they keep their count
-        assertEquals(3, LayoutScreen.SUBSCRIPTIONS.columnsFor(FeedDensity.AUTO, 411, compactWindow = true))
+        // why: a follow's card holds its name beside its avatar, so a phone fits one
+        assertEquals(1, LayoutScreen.SUBSCRIPTIONS.columnsFor(FeedDensity.AUTO, 411, compactWindow = true))
     }
 
     @Test

@@ -1,7 +1,6 @@
 package io.gitlab.marcosfariasdev.tyba.sharedui.player
 
 import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
@@ -27,8 +26,8 @@ import kotlin.test.assertEquals
 class PlayerClickTest : UiTest() {
     private lateinit var ui: PlayerUi
 
-    // why: on the video (616 x 347 here, beside the side panel) and clear of the Retry button; a bare `center` inside performMouseInput is the root's, below the video
-    private val onVideo = Offset(100f, 300f)
+    // why: on the video (616 x 347 here, beside the side panel) and clear of the Retry button and of the controls at its edges; a bare `center` inside performMouseInput is the root's, below the video
+    private val onVideo = Offset(100f, 160f)
 
     private fun ComposeUiTest.player() {
         val graph = testGraph()

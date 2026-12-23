@@ -8,5 +8,5 @@ shot extension-page
 settings Appearance & accessibility
 click System default
 click 简体中文
-expect 语言
+expect 应用语言
 shot language-zh

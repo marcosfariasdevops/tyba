@@ -202,8 +202,8 @@ class GroupRulesUiTest : UiTest() {
         setContent { TestApp(graph, testPlayerUi(graph)) }
         val subscriptions = hasContentDescription(s(CoreRes.string.nav_subscriptions)) and hasClickAction()
         onAllNodes(subscriptions).onFirst().performClick()
-        val manage = hasContentDescription(s(CoreRes.string.subs_manage_groups)) and hasClickAction()
-        onAllNodes(manage).onFirst().performClick()
+        onNodeWithTag("subs-more").performClick()
+        onNodeWithText(s(CoreRes.string.subs_manage_groups)).performClick()
         val group = hasTestTag("group-row") or hasTestTag("group-card")
         onAllNodes(group).onFirst().performClick()
         onNode(hasSetTextAction() and hasText("Chill")).performTextReplacement("Chill draft")
