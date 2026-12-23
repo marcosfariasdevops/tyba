@@ -1,0 +1,128 @@
+name: ios
+
+# Builds the iOS prototype (#1625): the Kotlin framework of :iosApp, which only links on macOS, the Swift app around it for the simulator and
+# for a device, and a start on a simulator with a screenshot. Nothing is signed, so the .ipa installs only through a tool that signs it with the
+# user's own certificate. No gate waits for it: it runs by hand, and on a pull request that changes the shell or this file.
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - 'iosApp/**'
+      - '.github/workflows/ios.yml'
+      - '!**/AGENTS.md'
+
+# why: macOS runners are few, and a newer push makes the older app moot
+concurrency:
+  group: ios-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  BUNDLE_ID: io.gitlab.marcosfariasdev.tyba
+
+jobs:
+  app:
+    name: app-${{ matrix.sdk }}
+    runs-on: macos-15
+    timeout-minutes: 120
+    strategy:
+      # why: a failed start on the simulator must not cost the device's .ipa, nor the other way round
+      fail-fast: false
+      matrix:
+        include:
+          - { sdk: iphonesimulator, target: IosSimulatorArm64 }
+          - { sdk: iphoneos, target: IosArm64 }
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # why: the image starts on Xcode 16, and Kotlin 2.4.21 is made for Xcode 26, so the newest 26 the image carries is the closest
+      - name: xcode
+        run: |
+          xcode=$(find /Applications -maxdepth 1 -name 'Xcode_26*.app' | sort -V | tail -1)
+          [ -n "$xcode" ] || { echo "no Xcode 26 on this image" >&2; ls -d /Applications/Xcode*.app >&2; exit 1; }
+          sudo xcode-select -s "$xcode"
+          xcodebuild -version
+          xcodebuild -showsdks
+      # why: a run by hand is rare, so a cache of about 1 GB would only push the gate's entries out (.github/actions/gradle); the shared
+      # modules' Android side is configured but not compiled, with the SDK the image carries
+      - uses: ./.github/actions/gradle
+        with:
+          cache: 'false'
+          android-sdk: 'false'
+      # why: Kotlin/Native compiles and links inside the Gradle daemon, which gradle.properties holds to 2 GB; the runner has 7 GB, and no
+      # Kotlin daemon of 4 GB runs beside it, since these tasks compile nothing for the JVM besides build-logic
+      - name: heap
+        run: echo 'org.gradle.jvmargs=-Xmx5g -XX:+UseG1GC -XX:+UseCompactObjectHeaders' >> "${GRADLE_USER_HOME:-$HOME/.gradle}/gradle.properties"
+      - name: compile
+        env:
+          TARGET: ${{ matrix.target }}
+        run: ./gradlew --console=plain -Pios ":iosApp:compileKotlin$TARGET"
+      # why: a step of its own, so an undefined symbol or a heap that ran out reads apart from Xcode's output
+      - name: link
+        env:
+          TARGET: ${{ matrix.target }}
+        run: ./gradlew --console=plain -Pios ":iosApp:linkDebugFramework$TARGET"
+      # why: -target needs no scheme, and the project's build phase finds the framework linked above up to date
+      - name: xcodebuild
+        env:
+          SDK: ${{ matrix.sdk }}
+        run: |
+          xcodebuild build -project iosApp/Tyba.xcodeproj -target Tyba -configuration Debug -sdk "$SDK" \
+            SYMROOT="$RUNNER_TEMP/xcode" OBJROOT="$RUNNER_TEMP/xcode/obj" CODE_SIGNING_ALLOWED=NO
+          mkdir -p dist
+          app=$RUNNER_TEMP/xcode/Debug-$SDK/Tyba.app
+          ls -la "$app"
+          # why: without them every text of the UI is missing, and the app stops at its first one
+          [ -d "$app/compose-resources" ] || { echo "the Compose resources are not in the app" >&2; exit 1; }
+          echo "APP=$app" >> "$GITHUB_ENV"
+      - name: ipa
+        if: ${{ matrix.sdk == 'iphoneos' }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/ipa/Payload"
+          cp -R "$APP" "$RUNNER_TEMP/ipa/Payload/"
+          (cd "$RUNNER_TEMP/ipa" && zip -qry "$GITHUB_WORKSPACE/dist/tyba-unsigned.ipa" Payload)
+          ls -la dist
+      - name: simulator
+        if: ${{ matrix.sdk == 'iphonesimulator' }}
+        run: |
+          xcrun simctl list runtimes
+          udid=$(xcrun simctl list devices available -j | jq -r '[.devices | to_entries[] | select(.key | test("SimRuntime.iOS-")) | .key as $os
+            | .value[] | select(.name | startswith("iPhone")) | {udid, os: ($os | [scan("[0-9]+") | tonumber])}] | sort_by(.os) | last.udid // empty')
+          [ -n "$udid" ] || { echo "no iPhone simulator on this image" >&2; exit 1; }
+          echo "UDID=$udid" >> "$GITHUB_ENV"
+          xcrun simctl boot "$udid"
+          xcrun simctl bootstatus "$udid"
+          xcrun simctl install "$udid" "$APP"
+      - name: start
+        if: ${{ matrix.sdk == 'iphonesimulator' }}
+        run: |
+          launched=$(xcrun simctl launch --stdout="$GITHUB_WORKSPACE/dist/stdout.log" --stderr="$GITHUB_WORKSPACE/dist/stderr.log" "$UDID" "$BUNDLE_ID")
+          echo "$launched"
+          # why: a debug binary makes its database and draws its first screen slowly on a runner without a GPU
+          sleep 45
+          xcrun simctl io "$UDID" screenshot dist/screenshot.png
+          # why: a simulator's app is a process of the Mac
+          kill -0 "${launched##*: }" || { echo "the app ended by itself; its output and crash report are in the next step" >&2; exit 1; }
+      - name: app-output
+        if: ${{ !cancelled() && matrix.sdk == 'iphonesimulator' }}
+        run: |
+          for f in dist/stdout.log dist/stderr.log; do
+            [ -f "$f" ] || continue
+            echo "== $f"
+            tail -n 200 "$f"
+          done
+          find "$HOME/Library/Logs/DiagnosticReports" -name 'Tyba*.ips' -exec cp {} dist/ \; 2>/dev/null || true
+          ls -la dist 2>/dev/null || true
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ !cancelled() }}
+        with:
+          name: ios-${{ matrix.sdk }}
+          path: dist/
+          if-no-files-found: warn
+          retention-days: 7
