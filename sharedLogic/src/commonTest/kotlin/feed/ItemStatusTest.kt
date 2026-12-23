@@ -87,12 +87,12 @@ class ItemStatusTest {
         val lib = testGraph()
         lib.db.downloads().upsert(download(DownloadStatus.RUNNING))
         lib.history.status("s", "i").test {
-            assertEquals(ItemStatus.NONE, awaitItem())
+            assertEquals(ItemStatus(downloading = true), awaitItem())
             lib.db.downloads().setProgress("s", "i", 1, 2)
             expectNoEvents()
             // why: a later real change proves the stream is alive and the progress write added nothing before it
             lib.db.history().upsert(history(30_000, 60_000))
-            assertEquals(ItemStatus(false, 0.5f), awaitItem())
+            assertEquals(ItemStatus(false, 0.5f, downloading = true), awaitItem())
         }
     }
 
@@ -100,9 +100,9 @@ class ItemStatusTest {
         val lib = testGraph()
         lib.db.downloads().upsert(download(DownloadStatus.RUNNING))
         lib.history.status("s", "i").test {
-            assertEquals(ItemStatus.NONE, awaitItem())
+            assertEquals(ItemStatus(downloading = true), awaitItem())
             lib.db.downloads().upsert(download(DownloadStatus.DONE))
-            assertEquals(true, awaitItem().downloaded)
+            assertEquals(ItemStatus(downloaded = true), awaitItem())
             expectNoEvents()
         }
     }

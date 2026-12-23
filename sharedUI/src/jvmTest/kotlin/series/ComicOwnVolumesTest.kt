@@ -112,6 +112,7 @@ globalThis.extension = {
         // why: the fixture gives its last three chapters no number
         waitFor(hasText("Ch. 1–5"))
         assertTrue(hasNo(hasTestTag("volume-shelf")))
+        onNode(hasContentDescription("Volume options")).performClick()
         waitFor(hasText("Download volume"))
     }
 
@@ -308,6 +309,7 @@ globalThis.extension = {
         open(lib)
         waitFor(hasText("21 chapters"))
         waitFor(chapter(4))
+        onNode(hasContentDescription("Volume options")).performClick()
         waitFor(hasText("Download volume") and hasClickAction())
         onNode(hasText("Download volume") and hasClickAction()).performClick()
         waitUntil(timeoutMillis = 30_000) { runBlocking { db.downloads().list().size } >= 4 }

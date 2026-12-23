@@ -6,6 +6,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.hasAnyAncestor
@@ -13,7 +14,9 @@ import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isFocused
 import androidx.compose.ui.test.longClick
+import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToNode
@@ -21,16 +24,21 @@ import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.waitUntilAtLeastOneExists
 import androidx.compose.ui.test.waitUntilDoesNotExist
+import androidx.compose.ui.unit.dp
 import androidx.navigationevent.DirectNavigationEventInput
 import androidx.navigationevent.compose.LocalNavigationEventDispatcherOwner
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.EntryRef
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.DownloadKind
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.DownloadStatus
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.FeedItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.HistoryEntry
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Subscription
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.SubscriptionKind
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.testDatabase
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.parseUnsignedExtension
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.toDownloadEntry
 import io.gitlab.marcosfariasdev.tyba.sharedui.TestHost
 import io.gitlab.marcosfariasdev.tyba.sharedui.UiTest
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.BackHandler
@@ -117,9 +125,16 @@ globalThis.extension = {
     private fun ComposeUiTest.waitGone(m: SemanticsMatcher) = waitUntilDoesNotExist(m, 10_000)
     private fun ComposeUiTest.top(n: Int) = onNode(chapter(n)).getBoundsInRoot().top
 
-    private fun history(n: Int, finished: Boolean) = runBlocking {
+    private fun history(n: Int, finished: Boolean, page: Long = 0, pages: Long? = null) = runBlocking {
         val v = (n + 1) / 2
-        db.history().upsert(HistoryEntry(SRC, "c$n", ContentType.COMIC, "Tale $n", "https://c.test/$n", lastWatchedAtMillis = n.toLong(), finished = finished, entry = EntryRef("m", "Manga", "v$v", v, n.toDouble())))
+        db.history().upsert(HistoryEntry(SRC, "c$n", ContentType.COMIC, "Tale $n", "https://c.test/$n", positionMillis = page, durationMillis = pages, lastWatchedAtMillis = n.toLong(), finished = finished, entry = EntryRef("m", "Manga", "v$v", v, n.toDouble())))
+    }
+
+    private fun ComposeUiTest.sortNewestFirst() {
+        onNodeWithTag("volume-sort").performClick()
+        waitFor(hasTestTag("entry-newest"))
+        onNodeWithTag("entry-newest").performClick()
+        waitGone(hasTestTag("entry-newest"))
     }
 
     private suspend fun read(): Set<String> = db.history().observeOfSeries(SRC, "m").first().filter { it.finished }.map { it.itemId }.toSet()
@@ -138,15 +153,88 @@ globalThis.extension = {
         onNode(chapter(2)).assertExists()
     }
 
+    @Test fun openingTheSearchStartsTyping() = runComposeUiTest(420, 2000) {
+        open(seededGraph())
+        onNodeWithTag("volume-tools").performClick()
+        waitFor(hasTestTag("entry-search") and isFocused())
+    }
+
+    @Test fun theChapterBeingReadIsLitAndSaysItsPage() = runComposeUiTest(420, 2000) {
+        history(1, finished = false, page = 6, pages = 24)
+        open(seededGraph())
+        waitFor(hasTestTag("chapter-current") and hasContentDescription("Page 7 of 24", substring = true))
+        onAllNodesWithTag("chapter-current").assertCountEquals(1)
+    }
+
+    @Test fun theNextChapterToReadIsNotLit() = runComposeUiTest(420, 2000) {
+        history(1, finished = true, page = 23, pages = 24)
+        open(seededGraph())
+        waitFor(hasText("Continue", substring = true))
+        waitForIdle()
+        onNodeWithTag("chapter-current").assertDoesNotExist()
+    }
+
+    @Test fun aVolumeSaysHowMuchOfItIsRead() = runComposeUiTest(420, 2000) {
+        history(1, finished = true)
+        open(seededGraph())
+        waitFor(hasText("Ch. 1–2 · 1 of 2 read"))
+        waitFor(hasText("2 chapters"))
+    }
+
+    @Test fun aRowsButtonDownloadsItsChapter() = runComposeUiTest(420, 2000) {
+        open(seededGraph())
+        val button = hasContentDescription("Download") and hasClickAction() and hasAnyAncestor(chapter(1))
+        onNode(button).performClick()
+        waitUntil(timeoutMillis = 10_000) { runBlocking { db.downloads().list() }.map { it.itemId } == listOf("c1") }
+    }
+
+    @Test fun aChapterInTheDownloadQueueSaysSoInPlaceOfItsButton() = runComposeUiTest(420, 2000) {
+        val chapters = (1..2).map { PlayItem(SRC, "c$it", ContentType.COMIC, "Tale $it", "https://c.test/$it") }
+        runBlocking {
+            db.downloads().upsert(chapters[0].toDownloadEntry(DownloadKind.MANUAL, audioOnly = false, height = null, nowMillis = 1).copy(status = DownloadStatus.PAUSED))
+            db.downloads().upsert(chapters[1].toDownloadEntry(DownloadKind.MANUAL, audioOnly = false, height = null, nowMillis = 1).copy(status = DownloadStatus.DONE, path = "/c2.cbz"))
+        }
+        open(seededGraph())
+        waitFor(chapter(1) and hasContentDescription("In the download queue", substring = true))
+        waitFor(chapter(2) and hasContentDescription("Downloaded", substring = true))
+        onAllNodes(hasContentDescription("Download") and hasClickAction()).assertCountEquals(0)
+    }
+
+    @Test fun aWidePageHasItsToolsInTheBarAndItsFiltersInView() = runComposeUiTest(1300, 1000) {
+        history(1, finished = true)
+        val lib = seededGraph()
+        setContent { TestHost(lib, shell = testShell(rail = true, large = true)) { SeriesScreen(SeriesRoute(SRC, "m"), {}, onBack = {}, viewModel = remember { testSeriesViewModel(lib, SeriesRoute(SRC, "m")) }) } }
+        waitFor(chapter(1))
+        waitFor(hasTestTag("entry-unfinished"))
+        val shelf = onNodeWithTag("volume-shelf").getBoundsInRoot()
+        for (tag in listOf("volume-tools", "volume-sort")) assertTrue(onNodeWithTag(tag).getBoundsInRoot().bottom <= shelf.top, tag)
+        assertTrue(onNode(hasContentDescription("Volume options")).getBoundsInRoot().bottom <= shelf.top)
+        waitFor(hasText("Download volume") and hasClickAction())
+        onNodeWithTag("entry-unfinished").performClick()
+        waitGone(chapter(1))
+        // why: one filter state, so the search opens over the same chips and not a second set
+        onNodeWithTag("volume-tools").performClick()
+        waitFor(hasTestTag("entry-search"))
+        onAllNodesWithTag("entry-unfinished").assertCountEquals(1)
+        onNodeWithTag("entry-unfinished").assertIsSelected()
+    }
+
+    @Test fun aRowsButtonsDoNotOverlap() = runComposeUiTest(390, 2000) {
+        open(seededGraph())
+        val inRow = hasClickAction() and hasAnyAncestor(chapter(1))
+        val download = onNode(hasContentDescription("Download") and inRow).fetchSemanticsNode().touchBoundsInRoot
+        val more = onNode(hasContentDescription("More") and inRow).fetchSemanticsNode().touchBoundsInRoot
+        val target = with(density) { 48.dp.toPx() }
+        assertTrue(download.right <= more.left, "$download $more")
+        for (b in listOf(download, more)) assertTrue(b.width >= target && b.height >= target, "$b")
+    }
+
     @Test fun aListThatStopsAtWhatIsLoadedSaysSoWithTheToolsClosed() = runComposeUiTest(420, 2000) {
         open(graphOf(longVolume))
         onNodeWithTag("entry-load-all").assertDoesNotExist()
-        onNodeWithTag("volume-tools").performClick()
-        waitFor(hasTestTag("entry-newest"))
-        onNodeWithTag("entry-newest").performClick()
+        sortNewestFirst()
         waitFor(hasTestTag("entry-load-all"))
-        onNodeWithTag("volume-tools").performClick()
-        waitGone(hasTestTag("entry-newest"))
+        onNodeWithTag("entry-search").assertDoesNotExist()
         onNode(chapter(40)).assertExists()
         onNodeWithTag("entry-load-all").performClick()
         waitFor(chapter(60))
@@ -181,12 +269,13 @@ globalThis.extension = {
     @Test fun newestFirstTurnsTheListAround() = runComposeUiTest(420, 2000) {
         open(seededGraph())
         assertTrue(top(1) < top(2))
-        onNodeWithTag("volume-tools").performClick()
-        waitFor(hasTestTag("entry-newest"))
-        onNodeWithTag("entry-newest").performClick()
-        waitForIdle()
-        onNodeWithTag("entry-newest").assertIsSelected()
+        sortNewestFirst()
         assertTrue(top(2) < top(1))
+        onNodeWithTag("volume-sort").performClick()
+        onNodeWithTag("entry-newest").assertIsSelected()
+        onNodeWithTag("entry-oldest").performClick()
+        waitGone(hasTestTag("entry-oldest"))
+        assertTrue(top(1) < top(2))
     }
 
     @Test fun theUnreadFilterStaysOnOverTheVolumes() = runComposeUiTest(420, 2000) {
@@ -247,6 +336,8 @@ globalThis.extension = {
 
     @Test fun aLongShelfOpensAsAList() = runComposeUiTest(420, 2000) {
         open(seededGraph(volumes = 8))
+        onNode(hasContentDescription("Volume options")).performClick()
+        waitFor(hasTestTag("volume-see-all"))
         onNodeWithTag("volume-see-all").performClick()
         waitFor(hasTestTag("volume-picker-list"))
         onNodeWithTag("volume-pick-v1").assertIsSelected()
@@ -262,6 +353,8 @@ globalThis.extension = {
     @Test fun aShortShelfIsOnlyARow() = runComposeUiTest(420, 2000) {
         open(seededGraph())
         onNodeWithTag("volume-shelf").assertExists()
+        onNode(hasContentDescription("Volume options")).performClick()
+        waitFor(hasTestTag("volume-organize"))
         onNodeWithTag("volume-see-all").assertDoesNotExist()
     }
 
