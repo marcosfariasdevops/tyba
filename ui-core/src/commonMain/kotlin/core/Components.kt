@@ -40,6 +40,7 @@ import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -239,6 +240,7 @@ private fun ScrollToTopOnReselect(place: PlaceRoot, state: Any, toTop: suspend (
  * A [search] replaces the title with Material's search bar ([ScreenSearchBar]). [scroll] (from [rememberBarScroll], its [BarKind] matching the
  * bar drawn) hides or collapses the bar with the screen's content, which carries [barScroll]. A [flexible] bar is Material's medium flexible
  * one, for a page named by its content: the title is large over the content and collapses on scroll, to two lines when long. A [subtitle] sits under a small bar's title.
+ * [container] is the bar's colour, [barColour] unless the page draws something behind its bar.
  */
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -250,13 +252,12 @@ fun AppBar(
     scroll: BarScroll? = null,
     flexible: Boolean = false,
     subtitle: String? = null,
+    container: Color = barColour(),
     actions: @Composable RowScope.() -> Unit = {},
 ) {
     val shell = LocalShell.current
-    // why: the rail layout draws content as a rounded card on the chrome, so its bar sits on the card's colour
-    val chrome = if (shell.rail) MaterialTheme.colorScheme.surface else MaterialTheme.colorScheme.surfaceContainer
     if (search != null) {
-        ScreenSearchBar(search, chrome, onBack, scroll?.search, actions)
+        ScreenSearchBar(search, container, onBack, scroll?.search, actions)
         filters?.invoke()
         return
     }
@@ -280,7 +281,7 @@ fun AppBar(
     val navigationIcon: @Composable () -> Unit = { if (onBack != null) IconAction(Icons.AutoMirrored.Filled.ArrowBack, stringResource(CoreRes.string.nav_back), onBack) }
     // why: Material's bar insets its content by 16dp; from medium the window margin is 24dp, and the grid below sits on it
     val insets = barInsets().add(WindowInsets(left = extraMargin, right = extraMargin))
-    val colors = TopAppBarDefaults.topAppBarColors(containerColor = chrome, scrolledContainerColor = chrome)
+    val colors = TopAppBarDefaults.topAppBarColors(containerColor = container, scrolledContainerColor = container)
     if (flexible) {
         MediumFlexibleTopAppBar(
             title = titleContent,
@@ -305,14 +306,21 @@ fun AppBar(
     if (!filtersBesideTitle) filters?.invoke()
 }
 
+/** An [AppBar]'s colour. */
+// why: the rail layout draws content as a rounded card on the chrome, so its bar sits on the card's colour
+@Composable
+@ReadOnlyComposable
+fun barColour(): Color = if (LocalShell.current.rail) MaterialTheme.colorScheme.surface else MaterialTheme.colorScheme.surfaceContainer
+
 /**
  * The bar's overflow menu (docs/ui.md): the last action on the bar, a ⋮ opening a menu of the screen's rarer and destructive actions.
- * [items] gets a close function to call before running an item.
+ * [items] gets a close function to call before running an item. A [round] one is a [RoundAction], for a row of them in the page.
  */
 @Composable
-fun OverflowAction(items: @Composable ColumnScope.(close: () -> Unit) -> Unit) = Box {
+fun OverflowAction(round: Boolean = false, items: @Composable ColumnScope.(close: () -> Unit) -> Unit) = Box {
     var open by remember { mutableStateOf(false) }
-    BarAction(Icons.Default.MoreVert, stringResource(CoreRes.string.common_more_options), { open = true })
+    val label = stringResource(CoreRes.string.common_more_options)
+    if (round) RoundAction(Icons.Default.MoreVert, label, { open = true }) else BarAction(Icons.Default.MoreVert, label, { open = true })
     DropdownMenu(open, { open = false }) { items { open = false } }
 }
 
@@ -348,6 +356,19 @@ fun IconAction(
     Tip(label, TooltipAnchorPosition.Below) {
         IconButton(onClick = onClick, shapes = IconButtonDefaults.shapes(), modifier = modifier, enabled = enabled) { Icon(icon, label, tint = if (enabled) tint else LocalContentColor.current) }
     }
+}
+
+/** An icon button on a round container as large as its touch target, for an action in the page beside its labelled buttons. */
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+fun RoundAction(icon: ImageVector, label: String, onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true) = Tip(label, TooltipAnchorPosition.Below) {
+    FilledIconButton(
+        onClick,
+        IconButtonDefaults.shapes(),
+        modifier.size(Sizes.touchTarget),
+        enabled,
+        IconButtonDefaults.filledIconButtonColors(MaterialTheme.colorScheme.surfaceContainerHigh, MaterialTheme.colorScheme.onSurface),
+    ) { Icon(icon, label) }
 }
 
 /** Material's plain tooltip of [label] over [content], for a button that shows no label of its own; with [show] false, [content] alone. */

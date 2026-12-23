@@ -20,7 +20,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.progress
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.NowPlaying
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.book_row_percent
-import io.gitlab.marcosfariasdev.tyba.uicore.resources.detail_resume_at
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.entries_count_chapter
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.entries_count_episode
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.entries_count_issue
@@ -206,12 +205,9 @@ fun timeProgress(e: HistoryEntry?): String? {
     return stringResource(CoreRes.string.entry_time_progress, position, duration(length / 1000))
 }
 
-/** Where the entry a page continues with goes on, as the words under its button, from its history row: "p. 8/20", "Resumes at 42%", "Resumes at 12:30 of 24:00". Null where it starts over. */
+/** Where the entry a page continues with goes on, as its button says it, from its history row: "42%", "12:30". Null where it starts over, and for a comic, whose row says the page. */
 @Composable
-fun resumeText(e: HistoryEntry?): String? {
-    val at = e?.progress?.percent?.let { stringResource(CoreRes.string.book_row_percent, it) } ?: timeProgress(e)
-    return pageProgress(e) ?: at?.let { stringResource(CoreRes.string.detail_resume_at, it) }
-}
+fun resumePosition(e: HistoryEntry?): String? = e?.progress?.percent?.let { stringResource(CoreRes.string.book_row_percent, it) } ?: timePosition(e)
 
 /** The counts a source shows for an entry, as one line: "1.2K views · 34 likes · 12 comments"; null when it shows none (API 1.29.0). */
 @Composable

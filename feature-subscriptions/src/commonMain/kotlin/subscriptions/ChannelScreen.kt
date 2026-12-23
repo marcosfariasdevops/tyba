@@ -128,7 +128,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.Sizes
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Spacing
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SubscribeDialog
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ViewAction
-import io.gitlab.marcosfariasdev.tyba.sharedui.core.barScroll
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.compactCount
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.contrastOutline
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.count
@@ -311,11 +310,14 @@ fun ChannelScreen(route: ChannelRoute, onPlay: (PlayItem) -> Unit, onBack: () ->
             model,
             "channel",
             onSfwOff = { viewModel.setSfw(false) },
-            bar = { title ->
-                AppBar(title, onBack = onBack, scroll = scroll) { ViewAction(LayoutScreen.CHANNEL, density, width, viewModel::setDensity) }
+            bar = { bar ->
+                AppBar(bar.title, onBack = onBack, scroll = scroll, container = bar.container) {
+                    ViewAction(LayoutScreen.CHANNEL, density, width, viewModel::setDensity)
+                    bar.actions()
+                }
                 LoadingBar(tabs?.loading == true)
             },
-            modifier = Modifier.barScroll(scroll),
+            barScroll = scroll,
             contents = uploads,
             refreshing = refreshing,
             onRefresh = refresh,

@@ -97,8 +97,7 @@ globalThis.extension = {
         runBlocking { lib.history.recordProgress(second, 600_000, 1_800_000, live = false) }
         open(lib)
         waitFor(hasText("2 episodes · 1:00:00", substring = true))
-        waitFor(hasTestTag("detail-primary") and hasText("Continue listening · E2"))
-        onNode(hasText("Resumes at 10:00 of 30:00")).assertExists()
+        waitFor(hasTestTag("detail-primary") and hasText("Continue · E2, 10:00"))
         onNode(row("Talk 2") and row("10:00 of 30:00")).assertExists()
         onNodeWithTag("detail-follow").assertExists()
         // why: rows of one kind have one layout, so there is no View button
@@ -111,7 +110,7 @@ globalThis.extension = {
         runBlocking { lib.history.recordProgress(second, 600_000, 1_800_000, live = false) }
         open(lib)
         waitFor(row("Talk 1"))
-        waitFor(hasText("Resumes at 10:00 of 30:00"))
+        waitFor(hasTestTag("detail-primary") and hasText("Continue · S2 E1, 10:00"))
         onNode(row("Talk 2")).assertDoesNotExist()
     }
 

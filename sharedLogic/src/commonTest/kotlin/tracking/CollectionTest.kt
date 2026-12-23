@@ -21,6 +21,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 /** docs/library.md: how the collection is sorted, what it knows of a saved work, and what it offers to continue. */
 class CollectionTest {
@@ -76,6 +77,15 @@ class CollectionTest {
         val works = TrackStatus.entries.map { work(it.name, status = it) } + work("never opened")
         val found = continuing(works, TrackStatus.entries.mapIndexed { i, s -> opened(s.name, 1, at = i + 1L) } + opened("not saved", 1, at = 99))
         assertEquals(setOf("CURRENT", "REPEATING"), found.map { it.work?.seriesId }.toSet())
+    }
+
+    @Test fun aWorkSetAsideKeepsTheEntryItWasLeftAt() = runBlocking<Unit> {
+        val graph = testGraph()
+        graph.db.history().insertAll(TrackStatus.entries.flatMap { listOf(opened(it.name, 1, at = 1), opened(it.name, 2, at = 2)) })
+        TrackStatus.entries.forEach { graph.tracking.save(work(it.name, status = it)) }
+        val left = graph.tracking.savedWorks().first().reading
+        assertEquals(setOf("CURRENT", "PAUSED", "DROPPED", "REPEATING"), left.keys.map { it.creatorId }.toSet())
+        assertTrue(left.all { (key, entry) -> key.source == "x" && entry.itemId == "${key.creatorId}-2" })
     }
 
     @Test fun aWorkFinishedToItsLastKnownEntryHasNothingToContinue() {

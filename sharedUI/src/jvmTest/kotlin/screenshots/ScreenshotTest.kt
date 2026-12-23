@@ -572,10 +572,10 @@ class ScreenshotTest {
         val old = views.create(ViewSurface.COLLECTION, "Old reading list", ViewQuery(listOf(ViewFacet(FacetKind.WORK_TAG.name, "Reading club"))))
         // why: the fixed clock makes both the same age, and then their random ids would order them
         views.reorder(ViewSurface.COLLECTION, listOf(calm, old))
+        // why: the button that picks a view is not on a compact window
+        views.setStartView(ViewSurface.COLLECTION, calm)
     }) {
         open(s(Res.string.nav_library))
-        clickTag("collection-views-action")
-        open("Calm nights")
         pickFamily("COMICS", list = "collection")
         clickTag("collection-views-active")
     }
@@ -919,7 +919,7 @@ class ScreenshotTest {
 
     private fun detailShot(name: String, widths: List<Width> = Width.entries, gate: ContentGate = ContentGate(), steps: ComposeUiTest.() -> Unit = {}, model: (LinkEvents, Thumbs) -> DetailModel) = sceneShot(name, widths, gate, steps = steps) { graph, thumbs ->
         val shown = remember { model(testLinkEvents(graph), thumbs) }
-        DetailPage(shown, "detail", {}, { AppBar(it, onBack = {}) }, contents = rows())
+        DetailPage(shown, "detail", {}, { bar -> AppBar(bar.title, onBack = {}, container = bar.container) { bar.actions() } }, contents = rows())
     }
 
     @Test fun detailRich() = detailShot("detail-rich") { links, thumbs -> richDetail(links, cover = thumbs.thumb(5), banner = thumbs.thumb(1)) }

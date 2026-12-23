@@ -55,7 +55,7 @@ class PlaylistPageTest : UiTest() {
         val lib = testGraph()
         runBlocking { lib.history.markWatched(videos[0]) }
         open(lib)
-        waitUntilAtLeastOneExists(hasTestTag("detail-primary") and hasText("Continue watching · 2 of 3"), 10_000)
+        waitUntilAtLeastOneExists(hasTestTag("detail-primary") and hasText("Continue · 2 of 3"), 10_000)
         onNode(hasTestTag("detail-secondary") and hasText("Play all")).assertExists()
         onNodeWithTag("detail-primary").performClick()
         waitUntil(timeoutMillis = 10_000) { played.isNotEmpty() }

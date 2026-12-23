@@ -126,7 +126,7 @@ fun FacetValueChip(label: String, polarity: Polarity?, tap: Polarity, testTag: S
     FilterChip(
         selected = polarity != null,
         onClick = { onSet(if (polarity == tap) null else tap) },
-        label = { Text(label, textDecoration = if (hidden) TextDecoration.LineThrough else null, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+        label = { Text(label, textDecoration = if (hidden) TextDecoration.LineThrough else null, maxLines = 2, overflow = TextOverflow.Ellipsis) },
         modifier = modifier.testTag(testTag).semantics {
             if (state != null) stateDescription = state
             onClick(action, null)

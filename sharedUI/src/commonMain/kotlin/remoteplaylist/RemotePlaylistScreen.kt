@@ -37,7 +37,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.MediaEntry
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.PrefState
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.RemotePlaylistRoute
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ViewAction
-import io.gitlab.marcosfariasdev.tyba.sharedui.core.barScroll
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.creatorLine
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.gridLayout
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.lastCardShapePref
@@ -103,13 +102,16 @@ private fun RemotePlaylistContent(state: RemotePlaylistUiState, events: RemotePl
             remotePlaylistDetail(state, events, route, onPlay),
             "playlist",
             events.onSfwOff,
-            bar = { title ->
+            bar = { bar ->
                 Column {
-                    AppBar(title, onBack = onBack, scroll = scroll) { ViewAction(LayoutScreen.REMOTE_PLAYLIST, state.density, width, events.onDensity) }
+                    AppBar(bar.title, onBack = onBack, scroll = scroll, container = bar.container) {
+                        ViewAction(LayoutScreen.REMOTE_PLAYLIST, state.density, width, events.onDensity)
+                        bar.actions()
+                    }
                     LoadingBar(state.busy)
                 }
             },
-            modifier = Modifier.barScroll(scroll),
+            barScroll = scroll,
             contents = DetailContents(
                 label,
                 { gridLayout(state.density, it) },
