@@ -224,6 +224,33 @@ class AutoplayTest {
         }
     }
 
+    @Test fun aFailedItemStartsAgainWhereItStopped() = listOf<Triple<Long, Long, suspend Fixture.() -> Unit>>(
+        Triple(100_000L, 100_000L) { engine.state.update { it.copy(error = "the network went away", playing = false) } },
+        // the source says it is over long before it is
+        Triple(100_000L, 100_000L) {
+            engine.state.update { it.copy(ended = true, playing = false) }
+            controller.onEvent(EngineEvent.Ended)
+        },
+        // there is nothing left to go on with
+        Triple(LENGTH, 0L) { engine.state.update { it.copy(error = "the network went away", playing = false) } },
+    ).forEach { (stopped, start, fail) ->
+        player(true) {
+            graph.prefs.set(HistoryPausedPref, true)
+            // why: opened paused and started by hand, so the retry plays by what the item did and not by how it was opened
+            controller.prepare(track("a"))
+            controller.nowPlaying.await { it?.loading == false }
+            controller.setPlaying(true)
+            engine.state.update { it.copy(positionMillis = stopped, durationMillis = LENGTH) }
+            fail()
+            controller.nowPlaying.await { it?.error != null }
+            controller.retry()
+            engine.loadCount.await { it == 2 }
+            assertEquals(start, engine.loaded.last().startMillis)
+            controller.nowPlaying.await { it?.loading == false && it.error == null }
+            assertTrue(engine.state.value.playing)
+        }
+    }
+
     @Test fun partsThatAreEpisodesFollowTheSetting() {
         player(true) {
             controller.play(work("season"))

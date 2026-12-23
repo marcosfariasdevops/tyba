@@ -4,6 +4,7 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.HttpFetcher
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.HttpResponse
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.parseUnsignedExtension
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.history.HistoryPausedPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.FakeEngine
 import io.gitlab.marcosfariasdev.tyba.sharedui.UiTest
@@ -36,7 +37,10 @@ class PlayingNowTest : UiTest() {
         val http = HttpFetcher { answers.removeFirst().await() }
         val graph = testFixture(newGraph = { d, clock -> testGraph(extensionHttp = http, db = d, clock = clock, defaultDispatcher = Dispatchers.Unconfined) }).graph
         val manifest = """{"id":"t.ext","name":"T","version":"1.0.0","minApi":"2.0.0","audience":"general","domains":["t.test"],"capabilities":["detail"]}"""
-        val code = """globalThis.extension = { async streams(id) { await http.get("https://t.test/" + id); return { streams: [{ url: "https://t.test/" + id + ".mp3", kind: "audio-only" }] }; } };"""
+        val code = """
+globalThis.extension = {
+  detail(id) { return { item: { id, type: "video", title: id, url: "https://t.test/" + id }, parts: id === "film" ? [{ id: "p1", title: "A" }, { id: "p2", title: "B" }] : undefined, partsKind: "parts" }; },
+  async streams(id) { if (id !== "e1") return { streams: [{ url: "https://t.test/" + id, kind: "progressive" }] }; await http.get("https://t.test/" + id); return { streams: [{ url: "https://t.test/" + id + ".mp3", kind: "audio-only" }] }; } };"""
         runBlocking { graph.extensions.installUnsigned(parseUnsignedExtension(manifest.encodeToByteArray(), code.encodeToByteArray()), approved = setOf("t.test")) }
         graph
     }
@@ -93,6 +97,39 @@ class PlayingNowTest : UiTest() {
         until { it.state == PlayingState.FAILED }.press(feed)
         until { it.holds(feed) && it.state == PlayingState.PLAYING }
         assertEquals(2, engine.loaded.size)
+        assertFalse(engine.navigation.first, "the item is not on its own back stack")
+    }
+
+    @Test fun inASessionAnItemThatFailedWhilePlayingStartsAgainToo() = runBlocking<Unit> {
+        val film = PlayItem("t.ext", "film", ContentType.VIDEO, "Film", "https://t.test/film")
+        val watch = lib.watchTogether
+        watch.host()
+        try {
+            ui.controller.open(film)
+            until { it.holds(film) && it.state == PlayingState.PLAYING }
+            engine.state.update { it.copy(error = "gone", playing = false) }
+            val loads = engine.loaded.size
+            until { it.state == PlayingState.FAILED }.press(film)
+            withTimeout(10_000) { engine.loadCount.first { it > loads } }
+            until { it.holds(film) && it.state != PlayingState.FAILED }
+            assertEquals(emptyList(), tapped)
+        } finally {
+            watch.end()
+        }
+    }
+
+    @Test fun aPartThatFailedStartsThatPartAgain() = runBlocking<Unit> {
+        lib.prefs.set(HistoryPausedPref, true)
+        val film = PlayItem("t.ext", "film", ContentType.VIDEO, "Film", "https://t.test/film")
+        until { it.item == null }.press(film)
+        until { it.holds(film) && it.state == PlayingState.PLAYING }
+        ui.controller.playPart(1)
+        withTimeout(10_000) { ui.controller.nowPlaying.first { it?.partIndex == 1 } }
+        engine.state.update { it.copy(error = "gone", playing = false) }
+        until { it.state == PlayingState.FAILED }.press(film)
+        withTimeout(10_000) { engine.loadCount.first { it == 3 } }
+        assertEquals("https://t.test/p2", engine.loaded.last().url)
+        assertFalse(ui.expanded)
     }
 
     @Test fun anItemThatEndedIsNoLongerHeld() = runBlocking<Unit> {
