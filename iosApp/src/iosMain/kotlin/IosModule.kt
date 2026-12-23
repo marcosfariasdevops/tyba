@@ -48,7 +48,7 @@ internal fun iosModule(scope: CoroutineScope, appVersion: suspend () -> String):
     includes(iosDatabaseModule)
     single<CoroutineScope>(AppScope) { scope }
     // why: with no vault bound the settings store keeps secrets in plain text (ADR 0023)
-    single<SecretVault> { RefusingVault }
+    single<SecretVault> { keychainVault() }
     single<Path>(DatabaseFile) { dataDir() / "tyba.db" }
     single<Path>(CacheDir) { appDir(NSCachesDirectory) }
     single<Path>(BooksDir) { dataDir() / "books" }
