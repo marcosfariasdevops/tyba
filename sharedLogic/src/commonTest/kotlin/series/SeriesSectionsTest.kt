@@ -240,6 +240,33 @@ class SeriesSectionsTest {
     }
 
     @Test
+    fun loadingAllGoesOnWhileThePageOfAReplacedOneIsOnItsWay() {
+        val gate = CompletableDeferred<Unit>()
+        var asks = 0
+        lateinit var rig: Rig
+        rig = Rig(
+            cursor = "p2",
+            paging = { w ->
+                if (++asks == 1) gate.await()
+                SectionWalk(rig.library.seriesRepository, SECTIONS_SRC, w.ref, w.items + entry("c3"), null)
+            },
+        )
+        rig.run {
+            holder.show(show)
+            until { it.pages["s1"]?.generation == 0 }
+            holder.more("s1")
+            while (asks < 1) kotlinx.coroutines.yield()
+            holder.reload()
+            holder.rest("s1")
+            kotlinx.coroutines.yield()
+            gate.complete(Unit)
+            until { it.loadingRest.isEmpty() }
+            assertEquals(listOf("c1", "c3"), page("s1")!!.items.map { it.itemId })
+            assertNull(page("s1")!!.next)
+        }
+    }
+
+    @Test
     fun progressFollowsTheLoadedIds() {
         Rig(chosenSection = "s2", loader = { id, _ -> listOf(entry("$id-a"), entry("$id-b")) }).run {
             holder.show(show)
