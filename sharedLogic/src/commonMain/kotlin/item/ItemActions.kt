@@ -38,7 +38,7 @@ public enum class DownloadOffer {
     /** No download row: Download starts one. */
     AVAILABLE,
 
-    /** Failed or its file is missing: Download retries it ([DownloadManager.download] resumes). */
+    /** Failed or its file is missing: Download retries it, in the format it names ([DownloadManager.download] resumes the row or switches it). */
     RETRY,
 
     /** Queued, running or paused. */
@@ -178,8 +178,10 @@ internal fun itemActions(item: PlayItem, context: ItemContext, state: ItemState)
             addAll(builtins)
             add(ItemAction.SaveToPlaylist)
             val offer = if (state.downloadKnown) downloadOffer(state.download, context.live, context.offline, context.choice) else null
+            // why: a plain retry picks no format, so it names the row's own and not what plays
+            val audioOnly = if (offer == DownloadOffer.RETRY) state.download?.audioOnly == true else context.audioOnly
             // why: in the player audioOnly means "already audio", which drops the audio-only choice; an audiobook gets one Download (docs/library.md)
-            if (offer != null) add(ItemAction.Download(offer, context.audioOnly || item.type.downloadsChapters))
+            if (offer != null) add(ItemAction.Download(offer, audioOnly || item.type.downloadsChapters))
         }
     }
 }

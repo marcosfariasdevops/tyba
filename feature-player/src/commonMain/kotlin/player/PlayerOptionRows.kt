@@ -59,12 +59,13 @@ fun choicesOption(row: OptionRow.Menu, audiobook: Boolean, controller: PlayerCon
 @Composable
 fun toggleOption(row: OptionRow.Toggle, controller: PlayerController): OptRow.Toggle = OptRow.Toggle(optionIcon(row.id), optionTitle(row.id), row.on) { controller.perform(row.command) }
 
+/** How timed comments and chat are drawn, one of [offered]. */
 @Composable
-fun commentsOption(mode: CommentsMode, onMode: (CommentsMode) -> Unit): OptRow.Sub = OptRow.Sub(
+fun commentsOption(mode: CommentsMode, onMode: (CommentsMode) -> Unit, offered: List<CommentsMode> = CommentsMode.entries): OptRow.Sub = OptRow.Sub(
     Icons.AutoMirrored.Filled.Comment,
     stringResource(PlayerRes.string.player_comments),
     stringResource(commentsModeLabel(mode)),
-    CommentsMode.entries.map { m -> OptRow.Choice(stringResource(commentsModeLabel(m)), m == mode) { onMode(m) } },
+    offered.map { m -> OptRow.Choice(stringResource(commentsModeLabel(m)), m == mode) { onMode(m) } },
 )
 
 @Composable

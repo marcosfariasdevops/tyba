@@ -22,6 +22,8 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.Stable
+import androidx.compose.runtime.State
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -84,8 +86,12 @@ private fun removeWithUndo(queue: PlayerQueue, notices: Notices, entry: QueueEnt
     notices.showSuspending(message, undo) { queue.onRestore(entry, index) }
 }
 
-/** How the audio page lists the queue (docs/player.md): small square covers, each row's length after its creator, and [leftMillis] for the one playing. */
-class CoverRows(val leftMillis: Long?)
+/**
+ * How the audio page lists the queue (docs/player.md): small square covers, each row's length after its creator, and [leftSeconds] for the one playing.
+ * Keep one for as long as the page shows: only the row playing reads the time, so the others stay as they are while it runs.
+ */
+@Stable
+class CoverRows(val leftSeconds: State<Long?>)
 
 /** The queue; [covers] sets the audio page's rows, whose Clear played and Clear are under the list instead of over it. */
 @Composable
@@ -126,7 +132,7 @@ fun QueuePanel(
                     Box(Modifier.reorderShift(reorder, e.id)) {
                         SwipeToRemove({ removeWithUndo(queue, notices, e, i, removed, undo) }) {
                             if (covers != null) {
-                                CoverRow(item, menu, { queue.onPlay(e) }, isNow, covers.leftMillis, rowModifier, remove, moves, grip)
+                                CoverRow(item, menu, { queue.onPlay(e) }, isNow, covers.leftSeconds, rowModifier, remove, moves, grip)
                             } else {
                                 MediaRow(
                                     MediaItemUi(item),
@@ -178,20 +184,21 @@ private fun ClearButtons(queue: PlayerQueue, played: Boolean) = Row(Modifier.fil
 
 private val COVER = 48.dp
 
-/** A row of the audio page's queue; the one playing ([now]) is on a ground of its own and shows [leftMillis]. */
+/** A row of the audio page's queue; the one playing ([now]) is on a ground of its own and shows [leftSeconds]. */
 @Composable
 private fun CoverRow(
     item: PlayItem,
     menu: ItemMenuEvents,
     onPlay: () -> Unit,
     now: Boolean,
-    leftMillis: Long?,
+    leftSeconds: State<Long?>,
     modifier: Modifier,
     actions: List<ItemAction>,
     moves: List<CustomAccessibilityAction>,
     trailing: @Composable RowScope.() -> Unit,
 ) {
-    val time = if (now && leftMillis != null) stringResource(PlayerRes.string.audio_time_left, formatTime(leftMillis)) else item.durationSeconds?.let(::duration)
+    val left = if (now) leftSeconds.value else null
+    val time = if (left != null) stringResource(PlayerRes.string.audio_time_left, formatTime(left * 1000)) else item.durationSeconds?.let(::duration)
     val scheme = MaterialTheme.colorScheme
     val shape = MaterialTheme.shapes.medium
     // why: the row writes in the surface's colours, which cannot be read on the high contrast theme's container

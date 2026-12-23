@@ -299,7 +299,7 @@ fun PlayerScreen(player: PlayerUi, onCollapse: () -> Unit, modifier: Modifier = 
         s.showTab(tab)
         openSheet(comments = false)
     }
-    // why: a track that loads keeps the page of the one before it, so an album does not blink between the two pages
+    // why: an item that loads keeps the page of the one before it, so an album does not blink between the two pages and a video podcast keeps its surface
     val lastPage = remember(player) { AudioPageNow() }
     val audioPage = np?.let { showsAudioPage(it, es, lastPage.shown) } == true && !fullscreen
     SideEffect { if (np != null && !fullscreen) lastPage.shown = audioPage }
@@ -324,6 +324,8 @@ fun PlayerScreen(player: PlayerUi, onCollapse: () -> Unit, modifier: Modifier = 
             if (sheetComments && (sheetOpen || !cardFocus.requestFocus())) focus.requestFocus()
         }
     }
+    SideEffect { viewModel.readCaptions(np?.takeIf { audioPage }) }
+    val captions by viewModel.captions.collectAsStateWithLifecycle()
     LoadTimedComments(comments.track, es.positionMillis)
     val bookmarkItem = np?.item
     val bookmarks = state.bookmarks
@@ -345,6 +347,7 @@ fun PlayerScreen(player: PlayerUi, onCollapse: () -> Unit, modifier: Modifier = 
     // why: the audio and the video page take each other's place with the control that had the focus, and with no focus the keys would reach nothing.
     // A menu of the page that left holds the window's focus for a frame or two more, so the player asks again until that is over
     LaunchedEffect(audioPage) {
+        if (audioPage) s.leaveVideo()
         repeat(FOCUS_FRAMES) {
             withFrameNanos {}
             focus.requestFocus()
@@ -398,7 +401,7 @@ fun PlayerScreen(player: PlayerUi, onCollapse: () -> Unit, modifier: Modifier = 
             val n = np
             if (n != null && audioPage) {
                 AudioPlayer(
-                    player, n, es, queue,
+                    player, remember(n, captions) { if (n.transcript.isEmpty()) n.copy(transcript = captions) else n }, es, queue,
                     remember(s, viewModel) { AudioPlayerEvents(s::collapse, s::addBookmark, s::toggleStats, viewModel::setCommentsMode, viewModel::setPanelWidth) },
                     data = AudioPanelData(comments, marks, done, channel),
                     segmentColors = state.segmentColors,
@@ -718,9 +721,9 @@ private fun PlaybackFailure(n: NowPlaying, controller: PlayerController, extensi
     }
 }
 
-/** Whether the page last shown was the audio one; it is read as the next is chosen and draws nothing itself. */
+/** Whether the page last shown was the audio one, null before the first; it is read as the next is chosen and draws nothing itself. */
 private class AudioPageNow {
-    var shown = false
+    var shown: Boolean? = null
 }
 
 private val MainOnly = ThreePaneScaffoldValue(PaneAdaptedValue.Expanded, PaneAdaptedValue.Hidden, PaneAdaptedValue.Hidden)

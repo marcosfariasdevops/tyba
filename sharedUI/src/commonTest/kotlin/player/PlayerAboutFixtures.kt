@@ -49,7 +49,7 @@ internal fun richPlaying(live: Boolean = false, type: ContentType = ContentType.
 /** An item whose source gave a title and nothing else. */
 internal fun sparsePlaying(type: ContentType = ContentType.VIDEO) = NowPlaying(PlayItem("t.ext", "z", type, "Untitled", ""), loading = false, detail = Detail(Item("z", type, "Untitled", "")))
 
-/** [content] with the actions the player gives its parts, over [graph], and [upNext] as the source's suggestions; the source is called "Fixture Tube". */
+/** [content] with the actions the player gives its parts, over [graph]; the source is called "Fixture Tube" and [upNext] is what it relates to the item. */
 @Composable
 internal fun PlayerActionsTestHost(graph: TestGraph, upNext: UpNext = UpNext(emptyList(), false), content: @Composable () -> Unit) {
     val scope = rememberCoroutineScope()

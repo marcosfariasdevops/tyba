@@ -10,7 +10,15 @@
         <item quantity="one">%1$d seção</item>
         <item quantity="other">%1$d seções</item>
     </plurals>
+    <plurals name="browse_languages">
+        <item quantity="one">%1$d idioma</item>
+        <item quantity="other">%1$d idiomas</item>
+    </plurals>
     <string name="browse_hint_type">Buscar em %1$s</string>
+    <plurals name="browse_hint_type_in">
+        <item quantity="one">Buscar %1$s em %2$d fonte</item>
+        <item quantity="other">Buscar %1$s em %2$d fontes</item>
+    </plurals>
     <string name="browse_hint_source">Buscar em %1$s</string>
     <string name="browse_manage">Gerenciar prateleiras</string>
     <string name="browse_manage_hint">Fixe as seções que você quer no Explorar. Cada tipo mostra suas prateleiras fixadas nesta ordem.</string>

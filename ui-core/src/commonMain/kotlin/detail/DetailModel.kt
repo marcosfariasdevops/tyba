@@ -20,16 +20,19 @@ import io.gitlab.marcosfariasdev.tyba.uicore.resources.detail_fact_creator
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.detail_fact_duration
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.detail_fact_entries
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.detail_fact_genres
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.detail_fact_items
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.detail_fact_likes
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.detail_fact_narrator
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.detail_fact_original_title
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.detail_fact_published
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.detail_fact_rating
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.detail_fact_schedule
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.detail_fact_source
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.detail_fact_status
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.detail_fact_subscribers
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.detail_fact_tags
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.detail_fact_type
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.detail_fact_updated
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.detail_fact_views
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.detail_fact_work
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.detail_fact_year
@@ -102,7 +105,7 @@ sealed interface DetailArt {
     @Immutable
     class Portrait(val imageUrl: String? = null, val source: String? = null) : DetailArt
 
-    /** A playlist's first covers, each from the source in its place in [sources] (the page's own where that has none); without any, [emptyIcon]. */
+    /** A playlist's first covers in a square, each from the source in its place in [sources] (the page's own where that has none); without any, [emptyIcon]. */
     @Immutable
     class Collage(val thumbnails: List<String?>, val sources: List<String?> = emptyList(), val emptyIcon: ImageVector = Icons.AutoMirrored.Filled.PlaylistPlay) : DetailArt
 }
@@ -173,14 +176,15 @@ class DetailAction(val label: String, val icon: ImageVector, val enabled: Boolea
 /**
  * How far the user is. With [term], [finished] entries of [total] ("3 of 12 chapters"); without it, a position in one publication
  * (seconds, pages) that only the bar shows, with [location] as its words ("12:30 of 40:00"). An unknown [total] draws no bar and no percent.
+ * [label] counts in words of its own what no term names ("2 of 7 watched"), and [begun] is the share of the next entry already done, which only the bar shows.
  */
 @Immutable
-class DetailProgress(val finished: Int, val total: Int? = null, val term: EntryTerm? = null, val location: String? = null) {
+class DetailProgress(val finished: Int, val total: Int? = null, val term: EntryTerm? = null, val location: String? = null, val label: String? = null, val begun: Float = 0f) {
     // why: a source that counts fewer entries than the user finished does not know the total, so it gives no share of it
     val knownTotal: Int? get() = total?.takeIf { it > 0 && it >= finished }
 
     /** The finished share, or null while the total is unknown. */
-    val fraction: Float? get() = knownTotal?.let { finished.coerceAtLeast(0).toFloat() / it }
+    val fraction: Float? get() = knownTotal?.let { ((finished.coerceAtLeast(0) + begun.coerceIn(0f, 1f)) / it).coerceAtMost(1f) }
 }
 
 /** Everything else known about it. The identity's own facts are added by the page; an empty part has no heading. */
@@ -245,8 +249,15 @@ enum class DetailFactKind(val label: StringResource) {
     YEAR(CoreRes.string.detail_fact_year),
     PUBLISHED(CoreRes.string.detail_fact_published),
     STATUS(CoreRes.string.detail_fact_status),
+
+    /** How often it publishes, from the days of what it published. */
+    SCHEDULE(CoreRes.string.detail_fact_schedule),
     ENTRIES(CoreRes.string.detail_fact_entries),
+
+    /** What a playlist holds, which are no entries of a work. */
+    ITEMS(CoreRes.string.detail_fact_items),
     DURATION(CoreRes.string.detail_fact_duration),
+    UPDATED(CoreRes.string.detail_fact_updated),
     RATING(CoreRes.string.detail_fact_rating),
     SUBSCRIBERS(CoreRes.string.detail_fact_subscribers),
     VIEWS(CoreRes.string.detail_fact_views),

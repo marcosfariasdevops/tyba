@@ -304,4 +304,89 @@ class SeriesSectionsTest {
             assertNull(music.shelf)
         }
     }
+
+    private val repository = testGraph().seriesRepository
+
+    private fun SectionWalk.with(vararg ids: String, cursor: String? = null) = SectionWalk(repository, source, ref, items + ids.map(::entry), cursor)
+
+    @Test
+    fun theRestOfASectionLoadsInOneGo() {
+        val gate = CompletableDeferred<Unit>()
+        Rig(cursor = "p2", paging = {
+            gate.await()
+            if (it.cursor == "p2") it.with("c2", cursor = "p3") else it.with("c3")
+        }).run {
+            holder.show(show)
+            until { it.pages["s1"]?.generation == 0 }
+            holder.rest("s1")
+            until { "s1" in it.loadingRest }
+            gate.complete(Unit)
+            until { it.loadingRest.isEmpty() }
+            assertEquals(listOf("c1", "c2", "c3"), page("s1")!!.items.map { it.itemId })
+            // why: nothing is left, so nothing starts
+            holder.rest("s1")
+            assertTrue(holder.state.value.loadingRest.isEmpty())
+        }
+    }
+
+    @Test
+    fun theRestWaitsForThePageOnItsWay() {
+        val gate = CompletableDeferred<Unit>()
+        val cursors = mutableListOf<String?>()
+        Rig(cursor = "p2", paging = {
+            cursors += it.cursor
+            gate.await()
+            if (it.cursor == "p2") it.with("c2", cursor = "p3") else it.with("c3")
+        }).run {
+            holder.show(show)
+            until { it.pages["s1"]?.generation == 0 }
+            holder.more("s1")
+            holder.rest("s1")
+            until { "s1" in it.loadingRest }
+            assertEquals(listOf("c1"), page("s1")!!.items.map { it.itemId })
+            gate.complete(Unit)
+            until { it.loadingRest.isEmpty() }
+            assertEquals(listOf("c1", "c2", "c3"), page("s1")!!.items.map { it.itemId })
+            assertEquals(listOf<String?>("p2", "p3"), cursors)
+        }
+    }
+
+    @Test
+    fun aFailureOfTheRestKeepsWhatArrivedAndGoesOnFromThere() {
+        var down = true
+        Rig(cursor = "p2", paging = {
+            if (it.cursor == "p2") {
+                it.with("c2", cursor = "p3")
+            } else {
+                check(!down) { "boom" }
+                it.with("c3")
+            }
+        }).run {
+            holder.show(show)
+            until { it.pages["s1"]?.generation == 0 }
+            holder.rest("s1")
+            until { it.pages["s1"]?.error != null && it.loadingRest.isEmpty() }
+            assertEquals(listOf("c1", "c2"), page("s1")!!.items.map { it.itemId })
+            assertNull(page("s1")!!.next)
+            assertTrue(page("s1")!!.partial)
+            down = false
+            holder.rest("s1")
+            until { it.pages["s1"]?.items?.size == 3 && it.loadingRest.isEmpty() }
+            assertNull(page("s1")!!.error)
+            assertFalse(page("s1")!!.partial)
+        }
+    }
+
+    @Test
+    fun pagesThatNeverEndStopAtTheCap() {
+        var asked = 0
+        Rig(cursor = "p0", paging = { it.with(cursor = "p${++asked}") }).run {
+            holder.show(show)
+            until { it.pages["s1"]?.generation == 0 }
+            holder.rest("s1", maxPages = 3)
+            until { it.loadingRest.isEmpty() }
+            assertEquals(3, asked)
+            assertTrue(page("s1")!!.partial)
+        }
+    }
 }

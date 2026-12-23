@@ -7,6 +7,10 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.CreatorRef
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Detail
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Item
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Page
+import io.gitlab.marcosfariasdev.tyba.extensionapi.Stream
+import io.gitlab.marcosfariasdev.tyba.extensionapi.StreamKind
+import io.gitlab.marcosfariasdev.tyba.extensionapi.Streams
+import io.gitlab.marcosfariasdev.tyba.extensionapi.Subtitle
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.integrations.IntegrationSwitch
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.integrations.Votes
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.integrations.pref
@@ -18,8 +22,10 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.CommentsMode
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.CommentsModePref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.NowPlaying
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.PlayerPanelWidthPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.SubtitlesLanguagePref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.Surface
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.stream.StreamRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.stream.TranscriptCue
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LinkTrustUseCase
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.TitleLanguagesUseCase
 import io.gitlab.marcosfariasdev.tyba.sharedui.joinViewModels
@@ -86,6 +92,8 @@ class PlayerViewModelTest {
     private class TestStreams(base: StreamRepository) : StreamRepository by base {
         val sorts = mutableMapOf<String, CompletableDeferred<List<CommentSort>>>()
 
+        override suspend fun captionLines(captions: Subtitle, headers: Map<String, String>): List<TranscriptCue> = listOf(TranscriptCue(0, 1_000, captions.language))
+
         override fun commentSurfaces(source: String, sourceId: String?, live: Boolean): Flow<CommentSurfaces> = flowOf(CommentSurfaces(below = Surface()))
 
         // why: a source a test gives no sorts offers none, so its comments still load
@@ -119,6 +127,20 @@ class PlayerViewModelTest {
         assertNull(vm.uiState.first { it.comments.surfaces != null }.votes)
         graph.prefs.set(IntegrationSwitch.RYD.pref, true)
         assertEquals(Votes(likes = 10, dislikes = 2), vm.uiState.first { it.votes != null }.votes)
+    }
+
+    @Test fun theAudioPageReadsCaptionsInTheLanguageOfTheUser() = runTest {
+        val graph = testGraph()
+        val vm = viewModel(graph, TestStreams(graph.streams))
+        backgroundScope.launch { vm.captions.collect {} }
+        val streams = Streams(listOf(Stream("https://x/a.mp3", StreamKind.PROGRESSIVE)), subtitles = listOf(Subtitle("https://x/en.vtt", "en"), Subtitle("https://x/pt.vtt", "pt")))
+        val n = NowPlaying(item("a").copy(type = ContentType.PODCAST), loading = false, streams = streams)
+        vm.readCaptions(n)
+        assertEquals("en", vm.captions.first { it.isNotEmpty() }.single().text)
+        graph.prefs.set(SubtitlesLanguagePref, "pt")
+        vm.captions.first { it.singleOrNull()?.text == "pt" }
+        vm.readCaptions(null)
+        vm.captions.first { it.isEmpty() }
     }
 
     @Test fun theQueueIsListedAndCleared() = runTest {

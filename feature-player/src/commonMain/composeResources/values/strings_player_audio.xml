@@ -12,4 +12,5 @@
     <string name="audio_bookmark">Bookmark</string>
     <string name="audio_options">Playback options</string>
     <string name="audio_all_comments">All comments</string>
+    <string name="audio_muted">Muted</string>
 </resources>

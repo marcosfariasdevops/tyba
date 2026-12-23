@@ -50,7 +50,7 @@ class PlaylistOriginTest : UiTest() {
 
     @Test fun aLocalPlaylistSaysSoAndCanBeRenamed() = runComposeUiTest(900, 1200) {
         open("L", Playlist(name = "L"))
-        onNodeWithText("Local", substring = true).assertExists()
+        onNodeWithText("0 items · Local").assertExists()
         onNode(more).performClick()
         waitUntilAtLeastOneExists(hasText("Rename"), 10_000)
     }

@@ -10,7 +10,6 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -284,7 +283,7 @@ private enum class ArtSize(val portrait: Dp, val square: Dp, val landscape: Dp, 
 private fun DetailArt.height(size: ArtSize): Dp = when (this) {
     is DetailArt.Cover -> size.width(shape) / shape.aspect
     is DetailArt.Portrait -> size.avatar
-    is DetailArt.Collage -> size.landscape / CardShape.LANDSCAPE.aspect
+    is DetailArt.Collage -> size.square
 }
 
 @Composable
@@ -313,7 +312,7 @@ private fun DetailArtwork(art: DetailArt, identity: DetailIdentity, size: ArtSiz
         // why: an initial or a face would name a blurred creator, and a mosaic shows its covers, so a blurred page draws neither
         is DetailArt.Portrait -> Avatar(if (blurred) "" else identity.title, art.imageUrl.takeUnless { blurred }, size.avatar, art.source ?: identity.source, onArt)
 
-        is DetailArt.Collage -> Box(Modifier.width(size.landscape).aspectRatio(CardShape.LANDSCAPE.aspect).clip(shape)) {
+        is DetailArt.Collage -> Box(Modifier.size(size.square).clip(shape).testTag("detail-collage")) {
             val thumbnails = if (blurred) emptyList() else art.thumbnails
             Mosaic(thumbnails, art.emptyIcon, Modifier.matchParentSize(), thumbnails.indices.map { art.sources.getOrNull(it) ?: identity.source }, onArt)
         }
@@ -535,7 +534,7 @@ private fun DetailProgressSummary(progress: DetailProgress, modifier: Modifier =
     val term = progress.term
     val total = progress.knownTotal
     val counted = when {
-        term == null -> null
+        term == null -> progress.label
         total != null -> stringResource(CoreRes.string.detail_progress_of, progress.finished, entryCountText(term, total))
         progress.finished > 0 -> stringResource(CoreRes.string.detail_progress_finished, entryCountText(term, progress.finished))
         else -> null

@@ -10,7 +10,15 @@
         <item quantity="one">%1$d section</item>
         <item quantity="other">%1$d sections</item>
     </plurals>
+    <plurals name="browse_languages">
+        <item quantity="one">%1$d language</item>
+        <item quantity="other">%1$d languages</item>
+    </plurals>
     <string name="browse_hint_type">Search %1$s</string>
+    <plurals name="browse_hint_type_in">
+        <item quantity="one">Search %1$s in %2$d source</item>
+        <item quantity="other">Search %1$s in %2$d sources</item>
+    </plurals>
     <string name="browse_hint_source">Search %1$s</string>
     <string name="browse_manage">Manage shelves</string>
     <string name="browse_manage_hint">Pin the sections you want on Browse. Each type shows its pinned shelves in this order.</string>

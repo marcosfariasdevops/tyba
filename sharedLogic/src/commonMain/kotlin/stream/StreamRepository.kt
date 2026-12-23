@@ -101,6 +101,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.segmentActionPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.segmentColorPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefStore
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.read
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.subtitle.subtitleCues
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.AniListClient
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.TrackerService
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.ExternalRef
@@ -143,6 +144,9 @@ public interface StreamRepository {
      * the item plays; a body over 2 MB counts as not fetched. The best transcript that fetches and is timed wins.
      */
     public suspend fun podcastExtras(source: String, itemId: String): PodcastExtras
+
+    /** The lines of [captions], a track of streams played with [headers], to read as a transcript; empty when they cannot be read. */
+    public suspend fun captionLines(captions: Subtitle, headers: Map<String, String>): List<TranscriptCue>
 
     /** True when [source] is installed and its bundle implements `comments` (API 1.18.0). */
     public suspend fun hasComments(source: String, sourceId: String?): Boolean
@@ -264,6 +268,8 @@ public class RoomStreamRepository(
         }
         return PodcastExtras(chapters, vtt)
     }
+
+    override suspend fun captionLines(captions: Subtitle, headers: Map<String, String>): List<TranscriptCue> = subtitleCues(captions, headers, http, ioDispatcher)
 
     // why: a podcast feed's chapters and transcript are optional, so what an outsider's server or file throws leaves them out
     private suspend fun fetchText(url: String): String? = runCatchingExceptions { http.getCapped(url, EXTRAS_MAX_BYTES)?.decodeToString() }.getOrNull()

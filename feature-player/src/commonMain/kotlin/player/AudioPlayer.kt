@@ -78,6 +78,7 @@ import androidx.compose.material3.rememberBottomSheetScaffoldState
 import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -114,11 +115,13 @@ import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.coerceAtLeast
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentRating
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.LocalizedText
 import io.gitlab.marcosfariasdev.tyba.extensionapi.SegmentCategory
 import io.gitlab.marcosfariasdev.tyba.featureplayer.resources.PlayerRes
 import io.gitlab.marcosfariasdev.tyba.featureplayer.resources.audio_bookmark
+import io.gitlab.marcosfariasdev.tyba.featureplayer.resources.audio_muted
 import io.gitlab.marcosfariasdev.tyba.featureplayer.resources.audio_next_in_queue
 import io.gitlab.marcosfariasdev.tyba.featureplayer.resources.audio_options
 import io.gitlab.marcosfariasdev.tyba.featureplayer.resources.audio_play_video
@@ -148,6 +151,7 @@ import io.gitlab.marcosfariasdev.tyba.featureplayer.resources.player_time_show_r
 import io.gitlab.marcosfariasdev.tyba.featureplayer.resources.player_unmute
 import io.gitlab.marcosfariasdev.tyba.featureplayer.resources.player_volume
 import io.gitlab.marcosfariasdev.tyba.featureplayer.resources.player_volume_boost_value
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.Gesture
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.GestureSettings
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ContentVisibility
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.CardShape
@@ -169,6 +173,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.BackHandler
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.IconAction
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ItemAction
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ItemMenu
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalContentGate
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalNotices
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.PlayerUi
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SeekBar
@@ -186,12 +191,14 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.creatorLink
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.formatEndsAt
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.formatRemainingTime
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.formatTime
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.masked
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.paneSizeClass
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberBranded
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberPerform
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberThumbnailCandidates
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberTitleLanguage
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberVisibility
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.shows
 import io.gitlab.marcosfariasdev.tyba.sharedui.detail.Backdrop
 import io.gitlab.marcosfariasdev.tyba.sharedui.detail.DetailArt
 import io.gitlab.marcosfariasdev.tyba.sharedui.detail.backdropColour
@@ -283,7 +290,8 @@ fun AudioPlayer(
     val framed = !window.compactHeight && !window.compactWidth
     val titleLanguage = rememberTitleLanguage(titleLanguages, n.item.source, n.item.itemId, n.detail?.item, n.detail, kept)
     val page = @Composable { m: Modifier -> AudioPage(player, n, es, queue, events, data, segmentColors, titleLanguage.text, gestures, showStats, m, failure) }
-    val panel = @Composable { m: Modifier -> AudioPanel(player, n, es, queue, data, titleLanguage, m) }
+    var tab by rememberSaveable { mutableStateOf<AudioTab?>(null) }
+    val panel = @Composable { m: Modifier -> AudioPanel(player, n, es, queue, data, titleLanguage, tab, { tab = it }, m) }
     Column(modifier.fillMaxSize().background(if (framed) MaterialTheme.colorScheme.surfaceContainerLow else MaterialTheme.colorScheme.surface)) {
         if (titleBar) {
             WindowButtonStrip()
@@ -379,22 +387,31 @@ private fun QueueSheet(sheet: SheetState, n: NowPlaying, queue: PlayerQueue, fra
 
 private val SHEET_HANDLE = 28.dp
 
-/** What plays after [n], as autoplay picks it: the next part, the queue, the next entry, then what the source relates to it. Null when nothing does. */
+/** The title of what plays next, and whether it is from the queue. */
+private class NextPlay(val title: String, val queued: Boolean = false)
+
+/**
+ * What plays after [n], as autoplay picks it: the next part, the queue, the next entry, then what the source relates to it. What the content gate hides is
+ * left out and the title of what it blurs is masked, as in the panel's lists. Null when nothing plays next.
+ */
 @Composable
-private fun nextTitle(n: NowPlaying, queue: PlayerQueue): String? {
+private fun nextPlay(n: NowPlaying, queue: PlayerQueue): NextPlay? {
+    val gate = LocalContentGate.current
+    val source = n.item.source
     val related = LocalPlayerActions.current.upNext()
+    fun title(source: String, rating: ContentRating?, title: String) = if (gate.visibility(source, rating) == ContentVisibility.BLUR) title.masked() else title
     val part = partPosition(n)?.let { n.parts.getOrNull((n.partIndex ?: -1) + 1) }
-    val entry = n.takeIf(::showsEntries)?.entries?.getOrNull((n.entryIndex ?: -1) + 1)
-    return part?.title
-        ?: queue.entries.upNext().firstOrNull()?.title
-        ?: entry?.let { numberedTitle(it.entry?.number, it.title) }
-        ?: related.items.firstOrNull()?.title.takeIf { !related.hidden }
+    val queued = queue.entries.upNext().firstOrNull { gate.shows(it.source, it.contentRating) }
+    val entry = n.takeIf(::showsEntries)?.let { it.entries.drop((it.entryIndex ?: -1) + 1) }?.firstOrNull { gate.shows(source, it.contentRating) }
+    return part?.let { NextPlay(it.title) }
+        ?: queued?.let { NextPlay(title(it.source, it.contentRating, it.title), queued = true) }
+        ?: entry?.let { NextPlay(title(source, it.contentRating, numberedTitle(it.entry?.number, it.title))) }
+        ?: related.items.takeIf { !related.hidden }?.firstOrNull { gate.shows(source, it.contentRating) }?.let { NextPlay(title(source, it.contentRating, it.title)) }
 }
 
 @Composable
 private fun NextUp(n: NowPlaying, queue: PlayerQueue, short: Boolean, onOpen: () -> Unit) {
-    val next = nextTitle(n, queue)
-    val queued = partPosition(n) == null && queue.entries.upNext().isNotEmpty()
+    val next = nextPlay(n, queue)
     Row(
         Modifier.fillMaxWidth().clickable(onClickLabel = stringResource(PlayerRes.string.audio_queue_open), role = Role.Button, onClick = onOpen).padding(horizontal = Spacing.xl).heightIn(min = if (short) Sizes.touchTarget else PEEK - SHEET_HANDLE).testTag("audio-next"),
         verticalAlignment = if (short) Alignment.CenterVertically else Alignment.Top,
@@ -402,14 +419,14 @@ private fun NextUp(n: NowPlaying, queue: PlayerQueue, short: Boolean, onOpen: ()
         Column(Modifier.weight(1f)) {
             if (!short) {
                 Text(
-                    stringResource(if (queued) PlayerRes.string.audio_next_in_queue else CoreRes.string.queue_up_next),
+                    stringResource(if (next?.queued == true) PlayerRes.string.audio_next_in_queue else CoreRes.string.queue_up_next),
                     style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.primary,
                     maxLines = 1,
                 )
             }
             Text(
-                next ?: stringResource(CoreRes.string.queue_empty),
+                next?.title ?: stringResource(CoreRes.string.queue_empty),
                 Modifier.padding(top = if (short) 0.dp else Spacing.sm),
                 style = if (next == null) MaterialTheme.typography.bodyMedium else MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Medium),
                 maxLines = 1,
@@ -440,8 +457,12 @@ private fun AudioPage(
     val candidates = rememberThumbnailCandidates(n.item, CardShape.SQUARE)
     var loaded by remember(n.item.source, n.item.itemId) { mutableStateOf<String?>(null) }
     val colour = backdropColour(remember(candidates, n.item.type) { DetailArt.Cover(candidates, n.item.type, CardShape.SQUARE) }, n.item.source, blurred, loaded)
+    val scroll = rememberScrollState()
+    val atTop by remember(scroll) { derivedStateOf { scroll.value == 0 } }
+    // why: the cover scrolls with a page taller than its window, so it takes only the swipe that collapses, and not while there is page above to scroll back to
+    val swipes = gestures.copy(off = gestures.off + Gesture.SWIPE_UP_FULLSCREEN + setOfNotNull(Gesture.SWIPE_DOWN_MINIMIZE.takeIf { !atTop }))
     val cover = @Composable { m: Modifier ->
-        Box(m.testTag("audio-cover").playerGestures(gestures, fullscreen = false, setFullscreen = {}, onMinimize = events.onCollapse, onVolumeByHeightFraction = {}, onBrightnessByHeightFraction = {}, onLevelEnd = {})) {
+        Box(m.testTag("audio-cover").playerGestures(swipes, fullscreen = false, setFullscreen = {}, onMinimize = events.onCollapse, onVolumeByHeightFraction = {}, onBrightnessByHeightFraction = {}, onLevelEnd = {})) {
             Thumbnail(
                 candidates, n.item.type, Modifier.fillMaxSize(), shape = MaterialTheme.shapes.extraLarge, aspect = CardShape.SQUARE.aspect, itemSource = n.item.source, decorative = true,
                 blurred = blurred, typeBadge = false, onLoaded = { loaded = it },
@@ -473,7 +494,7 @@ private fun AudioPage(
                             Column(Modifier.weight(1f).heightIn(max = room).verticalScroll(rememberScrollState()), horizontalAlignment = Alignment.CenterHorizontally) { controls(Modifier) }
                         }
                     } else {
-                        CoverOverControls(room, Modifier.verticalScroll(rememberScrollState()), cover = { cover(Modifier) }) { controls(Modifier.padding(horizontal = side)) }
+                        CoverOverControls(room, Modifier.verticalScroll(scroll), cover = { cover(Modifier) }) { controls(Modifier.padding(horizontal = side)) }
                     }
                 }
             }
@@ -692,7 +713,7 @@ private fun Transport(n: NowPlaying, es: EngineState, live: Boolean, queue: Play
             {
                 scope.launch {
                     val before = queue.onShuffle()
-                    notices.showSuspending(shuffled, undo) { queue.onOrder(before) }
+                    notices.showLatest("shuffle", shuffled, undo) { queue.onOrder(before) }
                 }
             },
             enabled = queue.entries.upNext().size > 1,
@@ -767,8 +788,9 @@ private fun Chips(
         if (!c.live) AssistChip(onBookmark, { Text(stringResource(PlayerRes.string.audio_bookmark)) }, Modifier.testTag("audio-bookmark"))
         // why: a phone has its volume keys, and the slider in Playback options
         if (wide) {
+            val muted = stringResource(PlayerRes.string.audio_muted)
             Box {
-                AssistChip({ onMenu(AudioMenu.VOLUME) }, { Text(stringResource(PlayerRes.string.player_volume)) }, Modifier.testTag("audio-volume"), leadingIcon = if (c.muted) ({ Icon(Icons.AutoMirrored.Filled.VolumeOff, stringResource(PlayerRes.string.player_unmute), Modifier.size(AssistChipDefaults.IconSize)) }) else null)
+                AssistChip({ onMenu(AudioMenu.VOLUME) }, { Text(stringResource(PlayerRes.string.player_volume)) }, Modifier.testTag("audio-volume").semantics { if (c.muted) stateDescription = muted }, leadingIcon = if (c.muted) ({ Icon(Icons.AutoMirrored.Filled.VolumeOff, null, Modifier.size(AssistChipDefaults.IconSize)) }) else null)
                 DropdownMenu(volumeOpen, onDismiss) { VolumePanel(c, controller, Modifier.width(VOLUME)) }
             }
         }
@@ -800,6 +822,9 @@ private fun VolumePanel(c: ControlState, controller: PlayerController, modifier:
     }
 }
 
+/** How the comments show on a page with no picture to draw them over: in the panel, whichever of the two the setting is. */
+private fun CommentsMode.withoutPicture() = if (this == CommentsMode.OVERLAY) CommentsMode.PANEL else this
+
 /** The settings of the playback that applies to sound, open on the row [start] names; the same surface as the video's Options. */
 @Composable
 private fun AudioOptions(player: PlayerUi, n: NowPlaying, es: EngineState, data: AudioPanelData, events: AudioPlayerEvents, sheet: Boolean, start: AudioMenu?, onDismiss: () -> Unit) {
@@ -816,7 +841,7 @@ private fun AudioOptions(player: PlayerUi, n: NowPlaying, es: EngineState, data:
     val rows = listOfNotNull(
         speed,
         menus[OptionId.AUDIO_LANGUAGE]?.let { choicesOption(it, audiobook, controller) },
-        if (data.comments.available) commentsOption(data.comments.mode, events.onCommentsMode) else null,
+        if (data.comments.available) commentsOption(data.comments.mode.withoutPicture(), events.onCommentsMode, CommentsMode.entries - CommentsMode.OVERLAY) else null,
         timer,
         volume,
         volumeBoostOption(c, controller),

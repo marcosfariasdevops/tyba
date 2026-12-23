@@ -12,17 +12,13 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.Sort
 import androidx.compose.material.icons.automirrored.filled.ViewList
-import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.MoreVert
-import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
-import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -33,28 +29,18 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.input.InputMode
-import androidx.compose.ui.platform.LocalFocusManager
-import androidx.compose.ui.platform.LocalInputModeManager
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.coerceAtLeast
 import androidx.compose.ui.unit.dp
 import coil3.compose.LocalPlatformContext
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentRating
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.series.EntryOrder
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.series.ShelfState
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.series.ShelfVolume
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.series.ShelfWalk
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
-import io.gitlab.marcosfariasdev.tyba.uicore.resources.series_entries_default
-import io.gitlab.marcosfariasdev.tyba.uicore.resources.series_entries_newest
-import io.gitlab.marcosfariasdev.tyba.uicore.resources.series_entries_sort
-import io.gitlab.marcosfariasdev.tyba.uicore.resources.series_entries_tools
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.series_see_all
 import org.jetbrains.compose.resources.stringResource
 
@@ -62,75 +48,21 @@ import org.jetbrains.compose.resources.stringResource
 private const val SHORT_SHELF = 6
 
 /**
- * The controls of the open group of [body]: the search of its entries, their order, and the group's menu. A page whose bar is over its contents alone draws
+ * The controls of the open group of [body]: the search of its entries, their order, and the group's menu, which a work to listen to has none of. A page whose bar is over its contents alone draws
  * them there and tells [seriesBody] so; elsewhere they are in the group's heading. [onReveal] brings the top of the contents into view, where the search opens and a new order starts.
  */
 @Composable
 fun ShelfTools(body: SeriesBody, actions: VolumeActions?, rating: ContentRating? = body.rating, onReveal: () -> Unit = {}) {
     val b = body.ratedBy(rating)
+    if (b.hasListTools) return EntryListTools(b, onReveal)
     val st = b.shelfState ?: return
     GroupTools(b, st, st.open ?: return, actions, onReveal)
 }
 
 @Composable
 internal fun GroupTools(b: SeriesBody, st: ShelfState, v: ShelfVolume, actions: VolumeActions?, onReveal: () -> Unit = {}) = Row(verticalAlignment = Alignment.CenterVertically) {
-    val tools = b.tools
-    val focus = LocalFocusManager.current
-    val input = LocalInputModeManager.current
-    if (v.entries.size > 1 || tools.open || tools.view.changes) {
-        IconAction(
-            Icons.Default.Search,
-            stringResource(CoreRes.string.series_entries_tools),
-            {
-                tools.toggle()
-                // why: the focus comes back from the field to this button, whose tooltip then opens and takes the next tap; a keyboard needs it here
-                if (tools.open) {
-                    onReveal()
-                } else if (input.inputMode == InputMode.Touch) {
-                    focus.clearFocus()
-                }
-            },
-            Modifier.testTag("volume-tools"),
-            tint = if (tools.view.filters) MaterialTheme.colorScheme.primary else LocalContentColor.current,
-        )
-        SortAction(tools, onReveal)
-    }
+    if (v.entries.size > 1 || b.tools.open || b.tools.view.changes) EntryListTools(b, onReveal)
     GroupMenuAction(b, st, v, actions)
-}
-
-/** The order of the entries, lit while it is not the source's own. */
-@Composable
-private fun SortAction(tools: EntryTools, onReveal: () -> Unit) = Box {
-    var open by remember { mutableStateOf(false) }
-    val order = tools.view.order
-    IconAction(
-        Icons.AutoMirrored.Filled.Sort,
-        stringResource(CoreRes.string.series_entries_sort),
-        { open = true },
-        Modifier.testTag("volume-sort"),
-        tint = if (order == EntryOrder.READING) LocalContentColor.current else MaterialTheme.colorScheme.primary,
-    )
-    DropdownMenu(open, { open = false }) {
-        EntryOrder.entries.forEach { o ->
-            val newest = o == EntryOrder.NEWEST_FIRST
-            DropdownMenuItem(
-                { Text(stringResource(if (newest) CoreRes.string.series_entries_newest else CoreRes.string.series_entries_default)) },
-                {
-                    open = false
-                    if (o != order) {
-                        tools.view = tools.view.copy(order = o)
-                        onReveal()
-                    }
-                },
-                // why: exactly one order is on, and a menu row calls itself a button
-                Modifier.semantics {
-                    role = Role.RadioButton
-                    selected = o == order
-                }.testTag(if (newest) "entry-newest" else "entry-default"),
-                trailingIcon = if (o == order) ({ Icon(Icons.Default.Check, null) }) else null,
-            )
-        }
-    }
 }
 
 /** The three-dots button of group [v]: the menu it has everywhere ([VolumeMenuItems]) and, on a long shelf, the list of every group ([VolumePicker]). */
