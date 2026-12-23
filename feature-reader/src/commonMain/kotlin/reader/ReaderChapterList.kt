@@ -39,12 +39,17 @@ data class ReaderChapterList(val items: List<PlayItem>, val reached: Boolean, va
 internal class ReaderChapterWalk(private val series: SeriesRepository, private val chapter: PlayItem, private val ref: EntryRef) {
     private var walk: SectionWalk? = null
     private var releases: List<Item> = emptyList()
+    private var paused = false
 
     private val reached: Boolean get() = walk?.items.orEmpty().any { it.id == chapter.itemId }
     private val ended: Boolean get() = walk?.let { it.cursor == null } == true
 
-    /** Reads on from the pages there are until the open chapter is reached and, with [further], until a chapter was added; [CHAPTER_PAGES_AT_ONCE] pages at most. */
+    /**
+     * Reads on from the pages there are until the open chapter is reached and, with [further], until a chapter was added; [CHAPTER_PAGES_AT_ONCE] pages at most.
+     * A list that paused goes on only with [further], the press it waits for, so opening it again reads nothing.
+     */
     suspend fun load(further: Boolean): ReaderChapterList {
+        if (paused && !further) return listed(ChapterListEnd.PAUSED)
         val had = releases.size
         fun found() = reached && (!further || releases.size > had)
         val failure = runCatchingExceptions {
@@ -64,6 +69,9 @@ internal class ReaderChapterWalk(private val series: SeriesRepository, private v
             found() -> ChapterListEnd.MORE
             else -> ChapterListEnd.PAUSED
         }
-        return ReaderChapterList(releases.map { it.toPlayItem(chapter.source) }, reached, end)
+        paused = end == ChapterListEnd.PAUSED
+        return listed(end)
     }
+
+    private fun listed(end: ChapterListEnd) = ReaderChapterList(releases.map { it.toPlayItem(chapter.source) }, reached, end)
 }
