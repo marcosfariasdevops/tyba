@@ -44,6 +44,8 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.ReadOnlyComposable
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -401,6 +403,7 @@ fun ChannelScreen(route: ChannelRoute, onPlay: (PlayItem) -> Unit, onBack: () ->
 /** The grid of [b]'s open tab, [width] wide. */
 // why: a phone's Auto gives each of a channel's videos and playlists a row, as the approved frame does; shorts and covers leave a wide card half empty, so they keep Auto's columns
 @Composable
+@ReadOnlyComposable
 private fun channelLayout(density: FeedDensity, width: Dp, b: ChannelBody): GridLayout {
     val compact = LocalCompactWindow.current
     val one = compact && density == FeedDensity.AUTO && b.tab != CreatorTab.SHORTS && b.shape == CardShape.LANDSCAPE
@@ -411,8 +414,8 @@ private fun channelLayout(density: FeedDensity, width: Dp, b: ChannelBody): Grid
 @Composable
 private fun channelSearch(query: String, onQuery: (String) -> Unit, hint: String, focusing: Boolean, onFocused: () -> Unit): SearchSpec {
     val focus = remember { FocusRequester() }
-    LaunchedEffect(focusing) {
-        if (!focusing) return@LaunchedEffect
+    SideEffect(focusing) {
+        if (!focusing) return@SideEffect
         focus.requestFocus()
         onFocused()
     }
