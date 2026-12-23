@@ -240,7 +240,8 @@ globalThis.extension = {
         show(lib)
         waitUntilAtLeastOneExists(hasContentDescription("Episode 2-2", substring = true), 5_000)
         onNodeWithTag("episode-current").assertDoesNotExist()
-        onNode(hasContentDescription("0:00", substring = true)).assertDoesNotExist()
+        onNode(hasContentDescription("0:00 of", substring = true)).assertDoesNotExist()
+        onNode(hasContentDescription("min left", substring = true)).assertDoesNotExist()
         onNodeWithTag("card-progress", useUnmergedTree = true).assertDoesNotExist()
     }
 
