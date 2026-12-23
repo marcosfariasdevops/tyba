@@ -327,7 +327,7 @@ public class Showcase(private val thumbs: Thumbs, private val now: Long = System
             f.graph.prefs.set(ThemeModePref, ThemeMode.DARK)
         }
 
-        /** Audio-only playback over a queue of six music tracks, for the music player. */
+        /** Audio-only playback over a queue of six music tracks, for the audio page. */
         public fun musicQueue(thumbs: Thumbs): Scenario = Scenario { f ->
             f.graph.prefs.set(io.gitlab.marcosfariasdev.tyba.sharedlogic.player.AudioOnlyPref, true)
             f.graph.queueRepository.clearQueue()

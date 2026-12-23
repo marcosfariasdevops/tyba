@@ -12,4 +12,5 @@
     <string name="audio_bookmark">书签</string>
     <string name="audio_options">播放选项</string>
     <string name="audio_all_comments">全部评论</string>
+    <string name="audio_muted">已静音</string>
 </resources>

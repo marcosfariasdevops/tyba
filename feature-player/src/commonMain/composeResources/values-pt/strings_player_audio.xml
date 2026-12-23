@@ -12,4 +12,5 @@
     <string name="audio_bookmark">Marcador</string>
     <string name="audio_options">Opções de reprodução</string>
     <string name="audio_all_comments">Todos os comentários</string>
+    <string name="audio_muted">Sem som</string>
 </resources>

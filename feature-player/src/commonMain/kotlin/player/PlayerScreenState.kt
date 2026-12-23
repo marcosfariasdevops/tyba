@@ -171,6 +171,13 @@ class PlayerScreenState(
         poke()
     }
 
+    /** The audio page took the video page's place: it has no lock and no drawer, so neither may take its first Collapse or Escape. */
+    fun leaveVideo() {
+        controlsLocked = false
+        drawerTab = null
+        menu = null
+    }
+
     fun startHoldSpeed(enabled: Boolean) {
         if (!enabled || controlsLocked || holdSpeedActive || controller.nowPlaying.value?.live == true || !engine.state.value.playing) return
         val session = watchSession()

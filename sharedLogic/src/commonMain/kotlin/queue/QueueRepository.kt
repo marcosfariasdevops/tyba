@@ -40,10 +40,10 @@ public interface QueueRepository {
     /** Moves entry [id] to index [to] (clamped); the pointer stays on its own row, so crossing it changes played or up next. */
     public suspend fun moveInQueue(id: Long, to: Int)
 
-    /** Puts what is up next in a random order and returns the ids in the order they had, for [orderUpNext] to undo it. */
+    /** Puts what is up next in another order, a random one, and returns the ids in the order they had, for [orderUpNext] to undo it. */
     public suspend fun shuffleUpNext(random: Random = Random.Default): List<Long>
 
-    /** Puts what is up next in the order of [ids]; a row that is not among them follows in the order it has. */
+    /** Puts what is up next in the order of [ids]; a row that is not among them stays ahead of them when it is, else follows, in the order it has. */
     public suspend fun orderUpNext(ids: List<Long>)
 
     public suspend fun clearQueue()
@@ -142,10 +142,15 @@ internal class RoomQueueRepository(private val db: TybaDatabase, private val gat
     }
 
     override suspend fun shuffleUpNext(random: Random): List<Long> {
+        val gate = gatekeeper.contentGateNow()
         var before = emptyList<Long>()
         edit { q ->
-            before = q.upNext().map { it.id }
-            q.take(q.size - before.size) + q.upNext().shuffled(random)
+            val next = q.upNext()
+            before = next.map { it.id }
+            // why: a hidden row keeps its place, or trading places with one would leave what the user sees as it was
+            val shown = gate.visible(next)
+            val mixed = shown.shuffled(random).let { if (it == shown) shown.drop(1) + shown.take(1) else it }.iterator()
+            q.take(q.size - next.size) + next.map { if (it in shown) mixed.next() else it }
         }
         return before
     }
@@ -154,7 +159,9 @@ internal class RoomQueueRepository(private val db: TybaDatabase, private val gat
         val place = ids.withIndex().associate { (i, id) -> id to i }
         edit { q ->
             val next = q.upNext()
-            q.take(q.size - next.size) + next.sortedBy { place[it.id] ?: ids.size }
+            // why: after Previous the item that was playing is the first up next, and it is still to play before the rest
+            val ahead = next.takeWhile { it.id !in place }
+            q.take(q.size - next.size) + ahead + next.drop(ahead.size).sortedBy { place[it.id] ?: ids.size }
         }
     }
 
