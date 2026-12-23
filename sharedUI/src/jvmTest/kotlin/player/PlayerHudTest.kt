@@ -1,6 +1,5 @@
 package io.gitlab.marcosfariasdev.tyba.sharedui.player
 
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.geometry.Offset
@@ -8,8 +7,14 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.assertTextEquals
+import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isHeading
 import androidx.compose.ui.test.moveTo
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -117,7 +122,7 @@ class PlayerHudTest {
     }
 
     @Test
-    fun edgeToEdgeScrimsSpanVideoAndFlankSeekBarWithTimestamps() = openPlayer(1300, 900) {
+    fun theBarsSpanTheVideoAndTheSeekBarSitsOverTheTime() = openPlayer(1300, 900) {
         val video = onNodeWithTag("player-video").fetchSemanticsNode().boundsInRoot
         val topHud = onNodeWithTag("player-hud-top").fetchSemanticsNode().boundsInRoot
         val bottomHud = onNodeWithTag("player-hud-bottom").fetchSemanticsNode().boundsInRoot
@@ -133,8 +138,9 @@ class PlayerHudTest {
 
         onNodeWithText("1:30").assertExists()
         onNodeWithText("10:00").assertExists()
-        assertTrue(current.right <= seek.left, "current time right ${current.right} should precede seek bar left ${seek.left}")
-        assertTrue(seek.right <= end.left, "seek bar right ${seek.right} should precede end time left ${end.left}")
+        assertTrue(seek.bottom <= current.top, "the seek bar ends at ${seek.bottom}, expected above the time at ${current.top}")
+        assertTrue(current.right <= end.left, "the position ${current.right} should precede the length ${end.left}")
+        assertTrue(seek.width >= video.width - 40f, "the seek bar is ${seek.width} wide on a video of ${video.width}")
     }
 
     @Test
@@ -151,7 +157,7 @@ class PlayerHudTest {
     }
 
     @Test
-    fun mediumAndExpandedBarsUseBalancedThreeZoneRowAndAspectCycle() = openPlayer(1300, 900) {
+    fun mediumAndExpandedBarsUseBalancedThreeZoneRow() = openPlayer(1300, 900) {
         val bottomHud = onNodeWithTag("player-hud-bottom").fetchSemanticsNode().boundsInRoot
         val left = onNodeWithTag("hud-zone-left").fetchSemanticsNode().boundsInRoot
         val center = onNodeWithTag("hud-zone-center").fetchSemanticsNode().boundsInRoot
@@ -167,10 +173,52 @@ class PlayerHudTest {
         onNodeWithTag("hud-skip-forward").assertExists()
         onNodeWithTag("hud-chapter-pill").assertExists().assertTextEquals("Deep Dive")
 
+        onNodeWithTag("hud-aspect-ratio").assertDoesNotExist()
+    }
+
+    @Test
+    fun fullscreenHasTheVideosScaleOnItsBar() = openPlayer(1300, 900, fullscreen = true) {
         onNodeWithTag("hud-aspect-ratio").performClick()
         waitForIdle()
         assertEquals(VideoScaleMode.CROP, ui.platform.engine.state.value.videoScaleMode)
         onNodeWithTag("hud-feedback").assertExists().assertTextEquals("Fill")
+    }
+
+    @Test
+    fun theVolumeSliderComesOutUnderThePointer() = openPlayer(1300, 900) {
+        onNodeWithContentDescription("Volume").assertDoesNotExist()
+        onNodeWithTag("hud-volume").performMouseInput { moveTo(center) }
+        waitForIdle()
+        onNodeWithContentDescription("Volume").assertExists()
+    }
+
+    private fun ComposeUiTest.assertButtonsStandApart() {
+        val buttons = onAllNodes(hasClickAction() and (hasAnyAncestor(hasTestTag("player-hud-top")) or hasAnyAncestor(hasTestTag("player-hud-bottom")) or hasAnyAncestor(hasTestTag("player-hud-center-transport"))))
+            .fetchSemanticsNodes().map { it.touchBoundsInRoot }
+        assertTrue(buttons.size > 5)
+        buttons.forEach { assertTrue(it.width >= 47.5f && it.height >= 47.5f, "$it is under the touch target") }
+        buttons.forEachIndexed { i, a -> buttons.drop(i + 1).forEach { b -> assertTrue(a.intersect(b).let { it.width <= 0.5f || it.height <= 0.5f }, "$a covers $b") } }
+    }
+
+    @Test fun onAPhoneNoButtonCoversAnother() = openPlayer(390, 844) { assertButtonsStandApart() }
+
+    @Test fun onASmallPhoneNoButtonCoversAnother() = openPlayer(360, 640) { assertButtonsStandApart() }
+
+    @Test fun onAMediumWindowNoButtonCoversAnother() = openPlayer(700, 1000) { assertButtonsStandApart() }
+
+    @Test fun onAWideWindowNoButtonCoversAnother() = openPlayer(1280, 800) { assertButtonsStandApart() }
+
+    @Test
+    fun onAPhoneTheTitleIsUnderTheVideoOnly() = openPlayer(390, 844) {
+        onAllNodes(isHeading() and hasText("Sample Video Title")).assertCountEquals(1)
+    }
+
+    @Test
+    fun aPhoneHasPictureInPictureInItsOptions() = openPlayer(390, 844) {
+        onNodeWithContentDescription("Picture-in-picture").assertDoesNotExist()
+        onNodeWithContentDescription("Settings").performClick()
+        waitForIdle()
+        onNodeWithText("Picture-in-picture").assertExists()
     }
 
     @Test
@@ -269,7 +317,7 @@ class PlayerHudTest {
     }
 
     @Test
-    fun compactFullscreenOpensModalBottomSheetWithConnectedTabs() = openPlayer(400, 800, fullscreen = true) {
+    fun compactFullscreenOpensModalBottomSheetWithTabs() = openPlayer(400, 800, fullscreen = true) {
         onNodeWithContentDescription("Settings").performClick()
         waitForIdle()
         onNodeWithTag("player-hud-drawer").assertExists()

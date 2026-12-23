@@ -21,14 +21,18 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.navigationevent.DirectNavigationEventInput
 import androidx.navigationevent.compose.LocalNavigationEventDispatcherOwner
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
+import io.gitlab.marcosfariasdev.tyba.extensionapi.EntryRef
+import io.gitlab.marcosfariasdev.tyba.extensionapi.Item
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.RSS_SOURCE
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.NowPlaying
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.PlayerPanelWidthPref
 import io.gitlab.marcosfariasdev.tyba.sharedui.ExpandedPlayer
 import io.gitlab.marcosfariasdev.tyba.sharedui.PlayerTestHost
@@ -55,8 +59,9 @@ class PlayerPanesTest : UiTest() {
     private var systemBack: () -> Unit = {}
 
     /** The expanded player as the App hosts it: its own Back collapses the player, and a system back event drives both. */
-    private fun ComposeUiTest.player() {
+    private fun ComposeUiTest.player(queued: List<PlayItem> = emptyList()) {
         val graph = testGraph()
+        runBlocking { queued.forEach { graph.queueRepository.enqueue(it) } }
         setContent {
             PlayerTestHost(graph, desktop = true) { player ->
                 ui = player
@@ -197,5 +202,52 @@ class PlayerPanesTest : UiTest() {
         assertTrue(abs(restoredMain.width - initialMain.width) <= 4f, "main width ${restoredMain.width}, expected ${initialMain.width}")
         assertTrue(abs(restoredPanel.width - initialPanel.width) <= 4f, "panel width ${restoredPanel.width}, expected ${initialPanel.width}")
         assertEquals(1, runBlocking { graph.prefs.pref(PlayerPanelWidthPref).first() })
+    }
+
+    private val series = NowPlaying(
+        PlayItem("s", "e2", ContentType.VIDEO, "Two", "u"),
+        entryRef = EntryRef("sr", "Show", "s1", 1, 2.0),
+        entries = List(4) { Item("e${it + 1}", ContentType.VIDEO, "Entry ${it + 1}", "u", entry = EntryRef("sr", "Show", "s1", 1, it + 1.0)) },
+    )
+
+    @Test fun onOnePaneThePageListsWhatPlaysNextAndItsLinkOpensThePanel() = runComposeUiTest(400, 1600) {
+        val graph = testGraph()
+        var all = 0
+        setContent {
+            PlayerTestHost(graph, desktop = true) { player ->
+                PlayerActionsTestHost(graph) { UpNextBelow(player, series, emptyQueue(), PartsDone(emptyMap(), emptyMap()) { _, _, _ -> }, 16.dp) { all++ } }
+            }
+        }
+        onNodeWithText("2. Entry 2").assertDoesNotExist()
+        onNodeWithText("3. Entry 3").assertExists()
+        onNodeWithText("4. Entry 4").assertExists()
+        onNodeWithText("See all").performClick()
+        assertEquals(1, all)
+    }
+
+    @Test fun theQueueIsWhatPlaysNextAndSeeAllOpensItInTheSheet() = runComposeUiTest(400, 1600) {
+        player(listOf(PlayItem(RSS_SOURCE, "q", ContentType.VIDEO, "Waiting", "https://x/q.mp4")))
+        waitUntil { runCatching { onNodeWithTag("up-next-below").assertExists() }.isSuccess }
+        onNodeWithTag("player-panel").assertDoesNotExist()
+        onNodeWithText("See all").performScrollTo().performClick()
+        waitForIdle()
+        onNodeWithTag("player-panel").assertExists()
+        panelButton(open = true).assertExists()
+    }
+
+    @Test fun besideThePanelThePageDoesNotRepeatWhatPlaysNext() = runComposeUiTest(1300, 900) {
+        player(listOf(PlayItem(RSS_SOURCE, "q", ContentType.VIDEO, "Waiting", "https://x/q.mp4")))
+        onNodeWithTag("player-panel").assertExists()
+        onNodeWithTag("up-next-below").assertDoesNotExist()
+    }
+
+    @Test fun nothingNextLeavesTheListOut() = runComposeUiTest(400, 800) {
+        val graph = testGraph()
+        setContent {
+            PlayerTestHost(graph, desktop = true) { player ->
+                PlayerActionsTestHost(graph) { UpNextBelow(player, series.copy(entries = emptyList()), emptyQueue(), PartsDone(emptyMap(), emptyMap()) { _, _, _ -> }, 16.dp) {} }
+            }
+        }
+        onNodeWithTag("up-next-below").assertDoesNotExist()
     }
 }

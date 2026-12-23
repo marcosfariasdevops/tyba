@@ -792,11 +792,11 @@ abstract class UiShots(private val sizeName: String, private val w: Int, private
             runBlocking { e.graph.playlistRepository.toggleBuiltin(BuiltinPlaylist.DISLIKED, item("rss", "p1")) }
             e.platform.position = atTwo
             e.ui.open(item("rss", "p1"))
-            expectText("Disliked")
+            expectCard("Disliked")
         }
         shot("player-save-picker") { e ->
             fcPlayerAtTwo(e)
-            onAllNodes(hasText("Save") and hasClickAction()).onFirst().performScrollTo().performClick()
+            onAllNodes(hasContentDescription("Save") and hasClickAction()).onFirst().performScrollTo().performClick()
             expectText("New playlist")
         }
         shot("library-playlists") {

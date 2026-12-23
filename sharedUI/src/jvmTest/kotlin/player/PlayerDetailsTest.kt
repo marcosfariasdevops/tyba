@@ -15,8 +15,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.assertHasNoClickAction
+import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onLast
@@ -24,11 +27,13 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.unit.dp
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Comment
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.CreatorRef
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Detail
+import io.gitlab.marcosfariasdev.tyba.extensionapi.EntryRef
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Item
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Page
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.AutoloadList
@@ -42,7 +47,11 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.CommentsMode
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.NowPlaying
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.SurfaceOff
 import io.gitlab.marcosfariasdev.tyba.sharedui.TestHost
+import io.gitlab.marcosfariasdev.tyba.sharedui.channels
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalNotices
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.NavState
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.SeriesRoute
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.Shell
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.WatchControls
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.host
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.menuEvents
@@ -50,14 +59,16 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.runComposeUiTest
 import io.gitlab.marcosfariasdev.tyba.sharedui.testGraph
 import io.gitlab.marcosfariasdev.tyba.sharedui.testItemActions
 import io.gitlab.marcosfariasdev.tyba.sharedui.testLinkEvents
+import io.gitlab.marcosfariasdev.tyba.sharedui.testShell
 import io.gitlab.marcosfariasdev.tyba.testing.TestGraph
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlin.test.Test
+import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
-/** The video page under the title (#448): no tabs; the details collapse under the title, comments are the only content below. */
+/** The video page under the video (docs/player.md): the title, where the item is from, the actions, the About and the comments. */
 @OptIn(ExperimentalTestApi::class)
 class PlayerDetailsTest {
     private val item = PlayItem("s", "v", ContentType.VIDEO, "A video", "u")
@@ -65,7 +76,7 @@ class PlayerDetailsTest {
     private val comment = Comment("a", "first comment", CreatorRef("UC1", "@alice"))
 
     @Composable
-    private fun Details(graph: TestGraph, ui: (CommentThreads?) -> CommentsUi, fetch: (suspend (String?) -> Page<Comment>)?, now: NowPlaying) {
+    private fun Details(graph: TestGraph, ui: (CommentThreads?) -> CommentsUi, fetch: (suspend (String?) -> Page<Comment>)?, now: NowPlaying, onComments: (() -> Unit)?) {
         val scope = rememberCoroutineScope()
         val threads = fetch?.let { f -> remember { CommentThreads(scope, graph.channels.autoload(AutoloadList.COMMENTS), fetch = f) } }
         val page = rememberScrollState()
@@ -86,15 +97,15 @@ class PlayerDetailsTest {
         )
         CompositionLocalProvider(LocalPlayerActions provides host) {
             Column(Modifier.height(800.dp).verticalScroll(page)) {
-                VideoDetails(now, ui(threads), channel, {}, { _, _, _ -> }, {}, page, Modifier)
+                VideoDetails(now, ui(threads), channel, {}, { _, _, _ -> }, {}, page, onComments = onComments)
             }
         }
     }
 
     private fun on(threads: CommentThreads?) = CommentsUi(false, false, CommentsMode.OFF, null, null, below = threads)
 
-    private fun ComposeUiTest.show(graph: TestGraph = testGraph(), ui: (CommentThreads?) -> CommentsUi = ::on, now: NowPlaying = playing, fetch: (suspend (String?) -> Page<Comment>)?) {
-        setContent { TestHost(graph) { Details(graph, ui, fetch, now) } }
+    private fun ComposeUiTest.show(graph: TestGraph = testGraph(), ui: (CommentThreads?) -> CommentsUi = ::on, now: NowPlaying = playing, shell: Shell = testShell(), onComments: (() -> Unit)? = null, fetch: (suspend (String?) -> Page<Comment>)?) {
+        setContent { TestHost(graph, shell = shell) { Details(graph, ui, fetch, now, onComments) } }
         waitForIdle()
     }
 
@@ -103,29 +114,64 @@ class PlayerDetailsTest {
     @Test fun withCommentsTheyShowBelowAndTheDescriptionStartsCollapsed() = runComposeUiTest {
         show { Page(listOf(comment)) }
         waitForText("first comment")
-        onNodeWithText("The description text").assertDoesNotExist()
-        onNodeWithText("Description").assertDoesNotExist()
-        onNodeWithContentDescription("Show details").performClick()
-        waitForText("The description text")
-        onNodeWithContentDescription("Hide details").performClick()
-        waitUntil { runCatching { onNodeWithText("The description text").assertDoesNotExist() }.isSuccess }
+        onNodeWithTag("details-description").assertDoesNotExist()
+        onNodeWithText("The description text").assertExists()
+        onNodeWithText("Show details").performClick()
+        waitUntil { runCatching { onNodeWithTag("details-description").assertExists() }.isSuccess }
+        onNodeWithText("Hide details").performClick()
+        waitUntil { runCatching { onNodeWithTag("details-description").assertDoesNotExist() }.isSuccess }
     }
 
-    @Test fun theArrowEndsTheChannelRowAndTheDescriptionOpensUnderIt() = runComposeUiTest {
-        show(now = playing.copy(item = item.copy(creatorId = "UC1", creatorName = "Alice"))) { Page(listOf(comment)) }
-        onNode(hasTestTag("details-expand") and hasAnyAncestor(hasTestTag("details-channel"))).assertExists()
-        val row = onNodeWithTag("details-channel").getBoundsInRoot()
+    @Test fun theClosedAboutOpensFromAnywhereOnItsCard() = runComposeUiTest {
+        show { Page(listOf(comment)) }
+        onNodeWithText("The description text").performClick()
+        waitUntil { runCatching { onNodeWithTag("details-description").assertExists() }.isSuccess }
+    }
+
+    @Test fun onAPhoneTheAboutOpensFromTheTitlesArrow() = runComposeUiTest(390, 844) {
+        show { Page(listOf(comment)) }
+        onNodeWithText("The description text").assertDoesNotExist()
+        onNodeWithTag("details-about").assertDoesNotExist()
+        val title = onNodeWithText("A video").getBoundsInRoot()
         val arrow = onNodeWithTag("details-expand").getBoundsInRoot()
-        assertTrue(arrow.right > row.right - 64.dp, "the arrow sits at the row's right end")
+        assertTrue(arrow.left >= title.right && arrow.top < title.bottom, "the arrow ends the title's row")
         onNodeWithContentDescription("Show details").performClick()
         waitForText("The description text")
-        assertTrue(onNodeWithTag("details-description").getBoundsInRoot().top >= row.bottom, "the description opens under the channel row")
+        onNodeWithContentDescription("Hide details").assertExists()
+    }
+
+    private val episode = playing.copy(
+        item = item.copy(creatorId = "UC1", creatorName = "Alice"),
+        entryRef = EntryRef("show", "The Show", "s2", 2, 5.0),
+        detail = Detail(Item("v", ContentType.VIDEO, "A video", "u", publishedAtMillis = 0L), views = 1_200),
+    )
+
+    @Test fun anEpisodeNamesItsWorkAndSectionAndOpensTheWork() = runComposeUiTest {
+        val stack = NavState()
+        show(now = episode, shell = testShell(stack = stack)) { Page(emptyList()) }
+        onNodeWithText("5. A video").assertExists()
+        onNodeWithTag("details-channel").assertTextContains("The Show · Season 2 · ", substring = true).performClick()
+        waitForIdle()
+        assertEquals("show", stack.shown.filterIsInstance<SeriesRoute>().single().seriesId)
+    }
+
+    @Test fun anythingElseNamesItsChannelAndViewsAndOpensTheChannel() = runComposeUiTest {
+        val stack = NavState()
+        show(now = episode.copy(entryRef = null), shell = testShell(stack = stack)) { Page(emptyList()) }
+        onNodeWithTag("details-channel").assertTextContains("Alice · 1.2K views", substring = true).performClick()
+        waitForIdle()
+        assertEquals("UC1", stack.channels.single().creatorId)
+    }
+
+    @Test fun anItemWithNoChannelHasNothingToOpen() = runComposeUiTest {
+        show(now = episode.copy(item = item, entryRef = null)) { Page(emptyList()) }
+        onNodeWithTag("details-channel").assertTextContains("1.2K views", substring = true).assertHasNoClickAction()
     }
 
     @Test fun withCommentsOffTheDescriptionOpensAndNothingIsBelow() = runComposeUiTest {
         show(ui = { CommentsUi(false, false, CommentsMode.OFF, null, null, belowOff = SurfaceOff.GLOBAL_SWITCH) }, fetch = null)
         onNodeWithText("The description text").assertExists()
-        onNodeWithContentDescription("Hide details").assertExists()
+        onNodeWithText("Hide details").assertExists()
         onNodeWithTag("details-comments").assertDoesNotExist()
     }
 
@@ -143,7 +189,7 @@ class PlayerDetailsTest {
     @Test fun withNoCommentsTheListSaysSo() = runComposeUiTest {
         show { Page(emptyList()) }
         waitForText("No comments")
-        onNodeWithText("The description text").assertDoesNotExist()
+        onNodeWithTag("details-description").assertDoesNotExist()
     }
 
     @Test fun aSubscribedChannelShowsUnsubscribeAndLeavesOnConfirmation() = runComposeUiTest {
@@ -177,15 +223,23 @@ class PlayerDetailsTest {
         onNodeWithText("Unfollow").assertExists()
     }
 
-    @Test fun theDescriptionArrowTogglesWithTheSubscribeControlPresent() = runComposeUiTest {
-        val lib = testGraph()
-        runBlocking { lib.subscriptions.subscribe("s", CreatorRef("UC1", "Alice"), emptySet()) }
-        show(lib, now = playing.copy(item = item.copy(creatorId = "UC1", creatorName = "Alice"))) { Page(emptyList()) }
-        waitUntil { runCatching { onNodeWithText("Unfollow").assertExists() }.isSuccess }
-        onNodeWithContentDescription("Show details").performClick()
-        waitForText("The description text")
-        onNodeWithText("Unfollow").assertExists()
-        onNodeWithContentDescription("Hide details").performClick()
-        waitUntil { runCatching { onNodeWithText("The description text").assertDoesNotExist() }.isSuccess }
+    @Test fun aPageWithoutRoomShowsACardThatOpensTheComments() = runComposeUiTest(390, 844) {
+        var opened = 0
+        show(onComments = { opened++ }) { Page(listOf(comment)) }
+        waitForText("first comment")
+        onNodeWithTag("details-comments").assertDoesNotExist()
+        onNodeWithTag("comments-card").performScrollTo().performClick()
+        assertEquals(1, opened)
+    }
+
+    @Test fun theCardOfAnItemWithNoCommentsOpensNothing() = runComposeUiTest(390, 844) {
+        show(onComments = {}) { Page(emptyList()) }
+        waitForText("No comments")
+        onNode(hasClickAction() and hasAnyAncestor(hasTestTag("comments-card"))).assertDoesNotExist()
+    }
+
+    @Test fun theCardSaysWhenTheCommentsCouldNotBeLoaded() = runComposeUiTest(390, 844) {
+        show(onComments = {}) { error("offline") }
+        waitForText("Comments could not be loaded")
     }
 }
