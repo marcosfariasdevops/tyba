@@ -1,15 +1,19 @@
 package io.gitlab.marcosfariasdev.tyba.sharedui.detail
 
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyGridScope
 import androidx.compose.foundation.lazy.grid.LazyGridState
@@ -21,6 +25,7 @@ import androidx.compose.material3.PrimaryScrollableTabRow
 import androidx.compose.material3.PrimaryTabRow
 import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
+import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
@@ -37,6 +42,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -49,6 +55,7 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentRating
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.FeedDensity
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ContentVisibility
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.HiddenBy
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.BarScroll
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.GateOrEmpty
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.GridLayout
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.HeaderBeside
@@ -57,6 +64,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.MediaGrid
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.RefreshBox
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Spacing
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.atLeastExpanded
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.barColour
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.barScroll
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.gridLayout
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.masked
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.paneSizeClass
@@ -205,9 +214,12 @@ fun rememberDetailPageState(): DetailPageState {
  * Without [contents] the page stays one column at every width. A page whose contents are still to load passes them from its first composition, with
  * loading rows and [DetailContents.loading]: null meanwhile, it would show another layout and lose the row it was left at.
  *
- * A screen adopts it by mapping its state to a [DetailModel] and its list to [DetailContents], and drawing its `AppBar` in [bar] with the title
- * it is given: empty while any of the header shows, then the title, masked when the gate blurs it. The bar holds Back, View and what
- * is not in the header; its scroll behaviour goes on [modifier] (`barScroll`). [tag] names the panes for tests ("$tag-header-pane", "$tag-main-pane").
+ * The cover's colour is behind the top of the page, bar included ([backdropColour]); from expanded each pane has it.
+ *
+ * A screen adopts it by mapping its state to a [DetailModel] and its list to [DetailContents], and drawing its `AppBar` in [bar] with what
+ * [DetailBar] gives it. The bar holds Back, View and what is not in the header, and is over the contents alone from expanded; [barScroll]
+ * is that bar's scroll behaviour, which follows what scrolls under it. [tag] names the panes for tests ("$tag-header-pane",
+ * "$tag-main-pane").
  *
  * The page applies the content gate to the whole model: hidden, only the gate's empty state shows; blurred, the header is masked and About is
  * left out. [onSfwOff] turns SFW mode off. [onRefresh] adds pull to refresh, busy while [refreshing].
@@ -217,8 +229,9 @@ fun DetailPage(
     model: DetailModel,
     tag: String,
     onSfwOff: () -> Unit,
-    bar: @Composable (title: String) -> Unit,
+    bar: @Composable (DetailBar) -> Unit,
     modifier: Modifier = Modifier,
+    barScroll: BarScroll? = null,
     state: DetailPageState = rememberDetailPageState(),
     contents: DetailContents? = null,
     refreshing: Boolean = false,
@@ -242,39 +255,64 @@ fun DetailPage(
         if (contents?.loading == false) state.settle()
     }
     LaunchedEffect(state) { state.settleOnScroll() }
-    Column(Modifier.fillMaxSize()) {
-        bar(
-            when {
-                visibility == ContentVisibility.HIDE || !headerGone -> ""
-                visibility == ContentVisibility.BLUR -> identity.title.masked()
-                else -> identity.title
-            },
-        )
-        if (visibility == ContentVisibility.HIDE) {
-            Box(Modifier.weight(1f)) { GateOrEmpty(gate.emptiedBy(listOf(identity), { it.source.orEmpty() }, { it.rating }) ?: HiddenBy.AGE_LIMIT, onSfwOff) {} }
-        } else {
-            val column: @Composable (Dp, Boolean) -> Unit = { columnWidth, headerBeside ->
-                RefreshBox(refreshing, onRefresh ?: {}, enabled = onRefresh != null) {
-                    DetailColumn(model, about, contents, columnWidth, headerBeside, state, onSfwOff)
-                }
-            }
-            if (contents == null) {
-                column(width, false)
+    val hidden = visibility == ContentVisibility.HIDE
+    val backdrop = backdropColour(identity.art.takeUnless { hidden }, identity.source, visibility == ContentVisibility.BLUR)
+    val title = when {
+        hidden || !headerGone -> ""
+        visibility == ContentVisibility.BLUR -> identity.title.masked()
+        else -> identity.title
+    }
+    val column: @Composable (Dp, Boolean) -> Unit = { columnWidth, headerBeside ->
+        Box(Modifier.barScroll(barScroll).fillMaxSize()) {
+            if (headerBeside) {
+                Backdrop(backdrop, ContentsBackdrop)
             } else {
-                HeaderBeside(
-                    width,
-                    tag,
-                    header = { inset, paneWidth ->
-                        DetailHeader(model, paneWidth, inset, onSfwOff, Modifier.onSizeChanged { paneHeader = it.height })
-                        DetailAboutContent(model, titled = true, Modifier.padding(horizontal = inset))
-                    },
-                    headerScroll = state.paneScroll,
-                    content = column,
-                )
+                Backdrop(backdrop, ColumnBackdrop, offset = { if (grid.firstVisibleItemIndex > 0) null else grid.firstVisibleItemScrollOffset })
+            }
+            Column(Modifier.fillMaxSize()) {
+                val chrome = barColour()
+                val container by animateColorAsState(if (headerBeside || !headerGone) chrome.copy(alpha = 0f) else chrome, MaterialTheme.motionScheme.fastEffectsSpec())
+                bar(DetailBar(title, container) { if (!headerBeside && !hidden) DetailMoreActions(model.actions, round = false) })
+                if (hidden) {
+                    Box(Modifier.weight(1f)) { GateOrEmpty(gate.emptiedBy(listOf(identity), { it.source.orEmpty() }, { it.rating }) ?: HiddenBy.AGE_LIMIT, onSfwOff) {} }
+                } else {
+                    RefreshBox(refreshing, onRefresh ?: {}, enabled = onRefresh != null) {
+                        DetailColumn(model, about, contents, columnWidth, headerBeside, state, onSfwOff)
+                    }
+                }
             }
         }
     }
+    if (contents == null || hidden) {
+        column(width, false)
+    } else {
+        HeaderBeside(
+            width,
+            tag,
+            header = { paneWidth ->
+                Box {
+                    Backdrop(backdrop, PaneBackdrop)
+                    // why: the pane reaches the top of the window, where a bar would keep clear of the system's
+                    Column(Modifier.windowInsetsPadding(TopAppBarDefaults.windowInsets.only(WindowInsetsSides.Top)).padding(top = PaneTop)) {
+                        DetailHeader(model, paneWidth, Spacing.lg, onSfwOff, Modifier.onSizeChanged { paneHeader = it.height }, DetailHeaderPlace.PANE)
+                        DetailAboutContent(model, titled = true, Modifier.padding(horizontal = Spacing.lg))
+                    }
+                }
+            },
+            headerScroll = state.paneScroll,
+            content = column,
+        )
+    }
 }
+
+private val PaneTop = 20.dp
+
+/**
+ * What a page gives the bar its screen draws: the [title], empty while any of the header shows and then the page's, masked when the gate blurs it; the
+ * [container] to pass on to `AppBar`, clear over the backdrop; and [actions], the page's own to put last in the bar, of which there are none while a pane has them.
+ */
+@Immutable
+class DetailBar(val title: String, val container: Color, val actions: @Composable () -> Unit)
 
 /** The main column: the header unless it is [beside], the tabs when there is a choice, then the picked half. */
 @Composable
@@ -286,7 +324,7 @@ private fun DetailColumn(model: DetailModel, about: DetailAbout?, contents: Deta
     val rating = LocalContentGate.current.ratingOf(model.identity)
     val layout = shown?.layout?.invoke(width) ?: gridLayout(FeedDensity(list = true), width, multiColumnList = false)
     MediaGrid(layout, if (contents != null && showsAbout) state.aboutGrid else state.contentsGrid) {
-        if (!beside) item(key = "detail-header", span = { GridItemSpan(maxLineSpan) }, contentType = "detail-header") { DetailHeader(model, width, layout.inset, onSfwOff) }
+        if (!beside) item(key = "detail-header", span = { GridItemSpan(maxLineSpan) }, contentType = "detail-header") { DetailHeader(model, width, layout.inset, onSfwOff, place = DetailHeaderPlace.COLUMN) }
         if (tabs) item(key = "detail-tabs", span = { GridItemSpan(maxLineSpan) }, contentType = "detail-tabs") { DetailTabs(contents, about = inColumn, state, layout.inset) }
         if (showsAbout) {
             item(key = "detail-about", span = { GridItemSpan(maxLineSpan) }, contentType = "detail-about") {
@@ -307,7 +345,8 @@ private fun DetailTabs(contents: DetailContents, about: Boolean, state: DetailPa
     if (sections == null || !sections.needTabs()) return ContentsAndAboutTabs(state.tab, sections?.all?.singleOrNull()?.label ?: contents.label, state::select)
     val showsAbout = about && state.tab == DetailTab.ABOUT
     val open = if (showsAbout) sections.all.size else sections.all.indexOfFirst { it.key == sections.selected }.coerceAtLeast(0)
-    PrimaryScrollableTabRow(open, Modifier.testTag("detail-sections"), minTabWidth = 0.dp, edgePadding = (inset - Spacing.md).coerceAtLeast(0.dp)) {
+    // why: clear, as the backdrop reaches under the tabs
+    PrimaryScrollableTabRow(open, Modifier.testTag("detail-sections"), containerColor = Color.Transparent, minTabWidth = 0.dp, edgePadding = (inset - Spacing.md).coerceAtLeast(0.dp)) {
         sections.all.forEachIndexed { i, s ->
             val description = s.description
             SectionTab(
@@ -342,7 +381,7 @@ private fun SectionTab(selected: Boolean, onClick: () -> Unit, modifier: Modifie
 private fun SectionLabel(text: String) = Text(text, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleSmall)
 
 @Composable
-private fun ContentsAndAboutTabs(tab: DetailTab, contentsLabel: String, onPick: (DetailTab) -> Unit) = PrimaryTabRow(tab.ordinal, Modifier.fillMaxWidth().selectableGroup()) {
+private fun ContentsAndAboutTabs(tab: DetailTab, contentsLabel: String, onPick: (DetailTab) -> Unit) = PrimaryTabRow(tab.ordinal, Modifier.fillMaxWidth().selectableGroup(), containerColor = Color.Transparent) {
     DetailTab.entries.forEach { t ->
         Tab(
             selected = t == tab,

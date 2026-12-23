@@ -3,7 +3,9 @@ package io.gitlab.marcosfariasdev.tyba.sharedui.player
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
@@ -75,10 +77,10 @@ class PlayerAboutTest : UiTest() {
 
     @Test fun theWorkAndTheCreatorOpenTheirPages() = runComposeUiTest(800, 1600) {
         video(richPlaying())
-        onNode(hasText("Part of") and hasClickAction()).performScrollTo().performClick()
+        onNode(hasText("Lantern Street", substring = true) and hasClickAction() and hasAnyAncestor(hasTestTag("detail-about"))).performScrollTo().performClick()
         waitForIdle()
         assertEquals("s1", stack.shown.filterIsInstance<SeriesRoute>().single().seriesId)
-        onNode(hasText("Creator") and hasClickAction()).performScrollTo().performClick()
+        onNode(hasText("Ada Inkwell") and hasClickAction() and hasAnyAncestor(hasTestTag("detail-about"))).performScrollTo().performClick()
         waitForIdle()
         assertEquals("UC1", stack.channels.single().creatorId)
     }

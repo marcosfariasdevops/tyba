@@ -214,26 +214,40 @@ fun SidePane(
 
 /**
  * A page with a header (about, actions) over a grid, laid out as Material's supporting pane (docs/ui.md): once the page's own [width] is expanded,
- * [header] is a supporting pane beside the grid, given its inset and width; narrower, there is one pane and the page draws the header as the grid's first row.
- * [content] gets the main pane's width and whether the header is beside it. [headerScroll] is the pane's own scroll. [tag] names the panes for tests.
+ * [header] is a supporting pane beside the grid, given its width, and each of the two is a card on the chrome; narrower, there is one pane and the page
+ * draws the header as the grid's first row. [content] gets the main pane's width and whether the header is beside it. [headerScroll] is the pane's own
+ * scroll. [tag] names the panes for tests.
  */
+@OptIn(ExperimentalMaterial3AdaptiveApi::class)
 @Composable
 // why: the header and the content show in one pane layout or the other, never both, so only one copy of the slot is alive
 @Suppress("ContentSlotReused")
 fun HeaderBeside(
     width: Dp,
     tag: String,
-    header: @Composable (inset: Dp, width: Dp) -> Unit,
+    header: @Composable (width: Dp) -> Unit,
     headerScroll: ScrollState = rememberScrollState(),
     content: @Composable (mainWidth: Dp, beside: Boolean) -> Unit,
-) = SidePane(
-    width,
-    tag,
-    "$tag-header-pane",
-    fallback = { content(width, false) },
-    main = { content(it, true) },
-    side = { paneWidth -> Column(Modifier.fillMaxSize().verticalScroll(headerScroll)) { header(Spacing.md, paneWidth) } },
-)
+) {
+    if (!paneSizeClass(width).atLeastExpanded) return content(width, false)
+    val card = MaterialTheme.shapes.large
+    SidePaneScaffold(
+        calculatePaneScaffoldDirective(paneAdaptiveInfo(width)).copy(maxHorizontalPartitions = 2, horizontalPartitionSpacerSize = Spacing.sm),
+        SidePaneBeside,
+        tag,
+        "$tag-header-pane",
+        Modifier.background(MaterialTheme.colorScheme.surfaceContainer),
+        main = { Surface(Modifier.fillMaxSize(), shape = card) { BoxWithConstraints { content(maxWidth, true) } } },
+        side = {
+            Surface(Modifier.fillMaxSize(), shape = card) {
+                BoxWithConstraints {
+                    val paneWidth = maxWidth
+                    Column(Modifier.fillMaxSize().verticalScroll(headerScroll)) { header(paneWidth) }
+                }
+            }
+        },
+    )
+}
 
 /**
  * What a pane of [ListDetail] is given: its own [width], whether both panes show, the way back to the list (null on two panes) and how far the drag

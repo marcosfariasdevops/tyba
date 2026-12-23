@@ -212,8 +212,7 @@ globalThis.extension = {
         val lib = seededGraph()
         watched(2, 2, finished = false, positionMillis = 750_000)
         show(lib)
-        waitUntilAtLeastOneExists(hasText("Continue watching · S2 E2", substring = true), 5_000)
-        waitUntilAtLeastOneExists(hasText("Resumes at 12:30 of 24:00"), 5_000)
+        waitUntilAtLeastOneExists(hasText("Continue · S2 E2, 12:30"), 5_000)
         waitUntilAtLeastOneExists(hasContentDescription("Episode 2-2", substring = true) and hasContentDescription("12:30", substring = true), 5_000)
     }
 
@@ -224,7 +223,7 @@ globalThis.extension = {
         watched("e1-1", pilot, finished = false, positionMillis = 300_000, at = 1)
         watched("e1-1b", pilot, finished = false, positionMillis = 750_000, at = 2)
         show(lib)
-        waitUntilAtLeastOneExists(hasText("Resumes at 12:30 of 24:00"), 5_000)
+        waitUntilAtLeastOneExists(hasText("Continue · S1 E1, 12:30"), 5_000)
         waitUntilAtLeastOneExists(hasContentDescription("Pilot", substring = true) and hasContentDescription("12:30", substring = true), 5_000)
     }
 
@@ -241,7 +240,7 @@ globalThis.extension = {
         val lib = seededGraph(releasesCode)
         watched("special", EntryRef("a", "Anime", "sp", null, null), finished = false, positionMillis = 750_000, at = 1)
         show(lib)
-        waitUntilAtLeastOneExists(hasText("Continue watching · Specials", substring = true), 5_000)
+        waitUntilAtLeastOneExists(hasText("Continue · Specials", substring = true), 5_000)
     }
 
     @Test fun oneSeasonIsChosenAndNoneWhileEpisodesArePicked() = runComposeUiTest(420, 2000) {
@@ -360,8 +359,7 @@ globalThis.extension = {
         watched("n6", EntryRef("a", "Anime", "s1", null, null), finished = false, positionMillis = 750_000, at = 1)
         show(lib)
         waitUntilAtLeastOneExists(hasTestTag("volume-block:2"), 5_000)
-        waitUntilAtLeastOneExists(hasText("Continue watching"), 5_000)
-        assertNowhere("Continue watching ·")
+        waitUntilAtLeastOneExists(hasText("Continue · 12:30"), 5_000)
     }
 
     @Test fun blocksOverSeasonsAreNamedByTheirFirstAndLastEpisode() = runComposeUiTest(420, 2000) {
@@ -384,9 +382,8 @@ globalThis.extension = {
         val lib = seededGraph()
         watched(2, 1, finished = true, positionMillis = 1_440_000)
         show(lib)
-        waitUntilAtLeastOneExists(hasText("Continue watching · S2 E2", substring = true), 5_000)
-        waitUntilAtLeastOneExists(hasText("Finished: 1 of 5 episodes"), 5_000)
-        onNode(hasText("Resumes at", substring = true)).assertDoesNotExist()
+        waitUntilAtLeastOneExists(hasText("Continue · S2 E2"), 5_000)
+        waitUntilAtLeastOneExists(hasText("1 of 5 episodes"), 5_000)
     }
 
     @Test fun aSourceThatNamesArcsIsShownInItsOwnWords() = runComposeUiTest(420, 2000) {
