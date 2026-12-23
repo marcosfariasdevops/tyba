@@ -112,6 +112,8 @@ public data class ShelfState(
     val blockSize: Int = VolumeBlockPref.default,
     /** Typed cause of [walkError] while in memory; cleared on success and retry. */
     val walkErrorCause: Throwable? = null,
+    /** The entry the page goes on with, by item id: the one part read or watched, else the next one; null with nothing to continue. */
+    val continuing: String? = null,
 ) {
     /** Rows picked: an entry counts once however many of its translations are selected. */
     val selectedEntries: Int get() = picked.size
@@ -395,7 +397,17 @@ public class SeriesShelf internal constructor(
         fetch(only, retry = retry && last != null && last.generation == generation && last.error != null && !last.continuationFailed).join()
         val page = raw.value.pages[only.id]?.takeIf { it.generation == generation } ?: return entries.allChapters(source, series)
         if (!page.continuationFailed) page.errorCause?.let { throw it }
-        return page.walk.rest().items
+        return walkOn(only.id, page).items
+    }
+
+    /** [page] of volume [id] walked to its end, at most [WALK_TO_END_MAX_PAGES] pages. A page that fails leaves those before it listed, and a retry goes on from there. */
+    private suspend fun walkOn(id: String, page: ShelfPage): SectionWalk {
+        var walk = page.walk
+        var pages = 0
+        return runCatchingExceptions {
+            while (walk.cursor != null && pages++ < WALK_TO_END_MAX_PAGES) walk = walk.more()
+            walk
+        }.onFailure { if (walk !== page.walk && raw.value.pages[id] === page) setPage(id, ShelfPage(walk, page.generation, null)) }.getOrThrow()
     }
 
     private fun stopWalk() {
@@ -455,7 +467,7 @@ public class SeriesShelf internal constructor(
         val firstEntries = { items: List<Item> -> items.byEntry(r.languages).firstNotNullOfOrNull { e -> e.translations.firstOrNull { it.openable } } }
         val first = sections.firstOrNull()?.let { r.pages[it.id]?.walk?.items }.orEmpty().let(firstEntries) ?: walked.orEmpty().let(firstEntries)
         return ShelfState(
-            shelf, open, r.chosen, walk, r.walkError.takeIf { walk == ShelfWalk.FAILED }, first, r.custom, if (selectable) r.selected else emptyList(), r.progress, r.grouping, r.blockSize, r.walkErrorCause.takeIf { walk == ShelfWalk.FAILED },
+            shelf, open, r.chosen, walk, r.walkError.takeIf { walk == ShelfWalk.FAILED }, first, r.custom, if (selectable) r.selected else emptyList(), r.progress, r.grouping, r.blockSize, r.walkErrorCause.takeIf { walk == ShelfWalk.FAILED }, resume?.itemId,
         )
     }
 

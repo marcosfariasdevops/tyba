@@ -9,4 +9,27 @@
     <string name="subs_always_archive_on">Always archived</string>
     <string name="subs_failed_badge">Last update failed</string>
     <string name="subs_search">Search subscriptions</string>
+    <plurals name="subs_new">
+        <item quantity="one">%1$d new</item>
+        <item quantity="other">%1$d new</item>
+    </plurals>
+    <string name="subs_up_to_date">Up to date</string>
+    <string name="subs_unchecked">Not checked yet</string>
+    <string name="subs_not_in_inbox">Not in the Inbox</string>
+    <string name="subs_no_extension">No extension installed</string>
+    <string name="subs_sort">Sort</string>
+    <string name="subs_sort_name">Name</string>
+    <string name="subs_sort_new">What is new</string>
+    <string name="subs_sort_added">Recently followed</string>
+    <string name="subs_sort_frequent">Posts most often</string>
+    <string name="subs_add">Add subscriptions</string>
+    <string name="subs_add_find">Find in Browse</string>
+    <string name="subs_add_feed">Add a feed</string>
+    <string name="subs_add_import">Import subscriptions</string>
+    <string name="subs_transfer">Import and export</string>
+    <string name="subs_bell">Notifications of %1$s: %2$s</string>
+    <string name="subs_bell_off">off in Settings</string>
+    <string name="subs_bell_default_off">Default, off</string>
+    <string name="subs_bell_settings">Turn on New uploads in Settings</string>
+    <string name="subs_more">More options for %1$s</string>
 </resources>

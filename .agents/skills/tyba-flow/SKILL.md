@@ -13,6 +13,15 @@ Run `sh scripts/dev/setup.sh` once per machine. It checks GitHub CLI authenticat
 
 Git ([ADR 0017](../../../docs/adr/0017-github-forge.md)): GitHub (`marcosfariasdevops/tyba`) holds the issues, pull requests, CI and releases, and `gh` reaches them. File an issue first if there is none (`gh issue create`). Branch from `dev` as `<type>/<n>-<slug>` in a worktree: `sh scripts/dev/start.sh <n>` (or `--new "<title>" --body-file <file>` to file the issue first) makes `../tyba.worktrees/<type>-<n>-<slug>` from `origin/dev` with `local.properties` copied and prints its path; `scripts/dev/finish.sh` removes it once merged. Never switch branches in a checkout another agent uses. Every milestone has an integration branch, `milestone/<m>-<slug>`, and its work goes through it ([ADR 0024](../../../docs/adr/0024-milestone-integration-branches.md)): `sh scripts/dev/milestone.sh start <m>` makes it from `origin/dev` before the milestone's first issue starts, and `start.sh` branches an issue of that milestone from it instead of `origin/dev`, making the branch first when it is missing; `pr.sh` opens no pull request for an issue whose milestone has none.
 
+## Design loop
+
+For a change to what a screen looks like:
+
+- **Frame first.** The issue names its frame in `design/frames` and the states it covers (size, theme, empty, loading, error); the owner approves the frame before the first commit, since the redesigns planned only in text came out different.
+- **Read it, do not guess.** Read the frame's image in `design/frames` (`docs/design.md`) and build it with standard M3 components; one that M3 cannot follow goes back to the owner (`m3-compliance`).
+- **Iterate on the hot run.** Edit against `sh scripts/dev/hot.sh start <name>` and set each screenshot beside the frame's export at the same size and theme, so a difference shows before review.
+- **Show it.** The pull request has the frame's image and screenshots before and after. Record goldens once, at the end: every recording costs a CI run.
+
 ## Commits
 
 Commits: the hooks in `scripts/hooks` (enabled by the setup script) hold the header to Conventional Commits, reject malformed `Co-Authored-By:` trailers, add `Refs #n` from the branch (commit-msg) and scan the staged change with gitleaks (pre-commit), and run `scripts/check/fast.sh` before a push (pre-push): the commit, test-commit, `.agent-scopes.toml`, doc and agent checks and ktlint on the changed Kotlin files, in seconds. Run `sh scripts/check/fast.sh --fix` before committing: it formats, and regenerates the ADR index and the agent files. Commit per step (`scripts/release/tag.sh` reads the headers).

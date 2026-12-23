@@ -71,7 +71,7 @@ public class FakeEngine(
     }
     override fun seekTo(millis: Long) {
         seeks += millis
-        state.update { it.copy(positionMillis = millis) }
+        state.update { it.copy(positionMillis = millis, ended = false) }
     }
     override fun seekToLiveEdge() = state.update { it.copy(atLiveEdge = true) }
     override fun setSpeed(speed: Float) = state.update { it.copy(speed = speed) }

@@ -5,7 +5,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 
 /** A [DownloadsRepository] over a list in memory that records what the ViewModel asks of it. */
-public class FakeDownloads(rows: List<DownloadEntry> = emptyList(), public var read: List<DownloadEntry> = emptyList()) : DownloadsRepository {
+public class FakeDownloads(rows: List<DownloadEntry> = emptyList(), public var read: List<DownloadEntry> = emptyList(), public var free: Long? = null) : DownloadsRepository {
     public val rows: MutableStateFlow<List<DownloadEntry>> = MutableStateFlow(rows)
     public val calls: MutableList<String> = mutableListOf()
 
@@ -51,4 +51,6 @@ public class FakeDownloads(rows: List<DownloadEntry> = emptyList(), public var r
     }
 
     override suspend fun readRows(rows: List<DownloadEntry>): List<DownloadEntry> = read
+
+    override suspend fun freeBytes(): Long? = free
 }

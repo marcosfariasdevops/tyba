@@ -45,8 +45,8 @@ fun LanguageFlags(tags: List<String>, modifier: Modifier = Modifier, max: Int = 
             Text(
                 stringResource(CoreRes.string.langrows_more_flags, tags.size - max),
                 Modifier.testTag("entry-flags-more"),
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                style = MaterialTheme.typography.labelMedium,
+                color = quietTone(),
             )
         }
     }

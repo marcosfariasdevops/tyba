@@ -125,10 +125,12 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalFloatingLift
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalGridMargin
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalKeymap
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalNotices
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalPlayingNow
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalQrScanner
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalQueueFeedback
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalRetryPolicy
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalShell
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalSystemTheme
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalTitleLanguages
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalTray
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalWindowControls
@@ -139,6 +141,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.NoticesHost
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Overlays
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.PairRequest
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.PlayerUi
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.PlayingNow
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.QrScanner
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.QueueFeedback
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.RemotePlaylistRoute
@@ -166,6 +169,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.mediaCorrection
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.navEnter
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.navExit
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.navigationSuiteType
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.playingNow
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.queueBounce
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.reduceMotion
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberNavState
@@ -302,7 +306,8 @@ fun App(modifier: Modifier = Modifier, desktop: DesktopUi? = null, lock: AppLock
             val look = shellState.look
             val wholeApp = wholeAppActive(look.correctionScope, systemColorCorrection(io))
             val uiLayout = look.layout
-            val colors = themeColors(look.palette, look.mode, systemTheme())
+            val system = systemTheme()
+            val colors = themeColors(look.palette, look.mode, system)
             TybaTheme(Accessibility(look.highContrast, look.animations.reduced(systemReducedMotion(io)), look.correction, look.correctionIntensity, wholeApp), colors) {
                 SystemBars(MaterialTheme.colorScheme.background.luminance() < 0.5f)
                 val navState = rememberNavState()
@@ -401,6 +406,7 @@ fun App(modifier: Modifier = Modifier, desktop: DesktopUi? = null, lock: AppLock
                 val watchSession by watchUi.watch.session.collectAsStateWithLifecycle()
                 val together = rememberWatchControls(watchUi)
                 val nowPlaying by player.controller.nowPlaying.collectAsStateWithLifecycle()
+                val playingNow by remember(player) { player.playingNow() }.collectAsStateWithLifecycle(PlayingNow())
                 val activeDownloads by remember(player) { player.downloads.downloads().map { l -> l.count { it.status == DownloadStatus.RUNNING || it.status == DownloadStatus.QUEUED } }.distinctUntilChanged() }.collectAsStateWithLifecycle(0)
                 val deArrow = shellState.deArrow
                 val inboxPending = shellState.inboxPending
@@ -505,7 +511,7 @@ fun App(modifier: Modifier = Modifier, desktop: DesktopUi? = null, lock: AppLock
                     DisposableEffect(Unit) {
                         if (reopenLanguageSettings) {
                             reopenLanguageSettings = false
-                            navigator.openSettings(SettingsSection.LANGUAGE)
+                            navigator.openSettings(SettingsSection.ACCESSIBILITY)
                         }
                         onDispose {}
                     }
@@ -571,7 +577,7 @@ fun App(modifier: Modifier = Modifier, desktop: DesktopUi? = null, lock: AppLock
                     }
                     val branding = remember(shell, deArrow) { shell.branding(deArrow) }
                     val retry = remember(network) { RetryPolicy { s -> network.networkImagesBlocked().first() || (s != null && network.sparesImages(s)) } }
-                    CompositionLocalProvider(LocalKeymap provides keymap, LocalContentGate provides gate, LocalFloatingLift provides player.floatingLift, LocalBranding provides branding, LocalRetryPolicy provides retry, LocalNotices provides notices, LocalQueueFeedback provides queueFeedback, LocalDesktop provides (desktop != null), LocalTray provides (desktop?.tray == true), LocalDesktopNotifications provides (desktop?.notifications ?: DesktopNotifications.SERVICE), LocalShell provides shellLayout, LocalGridMargin provides adaptive.windowMargin, LocalCompactWindow provides !adaptive.atLeastMedium, LocalWindowControls provides desktop?.window, LocalTitleLanguages provides titleLanguages) {
+                    CompositionLocalProvider(LocalKeymap provides keymap, LocalSystemTheme provides system, LocalContentGate provides gate, LocalFloatingLift provides player.floatingLift, LocalBranding provides branding, LocalRetryPolicy provides retry, LocalNotices provides notices, LocalQueueFeedback provides queueFeedback, LocalDesktop provides (desktop != null), LocalTray provides (desktop?.tray == true), LocalDesktopNotifications provides (desktop?.notifications ?: DesktopNotifications.SERVICE), LocalShell provides shellLayout, LocalGridMargin provides adaptive.windowMargin, LocalCompactWindow provides !adaptive.atLeastMedium, LocalWindowControls provides desktop?.window, LocalTitleLanguages provides titleLanguages, LocalPlayingNow provides playingNow) {
                         val label: @Composable (String) -> Unit = { Text(it, maxLines = 1) }
                         NavigationSuiteScaffold(
                             navigationItems = {

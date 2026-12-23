@@ -30,6 +30,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.channelTargets
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.creatorChannels
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.medialink.MediaLinkRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.AutoplayPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.CommentOrder
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.CommentOrderPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.CommentsMode
@@ -39,11 +40,14 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.PlayerPanelWidthPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.SubtitleAppearance
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.SubtitleBackgroundAlphaPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.SubtitleScalePref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.SubtitlesLanguagePref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.captionsToRead
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.queue.QueueRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.series.SeriesRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.Pref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefStore
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.stream.StreamRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.stream.TranscriptCue
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.subscriptions.SubscriptionRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.watch.SessionControl
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.watch.WatchTogether
@@ -54,6 +58,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.TitleLanguageActions
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.TitleLanguagesUseCase
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.menuEvents
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -67,6 +72,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.mapLatest
 import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.transformLatest
 import kotlinx.coroutines.launch
 
 /** The settings the player reads (docs/player.md), each its stored value from the first frame on, but [gestures], which starts at the defaults. */
@@ -81,6 +87,7 @@ data class PlayerSettings(
     val subtitles: SubtitleAppearance = SubtitleAppearance(),
     /** Whether Return YouTube Dislike is on, which [PlayerUiState.votes] waits for. */
     val ryd: Boolean = false,
+    val autoplay: Boolean = AutoplayPref.default,
 )
 
 /**
@@ -151,12 +158,31 @@ class PlayerViewModel(
     private val subScale = prefs.prefState(SubtitleScalePref)
     private val subBackground = prefs.prefState(SubtitleBackgroundAlphaPref)
     private val ryd = prefs.prefState(IntegrationSwitch.RYD.pref)
+    private val autoplay = prefs.prefState(AutoplayPref)
 
     private val levels = combine(systemVolume, systemBrightness, panelWidth) { v, b, w -> Triple(v, b, w) }
     private val subtitles = combine(subScale, subBackground) { s, a -> SubtitleAppearance(s, a) }
 
-    private val settings: Flow<PlayerSettings> = combine(prefs.gestures().onStart { emit(GestureSettings()) }, levels, commentsMode, commentOrder, combine(subtitles, ryd) { s, r -> s to r }) { g, l, m, o, s ->
-        PlayerSettings(g, l.first, l.second, m, o, l.third, s.first, s.second)
+    private val reading = MutableStateFlow<NowPlaying?>(null)
+
+    /** The lines of the captions the item given to [readCaptions] has in place of a transcript; empty while they load, also after a failure, and when there are none. */
+    val captions: StateFlow<List<TranscriptCue>> = combine(reading, prefs.pref(SubtitlesLanguagePref)) { n, saved -> n?.let { captionsToRead(it, saved) }?.let { it to n.streams?.playerHeaders.orEmpty() } }
+        .distinctUntilChanged()
+        .transformLatest { track ->
+            emit(emptyList())
+            if (track == null) return@transformLatest
+            var lines = streams.captionLines(track.first, track.second)
+            // why: captions that could not be read have no line, and nothing else asks for them again while the item plays
+            for (wait in CAPTIONS_AGAIN_MILLIS) {
+                if (lines.isNotEmpty()) break
+                delay(wait)
+                lines = streams.captionLines(track.first, track.second)
+            }
+            emit(lines)
+        }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_AFTER_MILLIS), emptyList())
+
+    private val settings: Flow<PlayerSettings> = combine(prefs.gestures().onStart { emit(GestureSettings()) }, levels, commentsMode, commentOrder, combine(subtitles, ryd, autoplay) { s, r, a -> Triple(s, r, a) }) { g, l, m, o, s ->
+        PlayerSettings(g, l.first, l.second, m, o, l.third, s.first, s.second, s.third)
     }
 
     private val item: Flow<PlayItem?> = playing.map { it?.item }.distinctUntilChanged()
@@ -224,9 +250,16 @@ class PlayerViewModel(
         playing.value = n
     }
 
+    /** The item whose captions the audio page reads as a transcript, or null on any other page, where they are over the picture. */
+    fun readCaptions(n: NowPlaying?) {
+        reading.value = n
+    }
+
     fun setCommentsMode(mode: CommentsMode) = write(CommentsModePref, mode)
 
     fun setCommentOrder(order: CommentOrder) = write(CommentOrderPref, order)
+
+    fun setAutoplay(on: Boolean) = write(AutoplayPref, on)
 
     fun setPanelWidth(index: Int) = write(PlayerPanelWidthPref, index)
 
@@ -256,6 +289,11 @@ class PlayerViewModel(
     fun restoreToQueue(entry: QueueEntry, index: Int) {
         viewModelScope.launch { queue.restoreToQueue(entry, index) }
     }
+
+    /** Shuffles what is up next and returns the order it had, for [orderUpNext]. */
+    suspend fun shuffleUpNext(): List<Long> = queue.shuffleUpNext()
+
+    suspend fun orderUpNext(ids: List<Long>) = queue.orderUpNext(ids)
 
     /** Saves a bookmark on [item] at [atMillis]; returns once it is stored, so the screen confirms it then. */
     suspend fun addBookmark(item: PlayItem, atMillis: Long, note: String) {
@@ -303,6 +341,7 @@ class PlayerViewModel(
         panelWidth.value,
         SubtitleAppearance(subScale.value, subBackground.value),
         ryd.value,
+        autoplay.value,
     )
 
     private class Reads(
@@ -316,5 +355,8 @@ class PlayerViewModel(
     private companion object {
         // why: the player's reads keep running through a configuration change, then stop once nothing reads them
         const val STOP_AFTER_MILLIS = 5_000L
+
+        /** How long to wait before each new try at captions that could not be read. */
+        val CAPTIONS_AGAIN_MILLIS = listOf(5_000L, 15_000L, 60_000L)
     }
 }

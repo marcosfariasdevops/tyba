@@ -579,6 +579,15 @@ class ManagerTest {
         assertEquals(t.m.locations()[1], t.m.currentLocation())
     }
 
+    @Test fun theFreeSpaceIsThatOfTheFolderTheDownloadsGoTo() = runTest {
+        val t = Env()
+        t.host.free[testFile(t.dir, "a")] = 10L
+        t.host.free[testFile(t.dir, "b")] = 20L
+        assertEquals(10L, t.m.freeBytes())
+        t.m.moveTo(t.m.locations()[1])
+        assertEquals(20L, t.m.freeBytes())
+    }
+
     @Test fun failedMoveStillRequeuesRunningRows() = runTest {
         val t = Env()
         t.m.download(item("1"))

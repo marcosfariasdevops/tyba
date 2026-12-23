@@ -25,3 +25,8 @@ body:
     attributes:
       label: What you do now
       description: How you work around it today.
+  - type: input
+    id: frame
+    attributes:
+      label: Design frame
+      description: Only for a change to how a screen looks, and only if there is one. The name of its image in design/frames.

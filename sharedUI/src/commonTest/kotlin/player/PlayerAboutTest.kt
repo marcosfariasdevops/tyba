@@ -1,9 +1,12 @@
 package io.gitlab.marcosfariasdev.tyba.sharedui.player
 
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
@@ -29,8 +32,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.testShell
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
-/** docs/player.md: the About of the video page and of the music page, drawn from the shared detail contract (docs/ui.md, "Detail pages"). */
-@OptIn(ExperimentalTestApi::class)
+/** docs/player.md: the About of the video page and of the audio page, drawn from the shared detail contract (docs/ui.md, "Detail pages"). */
+@OptIn(ExperimentalTestApi::class, ExperimentalMaterial3Api::class)
 class PlayerAboutTest : UiTest() {
     private val stack = NavState()
 
@@ -40,11 +43,11 @@ class PlayerAboutTest : UiTest() {
         waitForIdle()
     }
 
-    private fun ComposeUiTest.music(expanded: Boolean, large: Boolean = false, gate: ContentGate = ContentGate()) {
+    private fun ComposeUiTest.music(n: NowPlaying = richPlaying(type = ContentType.MUSIC), gate: ContentGate = ContentGate()) {
         val graph = testGraph()
         setContent {
-            PlayerTestHost(graph, shell = testShell(expanded = expanded, large = large, stack = stack)) { player ->
-                CompositionLocalProvider(LocalContentGate provides gate) { PlayerActionsTestHost(graph) { MusicPlayer(player, richPlaying(type = ContentType.MUSIC), EngineState(), emptyQueue()) {} } }
+            PlayerTestHost(graph, shell = testShell(stack = stack)) { player ->
+                CompositionLocalProvider(LocalContentGate provides gate) { PlayerActionsTestHost(graph) { AudioPlayer(player, n, EngineState(), emptyQueue(), AudioPlayerEvents({})) } }
             }
         }
         waitForIdle()
@@ -75,10 +78,10 @@ class PlayerAboutTest : UiTest() {
 
     @Test fun theWorkAndTheCreatorOpenTheirPages() = runComposeUiTest(800, 1600) {
         video(richPlaying())
-        onNode(hasText("Part of") and hasClickAction()).performScrollTo().performClick()
+        onNode(hasText("Lantern Street", substring = true) and hasClickAction() and hasAnyAncestor(hasTestTag("detail-about"))).performScrollTo().performClick()
         waitForIdle()
         assertEquals("s1", stack.shown.filterIsInstance<SeriesRoute>().single().seriesId)
-        onNode(hasText("Creator") and hasClickAction()).performScrollTo().performClick()
+        onNode(hasText("Ada Inkwell") and hasClickAction() and hasAnyAncestor(hasTestTag("detail-about"))).performScrollTo().performClick()
         waitForIdle()
         assertEquals("UC1", stack.channels.single().creatorId)
     }
@@ -91,18 +94,21 @@ class PlayerAboutTest : UiTest() {
         onNodeWithText(EPISODE_TEXT).assertDoesNotExist()
     }
 
-    @Test fun theMusicPageHasAnAboutTabBesideTheQueue() = runComposeUiTest(1000, 800) {
-        music(expanded = true)
+    @Test fun theAudioPageHasAnAboutTabInItsPanel() = runComposeUiTest(1280, 900) {
+        music()
         onNodeWithTag("detail-about").assertDoesNotExist()
-        onNode(hasText("About") and hasClickAction()).performClick()
+        onNodeWithTag("audio-tab-about").performClick()
         waitForIdle()
         onNodeWithText(EPISODE_TEXT).assertExists()
-        assertEquals(1, count("Creator"))
+        listOf("Creator", "Views").forEach { assertEquals(1, count(it), it) }
+        onNodeWithTag("details-narrators").assertExists()
     }
 
-    @Test fun aLargeMusicPageShowsTheAboutCard() = runComposeUiTest(1400, 900) {
-        music(expanded = true, large = true)
-        onNodeWithTag("detail-about").assertExists()
-        assertEquals(1, count("Views"))
+    @Test fun aBlurredItemStatesNothingInTheAudioPagesAbout() = runComposeUiTest(1280, 900) {
+        val n = richPlaying(type = ContentType.PODCAST)
+        music(n.copy(item = n.item.copy(contentRating = ContentRating.EROTICA)), ContentGate(sfwMode = true, style = SfwStyle.BLUR))
+        onNodeWithTag("audio-tab-about").performClick()
+        waitForIdle()
+        onNodeWithText(EPISODE_TEXT).assertDoesNotExist()
     }
 }

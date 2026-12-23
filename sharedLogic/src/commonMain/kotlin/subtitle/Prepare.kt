@@ -6,6 +6,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.crypto.sha1Of
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.files.systemFileSystem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.fileUriPath
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.getCapped
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.stream.TranscriptCue
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.stream.parseVttCues
 import io.ktor.client.HttpClient
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
@@ -38,6 +40,12 @@ public suspend fun prepareSubtitles(
     return coroutineScope {
         subs.map { s -> async { gate.withPermit { withContext(io) { prepareOne(s, headers, readable, http, dir, timeoutMillis) } } } }.awaitAll()
     }
+}
+
+/** The lines of [s], read as [prepareSubtitles] reads a track; empty when it cannot be read or converted within [timeoutMillis]. */
+internal suspend fun subtitleCues(s: Subtitle, headers: Map<String, String>, http: HttpClient, io: CoroutineDispatcher, timeoutMillis: Long = 10_000): List<TranscriptCue> = withContext(io) {
+    // why: user-triggered (an item playing); captions that cannot be read are no captions, whatever the server or the parser throws on them
+    runCatchingExceptions { withTimeoutOrNull(timeoutMillis) { parseVttCues(forEngine(read(s.url, headers, http), s.format, s.url, emptySet()).text) } }.getOrNull().orEmpty()
 }
 
 private fun Subtitle.withFormat(f: SubtitleFormat) = copy(format = f.name.lowercase())

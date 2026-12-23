@@ -3,6 +3,7 @@ package io.gitlab.marcosfariasdev.tyba.sharedui.screenshots
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -110,9 +111,12 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.devices.BackgroundLimit
 import io.gitlab.marcosfariasdev.tyba.sharedui.devices.BackgroundReach
 import io.gitlab.marcosfariasdev.tyba.sharedui.devices.LocalBackgroundReach
 import io.gitlab.marcosfariasdev.tyba.sharedui.filter.FacetKind
+import io.gitlab.marcosfariasdev.tyba.sharedui.filter.Polarity
+import io.gitlab.marcosfariasdev.tyba.sharedui.filter.pickFilter
 import io.gitlab.marcosfariasdev.tyba.sharedui.medialink.MediaLinkScreen
 import io.gitlab.marcosfariasdev.tyba.sharedui.medialink.testMediaLinkViewModel
-import io.gitlab.marcosfariasdev.tyba.sharedui.player.MusicPlayer
+import io.gitlab.marcosfariasdev.tyba.sharedui.player.AudioPlayer
+import io.gitlab.marcosfariasdev.tyba.sharedui.player.AudioPlayerEvents
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.OpenVideoDetails
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.PlayerActionsTestHost
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.emptyQueue
@@ -438,7 +442,7 @@ class ScreenshotTest {
 
     @Test fun feedInbox() = everyClass("feed-inbox", ::seedInbox) {
         clickTag("feed-mode-inbox")
-        clickTag("feed-inbox-group-publisher/fake-tube/ib-videos")
+        clickTag("feed-inbox-more-publisher/fake-tube/ib-videos")
     }
 
     // why: the media chips come from the feed's items, and the showcase's feed holds no comic
@@ -447,7 +451,7 @@ class ScreenshotTest {
         seedComics(graph, thumbs)
     }
 
-    /** The Comics chip narrows the Inbox, so the act on all of it names the scope; the group's menu is open over it. */
+    /** The Comics chip narrows the Inbox, so the act on all of it names the scope; the work's menu is open over it. */
     @Test fun feedInboxFiltered() = everyClass("feed-inbox-filtered", ::seedInboxAndComics) {
         clickTag("feed-mode-inbox")
         pickFamily("COMICS")
@@ -463,20 +467,21 @@ class ScreenshotTest {
         clickTag("feed-inbox-older-than")
     }
 
-    /** The Videos highlight opened the Inbox on its one drowned channel. */
+    /** A card of Also new opened the Inbox on its one drowned channel. */
     @Test fun feedInboxHighlight() = everyClass("feed-inbox-highlight", ::seedDrowned) {
-        val section = "feed-highlight-section-VIDEOS"
-        waitUntil(timeoutMillis = 10_000) { listOf(section, "feed-highlight-VIDEOS").any { onAllNodesWithTag(it).fetchSemanticsNodes().isNotEmpty() } }
-        clickTag(if (onAllNodesWithTag(section).fetchSemanticsNodes().isNotEmpty()) section else "feed-highlight-VIDEOS")
-        clickTag("feed-inbox-group-publisher/fake-tube/hl-weekly")
+        val card = "feed-highlight-work-fake-tube-hl-weekly"
+        waitUntil(timeoutMillis = 10_000) { onAllNodesWithTag(card).fetchSemanticsNodes().isNotEmpty() }
+        clickTag(card)
+        clickTag("feed-inbox-more-publisher/fake-tube/hl-weekly")
     }
 
     @Test fun feedInboxEmpty() = everyClass("feed-inbox-empty") { clickTag("feed-mode-inbox") }
 
     @Test fun feedFilterEditor() = everyClass("feed-filter-editor") {
         clickTag("feed-filter-action")
-        waitUntil(timeoutMillis = 10_000) { onAllNodesWithTag("feed-filter-type-VIDEO-include").fetchSemanticsNodes().isNotEmpty() }
-        onNodeWithTag("feed-filter-type-VIDEO-include").performScrollTo().performClick()
+        pickFilter("feed-filter-type-VIDEO")
+        pickFilter("feed-filter-type-SERIES")
+        pickFilter("feed-filter-type-PODCAST", Polarity.EXCLUDE)
         waitForIdle()
     }
 
@@ -550,14 +555,14 @@ class ScreenshotTest {
 
     @Test fun libraryNoMatches() = everyClass("library-no-matches", ::seedCollection) {
         open(s(Res.string.nav_library))
-        filterCollection("status-DROPPED-include", "tag-Cozy-include")
+        filterCollection(shown = listOf("status-DROPPED", "tag-Cozy"))
         clickTag("collection-filter-apply")
     }
 
     /** What narrows the collection: a media family, a status left out and a tag. */
     @Test fun libraryFiltered() = everyClass("library-filtered", ::seedCollection) {
         open(s(Res.string.nav_library))
-        filterCollection("media-SERIES-include", "status-DROPPED-exclude", "tag-Cozy-exclude")
+        filterCollection(shown = listOf("media-SERIES"), hidden = listOf("status-DROPPED", "tag-Cozy"))
         clickTag("collection-filter-apply")
     }
 
@@ -569,17 +574,18 @@ class ScreenshotTest {
         val old = views.create(ViewSurface.COLLECTION, "Old reading list", ViewQuery(listOf(ViewFacet(FacetKind.WORK_TAG.name, "Reading club"))))
         // why: the fixed clock makes both the same age, and then their random ids would order them
         views.reorder(ViewSurface.COLLECTION, listOf(calm, old))
+        // why: the button that picks a view is not on a compact window
+        views.setStartView(ViewSurface.COLLECTION, calm)
     }) {
         open(s(Res.string.nav_library))
-        clickTag("collection-views-action")
-        open("Calm nights")
         pickFamily("COMICS", list = "collection")
         clickTag("collection-views-active")
     }
 
     /** The Feed's saved views in their dialog: one pinned to open first, one whose source is gone. */
     @Test fun feedManageViews() = everyClass("feed-manage-views", { graph, _ -> seedFeedViews(graph) }) {
-        clickTag("feed-views-action")
+        // why: the shown view's chip opens the same menu at every width, while the button is not on a compact window
+        clickTag("feed-views-active")
         open(s(CoreRes.string.views_manage))
     }
 
@@ -600,17 +606,15 @@ class ScreenshotTest {
 
     @Test fun libraryFilterEditor() = everyClass("library-filter-editor", ::seedCollection) {
         open(s(Res.string.nav_library))
-        filterCollection("media-SERIES-include", "status-DROPPED-exclude")
+        filterCollection(shown = listOf("media-SERIES"), hidden = listOf("status-DROPPED"))
     }
 
-    /** Opens the collection's filter editor and stages [choices] in it. */
-    private fun ComposeUiTest.filterCollection(vararg choices: String) {
+    /** Opens the collection's filter editor and stages what it shows only and what it hides. */
+    private fun ComposeUiTest.filterCollection(shown: List<String>, hidden: List<String> = emptyList()) {
         clickTag("collection-filter-action")
-        choices.forEach { choice ->
-            waitUntil(timeoutMillis = 10_000) { onAllNodesWithTag("collection-filter-$choice").fetchSemanticsNodes().isNotEmpty() }
-            onNodeWithTag("collection-filter-$choice").performScrollTo().performClick()
-            waitForIdle()
-        }
+        shown.forEach { pickFilter("collection-filter-$it") }
+        hidden.forEach { pickFilter("collection-filter-$it", Polarity.EXCLUDE) }
+        waitForIdle()
     }
 
     /** The list of statuses, tags and sections, a pane of its own on a phone. */
@@ -780,6 +784,12 @@ class ScreenshotTest {
         waitForIdle()
     }
 
+    // why: beside its header the page has the list's tools in the bar, which does not scroll; elsewhere they are in the list
+    private fun ComposeUiTest.showTool(m: SemanticsMatcher) {
+        waitUntil(timeoutMillis = 10_000) { onAllNodesWithTag("detail-header").fetchSemanticsNodes().isNotEmpty() }
+        if (onAllNodes(m).fetchSemanticsNodes().isEmpty()) scrollPageTo(m)
+    }
+
     /** A comic page: what to continue, the shelf of volumes and the chosen one's chapters, read, part read and new. */
     @Test fun seriesVolumes() = everyClass("series-volumes", ::seedLongComic) { openWork("The Lighthouse Ledger") }
 
@@ -792,10 +802,10 @@ class ScreenshotTest {
     /** The search, filters and order over the chapters. */
     @Test fun seriesTools() = everyClass("series-tools", ::seedLongComic) {
         openWork("The Lighthouse Ledger")
-        scrollPageTo(hasTestTag("volume-tools"))
+        showTool(hasTestTag("volume-tools"))
         clickTag("volume-tools")
-        scrollPageTo(hasTestTag("entry-tools"))
-        clickTag("entry-newest")
+        scrollPageTo(hasTestTag("entry-unfinished"))
+        clickTag("entry-unfinished")
     }
 
     /** Picked chapters and the bar that acts on them. */
@@ -810,7 +820,8 @@ class ScreenshotTest {
     /** The list a long shelf opens as. */
     @Test fun seriesVolumePicker() = everyClass("series-volume-picker", ::seedLongComic) {
         openWork("The Lighthouse Ledger")
-        scrollPageTo(hasTestTag("volume-see-all"))
+        showTool(hasContentDescription("Volume options"))
+        onNode(hasContentDescription("Volume options")).performClick()
         clickTag("volume-see-all")
     }
 
@@ -917,10 +928,10 @@ class ScreenshotTest {
 
     private fun detailShot(name: String, widths: List<Width> = Width.entries, gate: ContentGate = ContentGate(), steps: ComposeUiTest.() -> Unit = {}, model: (LinkEvents, Thumbs) -> DetailModel) = sceneShot(name, widths, gate, steps = steps) { graph, thumbs ->
         val shown = remember { model(testLinkEvents(graph), thumbs) }
-        DetailPage(shown, "detail", {}, { AppBar(it, onBack = {}) }, contents = rows())
+        DetailPage(shown, "detail", {}, { bar -> AppBar(bar.title, onBack = {}, container = bar.container) { bar.actions() } }, contents = rows())
     }
 
-    @Test fun detailRich() = detailShot("detail-rich") { links, thumbs -> richDetail(links, cover = thumbs.thumb(5), banner = thumbs.thumb(1)) }
+    @Test fun detailRich() = detailShot("detail-rich") { links, thumbs -> richDetail(links, cover = thumbs.thumb(5)) }
 
     // why: from expanded About sits under the header, which detail-rich already shows
     @Test fun detailAbout() = detailShot("detail-about", listOf(Width.COMPACT, Width.MEDIUM), steps = { clickTag("detail-tab-about") }) { links, thumbs -> richDetail(links, cover = thumbs.thumb(5)) }
@@ -928,7 +939,7 @@ class ScreenshotTest {
     @Test fun detailSparse() = detailShot("detail-sparse") { _, _ -> sparseDetail() }
 
     @Test fun detailBlurred() = detailShot("detail-blurred", gate = ContentGate(sfwMode = true, style = SfwStyle.BLUR)) { links, thumbs ->
-        richDetail(links, rating = ContentRating.EROTICA, cover = thumbs.thumb(5), banner = thumbs.thumb(1))
+        richDetail(links, rating = ContentRating.EROTICA, cover = thumbs.thumb(5))
     }
 
     // why: a source has channel pages only with an extension that declares them; its answers are the cached ones, so the bundle is never run
@@ -1020,9 +1031,15 @@ class ScreenshotTest {
 
     @Test fun playerDetails() = sceneShot("player-details", listOf(Width.COMPACT, Width.MEDIUM)) { graph, _ -> OpenVideoDetails(graph, richPlaying()) }
 
-    // why: About has a card of its own only on a large window
-    @Test fun musicAbout() = sceneShot("music-about", listOf(Width.EXPANDED)) { graph, _ ->
-        PlayerActionsTestHost(graph) { MusicPlayer(remember { testPlayerUi(graph) }, richPlaying(type = ContentType.MUSIC), EngineState(), emptyQueue()) {} }
+    /** The audio page with nothing queued: the panel beside it, and the sheet that peeks on a phone. */
+    @Test fun audioPlayer() = sceneShot("audio-player", listOf(Width.COMPACT, Width.EXPANDED)) { graph, _ -> AudioScene(graph) }
+
+    @Test fun audioAbout() = sceneShot("audio-about", listOf(Width.EXPANDED), steps = { onNodeWithTag("audio-tab-about").performClick() }) { graph, _ -> AudioScene(graph) }
+
+    @OptIn(ExperimentalMaterial3Api::class)
+    @Composable
+    private fun AudioScene(graph: TestGraph) = PlayerActionsTestHost(graph) {
+        AudioPlayer(remember { testPlayerUi(graph) }, richPlaying(type = ContentType.MUSIC), EngineState(positionMillis = 600_000, durationMillis = 1_325_000), emptyQueue(), AudioPlayerEvents({}))
     }
 
     /** The book reader with no book to draw: its message under the bar with Back and Info. */

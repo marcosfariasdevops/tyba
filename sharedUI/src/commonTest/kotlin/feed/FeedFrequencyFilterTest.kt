@@ -6,7 +6,6 @@ import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
-import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.waitUntilAtLeastOneExists
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.FeedDensity
@@ -19,6 +18,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.FeedKind
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.FeedKindPref
 import io.gitlab.marcosfariasdev.tyba.sharedui.TestHost
 import io.gitlab.marcosfariasdev.tyba.sharedui.UiTest
+import io.gitlab.marcosfariasdev.tyba.sharedui.filter.pickFilter
 import io.gitlab.marcosfariasdev.tyba.sharedui.runComposeUiTest
 import io.gitlab.marcosfariasdev.tyba.sharedui.testGraph
 import io.gitlab.marcosfariasdev.tyba.sharedui.testShell
@@ -48,8 +48,8 @@ class FeedFrequencyFilterTest : UiTest() {
         waitUntilAtLeastOneExists(hasTestTag("feed-filter-action"))
         onNodeWithTag("feed-filter-action").performClick()
         waitUntilAtLeastOneExists(hasTestTag("feed-filter-pane"))
-        waitUntilAtLeastOneExists(hasTestTag("feed-filter-frequency-RARELY-include"))
-        onNodeWithTag("feed-filter-frequency-RARELY-include").performScrollTo().performClick()
+        waitUntilAtLeastOneExists(hasTestTag("feed-filter-frequency-RARELY"))
+        pickFilter("feed-filter-frequency-RARELY")
         onNodeWithTag("feed-filter-apply").performClick()
         waitUntil { onAllNodesWithTag("feed-filter-pane").fetchSemanticsNodes().isEmpty() }
 

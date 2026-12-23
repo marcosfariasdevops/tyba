@@ -91,7 +91,7 @@ fun InboxMenuItem(shown: Boolean, onChange: (Boolean) -> Unit) {
 fun NotifyBellAction(current: NotifyMode, onPick: (NotifyMode) -> Unit, inInbox: Boolean, onInbox: (Boolean) -> Unit) {
     var open by remember { mutableStateOf(false) }
     Box {
-        BarAction(current.icon, stringResource(CoreRes.string.notify_channel), { open = true })
+        RoundAction(current.icon, stringResource(CoreRes.string.notify_channel), { open = true })
         DropdownMenu(open, { open = false }) {
             NotifyMenuItems(current, onPick) { open = false }
             HorizontalDivider()

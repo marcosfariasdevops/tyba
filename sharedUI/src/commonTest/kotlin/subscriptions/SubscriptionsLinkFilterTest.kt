@@ -5,13 +5,13 @@ import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
-import androidx.compose.ui.test.performScrollTo
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Subscription
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.testDatabase
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.medialink.asMember
 import io.gitlab.marcosfariasdev.tyba.sharedui.TestHost
 import io.gitlab.marcosfariasdev.tyba.sharedui.UiTest
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.count
+import io.gitlab.marcosfariasdev.tyba.sharedui.filter.pickFilter
 import io.gitlab.marcosfariasdev.tyba.sharedui.runComposeUiTest
 import io.gitlab.marcosfariasdev.tyba.sharedui.testGraph
 import io.gitlab.marcosfariasdev.tyba.sharedui.testShell
@@ -44,8 +44,8 @@ class SubscriptionsLinkFilterTest : UiTest() {
         await(1, "channel-row", "channel-cell")
         await(1, "subs-filter-action")
         onNodeWithTag("subs-filter-action").performClick()
-        await(1, "subs-filter-status-LINKED-include")
-        onNodeWithTag("subs-filter-status-LINKED-include").performScrollTo().performClick()
+        await(1, "subs-filter-status-LINKED")
+        pickFilter("subs-filter-status-LINKED")
         await(1, "channel-row", "channel-cell")
         onNodeWithTag("subs-filter-apply").performClick()
         await(0, "channel-row", "channel-cell")
@@ -61,6 +61,6 @@ class SubscriptionsLinkFilterTest : UiTest() {
         await(1, "subs-filter-action")
         onNodeWithTag("subs-filter-action").performClick()
         await(1, "subs-filter-apply")
-        check(count("subs-filter-status-LINKED-include") == 0)
+        check(count("subs-filter-status-LINKED") == 0)
     }
 }

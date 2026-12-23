@@ -21,6 +21,8 @@
     <string name="feed_recent_window_hint">动态的“最近”列表和精选内容回溯多久</string>
     <string name="feed_hide_finished">在“最近”中隐藏已完成</string>
     <string name="feed_hide_finished_hint">“最近”默认不显示你已完成的内容。动态筛选中的“隐藏已完成”只在该视图中优先，不会更改此设置。“待看”不受影响。</string>
+    <string name="feed_also_new">还有新内容</string>
+    <string name="feed_also_new_setting_hint">以卡片形式在动态中显示你关注的其他新内容</string>
     <string name="feed_kind_automatic">自动</string>
     <string name="feed_kind_all">全部</string>
     <string name="feed_kind_videos">视频</string>

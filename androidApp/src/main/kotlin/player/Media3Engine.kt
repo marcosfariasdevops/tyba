@@ -211,7 +211,11 @@ class Media3Engine(private val context: Context, private val network: AppNetwork
         controller = MediaController.Builder(context, SessionToken(context, ComponentName(context, PlaybackService::class.java))).buildAsync()
     }
 
+    /** The controller during a watch together session, which every seek and speed goes through; null outside one. */
     internal var watchController: () -> PlayerController? = { null }
+
+    /** The controller Play and Pause from the notification, a headset or the lock screen go through: it alone knows the item on screen from the one still in [exo]. */
+    internal var playController: () -> PlayerController? = { null }
 
     val sessionPlayer: Player = object : ForwardingPlayer(exo) {
         private val nav = setOf(
@@ -248,16 +252,19 @@ class Media3Engine(private val context: Context, private val network: AppNetwork
             super.removeListener(listener)
         }
 
+        /** Media3 seeks here before a Play at the end of the item, which is the item again. */
+        private fun endedController() = watchController() ?: playController().takeIf { exo.playbackState == Player.STATE_ENDED && !exo.isCurrentMediaItemLive }
+
         override fun play() {
-            watchController()?.setPlaying(true) ?: super.play()
+            playController()?.setPlaying(true) ?: super.play()
         }
 
         override fun pause() {
-            watchController()?.setPlaying(false) ?: super.pause()
+            playController()?.setPlaying(false) ?: super.pause()
         }
 
         override fun setPlayWhenReady(playWhenReady: Boolean) {
-            watchController()?.setPlaying(playWhenReady) ?: super.setPlayWhenReady(playWhenReady)
+            playController()?.setPlaying(playWhenReady) ?: super.setPlayWhenReady(playWhenReady)
         }
 
         override fun seekTo(positionMs: Long) {
@@ -269,11 +276,11 @@ class Media3Engine(private val context: Context, private val network: AppNetwork
         }
 
         override fun seekToDefaultPosition() {
-            watchController()?.seekTo(0) ?: super.seekToDefaultPosition()
+            endedController()?.seekTo(0) ?: super.seekToDefaultPosition()
         }
 
         override fun seekToDefaultPosition(mediaItemIndex: Int) {
-            watchController()?.seekTo(0) ?: super.seekToDefaultPosition(mediaItemIndex)
+            endedController()?.seekTo(0) ?: super.seekToDefaultPosition(mediaItemIndex)
         }
 
         override fun seekBack() {

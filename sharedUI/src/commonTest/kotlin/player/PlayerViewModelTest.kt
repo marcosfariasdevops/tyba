@@ -7,6 +7,10 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.CreatorRef
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Detail
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Item
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Page
+import io.gitlab.marcosfariasdev.tyba.extensionapi.Stream
+import io.gitlab.marcosfariasdev.tyba.extensionapi.StreamKind
+import io.gitlab.marcosfariasdev.tyba.extensionapi.Streams
+import io.gitlab.marcosfariasdev.tyba.extensionapi.Subtitle
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.integrations.IntegrationSwitch
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.integrations.Votes
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.integrations.pref
@@ -18,8 +22,10 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.CommentsMode
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.CommentsModePref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.NowPlaying
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.PlayerPanelWidthPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.SubtitlesLanguagePref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.Surface
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.stream.StreamRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.stream.TranscriptCue
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LinkTrustUseCase
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.TitleLanguagesUseCase
 import io.gitlab.marcosfariasdev.tyba.sharedui.joinViewModels
@@ -30,6 +36,7 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
@@ -44,6 +51,7 @@ import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
+import kotlin.time.Duration.Companion.hours
 
 /** PlayerViewModel (docs/ui.md) over the in-memory repositories of testGraph(): the reads follow the item the screen shows, the writes reach the stores. */
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -86,6 +94,12 @@ class PlayerViewModelTest {
     private class TestStreams(base: StreamRepository) : StreamRepository by base {
         val sorts = mutableMapOf<String, CompletableDeferred<List<CommentSort>>>()
 
+        /** How many times the captions were asked for; the first [captionFailures] answers have no line, as a request that failed. */
+        var captionAsks = 0
+        var captionFailures = 0
+
+        override suspend fun captionLines(captions: Subtitle, headers: Map<String, String>): List<TranscriptCue> = if (++captionAsks <= captionFailures) emptyList() else listOf(TranscriptCue(0, 1_000, captions.language))
+
         override fun commentSurfaces(source: String, sourceId: String?, live: Boolean): Flow<CommentSurfaces> = flowOf(CommentSurfaces(below = Surface()))
 
         // why: a source a test gives no sorts offers none, so its comments still load
@@ -119,6 +133,46 @@ class PlayerViewModelTest {
         assertNull(vm.uiState.first { it.comments.surfaces != null }.votes)
         graph.prefs.set(IntegrationSwitch.RYD.pref, true)
         assertEquals(Votes(likes = 10, dislikes = 2), vm.uiState.first { it.votes != null }.votes)
+    }
+
+    @Test fun theAudioPageReadsCaptionsInTheLanguageOfTheUser() = runTest {
+        val graph = testGraph()
+        val vm = viewModel(graph, TestStreams(graph.streams))
+        backgroundScope.launch { vm.captions.collect {} }
+        val streams = Streams(listOf(Stream("https://x/a.mp3", StreamKind.PROGRESSIVE)), subtitles = listOf(Subtitle("https://x/en.vtt", "en"), Subtitle("https://x/pt.vtt", "pt")))
+        val n = NowPlaying(item("a").copy(type = ContentType.PODCAST), loading = false, streams = streams)
+        vm.readCaptions(n)
+        assertEquals("en", vm.captions.first { it.isNotEmpty() }.single().text)
+        graph.prefs.set(SubtitlesLanguagePref, "pt")
+        vm.captions.first { it.singleOrNull()?.text == "pt" }
+        vm.readCaptions(null)
+        vm.captions.first { it.isEmpty() }
+    }
+
+    private val captioned = NowPlaying(
+        item("a").copy(type = ContentType.PODCAST),
+        loading = false,
+        streams = Streams(listOf(Stream("https://x/a.mp3", StreamKind.PROGRESSIVE)), subtitles = listOf(Subtitle("https://x/en.vtt", "en"))),
+    )
+
+    @Test fun captionsThatFailedAreAskedForAgain() = runTest {
+        val graph = testGraph()
+        val streams = TestStreams(graph.streams).also { it.captionFailures = 2 }
+        val vm = viewModel(graph, streams)
+        backgroundScope.launch { vm.captions.collect {} }
+        vm.readCaptions(captioned)
+        assertEquals("en", vm.captions.first { it.isNotEmpty() }.single().text)
+        assertEquals(3, streams.captionAsks)
+    }
+
+    @Test fun captionsThatKeepFailingAreGivenUp() = runTest {
+        val graph = testGraph()
+        val streams = TestStreams(graph.streams).also { it.captionFailures = Int.MAX_VALUE }
+        val vm = viewModel(graph, streams)
+        backgroundScope.launch { vm.captions.collect {} }
+        vm.readCaptions(captioned)
+        delay(1.hours)
+        assertEquals(4, streams.captionAsks)
     }
 
     @Test fun theQueueIsListedAndCleared() = runTest {

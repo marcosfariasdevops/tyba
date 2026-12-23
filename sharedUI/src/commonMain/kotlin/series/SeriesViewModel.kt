@@ -273,6 +273,9 @@ internal class SeriesViewModel(
         reloads.update { it + 1 }
     }
 
+    /** What Continue opens where the page does not know it ([SeriesContinue.known]); null when nothing follows the entry finished last. Source errors propagate. */
+    suspend fun entryToContinue(): PlayItem? = seriesRepository.entryToContinue(source, seriesId)
+
     /** A pull to refresh or a changed language: loads again with the loading bar on until [settled]. */
     fun refresh() {
         refreshing.value = true

@@ -26,28 +26,32 @@ import io.gitlab.marcosfariasdev.tyba.featurereader.resources.reader_end_hint
 import io.gitlab.marcosfariasdev.tyba.featurereader.resources.reader_finished
 import io.gitlab.marcosfariasdev.tyba.featurereader.resources.reader_missing
 import io.gitlab.marcosfariasdev.tyba.featurereader.resources.reader_next
+import io.gitlab.marcosfariasdev.tyba.featurereader.resources.reader_next_failed
 import io.gitlab.marcosfariasdev.tyba.featurereader.resources.reader_no_previous
 import io.gitlab.marcosfariasdev.tyba.featurereader.resources.reader_previous
+import io.gitlab.marcosfariasdev.tyba.featurereader.resources.reader_previous_failed
 import io.gitlab.marcosfariasdev.tyba.featurereader.resources.reader_read_next
 import io.gitlab.marcosfariasdev.tyba.featurereader.resources.reader_read_previous
+import io.gitlab.marcosfariasdev.tyba.featurereader.resources.reader_retry
 import io.gitlab.marcosfariasdev.tyba.featurereader.resources.reader_turn_hint
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Spacing
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 
 /**
- * The chapter on one side of the open one, for a transition page: [label] null when there is none, [known] false while it is looked up,
- * [missing] the whole chapter numbers that lie between the two.
+ * The chapter on one side of the open one, for a transition page: [label] null when there is none as far as [lookup] knows, [missing] the whole chapter numbers that lie
+ * between the two.
  */
-data class Edge(val label: String?, val missing: Int = 0, val known: Boolean = true)
+data class Edge(val label: String?, val missing: Int = 0, val lookup: Lookup = Lookup.KNOWN)
 
 /**
  * The page between two chapters (docs/reader.md): after the last page ([end]) it names the chapter just finished and the next one, before the
  * first page the previous one. The page is a stop (docs/player.md): it always waits for [onGo], and after the last page one more
- * forward turn does the same, unless chapters are missing in between. Without a chapter there it says so and offers [onClose].
+ * forward turn does the same, unless chapters are missing in between. Without a chapter there it says so and offers [onClose], and
+ * when the lookup failed it says that instead and offers it again with [onLook].
  */
 @Composable
-fun TransitionPage(end: Boolean, current: String, edge: Edge, onGo: () -> Unit, onClose: () -> Unit) {
+fun TransitionPage(end: Boolean, current: String, edge: Edge, onGo: () -> Unit, onClose: () -> Unit, onLook: () -> Unit = {}) {
     val hint = LocalContentColor.current.copy(alpha = 0.8f)
     Column(
         Modifier.fillMaxSize().padding(Spacing.xl).testTag(if (end) "reader-end" else "reader-start"),
@@ -57,7 +61,13 @@ fun TransitionPage(end: Boolean, current: String, edge: Edge, onGo: () -> Unit, 
         if (end) Text(stringResource(ReaderRes.string.reader_finished, current), style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.Center)
         val label = edge.label
         when {
-            !edge.known -> LoadingIndicator()
+            // why: a paused lookup goes on as soon as this page is in view
+            edge.lookup == Lookup.LOOKING || edge.lookup == Lookup.PAUSED -> LoadingIndicator()
+
+            edge.lookup == Lookup.FAILED -> {
+                Text(stringResource(if (end) ReaderRes.string.reader_next_failed else ReaderRes.string.reader_previous_failed), style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.Center)
+                Button(onLook) { Text(stringResource(ReaderRes.string.reader_retry)) }
+            }
 
             label != null -> {
                 Text(stringResource(if (end) ReaderRes.string.reader_next else ReaderRes.string.reader_previous), style = MaterialTheme.typography.labelLarge, color = hint)

@@ -7,7 +7,7 @@ plugins {
     id("tyba.kover")
     id("tyba.compose")
     alias(libs.plugins.kotlin.serialization)
-    // why: #715, Compose Hot Reload (:desktopApp:hotRunJvm); the catalog pins the release matching Compose 1.12.2 (docs/build-performance.md)
+    // why: #715, Compose Hot Reload (:desktopApp:hotRun, on a seeded library through scripts/dev/hot.sh); the catalog pins the release matching Compose 1.12.2 (docs/build-performance.md)
     alias(libs.plugins.compose.hot.reload)
 }
 
@@ -88,6 +88,17 @@ tasks.register<Test>("journey") {
     // a new -PjourneyOut per run changed the set of Gradle properties, a configuration cache key, so every journey reconfigured (#1243).
     // The request's jfr switch records the journey with JFR's profile settings into journey.jfr beside the evidence
     systemProperty("journey.request", layout.settingsDirectory.file("build/verify/journey-request.properties").asFile.absolutePath)
+    // why: a test body gets a minute by default, less than a long journey takes, such as media-links with its thirty shots
+    systemProperty("kotlinx.coroutines.test.default_timeout", "5m")
+}
+
+// why: #1556, writes the journey's fixture library into the XDG_DATA_HOME of the client, for the hot run scripts/dev/hot.sh starts next
+tasks.register<JavaExec>("hotSeed") {
+    group = "Compose Hot Reload: Run"
+    description = "Seeds the fixture library into the data dir of a hot run (scripts/dev/hot.sh)"
+    classpath = sourceSets.test.get().runtimeClasspath
+    mainClass = "io.gitlab.marcosfariasdev.tyba.desktop.hot.SeedLibraryKt"
+    args(layout.settingsDirectory.dir("harness/fixtures").asFile.absolutePath)
 }
 
 // why: FileKit's Linux picker talks D-Bus through dbus-java, which reads the uid from jdk.security.auth (UnixSystem);

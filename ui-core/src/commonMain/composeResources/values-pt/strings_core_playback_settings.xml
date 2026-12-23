@@ -35,6 +35,8 @@
     <string name="gestures_brightness_scope_hint">Sistema muda o brilho do aparelho e precisa da permissão para modificar as configurações do sistema. Só no app muda o brilho enquanto o player está aberto.</string>
     <string name="playback_music_audio_only">Tocar músicas só como áudio</string>
     <string name="playback_music_audio_only_hint">Músicas, como as do YouTube Music ou vídeos da categoria Música, começam sem vídeo. O player ainda pode ligar o vídeo.</string>
+    <string name="playback_autoplay">Reprodução automática</string>
+    <string name="playback_autoplay_hint">Quando um item termina, o próximo da fila ou o próximo episódio começa sozinho. Desligada, a reprodução para ali.</string>
     <string name="playback_audio">Idioma preferido</string>
     <string name="playback_audio_hint">Toca neste idioma quando o vídeo tiver, senão no original. Escolher uma faixa de áudio no player também muda esta opção.</string>
     <string name="gestures_double_tap">Toque duplo para avançar e voltar</string>

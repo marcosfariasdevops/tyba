@@ -110,7 +110,7 @@ A dependency from a Google group outside the three patterns (an `android.arch` a
 
 ## Compose Hot Reload
 
-`desktopApp` applies `org.jetbrains.compose.hot-reload`, pinned as `compose-hot-reload` in `gradle/libs.versions.toml` to the 1.2.0 release that Compose 1.12.2 ships; keep the two in step on a `compose` bump. It adds only the `hot*` and `reload` tasks and changes nothing in `run`, packaging or the Flatpak. It configures with the configuration cache on (`./gradlew :desktopApp:tasks --all` lists `hotRun`).
+`desktopApp` applies `org.jetbrains.compose.hot-reload`, pinned as `compose-hot-reload` in `gradle/libs.versions.toml` to the 1.2.0 release that Compose 1.12.2 ships; keep the two in step on a `compose` bump. It adds only the `hot*` and `reload` tasks and changes nothing in `run`, packaging or the Flatpak. It configures with the configuration cache on (`./gradlew :desktopApp:tasks --all` lists `hotRun`). `scripts/dev/hot.sh` starts it through `hotRunAsync`, which returns once the window's process is up: `hotRun` would hold the lock of `tyba-gradle` while the window is open, so no reload could run, and `tyba-gradle` would kill it after 20 minutes. The script sets `TYBA_FIXTURE=1`, which makes the app, a release build too, skip its start-up work and its download queue, so the seeded rows stay as they are, and lets the window shrink to 360 px.
 
 ## Tasks that run every time
 

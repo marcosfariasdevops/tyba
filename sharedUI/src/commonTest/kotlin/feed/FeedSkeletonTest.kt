@@ -17,7 +17,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.FeedKindPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.FeedPager
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.FeedRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.inbox.InboxFilter
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.inbox.InboxGroup
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.inbox.InboxListing
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.inbox.InboxRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.inbox.InboxView
 import io.gitlab.marcosfariasdev.tyba.sharedui.TestHost
@@ -69,7 +69,7 @@ class FeedSkeletonTest : UiTest() {
 
     private fun slowInbox(graph: TestGraph): InboxRepository = object : InboxRepository by graph.inbox {
         override fun view(filter: Flow<InboxFilter>): InboxView = object : InboxView by graph.inbox.view(filter) {
-            override val groups: Flow<List<InboxGroup>> = flow { awaitCancellation() }
+            override val listing: Flow<InboxListing> = flow { awaitCancellation() }
         }
     }
 
@@ -123,13 +123,13 @@ class FeedSkeletonTest : UiTest() {
         assertTrue(onAllNodesWithTag("work-group-skeleton", useUnmergedTree = true).fetchSemanticsNodes().isEmpty())
     }
 
-    @Test fun theInboxTabLoadsWithRowSkeletons() = runComposeUiTest(400, 800) {
+    @Test fun theInboxTabLoadsWithCardSkeletons() = runComposeUiTest(400, 800) {
         val lib = seeded(FeedKind.DYNAMIC, ContentType.COMIC)
         val vm = slowFeedViewModel(lib, slowInbox(lib))
         setContent { TestHost(lib) { FeedScreen({}, onOpenSubscriptions = {}, viewModel = vm) } }
         waitUntilAtLeastOneExists(hasTestTag("feed-mode-inbox"))
         onNodeWithTag("feed-mode-inbox").performClick()
-        waitUntil(timeoutMillis = 5_000) { onAllNodesWithTag("skeleton-thumb", useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty() }
-        assertTrue(onAllNodesWithTag("skeleton-thumb", useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty())
+        waitUntil(timeoutMillis = 5_000) { onAllNodesWithTag("feed-inbox-skeleton", useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty() }
+        assertTrue(onAllNodesWithTag("feed-inbox-skeleton", useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty())
     }
 }

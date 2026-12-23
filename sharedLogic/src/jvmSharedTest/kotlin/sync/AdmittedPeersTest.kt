@@ -193,6 +193,76 @@ class AdmittedPeersTest {
         scope.coroutineContext[kotlinx.coroutines.Job]?.cancel()
     }
 
+    @Test fun aPeerFirstHeardPlayingPausesTheDeviceThatPlays() = runBlocking<Unit> {
+        val a = peers("a")
+        val b = peers("b")
+        for ((x, other) in listOf(a to "b", b to "a")) {
+            x.store.start(x.id)
+            x.library.db.sync().putPeer(SyncPeer(other))
+        }
+        val item = WireItem("yt", "v", ContentType.VIDEO, "V", "u")
+        a.admitted.publish(RemotePlayback("a", "A", item, 2_000, playing = true, atMillis = 2))
+        b.admitted.publish(RemotePlayback("b", "B", item, 1_000, playing = true, atMillis = 1))
+        val pipe = Pipe()
+        val scope = CoroutineScope(threads.dispatcher)
+        val hello = { name: String -> Message.Hello(name, io.gitlab.marcosfariasdev.tyba.sharedlogic.database.DB_VERSION) }
+        scope.launch { a.admitted.sync(pipe.a, "b", hello("B")) { true } }
+        scope.launch { b.admitted.sync(pipe.b, "a", hello("A")) { true } }
+        soon { b.admitted.pauseRequests.value.takeIf { it > 0 } }
+        assertEquals(1, b.admitted.pauseRequests.value)
+        pipe.cut()
+        scope.coroutineContext[kotlinx.coroutines.Job]?.cancel()
+    }
+
+    // why: what this device plays is published once it is loaded, so while it told nothing the request goes by what the peer did
+    @Test fun whileThisDeviceToldNothingOnlyAPeerThatStartsFromRestAsksForThePause() = runBlocking<Unit> {
+        val a = peers("a")
+        val b = peers("b")
+        for ((x, other) in listOf(a to "b", b to "a")) {
+            x.store.start(x.id)
+            x.library.db.sync().putPeer(SyncPeer(other))
+        }
+        val item = WireItem("yt", "v", ContentType.VIDEO, "V", "u", durationSeconds = 100)
+        suspend fun tell(position: Long, playing: Boolean) {
+            a.admitted.publish(RemotePlayback("a", "A", item, position, playing, atMillis = position))
+            soon { b.records.remote.value["a"]?.takeIf { it.positionMillis == position && it.playing == playing } }
+        }
+        suspend fun tellNothing() {
+            a.admitted.publish(null)
+            soon { true.takeIf { b.records.remote.value["a"] == null } }
+        }
+        val pauses = { b.admitted.pauseRequests.value }
+        a.admitted.publish(RemotePlayback("a", "A", item, 1_000, playing = true, atMillis = 1))
+        val pipe = Pipe()
+        val scope = CoroutineScope(threads.dispatcher)
+        val hello = { name: String -> Message.Hello(name, io.gitlab.marcosfariasdev.tyba.sharedlogic.database.DB_VERSION) }
+        scope.launch { a.admitted.sync(pipe.a, "b", hello("B")) { true } }
+        scope.launch { b.admitted.sync(pipe.b, "a", hello("A")) { true } }
+        tell(2_000, playing = true)
+        assertEquals(0, pauses(), "it was playing when it was first heard")
+        tellNothing()
+        tell(3_000, playing = true)
+        tell(4_000, playing = true)
+        assertEquals(0, pauses(), "it went on to its next item")
+        tell(100_000, playing = false)
+        tellNothing()
+        tell(5_000, playing = true)
+        tell(6_000, playing = true)
+        assertEquals(0, pauses(), "it went on after telling the end")
+        tell(7_000, playing = false)
+        tell(8_000, playing = true)
+        // why: the count follows what the peer told, so the message after the start shows that it was counted
+        tell(9_000, playing = true)
+        assertEquals(1, pauses(), "it was paused")
+        tell(10_000, playing = false)
+        tellNothing()
+        tell(11_000, playing = true)
+        tell(12_000, playing = true)
+        assertEquals(2, pauses(), "it was paused, then another item was opened on it")
+        pipe.cut()
+        scope.coroutineContext[kotlinx.coroutines.Job]?.cancel()
+    }
+
     @Test fun aReconnectWhileBothPlayPausesNeither() = runBlocking<Unit> {
         val a = peers("a")
         val b = peers("b")

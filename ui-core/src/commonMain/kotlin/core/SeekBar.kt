@@ -98,8 +98,17 @@ private val CARD_MAX_WIDTH = 320.dp
 private val FRAME_WIDTH = 160.dp
 private val FRAME_MAX_HEIGHT = 120.dp
 
-// why: the time label sits 20 dp above the bar and is about 16 dp tall, so the frame stands 4 dp above it
-private val FRAME_LIFT = 24.dp
+// why: the time label is about 20 dp tall and ends 4 dp above the bar, so the frame stands 4 dp above it
+private val FRAME_LIFT = 28.dp
+
+/** The track, and the span of it under the pointer. */
+private val TRACK_HEIGHT = 6.dp
+private val TRACK_HEIGHT_HOVERED = 10.dp
+private val HANDLE = DpSize(4.dp, 18.dp)
+
+/** The same on a [SeekBar] that is large. */
+private val TRACK_HEIGHT_LARGE = 8.dp
+private val HANDLE_LARGE = DpSize(4.dp, 24.dp)
 
 /** The size [frame] takes above the bar: [FRAME_WIDTH] wide, or [FRAME_MAX_HEIGHT] tall for a portrait video, at the frame's own aspect. */
 fun frameSize(width: Int, height: Int): DpSize {
@@ -245,7 +254,10 @@ fun SeekBar(
     loopEndMillis: Long? = null,
     /** The owning extension source of the item whose comments are shown, so comment avatars carry session headers. */
     source: String? = null,
+    /** A thicker track and a taller handle, for a page whose main control the bar is. */
+    large: Boolean = false,
 ) {
+    val trackHeight = if (large) TRACK_HEIGHT_LARGE else TRACK_HEIGHT
     val end = durationMillis ?: 0
     val range = (end - seekableStartMillis).coerceAtLeast(0)
     val enabled = range > 0
@@ -345,7 +357,7 @@ fun SeekBar(
             if (heat != null && rise > 0.001f) {
                 val top = maxOf(1f, heat.max())
                 val step = w / (heat.size - 1)
-                val base = size.height / 2 - 2.dp.toPx()
+                val base = size.height / 2 - trackHeight.toPx() / 2
                 val amp = HEAT_HEIGHT.toPx() * rise
                 val curve = Path().apply {
                     moveTo(0f, base)
@@ -371,9 +383,9 @@ fun SeekBar(
                     if (compact) {
                         2.dp
                     } else if (hover != null && hover >= a && hover <= b) {
-                        8.dp
+                        TRACK_HEIGHT_HOVERED
                     } else {
-                        4.dp
+                        trackHeight
                     }
                     ).toPx()
                 val y = (size.height - h) / 2
@@ -405,7 +417,7 @@ fun SeekBar(
                 if (loopStartMillis != null && loopEndMillis != null && loopEndMillis > loopStartMillis) {
                     val xA = frac(loopStartMillis) * w
                     val xB = frac(loopEndMillis) * w
-                    val bandH = 6.dp.toPx()
+                    val bandH = TRACK_HEIGHT_HOVERED.toPx()
                     drawRoundRect(
                         loopColor.copy(alpha = 0.55f),
                         Offset(xA, size.height / 2 - bandH / 2),
@@ -422,7 +434,12 @@ fun SeekBar(
                     drawRoundRect(markColor, Offset(x - 1.5.dp.toPx(), size.height / 2 - 7.dp.toPx()), Size(3.dp.toPx(), 14.dp.toPx()), CornerRadius(1.5.dp.toPx()))
                 }
             }
-            if (enabled && !compact) drawCircle(played, 6.dp.toPx(), Offset(shown * w, size.height / 2))
+            if (enabled && !compact) {
+                val handle = (if (large) HANDLE_LARGE else HANDLE).toSize()
+                // why: kept whole at both ends of the bar
+                val x = (shown * w - handle.width / 2).coerceIn(0f, (w - handle.width).coerceAtLeast(0f))
+                drawRoundRect(played, Offset(x, (size.height - handle.height) / 2), handle, CornerRadius(handle.width / 2))
+            }
         }
         val d = dragFraction ?: hoverFraction
         val pointed = d?.takeIf { enabled && !compact }?.let(::msAt)
@@ -443,20 +460,19 @@ fun SeekBar(
                 chapterAt(ms, chapters)?.title,
                 segmentAt(ms, segments)?.let { stringResource(segmentLabel(it.category)) },
             )
-            Text(
-                parts.joinToString(" · "),
-                style = MaterialTheme.typography.labelSmall,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                // why: centred on the pointer but kept inside the bar, so long chapter names and the last chapter never spill past the player
-                modifier = Modifier.align(Alignment.TopStart).layout { measurable, constraints ->
-                    val label = measurable.measure(constraints.copy(minWidth = 0, maxWidth = widthPx))
-                    layout(widthPx, label.height) {
-                        val x = (d * widthPx - label.width / 2f).roundToInt().coerceIn(0, widthPx - label.width)
-                        label.place(x, (-20).dp.roundToPx())
-                    }
+            // why: the label stands over the picture and, on a phone, over the time, so it has a ground of its own as the cards above it do
+            Surface(
+                Modifier.align(Alignment.TopStart).testTag("seek-label").layout { measurable, constraints ->
+                    val label = measurable.measure(constraints.copy(minWidth = 0, maxWidth = widthPx, minHeight = 0, maxHeight = Constraints.Infinity))
+                    // why: centred on the pointer but kept inside the bar, so long chapter names and the last chapter never spill past the player
+                    layout(widthPx, 0) { label.place((d * widthPx - label.width / 2f).roundToInt().coerceIn(0, widthPx - label.width), -label.height - 4.dp.roundToPx()) }
                 },
-            )
+                shape = MaterialTheme.shapes.extraSmall,
+                color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                contentColor = MaterialTheme.colorScheme.onSurface,
+            ) {
+                Text(parts.joinToString(" · "), Modifier.padding(horizontal = 6.dp, vertical = 2.dp), style = MaterialTheme.typography.labelMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
         }
     }
 }

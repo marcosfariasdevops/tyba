@@ -4,8 +4,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.selection.selectable
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.RestoreFromTrash
 import androidx.compose.material3.LinearWavyProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
@@ -100,7 +98,7 @@ fun ArchiveSection(model: SettingsModel, shown: SettingsSection?) {
         SwitchRow(Setting.dlsetWifi, model.prefs, enabled = archived)
         ArchiveRulesSettings(model, enabled = archive.value)
         // why: docs/ui.md, the removed list grows with use, so it is a page of its own opened from one tile
-        if (removed.value.isNotEmpty()) NavRow(Setting.dlsetRemoved, stringResource(SettingsRes.string.dlset_removed_count, removed.value.size), Icons.Default.RestoreFromTrash) { page.value = InPlace.REMOVED_DOWNLOADS }
+        if (removed.value.isNotEmpty()) NavRow(Setting.dlsetRemoved, stringResource(SettingsRes.string.dlset_removed_count, removed.value.size)) { page.value = InPlace.REMOVED_DOWNLOADS }
     }
 }
 

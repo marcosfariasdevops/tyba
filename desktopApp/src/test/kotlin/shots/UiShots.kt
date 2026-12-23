@@ -383,17 +383,14 @@ abstract class UiShots(private val sizeName: String, private val w: Int, private
             clickDesc("More")
         }
         shot("library-history-stats") {
-            library("History")
-            clickDesc("Stats")
+            historyStats()
         }
         shot("library-history-stats-month") {
-            library("History")
-            clickDesc("Stats")
+            historyStats()
             click("30 days")
         }
         shot("library-history-stats-year") {
-            library("History")
-            clickDesc("Stats")
+            historyStats()
             click("1 year")
         }
         shot("library-bookmarks") {
@@ -454,7 +451,7 @@ abstract class UiShots(private val sizeName: String, private val w: Int, private
             click("Download…")
             expectText("Download chapters")
         }
-        // docs/library.md: a type's home (sources as tiles, pinned shelves), another type, a source's page, a section's page and Manage shelves
+        // docs/library.md: a type's home (a card per source, pinned shelves), another type, a source's page, a section's page and Manage shelves
         shot("browse") { click("Browse") }
         shot("browse-type-comics") {
             click("Browse")
@@ -467,7 +464,13 @@ abstract class UiShots(private val sizeName: String, private val w: Int, private
         shot("browse-section-page") { browseSection("Fake Channel", "Recent") }
         shot("browse-manage-shelves") {
             click("Browse")
-            clickDesc("Manage shelves")
+            // why: a phone's bar keeps it in the overflow
+            if (sizeName == "phone") {
+                clickDesc("More options")
+                click("Manage shelves")
+            } else {
+                clickDesc("Manage shelves")
+            }
             expectText("Done")
         }
         shot("browse-pin-from-section") {
@@ -580,7 +583,7 @@ abstract class UiShots(private val sizeName: String, private val w: Int, private
             shot("feed-frequency-help") {
                 onNodeWithTag("feed-filter-action").performClick()
                 onNodeWithTag("feed-filter-frequency-RARELY").performScrollTo()
-                clickDesc("Help: Upload frequency")
+                clickDesc("Help: Frequency")
             }
         }
         shot("settings-devices-firewall") {
@@ -792,11 +795,11 @@ abstract class UiShots(private val sizeName: String, private val w: Int, private
             runBlocking { e.graph.playlistRepository.toggleBuiltin(BuiltinPlaylist.DISLIKED, item("rss", "p1")) }
             e.platform.position = atTwo
             e.ui.open(item("rss", "p1"))
-            expectText("Disliked")
+            expectCard("Disliked")
         }
         shot("player-save-picker") { e ->
             fcPlayerAtTwo(e)
-            onAllNodes(hasText("Save") and hasClickAction()).onFirst().performScrollTo().performClick()
+            onAllNodes(hasContentDescription("Save") and hasClickAction()).onFirst().performScrollTo().performClick()
             expectText("New playlist")
         }
         shot("library-playlists") {
@@ -855,9 +858,9 @@ abstract class UiShots(private val sizeName: String, private val w: Int, private
         shot("settings-language-switch") {
             settings("Appearance & accessibility")
             click("System default")
-            click("简体中文")
+            onNodeWithTag("language-zh-cn").performScrollTo().performClick()
             settle()
-            expectText("语言")
+            expectText("应用语言")
         }
         shot("feed-members-only", steps = density(FeedDensity(columns = 2)))
         shot("player-error-bot") { e ->

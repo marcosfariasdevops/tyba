@@ -557,7 +557,7 @@ class FeedShellTest : UiTest() {
         vm.openEditor()
         vm.pickMedia(FeedKind.COMICS)
         vm.uiState.first { it.draft?.included?.get(FacetKind.MEDIA) == setOf(FacetValue(FacetKind.MEDIA, ContentType.COMIC.name)) }
-        vm.removeApplied(AppliedChoice.Source("rss"))
+        vm.removeApplied(AppliedChoice.Source("rss", excluded = false))
         vm.applyDraft()
         assertEquals(FeedFilter(types = setOf(ContentType.COMIC)), vm.uiState.first { it.draft == null && it.selection.types.isNotEmpty() && it.selection.sources.isEmpty() }.selection)
 
@@ -736,7 +736,7 @@ class FeedShellTest : UiTest() {
         )
         vm.select(picked)
         vm.uiState.first { it.selection == picked }
-        vm.pick("src1/hourly")
+        vm.openChannelView(graph.get(), "src1/hourly", picked)
 
         val state = vm.uiState.first { it.selection == picked && it.channel == "src1/hourly" && it.hideWatched }
         val applied = state.applied
@@ -783,7 +783,7 @@ class FeedShellTest : UiTest() {
             frequencies = setOf(UploadFrequency.DAILY),
         )
         vm.select(picked)
-        vm.pick("src1/hourly")
+        vm.openChannelView(graph.get(), "src1/hourly", picked)
         vm.uiState.first { it.selection == picked && it.channel == "src1/hourly" && it.hideWatched }
 
         vm.selectMode(FeedMode.INBOX)
@@ -792,7 +792,7 @@ class FeedShellTest : UiTest() {
             setOf(
                 AppliedChoice.Group(includedGroup, excluded = false),
                 AppliedChoice.Group(excludedGroup, excluded = true),
-                AppliedChoice.Source("src1"),
+                AppliedChoice.Source("src1", excluded = false),
                 AppliedChoice.Category("Story", excluded = false),
                 AppliedChoice.Type(ContentType.VIDEO, excluded = false),
                 AppliedChoice.Type(ContentType.COMIC, excluded = false),
@@ -847,7 +847,7 @@ class FeedShellTest : UiTest() {
             excludedTypes = setOf(ContentType.PODCAST),
         )
         vm.select(picked)
-        vm.pick("rss/c1")
+        vm.openChannelView(graph.get(), "rss/c1", picked)
         vm.uiState.first { it.selection == picked && it.channel == "rss/c1" }
 
         vm.clearFilters()

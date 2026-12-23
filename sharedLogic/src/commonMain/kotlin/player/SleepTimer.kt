@@ -26,7 +26,8 @@ public sealed interface SleepState {
 
 /**
  * Pauses playback after a while, fading the volume out first. Time comes from [now] and [delay], so a test
- * drives both with one virtual clock. Every engine call runs in [scope] (the main thread).
+ * drives both with one virtual clock. Every engine call runs in [scope] (the main thread). [pause] is how the player pauses once the time is up:
+ * the engine may still hold the item before the one that loads.
  */
 public class SleepTimer(
     private val engine: PlayerEngine,
@@ -34,6 +35,7 @@ public class SleepTimer(
     private val now: () -> Long,
     private val fadeMillis: Long = 10_000,
     private val tickMillis: Long = 1_000,
+    private val pause: () -> Unit = engine::pause,
 ) {
     private val _state = MutableStateFlow<SleepState>(SleepState.Off)
     public val state: StateFlow<SleepState> = _state.asStateFlow()
@@ -96,7 +98,7 @@ public class SleepTimer(
                 delay(minOf(FADE_STEP_MILLIS, left))
             }
         }
-        engine.pause()
+        pause()
         restoreVolume()
         _state.value = SleepState.Off
     }

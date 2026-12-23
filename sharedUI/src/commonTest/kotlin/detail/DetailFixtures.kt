@@ -28,19 +28,19 @@ internal class DetailCalls {
 
 internal const val RICH_TITLE = "The Lantern Street Chronicles: A Very Long Title That Needs More Than One Line Of A Phone"
 
-/** A work with everything known; [cover] and [banner] are images a golden can load. */
+/** A work with everything known; [cover] is an image a golden can load. */
 internal fun richDetail(
     links: LinkEvents,
     calls: DetailCalls = DetailCalls(),
     rating: ContentRating? = ContentRating.SAFE,
     followed: Boolean = true,
     cover: String? = null,
-    banner: String? = null,
+    art: DetailArt? = null,
 ) = DetailModel(
     identity = DetailIdentity(
         title = RICH_TITLE,
         source = "t.ext",
-        art = DetailArt.Cover(listOfNotNull(cover), ContentType.COMIC, CardShape.PORTRAIT, onOpen = calls.on("cover")),
+        art = art ?: DetailArt.Cover(listOfNotNull(cover), ContentType.COMIC, CardShape.PORTRAIT, onOpen = calls.on("cover")),
         rating = rating,
         sourceName = "Fixture Comics",
         creators = listOf(DetailCreator("Ada Inkwell", calls.on("creator")), DetailCreator("Bo Penciller")),
@@ -48,10 +48,9 @@ internal fun richDetail(
         year = 2019,
         status = PublicationStatus.ONGOING,
         originalTitle = "Rua da Lanterna",
-        banner = banner,
     ),
     actions = DetailActions(
-        primary = DetailPrimary.Ready(DetailStep.CONTINUE, ContentType.COMIC, "Ch. 4", "Page 7 of 24", onClick = calls.on("primary")),
+        primary = DetailPrimary.Ready(DetailStep.CONTINUE, ContentType.COMIC, "Ch. 4", "12:30", onClick = calls.on("primary")),
         save = DetailSave("Reading", onClick = calls.on("save")),
         follow = DetailFollow(followed, { calls.made += "follow $it" }, DetailBell(NotifyMode.DEFAULT, { calls.made += "bell $it" }, true) { calls.made += "inbox $it" }),
         secondary = listOf(DetailAction("Download chapters", Icons.Default.Download, onClick = calls.on("download"))),
@@ -65,6 +64,7 @@ internal fun richDetail(
         myTags = listOf("rainy days"),
         libraryEntry = { Text("Score 8 of 10") },
         onOpenSource = calls.on("source"),
+        tagKind = DetailFactKind.GENRES,
     ),
 )
 

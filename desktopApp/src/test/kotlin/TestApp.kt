@@ -12,6 +12,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.channels.ChannelRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.BackgroundScope
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.CacheDir
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.Clock
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.DefaultDispatcher
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.IoDispatcher
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ExtensionRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.FeedHighlights
@@ -35,13 +36,17 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.uiModule
 import io.gitlab.marcosfariasdev.tyba.testing.TestGraph
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import org.koin.compose.KoinIsolatedContext
 import org.koin.core.module.Module
 import org.koin.dsl.koinApplication
 import org.koin.dsl.module
 
-/** What the entry points' Koin graph gives [App] (ADR 0002), over this test's [graph] and [player]; a build with no tracker clients. */
-internal fun desktopTestAppModule(graph: TestGraph, player: PlayerUi): Module = module {
+/**
+ * What the entry points' Koin graph gives [App] (ADR 0002), over this test's [graph] and [player]; a build with no tracker clients.
+ * The [default] dispatcher runs inline, as Main does in the shots and the journey, so a click shows what it changed without a wait.
+ */
+internal fun desktopTestAppModule(graph: TestGraph, player: PlayerUi, default: CoroutineDispatcher = Dispatchers.Unconfined): Module = module {
     // why: included modules load after the outer one, so the graph bindings sit in a module included after uiModule to override its PlayerUi
     includes(
         uiModule,
@@ -85,6 +90,7 @@ internal fun desktopTestAppModule(graph: TestGraph, player: PlayerUi): Module = 
             single { graph.watchTogether }
             single { graph.workReader }
             single<CoroutineDispatcher>(IoDispatcher) { graph.ioDispatcher }
+            single<CoroutineDispatcher>(DefaultDispatcher) { default }
             single<CoroutineScope>(BackgroundScope) { graph.scope }
             single { graph.networkPolicy }
             single(CacheDir) { graph.cacheDir }

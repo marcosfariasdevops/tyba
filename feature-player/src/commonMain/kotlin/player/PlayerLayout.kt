@@ -9,7 +9,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.Sizes
 const val PLAYER_MAX_HEIGHT_FRACTION = 0.85f
 
 /** A side panel's list artwork grows with the panel, like a media list's. */
-fun panelThumbnail(panelWidth: Dp): Dp = (panelWidth * 0.4f).coerceIn(Sizes.rowThumbnail, Sizes.rowThumbnailMax)
+fun panelThumbnail(panelWidth: Dp): Dp = (panelWidth * 0.36f).coerceIn(Sizes.rowThumbnail, Sizes.rowThumbnailMax)
 
 /**
  * Height of the full-width video band in a player [width] by [height]: 16:9 of the width, but never taller than 85% of [height]
