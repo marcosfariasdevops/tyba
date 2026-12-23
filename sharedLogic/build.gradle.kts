@@ -9,6 +9,9 @@ plugins {
     alias(libs.plugins.room)
 }
 
+// why: #1625, the iOS target is a prototype that only -Pios turns on (KmpLibraryPlugin)
+val ios = providers.gradleProperty("ios").isPresent
+
 kotlin {
     enableAndroidHostTest()
     // why: Room KMP needs TybaDatabaseConstructor as an expect object whose actuals KSP generates, and expect/actual classes are still Beta
@@ -47,6 +50,7 @@ kotlin {
             implementation(libs.okhttp.doh)
             implementation(libs.ktor.client.okhttp)
         }
+        if (ios) iosMain.dependencies { implementation(libs.ktor.client.darwin) }
         commonTest.dependencies {
             implementation(projects.testing)
             implementation(libs.kotlin.test)
@@ -124,4 +128,5 @@ room { schemaDirectory("$projectDir/schemas") }
 dependencies {
     add("kspJvm", libs.room.compiler)
     add("kspAndroid", libs.room.compiler)
+    if (ios) add("kspIosArm64", libs.room.compiler)
 }

@@ -105,6 +105,8 @@ class KmpLibraryPlugin : Plugin<Project> {
             pluginManager.apply("com.android.kotlin.multiplatform.library")
             // why: ADR 0002, code the JVM and Android targets share byte for byte sits in jvmSharedMain; the rest of the default hierarchy stays
             extensions.configure<KotlinMultiplatformExtension> {
+                // why: #1625, a prototype; behind -Pios so no other build downloads the Kotlin/Native compiler or its libraries
+                if (providers.gradleProperty("ios").isPresent) iosArm64()
                 applyDefaultHierarchyTemplate {
                     common {
                         group("jvmShared") {
