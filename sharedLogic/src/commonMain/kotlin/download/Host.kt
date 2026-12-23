@@ -10,6 +10,9 @@ public interface DownloadHost {
     /** Folders the user can pick; the first is the default (app storage). Never empty. */
     public fun locations(): List<DownloadLocation>
 
+    /** How many bytes the app may still write on the volume that holds [folder], which need not exist yet; null when the system does not say. */
+    public suspend fun freeBytes(folder: Path): Long?
+
     /** True on an unmetered network (Wi-Fi, Ethernet). Archive downloads wait for it by default. */
     public fun unmetered(): Boolean
 
