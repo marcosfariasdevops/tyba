@@ -84,6 +84,9 @@ private const val WAKE_EVERY_MILLIS = 30_000L
 // why: evictions append to the list on every delete, so without a cap it grows for the life of the install
 private const val REMOVED_KEPT = 500
 
+/** Not finished and not going to run until it is resumed. */
+private val DownloadEntry.stopped: Boolean get() = status == DownloadStatus.PAUSED || status == DownloadStatus.FAILED || status == DownloadStatus.MISSING
+
 public class DownloadManager(
     private val db: TybaDatabase,
     private val prefs: PrefStore,
@@ -147,17 +150,24 @@ public class DownloadManager(
 
     private suspend fun defaultHeight(): Int? = (prefs.downloadQuality().first() as? Quality.Max)?.height
 
-    /** Manual download (grill §2): height from downloadQuality(); an archived row becomes manual (never evicted); live is ignored. Takes the item off the removed list. */
-    public suspend fun download(item: PlayItem, audioOnly: Boolean = false) {
+    /**
+     * Manual download (grill §2): height from downloadQuality(); an archived row becomes manual (never evicted); live is ignored. Takes the item off the removed list.
+     * [audioOnly] is the format picked, null when nothing was: a new row is then the full item, and a stopped row resumes in its own format. A
+     * stopped row of the other format switches to the one picked; a queued, running or finished row keeps its own.
+     */
+    public suspend fun download(item: PlayItem, audioOnly: Boolean? = null) {
         if (!item.type.downloadable || item.kind == ItemKind.SERIES) return
         prefs.restoreRemovedDownload(downloadKey(item.source, item.itemId))
+        // why: pages and an audiobook's chapters come in one format only
+        val picked = audioOnly?.takeUnless { item.type.readable || item.type.downloadsChapters }
         val e = dao.get(item.source, item.itemId)
         when {
-            e == null -> dao.upsert(item.toDownloadEntry(DownloadKind.MANUAL, audioOnly && !item.type.readable && !item.type.downloadsChapters, defaultHeight(), clock()))
+            e == null -> dao.upsert(item.toDownloadEntry(DownloadKind.MANUAL, picked == true, defaultHeight(), clock()))
 
             else -> {
                 if (e.kind == DownloadKind.ARCHIVE) dao.upsert(e.copy(kind = DownloadKind.MANUAL))
-                if (e.status == DownloadStatus.FAILED || e.status == DownloadStatus.MISSING || e.status == DownloadStatus.PAUSED) {
+                if (e.stopped) {
+                    if (picked != null && picked != e.audioOnly) switchFormat(item.source, item.itemId, picked)
                     resume(item.source, item.itemId)
                 } else if (e.kind != DownloadKind.ARCHIVE) {
                     return
@@ -165,6 +175,18 @@ public class DownloadManager(
             }
         }
         kick()
+    }
+
+    /** Turns a stopped row into one of the other format, without the partial files, progress and error of the old one. A file the row still points at stays until the new one is there ([process]). */
+    private suspend fun switchFormat(source: String, itemId: String, audioOnly: Boolean) {
+        // why: a paused download may still be writing its partial files; finished() takes the lock, so the wait is outside it
+        lock.withLock { running[downloadKey(source, itemId)] }?.join()
+        // why: nothing is claimed under the lock, so the partial files deleted are never those of a running download
+        lock.withLock {
+            val e = dao.get(source, itemId)?.takeIf { it.stopped } ?: return
+            store.deletePartials(fileBase(e), currentLocation().path.toPath())
+            dao.upsert(e.copy(audioOnly = audioOnly, downloadedBytes = 0, totalBytes = null, error = null))
+        }
     }
 
     /** Queues every openable chapter of the section [ref] names, walked to its end; unavailable entries are skipped and existing rows left alone. Returns how many were queued. */
@@ -207,8 +229,7 @@ public class DownloadManager(
 
     /** Resumes the PAUSED, FAILED and MISSING rows among [rows]. */
     public suspend fun resumeAll(rows: List<DownloadEntry>) {
-        rows.filter { it.status == DownloadStatus.PAUSED || it.status == DownloadStatus.FAILED || it.status == DownloadStatus.MISSING }
-            .forEach { resume(it.source, it.itemId) }
+        rows.filter { it.stopped }.forEach { resume(it.source, it.itemId) }
     }
 
     /** Cancels the unfinished rows among [rows]; DONE rows stay. */
@@ -438,6 +459,7 @@ public class DownloadManager(
                 fetcher.discard(art)
                 return
             }
+            store.deleteReplaced(e, art)
             if (e.kind == DownloadKind.ARCHIVE) evictArchive(skip = e.key)
         }.onFailure { t ->
             // why: what the source, the network or the disk throws is one failed attempt, recorded on the row, and an Error is too, so a row is
