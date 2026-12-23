@@ -88,16 +88,40 @@
         <item quantity="other">%1$d groups pending in the Inbox</item>
     </plurals>
     <string name="feed_inbox_caught_up">All caught up</string>
-    <string name="feed_inbox_show">Show new items</string>
-    <string name="feed_inbox_hide">Hide new items</string>
-    <string name="feed_inbox_dates">%1$s · oldest %2$s</string>
-    <string name="feed_inbox_open_first">Open first pending</string>
+    <plurals name="feed_inbox_works">
+        <item quantity="one">%1$d work</item>
+        <item quantity="other">%1$d works</item>
+    </plurals>
+    <plurals name="feed_inbox_works_new">
+        <item quantity="one">%1$d work with something new</item>
+        <item quantity="other">%1$d works with something new</item>
+    </plurals>
+    <string name="feed_inbox_more">+%1$d more</string>
+    <string name="feed_inbox_less">Show less</string>
+    <string name="feed_inbox_oldest">oldest %1$s</string>
+    <string name="feed_inbox_open_oldest">Open the oldest one</string>
+    <string name="feed_inbox_watch">Watch</string>
+    <string name="feed_inbox_watch_newest">Watch newest</string>
+    <string name="feed_inbox_read">Read</string>
+    <string name="feed_inbox_read_newest">Read newest</string>
+    <string name="feed_inbox_play">Play</string>
+    <string name="feed_inbox_play_newest">Play newest</string>
+    <string name="feed_inbox_watch_episode">Watch episode %1$s</string>
+    <string name="feed_inbox_play_episode">Play episode %1$s</string>
+    <string name="feed_inbox_play_chapter">Play chapter %1$s</string>
+    <string name="feed_inbox_play_track">Play track %1$s</string>
+    <string name="feed_inbox_read_chapter">Read chapter %1$s</string>
+    <string name="feed_inbox_read_volume">Read volume %1$d</string>
     <string name="feed_inbox_mark_entry">Mark seen</string>
-    <string name="feed_inbox_mark_group">Mark group seen</string>
+    <plurals name="feed_inbox_mark_group">
+        <item quantity="one">Mark seen</item>
+        <item quantity="other">Mark all %1$d seen</item>
+    </plurals>
     <string name="feed_inbox_mark_all">Mark all seen</string>
     <string name="feed_inbox_scope_search">“%1$s”</string>
     <string name="feed_inbox_mark_scope">Mark seen: %1$s</string>
     <string name="feed_inbox_mark_older">Mark seen older than…</string>
+    <string name="feed_inbox_mark_older_short">Older than…</string>
     <string name="feed_inbox_older_title">Mark seen older than</string>
     <plurals name="feed_inbox_older_days">
         <item quantity="one">%1$d day</item>

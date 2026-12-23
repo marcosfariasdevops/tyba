@@ -88,16 +88,40 @@
         <item quantity="other">%1$d grupos em Pendentes</item>
     </plurals>
     <string name="feed_inbox_caught_up">Tudo em dia</string>
-    <string name="feed_inbox_show">Mostrar novidades</string>
-    <string name="feed_inbox_hide">Ocultar novidades</string>
-    <string name="feed_inbox_dates">%1$s · mais antigo: %2$s</string>
-    <string name="feed_inbox_open_first">Abrir o primeiro pendente</string>
+    <plurals name="feed_inbox_works">
+        <item quantity="one">%1$d obra</item>
+        <item quantity="other">%1$d obras</item>
+    </plurals>
+    <plurals name="feed_inbox_works_new">
+        <item quantity="one">%1$d obra com novidades</item>
+        <item quantity="other">%1$d obras com novidades</item>
+    </plurals>
+    <string name="feed_inbox_more">Mais %1$d</string>
+    <string name="feed_inbox_less">Mostrar menos</string>
+    <string name="feed_inbox_oldest">mais antigo: %1$s</string>
+    <string name="feed_inbox_open_oldest">Abrir o mais antigo</string>
+    <string name="feed_inbox_watch">Assistir</string>
+    <string name="feed_inbox_watch_newest">Assistir ao mais novo</string>
+    <string name="feed_inbox_read">Ler</string>
+    <string name="feed_inbox_read_newest">Ler o mais novo</string>
+    <string name="feed_inbox_play">Ouvir</string>
+    <string name="feed_inbox_play_newest">Ouvir o mais novo</string>
+    <string name="feed_inbox_watch_episode">Assistir ao episódio %1$s</string>
+    <string name="feed_inbox_play_episode">Ouvir episódio %1$s</string>
+    <string name="feed_inbox_play_chapter">Ouvir capítulo %1$s</string>
+    <string name="feed_inbox_play_track">Ouvir faixa %1$s</string>
+    <string name="feed_inbox_read_chapter">Ler capítulo %1$s</string>
+    <string name="feed_inbox_read_volume">Ler volume %1$d</string>
     <string name="feed_inbox_mark_entry">Marcar como visto</string>
-    <string name="feed_inbox_mark_group">Marcar grupo como visto</string>
+    <plurals name="feed_inbox_mark_group">
+        <item quantity="one">Marcar como visto</item>
+        <item quantity="other">Marcar os %1$d como vistos</item>
+    </plurals>
     <string name="feed_inbox_mark_all">Marcar tudo como visto</string>
     <string name="feed_inbox_scope_search">“%1$s”</string>
     <string name="feed_inbox_mark_scope">Marcar como visto: %1$s</string>
     <string name="feed_inbox_mark_older">Marcar como vistos os mais antigos que…</string>
+    <string name="feed_inbox_mark_older_short">Mais antigos que…</string>
     <string name="feed_inbox_older_title">Marcar como vistos os mais antigos que</string>
     <plurals name="feed_inbox_older_days">
         <item quantity="one">%1$d dia</item>

@@ -8,7 +8,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.inbox.InboxRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.inbox.InboxView
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
 /**
@@ -16,21 +15,12 @@ import kotlinx.coroutines.launch
  * None of it writes the finished state.
  */
 internal class InboxActs(private val inbox: InboxRepository, private val view: InboxView, private val scope: CoroutineScope) {
-    /** The pending entries of one group under the filter, read while it is open. */
+    /** The pending entries of one group under the filter: reading order in a series, newest first of a publisher. */
     fun entries(key: InboxGroupKey): Flow<List<InboxEvent>> = view.entries(key)
 
     /** Acknowledges the one entry [event] that was opened; the others of its group stay pending. */
     fun opened(event: InboxEvent) {
         scope.launch { inbox.acknowledge(setOf(event.entryKey), InboxAckOrigin.OPEN) }
-    }
-
-    /** Hands [open] the first pending entry of [key] in the work's order: reading order in a series, the oldest of a publisher. */
-    fun openFirst(key: InboxGroupKey, open: (InboxEvent) -> Unit) {
-        scope.launch {
-            val pending = entries(key).first()
-            val next = if (key is InboxGroupKey.Series) pending.firstOrNull() else pending.lastOrNull()
-            next?.let(open)
-        }
     }
 
     /** Marks the one entry [event] seen, then hands [done] what undoes it. */

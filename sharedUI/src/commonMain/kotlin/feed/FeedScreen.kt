@@ -14,8 +14,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.grid.GridItemSpan
+import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.grid.itemsIndexed
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
@@ -297,7 +297,7 @@ internal fun FeedScreen(onPlay: (PlayItem) -> Unit, onOpenSubscriptions: () -> U
     val recentScroll = remember { viewModel.scrollPosition(FeedMode.RECENT) }
     val inboxScroll = remember { viewModel.scrollPosition(FeedMode.INBOX) }
     val gridState = rememberLazyGridState(recentScroll.first, recentScroll.second)
-    val inboxListState = rememberLazyListState(inboxScroll.first, inboxScroll.second)
+    val inboxGridState = rememberLazyGridState(inboxScroll.first, inboxScroll.second)
     // why: held here, so the highlights keep their place while the filter editor takes the pane
     val highlightsList = rememberLazyListState()
     LaunchedEffect(gridState) {
@@ -305,19 +305,19 @@ internal fun FeedScreen(onPlay: (PlayItem) -> Unit, onOpenSubscriptions: () -> U
             viewModel.saveScrollPosition(index, offset, FeedMode.RECENT)
         }
     }
-    LaunchedEffect(inboxListState) {
-        snapshotFlow { inboxListState.firstVisibleItemIndex to inboxListState.firstVisibleItemScrollOffset }.collect { (index, offset) ->
+    LaunchedEffect(inboxGridState) {
+        snapshotFlow { inboxGridState.firstVisibleItemIndex to inboxGridState.firstVisibleItemScrollOffset }.collect { (index, offset) ->
             viewModel.saveScrollPosition(index, offset, FeedMode.INBOX)
         }
     }
     var expandedGroups by rememberSaveable { mutableStateOf(emptyList<String>()) }
     // why: held here, since the Inbox is drawn anew after a visit to Recent and when a resize moves it into or out of the panes
-    var openInboxGroups by rememberSaveable { mutableStateOf(emptyList<String>()) }
+    var openInboxCards by rememberSaveable { mutableStateOf(emptyMap<String, Int>()) }
     var olderAsk by rememberSaveable { mutableStateOf<String?>(null) }
     // why: the draft lives in the ViewModel, so the editor stays open with the same edits when a resize swaps the sheet for the pane
     val draft = state.draft
     val filtersOpen = draft != null
-    if (inbox) ScrollToTopOnReselect(FeedRoute, inboxListState) else ScrollToTopOnReselect(FeedRoute, gridState)
+    if (inbox) ScrollToTopOnReselect(FeedRoute, inboxGridState) else ScrollToTopOnReselect(FeedRoute, gridState)
     // why: true while the reader sits at the newest items or asked for new ones; then newer items that land scroll into view
     val newestKeys by rememberUpdatedState(listOfNotNull(items?.firstOrNull()?.let { FeedCell.One(it) }, state.workGroups.firstOrNull()?.cells(emptyList())?.first()).map { it.key })
     var followNewest by remember { mutableStateOf(gridState.firstVisibleItemIndex == 0) }
@@ -518,7 +518,7 @@ internal fun FeedScreen(onPlay: (PlayItem) -> Unit, onOpenSubscriptions: () -> U
                 if (!inbox && !saved.blocked && state.olderInbox > 0 && !(highlighted && expandedWindow && !filtersOpen)) {
                     OlderInboxLink(state.olderInbox, viewModel::openOlder, Modifier.padding(horizontal = Spacing.sm))
                 }
-                val inboxBody: @Composable () -> Unit = {
+                val inboxBody: @Composable (Dp) -> Unit = { listWidth ->
                     val today by remember(zone) { viewModel.todayChanges(zone) }.collectAsStateWithLifecycle(remember(zone) { viewModel.today(zone) })
                     val inboxSettled by viewModel.inboxSettled.collectAsStateWithLifecycle(searched.isEmpty())
                     val scopeName = inboxScopeName(searched, typedFamily ?: (state.mediaChip as? MediaChipState.Single)?.family, applied, state)
@@ -526,15 +526,16 @@ internal fun FeedScreen(onPlay: (PlayItem) -> Unit, onOpenSubscriptions: () -> U
                         FeedInbox(
                             viewModel.inboxActs,
                             groups = inboxGroups,
-                            list = inboxListState,
+                            list = inboxGridState,
+                            width = listWidth,
                             scope = scopeName,
                             settled = inboxSettled,
                             state,
                             today,
                             zone,
                             onPlay,
-                            opened = openInboxGroups,
-                            onToggle = { id -> openInboxGroups = if (id in openInboxGroups) openInboxGroups - id else openInboxGroups + id },
+                            opened = openInboxCards,
+                            onShow = { id, shown -> openInboxCards = if (shown == null) openInboxCards - id else openInboxCards + (id to shown) },
                             ask = olderAsk,
                             onAsk = { olderAsk = it },
                         ) {
@@ -788,7 +789,7 @@ internal fun FeedScreen(onPlay: (PlayItem) -> Unit, onOpenSubscriptions: () -> U
                 Box(Modifier.fillMaxSize().barScroll(scroll)) {
                     when {
                         saved.blocked -> BlockedViewState(views)
-                        inbox -> inboxBody()
+                        inbox -> inboxBody(width)
                         else -> recentBody(width)
                     }
                 }
@@ -884,22 +885,23 @@ private const val EVERY_GROUP = ""
 private const val INBOX_NOTICE = "inbox"
 
 /**
- * The Inbox with its [acts], the ones on the whole list only once it is [settled]: each tells how many entries it marked seen, with an undo. [opened] holds the ids of the open groups; [ask] is what
+ * The Inbox with its [acts], the ones on the whole list only once it is [settled]: each tells how many entries it marked seen, with an undo. [opened] holds how many entries each opened card lists; [ask] is what
  * the "older than" question is open for: a group's id, [EVERY_GROUP] or null while it is closed.
  */
 @Composable
 private fun FeedInbox(
     acts: InboxActs,
     groups: List<InboxGroup>?,
-    list: LazyListState,
+    list: LazyGridState,
+    width: Dp,
     scope: String?,
     settled: Boolean,
     state: FeedUiState,
     today: LocalDate,
     zone: TimeZone,
     onPlay: (PlayItem) -> Unit,
-    opened: List<String>,
-    onToggle: (String) -> Unit,
+    opened: Map<String, Int>,
+    onShow: (id: String, shown: Int?) -> Unit,
     ask: String?,
     onAsk: (String?) -> Unit,
     empty: @Composable () -> Unit,
@@ -916,16 +918,16 @@ private fun FeedInbox(
         onPlay(event.toPlayItem())
     }
     InboxList(
-        groups = groups,
+        pending = groups,
         state = list,
-        expanded = opened,
+        width = width,
+        opened = opened,
+        onShow = onShow,
         scope = scope,
         settled = settled,
         events = InboxEvents(
-            onToggle = onToggle,
             onOpen = ::open,
             onSeen = { acts.markSeen(it, marked) },
-            onOpenFirst = { acts.openFirst(it.key, ::open) },
             onGroupSeen = { acts.markGroupsSeen(setOf(it.key), done = marked) },
             onOlder = { onAsk(it?.key?.id ?: EVERY_GROUP) },
             onAllSeen = { acts.markGroupsSeen(groups.orEmpty().mapTo(HashSet()) { it.key }, done = marked) },
