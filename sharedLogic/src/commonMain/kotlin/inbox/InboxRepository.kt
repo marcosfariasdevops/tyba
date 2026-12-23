@@ -149,6 +149,12 @@ public interface InboxRepository {
     /** [acknowledgeGroup] for every one of [keys] at once, undone by one token. */
     public suspend fun acknowledgeAll(keys: Set<InboxGroupKey>, olderThanMillis: Long? = null, filter: InboxFilter = InboxFilter()): AckToken
 
+    /**
+     * The groups the entry of [event] is pending in: its own, and that of each copy, also of one recorded under a key of its own before the two were
+     * matched. Playing the entry, or the next refresh after it was acknowledged, resolves it in all of them.
+     */
+    public suspend fun groupsOf(event: InboxEvent): Set<InboxGroupKey>
+
     /** Clears the acknowledgement of exactly the rows [token] acknowledged while they still hold its time and origin. */
     public suspend fun undo(token: AckToken)
 
@@ -290,6 +296,8 @@ internal class RoomInboxRepository(
             }
         }
     }
+
+    override suspend fun groupsOf(event: InboxEvent): Set<InboxGroupKey> = (copiesOf(db, event).filter { it.ackAtMillis == null } + event).mapTo(LinkedHashSet()) { it.groupKey }
 
     override suspend fun undo(token: AckToken) {
         if (token.rows.isEmpty()) return
