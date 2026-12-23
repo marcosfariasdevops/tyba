@@ -1,0 +1,313 @@
+package io.gitlab.marcosfariasdev.tyba.sharedui.player
+
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.remember
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.test.ComposeUiTest
+import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertIsNotSelected
+import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
+import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performKeyInput
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.pressKey
+import androidx.compose.ui.test.swipeDown
+import androidx.compose.ui.unit.height
+import androidx.compose.ui.unit.width
+import androidx.navigationevent.DirectNavigationEventInput
+import androidx.navigationevent.compose.LocalNavigationEventDispatcherOwner
+import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.RSS_SOURCE
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.AudioOnlyPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.FakeEngine
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.SleepState
+import io.gitlab.marcosfariasdev.tyba.sharedui.ExpandedPlayer
+import io.gitlab.marcosfariasdev.tyba.sharedui.PlayerTestHost
+import io.gitlab.marcosfariasdev.tyba.sharedui.UiTest
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.BackHandler
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalNotices
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.Notices
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.PlayerUi
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.WatchControls
+import io.gitlab.marcosfariasdev.tyba.sharedui.runComposeUiTest
+import io.gitlab.marcosfariasdev.tyba.sharedui.testGraph
+import io.gitlab.marcosfariasdev.tyba.testing.TestGraph
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.runBlocking
+import kotlin.math.abs
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertNotEquals
+import kotlin.test.assertTrue
+
+private const val MINUTE = 60_000L
+
+/** docs/player.md, "Audio page": what only sounds has its cover, transport and tools on one side and the panel beside it or in a sheet. */
+@OptIn(ExperimentalTestApi::class)
+class AudioPlayerTest : UiTest() {
+    private lateinit var ui: PlayerUi
+    private lateinit var graph: TestGraph
+    private lateinit var notices: Notices
+    private var systemBack: () -> Unit = {}
+
+    private fun item(id: String, type: ContentType = ContentType.PODCAST) = PlayItem(RSS_SOURCE, id, type, "Title $id", "https://x/$id.mp3", creatorName = "Dockside Radio", durationSeconds = 2_880)
+
+    private val engine get() = ui.platform.engine as FakeEngine
+
+    /** The player open on an item of [type], at 10 of its 48 minutes, with [queued] after it. */
+    private fun ComposeUiTest.audio(type: ContentType = ContentType.PODCAST, queued: Int = 0, desktop: Boolean = true, together: WatchControls = WatchControls.None) {
+        graph = testGraph()
+        val playing = item("now", type)
+        runBlocking {
+            if (type == ContentType.MUSIC) graph.prefs.set(AudioOnlyPref, true)
+            if (queued > 0) {
+                graph.queueRepository.enqueue(playing)
+                repeat(queued) { graph.queueRepository.enqueue(item("q$it")) }
+                graph.queueRepository.advanceQueue()
+            }
+        }
+        setContent {
+            PlayerTestHost(graph, desktop = desktop) { player ->
+                ui = player
+                notices = LocalNotices.current
+                val dispatcher = LocalNavigationEventDispatcherOwner.current?.navigationEventDispatcher
+                val input = remember { DirectNavigationEventInput() }
+                DisposableEffect(dispatcher) {
+                    dispatcher?.addInput(input)
+                    onDispose { dispatcher?.removeInput(input) }
+                }
+                systemBack = { input.backCompleted() }
+                DisposableEffect(Unit) {
+                    ui.controller.open(playing)
+                    ui.expanded = true
+                    onDispose {}
+                }
+                BackHandler(enabled = true) { ui.expanded = false }
+                ExpandedPlayer(ui, titleBar = false, together = together)
+            }
+        }
+        waitForIdle()
+        engine.state.update { it.copy(positionMillis = 10 * MINUTE, durationMillis = 48 * MINUTE) }
+        waitForIdle()
+    }
+
+    private fun ComposeUiTest.press(label: String) {
+        onNodeWithContentDescription(label).performClick()
+        waitForIdle()
+    }
+
+    private fun ComposeUiTest.option(text: String) {
+        // why: a menu may be a sheet with this row under the window's end, where a test cannot press it
+        onNode(hasText(text) and hasClickAction()).performSemanticsAction(SemanticsActions.OnClick)
+        waitForIdle()
+    }
+
+    private fun ComposeUiTest.queueRow(id: String) = onNodeWithContentDescription("Title $id", substring = true)
+
+    private fun upNext() = runBlocking { graph.queueRepository.queue().first() }.map { it.itemId }.drop(1)
+
+    @Test fun onAWideWindowThePanelIsBesideThePlayer() = runComposeUiTest(1280, 800) {
+        audio(queued = 2)
+        onNodeWithTag("audio-cover").assertExists()
+        onNodeWithTag("audio-sheet").assertDoesNotExist()
+        val panel = onNodeWithTag("player-panel").getUnclippedBoundsInRoot()
+        assertTrue(panel.left >= onNodeWithTag("audio-transport").getUnclippedBoundsInRoot().right)
+        queueRow("q0").assertExists()
+        assertEquals(3, onAllNodesWithTag("queue-cover", useUnmergedTree = true).fetchSemanticsNodes().size)
+    }
+
+    @Test fun onACompactWindowTheSheetPeeksWithWhatIsNextAndBackClosesItBeforeThePlayer() = runComposeUiTest(390, 844) {
+        audio(queued = 2)
+        onNodeWithText("Next in queue").assertExists()
+        onNodeWithText("Title q0").assertExists()
+        onNodeWithTag("player-panel").assertDoesNotExist()
+        onNodeWithTag("audio-next").performClick()
+        waitForIdle()
+        onNodeWithTag("player-panel").assertExists()
+        queueRow("q1").assertExists()
+        runOnIdle { systemBack() }
+        waitForIdle()
+        onNodeWithTag("player-panel").assertDoesNotExist()
+        assertTrue(ui.expanded, "the first Back closes the sheet and leaves the player open")
+        runOnIdle { systemBack() }
+        waitForIdle()
+        assertFalse(ui.expanded)
+    }
+
+    @Test fun escapeClosesTheSheetBeforeThePlayer() = runComposeUiTest(390, 844) {
+        audio(queued = 1)
+        onNodeWithTag("audio-next").performClick()
+        waitForIdle()
+        onRoot().performKeyInput { pressKey(Key.Escape) }
+        waitForIdle()
+        onNodeWithTag("player-panel").assertDoesNotExist()
+        assertTrue(ui.expanded)
+        onRoot().performKeyInput { pressKey(Key.Escape) }
+        waitForIdle()
+        assertFalse(ui.expanded)
+    }
+
+    @Test fun withNothingNextTheSheetSaysSoAndStillOpens() = runComposeUiTest(390, 844) {
+        audio()
+        onNodeWithText("The queue is empty", substring = true).assertExists()
+        onNodeWithTag("audio-next").performClick()
+        waitForIdle()
+        onNodeWithTag("audio-tab-about").assertExists()
+    }
+
+    @Test fun speechSkipsTenSecondsAndHasPreviousAndNextInItsMenu() = runComposeUiTest(1280, 800) {
+        audio(queued = 2)
+        press("Back 10 s")
+        press("Forward 10 s")
+        assertEquals(listOf(10 * MINUTE - 10_000, 10 * MINUTE), engine.seeks.takeLast(2))
+        press("More options")
+        option("Next")
+        assertEquals("q0", ui.controller.nowPlaying.value?.item?.itemId)
+    }
+
+    @Test fun musicHasPreviousAndNextInItsTransport() = runComposeUiTest(1280, 800) {
+        audio(ContentType.MUSIC, queued = 2)
+        onNodeWithContentDescription("Back 10 s").assertDoesNotExist()
+        press("Next")
+        assertEquals("q0", ui.controller.nowPlaying.value?.item?.itemId)
+    }
+
+    @Test fun shuffleReordersWhatIsUpNextWithUndo() = runComposeUiTest(1280, 800) {
+        audio(queued = 12)
+        val before = upNext()
+        press("Shuffle what is up next")
+        assertNotEquals(before, upNext())
+        assertEquals(before.toSet(), upNext().toSet())
+        runOnIdle { notices.host.currentSnackbarData?.performAction() }
+        waitForIdle()
+        assertEquals(before, upNext())
+    }
+
+    @Test fun shuffleNeedsTwoItemsUpNext() = runComposeUiTest(1280, 800) {
+        audio(queued = 1)
+        onNodeWithContentDescription("Shuffle what is up next").assertIsNotEnabled()
+        runBlocking { graph.queueRepository.enqueue(item("later")) }
+        waitForIdle()
+        onNodeWithContentDescription("Shuffle what is up next").assertIsEnabled()
+    }
+
+    @Test fun theSleepTimerIsSetFromTheTransportAndHasAChipWhileItRuns() = runComposeUiTest(1280, 800) {
+        audio()
+        onNodeWithTag("audio-sleep").assertDoesNotExist()
+        press("Sleep timer")
+        option("End of current item")
+        assertNotEquals(SleepState.Off, ui.controller.sleepTimer.state.value)
+        onNodeWithTag("audio-sleep").assertExists()
+    }
+
+    @Test fun theSpeedChipOpensTheSpeeds() = runComposeUiTest(390, 844) {
+        audio(desktop = false)
+        onNodeWithTag("audio-speed").performScrollTo().performClick()
+        waitForIdle()
+        option("1.5×")
+        assertEquals(1.5f, engine.state.value.speed)
+    }
+
+    @Test fun theChipsToggleSilenceAndRepeatAndSaveABookmark() = runComposeUiTest(1280, 800) {
+        audio(ContentType.MUSIC)
+        fun chip(text: String) = onNode(hasText(text) and hasClickAction() and hasAnyAncestor(hasTestTag("audio-chips")))
+        chip("Skip silence").assertIsNotSelected().performClick()
+        waitForIdle()
+        chip("Skip silence").assertIsSelected()
+        assertTrue(engine.silenceSkipped)
+        chip("Repeat").assertIsNotSelected().performClick()
+        waitForIdle()
+        chip("Repeat").assertIsSelected()
+        chip("Bookmark").performClick()
+        waitForIdle()
+        onNodeWithText("Save").performClick()
+        waitForIdle()
+        onNodeWithTag("audio-tab-bookmarks").assertExists()
+    }
+
+    @Test fun theVolumeIsAChipOnAWideWindowAndAnOptionOnAPhone() = runComposeUiTest(1280, 800) {
+        audio()
+        onNodeWithTag("audio-volume").performClick()
+        waitForIdle()
+        press("Mute")
+        assertTrue(ui.controller.controls.value?.muted == true)
+    }
+
+    @Test fun thePlaybackOptionsAreInTheMenu() = runComposeUiTest(390, 844) {
+        audio(desktop = false)
+        onNodeWithTag("audio-volume").assertDoesNotExist()
+        press("More options")
+        option("Playback options")
+        listOf("Speed", "Sleep timer", "Volume", "Volume boost", "A–B loop", "Skip silence", "Normalize volume", "Stats").forEach { onNode(hasText(it) and !hasAnyAncestor(hasTestTag("audio-chips"))).assertExists(it) }
+    }
+
+    @Test fun aSessionToListenTogetherStartsFromTheMenuAtThePosition() = runComposeUiTest(1280, 800) {
+        var started: Pair<String, Long>? = null
+        audio(ContentType.MUSIC, together = WatchControls(null, {}) { item, position, _ -> started = item.itemId to position })
+        press("More options")
+        option("Watch together")
+        assertEquals("now" to 10 * MINUTE, started)
+    }
+
+    @Test fun theTimeLeftSwapsWithTheLength() = runComposeUiTest(1280, 800) {
+        audio()
+        onNodeWithTag("audio-position").assertExists()
+        onNodeWithText("-38:00").performClick()
+        waitForIdle()
+        onNodeWithText("48:00", substring = true).assertExists()
+        onNodeWithText("-38:00").assertDoesNotExist()
+        assertNotEquals(null, onNodeWithTag("audio-time-end").fetchSemanticsNode().config.getOrNull(SemanticsProperties.StateDescription))
+    }
+
+    @Test fun swipingTheCoverDownCollapsesThePlayer() = runComposeUiTest(390, 844) {
+        audio(desktop = false)
+        onNodeWithTag("audio-cover").performTouchInput { swipeDown() }
+        waitForIdle()
+        assertFalse(ui.expanded)
+    }
+
+    @Test fun aFailureTakesThePlaceOfTheControls() = runComposeUiTest(1280, 800) {
+        audio()
+        engine.state.update { it.copy(started = true, error = "HTTP 403") }
+        waitForIdle()
+        onNodeWithTag("audio-transport").assertDoesNotExist()
+        onNode(hasText("Retry", substring = true) and hasClickAction()).assertExists()
+        onNodeWithTag("audio-cover").assertExists()
+    }
+
+    @Test fun aLowWindowHasTheCoverBesideTheControls() = runComposeUiTest(844, 390) {
+        audio(desktop = false)
+        val cover = onNodeWithTag("audio-cover").getUnclippedBoundsInRoot()
+        assertTrue(cover.right <= onNodeWithTag("audio-transport").getUnclippedBoundsInRoot().left)
+        assertTrue(abs((cover.width - cover.height).value) < 1f, "the cover stays square")
+    }
+
+    @Test fun everyControlOfTheTransportIsATouchTargetOfItsOwn() = runComposeUiTest(320, 640) {
+        audio(desktop = false)
+        val bounds = listOf("Shuffle what is up next", "Back 10 s", if (engine.state.value.playing) "Pause" else "Play", "Forward 10 s", "Sleep timer").map {
+            onNodeWithContentDescription(it).performScrollTo().fetchSemanticsNode().touchBoundsInRoot
+        }
+        bounds.forEach { assertTrue(it.width >= 48 * density.density && it.height >= 48 * density.density, "$it") }
+        bounds.zipWithNext { a, b -> assertTrue(a.right <= b.left, "$a runs into $b") }
+    }
+}

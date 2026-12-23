@@ -11,8 +11,10 @@ import io.gitlab.marcosfariasdev.tyba.testing.TestGraph
 import io.gitlab.marcosfariasdev.tyba.testing.testGraph
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
+import kotlin.random.Random
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertNotEquals
 import kotlin.test.assertNull
 
 class QueueTest {
@@ -260,6 +262,22 @@ class QueueTest {
         val dup = l.queueRepository.enqueue(item("a"))
         l.queueRepository.undoQueue(item("a"), dup)
         assertEquals(listOf("a", "b", "c"), l.ids())
+    }
+
+    @Test
+    fun shuffleReordersOnlyWhatIsUpNextAndCanBeUndone() = runTest {
+        val l = filled()
+        listOf("d", "e", "f").forEach { l.queueRepository.enqueue(item(it)) }
+        repeat(2) { l.queueRepository.advanceQueue() }
+        val before = l.queueRepository.shuffleUpNext(Random(3))
+        val shuffled = l.ids()
+        assertEquals(listOf("a", "b"), shuffled.take(2))
+        assertEquals(setOf("c", "d", "e", "f"), shuffled.drop(2).toSet())
+        assertNotEquals(listOf("c", "d", "e", "f"), shuffled.drop(2))
+        assertEquals(1, l.queueRepository.queue().first().pointerIndex())
+        l.queueRepository.enqueue(item("g"))
+        l.queueRepository.orderUpNext(before)
+        assertEquals(listOf("a", "b", "c", "d", "e", "f", "g"), l.ids(), "what was added since stays, at the end")
     }
 
     @Test
