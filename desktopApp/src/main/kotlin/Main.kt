@@ -28,7 +28,6 @@ import io.gitlab.marcosfariasdev.tyba.desktop.tray.TrayActions
 import io.gitlab.marcosfariasdev.tyba.desktop.tray.trayMenu
 import io.gitlab.marcosfariasdev.tyba.desktop.tray.trayPixmaps
 import io.gitlab.marcosfariasdev.tyba.desktop.webview.DesktopWebViewBackend
-import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.CacheDir
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.Clock
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.DeviceState
@@ -285,11 +284,7 @@ fun main() {
                 CloseAction.Minimize -> state.isMinimized = true
 
                 // why: the video surface goes with the hidden window, so video pauses rather than play unseen; audio does not need it
-                CloseAction.Hide -> if (watch.session.value == null &&
-                    player.controller.nowPlaying.value?.let { it.audioOnly || it.item.type == ContentType.PODCAST || it.item.type == ContentType.AUDIOBOOK } != true
-                ) {
-                    platform.engine.pause()
-                }
+                CloseAction.Hide -> scope.launch { controller.pauseUnseen() }
             }
         }
         // WHY: AWT runs on XWayland (see the Flatpak manifest), where always-on-top is _NET_WM_STATE_ABOVE; Wayland itself has no client-side PiP

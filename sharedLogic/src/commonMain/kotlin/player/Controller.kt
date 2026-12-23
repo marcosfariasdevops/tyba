@@ -241,7 +241,7 @@ public class PlayerController internal constructor(
     }
 
     /** Pauses after a while or at the end of the item; the player's menu drives it. */
-    public val sleepTimer: SleepTimer = SleepTimer(engine, scope, clock)
+    public val sleepTimer: SleepTimer = SleepTimer(engine, scope, clock, pause = { setPlaying(false) })
 
     /** The options menu's rows; null while nothing plays. */
     public val options: StateFlow<List<OptionRow>?> =
@@ -422,11 +422,18 @@ public class PlayerController internal constructor(
         load(item, partIndex, reuse, startMillis)
     }
 
-    /** Retries the current failed start with its original arguments, without moving the queue or saving history again; [error] rejects a stale callback. */
+    /**
+     * Starts the failed item again without moving the queue or saving history again: a failed start with its original arguments, and one that failed
+     * while it played at its part, where that stopped. [error] rejects a stale callback; null for whatever failed.
+     */
     public fun retry(error: Throwable? = null) {
-        val failed = failedStart ?: return
-        if (error != null && failed.error !== error) return
         val np = _nowPlaying.value ?: return
+        val failed = failedStart
+        if (failed == null) {
+            if (error == null && np.error != null) launchLoad { start(np.item, push = false, partIndex = np.partIndex, reuse = np.detail.takeIf { np.partIndex != null }) }
+            return
+        }
+        if (error != null && failed.error !== error) return
         if (np.error == null || np.errorCause !== failed.error || !sameItem(np.item, failed.item)) return
         launchLoad {
             start(failed.item, push = false, partIndex = failed.partIndex, reuse = failed.reuse, startMillis = failed.startMillis, autoplay = playWhenLoaded)
@@ -553,7 +560,7 @@ public class PlayerController internal constructor(
 
             np?.error != null -> {
                 playWhenLoaded = true
-                if (failedStart != null) retry() else open(np.item)
+                retry()
             }
 
             else -> {
@@ -562,6 +569,18 @@ public class PlayerController internal constructor(
                 engine.play()
             }
         }
+    }
+
+    /** Whether the item on screen plays, or will once it is loaded. */
+    internal val playRequested: Boolean get() = if (_nowPlaying.value?.loading == true) playWhenLoaded else engine.state.value.playing
+
+    /** Pauses a video whose window went away, rather than let it play unseen; what only sounds goes on, and so does a watch session. */
+    public suspend fun pauseUnseen() {
+        val np = _nowPlaying.value ?: return
+        val sounds = np.audioOnly || np.item.type == ContentType.PODCAST || np.item.type == ContentType.AUDIOBOOK ||
+            // why: whether an item plays its sound alone is known once it is loaded, so until then the settings tell
+            (np.loading && wantsAudioOnly(np.item, np.detail, prefs.playbackPrefs(device.metered.value)))
+        if (!sounds && watchControl == null) setPlaying(false)
     }
 
     public fun seekTo(ms: Long) {

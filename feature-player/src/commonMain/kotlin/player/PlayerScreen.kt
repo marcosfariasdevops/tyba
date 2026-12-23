@@ -717,7 +717,7 @@ private fun PlaybackFailure(n: NowPlaying, controller: PlayerController, extensi
     if (cause != null && diagnoseSourceError(cause) != SourceErrorKind.OTHER) {
         Box(modifier, contentAlignment = Alignment.Center) { SourceRecovery(cause, { controller.retry(cause) }, extensions, device) }
     } else {
-        PlaybackError(err, n.item.membersOnly, n.item.url, { if (cause != null) controller.retry(cause) else controller.open(n.item) }, modifier, ink)
+        PlaybackError(err, n.item.membersOnly, n.item.url, { controller.retry(cause) }, modifier, ink)
     }
 }
 
