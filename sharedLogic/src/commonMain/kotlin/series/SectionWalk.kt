@@ -22,6 +22,12 @@ public const val WALK_TO_END_MAX_PAGES: Int = 1000
 /** A walk stopped at the most pages it may read, so whether there is an entry further on is not known. A walk allowed more pages can tell. */
 public class WalkUnfinishedException : Exception("The section goes on past the pages read")
 
+/** The entries of a [SectionWalk] that may come from pages read before it. */
+internal interface KeptEntries {
+    /** Told that the whole section [ref] names was read and does not list [id]; true when that may be the pages' age, and they are dropped, so it is worth reading once more. */
+    suspend fun missed(source: String, ref: EntryRef, id: String): Boolean
+}
+
 /**
  * The entries of one section of a series that are loaded so far, and the walk from them to the neighbouring entries, across pages and
  * into the next or previous section (ADR 0019). [ref] names the section; every item in [items] carries an [EntryRef], filled from [ref] when
@@ -50,8 +56,17 @@ public class SectionWalk internal constructor(
         return if (containing == null) first else first.reach(containing)
     }
 
-    /** This walk read on up to the page holding [id], or to its end when none does. [onPage] gets it after each page, so what was read outlives a failure. */
-    public suspend fun reach(id: String, onPage: (SectionWalk) -> Unit = {}): SectionWalk = readOn(WALK_TO_END_MAX_PAGES) { walk ->
+    /**
+     * This walk read on up to the page holding [id], or to its end when none does: an entry that was added since the pages were kept is on none of them, so the section is
+     * then read once more. [onPage] gets the walk after each page, so what was read outlives a failure.
+     */
+    public suspend fun reach(id: String, onPage: (SectionWalk) -> Unit = {}): SectionWalk {
+        var walk = readTo(id, onPage)
+        while (!walk.holds(id) && (entries as? KeptEntries)?.missed(source, ref, id) == true) walk = page(null).readTo(id, onPage)
+        return walk
+    }
+
+    private suspend fun readTo(id: String, onPage: (SectionWalk) -> Unit): SectionWalk = readOn(WALK_TO_END_MAX_PAGES) { walk ->
         onPage(walk)
         walk.holds(id)
     }

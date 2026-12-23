@@ -274,11 +274,13 @@ public class SeriesSections internal constructor(
     public suspend fun reload() {
         generation++
         val s = mutable.value
+        val series = s.series ?: return
+        // why: a person asked, so a chapter added in the middle must not wait for the pages kept to run out (docs/library.md)
+        entries.forgetPages(source, series.id)
         if (s.shelved) {
             s.shelf?.reload()
             return
         }
-        val series = s.series ?: return
         s.section?.let { begin(series, it)?.await() }
     }
 

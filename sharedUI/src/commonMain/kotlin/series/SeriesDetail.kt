@@ -110,6 +110,8 @@ private val SeriesUiState.schedule: UploadFrequency? get() = subscription?.takeI
 /** What the detail of a series asks for, as plain functions: the page and its ViewModel do it. */
 internal class SeriesDetailEvents(
     val play: (PlayItem) -> Unit,
+    /** Looks for the entry to carry on with and plays it; null while it looks. */
+    val carryOn: (() -> Unit)?,
     val show: (SeriesDialog) -> Unit,
     val volume: (VolumeDialog) -> Unit,
     val pickCover: () -> Unit,
@@ -154,7 +156,7 @@ internal fun seriesDetail(
     return DetailModel(
         identity(route, state, body, title, events),
         DetailActions(
-            primary = if (isLocal && !state.hasCopy) null else primary(state, body, isLocal, events.play),
+            primary = if (isLocal && !state.hasCopy) null else primary(state, body, isLocal, events),
             save = DetailSave(tracked?.let { trackStatusLabel(it.status, it.type) }, enabled = series != null) { events.show(SeriesDialog.EDIT) },
             // why: docs/reader.md, a book on this device has no source to follow; a follow made before can always be undone
             follow = follow.takeIf { !isLocal && (state.followed || state.canFollow) },
@@ -226,9 +228,10 @@ private fun listing(body: SeriesBody): String? {
     return listOfNotNull(entryCountText(body.terms.entry, total), body.seconds?.let { duration(it) }).joinToString(" · ")
 }
 
-/** The entry to carry on with, else the first one; nothing while the entries failed to load, since the contents say so and try again. */
+/** The entry to carry on with, looked for on the press when it is not known, else the first one; nothing while the entries failed to load, since the contents say so and try again. */
 @Composable
-private fun primary(state: SeriesUiState, body: SeriesBody, isLocal: Boolean, play: (PlayItem) -> Unit): DetailPrimary? {
+private fun primary(state: SeriesUiState, body: SeriesBody, isLocal: Boolean, events: SeriesDetailEvents): DetailPrimary? {
+    val carryOn = events.carryOn ?: return DetailPrimary.Loading
     val item = state.continuing?.item ?: body.first ?: return when {
         state.info?.error != null -> null
         body.loadingEntries || body.awaitsFirst -> DetailPrimary.Loading
@@ -256,7 +259,9 @@ private fun primary(state: SeriesUiState, body: SeriesBody, isLocal: Boolean, pl
         // why: a special has no number to be told by, but its group has a name
         target = entry?.let { entryLabel(body.terms, it.section.takeIf { body.shelved || body.sections.size > 1 }, it.number) } ?: body.groupName(item),
         resume = resumePosition(seen),
-    ) { play(item) }
+        // why: until it is known what follows, the entry shown is one that is finished
+        onClick = if (state.continuing?.known == false) carryOn else { -> events.play(item) },
+    )
 }
 
 private val SeriesBody.hasEntries: Boolean get() = if (shelved) shelfState?.volumes.orEmpty().any { it.chapters.isNotEmpty() } else page?.items?.isNotEmpty() == true

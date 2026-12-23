@@ -378,7 +378,7 @@ class PlayerScreenState(
             val item = controller.nowPlaying.value?.item
             PlayerSnack.EntryFailed(n.forward) {
                 // why: another item may play by the time it is pressed, and going on from that one was not asked for
-                if (controller.nowPlaying.value?.item == item) scope.launch { if (n.forward) controller.next() else controller.previous() }
+                if (controller.nowPlaying.value?.item == item) scope.launch { if (n.forward) controller.next() else controller.previous(restarts = false) }
             }
         }
     }

@@ -12,6 +12,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.LOCAL_SOURCE
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.LocalBookRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.CacheEntry
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.ReusePagesPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.isFresh
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.runCatchingExceptions
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.CustomVolume
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.HistoryEntry
@@ -34,6 +35,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.workLanguagesPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.FeedWrites
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.failed
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.groups.GroupRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.progress
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.readable
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.toPlayItem
@@ -49,6 +51,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.mapLatest
 import kotlin.uuid.Uuid
@@ -76,10 +79,19 @@ public interface SeriesRepository {
 
     /**
      * The entry to carry on with, from the last watched entry of the series in history: that one while unfinished, else the one after it
-     * ([nextEntry], across pages and sections). Null when nothing of the series was watched, when the last watched was the very last entry,
-     * or when the source fails: the page then offers to play the first entry. Emits again when the series' history changes.
+     * ([nextEntry], across pages and sections), a few pages away at most ([SeriesContinue.known]). Null when nothing of the series was watched, when the last watched
+     * was the very last entry or is no longer listed, or when the source fails: the page then offers to play the first entry. Emits again when the series' history changes.
      */
     public fun seriesContinue(source: String, seriesId: String): Flow<SeriesContinue?>
+
+    /**
+     * The entry that a press on Continue opens: as [seriesContinue] has it now, but with the one after a finished entry looked for however far it is. Null when nothing
+     * of the series was watched or no entry follows. Source errors propagate.
+     */
+    public suspend fun entryToContinue(source: String, seriesId: String): PlayItem?
+
+    /** Drops the pages of [seriesId] kept from the last walks, so what a person's refresh is for (docs/library.md) is seen on every one of them. */
+    public suspend fun forgetPages(source: String, seriesId: String)
 
     /** [SectionReads] of each section of series [seriesId] on [source] that has history, by section id; read from history alone, so no section has to be fetched. */
     public fun sectionReads(source: String, seriesId: String): Flow<Map<String, SectionReads>>
@@ -189,11 +201,14 @@ public interface SeriesRepository {
     public fun shelf(scope: CoroutineScope, source: String, series: Series, chosen: String? = null, selectable: Boolean = false): SeriesShelf
 }
 
-/** The entries that [SeriesRepository.entriesAhead] found; [complete] is false when it stopped before it could tell what follows them. */
+/** The entries that [SeriesRepository.entriesAhead] found; [complete] is false when it could not tell what follows them: it stopped before that, or its section does not list the entry it starts from. */
 public data class EntriesAhead(val items: List<Item>, val complete: Boolean)
 
 /** The pages a lookup that nobody asked for (a page's Continue, download ahead) asks a source for, in all; it stops there and goes on from them the next time. */
 private const val UNASKED_PAGES = 5
+
+/** The section was read just now, and the entry that a lookup starts from is not in it. */
+private class EntryNotListedException : Exception("The section does not list the entry")
 
 private fun Subscription.toSeries() = Series(creatorId, name, url.orEmpty(), poster = avatar)
 
@@ -274,12 +289,19 @@ internal class RoomSeriesRepository(
      * This repository for one lookup of a neighbouring entry: it asks for nothing twice, and takes pages from [keptPages] first. With [requests] it asks the source for
      * that many pages at most, then throws [WalkUnfinishedException]; null when a person waits for the answer, however far it is.
      */
-    private class Walked(private val real: RoomSeriesRepository, private val requests: Int? = null) : SeriesRepository by real {
+    private class Walked(private val real: RoomSeriesRepository, private val requests: Int? = null) :
+        SeriesRepository by real,
+        KeptEntries {
+        private val began = real.clock()
         private val asks = mutableMapOf<String, SectionAsk>()
         private val read = mutableMapOf<Pair<String, String?>, Page<Item>>()
         private val works = mutableMapOf<String, SeriesInfo>()
         private var asked = 0
         private var usedOld = false
+
+        /** The sections of which a page from before this lookup was read, and those read once more for that. */
+        private val usedKept = mutableSetOf<String>()
+        private val readAgain = mutableSetOf<String>()
 
         val unasked: Boolean get() = requests != null
 
@@ -292,7 +314,14 @@ internal class RoomSeriesRepository(
             return read.getOrPut(sectionId to cursor) {
                 val ask = askOf(source, seriesId, sectionId, series)
                 runCatchingExceptions {
-                    real.keptPages.page(ask, cursor, onOld = { usedOld = true }) {
+                    real.keptPages.page(
+                        ask,
+                        cursor,
+                        onKept = { at ->
+                            if (at < began) usedKept += sectionId
+                            if (!isFresh(at, real.clock(), CHANGED_MILLIS)) usedOld = true
+                        },
+                    ) {
                         if (requests != null && asked++ >= requests) throw WalkUnfinishedException()
                         real.fetchPage(ask, cursor)
                     }
@@ -306,7 +335,23 @@ internal class RoomSeriesRepository(
         private suspend fun forget() {
             asks.values.forEach { real.keptPages.forget(it) }
             read.clear()
+            usedKept.clear()
             usedOld = false
+        }
+
+        override suspend fun missed(source: String, ref: EntryRef, id: String): Boolean {
+            val sectionId = ref.sectionId
+            if (sectionId == null || source == LOCAL_SOURCE) return false
+            val ask = askOf(source, ref.seriesId, sectionId, null)
+            val kept = sectionId in usedKept
+            if (!kept) real.keptPages.notListed(ask, id)
+            // why: a page kept from before can lack an entry that is there by now, and only a person's own lookup is worth reading them all again
+            if (unasked) throw if (kept) WalkUnfinishedException() else EntryNotListedException()
+            if (!kept || real.keptPages.isUnlisted(ask, id) || !readAgain.add(sectionId)) return false
+            real.keptPages.forget(ask)
+            read.keys.removeAll { it.first == sectionId }
+            usedKept -= sectionId
+            return true
         }
     }
 
@@ -339,23 +384,35 @@ internal class RoomSeriesRepository(
 
     private suspend fun continueAfter(last: HistoryEntry): SeriesContinue? {
         if (!last.finished) return SeriesContinue(last.toPlayItem(), resume = true)
-        val ref = last.entry ?: return null
+        val requests = if (continues.stoppedLately(last)) 0 else UNASKED_PAGES
         val next = runCatchingExceptions {
-            // why: only a chapter opens in the reader, whose rules pass some over; an episode is stepped to in the player, which has none
-            val visit = if (last.type.readable) readerVisit(last.source, ref.seriesId) else ChapterVisit(languageOrder(last.source, ref.seriesId))
-            val requests = if (continues.stoppedLately(last)) 0 else UNASKED_PAGES
-            nextEntry(Walked(this, requests), last.source, ref, last.itemId, visit, WALK_TO_END_MAX_PAGES)
+            entryAfter(last, Walked(this, requests))
         }.getOrElse { e ->
             if (e is WalkUnfinishedException) {
-                continues.stopped(last)
-                // why: what follows is not known, which is not the end; the entry read last is where a person goes on from, and its own Next looks as far as it takes
-                return SeriesContinue(last.toPlayItem(), resume = true)
+                // why: a lookup that could ask for nothing got no further, and counting it as a stop would hold back the next one for as long as the page is opened again
+                if (requests > 0) continues.stopped(last)
+                // why: what follows is not known, which is not the end
+                return SeriesContinue(last.toPlayItem(), resume = true, known = false)
             }
             println("(tyba.series) continue after ${last.itemId} failed: ${e.errorText()}")
             null
         }
-        return next?.let { SeriesContinue(it.toPlayItem(last.source), resume = true) }
+        return next?.let { SeriesContinue(it, resume = true) }
     }
+
+    private suspend fun entryAfter(last: HistoryEntry, walked: Walked): PlayItem? {
+        val ref = last.entry ?: return null
+        // why: only a chapter opens in the reader, whose rules pass some over; an episode is stepped to in the player, which has none
+        val visit = if (last.type.readable) readerVisit(last.source, ref.seriesId) else ChapterVisit(languageOrder(last.source, ref.seriesId))
+        return nextEntry(walked, last.source, ref, last.itemId, visit, WALK_TO_END_MAX_PAGES)?.toPlayItem(last.source)
+    }
+
+    override suspend fun entryToContinue(source: String, seriesId: String): PlayItem? {
+        val last = db.history().observeLastOfSeries(source, seriesId).first() ?: return null
+        return if (last.finished) entryAfter(last, Walked(this)) else last.toPlayItem()
+    }
+
+    override suspend fun forgetPages(source: String, seriesId: String): Unit = keptPages.forget(source, seriesId)
 
     override fun sectionReads(source: String, seriesId: String): Flow<Map<String, SectionReads>> = db.history().observeOfSeries(source, seriesId).map { rows ->
         rows.mapNotNull { r -> r.entry?.sectionId?.let { it to r } }.groupBy({ it.first }, { it.second })
@@ -378,22 +435,24 @@ internal class RoomSeriesRepository(
     private suspend fun previousEntry(source: String, ref: EntryRef, currentId: String, visit: ChapterVisit?, pages: Int): Item? = walkTo(Walked(this), source, ref, currentId).previous(currentId, visit, pages)
 
     private suspend fun walkTo(walked: Walked, source: String, ref: EntryRef, id: String): SectionWalk {
-        val start = SectionWalk(walked, source, ref)
-        val ask = ref.sectionId?.takeIf { source != LOCAL_SOURCE }?.let { walked.askOf(source, ref.seriesId, it, null) } ?: return start.load(id)
-        if (walked.unasked && keptPages.isUnlisted(ask, id)) return start
-        // why: a new entry shows up on the section's last page, which is not kept for long, so an entry on none of the kept pages needs no other page again
-        return start.load(id).also { if (!it.holds(id)) keptPages.notListed(ask, id) }
+        val section = ref.sectionId.takeIf { walked.unasked && source != LOCAL_SOURCE }
+        if (section != null && keptPages.isUnlisted(walked.askOf(source, ref.seriesId, section, null), id)) throw EntryNotListedException()
+        return SectionWalk(walked, source, ref).load(id)
     }
 
     override fun walk(source: String, ref: EntryRef, items: List<Item>, cursor: String?): SectionWalk = SectionWalk(Walked(this), source, ref, items, cursor)
 
     override suspend fun entriesAhead(source: String, ref: EntryRef, currentId: String, count: Int, skipRead: Boolean): EntriesAhead {
         val walked = Walked(this, UNASKED_PAGES)
-        var complete = true
+        // why: with no section to look in, what follows the entry is not known either
+        var complete = ref.sectionId != null
         val items = chaptersAhead(currentId, ref, count) { at, id ->
             try {
                 if (skipRead) nextUnread(walked, source, at, id, null, further = true) else nextEntry(walked, source, at, id, null, WALK_TO_END_MAX_PAGES)
             } catch (_: WalkUnfinishedException) {
+                complete = false
+                null
+            } catch (_: EntryNotListedException) {
                 complete = false
                 null
             }

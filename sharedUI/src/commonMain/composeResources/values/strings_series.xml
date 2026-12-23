@@ -1,4 +1,5 @@
 <resources>
+    <string name="series_continue_none">Nothing comes after the last one you finished</string>
     <string name="series_download_nothing">Nothing new to download</string>
     <string name="series_download_pick">Download…</string>
     <string name="series_download_count">How many</string>
