@@ -67,7 +67,7 @@ fun CustomGroupSizeField(text: String, onText: (String) -> Unit, modifier: Modif
 fun GroupSizeRow(setting: Setting, prefs: PrefStore, presets: List<Int>) {
     val pref = rememberPref(prefs, setting.prefOf<Int>())
     var open by remember { mutableStateOf(false) }
-    SettingRow(setting, hint = groupSizeLabel(pref.value, presets), onClick = { open = true })
+    SettingRow(setting, hint = groupSizeLabel(pref.value, presets), onClick = { open = true }) { OpensIcon() }
     if (open) GroupSizeDialog(stringResource(setting.title), presets, pref.value, pref::set, { open = false }, setting.hint?.let { stringResource(it) })
 }
 

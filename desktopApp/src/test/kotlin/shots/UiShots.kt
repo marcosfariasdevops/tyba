@@ -857,7 +857,7 @@ abstract class UiShots(private val sizeName: String, private val w: Int, private
             click("System default")
             click("简体中文")
             settle()
-            expectText("语言")
+            expectText("应用语言")
         }
         shot("feed-members-only", steps = density(FeedDensity(columns = 2)))
         shot("player-error-bot") { e ->

@@ -187,7 +187,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.dlmenu_card_later
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.dlmenu_card_on
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.dlmenu_card_title
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.feed_also_new_hint
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.feed_also_new_label
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.feed_empty_all_watched
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.feed_empty_comics
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.feed_empty_filtered
@@ -211,6 +210,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.music_shelf_back
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.entries_hide
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.entries_show
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.feed_also_new
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.filter_clear
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.nav_feed
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.nav_subscriptions
@@ -475,7 +475,7 @@ internal fun FeedScreen(onPlay: (PlayItem) -> Unit, onOpenSubscriptions: () -> U
                     if (!inbox) {
                         // why: a picked media type has no Also new to show or hide
                         val alsoNewSwitch: @Composable () -> Unit = {
-                            if (!state.kind.isFamily) ViewSwitch(stringResource(Res.string.feed_also_new_label), stringResource(Res.string.feed_also_new_hint), state.alsoNew, Modifier.testTag("feed-also-new-switch"), viewModel::showAlsoNew)
+                            if (!state.kind.isFamily) ViewSwitch(stringResource(CoreRes.string.feed_also_new), stringResource(Res.string.feed_also_new_hint), state.alsoNew, Modifier.testTag("feed-also-new-switch"), viewModel::showAlsoNew)
                         }
                         if (comics) {
                             ViewAction(LayoutScreen.FEED_COMICS, density, width, viewModel::setComicsDensity, alsoNewSwitch)

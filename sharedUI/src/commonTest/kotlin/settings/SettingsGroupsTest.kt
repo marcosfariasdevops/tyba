@@ -26,7 +26,7 @@ class SettingsGroupsTest : UiTest() {
 
     @Test fun eachCategoryHoldsTheSectionsOfItsIntent() = assertEquals(
         mapOf(
-            SettingsCategory.APPEARANCE to listOf(SettingsSection.THEME, SettingsSection.LAYOUT, SettingsSection.LANGUAGE, SettingsSection.ACCESSIBILITY, SettingsSection.SCREEN_LAYOUTS, SettingsSection.SHORTCUTS),
+            SettingsCategory.APPEARANCE to listOf(SettingsSection.THEME, SettingsSection.LAYOUT, SettingsSection.ACCESSIBILITY, SettingsSection.SCREEN_LAYOUTS, SettingsSection.SHORTCUTS),
             SettingsCategory.PLAYBACK to listOf(SettingsSection.QUALITY, SettingsSection.AUDIO, SettingsSection.CAPTIONS, SettingsSection.GESTURES, SettingsSection.LINKS),
             SettingsCategory.READING to listOf(SettingsSection.READER_READING, SettingsSection.READER_LAYOUT, SettingsSection.READER_DISPLAY, SettingsSection.READER_BOOKS),
             SettingsCategory.LIBRARY to listOf(SettingsSection.FEED, SettingsSection.LIBRARY, SettingsSection.SUBSCRIPTIONS, SettingsSection.TRACKING, SettingsSection.HISTORY),
@@ -52,6 +52,9 @@ class SettingsGroupsTest : UiTest() {
         ),
         SettingsSection.entries.filter { it.page != null },
     )
+
+    // why: the tile of a page that is one of another section's rows would show twice if it also stood at the end of the category
+    @Test fun thePagesOfAppearanceOpenFromTheRowsOfItsSections() = assertEquals(listOf(SettingsSection.SCREEN_LAYOUTS, SettingsSection.SHORTCUTS), SettingsSection.entries.filter { it.page?.amongRows == true })
 
     @Test fun aSectionThatIsItsWholeCategoryIsNotNamedAgain() = assertEquals(listOf(SettingsSection.NETWORK, SettingsSection.ABOUT), SettingsSection.entries.filter { !it.named })
 

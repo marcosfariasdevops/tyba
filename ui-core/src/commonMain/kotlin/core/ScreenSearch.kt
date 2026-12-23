@@ -53,6 +53,7 @@ import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.semantics.isTraversalGroup
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.nav_back
@@ -115,14 +116,16 @@ class BarSearch(val state: SearchBarState, val query: String, private val onQuer
      * The [SearchSpec] for this search, under [hint]; [trailing] sits in the field before its clear button.
      * [results] is the expanded view (full screen on a compact window, a dropdown from medium); a screen that filters its own content leaves it out, and its field then filters in place with no view.
      * With [clearOnCollapse] leaving the view drops the query, for a view whose [results] are the only place the query shows.
+     * [margin] is what the field keeps from the edges of a pane narrower than the window; null is the window's own margin.
      */
     fun spec(
         hint: String,
         trailing: (@Composable () -> Unit)? = null,
         fieldModifier: Modifier = Modifier,
         clearOnCollapse: Boolean = false,
+        margin: Dp? = null,
         results: (@Composable ColumnScope.() -> Unit)? = null,
-    ) = SearchSpec(hint, query, onQuery, state, ::collapse, trailing, fieldModifier, clearOnCollapse, results)
+    ) = SearchSpec(hint, query, onQuery, state, ::collapse, trailing, fieldModifier, clearOnCollapse, margin, results)
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -150,6 +153,7 @@ class SearchSpec(
     val trailing: (@Composable () -> Unit)?,
     val fieldModifier: Modifier,
     val clearOnCollapse: Boolean,
+    val margin: Dp?,
     val results: (@Composable ColumnScope.() -> Unit)?,
 )
 
@@ -226,7 +230,7 @@ fun ScreenSearchBar(
         )
     }
     val panel: @Composable ColumnScope.() -> Unit = spec.results ?: {}
-    SearchTopBar(state, inputField, chrome, onBack, scroll, actions)
+    SearchTopBar(state, inputField, chrome, onBack, scroll, actions, margin = spec.margin ?: window.windowMargin)
     if (inline) return
     if (fullScreen) {
         ExpandedFullScreenSearchBar(state = state, inputField = inputField, content = panel)
@@ -254,8 +258,8 @@ fun SearchTopBar(
     scroll: SearchBarScrollBehavior?,
     actions: @Composable RowScope.() -> Unit,
     modifier: Modifier = Modifier,
+    margin: Dp = LocalShell.current.window.windowMargin,
 ) {
-    val margin = LocalShell.current.window.windowMargin
     // why: an icon button is 48dp around a 24dp icon, so this puts the back arrow and the last action's icon on the window margin
     val iconInset = (margin - 12.dp).coerceAtLeast(0.dp)
     Surface(

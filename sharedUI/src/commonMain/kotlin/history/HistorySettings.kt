@@ -2,8 +2,6 @@ package io.gitlab.marcosfariasdev.tyba.sharedui.history
 
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Extension
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -91,7 +89,7 @@ internal fun HistorySourcesRow(model: SettingsModel, onOpen: () -> Unit) {
     } else {
         stringResource(Res.string.history_sources_changed, changed, installed.size)
     }
-    NavRow(Setting.historyPerSource, hint, Icons.Default.Extension, onOpen)
+    NavRow(Setting.historyPerSource, hint, onOpen)
 }
 
 /** The page of [HistorySourcesRow]: the installed sources, filtered by name, and the page of the one tapped. [openId] is that source's id. */
