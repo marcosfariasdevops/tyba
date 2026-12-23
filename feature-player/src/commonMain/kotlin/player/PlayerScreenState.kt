@@ -43,6 +43,9 @@ sealed interface PlayerSnack {
     /** Playback failed with [message] and the screen does not already show it. */
     class Failed(val message: String) : PlayerSnack
 
+    /** The next entry ([forward]) or the previous one could not be looked up; [retry] goes there again. */
+    class EntryFailed(val forward: Boolean, val retry: () -> Unit) : PlayerSnack
+
     /** A screenshot went to [where], or failed when null. */
     class Screenshot(val where: String?) : PlayerSnack
     class BookmarkSaved(val atMillis: Long) : PlayerSnack
@@ -366,7 +369,17 @@ class PlayerScreenState(
     /** What the snackbar shows for a controller notice: undo for a skip, accept for an offer, and a failure the screen does not already show. */
     fun snackFor(n: PlayerNotice): PlayerSnack? = when (n) {
         is PlayerNotice.Skipped -> PlayerSnack.Skipped(n.segment) { controller.undoSkip(n.segment) }
+
         is PlayerNotice.AskSkip -> PlayerSnack.AskSkip(n.segment) { controller.acceptSkip(n.segment) }
+
         is PlayerNotice.Failed -> if (controller.nowPlaying.value?.error != n.message) PlayerSnack.Failed(n.message) else null
+
+        is PlayerNotice.EntryFailed -> {
+            val item = controller.nowPlaying.value?.item
+            PlayerSnack.EntryFailed(n.forward) {
+                // why: another item may play by the time it is pressed, and going on from that one was not asked for
+                if (controller.nowPlaying.value?.item == item) scope.launch { if (n.forward) controller.next() else controller.previous(restarts = false) }
+            }
+        }
     }
 }

@@ -40,6 +40,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.ReadOnlyComposable
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
@@ -204,7 +205,7 @@ private fun ReaderChapterScreen(
         onDispose { windowMode.setReaderOrientation(null) }
     }
     val events = remember(viewModel) {
-        ChapterEvents(viewModel::retry, viewModel::toggleBookmark, viewModel::seen, viewModel::leave, viewModel::pagesOf, viewModel::chapters, viewModel::resetToDefaults, viewModel.info)
+        ChapterEvents(viewModel::retry, viewModel::toggleBookmark, viewModel::seen, viewModel::leave, viewModel::pagesOf, viewModel::lookPrevious, viewModel::lookNext, viewModel::chapters, viewModel::resetToDefaults, viewModel.info)
     }
     // why: docs/ui.md overlays; the reader is edge to edge, so the bars keep clear of the system bars themselves
     Surface(Modifier.fillMaxSize(), color = surface, contentColor = content) {
@@ -242,6 +243,8 @@ private class ChapterEvents(
     val seen: (page: Int) -> Unit,
     val leave: (page: Int) -> Unit,
     val pagesOf: suspend (PlayItem) -> Pages?,
+    val lookPrevious: () -> Unit,
+    val lookNext: () -> Unit,
     val chapters: suspend (further: Boolean) -> ReaderChapterList,
     val resetToDefaults: () -> Unit,
     val info: ReaderInfoEvents,
@@ -283,8 +286,8 @@ private fun ReaderChapter(
     val nextLabel = around.next?.let { n -> n.entry?.let { entryLabel(terms, it.section, it.number) } ?: n.title }
     val number = ref?.number
     val ends = Ends(
-        start = Edge(previousLabel, missingChapters(around.previous?.entry?.number, number), around.known),
-        end = Edge(nextLabel, missingChapters(number, around.next?.entry?.number), around.known),
+        start = Edge(previousLabel, missingChapters(around.previous?.entry?.number, number), around.before.lookup),
+        end = Edge(nextLabel, missingChapters(number, around.next?.entry?.number), around.after.lookup),
     )
 
     var chrome by remember { mutableStateOf(true) }
@@ -479,6 +482,15 @@ private fun Pages(
     val nextNow by rememberUpdatedState(next)
     val watchNow by rememberUpdatedState(watch)
     val openNow by rememberUpdatedState(onOpen)
+    var startShown by remember { mutableStateOf(false) }
+    var endShown by remember { mutableStateOf(false) }
+    // why: an opening looks only as far as a few pages; the rest of the way waits until the reader goes to the transition page that names the chapter
+    SideEffect(startShown, around.before.lookup) { if (startShown && around.before.lookup == Lookup.PAUSED) events.lookPrevious() }
+    SideEffect(endShown, around.after.lookup) { if (endShown && around.after.lookup == Lookup.PAUSED) events.lookNext() }
+    // why: a chapter asked for with its button before it was found opens once it is, unless the reader turned the page meanwhile
+    val awaited = remember(page) { AwaitedChapter() }
+    val stepBack = awaitedStep(around.before, end = false, awaited, events.lookPrevious) { onOpen(it, LAST_PAGE) }
+    val stepOn = awaitedStep(around.after, end = true, awaited, events.lookNext) { onOpen(it, null) }
     val opened = remember { BooleanArray(1) }
     // why: the settle past the end page and a layout change can both ask for the next chapter; it opens once
     val openNext = {
@@ -555,8 +567,8 @@ private fun Pages(
         val onMenu = { target: PageMenuTarget -> if (pageActions.isNotEmpty()) menu = target }
         val colPx = columnPx(maxWidth)
         val column = remember(known, colPx) { columnLayout(known, colPx) }
-        val end: @Composable () -> Unit = { TransitionPage(true, chapterLabel, ends.end, { around.next?.let { onOpen(it, null) } }, onClose) }
-        val start: @Composable () -> Unit = { TransitionPage(false, chapterLabel, ends.start, { around.previous?.let { onOpen(it, LAST_PAGE) } }, onClose) }
+        val end: @Composable () -> Unit = { TransitionPage(true, chapterLabel, ends.end, { around.next?.let { onOpen(it, null) } }, onClose, events.lookNext) }
+        val start: @Composable () -> Unit = { TransitionPage(false, chapterLabel, ends.start, { around.previous?.let { onOpen(it, LAST_PAGE) } }, onClose, events.lookPrevious) }
 
         val slider: Int
         val sliderMax: Int
@@ -579,6 +591,8 @@ private fun Pages(
                     seen = if (bottom) count - 1 else page
                     // why: a chapter short enough to fit the window shows its end at once; only scrolling down to it moves on
                     atEnd = bottom && moved
+                    startShown = first < LEAD
+                    endShown = bottom
                 }
             }
             // why: the footer is a stop; scrolling a whole screen past it, onto the loading item after it, opens the next chapter
@@ -623,6 +637,8 @@ private fun Pages(
                     val s = settled - LEAD
                     openedAtEnd = stillOpenedAtEnd(openedAtEnd, settled != before, s, l.screens.size)
                     before = settled
+                    startShown = s < 0
+                    endShown = s >= l.screens.size
                     when {
                         s >= l.screens.size -> {
                             seen = count - 1
@@ -706,8 +722,8 @@ private fun Pages(
         AnimatedVisibility(chrome, Modifier.align(Alignment.BottomCenter).padding(end = beside), enter = fadeIn(), exit = fadeOut()) {
             ReaderBottomBar(
                 rtl,
-                previous = around.previous?.let { p -> { onOpen(p, LAST_PAGE) } },
-                next = around.next?.let { n -> { onOpen(n, null) } },
+                previous = stepBack,
+                next = stepOn,
                 settings = ReaderSettingsButton(Icons.Default.Tune, stringResource(ReaderRes.string.reader_settings), openSettings),
                 contents = openChapters?.takeIf { !floating }?.let { contentsAction(chaptersLabel, it) },
                 modifier = Modifier.testTag("reader-bottom-bar"),

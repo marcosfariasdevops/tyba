@@ -16,6 +16,8 @@
     <string name="player_fullscreen">Fullscreen</string>
     <string name="player_exit_fullscreen">Exit fullscreen</string>
     <string name="player_retry">Retry</string>
+    <string name="player_next_failed">The next item did not load</string>
+    <string name="player_previous_failed">The previous item did not load</string>
     <string name="player_chapters">Chapters</string>
     <string name="player_skipped">Skipped: %1$s</string>
     <string name="player_ask_skip">Skip %1$s?</string>

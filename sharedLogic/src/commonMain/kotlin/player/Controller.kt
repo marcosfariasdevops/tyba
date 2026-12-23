@@ -44,6 +44,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
@@ -56,6 +57,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -124,6 +126,8 @@ public data class NowPlaying(
     val lastEntry: Boolean = false,
     /** Where the next page of [entries] starts; null once the whole section is loaded. */
     val entriesCursor: String? = null,
+    /** True when [entries] did not load as far as the playing one, so what is beside it is not known; going there loads them again. */
+    val entriesFailed: Boolean = false,
     /** Chapters a comment gave this item for this playback only; every new load of an item starts without them. */
     val commentChapters: CommentChapters? = null,
 ) {
@@ -149,6 +153,9 @@ public sealed interface PlayerNotice {
     public data class Skipped(val segment: Segment) : PlayerNotice
     public data class AskSkip(val segment: Segment) : PlayerNotice
     public data class Failed(val message: String) : PlayerNotice
+
+    /** The entry after the playing one ([forward]), or before it, could not be looked up; asking for it again tries once more. */
+    public data class EntryFailed(val forward: Boolean) : PlayerNotice
 }
 
 /**
@@ -201,16 +208,24 @@ public class PlayerController internal constructor(
     internal var actions: Map<SegmentCategory, SegmentAction> = emptyMap()
         private set
     private var session: PlaybackSession? = null
+
+    /** What a start loads: [partIndex] of [item] with its detail in [reuse], at [startMillis] instead of its resume point. */
+    private class Start(val item: PlayItem, val partIndex: Int? = null, val reuse: Detail? = null, val startMillis: Long? = null) {
+        /** The server is still to change for this item, a new one. */
+        var changesServer = false
+    }
+
+    /** The start of the item in [NowPlaying] while it loads. */
+    private var starting: Start? = null
+
     private class FailedStart(
-        val item: PlayItem,
-        val partIndex: Int?,
-        val reuse: Detail?,
-        val startMillis: Long?,
+        val start: Start,
         /** Null for an item that failed while it played, as [NowPlaying.errorCause] is. */
         val error: Throwable?,
     )
     private var failedStart: FailedStart? = null
     private var loadJob: Job? = null
+    private var entriesJob: Job? = null
 
     /** Whether the item being loaded plays once it is ready: as it was opened, or as [setPlaying] asked since. A failed start keeps it for its retry. */
     private var playWhenLoaded = true
@@ -289,12 +304,40 @@ public class PlayerController internal constructor(
         engine.setQueueNavigation(hasPrevious = previous, hasNext = next)
     }
 
-    /** Loads the section of the playing entry into [NowPlaying.entries]; a failure leaves the list empty, playback goes on. */
-    private suspend fun loadEntries(item: PlayItem, ref: EntryRef) {
-        if (ref.sectionId == null) return
-        val page = navigation.source.entries(item, ref) ?: return
-        _nowPlaying.update { if (it?.item?.source == item.source && it.item.itemId == item.itemId) it.copy(entries = page.items, lastEntry = page.last, entriesCursor = page.cursor) else it }
-        updateNavigation()
+    /**
+     * Loads the section of the playing entry, up to its page, into [NowPlaying.entries]; a failure leaves what was read before it, playback goes on. A job of its own:
+     * a next, a previous or an end that comes meanwhile waits for it, and only another item ends it.
+     */
+    private fun loadEntries(item: PlayItem, ref: EntryRef): Job? {
+        if (ref.sectionId == null) return null
+        entriesJob?.cancel()
+        return scope.launch {
+            val page = navigation.source.entries(item, ref) ?: return@launch
+            _nowPlaying.update {
+                if (it != null && sameItem(it.item, item)) it.copy(entries = page.items, lastEntry = page.last, entriesCursor = page.cursor, entriesFailed = page.failed) else it
+            }
+            updateNavigation()
+        }.also { entriesJob = it }
+    }
+
+    /** The playing item once it and its entries are loaded, and loaded again when they failed. */
+    private suspend fun withEntries(): NowPlaying? {
+        // why: what is beside an item is known once it has loaded, and the next or previous that asks ended its load
+        finishLoad()
+        entriesJob?.join()
+        val np = _nowPlaying.value ?: return null
+        val ref = np.entryRef?.takeIf { np.entriesFailed } ?: return np
+        loadEntries(np.item, ref)?.join()
+        return _nowPlaying.value
+    }
+
+    /** What [find] finds on the way to the next item ([forward]) or the previous one, or what [none] does when there is nothing; null, with a notice, when the source failed. */
+    private suspend fun found(forward: Boolean, none: () -> Unit = {}, find: suspend () -> PlayItem?): PlayItem? = runCatchingExceptions {
+        find().also { if (it == null) none() }
+    }.getOrElse { e ->
+        println("(tyba.player) ${if (forward) "next" else "previous"} entry failed: ${e.errorText()}")
+        _notices.emit(PlayerNotice.EntryFailed(forward))
+        null
     }
 
     private var moreEntries: Job? = null
@@ -307,7 +350,7 @@ public class PlayerController internal constructor(
         if (moreEntries?.isActive == true) return
         moreEntries = scope.launch {
             val page = navigation.source.moreEntries(np, ref) ?: return@launch
-            _nowPlaying.update { if (it?.item == np.item && it.entriesCursor == cursor) it.copy(entries = page.items, lastEntry = page.last, entriesCursor = page.cursor) else it }
+            _nowPlaying.update { if (it?.item == np.item && it.entriesCursor == cursor) it.copy(entries = page.items, lastEntry = page.last, entriesCursor = page.cursor, entriesFailed = it.entriesFailed && page.items.none { e -> e.id == np.item.itemId }) else it }
             updateNavigation()
         }
     }
@@ -315,7 +358,7 @@ public class PlayerController internal constructor(
     /** Loads part [index] of the playing item, reusing its detail. */
     private fun partJob(index: Int): Job {
         val np = _nowPlaying.value
-        return launchLoad { if (np != null) start(np.item, push = false, partIndex = index, reuse = np.detail) }
+        return launchLoad { if (np != null) start(Start(np.item, index, np.detail), push = false) }
     }
 
     public fun playPart(index: Int) {
@@ -355,7 +398,7 @@ public class PlayerController internal constructor(
 
     private fun titled(np: NowPlaying): PlayItem = titled(np.item, np.detail, np.partIndex)
 
-    /** The only way a load starts: cancels the previous one, so the last request wins. */
+    /** The only way a load starts: cancels the previous one, so the last request wins; a request that starts nothing takes up again the load it cancelled. */
     private fun launchLoad(block: suspend () -> Unit): Job {
         val prev = loadJob
         prev?.cancel()
@@ -364,7 +407,14 @@ public class PlayerController internal constructor(
         return scope.launch {
             prev?.cancelAndJoin()
             block()
+            finishLoad()
         }.also { loadJob = it }
+    }
+
+    /** Loads the item on screen whose load was cancelled, if any. */
+    private suspend fun finishLoad() {
+        val np = _nowPlaying.value?.takeIf { it.loading } ?: return
+        starting?.takeIf { sameItem(it.item, np.item) }?.let { load(it) }
     }
 
     /** Starts [item]; [startMillis] overrides the resume point (a bookmark). */
@@ -397,7 +447,7 @@ public class PlayerController internal constructor(
             }
         }
         if (handedOver(item)) return null
-        return launchLoad { start(item, push = true, startMillis = startMillis, autoplay = autoplay) }
+        return launchLoad { start(Start(item, startMillis = startMillis), push = true, autoplay = autoplay) }
     }
 
     internal fun openFromWatch(control: SessionControl, item: PlayItem, startMillis: Long) {
@@ -405,7 +455,7 @@ public class PlayerController internal constructor(
         val push = current == null || !sameItem(current.item, item)
         launchLoad {
             if (watchControl === control && sameItem(item, control.state.value?.item)) {
-                start(item, push = push, startMillis = startMillis, autoplay = false)
+                start(Start(item, startMillis = startMillis), push = push, autoplay = false)
             }
         }
     }
@@ -418,9 +468,9 @@ public class PlayerController internal constructor(
         }
     }
 
-    private suspend fun start(item: PlayItem, push: Boolean, partIndex: Int? = null, reuse: Detail? = null, startMillis: Long? = null, autoplay: Boolean = true) {
-        prelude(item, push, autoplay)
-        load(item, partIndex, reuse, startMillis)
+    private suspend fun start(start: Start, push: Boolean, autoplay: Boolean = true) {
+        prelude(start, push, autoplay)
+        load(start)
     }
 
     /**
@@ -431,14 +481,13 @@ public class PlayerController internal constructor(
         val np = _nowPlaying.value ?: return
         val failed = failedStart ?: return
         if (error != null && failed.error !== error) return
-        if (np.error == null || np.errorCause !== failed.error || !sameItem(np.item, failed.item)) return
-        launchLoad {
-            start(failed.item, push = false, partIndex = failed.partIndex, reuse = failed.reuse, startMillis = failed.startMillis, autoplay = playWhenLoaded)
-        }
+        if (np.error == null || np.errorCause !== failed.error || !sameItem(np.item, failed.start.item)) return
+        launchLoad { start(failed.start, push = false, autoplay = playWhenLoaded) }
     }
 
-    /** The part of a start that changes what is playing: saves the previous item, then makes [item] the playing one (loading). */
-    private suspend fun prelude(item: PlayItem, push: Boolean, autoplay: Boolean = true) {
+    /** The part of a [start] that changes what is playing: saves the previous item, then makes the start's the playing one (loading). */
+    private suspend fun prelude(start: Start, push: Boolean, autoplay: Boolean = true) {
+        val item = start.item
         failedStart = null
         segmentsJob?.cancel()
         val current = _nowPlaying.value
@@ -456,22 +505,27 @@ public class PlayerController internal constructor(
         updateNavigation()
         val newVideo = current == null || current.item.source != item.source || current.item.itemId != item.itemId
         playWhenLoaded = autoplay
+        if (newVideo) entriesJob?.cancel()
+        start.changesServer = newVideo
+        starting = start
         _nowPlaying.value = NowPlaying(item)
-        // why: the server must change before the stream URL is resolved, because the URL may be bound to the exit IP; parts and reloads of the same item keep the server
-        if (newVideo) tunnelControl.beforeNewVideo()
     }
 
-    private suspend fun load(item: PlayItem, partIndex: Int?, reuse: Detail?, startMillis: Long?) {
+    private suspend fun load(from: Start) {
+        val item = from.item
+        // why: the server must change before the stream URL is resolved, because the URL may be bound to the exit IP; parts and reloads of the same item keep the server
+        if (from.changesServer) tunnelControl.beforeNewVideo()
+        from.changesServer = false
         var entry: EntryRef? = null
         val s = PlaybackSession(item, clock()).also { session = it }
         var index: Int? = null
         runCatchingExceptions {
-            val r = streamRepository.resolveMedia(item, partIndex, reuse)
+            val r = streamRepository.resolveMedia(item, from.partIndex, from.reuse)
             index = r.partIndex
             val streams = r.streams.copy(subtitles = prepared(r.streams.subtitles, r.streams.playerHeaders))
             val playback = prefs.playbackPrefs(device.metered.value)
             val part = r.detail?.parts?.getOrNull(index ?: -1)
-            val start = startMillis ?: if (part != null) history.resumePartPosition(item, part.id) else history.resumePosition(item)
+            val start = from.startMillis ?: if (part != null) history.resumePartPosition(item, part.id) else history.resumePosition(item)
             val p = plan(item, r.copy(streams = streams), playback, systemLanguage(), start, translatedLabel)
             s.subtitleLanguage = p.subtitleLanguage
             val translation = p.translation?.let { prepared(listOf(it), streams.playerHeaders).single() }
@@ -492,11 +546,12 @@ public class PlayerController internal constructor(
             )
             updateNavigation()
             if (r.partIndex == null && item.source != RSS_SOURCE) loadSegments(item)
-            entry?.let { loadEntries(shown, it) }
+            val entries = entry?.let { loadEntries(shown, it) }
             if (p.live) history.recordProgress(item, 0, null, true)
+            entries?.join()
         }.onFailure { e ->
             val msg = e.errorText()
-            failedStart = FailedStart(item, partIndex, reuse, startMillis, e)
+            failedStart = FailedStart(from, e)
             session = null
             _nowPlaying.update { it?.copy(loading = false, error = msg, errorCause = e) }
             _notices.emit(PlayerNotice.Failed(msg))
@@ -870,29 +925,34 @@ public class PlayerController internal constructor(
         if (control != null) return navigateWatch(control, forward = true)
         navigation.nextPart(_nowPlaying.value)?.let { return partJob(it).join() }
         launchLoad {
+            // why: the way to the next entry can be many pages, so a later request does cancel the walk, which has moved nothing yet
+            val walking = currentCoroutineContext().job
             // why: the queue pointer moves only together with the item becoming the playing one, so a later request cannot cancel between them
             val target = withContext(NonCancellable) {
-                navigation.nextItem(_nowPlaying.value)?.takeIf { !handedOver(it) }?.also { prelude(it, push = true) }
+                found(forward = true) { navigation.nextItem(walking, ::withEntries) }?.takeIf { !handedOver(it) }?.let(::Start)?.also { prelude(it, push = true) }
             }
-            target?.let { load(it, null, null, null) }
+            target?.let { load(it) }
         }.join()
     }
 
-    public suspend fun previous() {
+    /** Goes to the item before the playing one; with [restarts], one that played for a while starts over instead, as it does with nothing before it. */
+    public suspend fun previous(restarts: Boolean = true) {
         val control = watchControl
         if (control != null) return navigateWatch(control, forward = false)
         val np = _nowPlaying.value ?: return
-        if (navigation.restarts(engine.state.value.positionMillis)) return seekTo(0)
+        // why: until the load ends the engine holds the item before this one, whose place says nothing
+        if (restarts && !np.loading && navigation.restarts(engine.state.value.positionMillis)) return seekTo(0)
         navigation.previousPart(np)?.let { return partJob(it).join() }
         launchLoad {
+            val walking = currentCoroutineContext().job
             // why: the back-stack entry is removed only together with the item becoming the playing one
             val back = withContext(NonCancellable) {
                 val playing = _nowPlaying.value ?: return@withContext null
-                val b = navigation.previousItem(playing)
-                if (b == null) seekTo(0)
-                b?.takeIf { !handedOver(it) }?.also { prelude(it, push = false) }
+                // why: an item that was still loading starts where it is to start
+                found(forward = false, none = { if (!playing.loading) seekTo(0) }) { navigation.previousItem(playing.item, walking, ::withEntries) }
+                    ?.takeIf { !handedOver(it) }?.let(::Start)?.also { prelude(it, push = false) }
             }
-            back?.let { load(it, null, null, null) }
+            back?.let { load(it) }
         }.join()
     }
 
@@ -961,6 +1021,7 @@ public class PlayerController internal constructor(
 
     public suspend fun close() {
         loadJob?.cancel()
+        entriesJob?.cancel()
         segmentsJob?.cancel()
         sleepTimer.cancel()
         saveProgress()
@@ -1025,7 +1086,7 @@ public class PlayerController internal constructor(
             !es.started -> session?.startMillis
             else -> es.positionMillis.takeIf { at -> es.durationMillis?.let { at < it - PREMATURE_END_MILLIS } != false }
         }
-        failedStart = FailedStart(np.item, np.partIndex, np.detail.takeIf { np.partIndex != null }, left, error = null)
+        failedStart = FailedStart(Start(np.item, np.partIndex, np.detail.takeIf { np.partIndex != null }, left), error = null)
         // why: it played, however it was opened
         playWhenLoaded = true
         _nowPlaying.value = np.copy(error = message, errorCause = null)

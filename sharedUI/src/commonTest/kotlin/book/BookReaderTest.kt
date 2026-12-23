@@ -14,8 +14,10 @@ import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isEnabled
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -33,6 +35,8 @@ import androidx.compose.ui.text.LinkAnnotation
 import androidx.navigationevent.DirectNavigationEventInput
 import androidx.navigationevent.compose.LocalNavigationEventDispatcherOwner
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
+import io.gitlab.marcosfariasdev.tyba.extensionapi.EntryRef
+import io.gitlab.marcosfariasdev.tyba.extensionapi.Item
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.BookChapter
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.BookDocument
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.BookFlow
@@ -53,6 +57,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.files.systemFileSystem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.reader.ReaderFullscreenPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.reader.TapZonesSeenPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.series.SeriesRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.series.WalkUnfinishedException
 import io.gitlab.marcosfariasdev.tyba.sharedui.PlayerTestHost
 import io.gitlab.marcosfariasdev.tyba.sharedui.TestHost
 import io.gitlab.marcosfariasdev.tyba.sharedui.UiTest
@@ -61,11 +67,16 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.WatchControls
 import io.gitlab.marcosfariasdev.tyba.sharedui.reader.assertBarLeavesThePage
 import io.gitlab.marcosfariasdev.tyba.sharedui.runComposeUiTest
 import io.gitlab.marcosfariasdev.tyba.sharedui.signManifestBundle
+import io.gitlab.marcosfariasdev.tyba.sharedui.testAppModule
 import io.gitlab.marcosfariasdev.tyba.sharedui.testGraph
 import io.gitlab.marcosfariasdev.tyba.testing.TestGraph
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import org.koin.compose.KoinIsolatedContext
+import org.koin.dsl.koinApplication
+import org.koin.dsl.module
 import kotlin.io.encoding.Base64
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -76,6 +87,8 @@ import kotlin.test.assertTrue
 private const val SOURCE = "test.ext"
 
 private const val HTML_BOOK_BUNDLE = """globalThis.extension = { async book(id) { return { html: '<h1>Hello Book</h1><p>Body text of the entry</p>' }; } };"""
+
+private const val LONG_BOOK_BUNDLE = """globalThis.extension = { async book(id) { return { html: '<p>Body text of the entry</p>' + '<p>lorem ipsum dolor sit amet</p>'.repeat(300) }; } };"""
 
 private const val NO_BOOK_BUNDLE = """globalThis.extension = { async search() { return { items: [] }; } };"""
 
@@ -108,7 +121,7 @@ class BookReaderTest : UiTest() {
     }
 
     /** The reader as the App hosts it, with the pages measured at once and a system back event wired to its Back handler. */
-    private fun ComposeUiTest.mount(graph: TestGraph, zonesSeen: Boolean = true) {
+    private fun ComposeUiTest.mount(graph: TestGraph, zonesSeen: Boolean = true, series: SeriesRepository = graph.seriesRepository) {
         // why: the overlay of the tap zones covers the first book a device opens; the tests that are not about it have it seen
         runBlocking { graph.prefs.set(TapZonesSeenPref, zonesSeen) }
         setContent {
@@ -121,7 +134,9 @@ class BookReaderTest : UiTest() {
                     onDispose { dispatcher?.removeInput(input) }
                 }
                 systemBack = { input.backCompleted() }
-                CompositionLocalProvider(LocalBookMeasureDispatcher provides UnconfinedTestDispatcher()) { BookReaderScreen(ui, WatchControls.None) }
+                val koin = remember { koinApplication { modules(testAppModule(graph, player), module { single<SeriesRepository> { series } }) } }
+                DisposableEffect(koin) { onDispose { koin.close() } }
+                CompositionLocalProvider(LocalBookMeasureDispatcher provides UnconfinedTestDispatcher()) { KoinIsolatedContext(koin) { BookReaderScreen(ui, WatchControls.None) } }
             }
         }
         waitForIdle()
@@ -287,6 +302,30 @@ class BookReaderTest : UiTest() {
         // why: the history write is IO-driven, so the row appears after the clock has moved, not with it
         waitUntil(timeoutMillis = 10_000) { runBlocking { db.history().get(LOCAL_SOURCE, "h4") } != null }
         assertEquals(true, runBlocking { db.history().get(LOCAL_SOURCE, "h4") }?.finished)
+    }
+
+    @Test fun nextOpensAnEntryThatIsFoundAfterThePress() = runComposeUiTest(500, 800) {
+        val db = testDatabase()
+        val graph = testGraph(db)
+        installSource(db, LONG_BOOK_BUNDLE)
+        val found = CompletableDeferred<Unit>()
+        val series = object : SeriesRepository by graph.seriesRepository {
+            override suspend fun readerNext(source: String, ref: EntryRef, currentId: String, skipRead: Boolean, further: Boolean): Item? {
+                if (!further) throw WalkUnfinishedException()
+                found.await()
+                return Item("b2", ContentType.BOOK, "Entry 2", "u")
+            }
+        }
+        mount(graph, series = series)
+        // why: the tests share the books kept on disk, so the entry has an id of its own
+        open(item("long", SOURCE).copy(entry = EntryRef("w", "Work", "v1", 1, 1.0)))
+        waitForText("Body text of the entry")
+        waitUntil(timeoutMillis = 20_000) { onAllNodes(hasContentDescription("Next chapter") and isEnabled()).fetchSemanticsNodes().isNotEmpty() }
+        onNodeWithContentDescription("Next chapter").performClick()
+        waitForIdle()
+        assertEquals("long", ui.readingBook?.itemId)
+        found.complete(Unit)
+        waitUntil(timeoutMillis = 20_000) { ui.readingBook?.itemId == "b2" }
     }
 
     @Test fun afterTheLastPageComesTheEndOfTheBook() = runComposeUiTest(400, 800) {

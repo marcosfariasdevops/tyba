@@ -130,7 +130,10 @@ import io.gitlab.marcosfariasdev.tyba.featureplayer.resources.player_aspect_fit
 import io.gitlab.marcosfariasdev.tyba.featureplayer.resources.player_aspect_ratio
 import io.gitlab.marcosfariasdev.tyba.featureplayer.resources.player_aspect_stretch
 import io.gitlab.marcosfariasdev.tyba.featureplayer.resources.player_brightness
+import io.gitlab.marcosfariasdev.tyba.featureplayer.resources.player_next_failed
 import io.gitlab.marcosfariasdev.tyba.featureplayer.resources.player_pip
+import io.gitlab.marcosfariasdev.tyba.featureplayer.resources.player_previous_failed
+import io.gitlab.marcosfariasdev.tyba.featureplayer.resources.player_retry
 import io.gitlab.marcosfariasdev.tyba.featureplayer.resources.player_screenshot
 import io.gitlab.marcosfariasdev.tyba.featureplayer.resources.player_screenshot_failed
 import io.gitlab.marcosfariasdev.tyba.featureplayer.resources.player_screenshot_saved
@@ -760,6 +763,11 @@ private suspend fun SnackbarHostState.show(s: PlayerSnack) {
         }
 
         is PlayerSnack.Failed -> showSnackbar(shortError(s.message))
+
+        is PlayerSnack.EntryFailed -> {
+            val text = getString(if (s.forward) PlayerRes.string.player_next_failed else PlayerRes.string.player_previous_failed)
+            if (showSnackbar(text, getString(PlayerRes.string.player_retry), duration = SnackbarDuration.Long) == SnackbarResult.ActionPerformed) s.retry()
+        }
 
         is PlayerSnack.Screenshot -> showSnackbar(
             if (s.where != null) getString(PlayerRes.string.player_screenshot_saved, s.where) else getString(PlayerRes.string.player_screenshot_failed),

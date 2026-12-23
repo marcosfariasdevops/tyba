@@ -227,6 +227,20 @@ class PlayerScreenStateTest {
         assertIs<PlayerSnack.Failed>(t.s.snackFor(PlayerNotice.Failed("other")))
     }
 
+    @Test fun anEntryThatWasNotFoundIsLookedForAgainForTheSameItemOnly() = runTest {
+        val t = screen()
+        t.controller.play(rss("a"))
+        t.controller.play(rss("b"))
+        val stale = assertIs<PlayerSnack.EntryFailed>(t.s.snackFor(PlayerNotice.EntryFailed(forward = false)))
+        t.controller.play(rss("c"))
+        stale.retry()
+        runCurrent()
+        assertEquals("c", t.controller.nowPlaying.value?.item?.itemId)
+        t.engine.seekTo(8_000)
+        assertIs<PlayerSnack.EntryFailed>(t.s.snackFor(PlayerNotice.EntryFailed(forward = false))).retry()
+        until { t.controller.nowPlaying.value?.item?.itemId == "b" }
+    }
+
     @Test fun aKeyTheControllerHandlesNeverReachesTheLocalActions() = runTest {
         val t = screen()
         t.controller.play(rss("a"))

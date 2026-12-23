@@ -25,6 +25,8 @@
     <string name="reader_chapters_failed">章节列表未能加载</string>
     <string name="reader_chapters_paused">尚未加载全部章节</string>
     <string name="reader_chapters_rest_failed">其余章节未能加载</string>
+    <string name="reader_next_failed">下一章未能加载</string>
+    <string name="reader_previous_failed">上一章未能加载</string>
     <string name="reader_end">已经读到最后</string>
     <string name="reader_end_hint">暂时没有更多章节。</string>
     <string name="reader_page_chip">%1$d / %2$d</string>

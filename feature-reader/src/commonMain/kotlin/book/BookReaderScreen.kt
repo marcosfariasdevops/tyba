@@ -85,6 +85,7 @@ import io.gitlab.marcosfariasdev.tyba.featurereader.resources.book_reader_next
 import io.gitlab.marcosfariasdev.tyba.featurereader.resources.book_reader_not_on_device
 import io.gitlab.marcosfariasdev.tyba.featurereader.resources.book_reader_unsupported
 import io.gitlab.marcosfariasdev.tyba.featurereader.resources.reader_close
+import io.gitlab.marcosfariasdev.tyba.featurereader.resources.reader_next_failed
 import io.gitlab.marcosfariasdev.tyba.featurereader.resources.reader_read_next
 import io.gitlab.marcosfariasdev.tyba.featurereader.resources.reader_retry
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.BOOK_TEXT_SIZE_DEFAULT
@@ -170,11 +171,14 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.entryLabel
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.openWeb
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.paneSizeClass
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberPref
+import io.gitlab.marcosfariasdev.tyba.sharedui.reader.AwaitedChapter
 import io.gitlab.marcosfariasdev.tyba.sharedui.reader.InfoWork
+import io.gitlab.marcosfariasdev.tyba.sharedui.reader.Lookup
 import io.gitlab.marcosfariasdev.tyba.sharedui.reader.ReaderInfo
 import io.gitlab.marcosfariasdev.tyba.sharedui.reader.ReaderInfoEvents
 import io.gitlab.marcosfariasdev.tyba.sharedui.reader.ReaderPlayer
 import io.gitlab.marcosfariasdev.tyba.sharedui.reader.TapZonesOverlay
+import io.gitlab.marcosfariasdev.tyba.sharedui.reader.awaitedStep
 import io.gitlab.marcosfariasdev.tyba.sharedui.reader.barsFloat
 import io.gitlab.marcosfariasdev.tyba.sharedui.reader.panelSpace
 import io.gitlab.marcosfariasdev.tyba.sharedui.reader.rememberReaderPref
@@ -239,6 +243,7 @@ class BookReaderActions(
     val setHighlightNote: (id: String, note: String?) -> Unit,
     val useDefaults: () -> Unit,
     val work: suspend () -> Series?,
+    val lookNext: () -> Unit,
     val info: ReaderInfoEvents,
 )
 
@@ -256,6 +261,7 @@ private fun BookReaderViewModel.actions() = BookReaderActions(
     ::setHighlightNote,
     ::useDefaults,
     ::work,
+    ::lookNext,
     info,
 )
 
@@ -549,7 +555,9 @@ private fun BookReaderReady(
             }
         }
     }
-    val next = uiState.next
+    val next = uiState.next.item
+    // why: opening the book looks only a few pages on for the next entry; the rest of the way waits until its end page
+    SideEffect(atEnd, uiState.next.lookup) { if (atEnd && uiState.next.lookup == Lookup.PAUSED) actions.lookNext() }
     val terms = Terms.of(ContentType.BOOK)
     val nextLabel = next?.let { n -> n.entry?.let { entryLabel(terms, it.section, it.number) } ?: n.title }
     val readNext: () -> Unit = {
@@ -563,7 +571,10 @@ private fun BookReaderReady(
             }
         }
     }
-    val endPage: @Composable (Modifier) -> Unit = { BookEndPage(nextLabel, readNext, close, it) }
+    // why: a next entry asked for with its button before it was found opens once it is, unless the reader turned the page meanwhile
+    val awaited = remember(offset) { AwaitedChapter() }
+    val stepOn = awaitedStep(uiState.next, end = true, awaited, actions.lookNext) { readNext() }
+    val endPage: @Composable (Modifier) -> Unit = { BookEndPage(nextLabel, uiState.next.lookup, readNext, actions.lookNext, close, it) }
     val onRead = { at: Int, end: Boolean ->
         if (panel == null && !infoOpen && note == null) {
             timeIndex?.let { pace.advance(it, at, bookReadingClock()) }
@@ -584,9 +595,7 @@ private fun BookReaderReady(
             { jumpWithHistory(BookPosition(currentChapter + 1, 0)) }
         }
 
-        next != null -> readNext
-
-        else -> null
+        else -> stepOn
     }
 
     val handleEscape = {
@@ -855,20 +864,31 @@ fun bookLinkTarget(doc: BookDocument, current: Int, target: String): BookPositio
     return BookPosition(chapter, found.anchors[fragment] ?: 0)
 }
 
-/** The page after the last one (docs/player.md: a stop, never automatic): the next entry to read, or the end of the book. */
+/** The page after the last one (docs/player.md: a stop, never automatic): the next entry to read, the end of the book, or that the [lookup] of the entry failed, which [look] repeats. */
 @Composable
-private fun BookEndPage(nextLabel: String?, readNext: () -> Unit, close: () -> Unit, modifier: Modifier) {
+private fun BookEndPage(nextLabel: String?, lookup: Lookup, readNext: () -> Unit, look: () -> Unit, close: () -> Unit, modifier: Modifier) {
     Column(
         modifier.padding(Spacing.xl).testTag("book-end"),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(Spacing.md, Alignment.CenterVertically),
     ) {
-        if (nextLabel != null) {
-            Text(stringResource(ReaderRes.string.book_reader_next, nextLabel), style = MaterialTheme.typography.titleLarge, textAlign = TextAlign.Center)
-            Button(readNext) { Text(stringResource(ReaderRes.string.reader_read_next)) }
-        } else {
-            Text(stringResource(ReaderRes.string.book_reader_end), style = MaterialTheme.typography.titleLarge, textAlign = TextAlign.Center)
-            OutlinedButton(close) { Text(stringResource(ReaderRes.string.reader_close)) }
+        when {
+            nextLabel != null -> {
+                Text(stringResource(ReaderRes.string.book_reader_next, nextLabel), style = MaterialTheme.typography.titleLarge, textAlign = TextAlign.Center)
+                Button(readNext) { Text(stringResource(ReaderRes.string.reader_read_next)) }
+            }
+
+            lookup == Lookup.KNOWN -> {
+                Text(stringResource(ReaderRes.string.book_reader_end), style = MaterialTheme.typography.titleLarge, textAlign = TextAlign.Center)
+                OutlinedButton(close) { Text(stringResource(ReaderRes.string.reader_close)) }
+            }
+
+            lookup == Lookup.FAILED -> {
+                Text(stringResource(ReaderRes.string.reader_next_failed), style = MaterialTheme.typography.titleLarge, textAlign = TextAlign.Center)
+                Button(look) { Text(stringResource(ReaderRes.string.reader_retry)) }
+            }
+
+            else -> LoadingIndicator()
         }
     }
 }

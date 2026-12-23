@@ -10,6 +10,7 @@ import androidx.lifecycle.viewModelScope
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentRating
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.artwork.ArtworkRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.runCatchingExceptions
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.HistoryEntry
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.InstalledExtension
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.SubKey
@@ -20,6 +21,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ContentVisibility
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ExtensionRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.HiddenBy
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.SfwModePref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.errorText
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.FeedKind
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.series.SeriesRepository
@@ -302,8 +304,10 @@ internal class TrackingViewModel(
         draftLines.value = saved(draft)
     }
 
-    /** What to open to carry on with [work]: the entry left open, or the one after the entry finished last; null when its source names none. */
-    suspend fun next(work: TrackedWork): PlayItem? = series.seriesContinue(work.source, work.seriesId).first()?.item
+    /** What to open to carry on with [work]: the entry left open, or the one after the entry finished last, however far it is; null when its source names none or fails. */
+    suspend fun next(work: TrackedWork): PlayItem? = runCatchingExceptions { series.entryToContinue(work.source, work.seriesId) }
+        .onFailure { println("(tyba.tracking) continue ${work.seriesId} failed: ${it.errorText()}") }
+        .getOrNull()
 
     fun sortBy(order: TrackSort) {
         sort.value = order.name
