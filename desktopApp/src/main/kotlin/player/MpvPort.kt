@@ -10,6 +10,22 @@ private const val GLIBC_LC_NUMERIC = 1
 // why: googlevideo.com answers 403 to open-ended Range requests (mpv's default) and only serves bounded chunks
 private const val CHUNK_BYTES = "10485760"
 
+/** The options libmpv starts with. */
+internal val MPV_OPTIONS = mapOf(
+    // why: the app draws its own controls; mpv's OSD otherwise paints its progress bar into the video on every seek
+    "osd-level" to "0",
+    "osd-bar" to "no",
+    "cache" to "yes",
+    "demuxer-max-bytes" to "$DEMUXER_BYTES",
+    "demuxer-max-back-bytes" to "$DEMUXER_BACK_BYTES",
+    "keep-open" to "yes",
+    "screenshot-format" to "png",
+    "curl-max-request-size" to CHUNK_BYTES,
+    "volume-max" to "200",
+    "stream-lavf-o" to "protocol_whitelist=[$MPV_PROTOCOLS]",
+    "demuxer-lavf-o" to demuxerOptions(),
+)
+
 // why: mpv_kmp 0.1.0 calls setlocale(4, "C"), which is LC_NUMERIC on macOS but LC_MONETARY on glibc, so mpv_create refuses to start.
 private fun forceCNumericLocale() {
     com.sun.jna.NativeLibrary.getInstance("c").getFunction("setlocale").invokePointer(arrayOf<Any>(GLIBC_LC_NUMERIC, "C"))
@@ -34,8 +50,7 @@ internal class LibMpvPort(scope: CoroutineScope) : MpvPort {
 
     init {
         forceCNumericLocale()
-        // why: the app draws its own controls; mpv's OSD otherwise paints its progress bar into the video on every seek
-        mpv = Mpv(MpvConfig(other = mapOf("osd-level" to "0", "osd-bar" to "no", "cache" to "yes", "demuxer-max-bytes" to "$DEMUXER_BYTES", "demuxer-max-back-bytes" to "$DEMUXER_BACK_BYTES", "keep-open" to "yes", "screenshot-format" to "png", "curl-max-request-size" to CHUNK_BYTES, "volume-max" to "200")))
+        mpv = Mpv(MpvConfig(other = MPV_OPTIONS))
         local = LocalMpvPlayer(mpv, scope) {}
     }
 

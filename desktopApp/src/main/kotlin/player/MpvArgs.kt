@@ -117,6 +117,18 @@ internal fun hlsRateOf(variants: List<HlsVariant>, maxHeight: Int?): String {
     return sized.filter { it.second == height }.maxOf { it.first.bandwidth }.toString()
 }
 
+// why: http-proxy covers HTTP and HTTPS only. A playlist from a server can name any other scheme, and FFmpeg opens those with sockets of its
+// own past the proxy, the DNS-over-HTTPS and the tunnel (#1663), so it opens nothing that is not here. ffmpeg has the same list (Ffmpeg.kt)
+internal const val MPV_PROTOCOLS = "http,https,tls,tcp,httpproxy,crypto,data"
+
+// why: FFmpeg's RTSP, RTP and SDP readers are formats, not protocols, so MPV_PROTOCOLS does not stop them: only formats that read through a
+// protocol are here
+private const val MPV_FORMATS = "aac,ac3,aiff,amr,ape,asf,ass,av1,avi,caf,dash,eac3,flac,flv,h264,hevc,hls,live_flv,loas,m4v,matroska,mov,mp3," +
+    "mpeg,mpegts,mpegvideo,ogg,rm,srt,vc1,wav,webvtt"
+
+/** The `demuxer-lavf-o` value: the formats FFmpeg may read, and how many segments before the edge a live playlist opens ([liveBack]). */
+internal fun demuxerOptions(liveBack: Int? = null): String = "format_whitelist=[$MPV_FORMATS]" + liveBack?.let { ",live_start_index=-$it" }.orEmpty()
+
 /** mpv command-line quoting. */
 internal fun quoted(s: String) = "\"" + s.replace("\\", "\\\\").replace("\"", "\\\"") + "\""
 
