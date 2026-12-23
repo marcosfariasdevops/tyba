@@ -177,7 +177,9 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.filter.SavedViewsDialogs
 import io.gitlab.marcosfariasdev.tyba.sharedui.filter.SavedViewsItem
 import io.gitlab.marcosfariasdev.tyba.sharedui.filter.SavedViewsMenu
 import io.gitlab.marcosfariasdev.tyba.sharedui.filter.label
+import io.gitlab.marcosfariasdev.tyba.sharedui.filter.rememberFilterTap
 import io.gitlab.marcosfariasdev.tyba.sharedui.filter.rememberSavedViewsPicker
+import io.gitlab.marcosfariasdev.tyba.sharedui.filter.shownMedia
 import io.gitlab.marcosfariasdev.tyba.sharedui.medialink.copyExtras
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.dlmenu_card_body
@@ -409,11 +411,11 @@ internal fun FeedScreen(onPlay: (PlayItem) -> Unit, onOpenSubscriptions: () -> U
         draft?.hidesWatched ?: state.hideWatched,
         state.hideWatchedInSettings,
         { hide -> viewModel.editDraft { it.withHideWatched(hide) } },
-        icons,
         inbox,
     )
     val showTypes = !state.kind.isFamily
-    val editor: @Composable () -> Unit = { FeedFilterPanel(staged, narrowing, showTypes, frequencies, viewModel::inspect, ::edit) }
+    var tap by rememberFilterTap(filtersOpen)
+    val editor: @Composable () -> Unit = { FeedFilterPanel(staged, narrowing, tap, showTypes, frequencies, viewModel::inspect, ::edit) }
     val margin = LocalShell.current.window.windowMargin
     // why: only the pane beside the list has edges of its own; alone, the list fills the card the shell draws
     val beside = expandedWindow && (filtersOpen || highlighted)
@@ -438,6 +440,8 @@ internal fun FeedScreen(onPlay: (PlayItem) -> Unit, onOpenSubscriptions: () -> U
                                     choices = state.mediaChoices,
                                     chip = typedFamily?.let { MediaChipState.Single(it) } ?: state.mediaChip,
                                     onPickMedia = viewModel::pickMedia,
+                                    // why: a highlight's scope is a mix of its own, whatever the picks it stands in for
+                                    shownMedia = if (state.highlight != null && inbox) 0 else state.selection.toFacetSelection().shownMedia,
                                     applied = applied.size,
                                     filtersOpen = filtersOpen,
                                     onToggleFilters = { if (filtersOpen) viewModel.cancelDraft() else viewModel.openEditor() },
@@ -804,6 +808,8 @@ internal fun FeedScreen(onPlay: (PlayItem) -> Unit, onOpenSubscriptions: () -> U
             if (filtersOpen) {
                 FilterEditorPane(
                     "feed",
+                    tap,
+                    { tap = it },
                     onApply = viewModel::applyDraft,
                     onReset = viewModel::resetDraft,
                     onCancel = viewModel::cancelDraft,
@@ -828,6 +834,8 @@ internal fun FeedScreen(onPlay: (PlayItem) -> Unit, onOpenSubscriptions: () -> U
     if (!expandedWindow && filtersOpen) {
         FilterEditorSheet(
             "feed",
+            tap,
+            { tap = it },
             onApply = viewModel::applyDraft,
             onReset = viewModel::resetDraft,
             onCancel = viewModel::cancelDraft,

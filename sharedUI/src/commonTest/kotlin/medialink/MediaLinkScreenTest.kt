@@ -107,7 +107,7 @@ class MediaLinkScreenTest : UiTest() {
         open { db.feed().upsertAll(listOf(FeedItem(clips.source, "c1", clips.creatorId, clips.name, ContentType.COMIC, "Lamp comic", "https://h/c1", publishedAtMillis = 2, fetchedAtMillis = 1))) }
         waitUntilAtLeastOneExists(hasTestTag("link-media-COMICS"), 5_000)
         onNodeWithTag("link-filter-action").performClick()
-        waitUntilAtLeastOneExists(hasTestTag("link-filter-source-other-include"), 5_000)
+        waitUntilAtLeastOneExists(hasTestTag("link-filter-source-other"), 5_000)
         viewModel.filters.cancel()
         waitForIdle()
         // why: a card draws its title without semantics and says it in its description

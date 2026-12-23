@@ -8,10 +8,11 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Block
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.Icon
 import androidx.compose.material3.InputChip
+import androidx.compose.material3.InputChipDefaults
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.minimumInteractiveComponentSize
@@ -34,9 +35,9 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.HorizontalScrollFrame
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalGridMargin
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Spacing
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
-import io.gitlab.marcosfariasdev.tyba.uicore.resources.common_excluded
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.filter_clear
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.filter_excluded
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.filter_hidden
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.filter_remove
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.filter_remove_exclusion
 import org.jetbrains.compose.resources.stringResource
@@ -83,8 +84,9 @@ fun <T> AppliedFilters(filters: List<AppliedFilter<T>>, tag: String, onRemove: (
 @Composable
 private fun AppliedFilterChip(filter: AppliedFilter<*>, tag: String, onRemove: () -> Unit) {
     val removeLabel = stringResource(if (filter.excluded) CoreRes.string.filter_remove_exclusion else CoreRes.string.filter_remove, filter.name)
-    val excludedLabel = if (filter.excluded) stringResource(CoreRes.string.common_excluded) else null
+    val excludedLabel = if (filter.excluded) stringResource(CoreRes.string.filter_hidden) else null
     val label = filter.label()
+    val content = if (filter.excluded) MaterialTheme.colorScheme.onErrorContainer else MaterialTheme.colorScheme.onSecondaryContainer
     InputChip(
         selected = false,
         onClick = onRemove,
@@ -100,11 +102,12 @@ private fun AppliedFilterChip(filter: AppliedFilter<*>, tag: String, onRemove: (
                 contentDescription = removeLabel
                 if (excludedLabel != null) stateDescription = excludedLabel
             },
-        leadingIcon = if (filter.excluded) {
-            { Icon(Icons.Default.Block, null, Modifier.size(18.dp).testTag("$tag-active-excluded")) }
-        } else {
-            null
-        },
+        colors = InputChipDefaults.inputChipColors(
+            containerColor = if (filter.excluded) MaterialTheme.colorScheme.errorContainer else MaterialTheme.colorScheme.secondaryContainer,
+            labelColor = content,
+            trailingIconColor = content,
+        ),
+        border = null,
         trailingIcon = { Icon(Icons.Default.Close, null, Modifier.size(18.dp)) },
     )
 }

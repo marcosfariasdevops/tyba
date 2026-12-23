@@ -1,25 +1,15 @@
 package io.gitlab.marcosfariasdev.tyba.sharedui.tracking
 
-import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
-import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
-import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.material.icons.Icons
@@ -28,23 +18,18 @@ import androidx.compose.material.icons.automirrored.outlined.Label
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.ClearAll
 import androidx.compose.material.icons.filled.MoreVert
-import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.outlined.Block
-import androidx.compose.material.icons.outlined.BookmarkAdd
-import androidx.compose.material.icons.outlined.CheckCircle
-import androidx.compose.material.icons.outlined.CollectionsBookmark
+import androidx.compose.material.icons.outlined.BookmarkBorder
+import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.Insights
-import androidx.compose.material.icons.outlined.PauseCircle
-import androidx.compose.material.icons.outlined.PlayCircle
+import androidx.compose.material.icons.outlined.Pause
+import androidx.compose.material.icons.outlined.PlayArrow
 import androidx.compose.material.icons.outlined.Replay
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationDrawerItem
 import androidx.compose.material3.Text
@@ -60,26 +45,23 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import coil3.compose.AsyncImage
-import coil3.compose.LocalPlatformContext
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.SubKey
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TrackStatus
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TrackedWork
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.tagList
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ContentVisibility
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.CardShape
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.toPlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.ScoreScale
@@ -87,10 +69,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.TrackSort
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.family
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.trackTags
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.AppBar
-import io.gitlab.marcosfariasdev.tyba.sharedui.core.BadgeBox
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.BarKind
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ConfirmDialog
-import io.gitlab.marcosfariasdev.tyba.sharedui.core.ContextMenuBox
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.EmptyState
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.GateOrEmpty
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.IconAction
@@ -98,40 +78,36 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.LibraryRoute
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LibrarySection
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ListScrollbar
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalContentGate
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalDesktop
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalGridMargin
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalShell
-import io.gitlab.marcosfariasdev.tyba.sharedui.core.OnScrim
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.OverflowItem
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.PlaylistNameDialog
-import io.gitlab.marcosfariasdev.tyba.sharedui.core.SFW_BADGE
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ScrollToTopOnReselect
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SectionBar
-import io.gitlab.marcosfariasdev.tyba.sharedui.core.SectionHeader
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SeriesRoute
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SidePaneBeside
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SidePaneMainOnly
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SidePaneScaffold
-import io.gitlab.marcosfariasdev.tyba.sharedui.core.SkeletonCard
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Spacing
-import io.gitlab.marcosfariasdev.tyba.sharedui.core.Tip
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.atLeastExpanded
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.atLeastMedium
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.barScroll
-import io.gitlab.marcosfariasdev.tyba.sharedui.core.masked
-import io.gitlab.marcosfariasdev.tyba.sharedui.core.mediaCorrection
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.paneAdaptiveInfo
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.paneSizeClass
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberActionRunner
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberBarScroll
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberBarSearch
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberSkeletonDelay
-import io.gitlab.marcosfariasdev.tyba.sharedui.core.sfwBlur
-import io.gitlab.marcosfariasdev.tyba.sharedui.core.sfwScrim
-import io.gitlab.marcosfariasdev.tyba.sharedui.core.sourceImageModel
 import io.gitlab.marcosfariasdev.tyba.sharedui.filter.BlockedViewState
 import io.gitlab.marcosfariasdev.tyba.sharedui.filter.FacetKind
 import io.gitlab.marcosfariasdev.tyba.sharedui.filter.FilterEditorPane
 import io.gitlab.marcosfariasdev.tyba.sharedui.filter.FilterEditorSheet
 import io.gitlab.marcosfariasdev.tyba.sharedui.filter.SavedViewsDialogs
+import io.gitlab.marcosfariasdev.tyba.sharedui.filter.SavedViewsItem
+import io.gitlab.marcosfariasdev.tyba.sharedui.filter.SavedViewsMenu
+import io.gitlab.marcosfariasdev.tyba.sharedui.filter.SavedViewsPicker
+import io.gitlab.marcosfariasdev.tyba.sharedui.filter.rememberFilterTap
 import io.gitlab.marcosfariasdev.tyba.sharedui.filter.rememberSavedViewsPicker
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_collection
@@ -174,7 +150,6 @@ import io.gitlab.marcosfariasdev.tyba.uicore.resources.common_delete
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.common_more_options
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.common_save
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.filter_clear
-import io.gitlab.marcosfariasdev.tyba.uicore.resources.sfw_blurred
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.tracking_current
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.StringResource
@@ -183,10 +158,10 @@ import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.viewmodel.koinViewModel
 
 internal val TrackStatus.icon: ImageVector get() = when (this) {
-    TrackStatus.CURRENT -> Icons.Outlined.PlayCircle
-    TrackStatus.PLANNED -> Icons.Outlined.BookmarkAdd
-    TrackStatus.COMPLETED -> Icons.Outlined.CheckCircle
-    TrackStatus.PAUSED -> Icons.Outlined.PauseCircle
+    TrackStatus.CURRENT -> Icons.Outlined.PlayArrow
+    TrackStatus.PLANNED -> Icons.Outlined.BookmarkBorder
+    TrackStatus.COMPLETED -> Icons.Outlined.Check
+    TrackStatus.PAUSED -> Icons.Outlined.Pause
     TrackStatus.DROPPED -> Icons.Outlined.Block
     TrackStatus.REPEATING -> Icons.Outlined.Replay
 }
@@ -255,45 +230,47 @@ internal fun ColumnScope.TrackingListItems(
     onTag: (String) -> Unit,
 ) {
     val type = rows.oneType()
-    ListHeading(stringResource(Res.string.tracking_collection))
-    NavigationDrawerItem(
-        label = { Text(stringResource(LibrarySection.WORKS.label)) },
-        selected = selected == CollectionList(),
-        onClick = onAll,
-        icon = { Icon(LibrarySection.WORKS.icon, null) },
-        badge = { Text(rows.size.toString()) },
-        modifier = Modifier.semantics { role = Role.RadioButton },
-    )
+    ListHeading(stringResource(Res.string.tracking_collection), Modifier)
+    SectionItem(stringResource(LibrarySection.WORKS.label), LibrarySection.WORKS.icon, selected == CollectionList(), onAll, rows.size)
     TrackStatus.entries.forEach { s ->
-        NavigationDrawerItem(
-            label = { Text(trackStatusLabel(s, type)) },
-            selected = selected == CollectionList(status = s),
-            onClick = { onPick(s) },
-            icon = { Icon(s.icon, null) },
-            badge = { Text(rows.count { it.status == s }.toString()) },
-            modifier = Modifier.semantics { role = Role.RadioButton },
-        )
+        SectionItem(trackStatusLabel(s, type), s.icon, selected == CollectionList(status = s), { onPick(s) }, rows.count { it.status == s })
     }
     val tags = trackTags(rows)
     if (tags.isNotEmpty()) {
         ListHeading(stringResource(Res.string.tracking_tags))
         tags.forEach { t ->
-            NavigationDrawerItem(
-                label = { Text(t, maxLines = 1, overflow = TextOverflow.Ellipsis) },
-                selected = selected == CollectionList(tag = t),
-                onClick = { onTag(t) },
-                icon = { Icon(Icons.AutoMirrored.Outlined.Label, null) },
-                badge = { Text(rows.count { t in it.tagList }.toString()) },
-                modifier = Modifier.semantics { role = Role.RadioButton },
-            )
+            SectionItem(t, Icons.AutoMirrored.Outlined.Label, selected == CollectionList(tag = t), { onTag(t) }, rows.count { t in it.tagList })
         }
     }
-    HorizontalDivider(Modifier.padding(horizontal = Spacing.lg, vertical = Spacing.sm))
     ListHeading(stringResource(Res.string.tracking_library_heading))
 }
 
+/** One of Library's sections in its list (docs/ui.md), with the [count] of what a list of the collection holds. */
 @Composable
-private fun ListHeading(text: String) = Text(text, Modifier.padding(start = Spacing.lg, top = Spacing.sm, bottom = Spacing.xs), style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
+internal fun SectionItem(label: String, icon: ImageVector, selected: Boolean, onClick: () -> Unit, count: Int? = null) {
+    val style = MaterialTheme.typography.labelLarge
+    NavigationDrawerItem(
+        label = { Text(label, style = if (selected) style.copy(fontWeight = FontWeight.SemiBold) else style, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+        selected = selected,
+        onClick = onClick,
+        icon = { Icon(icon, null) },
+        badge = count?.let { { Text(it.toString(), style = style) } },
+        // why: a drawer's 56dp rows would push the last of fourteen sections out of an expanded window; a mouse needs 44dp (A11Y-48), a finger 48dp
+        modifier = Modifier.height(if (LocalDesktop.current) 44.dp else 48.dp).semantics { role = Role.RadioButton },
+    )
+}
+
+@Composable
+private fun ListHeading(text: String, modifier: Modifier = Modifier.padding(top = Spacing.sm)) = Text(
+    text,
+    modifier.padding(start = Spacing.lg, bottom = Spacing.xs).semantics { heading() },
+    style = MaterialTheme.typography.labelLarge,
+    color = MaterialTheme.colorScheme.primary,
+)
+
+/** The name of a part of the collection's list, over its cards. */
+@Composable
+internal fun CollectionHeading(text: String, modifier: Modifier = Modifier) = Text(text, modifier.semantics { heading() }, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
 
 private val TrackSort.label: StringResource get() = when (this) {
     TrackSort.UPDATED -> Res.string.tracking_sort_updated
@@ -349,7 +326,7 @@ internal fun TrackingScreen(list: CollectionList, width: Dp, bar: SectionBar, on
     val continuing = remember(state.continuing, shown, filter) { state.continuing.continuing(filter, shown).take(CONTINUE_ROW_MAX) }
     var opening by remember { mutableStateOf<String?>(null) }
     val continueRow: @Composable () -> Unit = {
-        ContinueRow(continuing, state.covers, { state.visibility(gate, it) == ContentVisibility.BLUR }, opening.takeIf { runner.busy }, margin - Spacing.xs) { c ->
+        ContinueRow(continuing, state.covers, { state.visibility(gate, it) == ContentVisibility.BLUR }, opening.takeIf { runner.busy }, margin) { c ->
             val work = c.work
             if (work == null) {
                 onPlay(c.last.toPlayItem())
@@ -365,8 +342,12 @@ internal fun TrackingScreen(list: CollectionList, width: Dp, bar: SectionBar, on
     }
     val type = remember(all, filter.facets) { all.collection(CollectionFilter(facets = filter.facets.only(FacetKind.MEDIA))).oneType() }
     val title = list.title(type)
+    // why: "Search all works" reads as one phrase, while a tag keeps the spelling the user gave it
+    val searched = if (tag == null) title.replaceFirstChar { it.lowercase() } else title
     val search = rememberBarSearch(viewModel.query(list)) { viewModel.search(list, it) }
     val scroll = rememberBarScroll(BarKind.Search)
+    // why: on a compact window the button would take a family's room in the quick row, as in the Feed
+    val viewsInOverflow = !LocalShell.current.window.atLeastMedium
     val filters: (@Composable () -> Unit)? = if (offers.isEmpty()) {
         null
     } else {
@@ -381,44 +362,18 @@ internal fun TrackingScreen(list: CollectionList, width: Dp, bar: SectionBar, on
                 onToggleFilters = { if (draft == null) viewModel.openEditor(list) else viewModel.closeEditor() },
                 onRemove = { viewModel.removeFilter(list, it) },
                 onClear = { viewModel.clearApplied(list) },
-                views = views,
+                views = views.takeUnless { viewsInOverflow },
+                active = views,
             )
         }
     }
     // why: the editor stands beside the list only where this pane is wide enough for both, whatever the window's width
     val wide = paneSizeClass(width).atLeastExpanded
-    val editor: @Composable () -> Unit = { CollectionFilterPanel(offers, draft ?: filter.facets, type, state.installed, viewModel::edit) }
+    var tap by rememberFilterTap(draft != null)
+    val editor: @Composable () -> Unit = { CollectionFilterPanel(offers, draft ?: filter.facets, tap, type, state.installed, viewModel::edit) }
     Column(Modifier.fillMaxSize()) {
-        AppBar(title, bar.onBack, filters = filters, search = search.spec(stringResource(Res.string.tracking_search, title)), scroll = scroll) {
-            var sorting by remember { mutableStateOf(false) }
-            Box {
-                IconAction(Icons.AutoMirrored.Filled.Sort, stringResource(Res.string.tracking_sort), { sorting = true })
-                DropdownMenu(sorting, { sorting = false }) {
-                    TrackSort.entries.forEach { s ->
-                        DropdownMenuItem({ Text(stringResource(s.label)) }, {
-                            viewModel.sortBy(s)
-                            sorting = false
-                        }, trailingIcon = { if (s == sort) Icon(Icons.Default.Check, null) })
-                    }
-                }
-            }
-            IconAction(Icons.Outlined.Insights, stringResource(Res.string.tracking_stats), { viewModel.showStats(true) }, enabled = !blocked)
-            if (tag != null) {
-                var more by remember { mutableStateOf(false) }
-                Box {
-                    IconAction(Icons.Default.MoreVert, stringResource(CoreRes.string.common_more_options), { more = true })
-                    DropdownMenu(more, { more = false }) {
-                        DropdownMenuItem({ Text(stringResource(Res.string.tracking_tag_rename)) }, {
-                            more = false
-                            viewModel.renaming(true)
-                        }, leadingIcon = { Icon(Icons.Outlined.Edit, null) })
-                        DropdownMenuItem({ Text(stringResource(Res.string.tracking_tag_delete)) }, {
-                            more = false
-                            viewModel.deleting(true)
-                        }, leadingIcon = { Icon(Icons.Outlined.Delete, null) })
-                    }
-                }
-            }
+        AppBar(title, bar.onBack, filters = filters, search = search.spec(stringResource(Res.string.tracking_search, searched)), scroll = scroll) {
+            CollectionActions(sort, viewModel::sortBy, { viewModel.showStats(true) }, statsEnabled = !blocked, onRename = { viewModel.renaming(true) }.takeIf { tag != null }, onDelete = { viewModel.deleting(true) }.takeIf { tag != null }, views = views.takeIf { viewsInOverflow && offers.isNotEmpty() })
         }
         val grid = rememberLazyGridState()
         ScrollToTopOnReselect(LibraryRoute, grid)
@@ -426,18 +381,9 @@ internal fun TrackingScreen(list: CollectionList, width: Dp, bar: SectionBar, on
             when {
                 rows == null -> {
                     val skeletonShown = rememberSkeletonDelay()
-                    Box(Modifier.fillMaxSize()) {
-                        LazyVerticalGrid(
-                            GridCells.Adaptive(if (!paneSizeClass(width).atLeastMedium) 104.dp else 144.dp),
-                            Modifier.fillMaxSize(),
-                            grid,
-                            contentPadding = PaddingValues(start = margin - Spacing.xs, end = margin - Spacing.xs, top = Spacing.sm, bottom = Spacing.xxl),
-                            horizontalArrangement = Arrangement.spacedBy(Spacing.xs),
-                            verticalArrangement = Arrangement.spacedBy(Spacing.sm),
-                        ) {
-                            items(8, key = { "skeleton$it" }, contentType = { "skeleton" }) {
-                                if (skeletonShown.value) SkeletonCard(shape = CardShape.PORTRAIT)
-                            }
+                    WorkGrid(grid) {
+                        items(12, key = { "skeleton$it" }, contentType = { "skeleton" }) {
+                            if (skeletonShown.value) TrackedCardSkeleton()
                         }
                     }
                 }
@@ -445,12 +391,12 @@ internal fun TrackingScreen(list: CollectionList, width: Dp, bar: SectionBar, on
                 views?.views?.blocked == true -> BlockedViewState(views)
 
                 shown.isEmpty() -> Column(Modifier.fillMaxSize()) {
-                    if (continuing.isNotEmpty()) Box(Modifier.padding(horizontal = margin - Spacing.xs)) { continueRow() }
+                    if (continuing.isNotEmpty()) Box(Modifier.padding(start = margin, end = margin, top = Spacing.sm)) { continueRow() }
                     if (all.isEmpty()) {
-                        GateOrEmpty(stored.hiddenBy(gate, list), viewModel::turnSfwOff) { EmptyState(Icons.Outlined.CollectionsBookmark, stringResource(Res.string.tracking_empty)) }
+                        GateOrEmpty(stored.hiddenBy(gate, list), viewModel::turnSfwOff) { EmptyState(LibrarySection.WORKS.icon, stringResource(Res.string.tracking_empty)) }
                     } else {
                         EmptyState(
-                            Icons.Outlined.CollectionsBookmark,
+                            LibrarySection.WORKS.icon,
                             stringResource(Res.string.tracking_no_match),
                             actionLabel = stringResource(CoreRes.string.filter_clear),
                             onAction = { viewModel.clearFilters(list) },
@@ -460,20 +406,13 @@ internal fun TrackingScreen(list: CollectionList, width: Dp, bar: SectionBar, on
                 }
 
                 else -> Box(Modifier.fillMaxSize()) {
-                    LazyVerticalGrid(
-                        GridCells.Adaptive(if (!paneSizeClass(width).atLeastMedium) 104.dp else 144.dp),
-                        Modifier.fillMaxSize(),
-                        grid,
-                        contentPadding = PaddingValues(start = margin - Spacing.xs, end = margin - Spacing.xs, top = Spacing.sm, bottom = Spacing.xxl),
-                        horizontalArrangement = Arrangement.spacedBy(Spacing.xs),
-                        verticalArrangement = Arrangement.spacedBy(Spacing.sm),
-                    ) {
+                    WorkGrid(grid) {
                         if (continuing.isNotEmpty()) {
                             item("continue", { GridItemSpan(maxLineSpan) }, contentType = "continue") { continueRow() }
-                            item("works", { GridItemSpan(maxLineSpan) }, contentType = "heading") { SectionHeader(title, Spacing.xs) }
+                            item("works", { GridItemSpan(maxLineSpan) }, contentType = "heading") { CollectionHeading(title, Modifier.padding(top = Spacing.lg + Spacing.xs, bottom = Spacing.sm)) }
                         }
                         items(shown, key = { "${it.source}/${it.seriesId}" }, contentType = { "work" }) { w ->
-                            TrackedCard(w, state.scaleOf(w.type), state.covers[w.source to w.seriesId], state.visibility(gate, w) == ContentVisibility.BLUR) { s -> viewModel.setStatus(w, s) }
+                            TrackedCard(w, state.reading[SubKey(w.source, w.seriesId)], state.scaleOf(w.type), state.covers[w.source to w.seriesId], state.visibility(gate, w) == ContentVisibility.BLUR) { s -> viewModel.setStatus(w, s) }
                         }
                     }
                     ListScrollbar(grid, Modifier.align(Alignment.CenterEnd).fillMaxHeight())
@@ -490,14 +429,14 @@ internal fun TrackingScreen(list: CollectionList, width: Dp, bar: SectionBar, on
                 "$COLLECTION_TAG-filter-pane",
                 Modifier.fillMaxSize(),
                 main = body,
-                side = { FilterEditorPane(COLLECTION_TAG, viewModel::applyEditor, viewModel::resetEditor, viewModel::closeEditor) { editor() } },
+                side = { FilterEditorPane(COLLECTION_TAG, tap, { tap = it }, viewModel::applyEditor, viewModel::resetEditor, viewModel::closeEditor) { editor() } },
             )
         } else {
             body()
         }
     }
     if (views != null) SavedViewsDialogs(views)
-    if (!wide && draft != null) FilterEditorSheet(COLLECTION_TAG, viewModel::applyEditor, viewModel::resetEditor, viewModel::closeEditor) { editor() }
+    if (!wide && draft != null) FilterEditorSheet(COLLECTION_TAG, tap, { tap = it }, viewModel::applyEditor, viewModel::resetEditor, viewModel::closeEditor) { editor() }
     if (tag != null && state.renaming) {
         PlaylistNameDialog(
             stringResource(Res.string.tracking_tag_rename),
@@ -535,74 +474,45 @@ internal fun TrackingScreen(list: CollectionList, width: Dp, bar: SectionBar, on
 /** The page of this work. */
 internal fun TrackedWork.route(): SeriesRoute = SeriesRoute(source, seriesId, title, poster)
 
-/** The work's poster in the shape every series has, or the user's own cover ([custom]); [blurred] by the content gate, it says only that it is adult. */
+/** What a list of the collection does as a whole: its sort, beside the overflow from medium width and in it on compact windows, the saved [views] where the quick row has no room for them, Statistics, and a tag's rename and delete. */
 @Composable
-internal fun WorkPoster(w: TrackedWork, custom: ByteArray?, blurred: Boolean, modifier: Modifier, overlay: @Composable BoxScope.() -> Unit = {}) {
-    val context = LocalPlatformContext.current
-    Box(modifier.aspectRatio(CardShape.PORTRAIT.aspect).clip(MaterialTheme.shapes.medium).background(MaterialTheme.colorScheme.surfaceContainerHighest)) {
-        (custom ?: w.poster?.let { sourceImageModel(context, it, w.source) })?.let { AsyncImage(it, null, Modifier.fillMaxSize().mediaCorrection().sfwBlur(blurred, 24.dp), contentScale = ContentScale.Crop) }
-        if (blurred) {
-            Box(Modifier.matchParentSize().background(sfwScrim()))
-            BadgeBox(Modifier.align(Alignment.Center)) { Text(SFW_BADGE, style = MaterialTheme.typography.labelLarge, color = OnScrim) }
-        }
-        overlay()
-    }
-}
-
-@Composable
-private fun TrackedCard(w: TrackedWork, scale: ScoreScale, custom: ByteArray?, blurred: Boolean, onStatus: (TrackStatus) -> Unit) {
-    val nav = LocalShell.current.nav
-    var menu by remember { mutableStateOf(false) }
-    val more = stringResource(CoreRes.string.common_more_options)
-    val label = if (blurred) stringResource(CoreRes.string.sfw_blurred) else w.title
-    val statuses: @Composable ColumnScope.(() -> Unit) -> Unit = { close ->
-        TrackStatus.entries.forEach { s ->
-            DropdownMenuItem(
-                { Text(trackStatusLabel(s, w.type)) },
-                {
-                    close()
-                    onStatus(s)
-                },
-                leadingIcon = { Icon(s.icon, null) },
-                trailingIcon = { if (s == w.status) Icon(Icons.Default.Check, null) },
-            )
-        }
-    }
-    ContextMenuBox(statuses) { right ->
-        Column(
-            right.testTag("tracked-card").clip(MaterialTheme.shapes.medium).clickable { nav.openSeries(w.route()) }
-                .padding(Spacing.xs).semantics(mergeDescendants = true) { contentDescription = label },
-        ) {
-            WorkPoster(w, custom, blurred, Modifier.fillMaxWidth()) {
-                w.score?.let { s ->
-                    Row(
-                        Modifier.align(Alignment.TopEnd).padding(Spacing.xs).clip(MaterialTheme.shapes.small).background(MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.9f))
-                            .padding(horizontal = 6.dp, vertical = 2.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        if (scale != ScoreScale.STARS_5 && scale != ScoreScale.FACES_3) Icon(Icons.Default.Star, null, Modifier.size(12.dp), tint = MaterialTheme.colorScheme.primary)
-                        Text(scoreText(s, scale), style = MaterialTheme.typography.labelSmall)
-                    }
-                }
-                val total = w.total
-                if (total != null && total > 0 && w.progress > 0) {
-                    LinearProgressIndicator(
-                        { (w.progress.toFloat() / total).coerceIn(0f, 1f) },
-                        Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(Spacing.sm).height(4.dp),
-                        drawStopIndicator = {},
-                    )
-                }
-            }
-            Row(verticalAlignment = Alignment.Top) {
-                Column(Modifier.weight(1f).padding(top = Spacing.xs)) {
-                    Text(if (blurred) w.title.masked() else w.title, Modifier.sfwBlur(blurred), style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                    Text(w.progressText(), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
-                Box {
-                    Tip(more) { IconButton({ menu = true }, Modifier.size(32.dp).semantics { contentDescription = more }) { Icon(Icons.Default.MoreVert, null, Modifier.size(18.dp)) } }
-                    DropdownMenu(menu, { menu = false }) { statuses { menu = false } }
-                }
+private fun CollectionActions(sort: TrackSort, onSort: (TrackSort) -> Unit, onStats: () -> Unit, statsEnabled: Boolean, onRename: (() -> Unit)?, onDelete: (() -> Unit)?, views: SavedViewsPicker?) {
+    var sorting by remember { mutableStateOf(false) }
+    var more by remember { mutableStateOf(false) }
+    var viewsOpen by remember { mutableStateOf(false) }
+    val sortLabel = stringResource(Res.string.tracking_sort)
+    val sortMenu: @Composable () -> Unit = {
+        DropdownMenu(sorting, { sorting = false }) {
+            TrackSort.entries.forEach { s ->
+                DropdownMenuItem({ Text(stringResource(s.label)) }, {
+                    onSort(s)
+                    sorting = false
+                }, trailingIcon = { if (s == sort) Icon(Icons.Default.Check, null) })
             }
         }
+    }
+    // why: a phone's search field needs the room of a second button
+    val beside = LocalShell.current.window.atLeastMedium
+    if (beside) {
+        Box {
+            IconAction(Icons.AutoMirrored.Filled.Sort, sortLabel, { sorting = true })
+            sortMenu()
+        }
+    }
+    Box {
+        IconAction(Icons.Default.MoreVert, stringResource(CoreRes.string.common_more_options), { more = true }, Modifier.testTag("$COLLECTION_TAG-more"))
+        DropdownMenu(more, { more = false }) {
+            fun act(action: () -> Unit) {
+                more = false
+                action()
+            }
+            if (!beside) OverflowItem(sortLabel, Icons.AutoMirrored.Filled.Sort) { act { sorting = true } }
+            if (views != null) SavedViewsItem(views) { act { viewsOpen = true } }
+            OverflowItem(stringResource(Res.string.tracking_stats), Icons.Outlined.Insights, enabled = statsEnabled) { act(onStats) }
+            if (onRename != null) OverflowItem(stringResource(Res.string.tracking_tag_rename), Icons.Outlined.Edit) { act(onRename) }
+            if (onDelete != null) OverflowItem(stringResource(Res.string.tracking_tag_delete), Icons.Outlined.Delete) { act(onDelete) }
+        }
+        if (!beside) sortMenu()
+        if (views != null) SavedViewsMenu(views, viewsOpen) { viewsOpen = false }
     }
 }
