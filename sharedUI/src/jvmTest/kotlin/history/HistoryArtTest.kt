@@ -10,6 +10,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.unit.dp
 import coil3.ImageLoader
 import coil3.SingletonImageLoader
+import coil3.annotation.DelicateCoilApi
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.EntryRef
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.FeedDensity
@@ -35,7 +36,7 @@ import kotlin.test.BeforeTest
 import kotlin.test.Test
 
 /** docs/ui.md: a card of History's grid that stands for an entry's work draws the work's custom cover, else its poster, and the entry's own image only without either. */
-@OptIn(ExperimentalTestApi::class)
+@OptIn(ExperimentalTestApi::class, DelicateCoilApi::class)
 class HistoryArtTest : UiTest() {
     // why: the loader is process-wide, and one an earlier test left behind may refuse the poster
     @BeforeTest fun ownLoader() = SingletonImageLoader.setUnsafe { ImageLoader.Builder(it).build() }
