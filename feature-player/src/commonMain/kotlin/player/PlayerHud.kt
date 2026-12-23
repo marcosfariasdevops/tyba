@@ -515,7 +515,7 @@ private val PILL_MIN = 112.sp
 
 /**
  * The position and the length ("12:30 / 24:00"); a press on the length swaps it with the time left and, with [endsAt], when that ends. What has no room is
- * left out whole: first when it ends, then the length or the time left. A live item has its chip here.
+ * left out whole: first when it ends, then the position, which the seek bar shows too. A live item has its chip here.
  */
 @Composable
 private fun HudTime(es: EngineState, live: Boolean, showRemaining: Boolean, endsAt: Boolean, style: TextStyle, onToggle: () -> Unit, onLive: () -> Unit) {
@@ -525,20 +525,24 @@ private fun HudTime(es: EngineState, live: Boolean, showRemaining: Boolean, ends
     val ending = if (showRemaining && endsAt) formatEndsAt(es.positionMillis, es.durationMillis, es.speed)?.let { "$end · ${stringResource(PlayerRes.string.player_time_ends_at, it)}" } else null
     val toggleLabel = stringResource(if (showRemaining) PlayerRes.string.player_time_show_duration else PlayerRes.string.player_time_show_remaining)
     val mode = stringResource(if (showRemaining) PlayerRes.string.player_time_remaining else PlayerRes.string.player_time_duration)
-    Text(formatTime(es.positionMillis), Modifier.testTag("hud-time-current"), style = figures, maxLines = 1)
+    val position = formatTime(es.positionMillis)
     val measurer = rememberTextMeasurer()
     BoxWithConstraints {
-        val room = constraints.maxWidth - measurer.measure(TIME_BREAK, figures).size.width
-        val shown = listOfNotNull(ending, end).firstOrNull { measurer.measure(it, figures, softWrap = false, maxLines = 1).size.width <= room } ?: return@BoxWithConstraints
+        val target = with(LocalDensity.current) { Sizes.touchTarget.roundToPx() }
+        val room = constraints.maxWidth - measurer.measure(position + TIME_BREAK, figures).size.width
+        val beside = listOfNotNull(ending, end).firstOrNull { maxOf(target, measurer.measure(it, figures, softWrap = false, maxLines = 1).size.width) <= room }
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(TIME_BREAK, Modifier.clearAndSetSemantics {}, style = figures, maxLines = 1)
+            if (beside != null) {
+                Text(position, Modifier.testTag("hud-time-current"), style = figures, maxLines = 1)
+                Text(TIME_BREAK, Modifier.clearAndSetSemantics {}, style = figures, maxLines = 1)
+            }
             Box(
                 Modifier.sizeIn(minWidth = Sizes.touchTarget, minHeight = Sizes.touchTarget).clip(MaterialTheme.shapes.small)
                     .clickable(onClickLabel = toggleLabel, role = Role.Button, onClick = onToggle)
                     .semantics { stateDescription = mode }
                     .testTag("hud-time-end"),
                 contentAlignment = Alignment.CenterStart,
-            ) { Text(shown, style = figures, softWrap = false, maxLines = 1) }
+            ) { Text(beside ?: end, style = figures, softWrap = false, maxLines = 1) }
         }
     }
 }

@@ -310,18 +310,26 @@ fun PlayerScreen(player: PlayerUi, onCollapse: () -> Unit, modifier: Modifier = 
     // why: the item can change under the sheet, and one with no comments has only the panel to show there
     val commentsInSheet = sheetComments && (comments.below != null || comments.belowPending)
     val commentsOpen = sheetOpen && commentsInSheet && !audioPage
+    // why: once the panel took the comments' place it stays, or the next item with comments would push it out again
+    val commentsGone = sheetOpen && !audioPage && sheetComments && comments.belowOff != null
+    LaunchedEffect(commentsGone) { if (commentsGone) sheetComments = false }
     val cardFocus = remember { FocusRequester() }
+    var focusInPage by remember { mutableStateOf(false) }
     var commentsWereOpen by remember { mutableStateOf(false) }
     // why: Material gives the focus to a sheet that comes up and then to the page's first control, not to the card that opened the comments
     LaunchedEffect(commentsOpen) {
-        val closed = commentsWereOpen && !commentsOpen
+        val left = commentsWereOpen && !commentsOpen
         commentsWereOpen = commentsOpen
-        if (!closed) return@LaunchedEffect
-        // why: the panel button keeps the focus as it swaps the comments for the panel; where there is no card or it takes none, the player's keys still work.
-        // Material gives the focus to the page's first control a frame or two after the sheet goes, so the card asks again until that is over
+        // why: the panel button keeps the focus as it swaps the comments for the panel
+        if (!left || !(sheetComments || commentsGone)) return@LaunchedEffect
+        val closed = !panelOpen && !panelHidden && !multiPane
+        // why: Material gives the focus to the page's first control a frame or two after the sheet goes, so the card asks again until that is over
         repeat(FOCUS_FRAMES) {
             withFrameNanos {}
-            if (sheetComments && (sheetOpen || !cardFocus.requestFocus())) focus.requestFocus()
+            // why: a sheet that is only hidden, or whose item has no comments, leaves the focus to the control that has it
+            val placed = if (closed) !sheetComments || cardFocus.requestFocus() else focusInPage
+            // why: where there is no card, it takes none or the focus went with the sheet, the player's keys still work
+            if (!placed) focus.requestFocus()
         }
     }
     SideEffect { viewModel.readCaptions(np?.takeIf { audioPage }) }
@@ -363,6 +371,7 @@ fun PlayerScreen(player: PlayerUi, onCollapse: () -> Unit, modifier: Modifier = 
     LaunchedEffect(s) { s.snacks.collect { scope.launch { snackbar.show(it) } } }
 
     val keys = modifier
+        .onFocusChanged { focusInPage = it.hasFocus }
         .focusRequester(focus)
         .focusable()
         .onPreviewKeyEvent { e ->
