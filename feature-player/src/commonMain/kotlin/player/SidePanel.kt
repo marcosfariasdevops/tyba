@@ -171,17 +171,17 @@ internal fun PanelContent(
     bookmarks: PlayerBookmarks,
     queue: PlayerQueue,
     done: PartsDone,
-    content: Modifier,
+    modifier: Modifier,
     thumbnail: Dp,
 ) {
     val host = LocalPlayerActions.current
     val chapters = n.chapters
     val related = host.upNext().items
     when (tab) {
-        PanelTab.CHAT -> if (comments.chat != null) ChatPanel(comments.chat, content, n.item.source) else CommentsList(comments.track, positionMillis, onSeek, content)
+        PanelTab.CHAT -> if (comments.chat != null) ChatPanel(comments.chat, modifier, n.item.source) else CommentsList(comments.track, positionMillis, onSeek, modifier)
 
         PanelTab.PARTS -> if (showsEntries(n)) {
-            Column(content) {
+            Column(modifier) {
                 AutoplayRow(queue.autoplay)
                 EntriesList(n, done.entries, { player.open(it.toPlayItem(n.item.source, n.item.sourceId)) }, player.controller::loadMoreEntries, Modifier.weight(1f, fill = false), thumbnail, host.menu)
             }
@@ -192,27 +192,27 @@ internal fun PanelContent(
             } else {
                 { i, heard -> n.parts.getOrNull(i)?.let { p -> done.onHeard(n.item, p, heard) } }
             }
-            Column(content) {
+            Column(modifier) {
                 // why: the parts of one work play on to its end whatever the setting, so a switch over them would do nothing
                 if (n.partsAreEpisodes) AutoplayRow(queue.autoplay)
                 PartsList(n, done.parts, player.controller::playPart, Modifier.weight(1f, fill = false), positionMillis, onHeard, thumbnail)
             }
         }
 
-        PanelTab.CHAPTERS -> ChapterList(chapters, rememberThumbnailCandidates(n.item), n.item.source, n.item.type, positionMillis, durationMillis, onSeek, content)
+        PanelTab.CHAPTERS -> ChapterList(chapters, rememberThumbnailCandidates(n.item), n.item.source, n.item.type, positionMillis, durationMillis, onSeek, modifier)
 
-        PanelTab.TRANSCRIPT -> TranscriptList(n.transcript, positionMillis, onSeek, content)
+        PanelTab.TRANSCRIPT -> TranscriptList(n.transcript, positionMillis, onSeek, modifier)
 
-        PanelTab.BOOKMARKS -> BookmarksPanel(bookmarks, positionMillis, !isLive(n), onSeek, content)
+        PanelTab.BOOKMARKS -> BookmarksPanel(bookmarks, positionMillis, !isLive(n), onSeek, modifier)
 
-        PanelTab.UP_NEXT -> LazyColumn(content, contentPadding = PaddingValues(vertical = Spacing.xs)) {
+        PanelTab.UP_NEXT -> LazyColumn(modifier, contentPadding = PaddingValues(vertical = Spacing.xs)) {
             items(related, key = { it.id }) {
                 val play = remember(it, n.item.source) { it.toPlayItem(n.item.source) }
                 MediaRow(MediaItemUi(play), host.menu, { player.open(play) }, thumbnail = thumbnail)
             }
         }
 
-        PanelTab.QUEUE -> QueuePanel(queue, host.menu, modifier = content, thumbnail = thumbnail, playing = n.item)
+        PanelTab.QUEUE -> QueuePanel(queue, host.menu, modifier = modifier, thumbnail = thumbnail, playing = n.item)
     }
 }
 

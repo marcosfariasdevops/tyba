@@ -378,7 +378,7 @@ private fun DownloadsLoading(comics: Boolean, layout: GridLayout) {
             item(key = "storage-skeleton", span = { GridItemSpan(maxLineSpan) }, contentType = "storage") {
                 if (skeletonShown.value) SkeletonBlock(Modifier.padding(horizontal = layout.inset).padding(top = Spacing.xs, bottom = Spacing.md).fillMaxWidth().height(72.dp), MaterialTheme.shapes.large)
             }
-            items(8, key = { "skeleton$it" }, contentType = { "skeleton" }) { if (skeletonShown.value) DownloadRowSkeleton(layout.rowPadding) }
+            items(8, key = { "skeleton$it" }, contentType = { "skeleton" }) { if (skeletonShown.value) DownloadRowSkeleton(Modifier.rowPadding(layout)) }
             return@MediaGrid
         }
         if (comics) {
@@ -435,7 +435,7 @@ private fun DownloadDialogs(state: DownloadsUiState, events: DialogEvents) {
 }
 
 /** The space around a row of Downloads, which ends at the page's margin and leaves 8dp to the next row. */
-private val GridLayout.rowPadding: Modifier get() = Modifier.padding(horizontal = inset, vertical = Spacing.xs)
+private fun Modifier.rowPadding(layout: GridLayout): Modifier = padding(horizontal = layout.inset, vertical = Spacing.xs)
 
 /** The storage card over [DownloadsUiState.shown]: a row for each in a list, else the series as a shelf and the other downloads as cards by kind. */
 @Composable
@@ -457,7 +457,7 @@ private fun DownloadsList(
             StorageCard(rows, state.free, state.cap, events.series, Modifier.padding(horizontal = layout.inset).padding(top = Spacing.xs, bottom = Spacing.md))
         }
         if (layout.list) {
-            items(state.shown.rows, key = { it.key }, contentType = { "row" }) { DownloadRow(it, state.items, rowLayout, events, onPlay, onOpen, layout.rowPadding) }
+            items(state.shown.rows, key = { it.key }, contentType = { "row" }) { DownloadRow(it, state.items, rowLayout, events, onPlay, onOpen, Modifier.rowPadding(layout)) }
         } else {
             downloadCards(rows, state, layout, margin, selected, onPlay, events.row, onOpen)
         }
