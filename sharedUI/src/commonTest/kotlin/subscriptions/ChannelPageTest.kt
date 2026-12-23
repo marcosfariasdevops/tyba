@@ -1,6 +1,8 @@
 package io.gitlab.marcosfariasdev.tyba.sharedui.subscriptions
 
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
@@ -8,6 +10,7 @@ import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasScrollToIndexAction
@@ -25,8 +28,19 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.waitUntilAtLeastOneExists
+import androidx.compose.ui.unit.DpRect
+import androidx.navigationevent.DirectNavigationEventInput
+import androidx.navigationevent.compose.LocalNavigationEventDispatcherOwner
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.CreatorTab
+import io.gitlab.marcosfariasdev.tyba.extensionapi.Item
+import io.gitlab.marcosfariasdev.tyba.extensionapi.PlaylistRef
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.FeedDensity
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.LayoutScreen
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.pref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.channels.ChannelInfo
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.channels.ChannelTabs
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.channels.TabPage
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.AutoloadList
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.autoloadPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.FeedItem
@@ -39,6 +53,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.TestHost
 import io.gitlab.marcosfariasdev.tyba.sharedui.UiTest
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ChannelRoute
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.GroupsRoute
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalCompactWindow
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalContentGate
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.NavState
 import io.gitlab.marcosfariasdev.tyba.sharedui.detail.ReopenedPage
@@ -46,6 +61,10 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.runComposeUiTest
 import io.gitlab.marcosfariasdev.tyba.sharedui.testGraph
 import io.gitlab.marcosfariasdev.tyba.sharedui.testShell
 import io.gitlab.marcosfariasdev.tyba.testing.TestGraph
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.runBlocking
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -57,18 +76,31 @@ import kotlin.test.assertTrue
 class ChannelPageTest : UiTest() {
     // why: no artwork URLs, so no test outside the App creates Coil's singleton loader before the App's tests set theirs
     private val code = """
+const item = (id, title, type = "video") => ({ id, type, title, url: "https://t.test/" + id });
+const tabs = { shapes: ["videos", "shorts"] };
+const failOnce = (key, why) => { if (!store.get(key)) { store.set(key, "1"); throw new Error(why); } };
 globalThis.extension = {
-  async creator(id) { if (id === "gone") throw new Error("the lamp is out"); return { id, name: "Lantern Films", url: "https://t.test/c", description: "Short pieces about lamps.", subscribers: 1200, tabs: ["videos", "live"], tags: ["lamps"] }; },
+  async creator(id) { if (id === "gone") throw new Error("the lamp is out"); return { id, name: "Lantern Films", url: "https://t.test/c", description: "Short pieces about lamps.", subscribers: 1200, tabs: tabs[id] ?? ["videos", "live"], tags: ["lamps"] }; },
   async uploads(id, cursor) {
     if (id === "paged" && cursor === "2") return { items: [{ id: "v3", type: "video", title: "Third film", url: "https://t.test/v3" }] };
-    if (id === "broken" && cursor === "2") throw new Error("the second reel is lost");
-    return { items: [{ id: "v1", type: "video", title: "First film", url: "https://t.test/v1" }, { id: "v2", type: "video", title: "Second reel", url: "https://t.test/v2" }], nextCursor: id === "c" ? undefined : "2" };
+    if (id === "broken" && cursor === "2") {
+      failOnce("reel", "the second reel is lost");
+      return { items: [item("v3", "Third film")] };
+    }
+    if (id === "long") return { items: Array.from({ length: 60 }, (_, i) => item("f" + i, "Film number " + (i + 10))) };
+    if (id === "songs") return { items: [item("s1", "First film", "music"), item("s2", "Second reel", "music")] };
+    return { items: [{ id: "v1", type: "video", title: "First film", url: "https://t.test/v1" }, { id: "v2", type: "video", title: "Second reel", url: "https://t.test/v2" }], nextCursor: id === "paged" || id === "broken" ? "2" : undefined };
   },
-  async tabItems(id) { if (id === "broken") throw new Error("the stream is down"); return { items: [{ id: "l1", type: "video", title: "Past stream", url: "https://t.test/l1" }] }; } };"""
+  async tabItems(id) {
+    if (id === "offair") failOnce("stream", "the stream is down");
+    return { items: id === "shapes" ? [item("s1", "First short"), item("s2", "Second short")] : [item("l1", "Past stream")] };
+  } };"""
 
     private val remote = ChannelRoute("t.ext", "c", "Lantern Films")
     private val alpha = Subscription("rss", "https://h/a", "Alpha")
     private val local = ChannelRoute(alpha.source, alpha.creatorId, alpha.name)
+
+    private var systemBack: () -> Unit = {}
 
     private fun remoteGraph(): TestGraph = testGraph().also {
         val manifest = """{"id":"t.ext","name":"Lamp Source","version":"1.0.0","minApi":"2.0.0","audience":"general","domains":["t.test"],"capabilities":["creator"]}"""
@@ -82,11 +114,20 @@ globalThis.extension = {
         }
     }
 
-    private fun ComposeUiTest.open(graph: TestGraph, route: ChannelRoute, large: Boolean = false, gate: ContentGate = ContentGate(), stack: NavState = NavState()): ChannelViewModel {
+    private fun ComposeUiTest.open(graph: TestGraph, route: ChannelRoute, large: Boolean = false, gate: ContentGate = ContentGate(), stack: NavState = NavState(), compact: Boolean = false): ChannelViewModel {
         val viewModel = testChannelViewModel(graph, route)
         setContent {
             TestHost(graph, shell = if (large) testShell(rail = true, large = true, stack = stack) else testShell(stack = stack)) {
-                CompositionLocalProvider(LocalContentGate provides gate) { ChannelScreen(route, {}, onBack = {}, onOpenPlaylist = {}, viewModel = remember { viewModel }) }
+                CompositionLocalProvider(LocalContentGate provides gate, LocalCompactWindow provides compact) {
+                    val dispatcher = LocalNavigationEventDispatcherOwner.current?.navigationEventDispatcher
+                    val input = remember { DirectNavigationEventInput() }
+                    DisposableEffect(dispatcher) {
+                        dispatcher?.addInput(input)
+                        onDispose { dispatcher?.removeInput(input) }
+                    }
+                    systemBack = { input.backCompleted() }
+                    ChannelScreen(route, {}, onBack = {}, onOpenPlaylist = {}, viewModel = remember { viewModel })
+                }
             }
         }
         return viewModel
@@ -143,6 +184,17 @@ globalThis.extension = {
         onAllNodes(item("First film")).onFirst().assertExists()
     }
 
+    @Test fun theSystemsBackEndsASearchToo() = runComposeUiTest(420, 1000) {
+        val viewModel = open(remoteGraph(), remote)
+        waitUntilAtLeastOneExists(item("First film"), 10_000)
+        search("second")
+        runOnIdle { systemBack() }
+        waitForIdle()
+        assertEquals(null, viewModel.query)
+        onNodeWithTag("detail-header").assertExists()
+        onAllNodes(item("First film")).onFirst().assertExists()
+    }
+
     @Test fun aSearchThatFindsNothingSaysSoAndClears() = runComposeUiTest(420, 1000) {
         val viewModel = open(remoteGraph(), remote)
         waitUntilAtLeastOneExists(item("First film"), 10_000)
@@ -178,16 +230,18 @@ globalThis.extension = {
     }
 
     @Test fun aTabThatCannotLoadSaysWhyAloneAndTriesAgain() = runComposeUiTest(420, 1000) {
-        open(remoteGraph(), ChannelRoute("t.ext", "broken", "Lantern Films"))
+        open(remoteGraph(), ChannelRoute("t.ext", "offair", "Lantern Films"))
         waitUntilAtLeastOneExists(item("First film"), 10_000)
         onNodeWithText("Live").performClick()
         waitUntilAtLeastOneExists(hasText("the stream is down", substring = true), 10_000)
         onNodeWithText("Nothing here yet").assertDoesNotExist()
-        onNodeWithText("Try again").performClick()
-        waitUntilAtLeastOneExists(hasText("the stream is down", substring = true), 10_000)
         // why: the other tab is not the one that failed
         onNodeWithText("Videos").performClick()
         waitUntilAtLeastOneExists(item("First film"), 10_000)
+        onNodeWithText("the stream is down", substring = true).assertDoesNotExist()
+        onNodeWithText("Live").performClick()
+        onNodeWithText("Try again").performClick()
+        waitUntilAtLeastOneExists(item("Past stream"), 10_000)
         onNodeWithText("the stream is down", substring = true).assertDoesNotExist()
     }
 
@@ -200,7 +254,12 @@ globalThis.extension = {
         onNode(hasScrollToIndexAction()).performScrollToNode(hasTestTag("channel-error"))
         onNodeWithText("the second reel is lost", substring = true).assertExists()
         assertFalse(viewModel.holder.state(CreatorTab.VIDEOS).value.loading)
-        onNodeWithText("Try again").assertExists()
+        onAllNodes(item("First film")).onFirst().assertExists()
+        onAllNodes(item("Second reel")).onFirst().assertExists()
+        onNodeWithText("Try again").performClick()
+        waitUntilAtLeastOneExists(item("Third film"), 10_000)
+        onAllNodes(item("First film")).onFirst().assertExists()
+        onNodeWithTag("channel-error").assertDoesNotExist()
     }
 
     @Test fun aFollowedChannelNamesItsGroupsAndOpensOne() = runComposeUiTest(1300, 900) {
@@ -238,6 +297,88 @@ globalThis.extension = {
         onNodeWithText("Live").performClick()
         waitUntilAtLeastOneExists(item("Past stream"), 10_000)
         onAllNodes(item("First film")).assertCountEquals(0)
+    }
+
+    @Test fun aTabIsBackAtItsRowAfterAShorterOne() = runComposeUiTest(420, 1000) {
+        open(remoteGraph(), ChannelRoute("t.ext", "long", "Lantern Films"))
+        waitUntilAtLeastOneExists(item("Film number 10"), 10_000)
+        onNode(hasScrollToIndexAction()).performScrollToNode(item("Film number 45"))
+        waitForIdle()
+        val top = onAllNodes(item("Film number 45")).onFirst().getUnclippedBoundsInRoot().top
+        onNodeWithText("Live").performClick()
+        waitUntilAtLeastOneExists(item("Past stream"), 10_000)
+        onNodeWithText("Videos").performClick()
+        waitForIdle()
+        assertEquals(top.value, onAllNodes(item("Film number 45")).onFirst().getUnclippedBoundsInRoot().top.value, 1f)
+    }
+
+    @Test fun aTabPickedIsNeverDrawnWithWhatAnotherOneHolds() = runComposeUiTest(420, 1000) {
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
+        val pages = mapOf(
+            CreatorTab.VIDEOS to TabPage(items = listOf(Item("v1", ContentType.VIDEO, "First film", "https://t.test/v1"))),
+            CreatorTab.PLAYLISTS to TabPage(playlists = listOf(PlaylistRef("p1", "Every lamp", "https://t.test/p1"))),
+        )
+        val holder = ChannelTabs(scope, { null }, { tab, _ -> pages.getValue(tab) })
+        val info = ChannelInfo("t.ext", "c", "Channel", hasUploads = true, tabs = pages.keys.toList())
+        val drawn = mutableListOf<Pair<CreatorTab?, TabPage?>>()
+        setContent {
+            TestHost(testGraph()) {
+                val body = rememberChannelBody(holder, null, info.source, info.creatorId, info.name, info.avatar, info)
+                SideEffect { drawn += body.tab to body.state?.page }
+            }
+        }
+        for (tab in listOf(CreatorTab.VIDEOS, CreatorTab.PLAYLISTS, CreatorTab.VIDEOS, CreatorTab.PLAYLISTS)) {
+            runOnIdle { holder.select(tab) }
+            waitUntil(timeoutMillis = 5_000) { drawn.last() == tab to pages[tab] }
+        }
+        scope.cancel()
+        drawn.forEach { (tab, page) -> if (page != null) assertEquals(pages[tab], page, "$tab") }
+    }
+
+    private fun ComposeUiTest.placeOf(title: String): DpRect {
+        waitUntilAtLeastOneExists(item(title), 10_000)
+        waitForIdle()
+        return onAllNodes(item(title)).onFirst().getUnclippedBoundsInRoot()
+    }
+
+    private fun ComposeUiTest.assertOneARow(first: String, second: String) {
+        val a = placeOf(first)
+        val b = placeOf(second)
+        assertEquals(a.left.value, b.left.value, 1f)
+        assertTrue(b.top >= a.bottom, "$second at $b is not under $first at $a")
+    }
+
+    private fun ComposeUiTest.assertSideBySide(first: String, second: String) {
+        val a = placeOf(first)
+        val b = placeOf(second)
+        assertEquals(a.top.value, b.top.value, 1f)
+        assertTrue(b.left >= a.right, "$second at $b is not beside $first at $a")
+    }
+
+    @Test fun onAPhoneAutoGivesEachVideoARowAndViewSaysSo() = runComposeUiTest(420, 1400) {
+        open(remoteGraph(), remote, compact = true)
+        assertOneARow("First film", "Second reel")
+        menu("View")
+        waitUntilAtLeastOneExists(hasText("1 column"), 5_000)
+    }
+
+    @Test fun onAPhoneAChoiceInViewWinsOverAuto() = runComposeUiTest(420, 1400) {
+        val graph = remoteGraph()
+        runBlocking { graph.prefs.set(LayoutScreen.CHANNEL.pref, FeedDensity(columns = 2)) }
+        open(graph, remote, compact = true)
+        assertSideBySide("First film", "Second reel")
+    }
+
+    @Test fun onAPhoneShortsKeepTheirColumns() = runComposeUiTest(420, 1400) {
+        open(remoteGraph(), ChannelRoute("t.ext", "shapes", "Lantern Films"), compact = true)
+        assertOneARow("First film", "Second reel")
+        onNodeWithText("Shorts").performClick()
+        assertSideBySide("First short", "Second short")
+    }
+
+    @Test fun onAPhoneSquareCoversKeepTheirColumns() = runComposeUiTest(420, 1400) {
+        open(remoteGraph(), ChannelRoute("t.ext", "songs", "Lantern Songs"), compact = true)
+        assertSideBySide("First film", "Second reel")
     }
 
     @Test fun onAnExpandedPageAboutIsInThePaneAndTheSourcesTabsStay() = runComposeUiTest(1300, 900) {

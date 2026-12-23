@@ -221,6 +221,41 @@ class ChannelTabsTest {
         assertFalse(f.tabs.state(VIDEOS).value.moreFailed)
     }
 
+    @Test fun aFirstPageAskedForAgainIsLoadingAndNotEmpty() = runTest {
+        val again = CompletableDeferred<TabPage>()
+        var asked = 0
+        val f = Fixture(this) { _, _ -> if (asked++ == 0) throw IllegalStateException("boom") else again.await() }
+        f.tabs.setTabs(listOf(VIDEOS))
+        runCurrent()
+        assertEquals(TabView.EMPTY, f.tabs.state(VIDEOS).value.view(VIDEOS))
+        f.tabs.refresh()
+        runCurrent()
+        assertEquals(TabView.LOADING, f.tabs.state(VIDEOS).value.view(VIDEOS))
+        again.complete(list("a"))
+        runCurrent()
+        assertEquals(list("a"), f.tabs.state(VIDEOS).value.page)
+    }
+
+    @Test fun aFailedRefreshAskedForAgainKeepsItsRows() = runTest {
+        val again = CompletableDeferred<TabPage>()
+        var asked = 0
+        val f = Fixture(this) { _, _ ->
+            when (asked++) {
+                0 -> list("a")
+                1 -> throw IllegalStateException("boom")
+                else -> again.await()
+            }
+        }
+        f.tabs.setTabs(listOf(VIDEOS))
+        runCurrent()
+        repeat(2) {
+            f.tabs.refresh()
+            runCurrent()
+        }
+        assertEquals(list("a"), f.tabs.state(VIDEOS).value.page)
+        again.complete(TabPage())
+    }
+
     @Test fun selectUnknownTabIgnored() = runTest {
         val f = Fixture(this)
         f.tabs.setTabs(listOf(VIDEOS))

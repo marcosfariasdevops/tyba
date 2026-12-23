@@ -72,6 +72,7 @@ class CreatorPageTest : UiTest() {
     private var section by mutableStateOf("videos")
     private var query by mutableStateOf<String?>(null)
     private var count by mutableIntStateOf(100)
+    private var loading by mutableStateOf(false)
 
     private val contentsGrid = hasScrollToIndexAction()
     private val inHeader = hasAnyAncestor(hasTestTag("detail-header"))
@@ -97,8 +98,8 @@ class CreatorPageTest : UiTest() {
                     about = DetailAbout(DetailSynopsis("Two people restore lamps.", LinkContext("t.ext"), links, NoMenu) {}),
                 )
                 val search = DetailSearch(query, DetailAction("Search this channel", Icons.Default.Search) { query = "" })
-                val plain = rows(count, sections = tabs())
-                val contents = DetailContents(plain.label, plain.layout, plain.items, plain.sections, search = search, overflow = listOf(DetailAction("View", Icons.Default.Search, onClick = calls.on("view"))))
+                val plain = rows(if (loading) 3 else count, sections = tabs(), loading = loading)
+                val contents = DetailContents(plain.label, plain.layout, plain.items, plain.sections, plain.loading, search = search, overflow = listOf(DetailAction("View", Icons.Default.Search, onClick = calls.on("view"))))
                 CompositionLocalProvider(LocalContentGate provides gate, LocalDensity provides Density(1f, fontScale)) {
                     Box(Modifier.width(width.dp).fillMaxHeight()) {
                         DetailPage(model, "t", {}, { bar ->
@@ -315,6 +316,77 @@ class CreatorPageTest : UiTest() {
     @Test fun fromExpandedEachTabKeepsTheRowItWasLeftAt() = runComposeUiTest(1300, 900) {
         show(1300)
         eachTabKeepsItsRow()
+    }
+
+    // why: a tab whose rows are asked for again each time it opens has loading rows first, fewer than its own
+    private fun ComposeUiTest.pickLoading(name: String) {
+        runOnIdle { loading = true }
+        pick(name)
+    }
+
+    private fun ComposeUiTest.loaded() {
+        runOnIdle { loading = false }
+        waitForIdle()
+    }
+
+    private fun ComposeUiTest.aTabThatLoadsAgainReturnsToItsRow() {
+        scrollTo(41)
+        val top = topOf("Row 42")
+        pick("Live")
+        pickLoading("Videos")
+        onNodeWithText("Row 42").assertDoesNotExist()
+        onNodeWithText("Row 1").assertIsDisplayed()
+        loaded()
+        assertEquals(top, topOf("Row 42"), 1f)
+    }
+
+    @Test fun aTabThatLoadsAgainReturnsToItsRowOnceItsRowsAreIn() = runComposeUiTest(420, 1000) {
+        show()
+        aTabThatLoadsAgainReturnsToItsRow()
+    }
+
+    @Test fun fromExpandedATabThatLoadsAgainReturnsToItsRowToo() = runComposeUiTest(1300, 900) {
+        show(1300)
+        aTabThatLoadsAgainReturnsToItsRow()
+    }
+
+    @Test fun aTabScrolledWhileItLoadsStaysWhereItWasScrolledTo() = runComposeUiTest(420, 1000) {
+        show()
+        scrollTo(41)
+        pick("Live")
+        pickLoading("Videos")
+        onNode(contentsGrid).performSemanticsAction(SemanticsActions.ScrollBy) { it(0f, -300f) }
+        waitForIdle()
+        loaded()
+        onNodeWithText("Row 42").assertDoesNotExist()
+        onNodeWithText("Row 1").assertIsDisplayed()
+    }
+
+    @Test fun aTabLeftBeforeItsRowsAreInKeepsItsRow() = runComposeUiTest(420, 1000) {
+        show()
+        scrollTo(41)
+        val top = topOf("Row 42")
+        pick("Live")
+        pickLoading("Videos")
+        pick("Live")
+        loaded()
+        pick("Videos")
+        assertEquals(top, topOf("Row 42"), 1f)
+    }
+
+    @Test fun aSearchBegunWhileATabLoadsReturnsToTheTabsRow() = runComposeUiTest(420, 1000) {
+        show()
+        scrollTo(41)
+        val top = topOf("Row 42")
+        pick("Live")
+        pickLoading("Videos")
+        runOnIdle { query = "row" }
+        waitForIdle()
+        loaded()
+        onNodeWithText("Row 1").assertIsDisplayed()
+        runOnIdle { query = null }
+        waitForIdle()
+        assertEquals(top, topOf("Row 42"), 1f)
     }
 
     @Test fun aTabPickedUnderAHeaderThatShowsLeavesItWhereItIs() = runComposeUiTest(420, 1000) {
