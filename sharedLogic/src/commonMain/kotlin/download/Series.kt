@@ -1,5 +1,6 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.download
 
+import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.DownloadEntry
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.DownloadStatus
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
@@ -47,8 +48,9 @@ public fun chapterRanges(numbers: List<Double>): String {
     return parts.joinToString(", ")
 }
 
-/** The downloaded chapters of one series, in reading order. */
+/** The downloads of one series, chapters or episodes, in reading order. */
 public data class SeriesDownloads(val source: String, val seriesId: String, val title: String, val cover: String?, val rows: List<DownloadEntry>) {
+    val type: ContentType get() = rows.first().type
     val done: Int get() = rows.count { it.status == DownloadStatus.DONE }
     val active: Int get() = rows.count { it.status == DownloadStatus.QUEUED || it.status == DownloadStatus.RUNNING || it.status == DownloadStatus.PAUSED }
     val failed: Int get() = rows.count { it.status == DownloadStatus.FAILED || it.status == DownloadStatus.MISSING }
@@ -62,10 +64,11 @@ private val readingOrder: Comparator<DownloadEntry> =
         .thenBy { it.createdAtMillis }
 
 /**
- * Groups readable rows (type.readable: comics and books) by source + entry.seriesId; title = entry.seriesTitle, cover = first row's thumbnail (after sorting). A readable row with no entry is its own group (seriesId = itemId, title = row title). Player rows are left out. Rows in reading order: entry.section (nulls first), entry.number (nulls last), createdAtMillis. Groups with active > 0 first, then by newest createdAtMillis, newest first.
+ * Groups [rows] by source + entry.seriesId; title = entry.seriesTitle, cover = first row's thumbnail (after sorting). A readable row (comics and books) is always in a group, its own (seriesId = itemId, title = row title) when it has no entry; a row that plays is in one only beside another of its series, else it is left out. Rows in reading order: entry.section (nulls first), entry.number (nulls last), createdAtMillis. Groups with active > 0 first, then by newest createdAtMillis, newest first.
  */
-public fun seriesDownloads(rows: List<DownloadEntry>): List<SeriesDownloads> = rows.filter { it.type.readable }
+public fun seriesDownloads(rows: List<DownloadEntry>): List<SeriesDownloads> = rows.filter { it.type.readable || it.entry != null }
     .groupBy { it.source to (it.entry?.seriesId ?: it.itemId) }
+    .filterValues { group -> group.size > 1 || group.first().type.readable }
     .map { (key, group) ->
         val sorted = group.sortedWith(readingOrder)
         SeriesDownloads(key.first, key.second, sorted.first().entry?.seriesTitle ?: sorted.first().title, sorted.first().thumbnail, sorted)

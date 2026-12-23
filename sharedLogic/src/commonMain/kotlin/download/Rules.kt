@@ -85,6 +85,15 @@ public class ArchiveTrigger(private val thresholdMillis: Long = ARCHIVE_AFTER_MI
 public fun isEvictable(e: DownloadEntry): Boolean = e.kind == DownloadKind.ARCHIVE && !e.pinned && e.status == DownloadStatus.DONE
 public fun archiveUsedBytes(entries: List<DownloadEntry>): Long = entries.filter(::isEvictable).sumOf { it.sizeBytes }
 
+/** What these downloads take on this device: the finished files, and what has arrived of the others. */
+public fun usedBytes(entries: List<DownloadEntry>): Long = entries.sumOf { e ->
+    when (e.status) {
+        DownloadStatus.DONE -> e.sizeBytes
+        DownloadStatus.MISSING -> 0L
+        else -> e.downloadedBytes
+    }
+}
+
 /** Finished files that never count against the archive cap: manual, or pinned. */
 public fun keptBytes(entries: List<DownloadEntry>): Long = entries.filter { it.status == DownloadStatus.DONE && (it.kind == DownloadKind.MANUAL || it.pinned) }.sumOf { it.sizeBytes }
 
