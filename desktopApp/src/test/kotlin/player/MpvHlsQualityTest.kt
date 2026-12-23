@@ -13,6 +13,7 @@ private class OpensMpv : MpvPort {
     val loads = mutableListOf<Triple<String, String?, String?>>()
     private var entry = 0
     override fun get(name: String) = props[name]
+
     // why: mpv refuses an empty time and keeps the one it had
     override fun set(name: String, value: String) {
         if (name != "start" || value.isNotEmpty()) props[name] = value
