@@ -201,8 +201,8 @@ import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.koinInject
 import org.koin.compose.viewmodel.koinViewModel
 
-/** The frames for which the comments' card claims the focus once their sheet has closed. */
-private const val SHEET_FOCUS_FRAMES = 4
+/** The frames for which the comments' card claims the focus once their sheet has closed, and the player once its page has changed. */
+private const val FOCUS_FRAMES = 4
 
 /**
  * The expanded player (docs/player.md): the video with its controls, the page under it and the side panel, or the audio page. App draws it outside
@@ -309,7 +309,7 @@ fun PlayerScreen(player: PlayerUi, onCollapse: () -> Unit, modifier: Modifier = 
     val comments = commentsUi(np, state.comments, settings.commentsMode, settings.commentOrder, viewModel::setCommentOrder)
     // why: the item can change under the sheet, and one with no comments has only the panel to show there
     val commentsInSheet = sheetComments && (comments.below != null || comments.belowPending)
-    val commentsOpen = sheetOpen && commentsInSheet
+    val commentsOpen = sheetOpen && commentsInSheet && !audioPage
     val cardFocus = remember { FocusRequester() }
     var commentsWereOpen by remember { mutableStateOf(false) }
     // why: Material gives the focus to a sheet that comes up and then to the page's first control, not to the card that opened the comments
@@ -319,7 +319,7 @@ fun PlayerScreen(player: PlayerUi, onCollapse: () -> Unit, modifier: Modifier = 
         if (!closed) return@LaunchedEffect
         // why: the panel button keeps the focus as it swaps the comments for the panel; where there is no card or it takes none, the player's keys still work.
         // Material gives the focus to the page's first control a frame or two after the sheet goes, so the card asks again until that is over
-        repeat(SHEET_FOCUS_FRAMES) {
+        repeat(FOCUS_FRAMES) {
             withFrameNanos {}
             if (sheetComments && (sheetOpen || !cardFocus.requestFocus())) focus.requestFocus()
         }
@@ -337,6 +337,14 @@ fun PlayerScreen(player: PlayerUi, onCollapse: () -> Unit, modifier: Modifier = 
     DisposableEffect(Unit) {
         focus.requestFocus()
         onDispose {}
+    }
+    // why: the audio and the video page take each other's place with the control that had the focus, and with no focus the keys would reach nothing.
+    // A menu of the page that left holds the window's focus for a frame or two more, so the player asks again until that is over
+    LaunchedEffect(audioPage) {
+        repeat(FOCUS_FRAMES) {
+            withFrameNanos {}
+            focus.requestFocus()
+        }
     }
     DisposableEffect(playing, s.menu, s.drawerTab, s.controlsFocused) {
         s.syncAutoHide(playing)

@@ -31,6 +31,7 @@ import androidx.compose.material.icons.automirrored.filled.VolumeUp
 import androidx.compose.material.icons.filled.Bedtime
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.Forward10
 import androidx.compose.material.icons.filled.Group
 import androidx.compose.material.icons.filled.Info
@@ -104,6 +105,7 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
@@ -149,6 +151,7 @@ import io.gitlab.marcosfariasdev.tyba.featureplayer.resources.player_volume_boos
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.GestureSettings
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ContentVisibility
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.CardShape
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.DownloadOffer
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.AbLoop
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.CommentsMode
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.ControlState
@@ -185,6 +188,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.formatRemainingTime
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.formatTime
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.paneSizeClass
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberBranded
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberPerform
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberThumbnailCandidates
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberTitleLanguage
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberVisibility
@@ -194,6 +198,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.detail.backdropColour
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.channel_open
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.common_more_options
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.dlmenu_download
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.player_play
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.player_undo
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.queue_empty
@@ -203,6 +208,7 @@ import io.gitlab.marcosfariasdev.tyba.uicore.resources.watch_together
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
 import kotlin.math.roundToInt
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.ItemAction as ItemOffer
 
 /** What the audio page asks of the screen that shows it; a page drawn alone needs only [onCollapse]. */
 class AudioPlayerEvents(
@@ -538,6 +544,9 @@ private fun PageMenu(player: PlayerUi, n: NowPlaying, es: EngineState, data: Aud
     var options by remember { mutableStateOf(false) }
     IconAction(Icons.Default.MoreVert, stringResource(CoreRes.string.common_more_options), { menu = true }, Modifier.testTag("audio-more"))
     val watch = host.together().start(n.item, position = host.positionMillis)
+    val perform = rememberPerform(host.menu.perform, n.item, host.notices, host.scope, {})
+    // why: the item menu offers only a fresh download, and the page has no button that tries a failed one again
+    val retry = rememberOffered(n).firstOrNull { it is ItemOffer.Download && it.offer == DownloadOffer.RETRY }
     ItemMenu(
         menu,
         { menu = false },
@@ -545,6 +554,7 @@ private fun PageMenu(player: PlayerUi, n: NowPlaying, es: EngineState, data: Aud
         host.menu,
         extra = listOfNotNull(
             ItemAction(stringResource(PlayerRes.string.audio_options), Icons.Default.Tune) { options = true },
+            retry?.let { ItemAction(stringResource(CoreRes.string.dlmenu_download), Icons.Default.Download) { perform(it) } },
             ItemAction(stringResource(PlayerRes.string.player_previous), Icons.Default.SkipPrevious) { controller.perform(PlayerAction.Previous) },
             ItemAction(stringResource(PlayerRes.string.player_next), Icons.Default.SkipNext) { controller.perform(PlayerAction.Next) },
             if (offersPicture(n)) ItemAction(stringResource(PlayerRes.string.audio_play_video), Icons.Default.Videocam) { controller.setAudioOnly(false) } else null,
@@ -625,7 +635,7 @@ private fun Controls(player: PlayerUi, n: NowPlaying, es: EngineState, queue: Pl
     Chips(n, c, loop, sleep, controller, events.onBookmark, wide, onMenu = { menu = it }, volumeOpen = menu == AudioMenu.VOLUME, onDismiss = { menu = null }) { options(AudioMenu.SPEED) }
 }
 
-/** The position, and the time left, which a press swaps with the length and when it ends; a live item has its chip there. */
+/** The position, and the time left, which a press swaps with the length and, where there is room for it, when it ends; a live item has its chip there. */
 @Composable
 private fun Times(es: EngineState, live: Boolean, onLive: () -> Unit) {
     var length by rememberSaveable { mutableStateOf(false) }
@@ -634,22 +644,28 @@ private fun Times(es: EngineState, live: Boolean, onLive: () -> Unit) {
     // why: the row is as tall as the frame has it, and the button in it reaches down beside the transport, which is centred and leaves its place free
     Row(Modifier.fillMaxWidth().height(if (live) Sizes.touchTarget else TIMES).wrapContentHeight(Alignment.Top, unbounded = true).height(Sizes.touchTarget), verticalAlignment = if (live) Alignment.CenterVertically else Alignment.Top) {
         Text(formatTime(es.positionMillis), Modifier.testTag("audio-position"), style = style, color = muted, maxLines = 1)
-        Spacer(Modifier.weight(1f))
         if (live) {
+            Spacer(Modifier.weight(1f))
             FilterChip(es.atLiveEdge, onLive, { Text(stringResource(PlayerRes.string.player_live)) })
             return@Row
         }
         val duration = es.durationMillis ?: return@Row
         val total = formatTime(duration)
-        val end = if (length) formatEndsAt(es.positionMillis, duration, es.speed)?.let { "$total · ${stringResource(PlayerRes.string.player_time_ends_at, it)}" } ?: total else formatRemainingTime(es.positionMillis, duration)
+        val ending = formatEndsAt(es.positionMillis, duration, es.speed)?.let { "$total · ${stringResource(PlayerRes.string.player_time_ends_at, it)}" }
         val mode = stringResource(if (length) PlayerRes.string.player_time_duration else PlayerRes.string.player_time_remaining)
-        Box(
-            Modifier.sizeIn(minWidth = Sizes.touchTarget, minHeight = Sizes.touchTarget).clip(MaterialTheme.shapes.small)
-                .clickable(onClickLabel = stringResource(if (length) PlayerRes.string.player_time_show_remaining else PlayerRes.string.player_time_show_duration), role = Role.Button) { length = !length }
-                .semantics { stateDescription = mode }
-                .testTag("audio-time-end"),
-            contentAlignment = Alignment.TopEnd,
-        ) { Text(end, style = style, color = muted, maxLines = 1) }
+        val measurer = rememberTextMeasurer()
+        BoxWithConstraints(Modifier.weight(1f), Alignment.TopEnd) {
+            // why: a cut time reads as another one, so when the item ends goes whole where there is no room for it
+            val fits = ending != null && measurer.measure(ending, style, softWrap = false, maxLines = 1).size.width <= constraints.maxWidth
+            val end = if (!length) formatRemainingTime(es.positionMillis, duration) else ending.takeIf { fits } ?: total
+            Box(
+                Modifier.sizeIn(minWidth = Sizes.touchTarget, minHeight = Sizes.touchTarget).clip(MaterialTheme.shapes.small)
+                    .clickable(onClickLabel = stringResource(if (length) PlayerRes.string.player_time_show_remaining else PlayerRes.string.player_time_show_duration), role = Role.Button) { length = !length }
+                    .semantics { stateDescription = mode }
+                    .testTag("audio-time-end"),
+                contentAlignment = Alignment.TopEnd,
+            ) { Text(end, style = style, color = muted, softWrap = false, maxLines = 1) }
+        }
     }
 }
 
