@@ -246,7 +246,7 @@ private fun DownloadMark(e: ShelfEntry) {
     when {
         status.downloaded -> StateMark(Icons.Default.DownloadDone)
         status.downloading -> StateMark(Icons.Default.Downloading)
-        e.play.unavailable == null && e.play.type.downloadable && !status.undownloadable -> IconAction(Icons.Default.Download, stringResource(CoreRes.string.dlmenu_download), { perform(ItemOffer.Download(DownloadOffer.AVAILABLE)) }, tint = quietTone())
+        e.play.unavailable == null && e.play.type.downloadable && !status.undownloadable -> IconAction(Icons.Default.Download, stringResource(CoreRes.string.dlmenu_download), { perform(ItemOffer.Download(DownloadOffer.AVAILABLE, keepsFormat = true)) }, tint = quietTone())
     }
 }
 

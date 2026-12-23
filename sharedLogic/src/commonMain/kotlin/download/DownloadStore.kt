@@ -1,5 +1,6 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.download
 
+import io.gitlab.marcosfariasdev.tyba.extensionapi.Subtitle
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.DownloadEntry
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefStore
 import okio.Path
@@ -38,15 +39,17 @@ internal class DownloadStore(private val prefs: PrefStore, private val host: Dow
         return host.locations().any { f.isUnder(it.path.toPath().canonical()) }
     }
 
-    /** The row's file and subtitle sidecars when managed, and the temp files of [base] in [dir]. */
-    fun deleteFiles(e: DownloadEntry, base: String, dir: Path) {
+    /** The row's file and subtitle sidecars when managed, and the temp files of [base]. */
+    fun deleteFiles(e: DownloadEntry, base: String) {
         e.path?.takeIf(::managed)?.toPath()?.let { f -> if (f.isDirectory()) folderOf(e.path)?.deleteTree() else f.deleteQuietly() }
         decodeSubtitles(e.subtitlesJson).forEach { if (managed(it.url)) it.url.toPath().deleteQuietly() }
-        deletePartials(base, dir)
+        deletePartials(base)
     }
 
-    /** The temp files of [base] in [dir]. */
-    fun deletePartials(base: String, dir: Path) {
+    /** The temp files of [base] in every location: another one can have been chosen since they were written. */
+    fun deletePartials(base: String) = locations().forEach { deletePartials(base, it.path.toPath()) }
+
+    private fun deletePartials(base: String, dir: Path) {
         listOf("part", "video.part", "audio.part", "part.total", "video.part.total", "audio.part.total").forEach { (dir / "$base.$it").deleteQuietly() }
         chapterTempDir(dir, base).deleteTree()
         bookTempDir(dir, base).deleteTree()
@@ -54,11 +57,12 @@ internal class DownloadStore(private val prefs: PrefStore, private val host: Dow
         listOf("epub.part", "epub.part.total").forEach { (dir / "$base.$it").deleteQuietly() }
     }
 
-    /** Deletes the managed file and sidecars [old] still pointed at when it was fetched again as [new]: a missing file can be back (an SD card), and no row leads to it now. */
-    fun deleteReplaced(old: DownloadEntry, new: Artifact) {
-        val kept = (new.subtitles.map { it.url.toPath() } + new.file).map { it.canonical() }
+    /** Deletes the managed file or folder and the sidecars [old] still pointed at when it was fetched again as [new]: a missing file can be back (an SD card), and no row leads to it now. */
+    fun deleteReplaced(old: DownloadEntry, new: Path, subtitles: List<Subtitle> = emptyList()) {
+        val kept = (subtitles.map { it.url.toPath() } + new).map { it.canonical() }
         (decodeSubtitles(old.subtitlesJson).map { it.url } + listOfNotNull(old.path)).filter(::managed).map { it.toPath() }
             .filter { it.isFile() && it.canonical() !in kept }.forEach { it.deleteQuietly() }
+        folderOf(old.path)?.takeIf { it.canonical() !in kept }?.deleteTree()
     }
 
     /** Copies a DONE row's managed file and managed sidecars into [target] and returns the row for the copies; the originals stay until [deleteOriginals]. Null when there is no managed file to move. */

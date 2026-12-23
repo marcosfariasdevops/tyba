@@ -232,6 +232,7 @@ import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.koinInject
 import org.koin.compose.viewmodel.koinViewModel
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.ItemAction as ItemOffer
 
 // why: the next page is asked for this many grid entries before the end, so scrolling rarely reaches the bottom first
 private const val LOAD_AHEAD = 40
@@ -718,7 +719,9 @@ internal fun FeedScreen(onPlay: (PlayItem) -> Unit, onOpenSubscriptions: () -> U
                                                                 offeredNow = { _, ctx -> viewModel.menu.offeredNow(firstPlay, ctx) },
                                                                 perform = { _, offer ->
                                                                     var feedback: ItemFeedback? = null
-                                                                    for (entry in entries) feedback = viewModel.menu.perform(entry.toPlayItem(), offer) ?: feedback
+                                                                    // why: the menu offers what the first entry has not got, which says nothing of the format of a stopped one
+                                                                    val each = if (offer is ItemOffer.Download) offer.copy(keepsFormat = true) else offer
+                                                                    for (entry in entries) feedback = viewModel.menu.perform(entry.toPlayItem(), each) ?: feedback
                                                                     feedback
                                                                 },
                                                                 markUnwatched = viewModel.menu.markUnwatched,
