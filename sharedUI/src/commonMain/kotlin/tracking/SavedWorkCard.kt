@@ -23,6 +23,7 @@ import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyGridScope
 import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.MoreVert
@@ -248,7 +249,10 @@ internal fun TrackedCard(w: TrackedWork, last: HistoryEntry?, scale: ScoreScale,
             Column {
                 WorkPoster(w, custom, blurred, Modifier.fillMaxWidth()) {
                     w.score?.let { ScoreBadge(scoreText(it, scale), star = scale != ScoreScale.STARS_5 && scale != ScoreScale.FACES_3, Modifier.align(Alignment.TopEnd)) }
-                    progress.fraction?.let { CardProgressBar(it, Modifier.align(Alignment.BottomCenter).padding(horizontal = Spacing.sm).padding(bottom = 6.dp)) }
+                    progress.fraction?.let {
+                        // why: a line of the theme's surface around the bar keeps its colour apart from any cover, as a dark bar on a dark cover in the light theme
+                        Box(Modifier.align(Alignment.BottomCenter).padding(start = 7.dp, end = 7.dp, bottom = 5.dp).background(MaterialTheme.colorScheme.surface, CircleShape).padding(1.dp)) { CardProgressBar(it) }
+                    }
                 }
                 Row(Modifier.padding(top = Spacing.sm)) {
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {

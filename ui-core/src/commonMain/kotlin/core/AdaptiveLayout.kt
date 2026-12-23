@@ -35,6 +35,7 @@ import androidx.compose.material3.adaptive.navigation.rememberListDetailPaneScaf
 import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteScaffoldDefaults
 import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteType
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -106,10 +107,13 @@ val SidePaneBeside = ThreePaneScaffoldValue(PaneAdaptedValue.Expanded, PaneAdapt
 @Composable
 fun ThreePaneScaffoldScope.PaneDragHandle(state: PaneExpansionState, tag: String, target: Dp = LocalMinimumInteractiveComponentSize.current) {
     val interaction = remember { MutableInteractionSource() }
-    VerticalDragHandle(
-        Modifier.paneExpansionDraggable(state, target, interaction).testTag("$tag-pane-handle"),
-        interactionSource = interaction,
-    )
+    // why: Material's handle takes this size itself, so [target] alone would not make it smaller
+    CompositionLocalProvider(LocalMinimumInteractiveComponentSize provides target) {
+        VerticalDragHandle(
+            Modifier.paneExpansionDraggable(state, target, interaction).testTag("$tag-pane-handle"),
+            interactionSource = interaction,
+        )
+    }
 }
 
 @OptIn(ExperimentalMaterial3AdaptiveApi::class)

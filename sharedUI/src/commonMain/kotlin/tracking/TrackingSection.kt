@@ -57,6 +57,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.SubKey
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TrackStatus
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TrackedWork
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.tagList
@@ -342,7 +343,6 @@ internal fun TrackingScreen(list: CollectionList, width: Dp, bar: SectionBar, on
     val title = list.title(type)
     // why: "Search all works" reads as one phrase, while a tag keeps the spelling the user gave it
     val searched = if (tag == null) title.replaceFirstChar { it.lowercase() } else title
-    val reading = remember(state.continuing) { state.continuing.mapNotNull { c -> c.work?.let { (it.source to it.seriesId) to c.last } }.toMap() }
     val search = rememberBarSearch(viewModel.query(list)) { viewModel.search(list, it) }
     val scroll = rememberBarScroll(BarKind.Search)
     // why: on a compact window the button would take a family's room in the quick row, as in the Feed
@@ -410,7 +410,7 @@ internal fun TrackingScreen(list: CollectionList, width: Dp, bar: SectionBar, on
                             item("works", { GridItemSpan(maxLineSpan) }, contentType = "heading") { CollectionHeading(title, Modifier.padding(top = Spacing.lg + Spacing.xs, bottom = Spacing.sm)) }
                         }
                         items(shown, key = { "${it.source}/${it.seriesId}" }, contentType = { "work" }) { w ->
-                            TrackedCard(w, reading[w.source to w.seriesId], state.scaleOf(w.type), state.covers[w.source to w.seriesId], state.visibility(gate, w) == ContentVisibility.BLUR) { s -> viewModel.setStatus(w, s) }
+                            TrackedCard(w, state.reading[SubKey(w.source, w.seriesId)], state.scaleOf(w.type), state.covers[w.source to w.seriesId], state.visibility(gate, w) == ContentVisibility.BLUR) { s -> viewModel.setStatus(w, s) }
                         }
                     }
                     ListScrollbar(grid, Modifier.align(Alignment.CenterEnd).fillMaxHeight())

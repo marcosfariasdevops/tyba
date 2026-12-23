@@ -81,10 +81,10 @@ public interface HistoryDao {
     // why: SQLite fills h.* from the row that holds the only MAX; the CROSS JOIN reads history once and finds each saved work by its key
     // why: the episode column holds EntryRef as JSON; keep '$.seriesId' in step with its field name
 
-    /** The entry opened last of each saved work in progress or again (docs/library.md). */
+    /** The entry opened last of each saved work that was started and is not completed (docs/library.md). */
     @Query(
         "SELECT h.*, MAX(h.lastWatchedAtMillis) AS openedAtMillis FROM history h CROSS JOIN tracked t ON t.source = h.source AND t.seriesId = json_extract(h.episode, '$.seriesId') " +
-            "WHERE h.episode IS NOT NULL AND t.status IN ('CURRENT', 'REPEATING') GROUP BY t.source, t.seriesId",
+            "WHERE h.episode IS NOT NULL AND t.status IN ('CURRENT', 'REPEATING', 'PAUSED', 'DROPPED') GROUP BY t.source, t.seriesId",
     )
     public fun observeLastOpened(): Flow<List<LastOpened>>
 
