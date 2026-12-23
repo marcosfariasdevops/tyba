@@ -1,6 +1,9 @@
 package io.gitlab.marcosfariasdev.tyba.ios
 
 import androidx.compose.ui.window.ComposeUIViewController
+import io.gitlab.marcosfariasdev.tyba.ios.player.IosPlayerPlatform
+import io.gitlab.marcosfariasdev.tyba.ios.player.PlaybackSession
+import io.gitlab.marcosfariasdev.tyba.ios.player.proofScreen
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.Clock
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.crash.CrashEnvironment
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.crash.CrashReports
@@ -19,6 +22,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.uiModule
 import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.async
 import org.koin.core.context.startKoin
+import org.koin.mp.KoinPlatform
+import platform.Foundation.NSNotification
 import platform.Foundation.NSNotificationCenter
 import platform.Foundation.NSOperationQueue
 import platform.UIKit.UIApplicationDidEnterBackgroundNotification
@@ -38,6 +43,11 @@ public fun MainViewController(): UIViewController {
     val appLock = lock
     return ComposeUIViewController { App(lock = appLock) }
 }
+
+/** A screen that only plays [url], for a debug build's proof that the player works (`TybaApp.swift`). */
+// why: it takes the graph from the lock's start, as the app does, so the proof plays through the app's own network
+@Suppress("FunctionName", "ktlint:standard:function-naming")
+public fun PlayerProofViewController(url: String): UIViewController = lock.let { proofScreen(KoinPlatform.getKoin().get(), url) }
 
 @Volatile private var knownVersion = "unknown"
 
@@ -60,19 +70,23 @@ private fun start(): AppLock {
     // why: no OS prompt behind OsAuth yet, so the lock needs the app's own PIN or password (ADR 0012)
     val appLock = AppLock.following(koin.get(), clock, scope, needsSecret = true)
     val syncHost = koin.get<SyncHost>()
+    val player = koin.get<IosPlayerPlatform>()
+    PlaybackSession(controller, player, scope).start(koin.get(), koin.get())
     onEvery(UIApplicationDidEnterBackgroundNotification) {
+        player.away()
         appLock.away()
         syncHost.onScreen.value = false
     }
     onEvery(UIApplicationWillEnterForegroundNotification) {
+        player.back()
         appLock.back()
         syncHost.onScreen.value = true
     }
     return appLock
 }
 
-private fun onEvery(notification: String?, block: () -> Unit) {
-    NSNotificationCenter.defaultCenter.addObserverForName(notification, null, NSOperationQueue.mainQueue) { block() }
+internal fun onEvery(notification: String?, block: (NSNotification) -> Unit) {
+    NSNotificationCenter.defaultCenter.addObserverForName(notification, null, NSOperationQueue.mainQueue) { it?.let(block) }
 }
 
 // why: much of iOS still throws NotImplementedError (#1625); the hook keeps a failed coroutine from ending the app, and what it recorded is

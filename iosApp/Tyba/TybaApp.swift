@@ -14,7 +14,14 @@ struct TybaApp: App {
 
 private struct ComposeScreen: UIViewControllerRepresentable {
     func makeUIViewController(context: Context) -> UIViewController {
-        MainViewControllerKt.MainViewController()
+        #if DEBUG && targetEnvironment(simulator)
+        // why: ios.yml proves the player with a clip it names at launch (-proof <address>); an app for a phone has no such argument
+        let arguments = CommandLine.arguments
+        if let flag = arguments.firstIndex(of: "-proof"), flag + 1 < arguments.count {
+            return MainViewControllerKt.PlayerProofViewController(url: arguments[flag + 1])
+        }
+        #endif
+        return MainViewControllerKt.MainViewController()
     }
 
     func updateUIViewController(_ controller: UIViewController, context: Context) {}

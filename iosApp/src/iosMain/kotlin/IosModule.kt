@@ -1,5 +1,6 @@
 package io.gitlab.marcosfariasdev.tyba.ios
 
+import io.gitlab.marcosfariasdev.tyba.ios.player.IosPlayerPlatform
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.AppScope
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.BooksDir
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.CacheDir
@@ -58,7 +59,7 @@ internal fun iosModule(scope: CoroutineScope, appVersion: suspend () -> String):
     single<NetworkEngine.Factory> { DarwinNetworkEngine }
     single<LoopbackProxies> { IosLoopbackProxies() }
     single<Tunnel> { IosTunnel }
-    single { IosPlayerPlatform() } bind PlayerPlatform::class
+    single { IosPlayerPlatform(scope, get(), get()) } bind PlayerPlatform::class
     single<PlayerEngine> { get<IosPlayerPlatform>().engine }
     single<DownloadHost> { IosDownloadHost(dataDir()) }
     // why: a tracker sign-in needs a client of its own for an iOS redirect, and none is registered
