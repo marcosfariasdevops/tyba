@@ -2,9 +2,11 @@ package io.gitlab.marcosfariasdev.tyba.sharedui.downloads
 
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsSelected
@@ -27,6 +29,7 @@ import androidx.compose.ui.test.rightClick
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.toSize
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.EntryRef
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.FeedDensity
@@ -125,31 +128,34 @@ class DownloadsScreenTest : UiTest() {
         onNode(hasText("Pin")).assertExists()
     }
 
+    // why: on Android a menu is a window of its own, so its place in the window says nothing about the row's
+    private fun SemanticsNodeInteraction.boundsOnScreen() = fetchSemanticsNode().let { Rect(it.positionOnScreen, it.size.toSize()) }
+
     @Test fun theMenuOpensAtItsButtonOrWhereTheRowIsPressed() = runComposeUiTest(900, 800) {
         show(FakeDownloads(listOf(item("a", DownloadStatus.RUNNING))), desktop = true)
         val pin = hasText("Pin") and hasClickAction()
-        val button = button("Video a", "More").fetchSemanticsNode().boundsInWindow
+        val button = button("Video a", "More").boundsOnScreen()
         button("Video a", "More").performClick()
-        val atButton = onNode(pin).fetchSemanticsNode().boundsInWindow
+        val atButton = onNode(pin).boundsOnScreen()
         // why: the button's touch target is wider than what it draws
         assertTrue(atButton.right in button.left..button.right + 8f, "$atButton is not under $button")
         assertTrue(atButton.top >= button.bottom - 1f, "$atButton covers $button")
         onNode(hasText("Cancel") and hasClickAction()).performClick()
         waitForIdle()
-        val row = row("Video a").fetchSemanticsNode().boundsInWindow
+        val row = row("Video a").boundsOnScreen()
         row("Video a").performTouchInput { longClick(Offset(200f, height / 2f)) }
-        val atPress = onNode(pin).fetchSemanticsNode().boundsInWindow
+        val atPress = onNode(pin).boundsOnScreen()
         assertTrue(atPress.left - (row.left + 200f) in -1f..24f, "$atPress is not at the press in $row")
     }
 
     @Test fun rightToLeftTheMenuOpensAtItsButtonOrWhereTheRowIsPressed() = runComposeUiTest(900, 800) {
         show(FakeDownloads(listOf(item("a", DownloadStatus.RUNNING))), desktop = true, direction = LayoutDirection.Rtl)
         val pin = hasText("Pin") and hasClickAction()
-        val button = button("Video a", "More").fetchSemanticsNode().boundsInWindow
-        val row = row("Video a").fetchSemanticsNode().boundsInWindow
+        val button = button("Video a", "More").boundsOnScreen()
+        val row = row("Video a").boundsOnScreen()
         assertTrue(button.center.x < row.center.x, "$button is not at the left end of $row")
         button("Video a", "More").performClick()
-        val atButton = onNode(pin).fetchSemanticsNode().boundsInWindow
+        val atButton = onNode(pin).boundsOnScreen()
         // why: the button is at the window's edge, where the menu has room on its other side only
         assertTrue(atButton.left - button.left in -8f..8f && atButton.top >= button.bottom - 1f, "$atButton is not under $button")
         val at = Offset(600f, 40f)
@@ -157,7 +163,7 @@ class DownloadsScreenTest : UiTest() {
             onNode(hasText("Cancel") and hasClickAction()).performClick()
             waitForIdle()
             press()
-            val menu = onNode(pin).fetchSemanticsNode().boundsInWindow
+            val menu = onNode(pin).boundsOnScreen()
             assertTrue(menu.right - (row.left + at.x) in -24f..1f, "$menu is not at the $name in $row")
         }
     }
