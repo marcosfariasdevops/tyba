@@ -245,7 +245,7 @@ internal class RoomSeriesRepository(
             val languages = workLanguages(source, seriesId, cached?.value?.languages)
             val s = sourceCalls.callSource(source) { it.series(seriesId, languages) }
             sourceCalls.write(entry, s)
-            if (sub != null || db.mediaLinks().membersFor(source, seriesId).any { it.kind == SubscriptionKind.SERIES }) db.rememberSeriesIds(clock, source, s, seriesId)
+            if (sub != null || db.mediaLinks().membersFor(source, seriesId).any { it.kind == SubscriptionKind.SERIES }) rememberSeriesIds(db, clock, source, s, seriesId)
             SeriesInfo(source, s, sub != null)
         }.getOrElse { e ->
             SeriesInfo(source, cached?.value ?: sub?.toSeries() ?: Series(seriesId, seriesId, ""), sub != null, e.errorText(), e)
@@ -365,7 +365,7 @@ internal class RoomSeriesRepository(
         )
         val created = groups.addSubscription(row, groupIds, newGroups)
         val sub = db.subscriptions().get(source, series.id) ?: return created
-        db.rememberSeriesIds(clock, source, series)
+        rememberSeriesIds(db, clock, source, series)
         val now = clock()
         val error = runCatchingExceptions {
             sourceCalls.callSource(source) { rt -> feedWrites.store(seriesFeed.items(rt, sub, now, series), at = now, checked = setOf(sub.key)) }

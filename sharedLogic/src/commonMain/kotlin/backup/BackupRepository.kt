@@ -175,7 +175,7 @@ internal class RoomBackupRepository(
         return true
     }
 
-    override suspend fun previewRestore(bytes: ByteArray, password: String?): RestorePreview = withContext(defaultDispatcher) { decode(bytes, password) }.let { RestorePreview(it, db.compareRepos(it.repos)) }
+    override suspend fun previewRestore(bytes: ByteArray, password: String?): RestorePreview = withContext(defaultDispatcher) { decode(bytes, password) }.let { RestorePreview(it, compareRepos(db, it.repos)) }
 
     override suspend fun restore(bytes: ByteArray, mode: RestoreMode): RestoreResult = restore(previewRestore(bytes), mode = mode)
 
@@ -216,7 +216,7 @@ internal class RoomBackupRepository(
         return subscriptions.importAll(subs, groups, skipped = opml.feeds.size - valid.size)
     }
 
-    override suspend fun exportOpml(): String = db.groupModel().let { m -> writeOpml(m.subscriptions, m.groups, m::membersOf) }
+    override suspend fun exportOpml(): String = groupModel(db).let { m -> writeOpml(m.subscriptions, m.groups, m::membersOf) }
 
     override suspend fun openFile(name: String, bytes: ByteArray): ImportOutcome = runCatchingExceptions {
         when {

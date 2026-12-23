@@ -530,7 +530,7 @@ private fun trust() = backupTable(
     replaceKeepsLocal = true,
     export = { BTrust(db.extensions().listRepos().filter { !it.isLocal }.map { it.toWire() }, db.extensions().listGrants().map { it.toWire() }) },
 ) { value, replace, run ->
-    run.droppedGrants += db.restoreTrust(value.repos, value.grants, run.trusted, run.createdAtMillis, replace)
+    run.droppedGrants += restoreTrust(db, value.repos, value.grants, run.trusted, run.createdAtMillis, replace)
 }
 
 private fun extensions() = backupTable(
@@ -540,7 +540,7 @@ private fun extensions() = backupTable(
     setOf("extensions"),
     MergeRule.UNION,
     replaceKeepsLocal = true,
-    afterCommit = { value, _, run -> run.extensions += db.reinstallExtensions(extensions, value) },
+    afterCommit = { value, _, run -> run.extensions += reinstallExtensions(db, extensions, value) },
     export = { db.extensions().list().filter { !it.isLocal }.map { BExtension(it.id, it.repoUrl, it.name, it.version, runCatching { it.parsedManifest().domains }.getOrDefault(emptyList())) } },
 ) { _, _, _ -> }
 
@@ -590,7 +590,7 @@ private fun secrets() = backupTable(
     BSecrets.serializer(),
     setOf("settings", "extension_store"),
     MergeRule.BACKUP_WINS,
-    afterCommit = { value, replace, _ -> db.restoreStore(value.extensionStore, replace) },
+    afterCommit = { value, replace, _ -> restoreStore(db, value.extensionStore, replace) },
     export = {
         // why: opened, since the file is sealed with its own password and goes to a device whose store has another key (ADR 0023)
         val settings = prefs.secrets.list()

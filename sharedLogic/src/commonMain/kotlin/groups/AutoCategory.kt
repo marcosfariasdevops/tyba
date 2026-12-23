@@ -56,7 +56,7 @@ internal class CategoryWrites(private val db: TybaDatabase) {
             tx.immediateTransaction {
                 db.itemCategories().putAll(rows.filterIsInstance<CategoryRow.Category>().map { it.entry }.associateBy { it.source to it.itemId }.values.toList())
                 for (row in rows) {
-                    if (row is CategoryRow.Filing && db.fileNow(row.sub, row.category)) filed++
+                    if (row is CategoryRow.Filing && fileNow(db, row.sub, row.category)) filed++
                 }
             }
         }
@@ -67,10 +67,10 @@ internal class CategoryWrites(private val db: TybaDatabase) {
 public const val HEAVY_CATEGORY_PAUSE_MILLIS: Long = 1_000
 
 // why: a user group named like the category stays the user's; the category is its own row beside it. Runs inside the caller's transaction
-private suspend fun TybaDatabase.fileNow(sub: Subscription, category: String): Boolean {
-    subscriptions().setCategory(sub.source, sub.creatorId, category)
+private suspend fun fileNow(db: TybaDatabase, sub: Subscription, category: String): Boolean {
+    db.subscriptions().setCategory(sub.source, sub.creatorId, category)
     if (category.isEmpty()) return false
-    val group = groups().byAutoCategory(category) ?: newCategory(category)
-    groups().addMembers(listOf(GroupMember(group.id, sub.source, sub.creatorId)))
+    val group = db.groups().byAutoCategory(category) ?: newCategory(db, category)
+    db.groups().addMembers(listOf(GroupMember(group.id, sub.source, sub.creatorId)))
     return true
 }
