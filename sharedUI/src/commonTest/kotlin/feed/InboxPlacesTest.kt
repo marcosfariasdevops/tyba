@@ -1,14 +1,9 @@
 package io.gitlab.marcosfariasdev.tyba.sharedui.feed
 
-import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
-import io.gitlab.marcosfariasdev.tyba.extensionapi.EntryRef
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.InboxDiscovery
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.InboxEvent
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.inbox.InboxFilter
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.inbox.InboxGroup
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.inbox.InboxGroupKey
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.inbox.InboxListing
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.work.WorkKey
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
@@ -21,24 +16,7 @@ class InboxPlacesTest {
         .ordered(InboxListing(filter, newest.map { (name, at) -> InboxGroup(InboxGroupKey.Publisher("rss", name), name, 1, at, at) }))
         .map { it.title }
 
-    private fun mark(name: String, entry: EntryRef? = null) = places.hold(
-        InboxEvent(
-            source = "rss",
-            itemId = "i",
-            creatorId = name,
-            creatorName = name,
-            type = ContentType.VIDEO,
-            title = "",
-            url = "",
-            entry = entry,
-            entryKey = "rss:i",
-            subSource = "rss",
-            subCreatorId = name,
-            generation = 0,
-            firstSeenAtMillis = 0,
-            discovery = InboxDiscovery.DATED,
-        ),
-    )
+    private fun mark(vararg names: String) = places.hold(names.mapTo(HashSet()) { InboxGroupKey.Publisher("rss", it) })
 
     @Test fun onlyAMarkedWorkKeepsItsPlace() {
         assertEquals(listOf("a", "b"), order("a" to 9, "b" to 5))
@@ -84,12 +62,9 @@ class InboxPlacesTest {
         assertEquals(listOf("a", "b", "c"), order("c" to 5, "a" to 1, "b" to 1))
     }
 
-    @Test fun anEntryOfASeriesHoldsItsWorkNotItsChannel() {
-        val saga = InboxGroup(InboxGroupKey.Series(WorkKey("rss", "saga")), "saga", 1, 9, 9)
-        val channel = InboxGroup(InboxGroupKey.Publisher("rss", "a"), "a", 1, 5, 5)
-        places.ordered(InboxListing(InboxFilter(), listOf(saga, channel)))
-        mark("a", EntryRef("saga", "The Saga"))
-        val after = places.ordered(InboxListing(InboxFilter(), listOf(channel, saga.copy(newestAtMillis = 1))))
-        assertEquals(listOf("saga", "a"), after.map { it.title })
+    @Test fun everyWorkThatHoldsTheMarkedEntryKeepsItsPlace() {
+        order("a" to 9, "b" to 7, "c" to 5)
+        mark("a", "b", "gone")
+        assertEquals(listOf("a", "b", "c"), order("a" to 1, "b" to 2, "c" to 5))
     }
 }
