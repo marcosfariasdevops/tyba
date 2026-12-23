@@ -973,7 +973,7 @@ private fun QuickAction(a: ItemOffer, run: (ItemOffer) -> Unit) {
 }
 
 /** Where an item's menu is open: under the overflow button, or at the pointer after a right-click or long-press. */
-private class MenuState {
+internal class MenuState {
     var atButton by mutableStateOf(false)
     var atPointer by mutableStateOf(false)
     var anchor by mutableStateOf(Offset.Zero)
@@ -987,7 +987,7 @@ private class MenuState {
 /** Click plays, long-press and right-click open the menu where the pointer is. */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun Modifier.mediaGestures(menu: MenuState, interaction: MutableInteractionSource, onClick: (() -> Unit)?, onSelect: (() -> Unit)? = null): Modifier {
+internal fun Modifier.mediaGestures(menu: MenuState, interaction: MutableInteractionSource, onClick: (() -> Unit)?, onSelect: (() -> Unit)? = null): Modifier {
     val select by rememberUpdatedState(onSelect)
     val tracked = pointerInput(menu) {
         awaitEachGesture {
@@ -1015,7 +1015,7 @@ private fun Modifier.mediaGestures(menu: MenuState, interaction: MutableInteract
 }
 
 @Composable
-private fun PointerMenu(menu: MenuState, content: @Composable (expanded: Boolean, onDismiss: () -> Unit) -> Unit) {
+internal fun PointerMenu(menu: MenuState, content: @Composable (expanded: Boolean, onDismiss: () -> Unit) -> Unit) {
     // why: a zero-size anchor at the pointer makes the popup open there instead of under the whole row
     Box(Modifier.offset { IntOffset(menu.anchor.x.toInt(), menu.anchor.y.toInt()) }) { content(menu.atPointer) { menu.atPointer = false } }
 }
@@ -1048,7 +1048,7 @@ fun mediaDescription(title: String, meta: String?, durationSeconds: Long?, live:
 ).joinToString(", ")
 
 @Composable
-private fun Modifier.mediaSemantics(item: PlayItem, title: String, meta: String?, status: String?, watched: Boolean, downloaded: Boolean, menu: MenuState, clickable: Boolean, openChannel: (() -> Unit)?, selected: Boolean? = null, moves: List<CustomAccessibilityAction> = emptyList()): Modifier {
+internal fun Modifier.mediaSemantics(item: PlayItem, title: String, meta: String?, status: String?, watched: Boolean, downloaded: Boolean, menu: MenuState, clickable: Boolean, openChannel: (() -> Unit)?, selected: Boolean? = null, moves: List<CustomAccessibilityAction> = emptyList()): Modifier {
     val description = mediaDescription(title, meta, item.durationSeconds, item.type == ContentType.LIVE, watched, downloaded, status ?: if (item.kind == ItemKind.SERIES) stringResource(CoreRes.string.series_badge) else null)
     val channelLabel = creatorLinkLabel(item)
     val moreLabel = stringResource(CoreRes.string.a11y_media_more)

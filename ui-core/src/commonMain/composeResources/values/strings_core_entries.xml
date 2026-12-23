@@ -3,6 +3,8 @@
     <string name="series_entries_tools">Search and filter</string>
     <string name="series_entries_search">Search by title or number</string>
     <string name="series_entries_newest">Newest first</string>
+    <string name="series_entries_oldest">Oldest first</string>
+    <string name="series_entries_sort">Sort</string>
     <string name="series_entries_no_match">Nothing matches these filters</string>
     <string name="series_entries_clear">Clear filters</string>
     <string name="series_entries_loaded">Loaded so far: %1$s</string>

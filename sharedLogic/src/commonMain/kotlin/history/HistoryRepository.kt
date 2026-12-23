@@ -8,6 +8,7 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.Part
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.pref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.TextSearch
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.runCatchingExceptions
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.DoneKey
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.HistoryEntry
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.ItemKey
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.PartProgress
@@ -465,9 +466,9 @@ public class RoomHistoryRepository(
         val history = db.history().observeStatus().map { rows ->
             rows.associate { "${it.source}/${it.itemId}" to Progress.of(it.type, it.positionMillis, it.durationMillis, it.finished).let { p -> ItemStatus(p.finished, p.fraction?.drawn()) } }
         }.distinctUntilChanged()
-        val done = db.downloads().observeDoneKeys().map { rows -> rows.map { "${it.source}/${it.itemId}" }.toSet() }.distinctUntilChanged()
-        combine(history, done) { byKey, doneKeys ->
-            (byKey.keys + doneKeys).associateWith { (byKey[it] ?: ItemStatus.NONE).copy(downloaded = it in doneKeys) }
+        fun Flow<List<DoneKey>>.keys() = map { rows -> rows.map { "${it.source}/${it.itemId}" }.toSet() }.distinctUntilChanged()
+        combine(history, db.downloads().observeDoneKeys().keys(), db.downloads().observeWaitingKeys().keys()) { byKey, done, waiting ->
+            (byKey.keys + done + waiting).associateWith { (byKey[it] ?: ItemStatus.NONE).copy(downloaded = it in done, downloading = it in waiting) }
         }.distinctUntilChanged().stateIn(scope, SharingStarted.WhileSubscribed(5_000), emptyMap())
     }
 

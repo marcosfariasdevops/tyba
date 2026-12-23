@@ -55,7 +55,7 @@ private fun AudioEntryRow(b: SeriesBody, play: PlayItem, publishedAtMillis: Long
         leading = if (art) null else ({ EntryNumber(play.entry?.number, started = !heard && seen?.progress?.finished == false, finished = heard, icon = memberTypeIcon(SubscriptionKind.SERIES, play.type)) }),
         note = if (new) stringResource(CoreRes.string.series_entry_new) else null,
         trailing = {
-            if (new) NewBadge()
+            if (new) NewBadge(Modifier.padding(end = Spacing.sm))
             // why: the picture has the length and the downloaded mark on it; the row says the length to a screen reader itself
             if (!art) {
                 if (ui.status.downloaded) Icon(Icons.Default.DownloadDone, stringResource(CoreRes.string.dlmenu_badge), Modifier.padding(end = Spacing.sm), tint = quiet)

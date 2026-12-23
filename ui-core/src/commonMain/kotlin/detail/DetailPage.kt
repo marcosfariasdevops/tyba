@@ -272,7 +272,7 @@ fun DetailPage(
             Column(Modifier.fillMaxSize()) {
                 val chrome = barColour()
                 val container by animateColorAsState(if (headerBeside || !headerGone) chrome.copy(alpha = 0f) else chrome, MaterialTheme.motionScheme.fastEffectsSpec())
-                bar(DetailBar(title, container) { if (!headerBeside && !hidden) DetailMoreActions(model.actions, round = false) })
+                bar(DetailBar(title, container, headerBeside, gate.ratingOf(identity)) { if (!headerBeside && !hidden) DetailMoreActions(model.actions, round = false) })
                 if (hidden) {
                     Box(Modifier.weight(1f)) { GateOrEmpty(gate.emptiedBy(listOf(identity), { it.source.orEmpty() }, { it.rating }) ?: HiddenBy.AGE_LIMIT, onSfwOff) {} }
                 } else {
@@ -310,9 +310,10 @@ private val PaneTop = 20.dp
 /**
  * What a page gives the bar its screen draws: the [title], empty while any of the header shows and then the page's, masked when the gate blurs it; the
  * [container] to pass on to `AppBar`, clear over the backdrop; and [actions], the page's own to put last in the bar, of which there are none while a pane has them.
+ * With the header [beside], the bar is over the contents alone and may hold their own controls, whose words go by [rating], as `DetailContents.items` does.
  */
 @Immutable
-class DetailBar(val title: String, val container: Color, val actions: @Composable () -> Unit)
+class DetailBar(val title: String, val container: Color, val beside: Boolean, val rating: ContentRating?, val actions: @Composable () -> Unit)
 
 /** The main column: the header unless it is [beside], the tabs when there is a choice, then the picked half. */
 @Composable

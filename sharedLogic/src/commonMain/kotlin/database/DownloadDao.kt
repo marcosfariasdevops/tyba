@@ -18,6 +18,10 @@ public interface DownloadDao {
     @Query("SELECT source, itemId FROM downloads WHERE status = 'DONE'")
     public fun observeDoneKeys(): Flow<List<DoneKey>>
 
+    /** The downloads that wait, run or are paused. */
+    @Query("SELECT source, itemId FROM downloads WHERE status IN ('QUEUED', 'RUNNING', 'PAUSED')")
+    public fun observeWaitingKeys(): Flow<List<DoneKey>>
+
     @Query("SELECT DISTINCT status, kind FROM downloads WHERE status IN ('RUNNING', 'QUEUED')")
     public fun observeActive(): Flow<List<ActiveDownload>>
 
