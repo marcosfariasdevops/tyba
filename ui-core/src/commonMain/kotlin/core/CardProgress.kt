@@ -12,9 +12,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.layout
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.testTag
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
@@ -80,12 +81,12 @@ private fun CardIndicator(fraction: Float?, indeterminate: Boolean) {
 
         else -> ProgressIndicatorDefaults.linearTrackColor
     }
-    // why: the card says how far it is in its words and description, so the bar is not said again
-    val size = Modifier.lineWide().clearAndSetSemantics { testTag = "card-progress" }
     if (indeterminate || fraction == null) {
-        LinearProgressIndicator(size, color = color, trackColor = track)
+        // why: nothing else says that the wait goes on, so this one keeps its semantics
+        LinearProgressIndicator(Modifier.lineWide().testTag("card-progress"), color = color, trackColor = track)
     } else {
-        LinearProgressIndicator({ fraction }, size, color = color, trackColor = track)
+        // why: the card says how far it is in its words and description, so the bar is not said again
+        LinearProgressIndicator({ fraction }, Modifier.lineWide().clearAndSetSemantics { testTag = "card-progress" }, color = color, trackColor = track)
     }
 }
 
