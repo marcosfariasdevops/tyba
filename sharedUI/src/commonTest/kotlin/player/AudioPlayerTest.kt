@@ -3,6 +3,7 @@ package io.gitlab.marcosfariasdev.tyba.sharedui.player
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.remember
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.SemanticsActions
@@ -10,6 +11,8 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsNotSelected
@@ -19,6 +22,7 @@ import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isFocused
@@ -34,6 +38,7 @@ import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.pressKey
 import androidx.compose.ui.test.requestFocus
+import androidx.compose.ui.test.swipe
 import androidx.compose.ui.test.swipeDown
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.height
@@ -68,6 +73,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNotEquals
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 private const val MINUTE = 60_000L
@@ -213,6 +219,49 @@ class AudioPlayerTest : UiTest() {
         assertEquals(before, upNext())
     }
 
+    @Test fun aSecondShufflesUndoTakesThePlaceOfTheFirst() = runComposeUiTest(1280, 800) {
+        audio(queued = 12)
+        press("Shuffle what is up next")
+        val once = upNext()
+        press("Shuffle what is up next")
+        runOnIdle { notices.host.currentSnackbarData?.performAction() }
+        waitForIdle()
+        assertEquals(once, upNext())
+        runOnIdle { assertNull(notices.host.currentSnackbarData, "no Undo of the first shuffle waits behind it") }
+    }
+
+    @Test fun theRowPlayingCountsDown() = runComposeUiTest(1280, 800) {
+        audio(queued = 1)
+        queueRow("now").assert(hasContentDescription("38:00 left", substring = true))
+        queueRow("q0").assert(!hasContentDescription(" left", substring = true))
+        engine.state.update { it.copy(positionMillis = 11 * MINUTE) }
+        waitForIdle()
+        queueRow("now").assert(hasContentDescription("37:00 left", substring = true))
+    }
+
+    @Test fun theSheetOpensAgainOnTheTabItWasLeftOn() = runComposeUiTest(390, 844) {
+        audio(queued = 1)
+        onNodeWithTag("audio-next").performClick()
+        waitForIdle()
+        onNodeWithTag("audio-tab-about").performClick().assertIsSelected()
+        onRoot().performKeyInput { pressKey(Key.Escape) }
+        waitForIdle()
+        onNodeWithTag("player-panel").assertDoesNotExist()
+        onNodeWithTag("audio-next").performClick()
+        waitForIdle()
+        onNodeWithTag("audio-tab-about").assertIsSelected()
+    }
+
+    @Test fun aLivePageHasItsChipAndNoSkipsOrBookmark() = runComposeUiTest(1280, 800) {
+        audio()
+        engine.state.update { it.copy(live = true, durationMillis = null) }
+        waitForIdle()
+        onNode(hasText("Live") and hasClickAction()).assertExists()
+        listOf("Back 10 s", "Forward 10 s").forEach { onNodeWithContentDescription(it).assertDoesNotExist() }
+        listOf("audio-bookmark", "audio-time-end").forEach { onNodeWithTag(it).assertDoesNotExist() }
+        onNodeWithTag("audio-transport").assertExists()
+    }
+
     @Test fun shuffleNeedsTwoItemsUpNext() = runComposeUiTest(1280, 800) {
         audio(queued = 1)
         onNodeWithContentDescription("Shuffle what is up next").assertIsNotEnabled()
@@ -261,6 +310,7 @@ class AudioPlayerTest : UiTest() {
         waitForIdle()
         press("Mute")
         assertTrue(ui.controller.controls.value?.muted == true)
+        onNodeWithTag("audio-volume").assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "Muted")).assert(!hasContentDescription("Unmute"))
     }
 
     @Test fun thePlaybackOptionsAreInTheMenu() = runComposeUiTest(390, 844) {
@@ -336,6 +386,26 @@ class AudioPlayerTest : UiTest() {
         assertFalse(ui.expanded)
     }
 
+    @Test fun onAShortWindowTheCoverScrollsThePageAndCollapsesItOnlyFromTheTop() = runComposeUiTest(390, 640) {
+        audio(desktop = false, fontScale = 2f)
+        val cover = onNodeWithTag("audio-cover").fetchSemanticsNode().boundsInRoot
+        fun top() = onNodeWithTag("audio-transport").getUnclippedBoundsInRoot().top
+        val before = top()
+        fun drag(from: Float, to: Float) {
+            onRoot().performTouchInput { swipe(Offset(cover.center.x, from), Offset(cover.center.x, to), durationMillis = 400) }
+            waitForIdle()
+        }
+        drag(cover.bottom - 10f, cover.top + 10f)
+        assertTrue(top() < before, "an upward swipe scrolls to the controls")
+        drag(cover.top + 5f, cover.top + 45f)
+        assertTrue(ui.expanded, "a downward one scrolls back and leaves the player open")
+        repeat(3) { if (top() < before) drag(cover.top + 5f, cover.bottom) }
+        assertEquals(before, top())
+        assertTrue(ui.expanded)
+        drag(cover.top + 10f, cover.bottom - 10f)
+        assertFalse(ui.expanded, "from the top it collapses")
+    }
+
     @Test fun aFailureTakesThePlaceOfTheControls() = runComposeUiTest(1280, 800) {
         audio()
         engine.state.update { it.copy(started = true, error = "HTTP 403") }
@@ -354,10 +424,12 @@ class AudioPlayerTest : UiTest() {
 
     @Test fun everyControlOfTheTransportIsATouchTargetOfItsOwn() = runComposeUiTest(320, 640) {
         audio(desktop = false)
-        val bounds = listOf("Shuffle what is up next", "Back 10 s", if (engine.state.value.playing) "Pause" else "Play", "Forward 10 s", "Sleep timer").map {
-            onNodeWithContentDescription(it).performScrollTo().fetchSemanticsNode().touchBoundsInRoot
+        val controls = listOf("Shuffle what is up next", "Back 10 s", if (engine.state.value.playing) "Pause" else "Play", "Forward 10 s", "Sleep timer").map {
+            onNodeWithContentDescription(it).performScrollTo().fetchSemanticsNode()
         }
-        bounds.forEach { assertTrue(it.width >= 48 * density.density && it.height >= 48 * density.density, "$it") }
+        // why: the touch bounds are widened to 48 dp whatever a control measures, so the room it takes is what tells
+        controls.map { it.layoutInfo }.forEach { assertTrue(it.width >= 48 * density.density && it.height >= 48 * density.density, "${it.width} x ${it.height}") }
+        val bounds = controls.map { it.touchBoundsInRoot }
         bounds.zipWithNext { a, b -> assertTrue(a.right <= b.left, "$a runs into $b") }
     }
 }

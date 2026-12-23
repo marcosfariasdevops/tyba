@@ -1,8 +1,10 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.queue
 
+import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentRating
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.DownloadManager
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.fakeHost
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.MaxContentRatingPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.ItemActions
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.tempDirectory
@@ -278,6 +280,39 @@ class QueueTest {
         l.queueRepository.enqueue(item("g"))
         l.queueRepository.orderUpNext(before)
         assertEquals(listOf("a", "b", "c", "d", "e", "f", "g"), l.ids(), "what was added since stays, at the end")
+    }
+
+    @Test
+    fun aShuffleAlwaysChangesTheOrderShown() = runTest {
+        repeat(8) { seed ->
+            val l = filled()
+            l.queueRepository.advanceQueue()
+            l.queueRepository.shuffleUpNext(Random(seed))
+            assertEquals(listOf("a", "c", "b"), l.ids(), "seed $seed")
+        }
+    }
+
+    @Test
+    fun aShuffleLeavesAHiddenRowInItsPlace() = runTest {
+        val l = testGraph()
+        listOf(item("a"), item("b"), item("x").copy(contentRating = ContentRating.PORNOGRAPHIC), item("c")).forEach { l.queueRepository.enqueue(it) }
+        l.queueRepository.advanceQueue()
+        assertEquals(listOf("a", "b", "c"), l.ids())
+        l.queueRepository.shuffleUpNext(Random(1))
+        assertEquals(listOf("a", "c", "b"), l.ids())
+        l.prefs.set(MaxContentRatingPref, ContentRating.PORNOGRAPHIC)
+        assertEquals(listOf("a", "c", "x", "b"), l.ids())
+    }
+
+    @Test
+    fun undoingAShuffleAfterPreviousKeepsWhatWasPlayingFirst() = runTest {
+        val l = filled()
+        listOf("d", "e").forEach { l.queueRepository.enqueue(item(it)) }
+        repeat(2) { l.queueRepository.advanceQueue() }
+        val before = l.queueRepository.shuffleUpNext(Random(3))
+        l.queueRepository.retreatQueue(item("b"))
+        l.queueRepository.orderUpNext(before)
+        assertEquals(listOf("a", "b", "c", "d", "e"), l.ids())
     }
 
     @Test
