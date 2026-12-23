@@ -27,6 +27,8 @@ savedstate = "1.4.0"
 icons = "1.7.3"
 quickjs = "1.0.18"
 ktor = "3.6.1"
+# why: #1625, only the iOS target of -Pios uses it (Apache-2.0)
+cryptography = "0.6.0"
 serialization = "1.13.0"
 # why: #718, dates and time zones in commonMain without java.time (Apache-2.0); 0.8.0 uses kotlin.time.Instant and Clock
 datetime = "0.8.0"
@@ -124,6 +126,7 @@ material-icons-core = { module = "org.jetbrains.compose.material:material-icons-
 material-icons-extended = { module = "org.jetbrains.compose.material:material-icons-extended", version.ref = "icons" }
 quickjs = { module = "io.github.dokar3:quickjs-kt", version.ref = "quickjs" }
 ktor-client-core = { module = "io.ktor:ktor-client-core", version.ref = "ktor" }
+cryptography-provider-cryptokit = { module = "dev.whyoleg.cryptography:cryptography-provider-cryptokit", version.ref = "cryptography" }
 ktor-client-darwin = { module = "io.ktor:ktor-client-darwin", version.ref = "ktor" }
 ktor-client-okhttp = { module = "io.ktor:ktor-client-okhttp", version.ref = "ktor" }
 okio = { module = "com.squareup.okio:okio", version.ref = "okio" }

@@ -50,7 +50,13 @@ kotlin {
             implementation(libs.okhttp.doh)
             implementation(libs.ktor.client.okhttp)
         }
-        if (ios) iosMain.dependencies { implementation(libs.ktor.client.darwin) }
+        if (ios) {
+            iosMain.dependencies {
+                // why: CryptoKit is Swift only; this library ships the Swift bridge to it already compiled
+                implementation(libs.cryptography.provider.cryptokit)
+                implementation(libs.ktor.client.darwin)
+            }
+        }
         commonTest.dependencies {
             implementation(projects.testing)
             implementation(libs.kotlin.test)

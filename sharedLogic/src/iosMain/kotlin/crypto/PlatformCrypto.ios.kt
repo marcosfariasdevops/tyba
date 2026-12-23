@@ -1,7 +1,15 @@
-@file:OptIn(ExperimentalForeignApi::class)
+@file:OptIn(ExperimentalForeignApi::class, DelicateCryptographyApi::class)
 
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.crypto
 
+import dev.whyoleg.cryptography.BinarySize.Companion.bits
+import dev.whyoleg.cryptography.CryptographyProvider
+import dev.whyoleg.cryptography.DelicateCryptographyApi
+import dev.whyoleg.cryptography.algorithms.AES
+import dev.whyoleg.cryptography.algorithms.EdDSA
+import dev.whyoleg.cryptography.algorithms.XDH
+import dev.whyoleg.cryptography.operations.IvAuthenticatedCipher
+import dev.whyoleg.cryptography.providers.cryptokit.CryptoKit
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.notOnIos
 import kotlinx.cinterop.ByteVar
 import kotlinx.cinterop.CPointer
@@ -113,15 +121,49 @@ internal actual fun pbkdf2HmacSha256(secret: String, salt: ByteArray, iterations
     return key
 }
 
-private const val CRYPTOKIT = "CryptoKit is Swift only, so it needs a Swift bridge or a Kotlin crypto library"
+private val cryptoKit = CryptographyProvider.CryptoKit
 
-internal actual fun aesGcmSeal(key: ByteArray, nonce: ByteArray, tagBits: Int, aad: ByteArray, plain: ByteArray): ByteArray = notOnIos("AES-GCM encryption; $CRYPTOKIT")
+private const val GCM_NONCE_SIZE = 12
+private const val GCM_TAG_BITS = 128
+private val aesKeySizes = setOf(16, 24, 32)
 
-internal actual fun aesGcmOpen(key: ByteArray, nonce: ByteArray, tagBits: Int, aad: ByteArray, sealed: ByteArray): ByteArray = notOnIos("AES-GCM decryption; $CRYPTOKIT")
+// why: these are mistakes of the caller, so they fail as such on every platform and never read as a message that is not authentic
+private fun gcm(key: ByteArray, nonce: ByteArray, tagBits: Int): IvAuthenticatedCipher {
+    require(key.size in aesKeySizes) { "an AES key has 16, 24 or 32 bytes, not ${key.size}" }
+    require(nonce.size == GCM_NONCE_SIZE) { "a GCM nonce has $GCM_NONCE_SIZE bytes, not ${nonce.size}" }
+    require(tagBits == GCM_TAG_BITS) { "a GCM tag has $GCM_TAG_BITS bits, not $tagBits" }
+    return cryptoKit.get(AES.GCM).keyDecoder().decodeFromByteArrayBlocking(AES.Key.Format.RAW, key).cipher(tagBits.bits)
+}
+
+internal actual fun aesGcmSeal(key: ByteArray, nonce: ByteArray, tagBits: Int, aad: ByteArray, plain: ByteArray): ByteArray = gcm(key, nonce, tagBits).encryptWithIvBlocking(nonce, plain, aad)
+
+internal actual fun aesGcmOpen(key: ByteArray, nonce: ByteArray, tagBits: Int, aad: ByteArray, sealed: ByteArray): ByteArray {
+    val cipher = gcm(key, nonce, tagBits)
+    if (sealed.size < GCM_TAG_BITS / Byte.SIZE_BITS) throw AuthenticationFailed(IllegalArgumentException("shorter than its tag"))
+    return try {
+        cipher.decryptWithIvBlocking(nonce, sealed, aad)
+    } catch (e: IllegalStateException) {
+        // why: the library turns every CryptoKit error into this type, and the sizes above leave only a tag that does not match
+        throw AuthenticationFailed(e)
+    }
+}
 
 internal actual fun argon2idKey(password: String, salt: ByteArray, iterations: Int, memoryKiB: Int, parallelism: Int, keyBytes: Int): ByteArray = notOnIos("Argon2id; no Apple framework has it, so it needs a C or Kotlin library")
 
-// why: never answers false or true in place of a check that did not run
-internal actual fun ed25519Verify(signature: ByteArray, publicKey: ByteArray, message: ByteArray): Boolean = notOnIos("Ed25519 verification; $CRYPTOKIT")
+internal actual fun ed25519Verify(signature: ByteArray, publicKey: ByteArray, message: ByteArray): Boolean {
+    // why: CryptoKit accepts encodings Bouncy Castle refuses, and a signature must be valid on every platform or on none
+    if (!strictEd25519(signature, publicKey)) return false
+    val key = try {
+        cryptoKit.get(EdDSA).publicKeyDecoder(EdDSA.Curve.Ed25519).decodeFromByteArrayBlocking(EdDSA.PublicKey.Format.RAW, publicKey)
+    } catch (_: IllegalStateException) {
+        // why: bytes that are no point of the curve are a key nothing verifies under, as on the other platforms
+        return false
+    }
+    return key.signatureVerifier().tryVerifySignatureBlocking(message, signature)
+}
 
-internal actual fun x25519PublicKey(privateKey: ByteArray): ByteArray = notOnIos("X25519; $CRYPTOKIT")
+internal actual fun x25519PublicKey(privateKey: ByteArray): ByteArray {
+    require(privateKey.size == X25519_KEY_SIZE) { "an X25519 key has $X25519_KEY_SIZE bytes, not ${privateKey.size}" }
+    val key = cryptoKit.get(XDH).privateKeyDecoder(XDH.Curve.X25519).decodeFromByteArrayBlocking(XDH.PrivateKey.Format.RAW, privateKey)
+    return key.getPublicKeyBlocking().encodeToByteArrayBlocking(XDH.PublicKey.Format.RAW)
+}
