@@ -109,7 +109,7 @@ class SettingsSearchTest : UiTest() {
             "doze" to Setting.refreshBattery,
             "background" to Setting.notifyBackgroundRefresh,
             "smart updates" to Setting.updatesSmart,
-            "next episode" to Setting.playbackAutoplay,
+            "binge" to Setting.playbackAutoplay,
         )
         assertEquals(emptyMap(), expected.filter { (query, setting) -> setting !in found(query) })
     }

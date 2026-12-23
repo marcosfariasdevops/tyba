@@ -684,6 +684,30 @@ class ControllerTest {
         }
     }
 
+    // why: Media3 seeks to the start by itself before it passes on a Play from the notification or a headset
+    @Test fun playAgainAfterTheEndAsksSegmentsAgainAlsoWhenTheSystemSeeksFirst() = listOf(false, true).forEach { system ->
+        runTest {
+            val l = testGraph()
+            val e = FakeEngine()
+            val realScope = CoroutineScope(threads.dispatcher + Job())
+            val c = PlayerController(l, e, realScope)
+            try {
+                l.install("seg.ext", SEG_BUNDLE, setOf(Capability.DETAIL, Capability.STREAMS, Capability.SEGMENTS), listOf("seg.ext"))
+                threads.run { c.play(PlayItem("seg.ext", "v1", ContentType.VIDEO, "t", "https://e/v1")) }
+                c.nowPlaying.await { it!!.segments.isNotEmpty() }
+                val playing = EngineState(loaded = true, started = true, playing = true, positionMillis = 12_000, durationMillis = 60_000)
+                c.onState(playing)
+                e.state.value = playing.copy(playing = false, ended = true, positionMillis = 60_000)
+                if (system) c.seekTo(0)
+                c.setPlaying(true)
+                c.onState(playing)
+                assertEquals(listOf(20_000L, 0L, 20_000L), e.seeks)
+            } finally {
+                realScope.cancel()
+            }
+        }
+    }
+
     @Test fun captionsTranslatedForAnItemTheUserLeftAreDropped() = runTest {
         val gate = CompletableDeferred<Unit>()
         val served = CompletableDeferred<Unit>()
