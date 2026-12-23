@@ -65,6 +65,16 @@ class FeedQueryPlanTest {
         assertTrue(plan.any { "feed_items" in it && "USING" in it && "INDEX" in it }, plan.toString())
     }
 
+    @Test fun aPageWithoutASourceKeepsTheOrderAndTheWindowOfTheirIndexes() = runTest {
+        val db = testGraph().db
+        val hidden = noFilter + mapOf("anyExcludedSource" to "0", "excludedSources" to "'a'", "recentSinceMillis" to "0", "recentNowMillis" to "1000000")
+        val page = db.plan(bind(FEED_WHERE + NEWEST_FIRST, hidden))
+        assertFalse(page.any { "USE TEMP B-TREE FOR ORDER BY" in it }, page.toString())
+        val recent = db.plan(bind(RECENT_WHERE + RECENT_FIRST, hidden))
+        assertTrue(recent.any { "index_feed_items_publishedAtMillis" in it }, recent.toString())
+        assertTrue(recent.any { "index_feed_items_firstSeenAtMillis" in it }, recent.toString())
+    }
+
     @Test fun theTypeCountsReadTheCoveringIndexWithoutASortStep() = runTest {
         val db = testGraph().db
         val plan = db.plan(TYPE_COUNTS)

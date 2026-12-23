@@ -102,10 +102,18 @@ class LibraryScopeTest {
         assertEquals(emptySet(), scope.selection.excludedCategories)
     }
 
-    @Test fun aSourceIsPickedAndLeftOutInTurn() {
-        val scope = FeedFilter().within(ScopeChoices(listOf(news)))
-        val on = scope.toggleSource("b")
-        assertEquals(FeedFilter(sources = setOf("b")), on)
-        assertEquals(FeedFilter(), on.within(ScopeChoices(listOf(news))).toggleSource("b"))
+    @Test fun aSourceIsShownOrHiddenAndNeverBoth() {
+        val choices = ScopeChoices(listOf(news))
+        val scope = FeedFilter(sources = setOf("a")).within(choices)
+        val tag = ScopeTag.Source("b")
+        assertEquals(TagState.OFF, scope.tagState(tag))
+        val shown = scope.withTag(tag, TagState.INCLUDED)
+        assertEquals(FeedFilter(sources = setOf("a", "b")), shown)
+        assertEquals(TagState.INCLUDED, shown.within(choices).tagState(tag))
+        val hidden = shown.within(choices).withTag(tag, TagState.EXCLUDED)
+        assertEquals(FeedFilter(sources = setOf("a"), excludedSources = setOf("b")), hidden)
+        assertEquals(TagState.EXCLUDED, hidden.within(choices).tagState(tag))
+        assertEquals(shown, hidden.within(choices).withTag(tag, TagState.INCLUDED))
+        assertEquals(FeedFilter(sources = setOf("a")), hidden.within(choices).withTag(tag, TagState.OFF))
     }
 }

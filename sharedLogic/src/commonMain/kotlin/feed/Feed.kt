@@ -24,6 +24,8 @@ public data class FeedFilter(
     val excludedGroups: Set<Long> = emptySet(),
     /** Content types to leave out; an exclusion wins over an included type. */
     val excludedTypes: Set<ContentType> = emptySet(),
+    /** Sources whose items are left out; an exclusion wins over an included source. */
+    val excludedSources: Set<String> = emptySet(),
     /** Source categories (API 1.6.0) to leave out, matched like the included categories by the CategoryMode. */
     val excludedCategories: Set<String> = emptySet(),
     /** Upload frequencies to leave out, by the channel's stored gap ([uploadFrequency]); an exclusion wins over an included frequency. */
