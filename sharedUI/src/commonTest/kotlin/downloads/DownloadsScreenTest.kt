@@ -1,6 +1,8 @@
 package io.gitlab.marcosfariasdev.tyba.sharedui.downloads
 
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assert
@@ -19,8 +21,11 @@ import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performMouseInput
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.rightClick
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.EntryRef
@@ -57,11 +62,11 @@ class DownloadsScreenTest : UiTest() {
 
     private val played = mutableListOf<String>()
 
-    private fun ComposeUiTest.show(repo: FakeDownloads, width: Dp = 900.dp, density: FeedDensity? = null, desktop: Boolean = false) {
+    private fun ComposeUiTest.show(repo: FakeDownloads, width: Dp = 900.dp, density: FeedDensity? = null, desktop: Boolean = false, direction: LayoutDirection = LayoutDirection.Ltr) {
         val graph = testGraph()
         if (density != null) runBlocking { graph.prefs.set(LayoutScreen.DOWNLOADS.pref, density) }
         val vm = sectionDownloadsViewModel(graph, repo)
-        setContent { TestHost(graph, shell = testShell(rail = desktop, expanded = width >= 600.dp), desktop = desktop) { DownloadsScreen({ played += it.itemId }, width, SectionBar("Downloads", null), vm) } }
+        setContent { TestHost(graph, shell = testShell(rail = desktop, expanded = width >= 600.dp), desktop = desktop) { CompositionLocalProvider(LocalLayoutDirection provides direction) { DownloadsScreen({ played += it.itemId }, width, SectionBar("Downloads", null), vm) } } }
         waitUntil(timeoutMillis = 5_000) { onAllNodes(hasTestTag("downloads-storage")).fetchSemanticsNodes().isNotEmpty() }
     }
 
@@ -135,6 +140,26 @@ class DownloadsScreenTest : UiTest() {
         row("Video a").performTouchInput { longClick(Offset(200f, height / 2f)) }
         val atPress = onNode(pin).fetchSemanticsNode().boundsInWindow
         assertTrue(atPress.left - (row.left + 200f) in -1f..24f, "$atPress is not at the press in $row")
+    }
+
+    @Test fun rightToLeftTheMenuOpensAtItsButtonOrWhereTheRowIsPressed() = runComposeUiTest(900, 800) {
+        show(FakeDownloads(listOf(item("a", DownloadStatus.RUNNING))), desktop = true, direction = LayoutDirection.Rtl)
+        val pin = hasText("Pin") and hasClickAction()
+        val button = button("Video a", "More").fetchSemanticsNode().boundsInWindow
+        val row = row("Video a").fetchSemanticsNode().boundsInWindow
+        assertTrue(button.center.x < row.center.x, "$button is not at the left end of $row")
+        button("Video a", "More").performClick()
+        val atButton = onNode(pin).fetchSemanticsNode().boundsInWindow
+        // why: the button is at the window's edge, where the menu has room on its other side only
+        assertTrue(atButton.left - button.left in -8f..8f && atButton.top >= button.bottom - 1f, "$atButton is not under $button")
+        val at = Offset(600f, 40f)
+        for ((name, press) in listOf<Pair<String, () -> Unit>>("long press" to { row("Video a").performTouchInput { longClick(at) } }, "right click" to { row("Video a").performMouseInput { rightClick(at) } })) {
+            onNode(hasText("Cancel") and hasClickAction()).performClick()
+            waitForIdle()
+            press()
+            val menu = onNode(pin).fetchSemanticsNode().boundsInWindow
+            assertTrue(menu.right - (row.left + at.x) in -24f..1f, "$menu is not at the $name in $row")
+        }
     }
 
     @Test fun theStorageCardTellsWhatIsUsedAndPausesOrResumesAll() = runComposeUiTest(900, 800) {
