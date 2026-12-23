@@ -162,12 +162,12 @@ internal fun testGraph(db: TybaDatabase = testDatabase(), secretVault: SecretVau
 internal fun testHistoryViewModel(graph: TestGraph, handle: SavedStateHandle = SavedStateHandle()): HistoryViewModel = sectionHistoryViewModel(graph, handle)
 
 /** The book reader's ViewModel for [item] over [graph], as Koin builds it at the destination (docs/ui.md). */
-internal fun testBookReaderViewModel(graph: TestGraph, item: PlayItem): BookReaderViewModel = BookReaderViewModel(
+internal fun testBookReaderViewModel(graph: TestGraph, item: PlayItem, series: SeriesRepository = graph.seriesRepository): BookReaderViewModel = BookReaderViewModel(
     item,
     graph.localBooks,
     graph.history,
     graph.bookmarkRepository,
-    graph.seriesRepository,
+    series,
     graph.device,
     graph.watchTogether,
     graph.workReader,
@@ -210,8 +210,8 @@ internal fun testSettingsViewModel(graph: TestGraph, levels: Levels = VideoDim()
 internal fun testSettingsModel(graph: TestGraph, levels: Levels = VideoDim(), trackers: TrackerConfig = TrackerConfig(null, null, loopback = false)): SettingsModel = testSettingsViewModel(graph, levels, trackers).model
 
 /** The comic reader's ViewModel over [graph] for [chapter] opened on [startPage], as Koin builds it for the reader (docs/ui.md). */
-internal fun testReaderViewModel(graph: TestGraph, chapter: PlayItem, startPage: Int? = null): ReaderViewModel = ReaderViewModel(
-    graph.seriesRepository,
+internal fun testReaderViewModel(graph: TestGraph, chapter: PlayItem, startPage: Int? = null, series: SeriesRepository = graph.seriesRepository): ReaderViewModel = ReaderViewModel(
+    series,
     graph.history,
     graph.bookmarkRepository,
     graph.workReader,

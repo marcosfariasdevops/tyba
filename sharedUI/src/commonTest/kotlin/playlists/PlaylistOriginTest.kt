@@ -27,7 +27,7 @@ import kotlin.test.assertNull
 
 @OptIn(ExperimentalTestApi::class)
 class PlaylistOriginTest : UiTest() {
-    private val more = hasContentDescription("More options") and hasAnyAncestor(hasTestTag("detail-actions"))
+    private val more = hasContentDescription("More options") and hasAnyAncestor(hasTestTag("detail-more"))
 
     private fun ComposeUiTest.open(name: String, vararg playlists: Playlist) {
         val db = testDatabase()
@@ -50,7 +50,7 @@ class PlaylistOriginTest : UiTest() {
 
     @Test fun aLocalPlaylistSaysSoAndCanBeRenamed() = runComposeUiTest(900, 1200) {
         open("L", Playlist(name = "L"))
-        onNodeWithText("Local").assertExists()
+        onNodeWithText("0 items · Local").assertExists()
         onNode(more).performClick()
         waitUntilAtLeastOneExists(hasText("Rename"), 10_000)
     }

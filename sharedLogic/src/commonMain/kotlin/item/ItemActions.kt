@@ -38,7 +38,7 @@ public enum class DownloadOffer {
     /** No download row: Download starts one. */
     AVAILABLE,
 
-    /** Failed or its file is missing: Download retries it ([DownloadManager.download] resumes). */
+    /** Failed or its file is missing: Download retries it, in the format it names ([DownloadManager.download] resumes the row or switches it). */
     RETRY,
 
     /** Queued, running or paused. */
@@ -78,8 +78,11 @@ public sealed interface ItemAction {
     /** Add to the queue, or remove when [on] (already up next). */
     public data class Queue(val on: Boolean) : ItemAction
 
-    /** Download the item (only its audio when [audioOnly]); does something only when [enabled]. */
-    public data class Download(val offer: DownloadOffer, val audioOnly: Boolean = false) : ItemAction {
+    /**
+     * Download the item (only its audio when [audioOnly]); does something only when [enabled]. With [keepsFormat] the format is for a new download alone,
+     * and a stopped one goes on in its own: for a button that stands for several items, or one that names no format.
+     */
+    public data class Download(val offer: DownloadOffer, val audioOnly: Boolean = false, val keepsFormat: Boolean = false) : ItemAction {
         val enabled: Boolean get() = offer == DownloadOffer.AVAILABLE || offer == DownloadOffer.RETRY
     }
 
@@ -126,16 +129,22 @@ internal data class ItemState(
 
 /** Null for live items: there is nothing to download. */
 internal fun downloadOffer(download: DownloadEntry?, live: Boolean, offline: Boolean, choice: DownloadChoice?): DownloadOffer? {
-    val status = download?.status
+    val offer = downloadOffer(download?.status, download?.error)
     return when {
         live -> null
-        offline || status == DownloadStatus.DONE -> DownloadOffer.DONE
-        status == DownloadStatus.QUEUED || status == DownloadStatus.RUNNING || status == DownloadStatus.PAUSED -> DownloadOffer.QUEUED
-        status == DownloadStatus.FAILED && download.error == UNAVAILABLE_ERROR -> DownloadOffer.UNAVAILABLE
-        choice is DownloadChoice.Unavailable -> DownloadOffer.UNAVAILABLE
-        status == DownloadStatus.FAILED || status == DownloadStatus.MISSING -> DownloadOffer.RETRY
-        else -> DownloadOffer.AVAILABLE
+        offline -> DownloadOffer.DONE
+        (offer == DownloadOffer.AVAILABLE || offer == DownloadOffer.RETRY) && choice is DownloadChoice.Unavailable -> DownloadOffer.UNAVAILABLE
+        else -> offer
     }
+}
+
+/** What a download row of [status] that failed with [error] leaves to do; null is no row. */
+internal fun downloadOffer(status: DownloadStatus?, error: String?): DownloadOffer = when (status) {
+    null -> DownloadOffer.AVAILABLE
+    DownloadStatus.DONE -> DownloadOffer.DONE
+    DownloadStatus.QUEUED, DownloadStatus.RUNNING, DownloadStatus.PAUSED -> DownloadOffer.QUEUED
+    DownloadStatus.FAILED -> if (error == UNAVAILABLE_ERROR) DownloadOffer.UNAVAILABLE else DownloadOffer.RETRY
+    DownloadStatus.MISSING -> DownloadOffer.RETRY
 }
 
 /** The rule, pure: the actions offered on [item] in [context], in display order. */
@@ -172,8 +181,10 @@ internal fun itemActions(item: PlayItem, context: ItemContext, state: ItemState)
             addAll(builtins)
             add(ItemAction.SaveToPlaylist)
             val offer = if (state.downloadKnown) downloadOffer(state.download, context.live, context.offline, context.choice) else null
+            // why: a plain retry picks no format, so it names the row's own and not what plays
+            val audioOnly = if (offer == DownloadOffer.RETRY) state.download?.audioOnly == true else context.audioOnly
             // why: in the player audioOnly means "already audio", which drops the audio-only choice; an audiobook gets one Download (docs/library.md)
-            if (offer != null) add(ItemAction.Download(offer, context.audioOnly || item.type.downloadsChapters))
+            if (offer != null) add(ItemAction.Download(offer, audioOnly || item.type.downloadsChapters))
         }
     }
 }
@@ -257,7 +268,7 @@ public class ItemActions(
         }
 
         is ItemAction.Download -> if (action.enabled) {
-            downloads.download(item, action.audioOnly)
+            downloads.download(item, action.audioOnly, action.keepsFormat)
             ItemFeedback.DownloadAdded
         } else {
             null

@@ -5,6 +5,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.LocalBookRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.BackgroundScope
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.CacheDir
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.Clock
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.DefaultDispatcher
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.IoDispatcher
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.NetworkPolicy
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.lock.LockSecrets
@@ -39,6 +40,7 @@ class TestAppModuleTest {
             koin.get<Path>(CacheDir)
             koin.get<CoroutineScope>(BackgroundScope)
             koin.get<CoroutineDispatcher>(IoDispatcher)
+            koin.get<CoroutineDispatcher>(DefaultDispatcher)
             koin.get<LocalBookRepository>()
             koin.get<TitleLanguagesUseCase>()
             koin.get<Any>(Class.forName("io.gitlab.marcosfariasdev.tyba.sharedui.AppViewModel").kotlin)

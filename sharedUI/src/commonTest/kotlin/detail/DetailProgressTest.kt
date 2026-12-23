@@ -24,4 +24,10 @@ class DetailProgressTest {
         assertNull(fraction(13, 12))
         assertNull(DetailProgress(13, 12).knownTotal)
     }
+
+    @Test fun whatIsBegunAddsItsShareOfOne() {
+        assertEquals(0.375f, DetailProgress(1, 4, begun = 0.5f).fraction)
+        assertEquals(1f, DetailProgress(4, 4, begun = 0.5f).fraction)
+        assertNull(DetailProgress(1, null, begun = 0.5f).fraction)
+    }
 }

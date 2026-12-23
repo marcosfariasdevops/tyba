@@ -25,16 +25,14 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.flowOn
-
-/** How many covers a [HighlightGroup] keeps for its stack. */
-private const val GROUP_COVERS = 3
+import kotlinx.coroutines.flow.map
 
 /** What a highlighted subscription is, as the Feed's highlights group it; the order is the display order. */
 public enum class HighlightKind { SERIES, COMICS, MUSIC, PODCASTS, BOOKS, AUDIOBOOKS, VIDEOS }
 
 /**
  * One highlighted subscription in a group: [newItems] recent pending Inbox entries, the newest from [newestMillis], drawn with [cover] (its newest pending
- * thumbnail, else its avatar; its avatar first in Series, whose tiles are portrait covers) and [avatar] (its subscription avatar, distinct from the cover so a channel shows it); [frequency] is its upload cadence and
+ * thumbnail, else its avatar; its avatar first in Series, whose tiles are portrait covers) and [avatar] (its subscription avatar, distinct from the cover so a channel shows it);
  * [paused] whether it stopped posting for more than three of its gaps. When [blurred] (every one of those entries is blurred by the content gate) there is no
  * cover at all, not even the avatar, and the name is drawn masked, as the Comics card does.
  */
@@ -45,13 +43,12 @@ public data class HighlightEntry(
     val newItems: Int,
     val newestMillis: Long,
     val blurred: Boolean = false,
-    val frequency: UploadFrequency = UploadFrequency.RARELY,
     val paused: Boolean = false,
     val avatar: String? = null,
 )
 
-/** The highlighted subscriptions of one [kind]: [works] of them with [items] pending entries together, and up to three of their [covers]. */
-public data class HighlightGroup(val kind: HighlightKind, val entries: List<HighlightEntry>, val works: Int, val items: Int, val covers: List<String>)
+/** The highlighted subscriptions of one [kind]. */
+public data class HighlightGroup(val kind: HighlightKind, val entries: List<HighlightEntry>)
 
 /**
  * A highlighted [subscription] with what its recent pending Inbox entries say: the [dominantType] (the most common one), how many there are ([newItems]),
@@ -105,10 +102,7 @@ public fun highlightKind(kind: SubscriptionKind, type: ContentType, series: Bool
 public fun highlightGroups(highlighted: List<HighlightedWork>, nowMillis: Long): List<HighlightGroup> = highlighted.filter { it.newItems > 0 }
     .groupBy { highlightKind(it.subscription.kind, it.dominantType, it.series) }
     .entries.sortedBy { it.key }
-    .map { (kind, works) ->
-        val entries = works.map { it.entry(nowMillis) }.sortedByDescending { it.newestMillis }
-        HighlightGroup(kind, entries, works = entries.size, items = entries.sumOf { it.newItems }, covers = entries.mapNotNull { it.cover }.take(GROUP_COVERS))
-    }
+    .map { (kind, works) -> HighlightGroup(kind, works.map { it.entry(nowMillis) }.sortedByDescending { it.newestMillis }) }
 
 // why: a blurred work must not fall back to its avatar, which is the work's own artwork and would show what the gate blurs
 private fun HighlightedWork.entry(nowMillis: Long): HighlightEntry {
@@ -122,7 +116,6 @@ private fun HighlightedWork.entry(nowMillis: Long): HighlightEntry {
         newItems = newItems,
         newestMillis = newestMillis,
         blurred = blurred,
-        frequency = subscription.frequency(),
         paused = isPaused(subscription.uploadGapMillis, newestUploadMillis, nowMillis),
         avatar = if (blurred) null else subscription.avatar,
     )
@@ -160,14 +153,17 @@ internal fun pendingOf(events: List<InboxEvent>, gate: ContentGate, kindOf: (Sub
  * grouped by what they are. An acknowledged entry leaves; an older pending one stays in the Inbox alone.
  */
 public interface FeedHighlights {
-    /** The [HighlightGroup]s of the drowned subscriptions: recomputed when the shares, the subscriptions, the Inbox, the Recent window, the distraction rules or the content gate change. */
-    public fun highlights(): Flow<List<HighlightGroup>>
+    /**
+     * The [HighlightGroup]s of the drowned subscriptions outside [excludedSources]: recomputed when the shares, the subscriptions, the Inbox, the Recent window,
+     * the distraction rules or the content gate change.
+     */
+    public fun highlights(excludedSources: Set<String> = emptySet()): Flow<List<HighlightGroup>>
 
     /**
      * The Also new [HighlightGroup]s while Automatic resolves to [main]: what subscriptions hold of another family, and subscriptions of [main]
-     * whose upload frequency is [UploadFrequency.RARELY] for that family, with recent pending entries, under the same gate and distraction rules.
+     * whose upload frequency is [UploadFrequency.RARELY] for that family, with recent pending entries, under the same gate and distraction rules and outside [excludedSources].
      */
-    public fun alsoNew(main: FeedKind): Flow<List<HighlightGroup>>
+    public fun alsoNew(main: FeedKind, excludedSources: Set<String> = emptySet()): Flow<List<HighlightGroup>>
 }
 
 /** A subscription a highlight shows: its entries of a series ([series]), its other ones ([others]) or both. */
@@ -196,11 +192,13 @@ internal class RoomFeedHighlights(
     /** [DefaultDispatcher][io.gitlab.marcosfariasdev.tyba.sharedlogic.core.DefaultDispatcher]. */
     private val dispatcher: CoroutineDispatcher,
 ) : FeedHighlights {
-    override fun highlights(): Flow<List<HighlightGroup>> = groupsOf(
+    override fun highlights(excludedSources: Set<String>): Flow<List<HighlightGroup>> = groupsOf(
+        excludedSources,
         combine(shares.shares(), db.subscriptions().observe()) { shareOf, subs -> subs.filter { shareOf[it.key]?.drowned == true }.map { HighlightPick(it) } },
     )
 
-    override fun alsoNew(main: FeedKind): Flow<List<HighlightGroup>> = groupsOf(
+    override fun alsoNew(main: FeedKind, excludedSources: Set<String>): Flow<List<HighlightGroup>> = groupsOf(
+        excludedSources,
         combine(db.subscriptions().observe(), db.settledTypeCounts()) { subs, counts ->
             val types = counts.groupBy { SubKey(it.source, it.creatorId) }.mapValues { (_, rows) -> dominantSubscriptionType(rows) }
             val held = familiesBySubscription(counts)
@@ -213,7 +211,7 @@ internal class RoomFeedHighlights(
     // why: only the selected subscriptions' recent entries are read (they are low volume), so the gate and the hidden words run on the rows
     // themselves and a hidden one can neither count nor lend its thumbnail as a cover
     @OptIn(ExperimentalCoroutinesApi::class)
-    private fun groupsOf(selected: Flow<List<HighlightPick>>): Flow<List<HighlightGroup>> = combine(selected, prefs.distractions(), prefs.pref(RecentWindowPref), ::Scope)
+    private fun groupsOf(excludedSources: Set<String>, selected: Flow<List<HighlightPick>>): Flow<List<HighlightGroup>> = combine(selected.map { picks -> picks.filter { it.subscription.source !in excludedSources } }, prefs.distractions(), prefs.pref(RecentWindowPref), ::Scope)
         .distinctUntilChanged()
         .flatMapLatest { (picks, rules, window) ->
             if (picks.isEmpty()) {
@@ -225,6 +223,7 @@ internal class RoomFeedHighlights(
                 // why: a refresh writes these tables many times, so the reads settle like the Feed's (the first read stays immediate)
                 val events = db.inbox().observePendingSince(
                     members = members,
+                    excludedSources = excludedSources.toList(),
                     sinceMillis = recentCutoff(clock(), window),
                     showShorts = !rules.hideShorts,
                     showLives = !rules.hideLives,

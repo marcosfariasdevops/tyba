@@ -1,7 +1,6 @@
 package io.gitlab.marcosfariasdev.tyba.sharedui.player
 
 import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
@@ -27,8 +26,8 @@ import kotlin.test.assertEquals
 class PlayerClickTest : UiTest() {
     private lateinit var ui: PlayerUi
 
-    // why: on the video (616 x 347 here, beside the side panel) and clear of the Retry button; a bare `center` inside performMouseInput is the root's, below the video
-    private val onVideo = Offset(100f, 300f)
+    // why: on the video (616 x 347 here, beside the side panel) and clear of the controls at its middle and its edges; a bare `center` inside performMouseInput is the root's, below the video
+    private val onVideo = Offset(100f, 160f)
 
     private fun ComposeUiTest.player() {
         val graph = testGraph()
@@ -36,12 +35,14 @@ class PlayerClickTest : UiTest() {
             PlayerTestHost(graph, desktop = true) { player ->
                 ui = player
                 DisposableEffect(Unit) {
-                    ui.controller.open(PlayItem("s", "i", ContentType.VIDEO, "t", "u"))
+                    ui.controller.open(PlayItem("rss", "i", ContentType.VIDEO, "t", "https://t.test/i.mp4"))
                     onDispose {}
                 }
                 ExpandedPlayer(ui, titleBar = false, together = WatchControls.None)
             }
         }
+        // why: a click on an item that loads or failed asks for its start, so these need one that plays
+        waitUntil(timeoutMillis = 10_000) { ui.controller.nowPlaying.value?.loading == false && playing }
         waitForIdle()
     }
 

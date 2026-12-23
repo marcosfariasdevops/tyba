@@ -10,9 +10,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Close
@@ -24,27 +22,23 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.InputChip
 import androidx.compose.material3.InputChipDefaults
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.SecondaryTabRow
-import androidx.compose.material3.SheetValue
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -129,6 +123,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefStore
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.IconAction
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalDesktop
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Spacing
+import io.gitlab.marcosfariasdev.tyba.sharedui.reader.PanelSettings
+import io.gitlab.marcosfariasdev.tyba.sharedui.reader.ReaderPanel
 import io.gitlab.marcosfariasdev.tyba.sharedui.reader.ShowTapZonesButton
 import io.gitlab.marcosfariasdev.tyba.sharedui.reader.WorkChoice
 import io.gitlab.marcosfariasdev.tyba.sharedui.reader.WorkToggle
@@ -161,7 +157,6 @@ import io.gitlab.marcosfariasdev.tyba.uicore.resources.reader_tap_zones
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.reader_tap_zones_hint
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.reader_volume_keys
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.reader_volume_keys_hint
-import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
 import kotlin.math.roundToInt
@@ -248,22 +243,13 @@ fun BookSettingsSheet(
     val seriesId = item.entry?.seriesId
     var tab by rememberSaveable { mutableStateOf(BookSettingsTab.TEXT) }
     val flow = rememberReaderPref(prefs, BookFlowPref, item).value
-    // why: half open, the sheet hides most of a tab
-    val sheet = rememberBottomSheetState(SheetValue.Hidden, setOf(SheetValue.Hidden, SheetValue.Expanded))
-    val scope = rememberCoroutineScope()
-    // why: a desktop sheet has no back gesture, so it gets its own close button
-    val close: () -> Unit = { scope.launch { sheet.hide() }.invokeOnCompletion { onDismiss() } }
-    ModalBottomSheet(onDismiss, sheetState = sheet, modifier = Modifier.testTag("book-settings")) {
-        Row(Modifier.fillMaxWidth().padding(horizontal = Spacing.gutter).padding(bottom = Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
-            Text(stringResource(ReaderRes.string.book_settings), Modifier.weight(1f).semantics { heading() }, style = MaterialTheme.typography.titleLarge)
-            IconAction(Icons.Default.Close, stringResource(ReaderRes.string.reader_settings_close), close)
-        }
-        SecondaryTabRow(tab.ordinal) {
+    ReaderPanel(stringResource(ReaderRes.string.book_settings), stringResource(ReaderRes.string.reader_settings_close), onDismiss, "book-settings") { close ->
+        SecondaryTabRow(tab.ordinal, containerColor = Color.Transparent) {
             BookSettingsTab.entries.forEach { t ->
                 Tab(t == tab, { tab = t }, Modifier.testTag("book-tab-${t.name}"), text = { Text(stringResource(t.title), maxLines = 1, overflow = TextOverflow.Ellipsis) })
             }
         }
-        Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = Spacing.gutter).padding(bottom = Spacing.xxl)) {
+        PanelSettings {
             when (tab) {
                 BookSettingsTab.TEXT -> {
                     FontPicker(prefs, books, item)
@@ -290,7 +276,7 @@ fun BookSettingsSheet(
                     WorkChoice(prefs, item, TapZonesPref, CoreRes.string.reader_tap_zones, CoreRes.string.reader_tap_zones_hint, TapZones.entries) { it.label }
                     ShowTapZonesButton {
                         onShowZones()
-                        close()
+                        close {}
                     }
                     if (!LocalDesktop.current) {
                         WorkChoice(prefs, item, VolumeKeysPref, CoreRes.string.reader_volume_keys, CoreRes.string.reader_volume_keys_hint, VolumeKeys.entries) { it.label }

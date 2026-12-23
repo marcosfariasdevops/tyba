@@ -497,7 +497,8 @@ class MpvEngine internal constructor(
         val w = window
         if (src != null && w != null && rewindable(src)) return seekLive(w, millis)
         cmd("seek ${millis / 1000.0} absolute")
-        synchronized(stateLock) { _state.value = _state.value.copy(buffering = true, positionMillis = millis) }
+        // why: the next poll may be 250 ms away, and Play before it would take the item for ended and start it over
+        synchronized(stateLock) { _state.value = _state.value.copy(buffering = true, positionMillis = millis, ended = false) }
     }
     private fun seekLive(w: HlsWindow, millis: Long) {
         val edge = liveEdge(w)

@@ -1,7 +1,6 @@
 package io.gitlab.marcosfariasdev.tyba.sharedui.settings
 
 import androidx.compose.foundation.ScrollState
-import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Box
@@ -9,23 +8,21 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.Icon
-import androidx.compose.material3.ListItem
-import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.PlainTooltip
 import androidx.compose.material3.SearchBarValue
 import androidx.compose.material3.Text
+import androidx.compose.material3.TooltipAnchorPosition
+import androidx.compose.material3.TooltipBox
+import androidx.compose.material3.TooltipDefaults
 import androidx.compose.material3.adaptive.layout.PaneExpansionAnchor
+import androidx.compose.material3.rememberTooltipState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
@@ -41,19 +38,17 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.focusProperties
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.PointerEventType
+import androidx.compose.ui.input.pointer.PointerType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.SettingsRes
 import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.settings_search
@@ -64,13 +59,15 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.GroupInset
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.InnerPage
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LandingAnnouncement
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ListDetail
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.ListScrollbar
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalInnerPage
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalSettingFocus
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalShell
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.SectionButton
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.SectionItem
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.SectionListHeading
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SettingFocus
-import io.gitlab.marcosfariasdev.tyba.sharedui.core.SettingRow
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SettingsCategory
-import io.gitlab.marcosfariasdev.tyba.sharedui.core.SettingsGroup
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SettingsModel
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SettingsPage
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SettingsSection
@@ -172,7 +169,8 @@ fun SettingsScreen(
         // why: set to null too, so a header that never showed is not landed on once the user has moved to another section
         if (landing == null) focus.section = null else focus.landOnHeader(landing)
     }
-    val categories = SettingsCategory.entries
+    // why: with no category chosen yet two panes show the first one, as Android's own settings do, rather than an empty page; one pane shows the list
+    val category = (section ?: SettingsSection.entries.first()).category
     val pick = { hit: SettingText ->
         from = SearchHit(search.query, hit.setting.section)
         search.close()
@@ -181,9 +179,9 @@ fun SettingsScreen(
     }
     FollowHit(focus)
 
-    val searchSpec = search.spec(stringResource(SettingsRes.string.settings_search), fieldModifier = searchField, clearOnCollapse = true) {
+    val searchSpec = search.spec(stringResource(SettingsRes.string.settings_search), fieldModifier = searchField, clearOnCollapse = true, margin = Spacing.lg) {
         // why: the results are this view's content, a list of rows to pick from, so it scrolls like a page
-        Column(Modifier.verticalScroll(rememberScrollState()).padding(horizontal = (margin - GroupInset).coerceAtLeast(0.dp), vertical = Spacing.sm)) {
+        Column(Modifier.verticalScroll(rememberScrollState()).padding(horizontal = if (multiPane) 0.dp else (margin - GroupInset).coerceAtLeast(0.dp), vertical = Spacing.sm)) {
             SettingsSearchResults(search.query, pick)
         }
     }
@@ -193,67 +191,43 @@ fun SettingsScreen(
 
     CompositionLocalProvider(LocalSettingFocus provides focus, LocalInnerPage provides inner) {
         Box(Modifier.endsWait(focus)) {
-            // why: on one pane the search bar is only in the list pane, so only that pane drives its scroll; a page above it would hand the bar every drag it never laid out to absorb
-            Column(Modifier.fillMaxSize().barScroll(scroll.takeIf { multiPane })) {
-                // why: on two panes the bar spans both, holding the search whose results open over the page; on one pane the list pane has the bar
-                if (multiPane) {
-                    AppBar(title, onBack, search = searchSpec, scroll = scroll)
-                    // why: the panes start as far under the search bar as the Feed's chips do (12dp with the bar's own 4dp)
-                    Spacer(Modifier.height(Spacing.sm))
-                }
-                ListDetail(
-                    selected = section,
-                    // why: the app owns which category is open (deep links, restore)
-                    onSelect = select,
-                    tag = "settings",
-                    listWidth = Sizes.settingsNav,
-                    anchors = SettingsPaneAnchors,
-                    info = window,
-                    backOnTwoPanes = from != null,
-                    list = {
-                        Column(Modifier.fillMaxSize().barScroll(scroll.takeIf { !multiPane })) {
-                            if (!multiPane) AppBar(title, onBack, search = searchSpec, scroll = scroll)
-                            // why: with no category chosen yet two panes show the first one, as Android's own settings do, rather than an empty page; one pane shows the list
-                            val category = (section ?: SettingsSection.entries.first()).category
-                            if (multiPane) {
-                                CategoryList(categories, category, listScroll, Modifier.padding(start = margin - Spacing.md, end = Spacing.sm)) { c ->
-                                    if (c != category) onSection(c.sections.first())
-                                }
-                            } else {
-                                SettingsPage(scroll = listScroll) {
-                                    CategoryGroup.entries.forEach { group ->
-                                        SettingsGroup(Modifier.padding(vertical = Spacing.sm)) {
-                                            categories.filter { it.group == group }.forEach { c ->
-                                                SettingRow(stringResource(c.title), stringResource(c.hint), onClick = { onSection(c.sections.first()) }, leading = { CategoryIcon(c.icon) })
-                                            }
-                                        }
-                                    }
-                                }
+            ListDetail(
+                selected = section,
+                // why: the app owns which category is open (deep links, restore)
+                onSelect = select,
+                tag = "settings",
+                listWidth = Sizes.settingsNav,
+                anchors = SettingsPaneAnchors,
+                info = window,
+                backOnTwoPanes = from != null,
+                cardGap = Spacing.sm,
+                list = { pane ->
+                    Column(Modifier.fillMaxSize().barScroll(scroll)) {
+                        AppBar(title, onBack, search = searchSpec, scroll = scroll, container = MaterialTheme.colorScheme.surface) {
+                            // why: the bar leaves its actions half the margin; with none the field ends as far from the edge as it starts
+                            Spacer(Modifier.width(Spacing.sm))
+                        }
+                        CategoryList(category.takeIf { pane.twoPane }, listScroll, maxOf(Spacing.sm, pane.handleReach)) { c ->
+                            if (c != category || !pane.twoPane) onSection(c.sections.first())
+                        }
+                    }
+                },
+                detail = { picked, pane ->
+                    val shown = (picked ?: SettingsSection.entries.first()).category
+                    Column(Modifier.fillMaxSize()) {
+                        if (!pane.twoPane) AppBar(inner.title ?: stringResource(shown.title), inner.back ?: pane.back)
+                        // why: one call for both layouts, so a resize that adds or drops the list pane keeps the open page and its place; another category starts at its top
+                        key(shown) {
+                            DisposableEffect(focus) {
+                                focus.page = shown
+                                onDispose { if (focus.page == shown) focus.page = null }
                             }
+                            // why: a page opened inside the category draws its own title there, beside its back arrow
+                            SettingsPage(stringResource(shown.title).takeIf { pane.twoPane && inner.back == null }) { CategoryContent(model, shown, section, slots, onSection) }
                         }
-                    },
-                    detail = { picked, pane ->
-                        val category = (picked ?: SettingsSection.entries.first()).category
-                        // why: the page sits in its own rounded pane, as Android 16's and Mihon's list-detail settings do
-                        val rounded = if (multiPane) {
-                            Modifier.padding(end = margin, bottom = Spacing.md).clip(MaterialTheme.shapes.extraLarge).background(MaterialTheme.colorScheme.surfaceContainerLow)
-                        } else {
-                            Modifier
-                        }
-                        Column(Modifier.fillMaxSize().then(rounded)) {
-                            if (!multiPane) AppBar(inner.title ?: stringResource(category.title), inner.back ?: pane.back)
-                            // why: one call for both layouts, so a resize that adds or drops the list pane keeps the open page and its place; another category starts at its top
-                            key(category) {
-                                DisposableEffect(focus) {
-                                    focus.page = category
-                                    onDispose { if (focus.page == category) focus.page = null }
-                                }
-                                SettingsPage(stringResource(category.title).takeIf { multiPane }) { CategoryContent(model, category, section, slots, onSection) }
-                            }
-                        }
-                    },
-                )
-            }
+                    }
+                },
+            )
             LandingAnnouncement()
         }
     }
@@ -304,30 +278,60 @@ private val SettingsPaneAnchors = listOf(
     PaneExpansionAnchor.Offset.fromStart(Sizes.settingsNav + 80.dp),
 )
 
+/** The categories under the titles of their groups. [picked] is the one beside the list; null when the list has the window to itself. [end] clears the pane's handle. */
 @Composable
-private fun CategoryList(categories: List<SettingsCategory>, picked: SettingsCategory, scroll: ScrollState, modifier: Modifier, onPick: (SettingsCategory) -> Unit) = Column(
-    modifier.fillMaxHeight().verticalScroll(scroll).padding(bottom = Spacing.lg).selectableGroup(),
-) {
-    CategoryGroup.entries.forEach { group ->
-        // why: docs/ui.md, the groups have no titles; a gap sets each run apart, as the overview's rounded groups do
-        if (group != CategoryGroup.entries.first()) Spacer(Modifier.height(Spacing.md))
-        categories.filter { it.group == group }.forEach { c -> CategoryItem(c, c == picked, hintLines = 2) { onPick(c) } }
+private fun CategoryList(picked: SettingsCategory?, scroll: ScrollState, end: Dp, onPick: (SettingsCategory) -> Unit) {
+    // why: opening the list puts the focus on its first item, which must not lay that item's tooltip over the search bar; a person who moves by keyboard gets it
+    var keyboard by remember { mutableStateOf(false) }
+    Box(
+        Modifier.fillMaxSize().onPreviewKeyEvent {
+            keyboard = true
+            false
+        },
+    ) {
+        Column(Modifier.fillMaxSize().verticalScroll(scroll).padding(start = Spacing.sm, top = Spacing.sm, end = end, bottom = Spacing.lg).then(if (picked == null) Modifier else Modifier.selectableGroup())) {
+            CategoryGroup.entries.forEachIndexed { i, group ->
+                SectionListHeading(stringResource(group.title), if (i == 0) Modifier else Modifier.padding(top = Spacing.sm), MaterialTheme.typography.labelMedium)
+                SettingsCategory.entries.filter { it.group == group }.forEach { c -> CategoryItem(c, picked, keyboard) { onPick(c) } }
+            }
+        }
+        ListScrollbar(scroll, Modifier.align(Alignment.CenterEnd).fillMaxHeight())
     }
 }
 
-// why: Android 16's settings overview sets each category's icon in a tonal circle; the picked one in the side list fills it with the primary colour
+// why: the hint says what a category holds, so a setting is found without opening them all; the list shows names alone, so a hover, the keyboard's focus or a long press shows it
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun CategoryIcon(icon: ImageVector, selected: Boolean = false) = Box(
-    Modifier.size(40.dp).background(if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.secondaryContainer, CircleShape),
-    contentAlignment = Alignment.Center,
-) { Icon(icon, null, tint = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSecondaryContainer) }
+private fun CategoryItem(category: SettingsCategory, picked: SettingsCategory?, keyboard: Boolean, onClick: () -> Unit) {
+    val title = stringResource(category.title)
+    val hint = stringResource(category.hint)
+    val said = "$title, $hint"
+    val open = category == picked
+    val tip = rememberTooltipState()
+    var focused by remember { mutableStateOf(false) }
+    var pointed by remember { mutableStateOf(false) }
+    // why: the page beside the list shows what the open category holds, and a click leaves the focus on it: its tooltip would stay over its neighbour and take the click meant for it. Turning the box's input off instead builds the item anew in the middle of a press, and the click is lost
+    SideEffect(open, tip.isVisible) { if (open || (focused && !keyboard && !pointed)) tip.dismiss() }
+    TooltipBox(
+        positionProvider = TooltipDefaults.rememberTooltipPositionProvider(TooltipAnchorPosition.Above),
+        tooltip = { PlainTooltip { Text(hint) } },
+        state = tip,
+        modifier = Modifier.onFocusChanged { focused = it.hasFocus }.onPointed { pointed = it },
+    ) {
+        if (picked == null) SectionButton(title, category.icon, onClick, said) else SectionItem(title, category.icon, open, onClick, description = said)
+    }
+}
 
-// why: the hint under each category says what it holds, so a setting is found from the list without opening every category
-@Composable
-private fun CategoryItem(category: SettingsCategory, selected: Boolean, hintLines: Int, onClick: () -> Unit) = ListItem(
-    headlineContent = { Text(stringResource(category.title)) },
-    modifier = Modifier.fillMaxWidth().clip(MaterialTheme.shapes.extraLarge).selectable(selected, role = Role.Tab, onClick = onClick),
-    supportingContent = { Text(stringResource(category.hint), maxLines = hintLines, overflow = TextOverflow.Ellipsis) },
-    leadingContent = { CategoryIcon(category.icon, selected) },
-    colors = ListItemDefaults.colors(containerColor = if (selected) MaterialTheme.colorScheme.secondaryContainer else Color.Transparent),
-)
+/** Says whether a mouse rests on this or a finger holds it. */
+private fun Modifier.onPointed(change: (Boolean) -> Unit): Modifier = pointerInput(Unit) {
+    awaitPointerEventScope {
+        while (true) {
+            val event = awaitPointerEvent(PointerEventPass.Initial)
+            when (event.type) {
+                PointerEventType.Enter, PointerEventType.Press -> change(true)
+                PointerEventType.Exit -> change(false)
+                PointerEventType.Release -> change(event.changes.any { it.type == PointerType.Mouse })
+            }
+        }
+    }
+}

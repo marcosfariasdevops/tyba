@@ -14,6 +14,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ContentVisibility
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.HiddenBy
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.SfwModePref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.SfwStyle
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.parseUnsignedExtension
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.FeedKind
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.ScoreScale
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.ScoreScaleTypes
@@ -32,6 +33,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
@@ -245,6 +247,28 @@ class TrackingViewModelTest : UiTest() {
         val vm = viewModel(graph)
         val offered = vm.uiState.first { it.continuing.isNotEmpty() }.continuing.single()
         assertNull(vm.next(checkNotNull(offered.work)))
+    }
+
+    // why: an extension's call has a timeout, which the test clock of runTest would run out at once
+    @Test fun aTapOnAContinueCardLooksForTheNextEntryHoweverFarItIs() = runBlocking<Unit> {
+        val graph = testGraph()
+        val manifest = """{"id":"s","name":"S","version":"1.0.0","minApi":"2.0.0","audience":"general","domains":["s.test"],"capabilities":["detail"]}"""
+        val code = """globalThis.extension = {
+  async series(id) { return { id, title: "Work a", url: "https://s.test/a", type: "video", sections: [{ id: "s1", title: "Season 1", number: 1 }] }; },
+  async section(seriesId, sectionId, cursor) {
+    const n = Number(cursor || 1);
+    if (n === 9) throw new Error("down");
+    const entry = { seriesId: "a", seriesTitle: "Work a", sectionId: "s1", section: 1, number: n };
+    return { items: [{ id: "a-" + n, type: "video", title: "E" + n, url: "https://s.test/" + n, entry }], nextCursor: String(n + 1) };
+  } };"""
+        graph.extensions.installUnsigned(parseUnsignedExtension(manifest.encodeToByteArray(), code.encodeToByteArray()), approved = setOf("s.test"))
+        val vm = trackingViewModel(graph)
+        suspend fun after(n: Int): String? {
+            graph.db.history().upsert(opened(finished = true).copy(itemId = "a-$n", lastWatchedAtMillis = 5L + n, entry = EntryRef("a", "Work a", "s1", 1, n.toDouble())))
+            return vm.next(work("a"))?.itemId
+        }
+        assertEquals("a-8", after(7))
+        assertNull(after(8), "the page with the next one does not load, so the work's page opens and not the finished entry")
     }
 
     private val erotica = opened(finished = false).copy(contentRating = ContentRating.EROTICA)

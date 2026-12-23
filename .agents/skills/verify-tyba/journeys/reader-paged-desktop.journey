@@ -7,10 +7,12 @@ click Browse
 click Fake Channel
 click Comics
 card Fixture Comic
-expect Start reading · Vol. 1 Ch. 1
+expect Continue · Vol. 1 Ch. 1      # the seeded history holds a page of it
 shot series-page
-click Start reading · Vol. 1 Ch. 1
+click Continue · Vol. 1 Ch. 1
 wait 1500
+key Home
+wait 1000
 shot cover-alone
 key Left           # right to left: the left arrow turns forward
 wait 1000
@@ -23,9 +25,9 @@ wait 1000
 shot spread-rtl
 desc Close the reader
 wait 1000
-expect Continue reading · Vol. 1 Ch. 1
+expect Continue · Vol. 1 Ch. 1
 shot series-continue
-click Continue reading · Vol. 1 Ch. 1
+click Continue · Vol. 1 Ch. 1
 wait 1500
 shot resumed-on-the-spread
 key End
@@ -38,5 +40,6 @@ key Left
 wait 1000
 desc Close the reader
 library History
+desc Show Chapters      # the two chapters fold into the work's one card
 expect-card Chapter 2
 shot history-page-progress   # the rows read "Fixture Comic · Vol. 1 Ch. 2 · p. 2/4"

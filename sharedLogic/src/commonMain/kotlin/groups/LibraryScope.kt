@@ -18,6 +18,7 @@ public enum class TagState { OFF, INCLUDED, EXCLUDED }
 /** A tag the Feed and the Subscriptions scope offer as a filter chip. */
 public sealed interface ScopeTag {
     public data class Group(val id: Long) : ScopeTag
+    public data class Source(val id: String) : ScopeTag
     public data class Category(val name: String) : ScopeTag
     public data class Type(val type: ContentType) : ScopeTag
 
@@ -28,7 +29,7 @@ public sealed interface ScopeTag {
 
 /**
  * A library scope: the [selection] that narrows the Feed or the Subscriptions list, with every pick the [ScopeChoices]
- * no longer offer already dropped, and the chips to show. [withTag] and [toggleSource] return the next selection.
+ * no longer offer already dropped, and the chips to show. [withTag] returns the next selection.
  */
 public class LibraryScope internal constructor(public val selection: FeedFilter, private val choices: ScopeChoices?) {
     /** Null until the choices have loaded. */
@@ -36,13 +37,17 @@ public class LibraryScope internal constructor(public val selection: FeedFilter,
     public val categories: List<String> get() = choices?.categories.orEmpty()
     public val group: Group? get() = groups?.firstOrNull { it.id == selection.groupId }
 
-    public fun toggleSource(source: String): FeedFilter = selection.copy(sources = selection.sources.toggle(source))
-
     /** Where [tag] stands for this scope: excluded when in its excluded set, included when picked, else off. */
     public fun tagState(tag: ScopeTag): TagState = when (tag) {
         is ScopeTag.Group -> when {
             tag.id in selection.excludedGroups -> TagState.EXCLUDED
             tag.id == selection.groupId -> TagState.INCLUDED
+            else -> TagState.OFF
+        }
+
+        is ScopeTag.Source -> when (tag.id) {
+            in selection.excludedSources -> TagState.EXCLUDED
+            in selection.sources -> TagState.INCLUDED
             else -> TagState.OFF
         }
 
@@ -77,6 +82,12 @@ public class LibraryScope internal constructor(public val selection: FeedFilter,
             TagState.OFF -> selection.copy(groupId = selection.groupId.takeUnless { it == tag.id }, excludedGroups = selection.excludedGroups - tag.id)
             TagState.INCLUDED -> selection.copy(groupId = tag.id, excludedGroups = selection.excludedGroups - tag.id)
             TagState.EXCLUDED -> selection.copy(groupId = selection.groupId.takeUnless { it == tag.id }, excludedGroups = selection.excludedGroups + tag.id)
+        }
+
+        is ScopeTag.Source -> when (state) {
+            TagState.OFF -> selection.copy(sources = selection.sources - tag.id, excludedSources = selection.excludedSources - tag.id)
+            TagState.INCLUDED -> selection.copy(sources = selection.sources + tag.id, excludedSources = selection.excludedSources - tag.id)
+            TagState.EXCLUDED -> selection.copy(sources = selection.sources - tag.id, excludedSources = selection.excludedSources + tag.id)
         }
 
         is ScopeTag.Category -> when (state) {
@@ -123,5 +134,3 @@ public fun FeedFilter.within(choices: ScopeChoices?): LibraryScope {
     }
     return LibraryScope(copy(groupId = groupId, excludedGroups = excludedGroups, categories = categories, excludedCategories = excludedCategories), choices)
 }
-
-private fun <T> Set<T>.toggle(v: T) = if (v in this) this - v else this + v

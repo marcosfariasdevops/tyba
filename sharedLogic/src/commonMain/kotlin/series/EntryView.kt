@@ -3,7 +3,7 @@ package io.gitlab.marcosfariasdev.tyba.sharedlogic.series
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Item
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.chapterRanges
 
-/** The order a volume's entries are listed in: as the source lists them, which is reading order, or the other way round. */
+/** The order a volume's entries are listed in: as the source lists them or the user put them in a volume of their own, or the other way round. */
 public enum class EntryOrder { READING, NEWEST_FIRST }
 
 /**

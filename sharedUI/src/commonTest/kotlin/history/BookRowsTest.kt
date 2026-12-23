@@ -1,7 +1,7 @@
 package io.gitlab.marcosfariasdev.tyba.sharedui.history
 
 import androidx.compose.ui.test.ExperimentalTestApi
-import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.unit.dp
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.EntryRef
@@ -31,7 +31,7 @@ class BookRowsTest : UiTest() {
             lib.prefs.set(LayoutScreen.HISTORY.pref, FeedDensity.AUTO)
         }
         setContent { TestHost(lib, shell = testShell(expanded = true)) { HistoryScreen({}, 800.dp, SectionBar("History", null), testHistoryViewModel(lib)) } }
-        waitUntil(timeoutMillis = 15_000) { onAllNodes(hasText(text, substring = true), useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty() }
+        waitUntil(timeoutMillis = 15_000) { onAllNodes(hasContentDescription(text, substring = true)).fetchSemanticsNodes().isNotEmpty() }
     }
 
     @Test fun aBookRowWithAnEntryShowsChapterAndPercent() = rowShows(
@@ -46,6 +46,6 @@ class BookRowsTest : UiTest() {
 
     @Test fun aComicRowStillShowsThePage() = rowShows(
         HistoryEntry("s", "c1", ContentType.COMIC, "Moon", "u", positionMillis = 7, durationMillis = 20, lastWatchedAtMillis = 1, entry = EntryRef("cm", "Moon", null, 1, 3.0)),
-        "8 / 20",
+        "Ch. 3 · p. 8/20",
     )
 }

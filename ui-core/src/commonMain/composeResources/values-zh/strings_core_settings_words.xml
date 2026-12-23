@@ -57,6 +57,7 @@
     <string name="settings_words_about">版本、开源、GitHub、支持、帮助、许可证</string>
     <string name="settings_words_mode">深色、浅色、夜间、dark</string>
     <string name="settings_words_pause_history">无痕、隐身、私密模式、incognito</string>
+    <string name="settings_words_autoplay">连播、连续播放、下一集、播放下一个、播完停止、autoplay</string>
     <string name="settings_words_keep_awake">屏幕常亮、休眠、熄屏</string>
     <string name="settings_words_diagnostics">日志、调试、崩溃、错误、报告、logs</string>
     <string name="settings_words_changelog">更新日志、新功能、版本</string>

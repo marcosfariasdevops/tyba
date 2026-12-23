@@ -102,6 +102,21 @@ class InboxReleasesTest {
         subSource = item.source, subCreatorId = item.creatorId, ackAtMillis = null, ackOrigin = origin,
     )
 
+    @Test fun theGroupsOfAnEntryAreTheOnesWhereACopyIsPendingWhateverItsKey() = runTest {
+        val lib = linkedSeries()
+        val acknowledged = lib.acknowledgedOlderRelease()
+        val pending = acknowledged.pendingCopy(newer, "device-1:12")
+        lib.db.inbox().insertIgnore(listOf(acknowledged.pendingCopy(a, "device-2:12"), pending))
+        fun series(sub: Subscription) = InboxGroupKey.Series(WorkKey(sub.source, sub.creatorId))
+
+        assertEquals(setOf<InboxGroupKey>(series(other), series(preferred)), lib.inbox.groupsOf(pending))
+
+        lib.inbox.acknowledge(setOf("device-2:12"), InboxAckOrigin.OPEN)
+        assertEquals(setOf<InboxGroupKey>(series(other)), lib.inbox.groupsOf(pending))
+        val alone = lib.db.inbox().list().single { it.itemId == "a13" }
+        assertEquals(setOf<InboxGroupKey>(series(preferred)), lib.inbox.groupsOf(alone))
+    }
+
     @Test fun anUndoneCopyKeepsAPlainPendingCopyBesideAnAcknowledgedOne() = runTest {
         val lib = linkedSeries()
         val acknowledged = lib.acknowledgedOlderRelease()

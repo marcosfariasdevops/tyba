@@ -87,6 +87,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalShell
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SelectionActions
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SeriesItemsUi
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SeriesRoute
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.ShelfTools
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ShelfWords
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SourceRecovery
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Spacing
@@ -96,8 +97,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.ViewAction
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.VolumeActions
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.VolumeDialog
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.VolumeDialogs
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.atLeastExpanded
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.atLeastMedium
-import io.gitlab.marcosfariasdev.tyba.sharedui.core.barScroll
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.gridLayout
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.label
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.loadingEntries
@@ -112,7 +113,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberTitleLanguage
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberTitleLanguageChipState
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.sectionLabel
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.seriesBody
-import io.gitlab.marcosfariasdev.tyba.sharedui.core.shelfLayout
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.show
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.shows
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.sourceImageModel
@@ -124,6 +124,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.detail.DetailContents
 import io.gitlab.marcosfariasdev.tyba.sharedui.detail.DetailPage
 import io.gitlab.marcosfariasdev.tyba.sharedui.detail.DetailSection
 import io.gitlab.marcosfariasdev.tyba.sharedui.detail.DetailSections
+import io.gitlab.marcosfariasdev.tyba.sharedui.detail.rememberDetailPageState
 import io.gitlab.marcosfariasdev.tyba.sharedui.library.rememberBookFilePicker
 import io.gitlab.marcosfariasdev.tyba.sharedui.medialink.AddToMediaLinkScreen
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
@@ -131,6 +132,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.local_not_here
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.local_open_file
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.local_remove
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.local_remove_confirm
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.series_continue_none
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.series_download_all_count
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.series_download_confirm
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.series_download_count
@@ -147,10 +149,12 @@ import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.book_toc
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.common_all
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.common_cancel
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.common_failed
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.series_failed
 import kotlinx.coroutines.launch
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.todayIn
+import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.getPluralString
 import org.jetbrains.compose.resources.getString
 import org.jetbrains.compose.resources.pluralStringResource
@@ -208,6 +212,13 @@ internal fun SeriesScreen(
             notices.show(if (n == 0) getString(Res.string.series_download_nothing) else getPluralString(body.words.queued, n, n))
         }
     }
+    val carryingOn = rememberActionRunner(report = { notices.show(getString(CoreRes.string.common_failed, it)) })
+    val carryOn: () -> Unit = {
+        carryingOn.run {
+            val next = viewModel.entryToContinue()
+            if (next != null) onPlay(next) else notices.show(getString(Res.string.series_continue_none))
+        }
+    }
     val downloadChapters: (List<SeriesChapter>) -> Unit = { chapters -> queue { viewModel.downloadChapters(chapters) } }
     val downloadVolume: (Volume) -> Unit = { v ->
         body.shelf?.let { shelf -> queue { viewModel.downloadChapters(shelf.toDownload(v.id).map { SeriesChapter(it, false, false) }) } }
@@ -240,6 +251,9 @@ internal fun SeriesScreen(
         val width = maxWidth
         // why: docs/ui.md, the page can be a detail pane, so its bar follows the page's own size class: below medium the chip's More languages button is in the overflow
         val chipMoreInline = paneSizeClass(width).atLeastMedium
+        // why: the bar is over the contents alone where the page has its header beside them, so it holds their tools
+        val beside = paneSizeClass(width).atLeastExpanded
+        val page = rememberDetailPageState()
         val scroll = rememberBarScroll(BarKind.Small)
         val detail = seriesDetail(
             route,
@@ -248,6 +262,7 @@ internal fun SeriesScreen(
             titleLanguage,
             SeriesDetailEvents(
                 play = onPlay,
+                carryOn = carryOn.takeUnless { carryingOn.busy },
                 show = viewModel::show,
                 volume = { volumeDialog = it },
                 pickCover = pickCover,
@@ -289,12 +304,13 @@ internal fun SeriesScreen(
             } else if (isBook) {
                 bookContents(info?.contents, shelfState?.progress?.get(route.seriesId), body.first?.let { book -> { offset: Int -> onPlayFrom(book, offset.toLong()) } })
             } else {
-                seriesBody(body, layout, volumeActions, rating, ownTabs = false, onPlay)
+                // why: the bar of a selection takes the place of the tools, and a selection is narrowed with them
+                seriesBody(body, layout, volumeActions, rating, ownTabs = false, barTools = beside && shelfState?.selected.isNullOrEmpty(), onPlay)
             }
         }
         val contents = DetailContents(
             stringResource(if (isLocal) CoreRes.string.book_toc else body.terms.entry.titleRes()),
-            { w -> if (body.shelved || body.audio) shelfLayout(w) else gridLayout(settings.density, w) },
+            { w -> if (body.shelved || body.audio) body.layout(w) else gridLayout(settings.density, w) },
             items = rows,
             sections = sections,
             loading = body.loadingEntries,
@@ -303,12 +319,12 @@ internal fun SeriesScreen(
             detail,
             "series",
             viewModel::sfwOff,
-            bar = { title ->
+            bar = { bar ->
                 Column {
                     if (shelfState != null && shelfState.selected.isNotEmpty()) {
                         ChapterSelectionBar(body.words, shelfState.selectedEntries, { body.shelf?.clearSelection() }, select)
                     } else {
-                        AppBar(title, onBack = onBack, scroll = scroll) {
+                        AppBar(bar.title, onBack = onBack, scroll = scroll, container = bar.container) {
                             if (titleLanguage.visible) {
                                 TitleLanguageChip(titleLanguage, Modifier.padding(start = Spacing.sm), chipState, showMoreButton = chipMoreInline)
                             }
@@ -316,12 +332,15 @@ internal fun SeriesScreen(
                                 WorkLanguagesAction(s, settings.workLanguages, settings.readingLanguages) { tags -> viewModel.pickLanguages(s, tags) }
                             }
                             if (!body.shelved && !body.audio) ViewAction(LayoutScreen.SERIES, settings.density, width, viewModel::setDensity)
+                            if (bar.beside && !isBook) ShelfTools(body, volumeActions, bar.rating) { scope.launch { page.contentsGrid.animateScrollToItem(0) } }
+                            bar.actions()
                         }
                     }
                     LoadingBar(refreshing)
                 }
             },
-            modifier = Modifier.barScroll(scroll),
+            barScroll = scroll,
+            state = page,
             contents = contents,
             refreshing = refreshing,
             onRefresh = viewModel::refresh,
@@ -339,7 +358,7 @@ internal fun SeriesScreen(
             onReset = if (customCover != null) viewModel::resetCover else null,
         ) { viewModel.hide(SeriesDialog.COVER) }
     }
-    if (state.shows(SeriesDialog.DOWNLOAD)) series?.let { s -> DownloadChaptersSheet(body.words, s.id, { viewModel.seriesChapters(s.title) }, downloadChapters) { viewModel.hide(SeriesDialog.DOWNLOAD) } }
+    if (state.shows(SeriesDialog.DOWNLOAD)) series?.let { s -> DownloadChaptersSheet(body.words, body.unfinishedLabel, body.finishedLabel, s.id, { viewModel.seriesChapters(s.title) }, downloadChapters) { viewModel.hide(SeriesDialog.DOWNLOAD) } }
     if (state.shows(SeriesDialog.LINK) && !blurred) {
         val s = series
         val member = NewMember(
@@ -407,12 +426,20 @@ internal fun SeriesScreen(
 }
 
 /**
- * The entry picker of a shelved series (#150, docs/library.md): which chapters or episodes (unread, read or all) and how many, over every entry of the series
+ * The entry picker of a shelved series or a podcast (#150, docs/library.md): which chapters or episodes ([unfinished], [finished] or all) and how many, over every entry of the series
  * ([loadChapters]), skipping the ones already downloaded; [onDownload] queues the pick.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun DownloadChaptersSheet(words: ShelfWords, seriesId: String, loadChapters: suspend () -> List<SeriesChapter>, onDownload: (List<SeriesChapter>) -> Unit, onDismiss: () -> Unit) {
+private fun DownloadChaptersSheet(
+    words: ShelfWords,
+    unfinished: StringResource,
+    finished: StringResource,
+    seriesId: String,
+    loadChapters: suspend () -> List<SeriesChapter>,
+    onDownload: (List<SeriesChapter>) -> Unit,
+    onDismiss: () -> Unit,
+) {
     var set by rememberSaveable { mutableStateOf(ChapterSet.UNREAD) }
     // why: 0 is "all"; a primitive state avoids boxing a nullable Int
     var limit by rememberSaveable { mutableIntStateOf(10) }
@@ -433,7 +460,7 @@ private fun DownloadChaptersSheet(words: ShelfWords, seriesId: String, loadChapt
         Column(Modifier.padding(horizontal = Spacing.xl).padding(bottom = Spacing.xl).testTag("series-download-sheet")) {
             Text(stringResource(words.pickTitle), Modifier.semantics { heading() }, style = MaterialTheme.typography.titleLarge)
             label(stringResource(words.pickWhich))
-            val sets = listOf(ChapterSet.UNREAD to words.pickUnfinished, ChapterSet.READ to words.pickFinished, ChapterSet.ALL to CoreRes.string.common_all)
+            val sets = listOf(ChapterSet.UNREAD to unfinished, ChapterSet.READ to finished, ChapterSet.ALL to CoreRes.string.common_all)
             SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
                 sets.forEachIndexed { i, (v, name) ->
                     SegmentedButton(set == v, { set = v }, SegmentedButtonDefaults.itemShape(i, sets.size)) { Text(stringResource(name), maxLines = 1) }

@@ -14,7 +14,8 @@ import kotlinx.coroutines.flow.Flow
  * One SQL-grouped part of a pending Inbox group ([isSeries] 1 for a series work, 0 for a followed publisher): its entries of one [source],
  * [contentRating], [type] and follow ([subSource], [subCreatorId]). An entry is in exactly one part, so the counts of a group's parts add up.
  * [videoSeries] says that they are videos or lives of a series, whose family is not the one of standalone videos.
- * Read per entry, a part is one entry, with its title and creator in [entryTitle] and [entryCreator]; else both are null.
+ * Read per entry, a part is one entry, with its title and creator in [entryTitle] and [entryCreator]; else both are null. [streamTimes] are the event
+ * times of a live part's streams, joined by commas, for the read that tells which of them run ([InboxDao.pendingGroupParts]); null in any other.
  */
 public data class InboxGroupRow(
     val isSeries: Int,
@@ -32,6 +33,7 @@ public data class InboxGroupRow(
     val entryTitle: String? = null,
     val entryCreator: String? = null,
     val videoSeries: Boolean = false,
+    val streamTimes: String? = null,
 )
 
 /**
@@ -81,15 +83,17 @@ private const val SHOWN_ROW: String =
 private const val COPY_RANK: String = "(CASE WHEN instr(e.entryKey, e.source || ':') = 1 THEN 0 ELSE 1 END)"
 private const val OTHER_RANK: String = "(CASE WHEN instr(o.entryKey, o.source || ':') = 1 THEN 0 ELSE 1 END)"
 
-// why: one pending row per entry key among the shown follows, the preferred source's, then the lowest source and item id, so every list
-// and count is deterministic and an entry stays while any follow that holds it is shown
-private const val ONE_PER_ENTRY: String =
-    "NOT EXISTS (SELECT 1 FROM inbox_events o " +
+private const val BETTER_COPY: String =
+    "SELECT 1 FROM inbox_events o " +
         "JOIN follow_states fo ON fo.source = o.subSource AND fo.creatorId = o.subCreatorId AND fo.generation = o.generation " +
         "WHERE o.entryKey = e.entryKey AND o.ackAtMillis IS NULL " +
         "AND NOT EXISTS (SELECT 1 FROM subscriptions os WHERE os.source = o.subSource AND os.creatorId = o.subCreatorId AND os.showInInbox = 0) " +
         "AND ($OTHER_RANK < $COPY_RANK OR ($OTHER_RANK = $COPY_RANK " +
-        "AND (o.source < e.source OR (o.source = e.source AND o.itemId < e.itemId)))))"
+        "AND (o.source < e.source OR (o.source = e.source AND o.itemId < e.itemId))))"
+
+// why: one pending row per entry key among the shown follows, the preferred source's, then the lowest source and item id, so every list
+// and count is deterministic and an entry stays while any follow that holds it is shown
+private const val ONE_PER_ENTRY: String = "NOT EXISTS (" + BETTER_COPY + ")"
 
 /** The rows the Inbox lists and counts: one pending row per logical entry, of a follow the Inbox shows. */
 internal const val PENDING_ENTRY: String = SHOWN_ROW + " AND " + PENDING_ROW + " AND " + ONE_PER_ENTRY
@@ -173,6 +177,7 @@ public interface InboxDao {
             "MIN($EVENT_AT) AS oldestPendingAtMillis, " +
             "MAX(CASE WHEN :perEntry THEN e.title END) AS entryTitle, " +
             "MAX(CASE WHEN :perEntry THEN e.creatorName END) AS entryCreator, " +
+            "GROUP_CONCAT(CASE WHEN e.type = 'LIVE' THEN $EVENT_AT END) AS streamTimes, " +
             "$SERIES_EVENT AS videoSeries " +
             "FROM inbox_events e JOIN follow_states f ON f.source = e.subSource AND f.creatorId = e.subCreatorId AND f.generation = e.generation " +
             "WHERE $PENDING_ENTRY AND $SHOWN_KIND GROUP BY isSeries, groupSource, groupKeyId, e.source, e.contentRating, e.type, e.subSource, e.subCreatorId, videoSeries, " +
@@ -217,12 +222,16 @@ public interface InboxDao {
     )
     public fun observePublisherEntries(subSource: String, subCreatorId: String, showShorts: Boolean, showLives: Boolean, showMembersOnly: Boolean): Flow<List<InboxEvent>>
 
-    /** The pending entries the Inbox lists of the follows whose `feedKey`s are [members], dated at or after [sinceMillis], for the Feed's highlights. */
+    /**
+     * The pending entries the Inbox lists of the follows whose `feedKey`s are [members], dated at or after [sinceMillis], for the Feed's highlights. A copy on
+     * one of [excludedSources] stands for no entry, so the entry keeps its next copy, as in the Inbox under the same picks.
+     */
     @Query(
         "SELECT e.* FROM inbox_events e JOIN follow_states f ON f.source = e.subSource AND f.creatorId = e.subCreatorId AND f.generation = e.generation " +
-            "WHERE $PENDING_ENTRY AND $SHOWN_KIND AND (e.subSource || char(31) || e.subCreatorId) IN (:members) AND $EVENT_AT >= :sinceMillis",
+            "WHERE $SHOWN_ROW AND $PENDING_ROW AND NOT EXISTS ($BETTER_COPY AND o.subSource NOT IN (:excludedSources)) AND $SHOWN_KIND " +
+            "AND (e.subSource || char(31) || e.subCreatorId) IN (:members) AND $EVENT_AT >= :sinceMillis",
     )
-    public fun observePendingSince(members: List<String>, sinceMillis: Long, showShorts: Boolean, showLives: Boolean, showMembersOnly: Boolean): Flow<List<InboxEvent>>
+    public fun observePendingSince(members: List<String>, excludedSources: List<String>, sinceMillis: Long, showShorts: Boolean, showLives: Boolean, showMembersOnly: Boolean): Flow<List<InboxEvent>>
 
     /** The pending events of [entryKeys] in their follows' current generations, those of follows the Inbox hides included, so a copy never outlives its entry. */
     @Query(

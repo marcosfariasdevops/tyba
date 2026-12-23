@@ -85,6 +85,7 @@ import io.gitlab.marcosfariasdev.tyba.featurereader.resources.book_reader_next
 import io.gitlab.marcosfariasdev.tyba.featurereader.resources.book_reader_not_on_device
 import io.gitlab.marcosfariasdev.tyba.featurereader.resources.book_reader_unsupported
 import io.gitlab.marcosfariasdev.tyba.featurereader.resources.reader_close
+import io.gitlab.marcosfariasdev.tyba.featurereader.resources.reader_next_failed
 import io.gitlab.marcosfariasdev.tyba.featurereader.resources.reader_read_next
 import io.gitlab.marcosfariasdev.tyba.featurereader.resources.reader_retry
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.BOOK_TEXT_SIZE_DEFAULT
@@ -111,6 +112,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.BookScreen
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.BookStatusBarPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.BookTextSizePref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.BookThemePref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.LOCAL_SOURCE
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.LocalBookRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.MeasuredBlock
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.OpenedBook
@@ -169,11 +171,16 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.entryLabel
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.openWeb
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.paneSizeClass
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberPref
+import io.gitlab.marcosfariasdev.tyba.sharedui.reader.AwaitedChapter
 import io.gitlab.marcosfariasdev.tyba.sharedui.reader.InfoWork
+import io.gitlab.marcosfariasdev.tyba.sharedui.reader.Lookup
 import io.gitlab.marcosfariasdev.tyba.sharedui.reader.ReaderInfo
 import io.gitlab.marcosfariasdev.tyba.sharedui.reader.ReaderInfoEvents
 import io.gitlab.marcosfariasdev.tyba.sharedui.reader.ReaderPlayer
 import io.gitlab.marcosfariasdev.tyba.sharedui.reader.TapZonesOverlay
+import io.gitlab.marcosfariasdev.tyba.sharedui.reader.awaitedStep
+import io.gitlab.marcosfariasdev.tyba.sharedui.reader.barsFloat
+import io.gitlab.marcosfariasdev.tyba.sharedui.reader.panelSpace
 import io.gitlab.marcosfariasdev.tyba.sharedui.reader.rememberReaderPref
 import io.gitlab.marcosfariasdev.tyba.sharedui.reader.rememberTapZonesHint
 import io.gitlab.marcosfariasdev.tyba.sharedui.reader.tapZoneActions
@@ -236,6 +243,7 @@ class BookReaderActions(
     val setHighlightNote: (id: String, note: String?) -> Unit,
     val useDefaults: () -> Unit,
     val work: suspend () -> Series?,
+    val lookNext: () -> Unit,
     val info: ReaderInfoEvents,
 )
 
@@ -253,6 +261,7 @@ private fun BookReaderViewModel.actions() = BookReaderActions(
     ::setHighlightNote,
     ::useDefaults,
     ::work,
+    ::lookNext,
     info,
 )
 
@@ -436,6 +445,9 @@ class BookReaderMoves {
     var local: ((BookPosition) -> Unit)? = null
 }
 
+/** What stands beside the page, or over it on a small window. */
+private enum class BookPanel { SETTINGS, CONTENTS }
+
 @OptIn(FlowPreview::class)
 @Composable
 private fun BookReaderReady(
@@ -463,9 +475,13 @@ private fun BookReaderReady(
     var offset by remember { mutableIntStateOf(startOffset.coerceIn(0, length)) }
     var atEnd by remember { mutableStateOf(false) }
     var chrome by remember { mutableStateOf(true) }
-    var settingsOpen by remember { mutableStateOf(false) }
-    var tocOpen by remember { mutableStateOf(false) }
+    var panel by remember { mutableStateOf<BookPanel?>(null) }
+    val toggle = { which: BookPanel -> panel = which.takeIf { it != panel } }
     var searchOpen by remember { mutableStateOf(false) }
+    val find = {
+        panel = null
+        searchOpen = true
+    }
     var note by remember { mutableStateOf<BookNote?>(null) }
     val timeIndex by produceState<BookReadingTimeIndex?>(null, doc) {
         value = actions.timeIndex(doc)
@@ -539,7 +555,9 @@ private fun BookReaderReady(
             }
         }
     }
-    val next = uiState.next
+    val next = uiState.next.item
+    // why: opening the book looks only a few pages on for the next entry; the rest of the way waits until its end page
+    SideEffect(atEnd, uiState.next.lookup) { if (atEnd && uiState.next.lookup == Lookup.PAUSED) actions.lookNext() }
     val terms = Terms.of(ContentType.BOOK)
     val nextLabel = next?.let { n -> n.entry?.let { entryLabel(terms, it.section, it.number) } ?: n.title }
     val readNext: () -> Unit = {
@@ -553,9 +571,12 @@ private fun BookReaderReady(
             }
         }
     }
-    val endPage: @Composable (Modifier) -> Unit = { BookEndPage(nextLabel, readNext, close, it) }
+    // why: a next entry asked for with its button before it was found opens once it is, unless the reader turned the page meanwhile
+    val awaited = remember(offset) { AwaitedChapter() }
+    val stepOn = awaitedStep(uiState.next, end = true, awaited, actions.lookNext) { readNext() }
+    val endPage: @Composable (Modifier) -> Unit = { BookEndPage(nextLabel, uiState.next.lookup, readNext, actions.lookNext, close, it) }
     val onRead = { at: Int, end: Boolean ->
-        if (!settingsOpen && !tocOpen && !infoOpen && note == null) {
+        if (panel == null && !infoOpen && note == null) {
             timeIndex?.let { pace.advance(it, at, bookReadingClock()) }
         }
         offset = at
@@ -574,9 +595,7 @@ private fun BookReaderReady(
             { jumpWithHistory(BookPosition(currentChapter + 1, 0)) }
         }
 
-        next != null -> readNext
-
-        else -> null
+        else -> stepOn
     }
 
     val handleEscape = {
@@ -585,8 +604,7 @@ private fun BookReaderReady(
             searchOpen -> searchOpen = false
             note != null -> note = null
             infoOpen -> openInfo(false)
-            settingsOpen -> settingsOpen = false
-            tocOpen -> tocOpen = false
+            panel != null -> panel = null
             prefs.fullscreen.value -> prefs.fullscreen.set(false)
             else -> close()
         }
@@ -595,9 +613,9 @@ private fun BookReaderReady(
 
     val rtl = prefs.flow == BookFlow.PAGED && doc.rightToLeft
     val focus = remember { FocusRequester() }
-    // why: a sheet takes the focus while it is open, and the keys turn pages again once it closes
-    DisposableEffect(settingsOpen, tocOpen, searchOpen, note != null, speechControlsOpen, infoOpen) {
-        if (!settingsOpen && !tocOpen && !searchOpen && note == null && !speechControlsOpen && !infoOpen) focus.requestFocus() else pace.reset()
+    // why: a panel takes the focus while it is open, and the keys turn pages again once it closes
+    DisposableEffect(panel, searchOpen, note != null, speechControlsOpen, infoOpen) {
+        if (panel == null && !searchOpen && note == null && !speechControlsOpen && !infoOpen) focus.requestFocus() else pace.reset()
         onDispose {}
     }
     val tapMode = when {
@@ -647,15 +665,15 @@ private fun BookReaderReady(
 
                 BookKeyAction.FONT_RESET -> prefs.fontSize.set(BOOK_TEXT_SIZE_DEFAULT)
 
-                BookKeyAction.FIND -> searchOpen = true
+                BookKeyAction.FIND -> find()
 
                 BookKeyAction.TOGGLE_FULLSCREEN -> prefs.fullscreen.set(!prefs.fullscreen.value)
 
-                BookKeyAction.TOGGLE_TOC -> tocOpen = !tocOpen
+                BookKeyAction.TOGGLE_TOC -> toggle(BookPanel.CONTENTS)
 
                 BookKeyAction.TOGGLE_BOOKMARK -> marks.toggle(offsetNow)
 
-                BookKeyAction.TOGGLE_SETTINGS -> settingsOpen = !settingsOpen
+                BookKeyAction.TOGGLE_SETTINGS -> toggle(BookPanel.SETTINGS)
 
                 BookKeyAction.CYCLE_SPREAD -> if (prefs.flow == BookFlow.PAGED) prefs.pagesPerScreen.set(cyclePagesPerScreen(prefs.pagesPerScreen.value))
 
@@ -672,6 +690,8 @@ private fun BookReaderReady(
             // why: the page is read, not pointed at; its tap zones turn pages like the arrow keys, so the pointer stays an arrow
             Modifier.fillMaxSize().pointerHoverIcon(PointerIcon.Default).pointerInput(prefs.zones, tapMode, moves) {
                 detectTapGestures { at ->
+                    // why: the page stays in use beside an open panel, so a tap on it gives it the keys back
+                    focus.requestFocus()
                     when (tapAction(prefs.zones, tapMode, at.x / size.width, at.y / size.height)) {
                         TapAction.MENU -> chrome = !chrome
                         TapAction.NEXT -> moves.turn(1)
@@ -699,53 +719,65 @@ private fun BookReaderReady(
             }
         }
         val chapterTitle = doc.chapters.getOrNull(currentChapter)?.title?.takeIf { it != workTitle }
-        AnimatedVisibility(!chrome && prefs.statusBar, Modifier.align(Alignment.BottomCenter), enter = fadeIn(), exit = fadeOut()) {
+        // why: a book from a file is one entry of its own, whose number says nothing
+        val entryLabel = item.entry?.takeIf { item.source != LOCAL_SOURCE }?.let { entryLabel(terms, it.section, it.number) }
+        val remaining = timeIndex?.remaining(offset, pace.wordsPerMinute)
+        val beside = panelSpace(panel != null)
+        // why: a start made anew at each turn of the page would draw the top bar again with it
+        val watchStart = remember(together, item, doc) {
+            together.start(item, reader = {
+                val section = doc.positionOf(offsetNow).chapter
+                ReaderPosition(section, (offsetNow - doc.chapterStart(section)).toLong())
+            })
+        }
+        AnimatedVisibility(!chrome && prefs.statusBar, Modifier.align(Alignment.BottomCenter).padding(end = beside), enter = fadeIn(), exit = fadeOut()) {
             val range = if (prefs.flow == BookFlow.PAGED) pageProgress?.let { it.first to it.second } else null
             val totalPages = if (prefs.flow == BookFlow.PAGED) pageProgress?.third ?: 0 else 0
-            val remaining = timeIndex?.remaining(offset, pace.wordsPerMinute)
             BookStatusBar(chapterTitle, range, totalPages, bookPercent(offset, length), prefs.style.content, remaining)
         }
-        AnimatedVisibility(chrome && !selection.active, Modifier.align(Alignment.TopCenter), enter = fadeIn(), exit = fadeOut()) {
+        AnimatedVisibility(chrome && !selection.active, Modifier.align(Alignment.TopCenter).padding(end = beside), enter = fadeIn(), exit = fadeOut()) {
             BookTopBar(
                 workTitle,
                 chapterTitle,
                 close,
+                entryLabel = entryLabel,
                 canJumpBack = jumpHistory.isNotEmpty(),
                 onJumpBack = jumpBack,
                 fullscreen = prefs.fullscreen.value,
                 onFullscreen = { prefs.fullscreen.set(!prefs.fullscreen.value) },
                 onReadAloud = { speechControlsOpen = true }.takeIf { speech != null },
-                onFind = { searchOpen = true },
+                onFind = find,
                 bookmarked = marks.onPage(offsetNow),
                 onBookmark = { marks.toggle(offsetNow) },
                 onInfo = { openInfo(true) },
+                onWatch = watchStart,
                 together = together,
-                onWatch = together.start(item, reader = {
-                    val section = doc.positionOf(offsetNow).chapter
-                    ReaderPosition(section, (offsetNow - doc.chapterStart(section)).toLong())
-                }),
+                beside = beside,
             )
         }
-        AnimatedVisibility(chrome, Modifier.align(Alignment.BottomCenter), enter = fadeIn(), exit = fadeOut()) {
-            BookBottomBar(
-                offset,
-                length,
-                rtl,
-                { jumpWithHistory(doc.positionOf(it)) },
-                onToc = { tocOpen = true },
-                onSettings = { settingsOpen = true },
-                onPreviousChapter = prevChapterAction,
-                onNextChapter = nextChapterAction,
-            )
+        AnimatedVisibility(chrome, Modifier.align(Alignment.BottomCenter).padding(end = beside), enter = fadeIn(), exit = fadeOut()) {
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                if (remaining != null && remaining.chapterMinutes > 0 && barsFloat()) BookTimeLeft(remaining.chapterMinutes)
+                BookBottomBar(
+                    offset,
+                    length,
+                    rtl,
+                    { jumpWithHistory(doc.positionOf(it)) },
+                    onToc = { toggle(BookPanel.CONTENTS) },
+                    onSettings = { toggle(BookPanel.SETTINGS) },
+                    onPreviousChapter = prevChapterAction,
+                    onNextChapter = nextChapterAction,
+                )
+            }
         }
         if (selection.active) {
-            BookSelectionActions(actions, doc, selection, Modifier.align(Alignment.TopCenter)) { row ->
+            BookSelectionActions(actions, doc, selection, Modifier.align(Alignment.TopCenter).padding(end = beside)) { row ->
                 selection.clear()
                 editingNote = row
             }
         }
         TapZonesOverlay(zonesHint, prefs.zones, tapMode)
-        ReaderPlayer(player, rememberPref(actions.prefs, ReaderPlayerTuckPref), chrome)
+        Box(Modifier.matchParentSize().padding(end = beside)) { ReaderPlayer(player, rememberPref(actions.prefs, ReaderPlayerTuckPref), chrome) }
         if (searchOpen) {
             BookSearch(
                 doc,
@@ -769,17 +801,17 @@ private fun BookReaderReady(
             onClose = { speechControlsOpen = false },
         )
     }
-    if (settingsOpen) {
-        BookSettingsSheet(item, actions.prefs, actions.books, uiState.overridden, actions.useDefaults, onShowZones = zonesHint::show, sessionPaged = watch != null) { settingsOpen = false }
+    if (panel == BookPanel.SETTINGS) {
+        BookSettingsSheet(item, actions.prefs, actions.books, uiState.overridden, actions.useDefaults, onShowZones = zonesHint::show, sessionPaged = watch != null) { panel = null }
     }
-    if (tocOpen) {
+    if (panel == BookPanel.CONTENTS) {
         val highlights = uiState.highlights
         val rows = bookBookmarkRows(doc, marks.marks.value, length)
         BookTocSheet(
             doc.toc,
             doc.positionOf(offset),
             jumpWithHistory,
-            onDismiss = { tocOpen = false },
+            onDismiss = { panel = null },
             bookmarks = rows,
             onPickBookmark = { jumpWithHistory(doc.positionOf(it.offset)) },
             startOnBookmarks = doc.toc.isEmpty(),
@@ -832,20 +864,31 @@ fun bookLinkTarget(doc: BookDocument, current: Int, target: String): BookPositio
     return BookPosition(chapter, found.anchors[fragment] ?: 0)
 }
 
-/** The page after the last one (docs/player.md: a stop, never automatic): the next entry to read, or the end of the book. */
+/** The page after the last one (docs/player.md: a stop, never automatic): the next entry to read, the end of the book, or that the [lookup] of the entry failed, which [look] repeats. */
 @Composable
-private fun BookEndPage(nextLabel: String?, readNext: () -> Unit, close: () -> Unit, modifier: Modifier) {
+private fun BookEndPage(nextLabel: String?, lookup: Lookup, readNext: () -> Unit, look: () -> Unit, close: () -> Unit, modifier: Modifier) {
     Column(
         modifier.padding(Spacing.xl).testTag("book-end"),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(Spacing.md, Alignment.CenterVertically),
     ) {
-        if (nextLabel != null) {
-            Text(stringResource(ReaderRes.string.book_reader_next, nextLabel), style = MaterialTheme.typography.titleLarge, textAlign = TextAlign.Center)
-            Button(readNext) { Text(stringResource(ReaderRes.string.reader_read_next)) }
-        } else {
-            Text(stringResource(ReaderRes.string.book_reader_end), style = MaterialTheme.typography.titleLarge, textAlign = TextAlign.Center)
-            OutlinedButton(close) { Text(stringResource(ReaderRes.string.reader_close)) }
+        when {
+            nextLabel != null -> {
+                Text(stringResource(ReaderRes.string.book_reader_next, nextLabel), style = MaterialTheme.typography.titleLarge, textAlign = TextAlign.Center)
+                Button(readNext) { Text(stringResource(ReaderRes.string.reader_read_next)) }
+            }
+
+            lookup == Lookup.KNOWN -> {
+                Text(stringResource(ReaderRes.string.book_reader_end), style = MaterialTheme.typography.titleLarge, textAlign = TextAlign.Center)
+                OutlinedButton(close) { Text(stringResource(ReaderRes.string.reader_close)) }
+            }
+
+            lookup == Lookup.FAILED -> {
+                Text(stringResource(ReaderRes.string.reader_next_failed), style = MaterialTheme.typography.titleLarge, textAlign = TextAlign.Center)
+                Button(look) { Text(stringResource(ReaderRes.string.reader_retry)) }
+            }
+
+            else -> LoadingIndicator()
         }
     }
 }

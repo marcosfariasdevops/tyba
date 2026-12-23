@@ -33,6 +33,12 @@ class DesktopDownloadHostTest {
         assertNotNull(host.manifests)
     }
 
+    @Test fun theFreeSpaceOfAFolderNotMadeYetIsItsParents() = runBlocking {
+        val dir = createTempDirectory("free").toFile().also { it.deleteOnExit() }
+        val host = DesktopDownloadHost(dir, MutableStateFlow(false), { null }, ioDispatcher = threads.dispatcher)
+        assertTrue(assertNotNull(host.freeBytes(File(dir, "later/downloads").toOkioPath())) > 0)
+    }
+
     @Test fun cancellingKillsARunningProcessAtOnce() = runBlocking {
         val dir = createTempDirectory("ffmpeg").toFile().also { it.deleteOnExit() }
         val pidFile = File(dir, "pid")

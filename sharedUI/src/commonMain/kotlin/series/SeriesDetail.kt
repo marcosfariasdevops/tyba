@@ -24,6 +24,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.LOCAL_SOURCE
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.tagList
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ContentVisibility
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.LinkContext
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.UploadFrequency
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.frequency
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.cardShape
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.progress
@@ -46,7 +48,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.languageName
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.loadingEntries
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.offerLook
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.openWeb
-import io.gitlab.marcosfariasdev.tyba.sharedui.core.resumeText
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.resumePosition
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.sourceLabel
 import io.gitlab.marcosfariasdev.tyba.sharedui.detail.DetailAbout
 import io.gitlab.marcosfariasdev.tyba.sharedui.detail.DetailAction
@@ -67,6 +69,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.detail.DetailSynopsis
 import io.gitlab.marcosfariasdev.tyba.sharedui.detail.DetailTag
 import io.gitlab.marcosfariasdev.tyba.sharedui.detail.PublicationStatus
 import io.gitlab.marcosfariasdev.tyba.sharedui.detail.visibility
+import io.gitlab.marcosfariasdev.tyba.sharedui.filter.label
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.local_remove
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.playlists_shuffle
@@ -101,9 +104,14 @@ private val SeriesUiState.ratingPending: Boolean get() = info == null && storedR
 @ReadOnlyComposable
 internal fun SeriesUiState.blurred(source: String): Boolean = DetailIdentity("", source, rating = rating, ratingPending = ratingPending).visibility() == ContentVisibility.BLUR
 
+/** How often a followed podcast publishes, once enough of its episodes are known to tell. */
+private val SeriesUiState.schedule: UploadFrequency? get() = subscription?.takeIf { followed && info?.series?.type == ContentType.PODCAST && (it.uploadGapMillis ?: 0) > 0 }?.frequency()
+
 /** What the detail of a series asks for, as plain functions: the page and its ViewModel do it. */
 internal class SeriesDetailEvents(
     val play: (PlayItem) -> Unit,
+    /** Looks for the entry to carry on with and plays it; null while it looks. */
+    val carryOn: (() -> Unit)?,
     val show: (SeriesDialog) -> Unit,
     val volume: (VolumeDialog) -> Unit,
     val pickCover: () -> Unit,
@@ -148,13 +156,13 @@ internal fun seriesDetail(
     return DetailModel(
         identity(route, state, body, title, events),
         DetailActions(
-            primary = if (isLocal && !state.hasCopy) null else primary(state, body, isLocal, events.play),
+            primary = if (isLocal && !state.hasCopy) null else primary(state, body, isLocal, events),
             save = DetailSave(tracked?.let { trackStatusLabel(it.status, it.type) }, enabled = series != null) { events.show(SeriesDialog.EDIT) },
             // why: docs/reader.md, a book on this device has no source to follow; a follow made before can always be undone
             follow = follow.takeIf { !isLocal && (state.followed || state.canFollow) },
             secondary = when {
                 isLocal -> emptyList()
-                body.shelved -> listOf(DetailAction(stringResource(Res.string.series_download_pick), Icons.Default.Download, enabled = series != null) { events.show(SeriesDialog.DOWNLOAD) })
+                body.shelved || series?.type == ContentType.PODCAST -> listOf(DetailAction(stringResource(Res.string.series_download_pick), Icons.Default.Download, enabled = series != null) { events.show(SeriesDialog.DOWNLOAD) })
                 series?.type == ContentType.MUSIC -> listOf(shuffle(body, events.playAll))
                 else -> emptyList()
             },
@@ -199,10 +207,17 @@ private fun identity(route: SeriesRoute, state: SeriesUiState, body: SeriesBody,
         ),
         type = type,
         year = series?.year,
-        status = series?.ongoing?.let { if (it) PublicationStatus.ONGOING else PublicationStatus.COMPLETE },
+        // why: how often it comes says that it still does
+        status = series?.ongoing?.takeIf { state.schedule == null }?.let { if (it) PublicationStatus.ONGOING else PublicationStatus.COMPLETE },
         originalTitle = series?.let { it.originalTitle ?: it.title },
-        banner = series?.banner,
-        summary = if (body.audio) listing(body) else null,
+        summary = when {
+            // why: the progress under it counts a podcast's episodes already, so this says how often they come, or else how long they are together
+            type == ContentType.PODCAST -> state.schedule?.let { stringResource(it.label) } ?: body.seconds?.let { duration(it) }
+
+            body.audio -> listing(body)
+
+            else -> null
+        },
     )
 }
 
@@ -213,9 +228,10 @@ private fun listing(body: SeriesBody): String? {
     return listOfNotNull(entryCountText(body.terms.entry, total), body.seconds?.let { duration(it) }).joinToString(" · ")
 }
 
-/** The entry to carry on with, else the first one; nothing while the entries failed to load, since the contents say so and try again. */
+/** The entry to carry on with, looked for on the press when it is not known, else the first one; nothing while the entries failed to load, since the contents say so and try again. */
 @Composable
-private fun primary(state: SeriesUiState, body: SeriesBody, isLocal: Boolean, play: (PlayItem) -> Unit): DetailPrimary? {
+private fun primary(state: SeriesUiState, body: SeriesBody, isLocal: Boolean, events: SeriesDetailEvents): DetailPrimary? {
+    val carryOn = events.carryOn ?: return DetailPrimary.Loading
     val item = state.continuing?.item ?: body.first ?: return when {
         state.info?.error != null -> null
         body.loadingEntries || body.awaitsFirst -> DetailPrimary.Loading
@@ -242,8 +258,10 @@ private fun primary(state: SeriesUiState, body: SeriesBody, isLocal: Boolean, pl
         item.type,
         // why: a special has no number to be told by, but its group has a name
         target = entry?.let { entryLabel(body.terms, it.section.takeIf { body.shelved || body.sections.size > 1 }, it.number) } ?: body.groupName(item),
-        resume = resumeText(seen),
-    ) { play(item) }
+        resume = resumePosition(seen),
+        // why: until it is known what follows, the entry shown is one that is finished
+        onClick = if (state.continuing?.known == false) carryOn else { -> events.play(item) },
+    )
 }
 
 private val SeriesBody.hasEntries: Boolean get() = if (shelved) shelfState?.volumes.orEmpty().any { it.chapters.isNotEmpty() } else page?.items?.isNotEmpty() == true
@@ -285,6 +303,7 @@ private fun about(route: SeriesRoute, state: SeriesUiState, body: SeriesBody, ti
         synopsis = text?.let { DetailSynopsis(it, LinkContext(route.source), events.links, events.menu, onPlay = events.play) },
         facts = listOf(
             DetailFact(DetailFactKind.NARRATOR, body.page?.walk?.items.orEmpty().flatMap { it.narrators }.distinct().joinToString(", ")),
+            DetailFact(DetailFactKind.SCHEDULE, state.schedule?.let { stringResource(it.label) }.orEmpty()),
             DetailFact(DetailFactKind.ENTRIES, body.total?.takeIf { route.source != LOCAL_SOURCE }?.toString().orEmpty()),
             DetailFact(DetailFactKind.DURATION, body.seconds?.let { duration(it) }.orEmpty()),
             DetailFact(DetailFactKind.LANGUAGES, series?.languages.orEmpty().joinToString(", ") { languageName(it) }),
@@ -298,6 +317,7 @@ private fun about(route: SeriesRoute, state: SeriesUiState, body: SeriesBody, ti
         onOpenSource = series?.url?.takeIf { route.source != LOCAL_SOURCE && it.isNotBlank() }?.let { url ->
             { uri.openWeb(url) }
         },
+        tagKind = DetailFactKind.GENRES,
     )
 }
 

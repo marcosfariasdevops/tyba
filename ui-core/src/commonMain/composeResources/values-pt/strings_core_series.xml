@@ -33,8 +33,9 @@
     <string name="series_download_skipped">Capítulos já baixados são ignorados</string>
     <string name="series_download_load_failed">Não foi possível carregar os capítulos: %1$s</string>
     <string name="series_volume_done">Lido</string>
-    <string name="series_volume_progress">%1$d/%2$d</string>
+    <string name="series_volume_progress">%1$d de %2$d</string>
     <string name="series_volume_finished_count">%1$d lidos</string>
+    <string name="series_volume_finished_of">%1$d de %2$d lidos</string>
     <string name="series_volume_download">Baixar volume</string>
     <string name="series_volumes">Volumes</string>
     <string name="series_cover_view">Ver capa</string>
@@ -67,6 +68,7 @@
     <string name="series_season_download_load_failed">Não foi possível carregar os episódios: %1$s</string>
     <string name="series_season_done">Assistida</string>
     <string name="series_season_finished_count">%1$d assistidos</string>
+    <string name="series_season_finished_of">%1$d de %2$d assistidos</string>
     <string name="series_season_download">Baixar temporada</string>
     <string name="series_seasons">Temporadas</string>
     <string name="series_season_new">Nova temporada</string>

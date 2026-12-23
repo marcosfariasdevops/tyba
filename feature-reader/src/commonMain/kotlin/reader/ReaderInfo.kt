@@ -7,7 +7,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.MenuBook
-import androidx.compose.material.icons.filled.Group
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -17,7 +16,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalUriHandler
-import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.gitlab.marcosfariasdev.tyba.extensionapi.CreatorRef
@@ -32,16 +30,12 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.isWebUrl
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.AdaptiveDialog
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.GateEmptyState
-import io.gitlab.marcosfariasdev.tyba.sharedui.core.IconAction
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ItemMenuEvents
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LinkEvents
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalContentGate
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalShell
-import io.gitlab.marcosfariasdev.tyba.sharedui.core.OverflowAction
-import io.gitlab.marcosfariasdev.tyba.sharedui.core.OverflowItem
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.PlayerUi
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SettingsSection
-import io.gitlab.marcosfariasdev.tyba.sharedui.core.WatchStartOverflow
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.compactCount
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.openWeb
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberThumbnailCandidates
@@ -63,7 +57,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.detail.detailWork
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.common_close
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.series_open
-import io.gitlab.marcosfariasdev.tyba.uicore.resources.watch_together
 import org.jetbrains.compose.resources.stringResource
 
 /** What Info asks of a reader's ViewModel: what the links of its description do, and SFW mode turned off. */
@@ -111,6 +104,7 @@ fun readerDetail(item: PlayItem, work: InfoWork, sourceName: String?, events: Re
             // why: only the work's page knows whether the source lists by tag, so here they are names
             tags = series?.let { s -> (s.tags.map { it.name } + s.genres).distinct().map { DetailTag(it) } }.orEmpty(),
             onOpenSource = if (isWebUrl(item.url)) ({ uri.openWeb(item.url) }) else null,
+            tagKind = DetailFactKind.GENRES,
         ),
     )
 }
@@ -160,31 +154,6 @@ fun ReaderInfoDialog(model: DetailModel, onSfwOff: () -> Unit, onClose: () -> Un
                 onClose()
                 nav.openSettings(SettingsSection.RATING)
             })
-        }
-    }
-}
-
-/**
- * The end of a reader's top bar: Info, and Watch together where a session can start. Two of them share one overflow, so the bar of a phone keeps
- * room for the title.
- */
-@Composable
-internal fun ReaderMore(onInfo: (() -> Unit)?, onWatch: (() -> Unit)?) {
-    val info = stringResource(ReaderRes.string.reader_info)
-    when {
-        onInfo == null -> onWatch?.let { WatchStartOverflow(it) }
-
-        onWatch == null -> IconAction(Icons.Outlined.Info, info, onInfo, Modifier.testTag("reader-info-open"))
-
-        else -> OverflowAction { close ->
-            OverflowItem(info, Icons.Outlined.Info) {
-                close()
-                onInfo()
-            }
-            OverflowItem(stringResource(CoreRes.string.watch_together), Icons.Default.Group) {
-                close()
-                onWatch()
-            }
         }
     }
 }

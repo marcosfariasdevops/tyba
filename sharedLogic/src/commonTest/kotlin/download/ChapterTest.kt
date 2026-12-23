@@ -362,15 +362,30 @@ class ChapterTest {
         val elsewhere = folder(outside, "ch", true)
         val noIndex = folder(t.a, "noindex", false)
         testFile(t.a, "pages.json").writeText("{}")
-        store(t).deleteFiles(folderRow(elsewhere.path), "T", t.a.toOkioPath())
-        store(t).deleteFiles(folderRow(noIndex.path), "T", t.a.toOkioPath())
-        store(t).deleteFiles(folderRow(t.a.path), "T", t.a.toOkioPath())
+        store(t).deleteFiles(folderRow(elsewhere.path), "T")
+        store(t).deleteFiles(folderRow(noIndex.path), "T")
+        store(t).deleteFiles(folderRow(t.a.path), "T")
         assertTrue(elsewhere.isDirectory(), "outside every location")
         assertTrue(noIndex.isDirectory(), "no pages.json")
         assertTrue(testFile(t.a, "pages.json").exists(), "a location root")
         val ok = folder(t.a, "ok", true)
-        store(t).deleteFiles(folderRow(ok.path), "T", t.a.toOkioPath())
+        store(t).deleteFiles(folderRow(ok.path), "T")
         assertFalse(ok.exists())
+    }
+
+    @Test fun aChapterFoundAgainStaysOverAMoveUntilItsReplacementIsThere() = runBlocking<Unit> {
+        val t = ChapterEnv()
+        t.m.download(chapter("c1"))
+        t.m.runNext()
+        val old = testFile(t.row("c1").path!!)
+        t.lib.db.downloads().upsert(t.row("c1").copy(status = DownloadStatus.MISSING))
+        t.m.moveTo(t.m.locations()[1])
+        assertTrue(old.isDirectory())
+        t.m.download(chapter("c1"))
+        t.m.runNext()
+        assertEquals(DownloadStatus.DONE, t.row("c1").status)
+        assertTrue(testFile(t.row("c1").path!!).isDirectory())
+        assertFalse(old.exists())
     }
 
     @Test fun moveCopiesAGuardedFolderAndRefusesOthers() = runBlocking<Unit> {

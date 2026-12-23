@@ -10,6 +10,8 @@ import androidx.lifecycle.viewModelScope
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentRating
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.artwork.ArtworkRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.runCatchingExceptions
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.HistoryEntry
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.InstalledExtension
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.SubKey
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TrackStatus
@@ -19,6 +21,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ContentVisibility
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ExtensionRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.HiddenBy
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.SfwModePref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.errorText
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.FeedKind
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.series.SeriesRepository
@@ -68,13 +71,14 @@ internal class Covers(private val bytes: Map<Pair<String, String>, ByteArray>) {
 
 /**
  * What the collection and Library's list of its parts draw (docs/ui.md). [rows] is null until the first query answers, so the first frame is empty and not "nothing saved";
- * [continuing] is what the Continue row offers and [ratings] the age ratings known of the works, which the content gate reads; [covers] holds the custom covers by source and work id; [scales] is the score scale of each type that has one.
+ * [continuing] is what the Continue row offers, [reading] the entry opened last of each work started and not completed, and [ratings] the age ratings known of the works, which the content gate reads; [covers] holds the custom covers by source and work id; [scales] is the score scale of each type that has one.
  * [picks] is the filters and the search of the list they were made in, and [draft] what the open filter editor holds. [installed] names the sources.
  */
 @Immutable
 internal data class TrackingUiState(
     val rows: List<TrackedWork>? = null,
     val continuing: List<ContinueItem> = emptyList(),
+    val reading: Map<SubKey, HistoryEntry> = emptyMap(),
     val ratings: Map<SubKey, ContentRating> = emptyMap(),
     val covers: Covers = Covers(emptyMap()),
     val picks: CollectionFilter = CollectionFilter(),
@@ -173,7 +177,7 @@ internal class TrackingViewModel(
     private val scales = combine(scaleStates) { ScoreScaleTypes.zip(it.toList()).toMap() }
 
     val uiState: StateFlow<TrackingUiState> = combine(works, narrowing, dialogs, scales, extensions.installed()) { w, n, d, s, installed ->
-        TrackingUiState(w.saved.works, w.saved.continuing, w.saved.ratings, w.covers, n.picks, n.draft, installed, n.sort, d.stats, d.renaming, d.deleting, s)
+        TrackingUiState(w.saved.works, w.saved.continuing, w.saved.reading, w.saved.ratings, w.covers, n.picks, n.draft, installed, n.sort, d.stats, d.renaming, d.deleting, s)
     }.stateIn(
         viewModelScope,
         SharingStarted.WhileSubscribed(STOP_AFTER_MILLIS),
@@ -300,8 +304,10 @@ internal class TrackingViewModel(
         draftLines.value = saved(draft)
     }
 
-    /** What to open to carry on with [work]: the entry left open, or the one after the entry finished last; null when its source names none. */
-    suspend fun next(work: TrackedWork): PlayItem? = series.seriesContinue(work.source, work.seriesId).first()?.item
+    /** What to open to carry on with [work]: the entry left open, or the one after the entry finished last, however far it is; null when its source names none or fails. */
+    suspend fun next(work: TrackedWork): PlayItem? = runCatchingExceptions { series.entryToContinue(work.source, work.seriesId) }
+        .onFailure { println("(tyba.tracking) continue ${work.seriesId} failed: ${it.errorText()}") }
+        .getOrNull()
 
     fun sortBy(order: TrackSort) {
         sort.value = order.name

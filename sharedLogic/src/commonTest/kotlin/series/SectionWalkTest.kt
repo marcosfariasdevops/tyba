@@ -20,6 +20,7 @@ import kotlinx.serialization.encodeToString
 import kotlin.io.encoding.Base64
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFails
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
@@ -44,6 +45,15 @@ globalThis.extension = {
   async section(seriesId, sectionId, cursor) {
     const n = cursor ? Number(cursor) : 1;
     return { items: [{ id: "c" + n, type: "video", title: "C" + n, url: "https://example.org/c" + n }], nextCursor: String(n + 1) };
+  } };"""
+
+// why: only the first page of s1 can be had
+private const val BROKEN_BUNDLE = """
+globalThis.extension = {
+  async series(id) { return { id, title: "Show", url: "https://example.org/sr", sections: [ { id: "s1", title: "Section 1", number: 1 } ] }; },
+  async section(seriesId, sectionId, cursor) {
+    if (cursor || sectionId !== "s1") throw new Error("offline");
+    return { items: [{ id: "c1", type: "video", title: "C1", url: "https://example.org/c1" }], nextCursor: "2" };
   } };"""
 
 private const val NO_SECTION_ID_BUNDLE = """
@@ -92,6 +102,15 @@ class SectionWalkTest {
         assertEquals(listOf("c1", "c2", "c3"), walk.items.map { it.id })
         assertNotNull(walk.cursor)
         l.scope.cancel()
+    }
+
+    @Test fun theFirstPageIsOnePageAndItsFailureIsTheCallers() = runBlocking<Unit> {
+        val endless = graph(ENDLESS_BUNDLE)
+        assertEquals(listOf("c1"), SectionWalk(endless.seriesRepository, SRC, ref).firstPage("c9").items.map { it.id })
+        endless.scope.cancel()
+        val broken = graph(BROKEN_BUNDLE)
+        assertFails { SectionWalk(broken.seriesRepository, SRC, ref.copy(sectionId = "gone")).firstPage("c1") }
+        broken.scope.cancel()
     }
 
     @Test fun moreStopsAtACursorItAlreadyFollowed() = runBlocking<Unit> {

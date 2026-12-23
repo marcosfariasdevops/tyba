@@ -16,6 +16,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ContentGate
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.MaxContentRatingPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.SfwModePref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.SfwStyle
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.inbox.follow
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.inbox.inboxEvent
 import io.gitlab.marcosfariasdev.tyba.testing.pendingEvent
 import io.gitlab.marcosfariasdev.tyba.testing.publish
 import io.gitlab.marcosfariasdev.tyba.testing.testGraph
@@ -143,6 +145,36 @@ class HighlightsTest {
         assertEquals(mapOf(HighlightKind.SERIES to listOf("mixed"), HighlightKind.VIDEOS to listOf("videos", "mixed")), alsoNew(FeedKind.COMICS))
     }
 
+    @Test fun anExcludedSourceLeavesBothTheHighlightsAndAlsoNew() = runBlocking<Unit> {
+        val l = testGraph()
+        l.db.subscriptions().upsert(Subscription("s", "hourly", "hourly", uploadGapMillis = HOUR_MILLIS, family = "VIDEO"))
+        for (source in listOf("s", "t")) l.db.subscriptions().upsert(Subscription(source, "pod", "Pod $source", uploadGapMillis = 90 * DAY_MILLIS, family = "PODCAST"))
+        l.publish(listOf(item("hourly", "h1", ContentType.VIDEO, 300), item("pod", "p1", ContentType.PODCAST, 200), item("pod", "p2", ContentType.PODCAST, 100).copy(source = "t")))
+        val highlights = l.get<FeedHighlights>()
+
+        suspend fun sources(excluded: Set<String>) = listOf(highlights.highlights(excluded), highlights.alsoNew(FeedKind.VIDEOS, excluded)).map { groups -> groups.first().flatMap { it.entries }.map { it.key.source } }
+        assertEquals(listOf(listOf("s", "t"), listOf("s", "t")), sources(emptySet()))
+        assertEquals(listOf(listOf("t"), listOf("t")), sources(setOf("s")))
+        assertEquals(listOf(emptyList(), emptyList()), sources(setOf("s", "t")))
+        assertEquals(listOf(listOf("s", "t"), listOf("s", "t")), sources(setOf("gone")))
+    }
+
+    /** As in Recent and the Inbox: an entry is not lost because the copy that stood for it is on the source left out. */
+    @Test fun anEntryKeepsItsOtherCopyWhileTheSourceOfTheBestOneIsExcluded() = runBlocking<Unit> {
+        val l = testGraph()
+        l.follow("a", "best")
+        l.follow("b", "mirror")
+        l.db.subscriptions().upsert(Subscription("b", "mirror", "Mirror", uploadGapMillis = 30 * DAY_MILLIS, family = "PODCAST"))
+        l.db.inbox().insertIgnore(
+            listOf("a" to "best", "b" to "mirror").map { (source, creator) -> inboxEvent("e-$source", source = source, subCreatorId = creator, entryKey = "a:e-a").copy(type = ContentType.PODCAST, publishedAtMillis = 100) },
+        )
+        val highlights = l.get<FeedHighlights>()
+
+        suspend fun entries(excluded: Set<String>) = highlights.alsoNew(FeedKind.VIDEOS, excluded).first().flatMap { it.entries }.filter { it.key.source == "b" }.sumOf { it.newItems }
+        assertEquals(0, entries(emptySet()))
+        assertEquals(1, entries(setOf("a")))
+    }
+
     @Test fun noDrownedSubscriptionsMakeNoGroups() {
         assertTrue(highlightGroups(emptyList(), nowMillis = 0).isEmpty())
     }
@@ -177,27 +209,6 @@ class HighlightsTest {
         assertEquals(listOf("new", "mid", "old"), group.entries.map { it.key.creatorId })
     }
 
-    @Test fun aGroupCountsItsWorksAndItems() {
-        val group = highlightGroups(listOf(work("a", ContentType.MUSIC, items = 3), work("b", ContentType.MUSIC, items = 4)), nowMillis = 0).single()
-        assertEquals(2, group.works)
-        assertEquals(7, group.items)
-    }
-
-    @Test fun aGroupKeepsTheFirstThreeCovers() {
-        val group = highlightGroups(
-            listOf(
-                work("a", ContentType.BOOK, newest = 5, cover = "a"),
-                work("b", ContentType.BOOK, newest = 4),
-                work("c", ContentType.BOOK, newest = 3, cover = "c"),
-                work("d", ContentType.BOOK, newest = 2, cover = "d"),
-                work("e", ContentType.BOOK, newest = 1, cover = "e"),
-            ),
-            nowMillis = 0,
-        ).single()
-        assertEquals(listOf("a", "c", "d"), group.covers)
-        assertEquals(5, group.works)
-    }
-
     @Test fun anEntryFallsBackToTheAvatarWithoutAThumbnail() {
         val entries = highlightGroups(
             listOf(
@@ -215,14 +226,13 @@ class HighlightsTest {
         assertEquals(HighlightEntry(SubKey("s", "a"), "a", null, 2, 9), entry)
     }
 
-    @Test fun anEntryCarriesItsFrequencyPausedFlagAndAvatar() {
+    @Test fun anEntryCarriesItsPausedFlagAndAvatar() {
         val day = 24 * HOUR_MILLIS
         val newest = 1_000L
         val work = work("a", ContentType.VIDEO, items = 2, newest = newest, cover = "thumb.png", avatar = "avatar.png", gap = 7 * day, family = "VIDEO")
         val entry = highlightGroups(listOf(work), nowMillis = newest + 22 * day).single().entries.single()
         assertEquals("thumb.png", entry.cover)
         assertEquals("avatar.png", entry.avatar)
-        assertEquals(UploadFrequency.WEEKLY, entry.frequency)
         assertTrue(entry.paused)
         assertFalse(highlightGroups(listOf(work), nowMillis = newest + 21 * day).single().entries.single().paused)
     }
@@ -293,7 +303,6 @@ class HighlightsTest {
         assertEquals("avatar-b", byKey.getValue("b").cover)
         assertEquals("avatar-b", byKey.getValue("b").avatar)
         assertFalse(byKey.getValue("b").blurred)
-        assertEquals(listOf("avatar-b"), group.covers)
     }
 
     @Test fun aWorkWithOnlyBlurredItemsLeaksNeitherItsThumbnailNorItsAvatarThroughTheFlow() = runBlocking<Unit> {
@@ -331,20 +340,18 @@ class HighlightsTest {
         val groups = l.get<FeedHighlights>().highlights().first()
         assertEquals(listOf(HighlightKind.COMICS, HighlightKind.VIDEOS), groups.map { it.kind })
         assertEquals(
-            // why: the test clock (1 000 000 ms) is well within three gaps of any upload here, so nothing is paused
-            listOf(HighlightEntry(SubKey("s", "series"), "series", "c1.png", 1, 300, frequency = UploadFrequency.RARELY)),
+            // why: the test clock (1 000 000 ms) is well within three gaps of any upload here, so nothing is paused; c2 is newer but above the default age limit, so it is neither counted (1 item) nor the cover (c1.png)
+            listOf(HighlightEntry(SubKey("s", "series"), "series", "c1.png", 1, 300)),
             groups[0].entries,
         )
         // why: the newest pending entry is w1 once w2 is acknowledged, so the cover is its thumbnail and its avatar stays distinct
         assertEquals(
-            listOf(HighlightEntry(SubKey("s", "weekly"), "weekly", "w1.png", 1, 100, frequency = UploadFrequency.WEEKLY, avatar = "weekly-avatar")),
+            listOf(HighlightEntry(SubKey("s", "weekly"), "weekly", "w1.png", 1, 100, avatar = "weekly-avatar")),
             groups[1].entries,
         )
-        // why: c2 is newer but above the default age limit, so it is neither counted (1 item) nor the cover (c1.png)
-        assertEquals(listOf("c1.png"), groups[0].covers)
     }
 
-    @Test fun anAcknowledgedNewestUploadKeepsTheSubscriptionActiveWithItsCadence() = runBlocking<Unit> {
+    @Test fun anAcknowledgedNewestUploadKeepsTheSubscriptionActive() = runBlocking<Unit> {
         val day = 24 * HOUR_MILLIS
         val now = 100 * day
         val l = testGraph(clock = { now })
@@ -361,7 +368,6 @@ class HighlightsTest {
         l.inbox.acknowledge(setOf("s:seen"), InboxAckOrigin.OPEN)
         val entry = l.get<FeedHighlights>().highlights().first().single().entries.single()
         assertFalse(entry.paused)
-        assertEquals(UploadFrequency.WEEKLY, entry.frequency)
         assertEquals(1, entry.newItems)
         assertEquals(now - 13 * day, entry.newestMillis)
     }
@@ -403,11 +409,11 @@ class HighlightsTest {
                 item("weekly", "live", ContentType.LIVE, 300),
             ),
         )
-        assertEquals(3, l.get<FeedHighlights>().highlights().first().single().items)
+        assertEquals(3, l.get<FeedHighlights>().highlights().first().single().entries.sumOf { it.newItems })
         l.prefs.set(HideShortsPref, true)
         l.prefs.set(HideLivesPref, true)
         val entry = l.get<FeedHighlights>().highlights().first().single().entries.single()
-        assertEquals(HighlightEntry(SubKey("s", "weekly"), "weekly", null, 1, 100, frequency = UploadFrequency.WEEKLY), entry)
+        assertEquals(HighlightEntry(SubKey("s", "weekly"), "weekly", null, 1, 100), entry)
     }
 
     @Test fun aHiddenWordLeavesItsEntriesOutOfTheHighlights() = runBlocking<Unit> {
@@ -443,7 +449,7 @@ class HighlightsTest {
                 HighlightKind.AUDIOBOOKS to 1,
                 HighlightKind.VIDEOS to 1,
             ),
-            groups.associate { it.kind to it.works },
+            groups.associate { it.kind to it.entries.size },
         )
     }
 
@@ -457,7 +463,7 @@ class HighlightsTest {
 
         l.inbox.undo(token)
 
-        assertEquals(1, l.get<FeedHighlights>().highlights().first().single().items)
+        assertEquals(1, l.get<FeedHighlights>().highlights().first().single().entries.sumOf { it.newItems })
     }
 
     @Test fun anEntryOlderThanTheRecentWindowStaysInTheInboxAlone() = runBlocking<Unit> {
@@ -467,11 +473,11 @@ class HighlightsTest {
         l.db.subscriptions().upsert(Subscription("s", "weekly", "weekly", uploadGapMillis = 7 * DAY_MILLIS))
         l.publish(listOf(item("weekly", "recent", ContentType.VIDEO, now - 13 * DAY_MILLIS), item("weekly", "old", ContentType.VIDEO, now - 15 * DAY_MILLIS)))
 
-        assertEquals(1, l.get<FeedHighlights>().highlights().first().single().items)
+        assertEquals(1, l.get<FeedHighlights>().highlights().first().single().entries.sumOf { it.newItems })
         assertEquals(2, l.inbox.pendingGroups().first().single().pendingCount)
 
         l.prefs.set(RecentWindowPref, RecentWindow.DAYS_30)
-        assertEquals(2, l.get<FeedHighlights>().highlights().first().single().items)
+        assertEquals(2, l.get<FeedHighlights>().highlights().first().single().entries.sumOf { it.newItems })
         l.prefs.set(RecentWindowPref, RecentWindow.DAYS_7)
         assertTrue(l.get<FeedHighlights>().highlights().first().isEmpty())
     }

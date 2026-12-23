@@ -20,6 +20,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.groups.CategoryMode
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.groups.GroupRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.groups.GroupedSubscriptions
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.groups.ScopeChoices
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.inbox.FollowNews
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.inbox.InboxRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.medialink.LinkSuggestion
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.medialink.MediaLinkRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.medialink.MediaLinks
@@ -29,6 +31,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefStore
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.subscriptions.SubscriptionRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.titles.TitlesReload
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.updates.NewUploadsPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.updates.NotifyFor
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.updates.NotifyForPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.updates.NotifyMode
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ChipInspect
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.InstalledSources
@@ -40,6 +44,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.filter.FacetFilterState
 import io.gitlab.marcosfariasdev.tyba.sharedui.filter.FacetFilters
 import io.gitlab.marcosfariasdev.tyba.sharedui.filter.FacetRows
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
@@ -48,12 +53,14 @@ import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onEach
+import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
 /**
  * What Subscriptions draws (docs/ui.md). [subscriptions] and [links] are null until loaded, so the first frame is not "no subscriptions"; [rows] is
- * what [filter] and the search leave of them, and [narrowed] whether either of them is on; [groupsFor] (with [groupsLink] for a media link row), [linkFor], [suggesting] and [unsubFor] are the open dialogs.
+ * what [filter] and the search leave of them in the order [sort], and [narrowed] whether either of them is on; [news] is what waits in the Inbox of each follow, null
+ * until read, and [twins] the lowercase names that more than one follow has; [groupsFor] (with [groupsLink] for a media link row), [linkFor], [suggesting] and [unsubFor] are the open dialogs.
  */
 @Immutable
 data class SubscriptionsUiState(
@@ -65,6 +72,9 @@ data class SubscriptionsUiState(
     val categoriesOf: Map<SubKey, Set<String>> = emptyMap(),
     val choices: ScopeChoices? = null,
     val rows: List<SubscriptionRow> = emptyList(),
+    val sort: SubscriptionSort = SubscriptionSort.NAME,
+    val news: Map<SubKey, FollowNews>? = null,
+    val twins: Set<String> = emptySet(),
     val filter: FacetFilterState = FacetFilterState(),
     val narrowed: Boolean = false,
     val groupsFor: List<SubKey>? = null,
@@ -79,13 +89,15 @@ data class SubscriptionsUiState(
     val sources: InstalledSources = InstalledSources(),
     /** A refresh round runs. */
     val refreshing: Boolean = false,
-    /** The new-uploads switch is on, so a channel's menu offers its notification mode. */
+    /** The new-uploads switch is on, so a channel's bell offers its notification mode. */
     val newUploads: Boolean = false,
+    /** Which channels notify unless their own bell says otherwise. */
+    val notifyFor: NotifyFor = NotifyFor.ALL,
 )
 
 /**
- * The Subscriptions list's state over the repositories (docs/ui.md): the channels and media links, narrowed by the search and the filters, and the dialogs on them.
- * The search, the filters and the open dialogs live in [handle], so they survive process death.
+ * The Subscriptions list's state over the repositories (docs/ui.md): the channels and media links, narrowed by the search and the filters, with what is new in each, and the dialogs on them.
+ * The search, the filters, the order and the open dialogs live in [handle], so they survive process death.
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 class SubscriptionsViewModel(
@@ -93,6 +105,7 @@ class SubscriptionsViewModel(
     private val groups: GroupRepository,
     private val mediaLinks: MediaLinkRepository,
     private val feed: FeedRepository,
+    inbox: InboxRepository,
     private val titles: TitlesReload,
     private val prefs: PrefStore,
     layout: LayoutDensityUseCase,
@@ -109,6 +122,7 @@ class SubscriptionsViewModel(
     var query: String by mutableStateOf(queryFlow.value)
         private set
 
+    private val sort = handle.getMutableStateFlow(SORT, SubscriptionSort.NAME.name)
     private val groupsFor = handle.getMutableStateFlow<ArrayList<String>?>(GROUPS_FOR, null)
     private val groupsLink = handle.getMutableStateFlow<Long?>(GROUPS_LINK, null)
     private val linkFor = handle.getMutableStateFlow<String?>(LINK_FOR, null)
@@ -133,6 +147,17 @@ class SubscriptionsViewModel(
         Narrowed(l, l.rows.narrowed(f.picks).filter { it.foundBy(search) }, l.rows.offered(f, l.facets.order), f.picks.activeCount > 0 || !search.isBlank)
     }
 
+    // why: null until the Inbox is read, so a long one never holds the list back; its counts change through a refresh round, so they come after the facets
+    private val news = MutableStateFlow<Map<SubKey, FollowNews>?>(null).let { held ->
+        // why: coming back to the page starts with what it showed last, not with cards that say nothing
+        inbox.pendingByFollow().onEach { held.value = it }.map<_, Map<SubKey, FollowNews>?> { it }.onStart { emit(held.value) }
+    }
+
+    private val ordered = combine(narrowed, news, sort) { n, waiting, by ->
+        val order = SubscriptionSort.entries.firstOrNull { it.name == by } ?: SubscriptionSort.NAME
+        Ordered(n, n.rows.sortedFor(order, waiting.orEmpty()), order, waiting)
+    }
+
     private val dialogs = combine(groupsFor, groupsLink, linkFor, suggesting) { keys, link, pick, suggest ->
         Dialogs(keys?.map(::decode), link, pick?.let(::decode), suggest)
     }
@@ -144,22 +169,27 @@ class SubscriptionsViewModel(
 
     private val density = layout.density(LayoutScreen.SUBSCRIPTIONS)
 
-    private val shown = combine(density, installedSources.sources(), feed.updates.map { it.running }.distinctUntilChanged(), prefs.pref(NewUploadsPref)) { d, sources, running, uploads ->
-        Shown(d, sources, running, uploads)
+    private val shown = combine(density, installedSources.sources(), feed.updates.map { it.running }.distinctUntilChanged(), prefs.pref(NewUploadsPref), prefs.pref(NotifyForPref)) { d, sources, running, uploads, notifyFor ->
+        Shown(d, sources, running, uploads, notifyFor)
     }
 
-    val uiState: StateFlow<SubscriptionsUiState> = combine(narrowed, dialogs, asked, shown) { n, dlg, ask, shown ->
+    val uiState: StateFlow<SubscriptionsUiState> = combine(ordered, dialogs, asked, shown) { o, dlg, ask, shown ->
+        val n = o.narrowed
         val d = n.listed.data
         SubscriptionsUiState(
-            d.subscriptions, d.links, d.suggestions, d.grouped, d.memberships, n.listed.categoriesOf, n.listed.choices, n.rows, n.filter, n.narrowed,
+            d.subscriptions, d.links, d.suggestions, d.grouped, d.memberships, n.listed.categoriesOf, n.listed.choices, o.rows, o.sort, o.news, n.listed.twins, n.filter, n.narrowed,
             dlg.groupsFor, dlg.groupsLink, dlg.linkFor, dlg.suggesting, ask.unsubFor?.let { u -> d.subscriptions.firstOrNull { it.key == decode(u) } },
-            inspectOf(ask.inspecting, n.listed.choices), ask.categories, shown.density, shown.sources, shown.refreshing, shown.newUploads,
+            inspectOf(ask.inspecting, n.listed.choices), ask.categories, shown.density, shown.sources, shown.refreshing, shown.newUploads, shown.notifyFor,
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_AFTER_MILLIS), SubscriptionsUiState(density = density.value, filter = filters.now))
 
     fun search(text: String) {
         query = text
         queryFlow.value = text
+    }
+
+    fun sortBy(order: SubscriptionSort) {
+        sort.value = order.name
     }
 
     /** Opens the Groups dialog for [keys], or for media link [link] (ADR 0006: the link itself is ticked in the groups, not its members). */
@@ -253,18 +283,22 @@ class SubscriptionsViewModel(
 
     private class Listed(val data: Data, val categoriesOf: Map<SubKey, Set<String>>, val choices: ScopeChoices, val facets: SubscriptionFacets) {
         val rows = FacetRows(subscriptionRows(data.subscriptions, data.links, unfiltered = true), facets::of)
+        val twins: Set<String> = data.subscriptions.groupingBy { it.name.lowercase() }.eachCount().filterValues { it > 1 }.keys
     }
 
     private class Narrowed(val listed: Listed, val rows: List<SubscriptionRow>, val filter: FacetFilterState, val narrowed: Boolean)
 
+    private class Ordered(val narrowed: Narrowed, val rows: List<SubscriptionRow>, val sort: SubscriptionSort, val news: Map<SubKey, FollowNews>?)
+
     private class Asked(val unsubFor: String?, val inspecting: String?, val categories: Map<SubKey, Set<String>>)
 
-    private class Shown(val density: FeedDensity, val sources: InstalledSources, val refreshing: Boolean, val newUploads: Boolean)
+    private class Shown(val density: FeedDensity, val sources: InstalledSources, val refreshing: Boolean, val newUploads: Boolean, val notifyFor: NotifyFor)
 
     private class Dialogs(val groupsFor: List<SubKey>?, val groupsLink: Long?, val linkFor: SubKey?, val suggesting: Boolean)
 
     private companion object {
         const val QUERY = "query"
+        const val SORT = "sort"
         const val GROUPS_FOR = "groupsFor"
         const val GROUPS_LINK = "groupsLink"
         const val LINK_FOR = "linkFor"

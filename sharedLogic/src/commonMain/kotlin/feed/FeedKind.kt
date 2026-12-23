@@ -11,6 +11,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.SubscriptionTypeCount
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.ItemRow
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.Pref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefScope
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.boolPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.enumPref
 
 /**
@@ -170,3 +171,6 @@ public val FeedKindPref: Pref<FeedKind> = enumPref("device.feed.kind", PrefScope
 
 /** What the Feed opens on at every app start, on this device; with a fixed kind, one picked later lasts until the app closes. */
 public val FeedStartPref: Pref<FeedStart> = enumPref("device.feed.start", PrefScope.DEVICE, FeedStart.LAST_USED)
+
+/** Whether Also new shows on this device: the pane beside Recent, or the row above it on a narrower window. Its close button and the View menu write it. */
+public val AlsoNewPref: Pref<Boolean> = boolPref("device.feed.alsoNew", PrefScope.DEVICE, true)

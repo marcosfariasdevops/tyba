@@ -16,6 +16,8 @@
     <string name="player_fullscreen">Tela cheia</string>
     <string name="player_exit_fullscreen">Sair da tela cheia</string>
     <string name="player_retry">Tentar de novo</string>
+    <string name="player_next_failed">O próximo item não carregou</string>
+    <string name="player_previous_failed">O item anterior não carregou</string>
     <string name="player_chapters">Capítulos</string>
     <string name="player_skipped">Pulado: %1$s</string>
     <string name="player_ask_skip">Pular %1$s?</string>
@@ -24,6 +26,7 @@
     <string name="player_downloading">Baixando</string>
     <string name="player_downloaded">Baixado</string>
     <string name="player_download_unavailable">Download indisponível</string>
+    <string name="player_download_video">Baixar vídeo</string>
     <string name="player_volume">Volume</string>
     <string name="player_brightness">Brilho</string>
     <string name="player_mute">Silenciar</string>

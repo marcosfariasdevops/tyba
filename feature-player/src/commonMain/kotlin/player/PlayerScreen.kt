@@ -6,15 +6,12 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.expandIn
-import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleOut
 import androidx.compose.animation.shrinkOut
-import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
@@ -30,19 +27,15 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.Comment
 import androidx.compose.material.icons.automirrored.filled.VolumeOff
 import androidx.compose.material.icons.automirrored.filled.VolumeUp
 import androidx.compose.material.icons.filled.AspectRatio
 import androidx.compose.material.icons.filled.BrightnessMedium
 import androidx.compose.material.icons.filled.Crop169
-import androidx.compose.material.icons.filled.ExpandLess
-import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.FastForward
 import androidx.compose.material.icons.filled.FastRewind
 import androidx.compose.material.icons.filled.Flag
@@ -50,21 +43,15 @@ import androidx.compose.material.icons.filled.Group
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PhotoCamera
+import androidx.compose.material.icons.filled.PictureInPictureAlt
 import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material.icons.filled.Repeat
 import androidx.compose.material.icons.filled.Subtitles
 import androidx.compose.material3.BottomSheetDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.ListItem
-import androidx.compose.material3.ListItemDefaults
-import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.LocalContentColor
-import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.SheetValue
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
@@ -95,8 +82,10 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
@@ -119,93 +108,67 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.isTraversalGroup
 import androidx.compose.ui.semantics.progressBarRangeInfo
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.semantics.stateDescription
-import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.intl.Locale
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.compose.AsyncImage
 import coil3.compose.LocalPlatformContext
-import io.gitlab.marcosfariasdev.tyba.extensionapi.Chapter
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.SegmentCategory
 import io.gitlab.marcosfariasdev.tyba.featureplayer.resources.PlayerRes
 import io.gitlab.marcosfariasdev.tyba.featureplayer.resources.bookmarks_add
 import io.gitlab.marcosfariasdev.tyba.featureplayer.resources.bookmarks_add_at
 import io.gitlab.marcosfariasdev.tyba.featureplayer.resources.bookmarks_saved
-import io.gitlab.marcosfariasdev.tyba.featureplayer.resources.comments_load
-import io.gitlab.marcosfariasdev.tyba.featureplayer.resources.player_ab_loop
-import io.gitlab.marcosfariasdev.tyba.featureplayer.resources.player_ab_loop_off
-import io.gitlab.marcosfariasdev.tyba.featureplayer.resources.player_ab_loop_pending
-import io.gitlab.marcosfariasdev.tyba.featureplayer.resources.player_ab_loop_range
 import io.gitlab.marcosfariasdev.tyba.featureplayer.resources.player_ask_skip
 import io.gitlab.marcosfariasdev.tyba.featureplayer.resources.player_aspect_crop
 import io.gitlab.marcosfariasdev.tyba.featureplayer.resources.player_aspect_fit
 import io.gitlab.marcosfariasdev.tyba.featureplayer.resources.player_aspect_ratio
 import io.gitlab.marcosfariasdev.tyba.featureplayer.resources.player_aspect_stretch
 import io.gitlab.marcosfariasdev.tyba.featureplayer.resources.player_brightness
-import io.gitlab.marcosfariasdev.tyba.featureplayer.resources.player_comments
-import io.gitlab.marcosfariasdev.tyba.featureplayer.resources.player_details_collapsed
-import io.gitlab.marcosfariasdev.tyba.featureplayer.resources.player_details_expanded
-import io.gitlab.marcosfariasdev.tyba.featureplayer.resources.player_details_hide
-import io.gitlab.marcosfariasdev.tyba.featureplayer.resources.player_details_show
-import io.gitlab.marcosfariasdev.tyba.featureplayer.resources.player_read_by
+import io.gitlab.marcosfariasdev.tyba.featureplayer.resources.player_next_failed
+import io.gitlab.marcosfariasdev.tyba.featureplayer.resources.player_pip
+import io.gitlab.marcosfariasdev.tyba.featureplayer.resources.player_previous_failed
+import io.gitlab.marcosfariasdev.tyba.featureplayer.resources.player_retry
 import io.gitlab.marcosfariasdev.tyba.featureplayer.resources.player_screenshot
 import io.gitlab.marcosfariasdev.tyba.featureplayer.resources.player_screenshot_failed
 import io.gitlab.marcosfariasdev.tyba.featureplayer.resources.player_screenshot_saved
 import io.gitlab.marcosfariasdev.tyba.featureplayer.resources.player_seek_back
 import io.gitlab.marcosfariasdev.tyba.featureplayer.resources.player_seek_forward
 import io.gitlab.marcosfariasdev.tyba.featureplayer.resources.player_skipped
-import io.gitlab.marcosfariasdev.tyba.featureplayer.resources.player_sleep_end_chapter_label
-import io.gitlab.marcosfariasdev.tyba.featureplayer.resources.player_sleep_end_label
-import io.gitlab.marcosfariasdev.tyba.featureplayer.resources.player_sleep_off
 import io.gitlab.marcosfariasdev.tyba.featureplayer.resources.player_sleep_timer
 import io.gitlab.marcosfariasdev.tyba.featureplayer.resources.player_stats
 import io.gitlab.marcosfariasdev.tyba.featureplayer.resources.player_subtitle_style
 import io.gitlab.marcosfariasdev.tyba.featureplayer.resources.player_subtitles_translated
 import io.gitlab.marcosfariasdev.tyba.featureplayer.resources.player_theater
-import io.gitlab.marcosfariasdev.tyba.featureplayer.resources.player_through
-import io.gitlab.marcosfariasdev.tyba.featureplayer.resources.player_views
 import io.gitlab.marcosfariasdev.tyba.featureplayer.resources.player_volume
-import io.gitlab.marcosfariasdev.tyba.featureplayer.resources.player_volume_boost
-import io.gitlab.marcosfariasdev.tyba.featureplayer.resources.player_volume_boost_value
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.Gesture
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.DeviceState
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.ListEnd
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Bookmark
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.QueueEntry
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ExtensionRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.SourceErrorKind
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.diagnoseSourceError
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.keptLanguagesFor
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.ChannelTarget
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.channelLabel
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.CommentsMode
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.CommentsState
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.NowPlaying
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.OptionId
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.OptionRow
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.PlayerController
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.SeekPreview
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.SleepState
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.SubtitleAppearance
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.VideoScaleMode
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.controlState
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.showsMusicPlayer
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.showsAudioPage
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.AudioOnlyBadge
-import io.gitlab.marcosfariasdev.tyba.sharedui.core.Avatar
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.BackHandler
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.BookmarkNoteDialog
-import io.gitlab.marcosfariasdev.tyba.sharedui.core.ConfirmDialog
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalGridMargin
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalKeymap
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalNotices
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.PlayerUi
@@ -214,58 +177,38 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.SidePaneScaffold
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Sizes
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SourceRecovery
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Spacing
-import io.gitlab.marcosfariasdev.tyba.sharedui.core.SubscribeDialog
-import io.gitlab.marcosfariasdev.tyba.sharedui.core.Tip
-import io.gitlab.marcosfariasdev.tyba.sharedui.core.TitleLanguageActions
-import io.gitlab.marcosfariasdev.tyba.sharedui.core.TitleLanguageChip
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.WatchControls
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.WindowButtonStrip
-import io.gitlab.marcosfariasdev.tyba.sharedui.core.WindowTitleBar
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.atLeastExpanded
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.atLeastMedium
-import io.gitlab.marcosfariasdev.tyba.sharedui.core.categoryIcon
-import io.gitlab.marcosfariasdev.tyba.sharedui.core.categoryLabelOrSourceName
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.chapterAt
-import io.gitlab.marcosfariasdev.tyba.sharedui.core.compactCount
-import io.gitlab.marcosfariasdev.tyba.sharedui.core.creatorLink
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.displayLanguage
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.formatTime
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.mediaCorrection
-import io.gitlab.marcosfariasdev.tyba.sharedui.core.nowPlayingEntryLine
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.paneSizeClass
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.reduceMotion
-import io.gitlab.marcosfariasdev.tyba.sharedui.core.relativeTime
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberBranded
-import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberTitleLanguage
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.segmentLabel
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.sourceImageModel
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.sourceLabel
-import io.gitlab.marcosfariasdev.tyba.sharedui.detail.DetailAboutContent
-import io.gitlab.marcosfariasdev.tyba.sharedui.itemdialogs.ChannelListScreen
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
-import io.gitlab.marcosfariasdev.tyba.uicore.resources.channel_open
-import io.gitlab.marcosfariasdev.tyba.uicore.resources.channel_subscribe
-import io.gitlab.marcosfariasdev.tyba.uicore.resources.channel_unsubscribe
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.pickers_auto
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.player_skip
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.player_undo
-import io.gitlab.marcosfariasdev.tyba.uicore.resources.series_open
-import io.gitlab.marcosfariasdev.tyba.uicore.resources.subs_unsub_body
-import io.gitlab.marcosfariasdev.tyba.uicore.resources.subs_unsub_title
-import io.gitlab.marcosfariasdev.tyba.uicore.resources.subs_unsubscribe
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.watch_together
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.getString
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.koinInject
 import org.koin.compose.viewmodel.koinViewModel
-import kotlin.math.roundToInt
+
+/** The frames for which the comments' card claims the focus once their sheet has closed, and the player once its page has changed. */
+private const val FOCUS_FRAMES = 4
 
 /**
- * The expanded player (docs/player.md): the video with its controls, the page under it and the side panel, or the music page. App draws it outside
+ * The expanded player (docs/player.md): the video with its controls, the page under it and the side panel, or the audio page. App draws it outside
  * NavDisplay, so [viewModel] is App's and follows the item playing. [together] is Watch together's session and start, from App.
  */
 @OptIn(ExperimentalComposeUiApi::class, ExperimentalMaterial3Api::class)
@@ -317,7 +260,8 @@ fun PlayerScreen(player: PlayerUi, onCollapse: () -> Unit, modifier: Modifier = 
     val panelHidden = fullscreen || s.theater
     // why: keep the desktop side panel preference separate from the narrow bottom sheet so shrinking below the breakpoint does not pop up a sheet or close the panel on restore
     var desktopPanelOpen by remember { mutableStateOf(true) }
-    var lastMultiPane by remember { mutableStateOf(multiPane) }
+    // why: saved as the navigator is, so a sheet that was up on one pane comes back and only a panel from beside the video is closed
+    var lastMultiPane by rememberSaveable { mutableStateOf(multiPane) }
     // why: hide the supporting pane synchronously on the frame a two-pane window shrinks to one pane so SupportingPaneScaffold never mounts and disposes a transient levitated Popup before navigateBack runs
     val collapsingToSinglePane = lastMultiPane && !multiPane
     val sheetOpen = !multiPane && panelOpen && !panelHidden && !collapsingToSinglePane
@@ -325,7 +269,7 @@ fun PlayerScreen(player: PlayerUi, onCollapse: () -> Unit, modifier: Modifier = 
         SideEffect { s.closeDrawer() }
     }
     LaunchedEffect(multiPane) {
-        if (!multiPane && panelOpen) {
+        if (collapsingToSinglePane && panelOpen) {
             panes.navigateBack(BackNavigationBehavior.PopUntilCurrentDestinationChange)
         } else if (multiPane && desktopPanelOpen && !panelOpen) {
             panes.navigateTo(SupportingPaneScaffoldRole.Supporting)
@@ -343,13 +287,64 @@ fun PlayerScreen(player: PlayerUi, onCollapse: () -> Unit, modifier: Modifier = 
             }
         }
     }
+
+    // why: saved as the navigator is, so a sheet that comes back holds what it held
+    var sheetComments by rememberSaveable { mutableStateOf(false) }
+
+    /** On one pane the sheet holds the panel or, from their card, the comments; the other one takes its place while it is up. */
+    fun openSheet(comments: Boolean) {
+        sheetComments = comments
+        if (!sheetOpen) togglePanel()
+    }
+
+    fun openComments() = openSheet(comments = true)
+    fun openPanel(tab: PanelTab) {
+        s.showTab(tab)
+        openSheet(comments = false)
+    }
+    // why: an item that loads keeps the page of the one before it, so an album does not blink between the two pages and a video podcast keeps its surface
+    val lastPage = remember(player) { AudioPageNow() }
+    val audioPage = np?.let { showsAudioPage(it, es, lastPage.shown) } == true && !fullscreen
+    SideEffect { if (np != null && !fullscreen) lastPage.shown = audioPage }
+    val queueSheet = rememberQueueSheetState()
     val focus = remember { FocusRequester() }
     val playing = es.playing
     val comments = commentsUi(np, state.comments, settings.commentsMode, settings.commentOrder, viewModel::setCommentOrder)
+    // why: the item can change under the sheet, and one with no comments has only the panel to show there
+    val commentsInSheet = sheetComments && (comments.below != null || comments.belowPending)
+    val commentsOpen = sheetOpen && commentsInSheet && !audioPage
+    // why: once the panel took the comments' place it stays, or the next item with comments would push it out again
+    val commentsGone = sheetOpen && !audioPage && sheetComments && comments.belowOff != null
+    SideEffect(commentsGone) { if (commentsGone) sheetComments = false }
+    val cardFocus = remember { FocusRequester() }
+    var focusInPage by remember { mutableStateOf(false) }
+    var commentsWereOpen by remember { mutableStateOf(false) }
+    // why: Material gives the focus to a sheet that comes up and then to the page's first control, not to the card that opened the comments
+    LaunchedEffect(commentsOpen) {
+        val left = commentsWereOpen && !commentsOpen
+        commentsWereOpen = commentsOpen
+        // why: the panel button keeps the focus as it swaps the comments for the panel
+        if (!left || !(sheetComments || commentsGone)) return@LaunchedEffect
+        val closed = !panelOpen && !panelHidden && !multiPane
+        // why: Material gives the focus to the page's first control a frame or two after the sheet goes, so the card asks again until that is over
+        repeat(FOCUS_FRAMES) {
+            withFrameNanos {}
+            // why: a sheet that is only hidden, or whose item has no comments, leaves the focus to the control that has it
+            val placed = if (closed) !sheetComments || cardFocus.requestFocus() else focusInPage
+            // why: where there is no card, it takes none or the focus went with the sheet, the player's keys still work
+            if (!placed) focus.requestFocus()
+        }
+    }
+    SideEffect { viewModel.readCaptions(np?.takeIf { audioPage }) }
+    val captions by viewModel.captions.collectAsStateWithLifecycle()
     LoadTimedComments(comments.track, es.positionMillis)
     val bookmarkItem = np?.item
     val bookmarks = state.bookmarks
-    val queue = remember(viewModel, state.queue) { viewModel.queueOf(state.queue, scope, player::open) }
+    // why: docs/player.md, during a session its own autoplay rules, and its queue has the switch
+    val inSession = together.session != null
+    val queue = remember(viewModel, state.queue, settings.autoplay, inSession) {
+        viewModel.queueOf(state.queue, AutoplaySwitch(settings.autoplay, viewModel::setAutoplay).takeUnless { inSession }, scope, player::open)
+    }
     val marks = remember(viewModel, s, bookmarks) { PlayerBookmarks(bookmarks, s::addBookmark, viewModel::setBookmarkNote, viewModel::deleteBookmark) }
     val done = remember(viewModel, state.entryProgress, state.partProgress) { PartsDone(state.entryProgress, state.partProgress, viewModel::markPartHeard) }
     val channel = PlayerChannel(state.subscriptions, state.channelTargets, state.subscribing, state.groups, viewModel::showSubscribe, viewModel::subscribe, viewModel::unsubscribe)
@@ -359,6 +354,15 @@ fun PlayerScreen(player: PlayerUi, onCollapse: () -> Unit, modifier: Modifier = 
     DisposableEffect(Unit) {
         focus.requestFocus()
         onDispose {}
+    }
+    // why: the audio and the video page take each other's place with the control that had the focus, and with no focus the keys would reach nothing.
+    // A menu of the page that left holds the window's focus for a frame or two more, so the player asks again until that is over
+    LaunchedEffect(audioPage) {
+        if (audioPage) s.leaveVideo()
+        repeat(FOCUS_FRAMES) {
+            withFrameNanos {}
+            focus.requestFocus()
+        }
     }
     DisposableEffect(playing, s.menu, s.drawerTab, s.controlsFocused) {
         s.syncAutoHide(playing)
@@ -370,6 +374,7 @@ fun PlayerScreen(player: PlayerUi, onCollapse: () -> Unit, modifier: Modifier = 
     LaunchedEffect(s) { s.snacks.collect { scope.launch { snackbar.show(it) } } }
 
     val keys = modifier
+        .onFocusChanged { focusInPage = it.hasFocus }
         .focusRequester(focus)
         .focusable()
         .onPreviewKeyEvent { e ->
@@ -377,7 +382,9 @@ fun PlayerScreen(player: PlayerUi, onCollapse: () -> Unit, modifier: Modifier = 
             if (e.type == KeyEventType.KeyDown && e.key == Key.Escape) {
                 if (s.drawerTab != null) {
                     s.closeDrawer()
-                } else if (sheetOpen) {
+                } else if (audioPage && !audioPanelBeside(window, directive) && queueSheet.targetValue == SheetValue.Expanded) {
+                    scope.launch { queueSheet.partialExpand() }
+                } else if (sheetOpen && !audioPage) {
                     togglePanel()
                 } else {
                     s.collapse()
@@ -404,11 +411,20 @@ fun PlayerScreen(player: PlayerUi, onCollapse: () -> Unit, modifier: Modifier = 
     CompositionLocalProvider(LocalPlayerActions provides actionsHost) {
         Box(keys.fillMaxSize()) {
             val n = np
-            if (n != null && !fullscreen && n.showsMusicPlayer) {
-                Column(Modifier.fillMaxSize()) {
-                    if (titleBar) WindowTitleBar()
-                    Box(Modifier.weight(1f)) { MusicPlayer(player, n, es, queue, s::collapse) }
-                }
+            if (n != null && audioPage) {
+                AudioPlayer(
+                    player, remember(n, captions) { if (n.transcript.isEmpty()) n.copy(transcript = captions) else n }, es, queue,
+                    remember(s, viewModel) { AudioPlayerEvents(s::collapse, s::addBookmark, s::toggleStats, viewModel::setCommentsMode, viewModel::setPanelWidth) },
+                    data = AudioPanelData(comments, marks, done, channel),
+                    segmentColors = state.segmentColors,
+                    titleLanguages = viewModel.titleLanguages,
+                    kept = kept,
+                    gestures = gestures,
+                    showStats = s.showStats,
+                    panelWidth = settings.panelWidth,
+                    titleBar = titleBar,
+                    sheet = queueSheet,
+                ) { PlaybackFailure(n, controller, extensions, device, ink = MaterialTheme.colorScheme.onSurface) }
             } else {
                 val fitLabel = stringResource(PlayerRes.string.player_aspect_fit)
                 val cropLabel = stringResource(PlayerRes.string.player_aspect_crop)
@@ -507,7 +523,7 @@ fun PlayerScreen(player: PlayerUi, onCollapse: () -> Unit, modifier: Modifier = 
                                                 menu = s.menu,
                                                 setMenu = { s.menu = it },
                                                 theater = s.theater,
-                                                panelOpen = panelOpen,
+                                                panelOpen = panelOpen && !commentsOpen,
                                                 drawerTab = s.drawerTab,
                                                 lastDrawerTab = s.lastDrawerTab,
                                                 showRemainingTime = s.showRemainingTime,
@@ -519,13 +535,18 @@ fun PlayerScreen(player: PlayerUi, onCollapse: () -> Unit, modifier: Modifier = 
                                                 onTheater = s::toggleTheater,
                                                 onFullscreen = s::toggleFullscreen,
                                                 onPip = platform.windowMode::enterPictureInPicture,
-                                                onPanel = ::togglePanel,
+                                                onPanel = {
+                                                    // why: over the comments' sheet the button puts the panel in its place rather than closing it
+                                                    val swap = commentsOpen
+                                                    sheetComments = false
+                                                    if (!swap) togglePanel()
+                                                },
                                                 onChapterSeek = {
                                                     // why: only switch tabs when the drawer or panel is already open; never pop it open during scrubbing
                                                     if (panelHidden) {
                                                         if (s.drawerTab != null) s.openDrawer(PlayerDrawerTab.CHAPTERS)
-                                                    } else if (panelOpen) {
-                                                        s.showChapters()
+                                                    } else if (panelOpen && !commentsOpen) {
+                                                        s.showTab(PanelTab.CHAPTERS)
                                                     }
                                                 },
                                                 bookmarks = bookmarks,
@@ -543,7 +564,8 @@ fun PlayerScreen(player: PlayerUi, onCollapse: () -> Unit, modifier: Modifier = 
                                                     if (panelHidden) {
                                                         s.openDrawer(PlayerDrawerTab.CHAPTERS)
                                                     } else {
-                                                        s.showChapters()
+                                                        s.showTab(PanelTab.CHAPTERS)
+                                                        sheetComments = false
                                                         if (!panelOpen) togglePanel()
                                                     }
                                                 },
@@ -565,16 +587,7 @@ fun PlayerScreen(player: PlayerUi, onCollapse: () -> Unit, modifier: Modifier = 
                         }
                         // why: drawn over the controls' scrim, so a slow open or seek never looks like a frozen frame
                         if (n != null && n.error == null && (n.loading || es.buffering)) PlayerLoading()
-                        n?.error?.let { err ->
-                            val cause = n.errorCause
-                            if (cause != null && diagnoseSourceError(cause) != SourceErrorKind.OTHER) {
-                                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                                    SourceRecovery(cause, { controller.retry(cause) }, extensions, device)
-                                }
-                            } else {
-                                PlaybackError(err, n.item.membersOnly, n.item.url, { if (cause != null) controller.retry(cause) else controller.open(n.item) }, Modifier.fillMaxSize())
-                            }
-                        }
+                        if (n != null) PlaybackFailure(n, controller, extensions, device, Modifier.fillMaxSize())
                     }
                 }
                 // why: fullscreen and the page are different call sites; movable content moves the one VideoSurface instead of disposing and recreating mpv's view
@@ -612,7 +625,7 @@ fun PlayerScreen(player: PlayerUi, onCollapse: () -> Unit, modifier: Modifier = 
                 val paged = !fullscreen
                 // why: #399 and #445, a phone in landscape or portrait gives the video the whole width; the frame is for windows with room
                 val framed = paged && !window.compactHeight && !window.compactWidth
-                Column(Modifier.fillMaxSize().background(if (paged) MaterialTheme.colorScheme.surfaceContainer else Color.Black)) {
+                Column(Modifier.fillMaxSize().background(if (paged) MaterialTheme.colorScheme.surfaceContainerLow else Color.Black)) {
                     if (paged) {
                         if (titleBar) {
                             WindowButtonStrip()
@@ -646,22 +659,28 @@ fun PlayerScreen(player: PlayerUi, onCollapse: () -> Unit, modifier: Modifier = 
                                 if (fullscreen) {
                                     video(Modifier.fillMaxSize())
                                 } else {
-                                    Surface(Modifier.fillMaxSize(), shape = if (framed) MaterialTheme.shapes.large else RectangleShape) {
-                                        val inner = if (framed) Spacing.md else 0.dp
-                                        val videoHeight = if (framed) playerVideoHeight(maxWidth - inner * 2, maxHeight - inner * 2, s.theater) else playerVideoHeight(maxWidth, maxHeight, theater = true)
-                                        // why: the sheet fills the page below the video, so the video stays in sight while the panel is up
-                                        val below = maxOf(maxHeight - videoHeight - inner, maxHeight / 2)
-                                        SideEffect { sheetHeight = below }
-                                        val videoWidth = if (framed) minOf(maxWidth - inner * 2, videoHeight * 16f / 9f) else maxWidth
-                                        Column(Modifier.fillMaxSize().verticalScroll(page).padding(inner), horizontalAlignment = Alignment.CenterHorizontally) {
-                                            video(Modifier.height(videoHeight).width(videoWidth).then(if (framed) Modifier.clip(MaterialTheme.shapes.large) else Modifier))
-                                            if (n != null) {
+                                    val videoHeight = playerVideoHeight(maxWidth, maxHeight, theater = s.theater || !framed)
+                                    // why: the sheet fills the page below the video, so the video stays in sight while the panel is up
+                                    val below = maxOf(maxHeight - videoHeight, maxHeight / 2)
+                                    SideEffect { sheetHeight = below }
+                                    val videoWidth = if (framed) minOf(maxWidth, videoHeight * 16f / 9f) else maxWidth
+                                    // why: a window with room shows the video and its details as two cards; a phone's page is one surface with the video across it
+                                    val card = if (framed) MaterialTheme.shapes.large else RectangleShape
+                                    Column(
+                                        Modifier.fillMaxSize().background(if (framed) Color.Transparent else MaterialTheme.colorScheme.surface).verticalScroll(page),
+                                        horizontalAlignment = Alignment.CenterHorizontally,
+                                    ) {
+                                        video(Modifier.height(videoHeight).width(videoWidth).then(if (framed) Modifier.clip(card) else Modifier))
+                                        if (framed) Spacer(Modifier.height(Spacing.sm))
+                                        if (n != null) {
+                                            Surface(Modifier.fillMaxWidth(), shape = card) {
                                                 VideoDetails(
                                                     n, comments, channel, seekFromPage, controller::useCommentChapters, controller::clearCommentChapters, page,
-                                                    Modifier.widthIn(max = Sizes.playerColumnMax).fillMaxWidth().then(if (framed) Modifier else Modifier.padding(Spacing.md)),
                                                     titleLanguages = viewModel.titleLanguages,
                                                     kept = kept,
-                                                )
+                                                    onComments = if (multiPane) null else ::openComments,
+                                                    commentsFocus = cardFocus,
+                                                ) { inset -> if (!multiPane) UpNextBelow(player, n, queue, done, inset, ::openPanel) }
                                             }
                                         }
                                     }
@@ -672,7 +691,16 @@ fun PlayerScreen(player: PlayerUi, onCollapse: () -> Unit, modifier: Modifier = 
                             val levitated = !multiPane
                             Surface(Modifier.fillMaxSize(), shape = if (levitated || !framed) RectangleShape else MaterialTheme.shapes.large, color = if (levitated) Color.Transparent else MaterialTheme.colorScheme.surface) {
                                 BoxWithConstraints(Modifier.fillMaxSize().testTag("player-panel")) {
-                                    if (n != null) SidePanel(player, n, comments, es.positionMillis, es.durationMillis, controller::seekTo, marks, queue, done, Modifier.fillMaxSize(), panelThumbnail(maxWidth), requestedTab = s.requestedTab, onTabShown = s::tabShown)
+                                    if (n == null) return@BoxWithConstraints
+                                    // why: the panel's rows line up with its chips, whatever margin the window's grids have
+                                    CompositionLocalProvider(LocalGridMargin provides Spacing.gutter) {
+                                        // why: the sheet closes over its content, so its last content stays drawn until it is gone
+                                        if (levitated && commentsInSheet) {
+                                            CommentsSheet(n, comments, controller::seekTo, controller::useCommentChapters, controller::clearCommentChapters)
+                                        } else {
+                                            SidePanel(player, n, comments, es.positionMillis, es.durationMillis, controller::seekTo, marks, queue, done, Modifier.fillMaxSize(), panelThumbnail(maxWidth), requestedTab = s.requestedTab, onTabShown = s::tabShown)
+                                        }
+                                    }
                                 }
                             }
                         },
@@ -691,6 +719,23 @@ fun PlayerScreen(player: PlayerUi, onCollapse: () -> Unit, modifier: Modifier = 
             }
         }
     }
+}
+
+/** What went wrong with [n]: how to recover its source, or the failure itself in [ink]. */
+@Composable
+private fun PlaybackFailure(n: NowPlaying, controller: PlayerController, extensions: ExtensionRepository, device: DeviceState, modifier: Modifier = Modifier, ink: Color = Color.White) {
+    val err = n.error ?: return
+    val cause = n.errorCause
+    if (cause != null && diagnoseSourceError(cause) != SourceErrorKind.OTHER) {
+        Box(modifier, contentAlignment = Alignment.Center) { SourceRecovery(cause, { controller.retry(cause) }, extensions, device) }
+    } else {
+        PlaybackError(err, n.item.membersOnly, n.item.url, { controller.retry(cause) }, modifier, ink)
+    }
+}
+
+/** Whether the page last shown was the audio one, null before the first; it is read as the next is chosen and draws nothing itself. */
+private class AudioPageNow {
+    var shown: Boolean? = null
 }
 
 private val MainOnly = ThreePaneScaffoldValue(PaneAdaptedValue.Expanded, PaneAdaptedValue.Hidden, PaneAdaptedValue.Hidden)
@@ -718,6 +763,11 @@ private suspend fun SnackbarHostState.show(s: PlayerSnack) {
         }
 
         is PlayerSnack.Failed -> showSnackbar(shortError(s.message))
+
+        is PlayerSnack.EntryFailed -> {
+            val text = getString(if (s.forward) PlayerRes.string.player_next_failed else PlayerRes.string.player_previous_failed)
+            if (showSnackbar(text, getString(PlayerRes.string.player_retry), duration = SnackbarDuration.Long) == SnackbarResult.ActionPerformed) s.retry()
+        }
 
         is PlayerSnack.Screenshot -> showSnackbar(
             if (s.where != null) getString(PlayerRes.string.player_screenshot_saved, s.where) else getString(PlayerRes.string.player_screenshot_failed),
@@ -776,42 +826,21 @@ private fun Controls(
     LaunchedEffect(preview) { preview?.run() }
     val abLoop by controller.abLoop.collectAsStateWithLifecycle()
     val subtitleDelayRange = player.platform.engine.subtitleDelayRange
-    val belowState by (comments.below?.state ?: remember { MutableStateFlow(CommentsState()) }).collectAsStateWithLifecycle()
-    // why: the seek bar's heat reads the comments below, so their first page loads with the player, not only once the page scrolls to them
-    DisposableEffect(comments.below) {
-        comments.below?.nearEnd()
-        onDispose {}
-    }
-    val timedBelow = remember(belowState) { belowState.threads.flatMap { listOf(it.comment) + it.replies } }
+    val timedBelow = rememberTimedBelow(comments)
     val sleep by controller.sleepTimer.state.collectAsStateWithLifecycle()
     val options = controller.options.collectAsStateWithLifecycle().value.orEmpty()
-    val sleepLabel = when (val st = sleep) {
-        SleepState.Off -> stringResource(PlayerRes.string.player_sleep_off)
-        is SleepState.Counting -> formatTime(st.remainingMillis)
-        SleepState.EndOfItem -> stringResource(if (n.item.type == ContentType.AUDIOBOOK) PlayerRes.string.player_sleep_end_chapter_label else PlayerRes.string.player_sleep_end_label)
-        SleepState.Fading -> formatTime(0)
-    }
+    val audiobook = n.item.type == ContentType.AUDIOBOOK
+    val sleepLabel = sleepTimerLabel(sleep, audiobook)
     val sleepDescription = stringResource(PlayerRes.string.player_sleep_timer)
     val translations = c.translations
     val qualityLabel = c.qualityHeight?.let { "${it}p" } ?: stringResource(CoreRes.string.pickers_auto)
-    val abLoopLabel = abLoop.startMillis?.let { start ->
-        val end = abLoop.endMillis
-        if (end != null && end > start) {
-            stringResource(PlayerRes.string.player_ab_loop_range, formatTime(start), formatTime(end))
-        } else {
-            stringResource(PlayerRes.string.player_ab_loop_pending, formatTime(start))
-        }
-    } ?: stringResource(PlayerRes.string.player_ab_loop_off)
     val overlayDrawerAvailable = fullscreen || theater
     CompositionLocalWhite {
         BoxWithConstraints(Modifier.fillMaxSize().semantics { isTraversalGroup = true }.onFocusChanged { onFocusWithin(it.hasFocus) }) {
             // why: docs/ui.md, the bar's own width class: compact moves captions and options to the top bar and drops volume
             val barClass = paneSizeClass(maxWidth)
             val narrow = !barClass.atLeastMedium
-            val showVolume = barClass.atLeastMedium
-            val volumeSlider = barClass.atLeastExpanded
-            val showQuickSkips = barClass.atLeastExpanded
-            val showAspectButton = barClass.atLeastExpanded
+            val roomy = barClass.atLeastExpanded
             // why: docs/player.md & 0160, the bar keeps what a viewer reaches for while watching; every other setting is in Options or the overlay panel
             val displayExtras = listOfNotNull(
                 if (!n.audioOnly) {
@@ -843,67 +872,25 @@ private fun Controls(
                 options.forEach { row ->
                     if (row.id == insertBeforeId) addAll(displayExtras)
                     if (row.id == OptionId.AUDIO_ONLY) add(OptRow.Divider)
-                    if (row.id == OptionId.SLEEP_TIMER && comments.available) {
-                        add(
-                            OptRow.Sub(
-                                Icons.AutoMirrored.Filled.Comment,
-                                stringResource(PlayerRes.string.player_comments),
-                                stringResource(commentsModeLabel(comments.mode)),
-                                CommentsMode.entries.map { m -> OptRow.Choice(stringResource(commentsModeLabel(m)), m == comments.mode) { onCommentsMode(m) } },
-                            ),
-                        )
-                    }
+                    if (row.id == OptionId.SLEEP_TIMER && comments.available) add(commentsOption(comments.mode, onCommentsMode))
                     when (row) {
                         is OptionRow.Menu -> {
-                            if (row.id == OptionId.SPEED) {
-                                add(
-                                    OptRow.CustomSub(optionIcon(row.id), optionTitle(row.id), c.speedLabel) {
-                                        ExpressiveSpeedPanel(es.speed, controller::setSpeed)
-                                    },
-                                )
-                            } else {
-                                val choices = row.choices.map { ch -> OptRow.Choice(choiceLabel(ch.command, audiobook = n.item.type == ContentType.AUDIOBOOK), ch.checked) { controller.perform(ch.command) } }
-                                val value = when (row.id) {
-                                    OptionId.QUALITY -> qualityLabel
-                                    OptionId.SLEEP_TIMER -> sleepLabel
-                                    else -> choices.firstOrNull { it.selected }?.label.orEmpty()
-                                }
-                                add(OptRow.Sub(optionIcon(row.id), optionTitle(row.id), value, choices))
-                            }
+                            add(
+                                when (row.id) {
+                                    OptionId.SPEED -> speedOption(row, c, es, controller)
+                                    OptionId.QUALITY -> choicesOption(row, audiobook, controller, qualityLabel)
+                                    OptionId.SLEEP_TIMER -> choicesOption(row, audiobook, controller, sleepLabel)
+                                    else -> choicesOption(row, audiobook, controller)
+                                },
+                            )
                             if (insertAfterQuality && row.id == OptionId.QUALITY) addAll(displayExtras)
                         }
 
-                        is OptionRow.Toggle -> {
-                            add(OptRow.Toggle(optionIcon(row.id), optionTitle(row.id), row.on) { controller.perform(row.command) })
-                        }
+                        is OptionRow.Toggle -> add(toggleOption(row, controller))
                     }
                     if (row.id == OptionId.SLEEP_TIMER) {
-                        add(
-                            OptRow.CustomSub(
-                                Icons.AutoMirrored.Filled.VolumeUp,
-                                stringResource(PlayerRes.string.player_volume_boost),
-                                stringResource(PlayerRes.string.player_volume_boost_value, (c.volumeBoost * 100f).roundToInt()),
-                            ) {
-                                VolumeBoostPanel(c.volumeBoost, controller::setVolumeBoost)
-                            },
-                        )
-                        if (!c.live) {
-                            add(
-                                OptRow.CustomSub(
-                                    Icons.Default.Repeat,
-                                    stringResource(PlayerRes.string.player_ab_loop),
-                                    abLoopLabel,
-                                ) {
-                                    AbLoopPanel(
-                                        loop = abLoop,
-                                        positionMillis = es.positionMillis,
-                                        onSetA = { controller.setLoopStart() },
-                                        onSetB = { controller.setLoopEnd() },
-                                        onClear = controller::clearAbLoop,
-                                    )
-                                },
-                            )
-                        }
+                        add(volumeBoostOption(c, controller))
+                        if (!c.live) add(abLoopOption(abLoop, es, controller))
                         if (c.subtitlesMenu) {
                             add(
                                 OptRow.CustomSub(
@@ -926,11 +913,14 @@ private fun Controls(
                 }
                 if (!insertedInLoop) addAll(displayExtras)
                 add(OptRow.Divider)
+                // why: a phone's bar has no room for the picture-in-picture button
+                if (narrow && !n.audioOnly) add(OptRow.Act(Icons.Default.PictureInPictureAlt, stringResource(PlayerRes.string.player_pip), onPip))
                 if (!c.live) add(OptRow.Act(Icons.Default.Flag, stringResource(PlayerRes.string.bookmarks_add), onBookmark))
                 if (!n.audioOnly) add(OptRow.Act(Icons.Default.PhotoCamera, stringResource(PlayerRes.string.player_screenshot), onShoot))
                 add(OptRow.Act(Icons.Default.Info, stringResource(PlayerRes.string.player_stats), onStats))
                 watchStart?.takeUnless { c.live }?.let { add(OptRow.Act(Icons.Default.Group, watchLabel, it)) }
             }
+            HudScrims(narrow, bottom = !failed, Modifier.matchParentSize())
             HudTopChrome(
                 n = n,
                 fullscreen = fullscreen,
@@ -957,7 +947,7 @@ private fun Controls(
             )
             // why: on touch or compact widths the bottom bar drops transport buttons, so play/prev/next and +/-10s sit centered over the video
             if ((centerPlay || narrow) && !failed && !n.loading && !es.buffering && drawerTab == null) {
-                HudCenterTransport(es.playing, c.live, controller, Modifier.align(Alignment.Center))
+                HudCenterTransport(es.playing, c.live, narrow, controller, Modifier.matchParentSize())
             }
             if (overlayDrawerAvailable && !failed) {
                 HudOverlayPanel(
@@ -1010,10 +1000,8 @@ private fun Controls(
                     preview = preview,
                     abLoop = abLoop,
                     narrow = narrow,
-                    showVolume = showVolume,
-                    volumeSlider = volumeSlider,
-                    showQuickSkips = showQuickSkips,
-                    showAspectButton = showAspectButton,
+                    roomy = roomy,
+                    touch = centerPlay,
                     showRemainingTime = showRemainingTime,
                     onToggleRemainingTime = onToggleRemainingTime,
                     sleep = sleep,
@@ -1125,196 +1113,13 @@ private fun LevelBar(level: Float, icon: ImageVector, label: String, modifier: M
 }
 
 // why: a panel plays an entry through the screen's scope, as opening it expands the player and the panel may leave
-private fun PlayerViewModel.queueOf(entries: List<QueueEntry>, scope: CoroutineScope, open: (PlayItem) -> Unit) = PlayerQueue(entries, { e -> scope.launch { playFromQueue(e.id)?.let(open) } }, ::clearPlayed, ::clearQueue, ::moveInQueue, ::removeFromQueue, ::restoreToQueue)
+private fun PlayerViewModel.queueOf(entries: List<QueueEntry>, autoplay: AutoplaySwitch?, scope: CoroutineScope, open: (PlayItem) -> Unit) = PlayerQueue(entries, { e -> scope.launch { playFromQueue(e.id)?.let(open) } }, ::clearPlayed, ::clearQueue, ::moveInQueue, ::removeFromQueue, ::restoreToQueue, ::shuffleUpNext, ::orderUpNext, autoplay)
 
 @Composable
 private fun CompositionLocalWhite(content: @Composable () -> Unit) = androidx.compose.runtime.CompositionLocalProvider(
     androidx.compose.material3.LocalContentColor provides Color.White,
     content = content,
 )
-
-/** The channel picture for the player page: the detail's own creator, else the subscription's saved one (a feed item carries neither). */
-fun playerCreatorAvatar(n: io.gitlab.marcosfariasdev.tyba.sharedlogic.player.NowPlaying, subs: List<io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Subscription>): String? = n.detail?.item?.creator?.avatar
-    ?: subs.firstOrNull { it.source == n.item.source && it.creatorId == n.item.creatorId }?.avatar
-
-/**
- * Under the video: the title, the channel with views, date and category and, at the row's end, the arrow that shows the details under it
- * (docs/player.md: the shared About, with the description and every fact the source gave), the actions, then the comments, the only content below (#448).
- * The details start collapsed while the item has comments below, open when it has none (the source offers none or a switch turned them off). With comment autoload off a "Load comments" button holds their place.
- * Comments sit in the page's own scroll ([page]), which loads their pages.
- */
-@Composable
-fun VideoDetails(
-    n: NowPlaying,
-    comments: CommentsUi,
-    channel: PlayerChannel,
-    onSeek: (Long) -> Unit,
-    onUseChapters: (String, String, List<Chapter>) -> Unit,
-    onStopChapters: () -> Unit,
-    page: ScrollState,
-    modifier: Modifier = Modifier,
-    titleLanguages: TitleLanguageActions? = null,
-    kept: List<String> = emptyList(),
-) {
-    val subs = channel.subscriptions.orEmpty()
-    val host = LocalPlayerActions.current
-    val below = comments.below
-    // why: the user's pick wins; until then the details open by themselves only once the item is known to have no comments below
-    var picked by remember(n.item) { mutableStateOf<Boolean?>(null) }
-    val expanded = picked ?: (comments.belowOff != null)
-    val reduce = reduceMotion()
-    // why: a multi-channel item opens the channel list instead of jumping to the primary (docs/library.md)
-    var channelsDialog by remember(n.item) { mutableStateOf<List<ChannelTarget>?>(null) }
-    var confirmUnsub by remember(n.item) { mutableStateOf(false) }
-    val d = n.detail
-    val titleLanguage = rememberTitleLanguage(titleLanguages, n.item.source, n.item.itemId, d?.item, d, kept)
-    val about = playerDetail(n, onSeek, titleLanguage.text)
-    val aboutShown = showsAbout(n)
-    Column(modifier.padding(top = Spacing.md)) {
-        Column(Modifier.padding(top = Spacing.xs)) {
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    titleLanguage.text?.title ?: rememberBranded(n.item).title,
-                    Modifier.weight(1f).semantics { heading() },
-                    style = MaterialTheme.typography.titleLarge,
-                )
-                if (titleLanguage.visible) TitleLanguageChip(titleLanguage, Modifier.padding(start = Spacing.sm))
-            }
-            partLabel(n)?.let { Text("$it · ${n.part?.title.orEmpty()}", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) }
-                ?: nowPlayingEntryLine(n)?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) }
-            n.relay?.let { Text(stringResource(PlayerRes.string.player_through, it.deviceName), Modifier.testTag("player-through"), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) }
-        }
-        val toggle: @Composable () -> Unit = {
-            val state = stringResource(if (expanded) PlayerRes.string.player_details_expanded else PlayerRes.string.player_details_collapsed)
-            val label = stringResource(if (expanded) PlayerRes.string.player_details_hide else PlayerRes.string.player_details_show)
-            Tip(label) {
-                IconButton({ picked = !expanded }, Modifier.testTag("details-expand").semantics { stateDescription = state }) {
-                    Icon(if (expanded) Icons.Default.ExpandLess else Icons.Default.ExpandMore, label)
-                }
-            }
-        }
-        // why: docs/ui.md, views, date and category sit under the channel's name; docs/player.md, the details' arrow ends the channel row
-        val hasFacts = d?.views != null || d?.item?.publishedAtMillis != null || d?.category != null
-        val targets = channel.targets
-        val primary = targets.singleOrNull()
-        // why: while the flow has not emitted the control is hidden, so an already-followed channel never flashes Subscribe
-        val isSubscribed = if (primary == null) false else channel.subscriptions?.any { it.source == primary.source && it.creatorId == primary.creator.id }
-        val openChannel = if (targets.size > 1) {
-            { channelsDialog = targets }
-        } else {
-            creatorLink(n.item)
-        }
-        val name = n.item.creatorName
-        if (name != null) {
-            ListItem(
-                headlineContent = { Text(targets.map { it.creator }.channelLabel().ifEmpty { name }, style = MaterialTheme.typography.titleSmall) },
-                supportingContent = if (!hasFacts) null else ({ DetailsFacts(d.views, d.item.publishedAtMillis, d.category, LocalTextStyle.current, LocalContentColor.current) }),
-                leadingContent = { Avatar(name, playerCreatorAvatar(n, subs), Sizes.avatar, source = n.item.source) },
-                trailingContent = {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        if (targets.size > 1) {
-                            FilledTonalButton({ channelsDialog = targets }) { Text(stringResource(CoreRes.string.channel_subscribe)) }
-                        } else if (primary != null && isSubscribed != null) {
-                            if (isSubscribed == true) {
-                                OutlinedButton({ confirmUnsub = true }) { Text(stringResource(CoreRes.string.channel_unsubscribe)) }
-                            } else {
-                                FilledTonalButton({ channel.onSubscribing(primary) }) { Text(stringResource(CoreRes.string.channel_subscribe)) }
-                            }
-                        }
-                        if (aboutShown) toggle()
-                    }
-                },
-                colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-                modifier = Modifier.testTag("details-channel").clip(MaterialTheme.shapes.large).let { m -> if (openChannel == null) m else m.clickable(onClickLabel = stringResource(if (n.item.entry == null) CoreRes.string.channel_open else CoreRes.string.series_open), role = Role.Button, onClick = openChannel) },
-            )
-        } else {
-            Row(Modifier.fillMaxWidth().testTag("details-channel"), verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.weight(1f)) {
-                    if (hasFacts) DetailsFacts(d.views, d.item.publishedAtMillis, d.category, MaterialTheme.typography.bodyMedium, MaterialTheme.colorScheme.onSurfaceVariant, Modifier.padding(vertical = Spacing.sm))
-                }
-                if (aboutShown) toggle()
-            }
-        }
-        channel.subscribing?.let { t -> SubscribeDialog(channel.groups, t.source, t.creator, onDismiss = { channel.onSubscribing(null) }) { ids, names -> channel.onSubscribe(t, ids, names) } }
-        if (confirmUnsub) {
-            primary?.let { one ->
-                ConfirmDialog(
-                    title = stringResource(CoreRes.string.subs_unsub_title),
-                    text = stringResource(CoreRes.string.subs_unsub_body, one.creator.name),
-                    confirmLabel = stringResource(CoreRes.string.subs_unsubscribe),
-                    destructive = true,
-                    onConfirm = { channel.onUnsubscribe(one) },
-                    onDismiss = { confirmUnsub = false },
-                )
-            }
-        }
-        channelsDialog?.let { ChannelListScreen(it, onDismiss = { channelsDialog = null }) }
-        // why: docs/library.md, who reads an audiobook sits next to its author
-        n.narrators.takeIf { it.isNotEmpty() }?.let { names ->
-            Text(
-                stringResource(PlayerRes.string.player_read_by, names.joinToString(", ")),
-                Modifier.padding(horizontal = Spacing.md).testTag("details-narrators"),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
-        AnimatedVisibility(
-            expanded && aboutShown,
-            enter = if (reduce) EnterTransition.None else fadeIn() + expandVertically(),
-            exit = if (reduce) ExitTransition.None else shrinkVertically() + fadeOut(),
-        ) {
-            Surface(Modifier.fillMaxWidth().padding(top = Spacing.sm).testTag("details-description"), shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.surfaceContainerLow) {
-                if (d == null && n.error == null) DetailsLoading() else DetailAboutContent(about, titled = false, Modifier.padding(horizontal = Spacing.md))
-            }
-        }
-        PlayerActions(n, compact = false, Modifier.padding(vertical = Spacing.sm))
-        // why: docs/player.md, the comments' place shows from the start with a loading indicator, and goes only once the item is known to have none below
-        if (below != null || comments.belowPending) {
-            Text(stringResource(PlayerRes.string.player_comments), Modifier.padding(top = Spacing.md).semantics { heading() }, style = MaterialTheme.typography.titleMedium)
-            Surface(Modifier.fillMaxWidth().padding(top = Spacing.sm).testTag("details-comments"), shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.surfaceContainerLow) {
-                if (below != null) {
-                    val end by below.end.collectAsStateWithLifecycle()
-                    val loaded by below.loaded.collectAsStateWithLifecycle()
-                    if (loaded == 0 && end == ListEnd.BUTTON) {
-                        Box(Modifier.fillMaxWidth().padding(Spacing.lg), contentAlignment = Alignment.Center) {
-                            FilledTonalButton(below::loadMore, Modifier.testTag("comments-load")) { Text(stringResource(PlayerRes.string.comments_load)) }
-                        }
-                    } else {
-                        CommentsBelow(
-                            below, n.item, onSeek, page, remember(host) { CommentLinks(host.links, host.menu, host.open) }, Modifier.padding(vertical = Spacing.sm), order = comments.order, onOrder = comments.onOrder, offered = comments.offered,
-                            chapters = n.commentChapters, onUseChapters = { c, list -> onUseChapters(c.id, c.author?.name.orEmpty(), list) }, onStopChapters = onStopChapters,
-                        )
-                    }
-                } else {
-                    DetailsLoading()
-                }
-            }
-        }
-    }
-}
-
-/** Views, date and category under the channel's name (docs/ui.md); the category has its icon before it. Nothing when all three are missing. */
-@Composable
-fun DetailsFacts(views: Long?, publishedAtMillis: Long?, category: String?, style: TextStyle, color: Color, modifier: Modifier = Modifier) {
-    val lead = listOfNotNull(
-        views?.let { stringResource(PlayerRes.string.player_views, compactCount(it)) },
-        publishedAtMillis?.let { relativeTime(it) },
-    ).joinToString(" · ")
-    if (lead.isEmpty() && category == null) return
-    Row(modifier, verticalAlignment = Alignment.CenterVertically) {
-        if (lead.isNotEmpty()) Text(lead + if (category != null) " · " else "", style = style, color = color, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        if (category != null) {
-            // why: decorative, the label next to it is what a screen reader reads
-            Icon(categoryIcon(category), null, Modifier.padding(end = 4.dp).size(16.dp).testTag("details-category-icon"), tint = color)
-            Text(categoryLabelOrSourceName(category), style = style, color = color, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        }
-    }
-}
-
-@Composable
-private fun DetailsLoading() {
-    Box(Modifier.fillMaxWidth().padding(Spacing.lg).testTag("details-loading"), contentAlignment = Alignment.Center) { LoadingIndicator() }
-}
 
 private fun shortError(s: String) = s.lineSequence().first().trim().take(160)
 

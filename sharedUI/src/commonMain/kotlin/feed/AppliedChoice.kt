@@ -10,7 +10,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.UploadFrequency
 /** One active filter choice that narrows the Feed now: the filter button's count, the panel and the removable chips all read this list. */
 internal sealed interface AppliedChoice {
     data class Group(val id: Long, val excluded: Boolean) : AppliedChoice
-    data class Source(val source: String) : AppliedChoice
+    data class Source(val source: String, val excluded: Boolean) : AppliedChoice
     data class Category(val category: String, val excluded: Boolean) : AppliedChoice
     data class Type(val type: ContentType, val excluded: Boolean) : AppliedChoice
 
@@ -29,7 +29,7 @@ internal sealed interface AppliedChoice {
 }
 
 /**
- * The active choices that narrow the Feed now, in panel order: groups included and excluded, sources, categories, media types,
+ * The active choices that narrow the Feed now, in panel order: groups, sources, categories, media types,
  * frequencies, channel, then Hide finished. A source or frequency the Feed no longer offers still narrows it, so it stays listed; the media
  * picks rest under a type feed, which reads its own media.
  * A single quick media family pick is represented by the media chip and not repeated here; a custom multi-family selection is listed.
@@ -43,7 +43,8 @@ internal fun appliedChoices(
 ): List<AppliedChoice> = buildList {
     val groups = (listOfNotNull(selection.groupId) + selection.excludedGroups).distinct()
     groups.forEach { id -> add(AppliedChoice.Group(id, excluded = id in selection.excludedGroups)) }
-    (offeredSources + selection.sources.sorted()).distinct().filter { it in selection.sources }.forEach { add(AppliedChoice.Source(it)) }
+    val sources = selection.sources + selection.excludedSources
+    (offeredSources + sources.sorted()).distinct().filter { it in sources }.forEach { source -> add(AppliedChoice.Source(source, excluded = source in selection.excludedSources)) }
     val categories = (selection.categories + selection.excludedCategories).distinct().sorted()
     categories.forEach { category -> add(AppliedChoice.Category(category, excluded = category in selection.excludedCategories)) }
     // why: a type feed implies its own types, so user type picks are dormant there; a single quick family pick is shown on its chip

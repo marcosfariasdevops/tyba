@@ -4,6 +4,7 @@ import androidx.compose.runtime.Immutable
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import io.gitlab.marcosfariasdev.tyba.extensionapi.ItemKind
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.FeedDensity
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.LayoutScreen
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.pref
@@ -17,7 +18,11 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.SfwModePref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.StoredList
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.errorText
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.history.HistoryRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.DownloadOffer
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.ItemAction
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.ItemActions
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.downloadable
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.toPlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.playlists.FolderSummary
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.playlists.PlaylistItem
@@ -63,6 +68,9 @@ internal sealed interface PlaylistDialog {
 
     data class Clone(val playlist: Playlist) : PlaylistDialog
 
+    /** Asks before every item of [playlist] that can be is downloaded. */
+    data class Download(val playlist: Playlist) : PlaylistDialog
+
     data class PickFolders(val playlist: Playlist) : PlaylistDialog
 
     data class RenameFolder(val folder: PlaylistFolder) : PlaylistDialog
@@ -100,7 +108,12 @@ internal data class PlaylistsUiState(
     val contentsDensity: FeedDensity = LayoutScreen.PLAYLIST.default,
     val hiddenBy: HiddenBy? = null,
     val resume: PlaylistResume? = null,
-)
+) {
+    /** The items of the open playlist that can be downloaded and are not yet, nor on their way. */
+    val toDownload: List<PlayItem> by lazy(LazyThreadSafetyMode.NONE) { itemUis.values.filter { it.downloads }.map { it.item } }
+}
+
+private val MediaItemUi.downloads: Boolean get() = item.type.downloadable && item.kind != ItemKind.SERIES && item.unavailable == null && !status.downloaded && !status.downloading && !status.undownloadable
 
 /**
  * The Playlists section's state over [playlists] (docs/ui.md): the grid and its folder chips, the open playlist with its sync, and the dialogs. What survives
@@ -219,6 +232,12 @@ internal class PlaylistsViewModel(
         viewModelScope.launch { playlists.removeFromPlaylist(playlistId, source, itemId) }
     }
 
+    /** Downloads what the open playlist has left to download ([PlaylistsUiState.toDownload]). */
+    fun downloadAll() {
+        val items = uiState.value.toDownload
+        viewModelScope.launch { items.forEach { menu.perform(it, ItemAction.Download(DownloadOffer.AVAILABLE, keepsFormat = true)) } }
+    }
+
     fun removeUnmatched(playlistId: Long) {
         viewModelScope.launch { playlists.removeUnmatched(playlistId) }
     }
@@ -311,6 +330,7 @@ internal class PlaylistsViewModel(
         const val RENAME = "rename:"
         const val DELETE = "delete:"
         const val CLONE = "clone:"
+        const val DOWNLOAD = "download:"
         const val PICK_FOLDERS = "pick-folders:"
         const val RENAME_FOLDER = "rename-folder:"
         const val DELETE_FOLDER = "delete-folder:"
@@ -327,6 +347,7 @@ internal class PlaylistsViewModel(
             is PlaylistDialog.Rename -> RENAME + d.playlist.id
             is PlaylistDialog.Delete -> DELETE + d.playlist.id
             is PlaylistDialog.Clone -> CLONE + d.playlist.id
+            is PlaylistDialog.Download -> DOWNLOAD + d.playlist.id
             is PlaylistDialog.PickFolders -> PICK_FOLDERS + d.playlist.id
             is PlaylistDialog.RenameFolder -> RENAME_FOLDER + d.folder.id
             is PlaylistDialog.DeleteFolder -> DELETE_FOLDER + d.folder.id
@@ -346,6 +367,7 @@ internal class PlaylistsViewModel(
                 key.startsWith(RENAME) -> playlist(RENAME)?.let(PlaylistDialog::Rename)
                 key.startsWith(DELETE) -> playlist(DELETE)?.let(PlaylistDialog::Delete)
                 key.startsWith(CLONE) -> playlist(CLONE)?.let(PlaylistDialog::Clone)
+                key.startsWith(DOWNLOAD) -> playlist(DOWNLOAD)?.let(PlaylistDialog::Download)
                 key.startsWith(PICK_FOLDERS) -> playlist(PICK_FOLDERS)?.let(PlaylistDialog::PickFolders)
                 else -> null
             }

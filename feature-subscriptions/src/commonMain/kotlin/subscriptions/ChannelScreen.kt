@@ -25,11 +25,16 @@ import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.PlaylistPlay
+import androidx.compose.material.icons.filled.Clear
+import androidx.compose.material.icons.filled.CloudOff
 import androidx.compose.material.icons.filled.Link
+import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material.icons.outlined.VideoLibrary
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SecondaryScrollableTabRow
@@ -39,8 +44,11 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.ReadOnlyComposable
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
@@ -49,6 +57,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -59,6 +70,7 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -71,6 +83,8 @@ import io.gitlab.marcosfariasdev.tyba.featuresubscriptions.resources.Subscriptio
 import io.gitlab.marcosfariasdev.tyba.featuresubscriptions.resources.a11y_sr_playlist_open
 import io.gitlab.marcosfariasdev.tyba.featuresubscriptions.resources.channel_empty
 import io.gitlab.marcosfariasdev.tyba.featuresubscriptions.resources.channel_local_note
+import io.gitlab.marcosfariasdev.tyba.featuresubscriptions.resources.channel_search
+import io.gitlab.marcosfariasdev.tyba.featuresubscriptions.resources.channel_search_loaded
 import io.gitlab.marcosfariasdev.tyba.featuresubscriptions.resources.channel_subscribers
 import io.gitlab.marcosfariasdev.tyba.featuresubscriptions.resources.channel_tab_community
 import io.gitlab.marcosfariasdev.tyba.featuresubscriptions.resources.channel_tab_live
@@ -79,6 +93,7 @@ import io.gitlab.marcosfariasdev.tyba.featuresubscriptions.resources.channel_tab
 import io.gitlab.marcosfariasdev.tyba.featuresubscriptions.resources.channel_tab_videos
 import io.gitlab.marcosfariasdev.tyba.featuresubscriptions.resources.channel_uploads
 import io.gitlab.marcosfariasdev.tyba.featuresubscriptions.resources.media_link_part_of
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.FeedDensity
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.LayoutScreen
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.channels.ChannelInfo
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.channels.ChannelRepository
@@ -90,6 +105,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.channels.TabView
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.channels.uploads
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.channels.view
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.ListEnd
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.PagedList
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.TextSearch
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ContentGate
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ContentVisibility
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.HiddenBy
@@ -104,17 +121,21 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.playlists.PREVIEW_COUNT
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.playlists.PlaylistRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefStore
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.AppBar
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.BackHandler
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Badge
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.BadgeIcon
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ChannelRoute
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ConfirmDialog
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.EmptyState
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.ErrorDetailsButton
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.GateOrEmpty
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.GridLayout
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.GroupsFocus
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ItemMenuEvents
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ItemStatuses
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LinkEvents
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LoadingBar
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalCompactWindow
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalContentGate
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalGridMargin
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalShell
@@ -124,16 +145,17 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.MediaLinkRoute
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Mosaic
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.OnScrim
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.RemotePlaylistRoute
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.SearchSpec
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Sizes
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Spacing
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SubscribeDialog
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ViewAction
-import io.gitlab.marcosfariasdev.tyba.sharedui.core.barScroll
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.ViewOptions
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.compactCount
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.contrastOutline
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.count
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.creatorLink
-import io.gitlab.marcosfariasdev.tyba.sharedui.core.gridLayout
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.errorSummary
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.hoverTone
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.label
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.lastCardShapePref
@@ -146,6 +168,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.pagedFooter
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.pagedTail
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.relativeTime
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberBarScroll
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberBarSearch
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberPref
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.sectionHeader
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.shows
@@ -153,16 +176,21 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.sourceLabel
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.span
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.text
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.title
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.viewIcon
 import io.gitlab.marcosfariasdev.tyba.sharedui.detail.DetailAbout
 import io.gitlab.marcosfariasdev.tyba.sharedui.detail.DetailAction
 import io.gitlab.marcosfariasdev.tyba.sharedui.detail.DetailActions
 import io.gitlab.marcosfariasdev.tyba.sharedui.detail.DetailArt
+import io.gitlab.marcosfariasdev.tyba.sharedui.detail.DetailBanner
 import io.gitlab.marcosfariasdev.tyba.sharedui.detail.DetailBell
 import io.gitlab.marcosfariasdev.tyba.sharedui.detail.DetailContents
+import io.gitlab.marcosfariasdev.tyba.sharedui.detail.DetailFact
+import io.gitlab.marcosfariasdev.tyba.sharedui.detail.DetailFactKind
 import io.gitlab.marcosfariasdev.tyba.sharedui.detail.DetailFollow
 import io.gitlab.marcosfariasdev.tyba.sharedui.detail.DetailIdentity
 import io.gitlab.marcosfariasdev.tyba.sharedui.detail.DetailModel
 import io.gitlab.marcosfariasdev.tyba.sharedui.detail.DetailPage
+import io.gitlab.marcosfariasdev.tyba.sharedui.detail.DetailSearch
 import io.gitlab.marcosfariasdev.tyba.sharedui.detail.DetailSection
 import io.gitlab.marcosfariasdev.tyba.sharedui.detail.DetailSections
 import io.gitlab.marcosfariasdev.tyba.sharedui.detail.DetailSynopsis
@@ -176,10 +204,13 @@ import io.gitlab.marcosfariasdev.tyba.uicore.resources.channel_load_more
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.channel_playlist_count
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.channel_tab_empty
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.error_try_again
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.feed_view
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.filter_no_match
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.hidden_channels_hide
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.hidden_channels_unhide
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.media_link_menu
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.media_link_open
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.search_clear
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.subs_unsub_body
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.subs_unsub_title
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.subs_unsubscribe
@@ -213,7 +244,7 @@ private fun CreatorTab.declaredType(): ContentType? = when (this) {
 private fun SkeletonBox(modifier: Modifier) = Box(modifier.background(MaterialTheme.colorScheme.surfaceContainerHigh, MaterialTheme.shapes.small))
 
 /**
- * A channel's page (docs/ui.md, "Detail pages"): its identity, Follow with its bell, Hide, About and dialogs are [viewModel]'s; its uploads are
+ * A channel's page (docs/ui.md, "Detail pages"): its identity, Follow with its bell, Hide, About, the search and dialogs are [viewModel]'s; its uploads are
  * [rememberChannelBody]'s, shared with a media link's channel tab, and their tabs are the page's own. An item's tap goes to [onPlay].
  */
 @Composable
@@ -230,7 +261,9 @@ fun ChannelScreen(route: ChannelRoute, onPlay: (PlayItem) -> Unit, onBack: () ->
     val nav = LocalShell.current.nav
     val uri = LocalUriHandler.current
     val prefs = koinInject<PrefStore>()
-    val body = rememberChannelBody(viewModel.holder, state.local, route.source, route.creatorId, route.name, route.avatar, info, prefs)
+    val query = viewModel.query
+    val find = query?.takeIf { it.isNotBlank() }?.let { q -> remember(q) { ChannelSearch(q) { viewModel.search("") } } }
+    val body = rememberChannelBody(viewModel.holder, state.local, route.source, route.creatorId, route.name, route.avatar, info, prefs, find)
     val remote = body.remote
     val items = remember(state.statuses, state.hiddenBy, onPlay) { ChannelItemsUi(state.statuses, viewModel.menu, viewModel.links, state.hiddenBy, { viewModel.setSfw(false) }, viewModel.playlistArt, onPlay) }
 
@@ -260,11 +293,12 @@ fun ChannelScreen(route: ChannelRoute, onPlay: (PlayItem) -> Unit, onBack: () ->
     val url = if (info?.hasUploads == true) info.url?.takeIf { it.isNotBlank() } else null
     val openSource: (() -> Unit)? = if (url == null) null else ({ uri.openWeb(url) })
     // why: About waits for the header, as the uploads' tabs beside it do, so the tab row arrives once and whole
-    val about = if (info == null || (text == null && url == null && info.tags.isEmpty())) {
+    val about = if (info == null || (text == null && url == null && info.tags.isEmpty() && state.memberOf.isEmpty())) {
         null
     } else {
         DetailAbout(
             text?.let { DetailSynopsis(it, LinkContext(route.source), viewModel.links, viewModel.menu, onPlay = onPlay) },
+            facts = listOf(DetailFact(DetailFactKind.GROUPS, state.memberOf.map { g -> DetailTag(g.name) { nav.openGroups(GroupsFocus.UserGroup(g.id)) } })),
             tags = info.tags.map { DetailTag(it) },
             onOpenSource = openSource,
         )
@@ -273,36 +307,50 @@ fun ChannelScreen(route: ChannelRoute, onPlay: (PlayItem) -> Unit, onBack: () ->
         DetailIdentity(
             name,
             route.source,
-            DetailArt.Portrait(avatar),
+            // why: whether there is a banner is known with the header, and its place has to be there before
+            DetailArt.Portrait(avatar, banner = DetailBanner(info?.banner)),
             sourceName = sourceLabel(route.source, state.sources.installed.orEmpty()),
-            banner = info?.banner,
             summary = info?.subscribers?.let { stringResource(SubscriptionsRes.string.channel_subscribers, compactCount(it)) },
         ),
         DetailActions(
-            // why: until the header or the subscription is known, Follow would show the wrong half of its two states
-            follow = if (info == null && sub == null) {
-                null
-            } else {
-                DetailFollow(
-                    sub != null,
-                    { follow -> if (follow) viewModel.showSubscribe(true) else viewModel.askUnsubscribe(true) },
-                    sub?.let { s -> DetailBell(s.notify, { mode -> viewModel.setNotify(s, mode) }, s.showInInbox) { on -> viewModel.setShowInInbox(s, on) } },
-                )
-            },
-            secondary = listOfNotNull(hide),
-            // why: the dialog lists the channel by its name and avatar, which are what a masked page hides
-            overflow = if (blurred) emptyList() else listOf(DetailAction(stringResource(CoreRes.string.media_link_menu), Icons.Default.Link) { viewModel.showLinking(true) }),
+            follow = DetailFollow(
+                sub != null,
+                { follow -> if (follow) viewModel.showSubscribe(true) else viewModel.askUnsubscribe(true) },
+                sub?.let { s -> DetailBell { ChannelBell(s, state.newUploads, state.notifyFor, { viewModel.setNotify(s, it) }, { viewModel.setShowInInbox(s, it) }, round = true) } },
+                // why: until the header or the subscription is known, Follow would show the wrong half of its two states
+                pending = info == null && sub == null,
+            ),
+            // why: a hidden channel says so on its page, with the way back; hiding one is a rare choice
+            secondary = listOfNotNull(hide.takeIf { state.hidden }),
+            overflow = listOfNotNull(
+                // why: the dialog lists the channel by its name and avatar, which are what a masked page hides
+                if (blurred) null else DetailAction(stringResource(CoreRes.string.media_link_menu), Icons.Default.Link) { viewModel.showLinking(true) },
+                hide.takeUnless { state.hidden },
+            ),
         ),
         about = about,
         notice = channelNotice(info, state.linkedIn, retry) { l -> nav.openMediaLink(MediaLinkRoute(l.id, l.name)) },
     )
+    var viewing by remember { mutableStateOf(false) }
+    var focusing by remember { mutableStateOf(false) }
+    val searchLabel = stringResource(SubscriptionsRes.string.channel_search)
     val uploads = DetailContents(
         stringResource(SubscriptionsRes.string.channel_uploads),
-        { gridLayout(density, it) },
+        { channelLayout(density, it, body) },
         { layout, _ -> channelBody(body, layout, layout.width, items, onPlay, onOpenPlaylist, ownTabs = false) },
         channelSections(body),
         loading = body.loading,
+        search = DetailSearch(
+            query,
+            DetailAction(searchLabel, Icons.Default.Search) {
+                focusing = true
+                viewModel.search("")
+            },
+        ),
+        overflow = listOf(DetailAction(stringResource(CoreRes.string.feed_view), viewIcon(density)) { viewing = true }),
     )
+    val close: () -> Unit = { viewModel.search(null) }
+    BackHandler(enabled = query != null, onBack = close)
 
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val width = maxWidth
@@ -311,11 +359,24 @@ fun ChannelScreen(route: ChannelRoute, onPlay: (PlayItem) -> Unit, onBack: () ->
             model,
             "channel",
             onSfwOff = { viewModel.setSfw(false) },
-            bar = { title ->
-                AppBar(title, onBack = onBack, scroll = scroll) { ViewAction(LayoutScreen.CHANNEL, density, width, viewModel::setDensity) }
+            bar = { bar ->
+                val view: @Composable () -> Unit = { if (bar.beside) ViewAction(LayoutScreen.CHANNEL, density, width, viewModel::setDensity) }
+                if (query != null) {
+                    AppBar(searchLabel, onBack = close, search = channelSearch(query, viewModel::search, searchLabel, focusing) { focusing = false }, container = bar.container) { view() }
+                } else {
+                    AppBar(bar.title, onBack = onBack, scroll = scroll, container = bar.container, overImage = bar.overImage) {
+                        bar.search()
+                        view()
+                        Box {
+                            bar.actions()
+                            if (viewing) ViewOptions(LayoutScreen.CHANNEL, density, width, viewModel::setDensity, { viewing = false }, autoColumns = channelLayout(FeedDensity.AUTO, width, body).columns)
+                        }
+                    }
+                }
                 LoadingBar(tabs?.loading == true)
             },
-            modifier = Modifier.barScroll(scroll),
+            // why: a bar that is a field stays, so nothing under it may take the scroll
+            barScroll = scroll.takeIf { query == null },
             contents = uploads,
             refreshing = refreshing,
             onRefresh = refresh,
@@ -339,6 +400,28 @@ fun ChannelScreen(route: ChannelRoute, onPlay: (PlayItem) -> Unit, onBack: () ->
     }
 }
 
+/** The grid of [b]'s open tab, [width] wide. */
+// why: a phone's Auto gives each of a channel's videos and playlists a row, as the approved frame does; shorts and covers leave a wide card half empty, so they keep Auto's columns
+@Composable
+@ReadOnlyComposable
+private fun channelLayout(density: FeedDensity, width: Dp, b: ChannelBody): GridLayout {
+    val compact = LocalCompactWindow.current
+    val one = compact && density == FeedDensity.AUTO && b.tab != CreatorTab.SHORTS && b.shape == CardShape.LANDSCAPE
+    return GridLayout(density, width, margin = LocalGridMargin.current, fixedColumns = if (one) 1 else null, compactWindow = compact)
+}
+
+/** The channel's search as its bar's field, which takes the focus once when its button opened it ([focusing], over with [onFocused]). */
+@Composable
+private fun channelSearch(query: String, onQuery: (String) -> Unit, hint: String, focusing: Boolean, onFocused: () -> Unit): SearchSpec {
+    val focus = remember { FocusRequester() }
+    SideEffect(focusing) {
+        if (!focusing) return@SideEffect
+        focus.requestFocus()
+        onFocused()
+    }
+    return rememberBarSearch(query, onQuery).spec(hint, fieldModifier = Modifier.focusRequester(focus))
+}
+
 /** [b]'s tabs from its source as the channel page's own; null while they are unknown and for the stored feed, which is one list. */
 @Composable
 private fun channelSections(b: ChannelBody): DetailSections? {
@@ -358,12 +441,15 @@ private fun channelNotice(info: ChannelInfo?, linkedIn: MediaLinkView?, onRetry:
 private fun ChannelNotice(error: String?, local: Boolean, linkedIn: MediaLinkView?, onRetry: () -> Unit, onOpenLink: (MediaLinkView) -> Unit) = Column(Modifier.testTag("channel-notice")) {
     error?.let {
         Text(
-            stringResource(CoreRes.string.channel_failed, it),
+            stringResource(CoreRes.string.channel_failed, errorSummary(it)),
             Modifier.semantics { liveRegion = LiveRegionMode.Polite },
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.error,
         )
-        TextButton(onRetry) { Text(stringResource(CoreRes.string.error_try_again)) }
+        Row {
+            TextButton(onRetry) { Text(stringResource(CoreRes.string.error_try_again)) }
+            ErrorDetailsButton(it, "channel-notice")
+        }
     }
     if (local) Text(stringResource(SubscriptionsRes.string.channel_local_note), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
     linkedIn?.let { l ->
@@ -374,6 +460,14 @@ private fun ChannelNotice(error: String?, local: Boolean, linkedIn: MediaLinkVie
             Text(stringResource(SubscriptionsRes.string.media_link_part_of, l.name))
         }
     }
+}
+
+/** A search of the loaded rows for [text], which is not blank; [clear] shows them all again. */
+@Stable
+class ChannelSearch(text: String, val clear: () -> Unit) {
+    private val words = TextSearch(text)
+
+    fun finds(vararg texts: String?): Boolean = words.matches(*texts)
 }
 
 /** What a channel's uploads show: its own tabs from the source, or the stored feed for a channel whose source lists none. The channel page and a media link's channel tab both use it. */
@@ -393,8 +487,10 @@ class ChannelBody(
     /** What [LocalContentGate] hides is dropped from the remote tabs before they reach the lazy grid. */
     val gate: ContentGate,
     val select: (CreatorTab) -> Unit,
-    /** The last shape shown for the open tab (its source and tab), landscape on the first visit. */
-    val lastShape: CardShape = CardShape.LANDSCAPE,
+    /** The shape of most of the open tab's first rows; until they are in, the last one it showed (its source and tab), landscape on the first visit. */
+    val shape: CardShape = CardShape.LANDSCAPE,
+    /** Leaves only the loaded rows it finds; null to show them all. */
+    val search: ChannelSearch? = null,
 ) {
     val uploads: ChannelUploads get() = info.uploads
     val remote: Boolean get() = uploads == ChannelUploads.REMOTE
@@ -414,7 +510,7 @@ fun ChannelRepository.channelItems(source: String, creatorId: String): Flow<List
  * and [local] ([channelItems] while the uploads are LOCAL, else null); the picked tab survives recreation.
  */
 @Composable
-fun rememberChannelBody(holder: ChannelTabs, local: List<ChannelItem>?, source: String, creatorId: String, name: String?, avatar: String?, info: ChannelInfo?, prefs: PrefStore? = null): ChannelBody {
+fun rememberChannelBody(holder: ChannelTabs, local: List<ChannelItem>?, source: String, creatorId: String, name: String?, avatar: String?, info: ChannelInfo?, prefs: PrefStore? = null, search: ChannelSearch? = null): ChannelBody {
     var savedTab by rememberSaveable(source, creatorId) { mutableStateOf<String?>(null) }
     val end by holder.end.collectAsStateWithLifecycle()
     val more by holder.more.collectAsStateWithLifecycle()
@@ -425,7 +521,8 @@ fun rememberChannelBody(holder: ChannelTabs, local: List<ChannelItem>?, source: 
         onDispose {}
     }
     val tab = if (uploads != ChannelUploads.REMOTE) null else holder.selected.collectAsStateWithLifecycle().value
-    val state = tab?.let { holder.state(it).collectAsStateWithLifecycle().value }
+    // why: collected under the tab's key, or the first frame after a switch would still draw the tab before it, and lose the row of a longer one
+    val state = tab?.let { t -> key(t) { remember(holder) { holder.state(t) }.collectAsStateWithLifecycle().value } }
     val shapeKey = tab?.let { "channel/$source/${it.name.lowercase()}" }
     // why: a tab's declared type is only a first-visit default; a music artist's Videos tab is square once its first page was seen
     val declared = tab?.declaredType()?.let { cardShape(it) } ?: CardShape.LANDSCAPE
@@ -440,10 +537,13 @@ fun rememberChannelBody(holder: ChannelTabs, local: List<ChannelItem>?, source: 
         written.value = true
         if (lastShape.value != majority && prefs != null && shapeKey != null) prefs.set(lastCardShapePref(shapeKey, declared), majority)
     }
+    // why: kept from the first rows on, so a further page of another shape does not lay out again the ones on screen
+    val rows = if (uploads == ChannelUploads.LOCAL) local?.map { it.play.cardShape } else state?.page?.items?.map { it.cardShape }
+    val shown = remember(shapeKey, rows.isNullOrEmpty()) { rows?.let(::majorityCardShape) }
     return ChannelBody(source, creatorId, name, avatar, info, holder, tabs, tab, state, local, end, more, LocalContentGate.current, { t ->
         savedTab = t.name
         holder.select(t)
-    }, lastShape?.value ?: declared)
+    }, shown ?: lastShape?.value ?: declared, search)
 }
 
 /**
@@ -518,14 +618,9 @@ fun LazyGridScope.channelBody(
 
         else -> b.tabs.firstOrNull()?.let { only -> sectionHeader("tab", layout) { only.label() } }
     }
-    b.state?.error?.let { msg ->
-        item(key = "error", span = { GridItemSpan(maxLineSpan) }) {
-            Text(stringResource(CoreRes.string.channel_failed, msg), Modifier.padding(horizontal = layout.inset, vertical = Spacing.sm), color = MaterialTheme.colorScheme.error)
-        }
-    }
     val tab = b.tab
     val state = b.state
-    val shape = b.lastShape
+    val shape = b.shape
     if (tab == null) {
         val list = b.local
         when {
@@ -537,15 +632,20 @@ fun LazyGridScope.channelBody(
                 }
             }
 
-            else -> items(list, key = { it.play.source + "\u0000" + it.play.itemId }, contentType = { "item" }) { c ->
-                MediaEntry(items.statuses.of(c.play), items.menu, { open(c.play) }, layout, meta = c.publishedAtMillis?.let { relativeTime(it) }, creatorLink = false)
+            else -> {
+                val found = list.filter { b.search.finds(it.play.title) }
+                if (found.isEmpty()) b.search?.let { noneFound(it) }
+                items(found, key = { it.play.source + "\u0000" + it.play.itemId }, contentType = { "item" }) { c ->
+                    MediaEntry(items.statuses.of(c.play), items.menu, { open(c.play) }, layout, meta = c.publishedAtMillis?.let { relativeTime(it) }, creatorLink = false)
+                }
             }
         }
     } else if (state != null) {
         val raw = state.page ?: TabPage()
         val page = raw.copy(
-            items = raw.items.filter { b.gate.shows(b.source, it.contentRating) },
-            posts = raw.posts.filter { b.gate.shows(b.source, it.video?.contentRating) },
+            items = raw.items.filter { b.gate.shows(b.source, it.contentRating) && b.search.finds(it.title) },
+            playlists = raw.playlists.filter { b.search.finds(it.title) },
+            posts = raw.posts.filter { b.gate.shows(b.source, it.video?.contentRating) && b.search.finds(it.text, it.video?.title) },
         )
         // why: a page of items or posts that the gate hides every one of is not an empty tab; say what hides it instead of an empty grid
         val view = state.view(tab)
@@ -554,6 +654,10 @@ fun LazyGridScope.channelBody(
         } else {
             null
         }
+        val failed = state.error
+        if (failed != null && view != TabView.EMPTY && !state.moreFailed) loadFailed("error", layout, failed, b.holder::refresh)
+        val rows = if (view == TabView.PLAYLISTS) page.playlists.size else page.items.size + page.posts.size
+        if (b.search != null && hiddenBy == null && rows == 0 && view != TabView.LOADING && view != TabView.EMPTY) noneFound(b.search)
         when (if (hiddenBy != null) null else view) {
             null -> item(key = "empty", span = { GridItemSpan(maxLineSpan) }) {
                 GateOrEmpty(hiddenBy, items.onSfwOff) {}
@@ -565,12 +669,29 @@ fun LazyGridScope.channelBody(
                 loadingSkeletons(layout, shape = shape)
             }
 
-            TabView.EMPTY -> item(key = "empty", span = { GridItemSpan(maxLineSpan) }) {
-                EmptyState(
-                    Icons.Outlined.VideoLibrary,
-                    stringResource(if (tab == CreatorTab.VIDEOS) SubscriptionsRes.string.channel_empty else CoreRes.string.channel_tab_empty),
-                    Modifier.heightIn(max = 320.dp),
-                )
+            // why: a tab that could not be read is not an empty one; larger text gets the room that keeps Try again in view
+            TabView.EMPTY -> if (failed != null) {
+                item(key = "error", span = { GridItemSpan(maxLineSpan) }) {
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        EmptyState(
+                            Icons.Default.CloudOff,
+                            stringResource(CoreRes.string.channel_failed, errorSummary(failed)),
+                            Modifier.heightIn(max = 320.dp * LocalDensity.current.fontScale.coerceAtLeast(1f)),
+                            actionLabel = stringResource(CoreRes.string.error_try_again),
+                            onAction = b.holder::refresh,
+                            actionIcon = Icons.Default.Refresh,
+                        )
+                        ErrorDetailsButton(failed, "channel-tab")
+                    }
+                }
+            } else {
+                item(key = "empty", span = { GridItemSpan(maxLineSpan) }) {
+                    EmptyState(
+                        Icons.Outlined.VideoLibrary,
+                        stringResource(if (tab == CreatorTab.VIDEOS) SubscriptionsRes.string.channel_empty else CoreRes.string.channel_tab_empty),
+                        Modifier.heightIn(max = 320.dp),
+                    )
+                }
             }
 
             TabView.PLAYLISTS -> items(page.playlists, key = { "$tab/${it.id}" }, contentType = { "playlist" }) { ref ->
@@ -597,7 +718,12 @@ fun LazyGridScope.channelBody(
                 MediaEntry(items.statuses.of(play), items.menu, { open(play) }, layout, meta = it.publishedAtMillis?.let { t -> relativeTime(t) }, creatorLink = false)
             }
         }
-        if (state.view(tab) == TabView.ITEMS) {
+        if (state.moreFailed && failed != null) {
+            // why: the end coming into view again would ask a source that has just failed, over and over
+            loadFailed("more-error", layout, failed, b.holder::loadMore)
+        } else if (b.search != null && b.more && !state.loadingMore) {
+            searchMore(b.holder)
+        } else if (b.search == null && view == TabView.ITEMS) {
             pagedTail(b.holder, b.more, b.end, page.items.size, layout, shape = shape, label = CoreRes.string.channel_load_more)
         } else if (state.loadingMore) {
             if (tab == CreatorTab.COMMUNITY) {
@@ -608,6 +734,48 @@ fun LazyGridScope.channelBody(
         } else if (b.end != ListEnd.NONE) {
             pagedFooter(b.holder, CoreRes.string.channel_load_more)
         }
+    }
+}
+
+/** Whether this search, if there is one, leaves a row with these [texts]. */
+private fun ChannelSearch?.finds(vararg texts: String?): Boolean = this == null || finds(*texts)
+
+private fun LazyGridScope.noneFound(search: ChannelSearch) = item(key = "none-found", span = { GridItemSpan(maxLineSpan) }) {
+    EmptyState(
+        Icons.Default.Search,
+        stringResource(CoreRes.string.filter_no_match),
+        Modifier.heightIn(max = 320.dp),
+        actionLabel = stringResource(CoreRes.string.search_clear),
+        onAction = search.clear,
+        actionIcon = Icons.Default.Clear,
+    )
+}
+
+/** What went wrong with a page whose tab still has rows to show, with the way to ask for it again. */
+private fun LazyGridScope.loadFailed(key: String, layout: GridLayout, error: String, onRetry: () -> Unit) = item(key = key, span = { GridItemSpan(maxLineSpan) }, contentType = "error") {
+    Row(
+        Modifier.fillMaxWidth().padding(horizontal = layout.inset, vertical = Spacing.sm).testTag("channel-error"),
+        horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text(
+                stringResource(CoreRes.string.channel_failed, errorSummary(error)),
+                Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.error,
+            )
+            ErrorDetailsButton(error, "channel-error")
+        }
+        TextButton(onRetry) { Text(stringResource(CoreRes.string.error_try_again)) }
+    }
+}
+
+/** The end of the rows a search found while the tab has more to load: only the user asks for them, as a search that finds little would ask for page after page. */
+private fun LazyGridScope.searchMore(list: PagedList) = item(key = "search-more", span = { GridItemSpan(maxLineSpan) }, contentType = "more") {
+    Column(Modifier.fillMaxWidth().padding(Spacing.lg), Arrangement.spacedBy(Spacing.sm), Alignment.CenterHorizontally) {
+        Text(stringResource(SubscriptionsRes.string.channel_search_loaded), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
+        FilledTonalButton(list::loadMore) { Text(stringResource(CoreRes.string.channel_load_more)) }
     }
 }
 
