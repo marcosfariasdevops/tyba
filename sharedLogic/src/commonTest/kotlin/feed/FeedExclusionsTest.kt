@@ -56,6 +56,28 @@ class FeedExclusionsTest {
         assertEquals(emptyList(), l.feedIds(FeedFilter(types = setOf(ContentType.VIDEO), excludedTypes = setOf(ContentType.VIDEO))))
     }
 
+    @Test fun anExcludedSourceDropsItsItemsInEveryModeAndWinsOverAnInclusion() = runBlocking<Unit> {
+        val l = seeded()
+        for (mode in listOf(CategoryMode.CHANNEL, CategoryMode.VIDEO)) {
+            l.groups.setCategoryMode(mode)
+            for (recent in listOf(false, true)) {
+                suspend fun ids(filter: FeedFilter) = l.feedIds(if (recent) filter.copy(recentSinceMillis = 0, recentNowMillis = day) else filter)
+                assertEquals(listOf("v3", "v4"), ids(FeedFilter(excludedSources = setOf("a"))), "$mode $recent")
+                assertEquals(allIds, ids(FeedFilter(excludedSources = setOf("gone"))), "$mode $recent")
+                assertEquals(emptyList(), ids(FeedFilter(excludedSources = setOf("a", "b"))), "$mode $recent")
+                assertEquals(emptyList(), ids(FeedFilter(sources = setOf("a"), excludedSources = setOf("a"))), "$mode $recent")
+                assertEquals(listOf("v4"), ids(FeedFilter(categories = setOf("Gaming"), excludedSources = setOf("a"))), "$mode $recent")
+                assertEquals(listOf("v3"), ids(FeedFilter(excludedCategories = setOf("Gaming"), excludedSources = setOf("a"))), "$mode $recent")
+            }
+        }
+    }
+
+    @Test fun aPageStaysFullWhileMoreItemsOutsideAnExcludedSourceMatch() = runBlocking<Unit> {
+        val l = seeded()
+        l.db.feed().upsertAll((10..60).map { FeedItem("a", "x$it", "c1", "C1", ContentType.VIDEO, "X$it", "x$it", publishedAtMillis = it.toLong()) })
+        assertEquals(listOf("v3", "v4"), l.feed.items(FeedFilter(excludedSources = setOf("a")), limit = 2).first().map { it.itemId })
+    }
+
     @Test fun excludedCategoriesFollowTheModeAndKeepUnknownCategories() = runBlocking<Unit> {
         val l = seeded()
         l.groups.setCategoryMode(CategoryMode.CHANNEL)

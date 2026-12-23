@@ -42,7 +42,7 @@ internal fun appliedLabels(applied: List<AppliedChoice>, installed: List<Install
 private fun appliedFilters(applied: List<AppliedChoice>, installed: List<InstalledExtension>, groups: List<Group>, subscriptions: List<Subscription>): List<AppliedFilter<AppliedChoice>> = applied.map { choice ->
     when (choice) {
         is AppliedChoice.Group -> AppliedFilter(choice, "group-${choice.id}", groups.firstOrNull { it.id == choice.id }?.name ?: choice.id.toString(), choice.excluded)
-        is AppliedChoice.Source -> AppliedFilter(choice, "source-${choice.source}", sourceLabel(choice.source, installed), excluded = false)
+        is AppliedChoice.Source -> AppliedFilter(choice, "source-${choice.source}", sourceLabel(choice.source, installed), choice.excluded)
         is AppliedChoice.Category -> AppliedFilter(choice, "category-${choice.category}", categoryLabelOrSourceName(choice.category), choice.excluded)
         is AppliedChoice.Type -> AppliedFilter(choice, "type-${choice.type.name}", stringResource(choice.type.filterLabel), choice.excluded)
         is AppliedChoice.Series -> AppliedFilter(choice, "type-SERIES", stringResource(FeedKind.SERIES.label), choice.excluded)

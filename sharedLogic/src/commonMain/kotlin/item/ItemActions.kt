@@ -126,16 +126,22 @@ internal data class ItemState(
 
 /** Null for live items: there is nothing to download. */
 internal fun downloadOffer(download: DownloadEntry?, live: Boolean, offline: Boolean, choice: DownloadChoice?): DownloadOffer? {
-    val status = download?.status
+    val offer = downloadOffer(download?.status, download?.error)
     return when {
         live -> null
-        offline || status == DownloadStatus.DONE -> DownloadOffer.DONE
-        status == DownloadStatus.QUEUED || status == DownloadStatus.RUNNING || status == DownloadStatus.PAUSED -> DownloadOffer.QUEUED
-        status == DownloadStatus.FAILED && download.error == UNAVAILABLE_ERROR -> DownloadOffer.UNAVAILABLE
-        choice is DownloadChoice.Unavailable -> DownloadOffer.UNAVAILABLE
-        status == DownloadStatus.FAILED || status == DownloadStatus.MISSING -> DownloadOffer.RETRY
-        else -> DownloadOffer.AVAILABLE
+        offline -> DownloadOffer.DONE
+        (offer == DownloadOffer.AVAILABLE || offer == DownloadOffer.RETRY) && choice is DownloadChoice.Unavailable -> DownloadOffer.UNAVAILABLE
+        else -> offer
     }
+}
+
+/** What a download row of [status] that failed with [error] leaves to do; null is no row. */
+internal fun downloadOffer(status: DownloadStatus?, error: String?): DownloadOffer = when (status) {
+    null -> DownloadOffer.AVAILABLE
+    DownloadStatus.DONE -> DownloadOffer.DONE
+    DownloadStatus.QUEUED, DownloadStatus.RUNNING, DownloadStatus.PAUSED -> DownloadOffer.QUEUED
+    DownloadStatus.FAILED -> if (error == UNAVAILABLE_ERROR) DownloadOffer.UNAVAILABLE else DownloadOffer.RETRY
+    DownloadStatus.MISSING -> DownloadOffer.RETRY
 }
 
 /** The rule, pure: the actions offered on [item] in [context], in display order. */

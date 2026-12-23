@@ -35,6 +35,7 @@ import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -98,10 +99,12 @@ private const val MAX_FONT_GROWTH = 1.5f
 
 /** How much a larger font grows a card, so its words keep their room. */
 @Composable
+@ReadOnlyComposable
 internal fun fontGrowth(): Float = LocalDensity.current.fontScale.coerceIn(1f, MAX_FONT_GROWTH)
 
 /** The space between two cards of the collection, in the grid and in the Continue row. */
 @Composable
+@ReadOnlyComposable
 internal fun cardGap(): Dp = if (LocalShell.current.window.atLeastMedium) Spacing.lg else Spacing.md
 
 /** The poster grid of the collection (docs/ui.md): three covers across a phone, six in an expanded window's detail pane. Its cards bring the space under them. */

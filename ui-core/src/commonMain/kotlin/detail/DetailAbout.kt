@@ -21,6 +21,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
@@ -106,7 +107,7 @@ private fun Synopsis(s: DetailSynopsis, style: TextStyle, tag: String) = LinkedT
     style = style, current = s.current, onSeek = s.onSeek,
 )
 
-/** One row of the facts: what of [values] opens something is a control of its own, and the rest is one text. */
+/** One row of the facts: what of [values] opens something is a control of its own, and what does not between two of those is one text. */
 private class FactLine(val kind: DetailFactKind, val values: List<DetailTag>) {
     constructor(kind: DetailFactKind, value: String?) : this(kind, listOf(DetailTag(value.orEmpty())))
 
@@ -141,29 +142,33 @@ private val RowHeight = 28.dp
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun FactRow(line: FactLine) {
-    val open = line.values.mapNotNull { link -> link.onOpen?.let { link.name to it } }
-    val named = line.values.filter { it.onOpen == null }
-    val height = if (open.isEmpty()) RowHeight else Sizes.touchTarget
+    val parts = line.values.fold(emptyList<List<DetailTag>>()) { parts, v ->
+        val before = parts.lastOrNull()
+        if (v.onOpen == null && before != null && before.last().onOpen == null) parts.dropLast(1) + listOf(before + v) else parts + listOf(listOf(v))
+    }
+    val plain = line.values.all { it.onOpen == null }
+    val height = if (plain) RowHeight else Sizes.touchTarget
     val label = with(LocalDensity.current) { LabelWidth.toDp() }.coerceAtMost(LabelMax)
     val text = MaterialTheme.typography.bodyMedium
     val value = text.copy(fontWeight = FontWeight.Medium)
     val cell = Modifier.heightIn(min = height).wrapContentHeight()
     // why: label and value are one stop for a screen reader; what opens something stays a button of its own beside its label
-    Row(Modifier.fillMaxWidth().then(if (open.isEmpty()) Modifier.semantics(mergeDescendants = true) {} else Modifier)) {
+    Row(Modifier.fillMaxWidth().then(if (plain) Modifier.semantics(mergeDescendants = true) {} else Modifier)) {
         Text(stringResource(line.kind.label), cell.width(label).padding(end = Spacing.sm), style = text, color = MaterialTheme.colorScheme.onSurfaceVariant)
         FlowRow(Modifier.weight(1f)) {
-            open.forEachIndexed { i, (name, onOpen) ->
+            parts.forEachIndexed { i, part ->
+                val onOpen = part.first().onOpen
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(
-                        name,
-                        Modifier.clip(MaterialTheme.shapes.small).clickable(role = Role.Button, onClick = onOpen).then(cell).widthIn(min = Sizes.touchTarget),
+                        part.joinToString(", ") { it.name },
+                        // why: a long text beside its comma wraps instead of pushing it out
+                        Modifier.weight(1f, fill = false).then(if (onOpen == null) cell else Modifier.clip(MaterialTheme.shapes.small).clickable(role = Role.Button, onClick = onOpen).then(cell).widthIn(min = Sizes.touchTarget)),
                         style = value,
-                        color = MaterialTheme.colorScheme.primary,
+                        color = if (onOpen == null) Color.Unspecified else MaterialTheme.colorScheme.primary,
                     )
-                    if (i < line.values.lastIndex) Text(", ", Modifier.clearAndSetSemantics {}, style = value)
+                    if (i < parts.lastIndex) Text(", ", Modifier.clearAndSetSemantics {}, style = value)
                 }
             }
-            if (named.isNotEmpty()) Text(named.joinToString(", ") { it.name }, cell, style = value)
         }
     }
 }

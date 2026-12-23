@@ -328,19 +328,19 @@ class SkeletonShapeTest : UiTest() {
         assertArtBox("skeleton-thumb", "volume-cover-v1")
     }
 
-    @Test fun chapterRowSkeletonMatchesTheNumberBlock() = runComposeUiTest {
+    @Test fun chapterSkeletonMatchesAChapter() = runComposeUiTest {
         val body = comicSeriesBody()
-        val layout = GridLayout(FeedDensity.AUTO, 400.dp)
         setContent {
             TestHost(testGraph()) {
+                val layout = shelfLayout(400.dp)
                 Column(Modifier.width(400.dp)) {
-                    ChapterRowSkeleton()
+                    ChapterSkeleton(layout.inset)
                     Box(Modifier.height(400.dp)) {
                         MediaGrid(layout) { shelfVolumes(body, layout, {}, null) }
                     }
                 }
             }
         }
-        assertArtBox("chapter-number-skeleton", "chapter-number")
+        assertArtBox("chapter-skeleton", "chapter-row")
     }
 }
