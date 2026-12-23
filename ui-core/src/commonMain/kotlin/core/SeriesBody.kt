@@ -369,7 +369,6 @@ private fun LazyGridScope.mediaEntries(b: SeriesBody, page: SectionPage, layout:
         meta = listOfNotNull(play.entry?.let { entryLabel(b.terms, it.section, it.number) }, pageProgress(seen)).joinToString(" · ").ifEmpty { null },
         status = entryStatus(play),
         statusColor = if (play.unavailable != null) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
-        progress = seen?.let { it.progress.fraction },
         creatorLink = false,
         badge = if (play.unavailable != null) stringResource(CoreRes.string.series_unavailable) else null,
     )

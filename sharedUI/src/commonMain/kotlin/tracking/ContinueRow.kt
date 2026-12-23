@@ -21,7 +21,6 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -45,15 +44,18 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.readable
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.toPlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.ContinueItem
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.HorizontalScrollFrame
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.ProgressLine
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Spacing
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Terms
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Thumbnail
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Tip
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.begunFraction
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.entryLabel
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.masked
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.pageProgress
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberThumbnailCandidates
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.sfwBlur
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.timeLeft
 import io.gitlab.marcosfariasdev.tyba.sharedui.history.historyMeta
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_continue
@@ -96,12 +98,12 @@ internal fun ContinueRow(items: List<ContinueItem>, covers: Covers, blurred: (Co
     }
 }
 
-/** One card: the work's poster, or the item's own square art, then its name, where it stopped, how far that is and the button that goes on, which a tap anywhere on the card does too. */
+/** One card: the work's poster, or the item's own square art, then its name, where it stopped, behind a bar of how far that is, and the button that goes on, which a tap anywhere on the card does too. */
 @Composable
 private fun ContinueCard(c: ContinueItem, custom: ByteArray?, blurred: Boolean, opening: Boolean, modifier: Modifier, onClick: () -> Unit) {
     val work = c.work
     val title = work?.title ?: c.last.title
-    val line = if (work == null) historyMeta(c.last).orEmpty() else entryLine(work, c.last)
+    val line = if (work == null) listOfNotNull(timeLeft(c.last).takeUnless { c.last.finished }, historyMeta(c.last)).joinToString(" · ") else entryLine(work, c.last)
     val blurredLabel = stringResource(CoreRes.string.sfw_blurred)
     Card(
         modifier,
@@ -123,17 +125,17 @@ private fun ContinueCard(c: ContinueItem, custom: ByteArray?, blurred: Boolean, 
             }
             Column(Modifier.weight(1f).padding(start = Spacing.lg, end = Spacing.md), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(if (blurred) title.masked() else title, Modifier.sfwBlur(blurred), style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                Text(
-                    if (blurred) line.masked() else line,
-                    Modifier.sfwBlur(blurred),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                val bar = Modifier.padding(top = Spacing.md)
-                val fraction = c.last.progress.fraction?.takeIf { !c.last.finished }
-                if (opening) LinearProgressIndicator(bar.fillMaxWidth().height(4.dp).testTag("continue-busy")) else fraction?.let { CardProgressBar(it, bar) }
+                // why: while the entry is looked up the bar is the one that waits
+                ProgressLine(begunFraction(c.last.progress.fraction, c.last.finished), if (opening) Modifier.testTag("continue-busy") else Modifier, indeterminate = opening) {
+                    Text(
+                        if (blurred) line.masked() else line,
+                        Modifier.sfwBlur(blurred),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
             }
             // why: the card is the one control for a keyboard and a screen reader, since the button does the same
             Box(Modifier.clearAndSetSemantics { testTag = "continue-action" }) {
@@ -157,5 +159,5 @@ private val CARD_WIDTH = 274.dp
 @Composable
 private fun entryLine(work: TrackedWork, last: HistoryEntry): String {
     val entry = entryLabel(Terms.of(work.type), last.entry?.section, last.entry?.number) ?: last.title
-    return if (last.finished) stringResource(Res.string.tracking_continue_after, entry) else listOfNotNull(entry, pageProgress(last)).joinToString(" · ")
+    return if (last.finished) stringResource(Res.string.tracking_continue_after, entry) else listOfNotNull(entry, pageProgress(last) ?: timeLeft(last)).joinToString(" · ")
 }

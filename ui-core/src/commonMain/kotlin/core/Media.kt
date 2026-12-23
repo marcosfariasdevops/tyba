@@ -82,7 +82,6 @@ import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
@@ -331,11 +330,9 @@ fun Thumbnail(
     type: ContentType,
     modifier: Modifier = Modifier,
     durationSeconds: Long? = null,
-    progress: Float? = null,
     watched: Boolean = false,
     downloaded: Boolean = false,
     shape: Shape = MaterialTheme.shapes.medium,
-    indeterminate: Boolean = false,
     badge: String? = null,
     source: SourceBadge? = null,
     membersOnly: Boolean = false,
@@ -344,7 +341,7 @@ fun Thumbnail(
     pinned: ByteArray? = null,
     blurred: Boolean = false,
     itemSource: String? = null,
-) = Thumbnail(listOfNotNull(url), type, modifier, durationSeconds, progress, watched, downloaded, shape, indeterminate, badge, source, membersOnly, series, aspect, pinned = pinned, blurred = blurred, itemSource = itemSource)
+) = Thumbnail(listOfNotNull(url), type, modifier, durationSeconds, watched, downloaded, shape, badge, source, membersOnly, series, aspect, pinned = pinned, blurred = blurred, itemSource = itemSource)
 
 /** [candidates] are tried in order: a permanent failure moves to the next, a transient one retries the same on a backoff, and when all failed the broken-image icon is a button that tries again now. [decorative] hides everything but that button from accessibility; [itemSource] is the source whose load may pause the automatic retries. */
 @Composable
@@ -353,11 +350,9 @@ fun Thumbnail(
     type: ContentType,
     modifier: Modifier = Modifier,
     durationSeconds: Long? = null,
-    progress: Float? = null,
     watched: Boolean = false,
     downloaded: Boolean = false,
     shape: Shape = MaterialTheme.shapes.medium,
-    indeterminate: Boolean = false,
     badge: String? = null,
     source: SourceBadge? = null,
     membersOnly: Boolean = false,
@@ -461,17 +456,6 @@ fun Thumbnail(
                 else -> null
             }
             if (family != null) Badge(Alignment.BottomStart) { BadgeText(family) }
-            if (indeterminate) {
-                LinearProgressIndicator(
-                    Modifier.align(Alignment.BottomStart).fillMaxWidth().height(Sizes.progressBar),
-                    trackColor = OnScrim.copy(alpha = 0.3f),
-                    gapSize = 0.dp,
-                )
-            } else if (progress != null) {
-                Box(Modifier.align(Alignment.BottomStart).fillMaxWidth().height(Sizes.progressBar).background(OnScrim.copy(alpha = 0.3f))) {
-                    Box(Modifier.fillMaxWidth(progress).fillMaxHeight().background(MaterialTheme.colorScheme.primary))
-                }
-            }
         }
         // why: the scrim is dense enough to cover the art where Compose draws no blur (Android before 12), and the badge stays sharp above it
         if (blurred) {
@@ -1079,7 +1063,8 @@ internal fun Modifier.mediaSemantics(item: PlayItem, title: String, meta: String
 
 /**
  * Grid card of [ui]: artwork over a two-line title and one meta line, its menu doing what [menu] says. [large] is the single wide card; [compact] hides the
- * overflow button (the menu stays on long-press and right-click); [progress] overrides the watch progress. With [beside], a 2:3 cover sits beside the series
+ * overflow button (the menu stays on long-press and right-click). The line under the title says how far it is watched, or how far a [progress] being
+ * transferred is, which takes its place. With [beside], a 2:3 cover sits beside the series
  * title, one line per fact and the creator, in a card as tall as a video card. In a justified row [cell] sizes the artwork.
  */
 @Composable
@@ -1093,7 +1078,7 @@ fun MediaCard(
     statusColor: Color = MaterialTheme.colorScheme.onSurfaceVariant,
     compact: Boolean = false,
     large: Boolean = false,
-    progress: Float? = ui.status.progress,
+    progress: Float? = null,
     indeterminate: Boolean = false,
     actions: List<ItemAction> = emptyList(),
     queueActions: Boolean = true,
@@ -1128,6 +1113,10 @@ fun MediaCard(
     val candidates = rememberThumbnailCandidates(item, shape, art)
     val menuState = remember { MenuState() }
     val interaction = remember { MutableInteractionSource() }
+    val far = howFar(ui, progress, indeterminate)
+    val line = far.lead(meta)
+    // why: a transfer's bar goes with the words about it, a watch's with the line under the title
+    val barOnStatus = status != null && (line == null || progress != null || indeterminate)
     val titleStyle = if (large) MaterialTheme.typography.titleMedium else MaterialTheme.typography.titleSmall
     val targets = remember(item, copies) { item.channelTargets(copies) }
     var channelsDialog by remember(item.source, item.itemId) { mutableStateOf<List<ChannelTarget>?>(null) }
@@ -1142,37 +1131,49 @@ fun MediaCard(
             }
         }
     }
-    Box(modifier.clip(MaterialTheme.shapes.largeIncreased).contrastOutline(MaterialTheme.shapes.largeIncreased).background(hoverTone(interaction)).mediaGestures(menuState, interaction, tap).mediaSemantics(item, if (blurred) blurredLabel else displayTitle, if (blurred) null else meta, status ?: badge, watched, downloaded, menuState, tap != null, openChannel)) {
+    Box(modifier.clip(MaterialTheme.shapes.largeIncreased).contrastOutline(MaterialTheme.shapes.largeIncreased).background(hoverTone(interaction)).mediaGestures(menuState, interaction, tap).mediaSemantics(item, if (blurred) blurredLabel else displayTitle, if (blurred) null else line, status ?: badge, watched, downloaded, menuState, tap != null, openChannel)) {
         if (beside != null) {
             BoxWithConstraints(Modifier.padding(Spacing.sm)) {
                 // why: as tall as a video card in the same row (16:9 artwork, the gap, two title lines and the meta line), so a row mixing both stays even
                 val text = with(LocalDensity.current) { (titleStyle.lineHeight * 2).toDp() + small.lineHeight.toDp() } + Spacing.sm + 2.dp
                 val h = maxWidth * (9f / 16f) + text
                 Row(Modifier.height(h)) {
-                    Thumbnail(candidates, item.type, Modifier.height(h).width(h * CardShape.PORTRAIT.aspect).testTag("card-thumb"), item.durationSeconds, progress, watched, downloaded, indeterminate = indeterminate, badge = badge, source = source, membersOnly = item.membersOnly, series = item.kind == ItemKind.SERIES, seriesBadge = seriesBadge, aspect = CardShape.PORTRAIT.aspect, itemSource = item.source, decorative = true, pinned = pinned, blurred = blurred)
+                    Thumbnail(candidates, item.type, Modifier.height(h).width(h * CardShape.PORTRAIT.aspect).testTag("card-thumb"), item.durationSeconds, watched, downloaded, badge = badge, source = source, membersOnly = item.membersOnly, series = item.kind == ItemKind.SERIES, seriesBadge = seriesBadge, aspect = CardShape.PORTRAIT.aspect, itemSource = item.source, decorative = true, pinned = pinned, blurred = blurred)
                     Column(Modifier.weight(1f).padding(start = Spacing.md)) {
                         TitleRow(item.entry?.seriesTitle ?: displayTitle)
                         Column(Modifier.padding(top = Spacing.sm), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
-                            beside.forEach { CardFactLine(it.icon, if (blurred) it.text.masked() else it.text, small, Modifier.clearAndSetSemantics {}.sfwBlur(blurred)) }
+                            beside.forEachIndexed { i, fact ->
+                                ProgressLine(far.fraction.takeIf { i == 0 }) { CardFactLine(fact.icon, if (blurred) fact.text.masked() else fact.text, small, Modifier.clearAndSetSemantics {}.sfwBlur(blurred)) }
+                            }
                             targets.map { it.creator }.channelLabel().ifEmpty { item.creatorName.orEmpty() }.takeIf { it.isNotEmpty() }?.let {
                                 CardFactLine(Icons.Outlined.Person, if (blurred) it.masked() else it, small, Modifier.channelClick(item, openChannel).sfwBlur(blurred))
                             }
                         }
                         if (status != null) Text(status, Modifier.padding(top = Spacing.xs).clearAndSetSemantics {}, style = small, color = statusColor, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        if (beside.isEmpty()) ProgressLine(far.fraction, indeterminate = far.indeterminate)
                     }
                 }
             }
         } else {
             Column(Modifier.padding(horizontal = cell?.inset ?: Spacing.sm, vertical = Spacing.sm)) {
-                Thumbnail(candidates, item.type, Modifier.fillMaxWidth().testTag("card-thumb"), item.durationSeconds, progress, watched, downloaded, indeterminate = indeterminate, badge = badge, source = source, membersOnly = item.membersOnly, series = item.kind == ItemKind.SERIES, seriesBadge = seriesBadge, aspect = shape.aspect, itemSource = item.source, decorative = true, pinned = pinned, blurred = blurred, height = cell?.height)
+                Thumbnail(candidates, item.type, Modifier.fillMaxWidth().testTag("card-thumb"), item.durationSeconds, watched, downloaded, badge = badge, source = source, membersOnly = item.membersOnly, series = item.kind == ItemKind.SERIES, seriesBadge = seriesBadge, aspect = shape.aspect, itemSource = item.source, decorative = true, pinned = pinned, blurred = blurred, height = cell?.height)
                 Row(Modifier.padding(top = Spacing.sm)) {
                     val creatorName = item.creatorName
                     // why: a compact card, or a narrow one of a justified row, has no room beside its title for a picture
                     if (creatorAvatar != null && creatorName != null && !compact && cell?.roomy != false) CardAvatar(creatorName, creatorAvatar, Modifier.padding(end = Spacing.sm), size = if (largeAvatar) Sizes.avatar else 28.dp, source = item.source)
                     Column(Modifier.weight(1f)) {
                         TitleRow(displayTitle)
-                        if (meta != null) Text(if (blurred) meta.masked() else meta, Modifier.padding(top = 2.dp).channelClick(item, openChannel).sfwBlur(blurred), style = small, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        if (status != null) Text(status, Modifier.clearAndSetSemantics {}, style = small, color = statusColor, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        if (line != null) {
+                            ProgressLine(far.fraction.takeUnless { barOnStatus }, Modifier.padding(top = 2.dp), far.indeterminate && !barOnStatus) {
+                                Text(if (blurred) line.masked() else line, Modifier.channelClick(item, openChannel).sfwBlur(blurred), style = small, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            }
+                        }
+                        if (status != null) {
+                            ProgressLine(far.fraction.takeIf { barOnStatus }, indeterminate = far.indeterminate && barOnStatus) {
+                                Text(status, Modifier.clearAndSetSemantics {}, style = small, color = statusColor, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            }
+                        }
+                        if (line == null && status == null) ProgressLine(far.fraction, Modifier.padding(top = 2.dp), far.indeterminate)
                     }
                 }
             }
@@ -1180,6 +1181,20 @@ fun MediaCard(
         PointerMenu(menuState) { expanded, dismiss -> ItemMenu(expanded, dismiss, item, menu, actions, queueActions, creatorLink, copies = copies) }
     }
     channelsDialog?.let { ChannelListScreen(it, onDismiss = { channelsDialog = null }) }
+}
+
+/** How far a card is: the [fraction] of its bar, and what is [left] of a timed item begun. */
+private class HowFar(val fraction: Float?, val indeterminate: Boolean, val left: String?) {
+    /** The line under the title: what is left, then [meta]. */
+    fun lead(meta: String?): String? = listOfNotNull(left, meta).joinToString(" · ").ifEmpty { null }
+}
+
+/** A [transfer]'s progress takes the place of the watch progress. */
+@Composable
+private fun howFar(ui: MediaItemUi, transfer: Float?, indeterminate: Boolean): HowFar {
+    val begun = if (transfer == null && !indeterminate) begunFraction(ui.status.progress, ui.status.watched) else null
+    val left = remainingMillis(ui.item.type, ui.item.durationSeconds, begun)?.let { timeLeftText(it) }
+    return HowFar(transfer ?: begun, indeterminate, left)
 }
 
 private val MENU_SLOT = 20.dp
@@ -1215,7 +1230,8 @@ private fun CardFactLine(icon: ImageVector, text: String, style: TextStyle, modi
 
 /**
  * List row of [ui]: artwork, a two-line title, a meta line and an optional [status] line, its menu doing what [menu] says; [trailing] sits before the overflow
- * button. [large] is the card-like row of a wide list ([GridLayout.cardRows]); [progress] overrides the watch progress.
+ * button. [large] is the card-like row of a wide list ([GridLayout.cardRows]). The line under the title says how far it is watched, or how far a
+ * [progress] being transferred is, which takes its place.
  */
 @Composable
 // why: the row is a list item or a card, never both, and the slot keeps no state of its own
@@ -1229,7 +1245,7 @@ fun MediaRow(
     metaLeading: (@Composable () -> Unit)? = null,
     status: String? = null,
     statusColor: Color = MaterialTheme.colorScheme.onSurfaceVariant,
-    progress: Float? = ui.status.progress,
+    progress: Float? = null,
     indeterminate: Boolean = false,
     actions: List<ItemAction> = emptyList(),
     queueActions: Boolean = true,
@@ -1273,15 +1289,18 @@ fun MediaRow(
     val candidates = rememberThumbnailCandidates(item, shape, art)
     val menuState = remember { MenuState() }
     val interaction = remember { MutableInteractionSource() }
+    val far = howFar(ui, progress, indeterminate)
+    val line = far.lead(meta)
+    val barOnStatus = status != null && (line == null || progress != null || indeterminate)
     val type = MaterialTheme.typography
     val small = if (large) type.bodyMedium else type.bodySmall
     val cardModifier = if (large) Modifier.clip(MaterialTheme.shapes.largeIncreased).contrastOutline(MaterialTheme.shapes.largeIncreased) else Modifier
     val targets = remember(item, copies) { item.channelTargets(copies) }
     var channelsDialog by remember(item.source, item.itemId) { mutableStateOf<List<ChannelTarget>?>(null) }
     val openChannel = if (creatorLink) rememberItemChannelAction(item, targets) { channelsDialog = it } else null
-    Box(modifier.fillMaxWidth().then(cardModifier).background(hoverTone(interaction)).mediaGestures(menuState, interaction, tap, onSelect).mediaSemantics(item, if (blurred) blurredLabel else displayTitle, if (blurred) null else meta, listOfNotNull(status ?: badge, note).joinToString(", ").ifEmpty { null }, watched, downloaded, menuState, tap != null, openChannel, selected, moveActions)) {
+    Box(modifier.fillMaxWidth().then(cardModifier).background(hoverTone(interaction)).mediaGestures(menuState, interaction, tap, onSelect).mediaSemantics(item, if (blurred) blurredLabel else displayTitle, if (blurred) null else line, listOfNotNull(status ?: badge, note).joinToString(", ").ifEmpty { null }, watched, downloaded, menuState, tap != null, openChannel, selected, moveActions)) {
         val thumb: @Composable () -> Unit = {
-            Thumbnail(candidates, item.type, Modifier.width(rowThumbnailWidth(thumbnail, shape)).testTag("row-thumb"), item.durationSeconds, progress, watched, downloaded, indeterminate = indeterminate, badge = badge, source = source, membersOnly = item.membersOnly, series = item.kind == ItemKind.SERIES, seriesBadge = seriesBadge, aspect = shape.aspect, itemSource = item.source, decorative = true, pinned = pinned, blurred = blurred)
+            Thumbnail(candidates, item.type, Modifier.width(rowThumbnailWidth(thumbnail, shape)).testTag("row-thumb"), item.durationSeconds, watched, downloaded, badge = badge, source = source, membersOnly = item.membersOnly, series = item.kind == ItemKind.SERIES, seriesBadge = seriesBadge, aspect = shape.aspect, itemSource = item.source, decorative = true, pinned = pinned, blurred = blurred)
         }
         val overflow: @Composable () -> Unit = {
             Box {
@@ -1294,14 +1313,23 @@ fun MediaRow(
             ListItem(
                 headlineContent = { Text(if (blurred) displayTitle.masked() else displayTitle, Modifier.clearAndSetSemantics {}.sfwBlur(blurred), style = type.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis) },
                 modifier = Modifier.padding(horizontal = (LocalGridMargin.current - Spacing.lg).coerceAtLeast(0.dp)),
-                supportingContent = if (meta == null && status == null) {
+                supportingContent = if (line == null && status == null && far.fraction == null && !far.indeterminate) {
                     null
                 } else {
                     (
                         {
                             Column {
-                                if (meta != null) MetaLine(metaLeading) { Text(if (blurred) meta.masked() else meta, Modifier.channelClick(item, openChannel).sfwBlur(blurred), style = small, maxLines = 1, overflow = TextOverflow.Ellipsis) }
-                                if (status != null) Text(status, Modifier.clearAndSetSemantics {}, style = small, color = statusColor, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                if (line != null) {
+                                    ProgressLine(far.fraction.takeUnless { barOnStatus }, indeterminate = far.indeterminate && !barOnStatus) {
+                                        MetaLine(metaLeading) { Text(if (blurred) line.masked() else line, Modifier.channelClick(item, openChannel).sfwBlur(blurred), style = small, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+                                    }
+                                }
+                                if (status != null) {
+                                    ProgressLine(far.fraction.takeIf { barOnStatus }, indeterminate = far.indeterminate && barOnStatus) {
+                                        Text(status, Modifier.clearAndSetSemantics {}, style = small, color = statusColor, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                    }
+                                }
+                                if (line == null && status == null) ProgressLine(far.fraction, indeterminate = far.indeterminate)
                             }
                         }
                         )
@@ -1328,19 +1356,26 @@ fun MediaRow(
                 if (creatorAvatar != null && creatorName != null) CardAvatar(creatorName, creatorAvatar, Modifier.padding(start = Spacing.lg, top = Spacing.xs), source = item.source)
                 Column(Modifier.weight(1f).padding(start = if (!avatarShown) Spacing.lg else Spacing.md, end = Spacing.xs, top = Spacing.xs)) {
                     Text(if (blurred) displayTitle.masked() else displayTitle, Modifier.clearAndSetSemantics {}.sfwBlur(blurred), style = type.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                    if (meta != null) {
-                        MetaLine(metaLeading, Modifier.padding(top = Spacing.xs)) {
-                            Text(
-                                if (blurred) meta.masked() else meta,
-                                Modifier.channelClick(item, openChannel).sfwBlur(blurred),
-                                style = small,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                            )
+                    if (line != null) {
+                        ProgressLine(far.fraction.takeUnless { barOnStatus }, Modifier.padding(top = Spacing.xs), far.indeterminate && !barOnStatus) {
+                            MetaLine(metaLeading) {
+                                Text(
+                                    if (blurred) line.masked() else line,
+                                    Modifier.channelClick(item, openChannel).sfwBlur(blurred),
+                                    style = small,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            }
                         }
                     }
-                    if (status != null) Text(status, Modifier.clearAndSetSemantics {}, style = small, color = statusColor, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    if (status != null) {
+                        ProgressLine(far.fraction.takeIf { barOnStatus }, indeterminate = far.indeterminate && barOnStatus) {
+                            Text(status, Modifier.clearAndSetSemantics {}, style = small, color = statusColor, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        }
+                    }
+                    if (line == null && status == null) ProgressLine(far.fraction, Modifier.padding(top = Spacing.xs), far.indeterminate)
                 }
                 trailing()
                 overflow()
@@ -1535,7 +1570,7 @@ fun MediaEntry(
     compactMeta: String? = meta,
     status: String? = null,
     statusColor: Color = MaterialTheme.colorScheme.onSurfaceVariant,
-    /** Overrides the watch progress (the Downloads page's byte progress). */
+    /** A transfer's progress, drawn in place of the watch progress (the Downloads page's byte progress). */
     progress: Float? = null,
     indeterminate: Boolean = false,
     actions: List<ItemAction> = emptyList(),
@@ -1559,10 +1594,9 @@ fun MediaEntry(
     /** Whether a series' cover says so; a list that holds only comics and books leaves it off. A screen reader hears it all the same. */
     seriesBadge: Boolean = true,
 ) {
-    val shown = progress ?: ui.status.progress
     if (layout.list) {
         MediaRow(
-            ui, menu, onClick, meta = meta, status = status, statusColor = statusColor, progress = shown, indeterminate = indeterminate,
+            ui, menu, onClick, meta = meta, status = status, statusColor = statusColor, progress = progress, indeterminate = indeterminate,
             actions = actions, queueActions = queueActions, creatorLink = creatorLink, badge = badge, source = source, thumbnail = layout.thumbnail,
             large = layout.cardRows, creatorAvatar = creatorAvatar, shape = shape, art = art, copies = copies, seriesBadge = seriesBadge,
             trailing = { if (primary != null) IconAction(primary.icon, primary.label, primary.onClick, enabled = primary.enabled) },
@@ -1572,7 +1606,7 @@ fun MediaEntry(
         val compact = layout.compact && cell == null
         MediaCard(
             ui, menu, onClick, meta = if (compact || cell?.roomy == false) compactMeta else meta, status = status, statusColor = statusColor,
-            compact = compact, large = layout.large, progress = shown, indeterminate = indeterminate,
+            compact = compact, large = layout.large, progress = progress, indeterminate = indeterminate,
             actions = listOfNotNull(primary) + actions, queueActions = queueActions,
             creatorLink = creatorLink, badge = badge, source = source, creatorAvatar = creatorAvatar, shape = shape, art = art, copies = copies,
             beside = beside.takeUnless { compact }, largeAvatar = layout.columns == 1 && !compact && cell == null, cell = cell, title = title,

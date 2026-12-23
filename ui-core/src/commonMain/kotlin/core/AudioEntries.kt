@@ -26,11 +26,9 @@ import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButtonDefaults
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ProgressIndicatorDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -60,7 +58,6 @@ import io.gitlab.marcosfariasdev.tyba.uicore.resources.common_more
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.entry_loading_named
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.entry_pause_named
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.entry_play_named
-import io.gitlab.marcosfariasdev.tyba.uicore.resources.entry_time_left
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.series_entry_new
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.sfw_blurred
 import org.jetbrains.compose.resources.stringResource
@@ -68,9 +65,7 @@ import org.jetbrains.compose.resources.stringResource
 // why: docs/ui.md, what is listened to is a filled row with a play button of its own: a podcast's episodes, an album's tracks and the parts of an audiobook
 
 private val AUDIO_HEIGHT = 72.dp
-private val AUDIO_PROGRESS = 180.dp
 private val MARK = 16.dp
-private const val LIT_TRACK = 0.24f
 
 /** Whether [entries] have pictures of their own: one cover repeated on every row, or the work's [poster], tells nothing apart. */
 internal fun ownArt(entries: List<PlayItem>, poster: String?): Boolean = (entries.mapNotNull { it.thumbnail }.toSet() - setOfNotNull(poster)).size > 1
@@ -116,16 +111,6 @@ internal fun LazyGridScope.audioEntries(b: SeriesBody, page: SectionPage, layout
     items(entries, key = { it.itemId }, span = { GridItemSpan(maxLineSpan) }, contentType = { "entry" }) { AudioEntryRow(b, page, it, published[it.itemId], art, layout, open) }
 }
 
-/** "25 min left": what is still to hear of an entry begun, or where it is while its length is not known; null for one not begun. */
-@Composable
-private fun timeLeft(seen: HistoryEntry?, lengthSeconds: Long?): String? {
-    if (seen == null || seen.positionMillis <= 0) return null
-    val length = seen.durationMillis?.takeIf { it > 0 } ?: lengthSeconds?.takeIf { it > 0 }?.let { it * 1000 } ?: return timePosition(seen)
-    return stringResource(CoreRes.string.entry_time_left, watchTime((length - seen.positionMillis).coerceAtLeast(MINUTE)))
-}
-
-private const val MINUTE = 60_000L
-
 /** How long an entry is, in minutes; a track, and what is shorter than a minute, to the second. */
 @Composable
 private fun lengthText(play: PlayItem): String? {
@@ -135,7 +120,7 @@ private fun lengthText(play: PlayItem): String? {
 
 /**
  * An entry to listen to: its play button, which pauses it while it plays, its title over what is new, its place in the work, its date and its length, or what is left of
- * one begun, and its menu. A wide page has room for how far it is and its download. The one playing, or else the one the page goes on with, is lit.
+ * one begun behind a bar of how far it is, and its menu. A wide page has room for its download. The one playing, or else the one the page goes on with, is lit.
  */
 @Composable
 private fun AudioEntryRow(b: SeriesBody, page: SectionPage, play: PlayItem, publishedAtMillis: Long?, art: Boolean, layout: GridLayout, open: (PlayItem) -> Unit) {
@@ -179,31 +164,24 @@ private fun AudioEntryRow(b: SeriesBody, page: SectionPage, play: PlayItem, publ
                         if (heard && !current) scheme.onSurfaceVariant else LocalContentColor.current,
                         style = if (layout.wide) MaterialTheme.typography.titleMedium else MaterialTheme.typography.titleSmall,
                     )
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.xs)) {
-                        if (heard) Mark(Icons.Default.Check)
-                        // why: a phone's row has no room for the download, whose button is in the menu, but still says that it is there
-                        if (!layout.wide) downloadMark(e)?.let { Mark(it) }
-                        Text(
-                            if (blurred) shown.masked() else shown,
-                            Modifier.clearAndSetSemantics {}.sfwBlur(blurred),
-                            color = if (e.new && !current) scheme.tertiary else quietTone(),
-                            style = MaterialTheme.typography.bodySmall,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
+                    ProgressLine(begunFraction(seen?.progress?.fraction.takeIf { left != null })) {
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.xs)) {
+                            if (heard) Mark(Icons.Default.Check)
+                            // why: a phone's row has no room for the download, whose button is in the menu, but still says that it is there
+                            if (!layout.wide) downloadMark(e)?.let { Mark(it) }
+                            Text(
+                                if (blurred) shown.masked() else shown,
+                                Modifier.clearAndSetSemantics {}.sfwBlur(blurred),
+                                color = if (e.new && !current) scheme.tertiary else quietTone(),
+                                style = MaterialTheme.typography.bodySmall,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
                     }
                     EntryStatusLine(play)
                 }
                 if (layout.wide) {
-                    seen?.progress?.fraction?.let {
-                        LinearProgressIndicator(
-                            { it },
-                            Modifier.padding(horizontal = Spacing.lg).width((layout.width / 4).coerceAtMost(AUDIO_PROGRESS)).clearAndSetSemantics {}.testTag("audio-progress"),
-                            color = if (current) litAccent() else ProgressIndicatorDefaults.linearColor,
-                            // why: the usual track is the lit row's own colour
-                            trackColor = if (current) LocalContentColor.current.copy(alpha = LIT_TRACK) else ProgressIndicatorDefaults.linearTrackColor,
-                        )
-                    }
                     DownloadMark(e)
                 }
                 Box {

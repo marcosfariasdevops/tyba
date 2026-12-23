@@ -110,7 +110,7 @@ private class ShelfEntry(
     picked: Boolean?,
     /** History of the release read last, null once the entry is finished. */
     val seen: HistoryEntry?,
-    /** Where [seen] is, "Page 7 of 24" or "12:30 of 24:00". */
+    /** Where [seen] is, "Page 7 of 24" or "11 min left". */
     val place: String?,
     onClick: () -> Unit,
     onSelect: (() -> Unit)?,
@@ -179,13 +179,19 @@ internal fun EntrySurface(e: RowItem, title: String, meta: String?, shape: Shape
 @Composable
 private fun EntryLines(e: ShelfEntry, meta: String?) {
     val style = MaterialTheme.typography.bodySmall
-    if (meta != null) {
-        Row(horizontalArrangement = Arrangement.spacedBy(Spacing.xs)) {
-            // why: the flags stay by the first line when the text takes two
-            val line = with(LocalDensity.current) { style.lineHeight.toDp() }
-            val tags = e.entry.languages
-            if (tags.isNotEmpty()) Box(Modifier.height(line), contentAlignment = Alignment.Center) { if (tags.size > 1) LanguageFlags(tags) else LanguageFlag(tags.single()) }
-            Text(if (e.blurred) meta.masked() else meta, Modifier.clearAndSetSemantics {}.sfwBlur(e.blurred), color = quietTone(), style = style, maxLines = 2, overflow = TextOverflow.Ellipsis)
+    // why: an entry with no place is not begun, whatever fraction its history holds
+    val fraction = begunFraction(e.seen?.progress?.fraction.takeIf { e.place != null })
+    if (meta == null) {
+        ProgressLine(fraction)
+    } else {
+        ProgressLine(fraction) {
+            Row(horizontalArrangement = Arrangement.spacedBy(Spacing.xs)) {
+                // why: the flags stay by the first line when the text takes two
+                val line = with(LocalDensity.current) { style.lineHeight.toDp() }
+                val tags = e.entry.languages
+                if (tags.isNotEmpty()) Box(Modifier.height(line), contentAlignment = Alignment.Center) { if (tags.size > 1) LanguageFlags(tags) else LanguageFlag(tags.single()) }
+                Text(if (e.blurred) meta.masked() else meta, Modifier.clearAndSetSemantics {}.sfwBlur(e.blurred), color = quietTone(), style = style, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            }
         }
     }
     EntryStatusLine(e.play)
@@ -312,13 +318,13 @@ private fun episodeWords(b: SeriesBody, st: ShelfState, e: ShelfEntry): EpisodeW
     return EpisodeWords(if (led) e.led else e.title, line(null), line(stringResource(CoreRes.string.series_entry_new).takeIf { e.new }))
 }
 
-/** An episode's picture with its length and how far it is watched, dimmed and checked once watched; a picked one has the selection's mark. */
+/** An episode's picture with its length, dimmed and checked once watched; a picked one has the selection's mark. */
 @Composable
 private fun EpisodePicture(e: ShelfEntry, modifier: Modifier, tag: String) = Box(modifier) {
     val item = e.ui.item
     val status = e.ui.status
     Thumbnail(
-        rememberThumbnailCandidates(item, CardShape.LANDSCAPE), item.type, Modifier.fillMaxWidth().testTag(tag), item.durationSeconds, e.seen?.progress?.fraction, status.watched, status.downloaded,
+        rememberThumbnailCandidates(item, CardShape.LANDSCAPE), item.type, Modifier.fillMaxWidth().testTag(tag), item.durationSeconds, status.watched, status.downloaded,
         badge = if (e.play.unavailable != null) stringResource(CoreRes.string.series_unavailable) else null, membersOnly = item.membersOnly, aspect = CardShape.LANDSCAPE.aspect,
         itemSource = item.source, decorative = true, pinned = e.ui.pinnedThumbnail, blurred = e.blurred,
     )
@@ -329,7 +335,7 @@ private fun EpisodePicture(e: ShelfEntry, modifier: Modifier, tag: String) = Box
     }
 }
 
-/** An episode of the open season: a card in a grid, a row led by its picture in one column. The one being watched has its title lit and says the time it is at. */
+/** An episode of the open season: a card in a grid, a row led by its picture in one column. The one being watched has its title lit and says what is left of it. */
 @Composable
 internal fun EpisodeEntry(b: SeriesBody, st: ShelfState, entry: EntryTranslations, layout: GridLayout, open: (PlayItem) -> Unit) {
     val e = shelfEntry(b, st, entry, open) ?: return

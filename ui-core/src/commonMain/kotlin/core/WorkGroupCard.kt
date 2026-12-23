@@ -74,7 +74,7 @@ class WorkGroupUi(
 )
 
 /**
- * One card for entries of a work (History, Feed and Updates): cover in the series' shape with the badge of its media family and its progress, title, count line,
+ * One card for entries of a work (History, Feed and Updates): cover in the series' shape with the badge of its media family, title, progress before the count line,
  * numbers line and an expand button; tapping opens the work and the overflow menu is the primary entry's. In a justified row [cell] sizes the artwork, and
  * the count line is the expand button.
  */
@@ -120,12 +120,13 @@ fun WorkGroupCard(
             onClick = tap,
         )
 
+    val fraction = begunFraction(group.progress, group.primary.status.watched)
+
     val artwork: @Composable (Modifier) -> Unit = { m ->
         Thumbnail(
             candidates,
             group.contentType,
             m.testTag("card-thumb"),
-            progress = group.progress?.coerceIn(0f, 1f),
             badge = stringResource(family.itemLabel),
             source = group.source,
             aspect = artShape.aspect,
@@ -148,7 +149,7 @@ fun WorkGroupCard(
                 overflow = TextOverflow.Ellipsis,
             )
             if (cell == null) {
-                Text(group.countLine, Modifier.padding(top = 2.dp), style = type.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                ProgressLine(fraction, Modifier.padding(top = 2.dp)) { Text(group.countLine, style = type.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
                 if (group.numbersLine.isNotEmpty()) {
                     Text(
                         if (blurred) group.numbersLine.masked() else group.numbersLine,
@@ -195,7 +196,7 @@ fun WorkGroupCard(
                 text(Modifier.weight(1f))
                 CardMenuSlot(stringResource(CoreRes.string.common_more), cell.inset, { menuOpen = true }, itemMenu)
             }
-            CountToggle(group, expanded, blurred, cell.roomy, onToggleExpanded)
+            CountToggle(group, fraction, expanded, blurred, cell.roomy, onToggleExpanded)
         }
     } else {
         Column(clickable.padding(Spacing.sm)) {
@@ -210,7 +211,7 @@ fun WorkGroupCard(
 
 /** The count line of a [group] in a justified row, which shows and hides its entries: a cover there is too narrow for a second button beside the menu. */
 @Composable
-private fun CountToggle(group: WorkGroupUi, expanded: Boolean, blurred: Boolean, roomy: Boolean, onToggle: () -> Unit) {
+private fun CountToggle(group: WorkGroupUi, fraction: Float?, expanded: Boolean, blurred: Boolean, roomy: Boolean, onToggle: () -> Unit) {
     val style = MaterialTheme.typography.bodySmall
     val line = with(LocalDensity.current) { style.lineHeight.toDp() }
     val numbers = group.numbersLine.takeIf { roomy && it.isNotEmpty() }?.let { if (blurred) it.masked() else it }
@@ -220,7 +221,9 @@ private fun CountToggle(group: WorkGroupUi, expanded: Boolean, blurred: Boolean,
             // why: the line stays right under the title, and the rest of the 48dp target is below it, clear of the title and the menu
             .padding(top = 2.dp),
     ) {
-        Text(listOfNotNull(group.countLine, numbers).joinToString(" · "), Modifier.weight(1f, fill = false), style = style, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        ProgressLine(fraction, Modifier.weight(1f, fill = false)) {
+            Text(listOfNotNull(group.countLine, numbers).joinToString(" · "), style = style, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
         Icon(if (expanded) Icons.Default.ExpandLess else Icons.Default.ExpandMore, if (expanded) group.collapseLabel else group.expandLabel, Modifier.size(line), tint = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
