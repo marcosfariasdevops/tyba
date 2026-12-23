@@ -7,7 +7,12 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.SubKey
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.work.WorkKey
 import io.gitlab.marcosfariasdev.tyba.testing.testGraph
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.take
+import kotlinx.coroutines.flow.toList
+import kotlinx.coroutines.test.currentTime
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -107,6 +112,36 @@ class InboxRepositoryTest {
             return lib.get<InboxRepository>().pendingByFollow().first()[SubKey("rss", "c1")]?.live
         }
         assertEquals(listOf(true, true, false), listOf(1, 12, 13).map { live(it) })
+    }
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    @Test
+    fun aStreamStopsBeingLiveWhileTheListIsOpen() = runTest {
+        val lib = testGraph(clock = { INBOX_START + currentTime })
+        lib.follow("rss", "c1")
+        lib.db.inbox().insertIgnore(listOf(inboxEvent("a", publishedAtMillis = INBOX_START).copy(type = ContentType.LIVE)))
+
+        val seen = lib.get<InboxRepository>().pendingByFollow().map { it[SubKey("rss", "c1")] }.take(2).toList()
+
+        assertEquals(listOf(FollowNews(1, live = true), FollowNews(1)), seen)
+        assertEquals(12 * INBOX_HOUR + 1, currentTime)
+    }
+
+    @Test fun anEntryTwoFollowsHoldCountsForTheOneTheInboxListsItUnder() = runTest {
+        val lib = testGraph(now = INBOX_START + INBOX_HOUR)
+        lib.follow("a", "c1")
+        lib.follow("b", "c2")
+        lib.db.inbox().insertIgnore(
+            listOf(
+                inboxEvent("best", source = "a", entryKey = "a:best"),
+                inboxEvent("copy", source = "b", subCreatorId = "c2", entryKey = "a:best"),
+                inboxEvent("own", source = "b", subCreatorId = "c2"),
+            ),
+        )
+        val inbox = lib.get<InboxRepository>()
+
+        assertEquals(mapOf(SubKey("a", "c1") to FollowNews(1), SubKey("b", "c2") to FollowNews(1)), inbox.pendingByFollow().first())
+        assertEquals(2, inbox.pendingGroups().first().sumOf { it.pendingCount })
     }
 
     @Test fun groupsAreOrderedByNewestEventThenKey() = runTest {

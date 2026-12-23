@@ -12,6 +12,7 @@ import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasScrollToIndexAction
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.longClick
@@ -20,6 +21,7 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.waitUntilAtLeastOneExists
 import androidx.compose.ui.test.waitUntilDoesNotExist
@@ -28,6 +30,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.key
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.testDatabase
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.subscriptions.SubscriptionRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.updates.NewUploadsPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.updates.NotifyFor
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.updates.NotifyForPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.updates.NotifyMode
 import io.gitlab.marcosfariasdev.tyba.sharedui.TestHost
 import io.gitlab.marcosfariasdev.tyba.sharedui.UiTest
@@ -92,6 +96,18 @@ class SubscriptionsMenuTest : UiTest() {
         toggles("Show in Inbox", on = true)
     }
 
+    @Test fun theBellSaysThatTheDefaultIsOffWhileOnlyChosenChannelsNotify() = runComposeUiTest(1000, 800) {
+        runBlocking {
+            graph.prefs.set(NewUploadsPref, true)
+            graph.prefs.set(NotifyForPref, NotifyFor.CHOSEN)
+        }
+        show()
+        waitUntilAtLeastOneExists(hasContentDescription("Notifications of Alpha: Default, off"))
+        onNodeWithTag("channel-bell").performClick()
+        onNodeWithText("Notify: Always").performClick()
+        waitUntilAtLeastOneExists(hasContentDescription("Notifications of Alpha: Always"))
+    }
+
     @Test fun theButtonsOfACardAreWholeAndApart() = runComposeUiTest(390, 800) {
         show()
         val card = onNode(entry).fetchSemanticsNode().boundsInRoot
@@ -123,6 +139,24 @@ class SubscriptionsMenuTest : UiTest() {
         onNode(hasContentDescription("Sort")).performClick()
         onNodeWithText("Recently followed").performClick()
         waitUntilAtLeastOneExists(hasText("Channel 179"))
+        onNodeWithText("Channel 179").assertIsDisplayed()
+    }
+
+    @Test fun aChangedRowLeavesTheListWhereItIsAfterAnOrderThatMovedNothing() = runComposeUiTest(1000, 800) {
+        val many = List(80) { Subscription("rss", "c$it", "Channel ${100 + it}") }
+        runBlocking {
+            graph.prefs.set(NewUploadsPref, true)
+            graph.db.subscriptions().insertIgnore(many)
+        }
+        show(rail = true)
+        onNode(hasContentDescription("Sort")).performClick()
+        onNodeWithText("Recently followed").performClick()
+        waitUntilDoesNotExist(hasText("Recently followed"))
+        onNode(hasScrollToIndexAction()).performScrollToNode(hasText("Channel 179"))
+        onNodeWithText("Channel 179").assertIsDisplayed()
+        runBlocking { graph.subscriptions.setNotify(many.last(), NotifyMode.NEVER) }
+        waitUntilAtLeastOneExists(hasContentDescription("Notifications of Channel 179: Never"))
+        waitForIdle()
         onNodeWithText("Channel 179").assertIsDisplayed()
     }
 
