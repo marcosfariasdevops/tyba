@@ -1,8 +1,13 @@
 package io.gitlab.marcosfariasdev.tyba.sharedui.browse
 
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
+import androidx.compose.material3.Text
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
@@ -25,21 +30,30 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.DpRect
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.height
+import androidx.lifecycle.SavedStateHandle
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Item
+import io.gitlab.marcosfariasdev.tyba.extensionapi.ItemKind
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.FeedDensity
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.browse.BROWSE_TYPE_ORDER
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.browse.BrowseView
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.browse.CatalogSection
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.browse.CatalogSource
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.browse.CatalogState
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.browse.FeedState
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.browse.SearchState
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.browse.ShelfPin
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.InstalledExtension
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Repo
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.CardShape
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.SourcedItem
 import io.gitlab.marcosfariasdev.tyba.sharedui.TestHost
 import io.gitlab.marcosfariasdev.tyba.sharedui.UiTest
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.Shell
+import io.gitlab.marcosfariasdev.tyba.sharedui.filter.FacetFilters
 import io.gitlab.marcosfariasdev.tyba.sharedui.library.shelfEnv
 import io.gitlab.marcosfariasdev.tyba.sharedui.runComposeUiTest
+import io.gitlab.marcosfariasdev.tyba.sharedui.testBrowseViewModel
 import io.gitlab.marcosfariasdev.tyba.sharedui.testGraph
 import io.gitlab.marcosfariasdev.tyba.sharedui.testShell
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -101,6 +115,7 @@ class BrowseHomeTest : UiTest() {
 
     @Test fun aLanguageCountsOnceHoweverManyOfItsRegionsAreListed() {
         assertEquals(listOf("English", "Português"), sourceLanguages(listOf("en", "pt-BR", "pt_PT", "EN")))
+        assertEquals(1, sourceLanguages(listOf("iw", "he")).size, "the withdrawn code names the same language")
         assertEquals(emptyList(), sourceLanguages(emptyList()))
     }
 
@@ -163,6 +178,101 @@ class BrowseHomeTest : UiTest() {
         setContent { TestHost(testGraph()) { Shelf(view(listOf(source("a", "")), listOf(pin)), pin, env(mapOf("a" to "Alpha")), {}, {}) } }
         assertEquals(1, onAllNodesWithText("Alpha").fetchSemanticsNodes().size)
     }
+
+    @Test fun theSourceHeadingAShelfOpensItAsTheOtherLinksDo() = runComposeUiTest(400, 800) {
+        var opened = 0
+        val pin = ShelfPin("a", "s0")
+        setContent { TestHost(testGraph()) { Shelf(view(listOf(source("a", "")), listOf(pin)), pin, env(mapOf("a" to "Alpha")), {}, { opened++ }) } }
+        val link = onNode(hasText("Alpha") and hasClickAction())
+        assertTrue(link.getBoundsInRoot().height >= 48.dp)
+        link.performClick()
+        assertEquals(1, opened)
+    }
+
+    @Test fun onTheSourcesOwnPageItsNameIsNoLink() = runComposeUiTest(400, 800) {
+        val pin = ShelfPin("a", "s0")
+        setContent { TestHost(testGraph()) { Shelf(view(listOf(source("a", "")), listOf(pin)), pin, env(mapOf("a" to "Alpha")), {}, showSource = false) } }
+        onNode(hasText("Alpha") and hasClickAction()).assertDoesNotExist()
+        onNodeWithText("Alpha").assertExists()
+    }
+
+    private fun series(id: String, type: ContentType) = SourcedItem("a", Item(id, type, "Work $id", "https://x/$id", kind = ItemKind.SERIES))
+
+    private fun feedView(feed: MutableStateFlow<FeedState>) = CatalogView(CatalogState(listOf(source("a", "Popular")), listOf(ContentType.COMIC), listOf(ShelfPin("a", "s0")), hidden = false), { feed }, {}, { _, _ -> })
+
+    private fun ComposeUiTest.badges() = onAllNodesWithText("Series", useUnmergedTree = true).fetchSemanticsNodes().size
+
+    @Test fun aSeriesSaysSoOnlyAmongVideosAndAlwaysToAScreenReader() = runComposeUiTest(800, 800) {
+        val feed = MutableStateFlow(FeedState(listOf(series("c", ContentType.COMIC), series("b", ContentType.BOOK)), loading = false))
+        setContent { TestHost(testGraph()) { Shelf(feedView(feed), ShelfPin("a", "s0"), shelfEnv(800.dp) {}, {}) } }
+        assertEquals(0, badges())
+        onNode(hasContentDescription("Work c", substring = true) and hasContentDescription("Series", substring = true)).assertExists()
+        feed.value = FeedState(listOf(series("v", ContentType.VIDEO), SourcedItem("a", Item("m", ContentType.VIDEO, "Film", "https://x/m"))), loading = false)
+        waitForIdle()
+        assertEquals(1, badges())
+    }
+
+    @Test fun aListShelfLeavesTheSeriesBadgeOffComicsToo() = runComposeUiTest(400, 800) {
+        val feed = MutableStateFlow(FeedState(listOf(series("c", ContentType.COMIC)), loading = false))
+        setContent { TestHost(testGraph()) { Shelf(feedView(feed), ShelfPin("a", "s0"), shelfEnv(400.dp, density = FeedDensity.LIST) {}, {}) } }
+        onNode(hasContentDescription("Work c", substring = true)).assertExists()
+        assertEquals(0, badges())
+    }
+
+    @Test fun theResultsOfComicsAndBooksHaveNoSeriesBadgeUntilVideosJoinThem() = runComposeUiTest(400, 900) {
+        val graph = testGraph()
+        val session = testBrowseViewModel(graph).field
+        val comics = listOf(series("c", ContentType.COMIC))
+        var results by mutableStateOf(comics)
+        setContent {
+            TestHost(graph) {
+                SearchResults(
+                    session, SearchState(searched = "work", results = results, loaded = results.size), BrowseView.RESULTS, listOf("a"), listOf("a"), "Alpha", shelfEnv(400.dp, prefs = graph.prefs), FeedDensity.LIST, {}, false, {}, {},
+                    prefs = graph.prefs, filters = FacetFilters(SavedStateHandle()),
+                ) {}
+            }
+        }
+        waitForIdle()
+        onNode(hasContentDescription("Work c", substring = true)).assertExists()
+        assertEquals(0, badges())
+        results = comics + SourcedItem("a", Item("m", ContentType.VIDEO, "Film", "https://x/m"))
+        waitForIdle()
+        assertEquals(1, badges())
+    }
+
+    @Test fun aShelfIsNoTallerThanItsCardsOnceTheyReplaceTheSkeletons() = runComposeUiTest(400, 900) {
+        val feed = MutableStateFlow(FeedState(loading = true))
+        val pin = ShelfPin("a", "s0")
+        setContent {
+            TestHost(testGraph()) {
+                Column {
+                    Shelf(feedView(feed), pin, shelfEnv(400.dp) {}, {}, rows = 2)
+                    Text("Below")
+                }
+            }
+        }
+        waitForIdle()
+        feed.value = FeedState(listOf(series("c", ContentType.COMIC)), loading = false)
+        waitForIdle()
+        val card = onNode(hasContentDescription("Work c", substring = true)).getBoundsInRoot()
+        assertEquals(card.bottom, onNodeWithText("Below").getBoundsInRoot().top)
+    }
+
+    private fun hintOf(width: Int, shell: Shell, hint: String) = runComposeUiTest(width, 800) {
+        val graph = testGraph()
+        graph.db.extensions().insertRepos(listOf(Repo("https://repo.test/index.json", "")))
+        for (id in listOf("one", "two")) {
+            val manifest = """{"id":"$id","name":"$id","version":"1.0.0","minApi":"2.0.0","audience":"general","domains":[],"capabilities":["search","feed"],"types":["comic"]}"""
+            graph.db.extensions().upsertInstalled(InstalledExtension(id, "https://repo.test/index.json", id, "1.0.0", manifest, "", ""))
+        }
+        val session = testBrowseViewModel(graph)
+        setContent { TestHost(graph, shell = shell) { BrowseScreen(session) {} } }
+        waitUntil(timeoutMillis = 5_000) { onAllNodesWithText(hint, useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty() }
+    }
+
+    @Test fun theSearchFieldSaysHowManySourcesItAsks() = hintOf(1000, testShell(rail = true), "Search comics in 2 sources")
+
+    @Test fun aPhonesSearchFieldNamesTheTypeAlone() = hintOf(400, testShell(), "Search comics")
 
     @Test fun aCoverLeavesItsMenuButtonOutHoweverLargeTheFont() = runComposeUiTest(1000, 900) {
         val pin = ShelfPin("a", "s0")
