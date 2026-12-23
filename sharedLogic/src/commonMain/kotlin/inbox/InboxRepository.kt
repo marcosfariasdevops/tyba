@@ -21,6 +21,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.work.WorkKey
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.combine
@@ -32,6 +33,7 @@ import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.mapLatest
 import kotlinx.coroutines.flow.onEach
+import kotlinx.coroutines.flow.transformLatest
 import kotlinx.coroutines.withContext
 
 /** The key of one pending Inbox group: a series work, or a followed publisher without entries. */
@@ -76,6 +78,9 @@ private val readingOrder: Comparator<InboxEvent> = compareBy({ it.entry?.section
 
 /** The order of InboxDao's publisher entries: the newest event first. */
 private val newestEventFirst: Comparator<InboxEvent> = compareByDescending<InboxEvent> { it.eventAtMillis }.thenByDescending { it.firstSeenAtMillis }.thenBy { it.source }.thenBy { it.itemId }
+
+// why: a delay stands still while the computer sleeps, so the clock is read again before a long one is over
+private const val LIVE_CHECK_MILLIS: Long = 10L * 60 * 1000
 
 // why: the row keys go into one query, so a chunk stays well under SQLite's bound-parameter limit
 private const val KEY_CHUNK: Int = 400
@@ -131,7 +136,7 @@ public interface InboxRepository {
 
     /**
      * What each follow has pending, without a filter, for the list of follows; a follow with nothing pending is left out, and an entry two follows hold
-     * counts for the one [pendingGroups] lists it under. It is worked out from the read of the groups, so it costs no query of its own.
+     * counts for the one [pendingGroups] lists it under. A stream stops being live on time while this is collected. It is worked out from the read of the groups, so it costs no query of its own.
      */
     public fun pendingByFollow(): Flow<Map<SubKey, FollowNews>>
 
@@ -170,12 +175,12 @@ internal class RoomInboxRepository(
     private val readCopies: suspend (Distractions) -> List<InboxCopyRow> = db::pendingCopiesNow,
 ) : InboxRepository {
     /** Everything pending, in both ways it is listed: by group and by follow. */
-    private data class Unfiltered(val groups: List<InboxGroup>, val follows: Map<SubKey, FollowNews>)
+    private data class Unfiltered(val groups: List<InboxGroup>, val follows: Map<SubKey, FollowPending>)
 
     // why: the badge, the families, the follows' counts and the open Inbox all read what is pending without a filter, which goes through every pending event
     private val unfiltered = SharedRead(
         backgroundScope,
-        combine(db.pendingParts(prefs), gatekeeper.contentGate()) { parts, gate -> Unfiltered(inboxGroups(parts, gate), followNews(parts, gate, clock())) }.distinctUntilChanged(),
+        combine(db.pendingParts(prefs), gatekeeper.contentGate()) { parts, gate -> Unfiltered(inboxGroups(parts, gate), followsPending(parts, gate)) }.distinctUntilChanged(),
     )
 
     // why: every narrowed list picks from the same rows, so the open Inbox and the line over Recent never hold two sets of them
@@ -244,7 +249,14 @@ internal class RoomInboxRepository(
 
     override fun pendingFamilies(): Flow<Set<FeedKind>> = unfiltered.flow.map { read -> read.groups.flatMapTo(HashSet()) { it.families } }.distinctUntilChanged()
 
-    override fun pendingByFollow(): Flow<Map<SubKey, FollowNews>> = unfiltered.flow.map { it.follows }.distinctUntilChanged()
+    override fun pendingByFollow(): Flow<Map<SubKey, FollowNews>> = unfiltered.flow.map { it.follows }.distinctUntilChanged().transformLatest { follows ->
+        while (true) {
+            val now = clock()
+            emit(follows.mapValues { (_, own) -> own.at(now) })
+            val next = follows.values.mapNotNull { it.changesAfter(now) }.minOrNull() ?: break
+            delay((next - now).coerceAtMost(LIVE_CHECK_MILLIS))
+        }
+    }.distinctUntilChanged()
 
     override suspend fun acknowledge(entryKeys: Set<String>, origin: InboxAckOrigin): AckToken {
         if (entryKeys.isEmpty()) return AckToken(0, emptyList(), 0, origin)

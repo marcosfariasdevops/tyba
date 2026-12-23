@@ -58,6 +58,7 @@ import io.gitlab.marcosfariasdev.tyba.featuresubscriptions.resources.Subscriptio
 import io.gitlab.marcosfariasdev.tyba.featuresubscriptions.resources.subs_always_archive
 import io.gitlab.marcosfariasdev.tyba.featuresubscriptions.resources.subs_always_archive_on
 import io.gitlab.marcosfariasdev.tyba.featuresubscriptions.resources.subs_bell
+import io.gitlab.marcosfariasdev.tyba.featuresubscriptions.resources.subs_bell_default_off
 import io.gitlab.marcosfariasdev.tyba.featuresubscriptions.resources.subs_bell_off
 import io.gitlab.marcosfariasdev.tyba.featuresubscriptions.resources.subs_bell_settings
 import io.gitlab.marcosfariasdev.tyba.featuresubscriptions.resources.subs_failed_badge
@@ -286,7 +287,11 @@ private fun ChannelBell(sub: Subscription, state: SubscriptionsUiState, events: 
     val nav = LocalShell.current.nav
     // why: how often a channel is watched is not read here, and one watched often enough is what the choice is about
     val notifies = state.newUploads && notifies(state.notifyFor, sub.notify, WatchTier.FREQUENT)
-    val mode = if (state.newUploads) sub.notify.label() else stringResource(SubscriptionsRes.string.subs_bell_off)
+    val mode = when {
+        !state.newUploads -> stringResource(SubscriptionsRes.string.subs_bell_off)
+        sub.notify == NotifyMode.DEFAULT && !notifies -> stringResource(SubscriptionsRes.string.subs_bell_default_off)
+        else -> sub.notify.label()
+    }
     Box {
         IconAction(
             sub.notify.outlined,

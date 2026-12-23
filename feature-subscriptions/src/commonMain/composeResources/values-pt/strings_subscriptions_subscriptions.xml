@@ -29,6 +29,7 @@
     <string name="subs_transfer">Importar e exportar</string>
     <string name="subs_bell">Avisos de %1$s: %2$s</string>
     <string name="subs_bell_off">desativados nas Configurações</string>
+    <string name="subs_bell_default_off">Padrão, desativados</string>
     <string name="subs_bell_settings">Ativar Novos envios nas Configurações</string>
     <string name="subs_more">Mais opções de %1$s</string>
 </resources>
