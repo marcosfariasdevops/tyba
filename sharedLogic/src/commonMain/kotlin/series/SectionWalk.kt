@@ -84,14 +84,21 @@ public class SectionWalk internal constructor(
         var read = 1
         var empty = 0
         while (walk.cursor != null && (read < least || !done(walk))) {
-            if (read >= pages) throw WalkUnfinishedException()
-            val longer = walk.more()
+            // why: past [done] the pages only add to the choice, so one that may not be asked for does not take away what there is
+            val longer = if (read >= pages) null else walk.moreOrNull()
+            if (longer == null) return walk.takeIf(done) ?: throw WalkUnfinishedException()
             read++
             empty = if (longer.items.size > walk.items.size) 0 else empty + 1
             walk = longer
             if (empty == EMPTY_PAGES_MAX) return SectionWalk(entries, source, ref, walk.items, null, walk.followed, series)
         }
         return walk
+    }
+
+    private suspend fun moreOrNull(): SectionWalk? = try {
+        more()
+    } catch (_: WalkUnfinishedException) {
+        null
     }
 
     /** This walk with the next page appended; itself when everything is loaded. */

@@ -83,6 +83,7 @@ What plays by itself once an item ends. The setting `player.autoplay` (`Autoplay
 
 - In this order: the sleep timer at the end of the item stops there, Repeat plays the item again, the next part of the same work follows, then the queue's next item, then the next episode. Only the last two need autoplay on. Parts that are episodes (`PartsKind.EPISODES`) count as episodes, except in an audiobook, which is one work.
 - With it off the item is saved as finished and stays, paused at its end, and the queue does not move. Next (in the app, the notification or a media key) and a pick from a list play as ever. Play starts the item again from its beginning (an item in parts: the part that ended), or goes on from where a seek left it.
+- The episodes of a section load beside the item. A Next, a Previous or an end that comes earlier waits for them. When they, or the page with the next one, do not load, a message says so and has Retry; that is never taken for the last episode.
 - Whatever the setting, an item that fails to start or stops before its end leads nowhere, and what the source relates to an item never starts by itself.
 - The switch is in Settings > Playback > Video and audio, and in the player's panel over the queue and the episodes, beside or below the video and on the audio page, and over the queue in full screen. A work's own parts and the related items have none, as it does not rule them.
 - A [watch session](#watch-together) follows its host's autoplay and not this one, and the panel's switch is away while it runs.
