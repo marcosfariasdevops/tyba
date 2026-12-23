@@ -8,7 +8,8 @@ import kotlin.test.assertTrue
 class MpvArgsTest {
     @Test fun mpvOpensOnlyWhatGoesThroughTheProxy() {
         val protocols = MPV_OPTIONS.getValue("stream-lavf-o").substringAfter("protocol_whitelist=[").substringBefore("]").split(",")
-        assertEquals(setOf("http", "https", "tls", "tcp", "httpproxy", "crypto", "data"), protocols.toSet())
+        assertEquals(setOf("http", "https", "crypto", "data"), protocols.toSet())
+        assertEquals("yes", MPV_OPTIONS["curl-enabled"])
         listOf(demuxerOptions(), demuxerOptions(liveBack = 5), MPV_OPTIONS.getValue("demuxer-lavf-o")).forEach { options ->
             val formats = options.substringAfter("format_whitelist=[").substringBefore("]").split(",")
             assertTrue(formats.containsAll(listOf("hls", "dash", "mov", "matroska", "mpegts", "mp3", "ogg", "webvtt")), options)

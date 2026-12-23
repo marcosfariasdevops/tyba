@@ -74,6 +74,7 @@ class MpvLiveSeekTest {
 
     @Test fun aSeekOutsideTheCacheReopensThatFarBack() {
         openLive()
+        assertEquals(demuxerOptions(), mpv.loads.first().second)
         engine.seekTo(600_000)
         assertEquals(demuxerOptions(liveBack = 600), mpv.loads.last().second)
         assertEquals(600_000, engine.state.value.positionMillis)

@@ -12,6 +12,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 import java.io.IOException
+import kotlin.test.assertContains
 import kotlin.test.assertContentEquals
 import kotlin.test.assertFailsWith
 
@@ -23,7 +24,8 @@ class MediaUpstreamTest {
 
     @Test fun anAddressPastTheAppsNetworkIsRefused() {
         listOf("udp://127.0.0.1:0", "UDP://127.0.0.1:0", "rtmp://127.0.0.1/live").forEach { url ->
-            assertFailsWith<IOException>(url) { source.open(DataSpec(url.toUri())) }
+            val refusal = assertFailsWith<IOException>(url) { source.open(DataSpec(url.toUri())) }
+            assertContains(refusal.message.orEmpty(), "does not go through the app's network")
         }
     }
 
