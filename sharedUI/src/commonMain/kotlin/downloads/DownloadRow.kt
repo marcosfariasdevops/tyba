@@ -9,10 +9,10 @@ import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.absoluteOffset
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -39,6 +39,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.AbsoluteAlignment
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
@@ -366,8 +367,8 @@ private fun RowCard(
                 primary?.let { IconAction(it.icon, it.label, it.onClick, enabled = it.enabled) }
                 IconAction(Icons.Default.MoreVert, more, { openAt(places.menuButton()) }, Modifier.onPlaced { places.button = it }, tint = quiet)
             }
-            // why: the anchor is the button, or the point pressed, so the popup opens there instead of under the whole row
-            Box(Modifier.offset { anchor.topLeft }.size(with(LocalDensity.current) { anchor.size.toSize().toDpSize() })) { menu(open) { open = false } }
+            // why: the anchor is the button, or the point pressed, so the popup opens there instead of under the whole row; both are measured from the left in any layout direction
+            Box(Modifier.align(AbsoluteAlignment.TopLeft).absoluteOffset { anchor.topLeft }.size(with(LocalDensity.current) { anchor.size.toSize().toDpSize() })) { menu(open) { open = false } }
         }
     }
 }

@@ -144,7 +144,7 @@ internal fun PlaylistsViewModel.pageEvents(id: Long): PlaylistPageEvents = Playl
 internal fun LibraryPlaylistPage(summary: PlaylistSummary, state: PlaylistsUiState, events: PlaylistPageEvents, width: Dp, onPlay: (PlayItem) -> Unit) {
     val playlist = summary.playlist
     val scope = rememberCoroutineScope()
-    val scroll = rememberBarScroll()
+    val scroll = rememberBarScroll(place = LibraryRoute)
     val page = rememberDetailPageState()
     val tools = rememberPlaylistTools()
     val label = stringResource(CoreRes.string.detail_fact_items)
