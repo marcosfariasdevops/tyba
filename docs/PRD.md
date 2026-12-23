@@ -4,7 +4,7 @@ Status: kept current with the app. Decisions with trade-offs live in [adr/](adr/
 
 ## What it is
 
-A content aggregator for **video, live, podcasts, audiobooks, comics and books** (manga, webtoon, comics; EPUB books and HTML chapters, and FB2, Markdown and text files from the device), with the data model open to more types later. Releases ship an **Android APK**, a **Flatpak** for Linux, a **Windows** MSI and **macOS** DMGs ([ADR 0001](adr/0001-stack-and-platforms.md)). The UI is one adaptive Material 3 UI in Compose Multiplatform. "Native" here means not Electron/web, not a platform-specific look.
+A content aggregator for **video, live, podcasts, audiobooks, comics and books** (manga, webtoon, comics; EPUB books and HTML chapters, and FB2, Markdown and text files from the device), with the data model open to more types later. Releases ship an **Android APK**, a **Flatpak** and an **AppImage** for Linux, a **Windows** MSI and **macOS** DMGs ([ADR 0001](adr/0001-stack-and-platforms.md)). The UI is one adaptive Material 3 UI in Compose Multiplatform. "Native" here means not Electron/web, not a platform-specific look.
 
 ## Principles
 

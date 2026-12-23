@@ -104,4 +104,6 @@ for name in libssl-dev zlib1g-dev libstdc++6; do
   mkdir -p "$out/licenses/$name"
   cp -L "/usr/share/doc/$name/copyright" "$out/licenses/$name/"
 done
+# why: Ubuntu's OpenSSL notice names this file and does not hold its text
+cp /usr/share/common-licenses/Apache-2.0 "$out/licenses/libssl-dev/"
 cp "$self" "$out/licenses/libmpv.sh"
