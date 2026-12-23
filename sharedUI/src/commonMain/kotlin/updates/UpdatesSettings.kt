@@ -18,7 +18,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.OpenInNew
 import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
@@ -72,6 +71,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.HoldLanding
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalDesktop
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalDesktopNotifications
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalShell
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.OpensIcon
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Section
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SectionHeader
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Setting
@@ -83,6 +83,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.SettingsModel
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SettingsSection
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Spacing
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SwitchRow
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.TileInset
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.clockTime
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.count
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.groupTile
@@ -321,7 +322,7 @@ private fun SourceCards(model: SettingsModel) {
     val installed = rememberInstalledExtensions(model).orEmpty()
     val icons = rememberInstalledIcons(model)
     // why: the cards are the Sources subheading of Refresh, each its own segmented group like Material's grouped lists
-    SectionHeader(stringResource(Res.string.updates_section_sources), GroupInset + Spacing.gutter)
+    SectionHeader(stringResource(Res.string.updates_section_sources), GroupInset)
     if (overview?.isEmpty() == true) SettingsGroup { SettingNote(stringResource(Res.string.updates_no_sources)) }
     overview?.forEach { o ->
         SettingsGroup { SourceCard(model, o, sourceLabel(o.source, installed), icons[o.source]) }
@@ -341,7 +342,7 @@ private fun SourceCard(model: SettingsModel, o: SourceOverview, name: String, ic
     val shell = LocalShell.current
     var channels by remember(o.source) { mutableStateOf(false) }
     Column(
-        Modifier.groupTile().testTag("source-stats-${o.source}").padding(horizontal = Spacing.gutter, vertical = Spacing.md),
+        Modifier.groupTile().testTag("source-stats-${o.source}").padding(horizontal = TileInset, vertical = Spacing.md),
         verticalArrangement = Arrangement.spacedBy(Spacing.md),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.md)) {
@@ -354,7 +355,7 @@ private fun SourceCard(model: SettingsModel, o: SourceOverview, name: String, ic
         TierBar(o)
         StatLines(o)
     }
-    SettingRow(Setting.updatesChannels, onClick = { channels = true }) { Icon(Icons.Default.ChevronRight, null, tint = MaterialTheme.colorScheme.onSurfaceVariant) }
+    SettingRow(Setting.updatesChannels, onClick = { channels = true }) { OpensIcon() }
     if (o.source != RSS_SOURCE) {
         SettingRow(
             Setting.updatesRateLimit,

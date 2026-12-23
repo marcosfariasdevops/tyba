@@ -31,7 +31,6 @@ import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.NavigationDrawerItem
 import androidx.compose.material3.Text
 import androidx.compose.material3.adaptive.ExperimentalMaterial3AdaptiveApi
 import androidx.compose.material3.adaptive.layout.calculatePaneScaffoldDirective
@@ -47,14 +46,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.SubKey
@@ -78,13 +72,14 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.LibraryRoute
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LibrarySection
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ListScrollbar
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalContentGate
-import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalDesktop
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalGridMargin
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalShell
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.OverflowItem
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.PlaylistNameDialog
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ScrollToTopOnReselect
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SectionBar
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.SectionItem
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.SectionListHeading
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SeriesRoute
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SidePaneBeside
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SidePaneMainOnly
@@ -230,43 +225,20 @@ internal fun ColumnScope.TrackingListItems(
     onTag: (String) -> Unit,
 ) {
     val type = rows.oneType()
-    ListHeading(stringResource(Res.string.tracking_collection), Modifier)
+    SectionListHeading(stringResource(Res.string.tracking_collection))
     SectionItem(stringResource(LibrarySection.WORKS.label), LibrarySection.WORKS.icon, selected == CollectionList(), onAll, rows.size)
     TrackStatus.entries.forEach { s ->
         SectionItem(trackStatusLabel(s, type), s.icon, selected == CollectionList(status = s), { onPick(s) }, rows.count { it.status == s })
     }
     val tags = trackTags(rows)
     if (tags.isNotEmpty()) {
-        ListHeading(stringResource(Res.string.tracking_tags))
+        SectionListHeading(stringResource(Res.string.tracking_tags), Modifier.padding(top = Spacing.sm))
         tags.forEach { t ->
             SectionItem(t, Icons.AutoMirrored.Outlined.Label, selected == CollectionList(tag = t), { onTag(t) }, rows.count { t in it.tagList })
         }
     }
-    ListHeading(stringResource(Res.string.tracking_library_heading))
+    SectionListHeading(stringResource(Res.string.tracking_library_heading), Modifier.padding(top = Spacing.sm))
 }
-
-/** One of Library's sections in its list (docs/ui.md), with the [count] of what a list of the collection holds. */
-@Composable
-internal fun SectionItem(label: String, icon: ImageVector, selected: Boolean, onClick: () -> Unit, count: Int? = null) {
-    val style = MaterialTheme.typography.labelLarge
-    NavigationDrawerItem(
-        label = { Text(label, style = if (selected) style.copy(fontWeight = FontWeight.SemiBold) else style, maxLines = 1, overflow = TextOverflow.Ellipsis) },
-        selected = selected,
-        onClick = onClick,
-        icon = { Icon(icon, null) },
-        badge = count?.let { { Text(it.toString(), style = style) } },
-        // why: a drawer's 56dp rows would push the last of fourteen sections out of an expanded window; a mouse needs 44dp (A11Y-48), a finger 48dp
-        modifier = Modifier.height(if (LocalDesktop.current) 44.dp else 48.dp).semantics { role = Role.RadioButton },
-    )
-}
-
-@Composable
-private fun ListHeading(text: String, modifier: Modifier = Modifier.padding(top = Spacing.sm)) = Text(
-    text,
-    modifier.padding(start = Spacing.lg, bottom = Spacing.xs).semantics { heading() },
-    style = MaterialTheme.typography.labelLarge,
-    color = MaterialTheme.colorScheme.primary,
-)
 
 /** The name of a part of the collection's list, over its cards. */
 @Composable

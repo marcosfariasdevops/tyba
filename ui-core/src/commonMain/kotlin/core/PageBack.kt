@@ -5,7 +5,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -18,7 +17,7 @@ import io.gitlab.marcosfariasdev.tyba.uicore.resources.nav_back
 import org.jetbrains.compose.resources.stringResource
 
 /**
- * The back arrow of a sub-page, with [title] beside it for a list page. [barTitle] is what the app bar says instead on one pane, where it also takes the arrow ([InnerPage]).
+ * The back arrow of a sub-page, with [title] beside it for a list page, in the place of the category's own title. [barTitle] is what the app bar says instead on one pane, where it also takes the arrow ([InnerPage]).
  */
 @Composable
 fun PageBack(onBack: () -> Unit, title: String? = null, barTitle: String? = title) {
@@ -33,11 +32,12 @@ fun PageBack(onBack: () -> Unit, title: String? = null, barTitle: String? = titl
     }
     if (inner?.inAppBar == true) return
     Row(
-        Modifier.padding(horizontal = Spacing.gutter, vertical = Spacing.xs),
+        // why: an icon button pads its glyph by 12dp, so this puts the arrow on the groups' edge
+        Modifier.padding(start = GroupInset - Spacing.md, end = GroupInset, top = Spacing.xs, bottom = Spacing.xs),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(Spacing.lg),
+        horizontalArrangement = Arrangement.spacedBy(Spacing.xs),
     ) {
         IconAction(Icons.AutoMirrored.Filled.ArrowBack, stringResource(CoreRes.string.nav_back), onBack)
-        if (title != null) Text(title, Modifier.semantics { heading() }, style = MaterialTheme.typography.titleLarge)
+        if (title != null) Text(title, Modifier.semantics { heading() }, style = pageTitleStyle())
     }
 }

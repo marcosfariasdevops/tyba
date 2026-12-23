@@ -61,6 +61,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.SettingsGroup
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Sizes
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Spacing
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SwitchRow
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.TileInset
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.TrailingIcon
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.errorSummary
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.regionNames
@@ -145,10 +146,9 @@ internal fun ExtensionPage(
     val r = rememberActionRunner()
     var host by remember(ext.id) { mutableStateOf("") }
     var confirmUninstall by remember { mutableStateOf(false) }
-    val inset = Spacing.gutter + GroupInset
     Column {
         PageBack(onBack, ext.name)
-        Column(Modifier.fillMaxWidth().padding(horizontal = inset), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
+        Column(Modifier.fillMaxWidth().padding(horizontal = GroupInset + TileInset), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
             ExtensionIcon(ext.name, remember(ext.manifest) { ext.iconBytes() }, Sizes.avatarLarge)
             Text(
                 installedExtensionMeta(ext),
@@ -168,7 +168,7 @@ internal fun ExtensionPage(
                 )
             }
         }
-        SectionHeader(stringResource(Res.string.ext_settings_title), inset)
+        SectionHeader(stringResource(Res.string.ext_settings_title), GroupInset)
         SettingsGroup {
             SearchKeyRows(ext.id, sources.browseSources, keys, events.onSearchKey)
             RateLimitRow(page.rate, events.onRate)
@@ -185,7 +185,7 @@ internal fun ExtensionPage(
             r.error?.let { ErrorNote(it, stringResource(CoreRes.string.common_failed, errorSummary(it)), r.retry, "ext-action-error") }
         }
         if (m?.userDomains == true) {
-            SectionHeader(stringResource(Res.string.ext_instances_title), inset)
+            SectionHeader(stringResource(Res.string.ext_instances_title), GroupInset)
             SettingsGroup {
                 SettingNote(stringResource(Res.string.ext_instances_hint))
                 grants.forEach { g ->
@@ -202,7 +202,7 @@ internal fun ExtensionPage(
                 r.error?.let { ErrorNote(it, stringResource(CoreRes.string.common_failed, errorSummary(it)), r.retry, "ext-action-error") }
             }
         }
-        SectionHeader(stringResource(Res.string.ext_page_domains_title), inset)
+        SectionHeader(stringResource(Res.string.ext_page_domains_title), GroupInset)
         SettingsGroup {
             m?.domains.orEmpty().forEach { SettingRow(it) }
             if (m?.domains.isNullOrEmpty()) SettingNote(stringResource(Res.string.ext_page_no_domains))

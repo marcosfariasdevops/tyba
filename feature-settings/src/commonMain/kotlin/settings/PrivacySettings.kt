@@ -1,7 +1,5 @@
 package io.gitlab.marcosfariasdev.tyba.sharedui.settings
 
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.FilterAlt
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -43,7 +41,7 @@ fun SearchPrivacySection(model: SettingsModel, shown: SettingsSection?) = Sectio
 /** Privacy & security's way to the content rating, whose rows live in Content & languages. */
 @Composable
 fun ContentRatingLink(onOpen: () -> Unit) = SettingsGroup {
-    NavRow(stringResource(CoreRes.string.settings_section_rating), stringResource(CoreRes.string.settings_cat_content), Icons.Default.FilterAlt, onOpen)
+    NavRow(stringResource(CoreRes.string.settings_section_rating), stringResource(CoreRes.string.settings_cat_content), onOpen)
 }
 
 @Composable
