@@ -17,6 +17,7 @@ import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.getBoundsInRoot
+import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
@@ -318,7 +319,8 @@ class FeedHighlightsTest : UiTest() {
         onNodeWithTag("feed-mode-inbox").performClick()
         waitUntil { onAllNodes(hasTestTag("feed-highlights")).fetchSemanticsNodes().isEmpty() }
         onNodeWithTag("feed-highlights").assertDoesNotExist()
-        waitUntil { onAllNodes(hasContentDescription("Hourly upload", substring = true)).fetchSemanticsNodes().isEmpty() }
+        // why: the Inbox names the same upload on its card's button, so only one outside its list would be Recent's
+        waitUntil { onAllNodes(hasContentDescription("Hourly upload", substring = true) and !hasAnyAncestor(hasTestTag("feed-inbox-list"))).fetchSemanticsNodes().isEmpty() }
 
         onNodeWithTag("feed-mode-recent").performClick()
         waitUntilAtLeastOneExists(hasTestTag("feed-highlights"))

@@ -123,13 +123,13 @@ class FeedSkeletonTest : UiTest() {
         assertTrue(onAllNodesWithTag("work-group-skeleton", useUnmergedTree = true).fetchSemanticsNodes().isEmpty())
     }
 
-    @Test fun theInboxTabLoadsWithRowSkeletons() = runComposeUiTest(400, 800) {
+    @Test fun theInboxTabLoadsWithCardSkeletons() = runComposeUiTest(400, 800) {
         val lib = seeded(FeedKind.DYNAMIC, ContentType.COMIC)
         val vm = slowFeedViewModel(lib, slowInbox(lib))
         setContent { TestHost(lib) { FeedScreen({}, onOpenSubscriptions = {}, viewModel = vm) } }
         waitUntilAtLeastOneExists(hasTestTag("feed-mode-inbox"))
         onNodeWithTag("feed-mode-inbox").performClick()
-        waitUntil(timeoutMillis = 5_000) { onAllNodesWithTag("skeleton-thumb", useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty() }
-        assertTrue(onAllNodesWithTag("skeleton-thumb", useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty())
+        waitUntil(timeoutMillis = 5_000) { onAllNodesWithTag("feed-inbox-skeleton", useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty() }
+        assertTrue(onAllNodesWithTag("feed-inbox-skeleton", useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty())
     }
 }
