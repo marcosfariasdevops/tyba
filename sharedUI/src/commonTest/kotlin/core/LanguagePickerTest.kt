@@ -87,7 +87,7 @@ class LanguagePickerTest : UiTest() {
 
     @Test fun theAppLanguageListsOnlyTheTranslationsWithFlagsAndNativeNames() = runComposeUiTest(1200, 1400) {
         val graph = testGraph()
-        setContent { TestHost(graph) { SectionContent(testSettingsModel(graph), SettingsSection.LANGUAGE, SettingsSection.LANGUAGE, rememberSettingsSlots(lock = null, onJoinWatch = {})) } }
+        setContent { TestHost(graph) { SectionContent(testSettingsModel(graph), SettingsSection.ACCESSIBILITY, SettingsSection.ACCESSIBILITY, rememberSettingsSlots(lock = null, onJoinWatch = {})) } }
         onNodeWithTag("app-language").performClick()
         for (code in listOf("US", "BR", "CN")) onNodeWithTag("language-flag-$code", useUnmergedTree = true).assertExists()
         onNodeWithText(languageEntryLabel("pt-BR")).assertExists()

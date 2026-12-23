@@ -6,34 +6,28 @@ import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.vector.ImageVector
 
-/** A tile that opens a page: [icon], [title], [hint] and a chevron. */
+/** A tile that opens a page: [title], [hint] and a chevron. */
 @Composable
-fun NavRow(title: String, hint: String?, icon: ImageVector, onClick: () -> Unit) = NavRow(title, hint, { Icon(icon, null, tint = MaterialTheme.colorScheme.onSurfaceVariant) }, onClick)
+fun NavRow(title: String, hint: String?, onClick: () -> Unit) = SettingRow(title, hint, onClick = onClick) { OpensIcon() }
 
-/** A tile that opens a page, with [extra] before the chevron. */
+/** A tile that opens the page of a thing, whose image is [leading], with [extra] before the chevron. */
 @Composable
 fun NavRow(title: String, hint: String?, leading: @Composable () -> Unit, onClick: () -> Unit, extra: @Composable RowScope.() -> Unit = {}) = SettingRow(title, hint, onClick = onClick, leading = leading) {
     extra()
-    // why: the whole tile opens the page; the chevron only says so
-    Icon(Icons.Default.ChevronRight, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+    OpensIcon()
 }
 
 /** The tile of [setting] that opens its page, so a search hit on the setting lands on it. */
 @Composable
-fun NavRow(setting: Setting, hint: String?, icon: ImageVector, onClick: () -> Unit) = SettingRow(setting, hint, onClick = onClick, leading = { Icon(icon, null, tint = MaterialTheme.colorScheme.onSurfaceVariant) }) {
-    Icon(Icons.Default.ChevronRight, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
-}
+fun NavRow(setting: Setting, hint: String?, onClick: () -> Unit) = SettingRow(setting, hint, onClick = onClick) { OpensIcon() }
 
 /** A page inside a category (docs/ui.md): its back arrow and [title], then [content]; Back returns to the category's page. */
 @OptIn(ExperimentalComposeUiApi::class)
@@ -48,7 +42,7 @@ fun SubPage(title: String, onBack: () -> Unit, content: @Composable () -> Unit) 
 
 /** The filter field at the top of a long list on a [SubPage]. */
 @Composable
-fun ListFilterField(query: String, onQuery: (String) -> Unit, placeholder: String, modifier: Modifier = Modifier) = Box(modifier.groupTile().padding(horizontal = Spacing.gutter, vertical = Spacing.md)) {
+fun ListFilterField(query: String, onQuery: (String) -> Unit, placeholder: String, modifier: Modifier = Modifier) = Box(modifier.groupTile().padding(horizontal = TileInset, vertical = Spacing.md)) {
     OutlinedTextField(
         query,
         onQuery,

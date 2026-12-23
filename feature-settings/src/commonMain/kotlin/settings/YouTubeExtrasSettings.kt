@@ -72,6 +72,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.SettingsModel
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SettingsSection
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Spacing
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SwitchRow
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.TileInset
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.groupTile
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.landsOn
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberPref
@@ -236,7 +237,7 @@ fun ServerField(label: String, current: String, default: String, enabled: Boolea
     val scope = rememberCoroutineScope()
     var text by remember(current) { mutableStateOf(current) }
     var bad by remember { mutableStateOf(false) }
-    Column(modifier.groupTile().padding(horizontal = Spacing.gutter, vertical = Spacing.sm)) {
+    Column(modifier.groupTile().padding(horizontal = TileInset, vertical = Spacing.sm)) {
         Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
             OutlinedTextField(
                 text,
