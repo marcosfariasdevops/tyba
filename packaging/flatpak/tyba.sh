@@ -3,9 +3,11 @@
 # -XX:AOTCacheOutput needs, so the first session records, this launcher then assembles the cache with the app launcher
 # itself (same classpath), and later sessions use it. The key changes with every build, so an update trains a new cache.
 set -u
-app=/app/tyba/bin/tyba
-dir="${XDG_CACHE_HOME:-$HOME/.cache}/aot"
-key=$(cat /app/tyba/lib/app/tyba.cfg /app/tyba/lib/runtime/release | sha256sum | cut -c1-16)
+# why: the AppImage (packaging/appimage/AppRun) runs this launcher too, from where its image is mounted and with a cache folder outside a sandbox
+root=${TYBA_APP:-/app/tyba}
+app=$root/bin/tyba
+dir="${TYBA_AOT:-${XDG_CACHE_HOME:-$HOME/.cache}/aot}"
+key=$(cat "$root/lib/app/tyba.cfg" "$root/lib/runtime/release" | sha256sum | cut -c1-16)
 cache="$dir/$key.aot"
 user_opts="${JAVA_TOOL_OPTIONS:-}"
 # why: Settings > About > Diagnostics > Memory leaves this file to ask for HotSpot's native memory tracking (docs/performance.md)

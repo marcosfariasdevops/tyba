@@ -151,7 +151,7 @@ sequenceDiagram
 - Each run's wireproxy output goes to `logs/wireproxy.log` in the app data directory (replaced at each start, at most 256 KiB, exported and deleted with the error log): handshake retries, ping failures and errors, without the lines that name the hosts the app contacts. It holds no key. Past the cap it starts over, keeping the newest lines; deleting the logs while the tunnel runs takes effect for the file at its next start.
 - The `wireproxy` config holds the private key, so on Linux, Android and macOS it goes to the child process over stdin (`-c /dev/stdin`) and never touches the disk. On Windows, which has no `/dev/stdin`, it is a `wg-*.conf` file in the tunnel work dir created readable by the owner only from the start, with an owner-only ACL that holds the current user only (inherited entries removed), and deleted once the tunnel is up or the readiness wait fails or is cancelled. Every start first deletes any `wg-*.conf` an earlier run left behind.
 - Each install uses one of a Mullvad account's 5 device slots until the provider is removed; Windscribe invalidates a key when Pro ends. Requests in flight during a server switch fail. A paused video counts as open, so timed rotation waits until it is closed.
-- The binary (about 10 MB per ABI) is packaged per platform (Flatpak module, the Windows and macOS app resources, Android per ABI from `nativeLibraryDir`), pinned (v1.1.3) and checked by sha256 when the package is built, not at run time.
+- The binary (about 10 MB per ABI) is packaged per platform (Flatpak module, the AppImage, the Windows and macOS app resources, Android per ABI from `nativeLibraryDir`), pinned (v1.1.3) and checked by sha256 when the package is built, not at run time.
 - Settings > Network has a "Learn more" page for the tunnel (`settings/tunnel`).
 
 How the tunnel moves between states (`TunnelState`; `TunnelControl.apply` sets them and `WireproxyTunnel.launch` starts the child process and polls `/readyz` every 250 ms for up to 15 s while the state is Connecting):
@@ -237,6 +237,7 @@ Where the binary comes from (`WireproxyTunnel` takes it from a `binary` lookup, 
 | Platform | Source | Found at run time |
 | --- | --- | --- |
 | Flatpak | module `wireproxy` in `packaging/flatpak/io.gitlab.marcosfariasdev.tyba.yml`, sha256 per architecture | `/app/bin/wireproxy` |
+| AppImage | `scripts/package/libmpv.sh`, sha256 per architecture | `wireproxy` on the `PATH` that `packaging/appimage/AppRun` sets |
 | Windows | `FetchArchive` task in `desktopApp`, sha256 | `resources\wireproxy.exe` in the app folder through `-Dtyba.wireproxy` |
 | macOS | `FetchArchive` task in `desktopApp`, sha256 per architecture | `resources/wireproxy` in the app folder through `-Dtyba.wireproxy` |
 | Android | `FetchArchive` task in `androidApp`, sha256 per ABI | `libwireproxy.so` in `nativeLibraryDir` |
