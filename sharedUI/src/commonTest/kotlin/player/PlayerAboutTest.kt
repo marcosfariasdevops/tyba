@@ -77,7 +77,7 @@ class PlayerAboutTest : UiTest() {
 
     @Test fun theWorkAndTheCreatorOpenTheirPages() = runComposeUiTest(800, 1600) {
         video(richPlaying())
-        onNode(hasText("Lantern Street") and hasClickAction() and hasAnyAncestor(hasTestTag("detail-about"))).performScrollTo().performClick()
+        onNode(hasText("Lantern Street", substring = true) and hasClickAction() and hasAnyAncestor(hasTestTag("detail-about"))).performScrollTo().performClick()
         waitForIdle()
         assertEquals("s1", stack.shown.filterIsInstance<SeriesRoute>().single().seriesId)
         onNode(hasText("Ada Inkwell") and hasClickAction() and hasAnyAncestor(hasTestTag("detail-about"))).performScrollTo().performClick()
