@@ -3,6 +3,7 @@ package io.gitlab.marcosfariasdev.tyba.sharedui.reader
 import androidx.compose.runtime.Immutable
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import io.gitlab.marcosfariasdev.tyba.extensionapi.Item
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Pages
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ReadingMode
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Series
@@ -22,7 +23,9 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.reader.PagesUnsupported
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.reader.ReadingModePref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.reader.SkipReadPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.reader.WorkReaderSettings
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.series.SectionWalk
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.series.SeriesRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.series.byEntry
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefStore
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.watch.LoadFailure
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.watch.SessionControl
@@ -167,6 +170,18 @@ class ReaderViewModel(
     /** The pages of [item], to fetch the first ones of the next chapter ahead; null when they cannot be had. */
     suspend fun pagesOf(item: PlayItem): Pages? = neighbour { series.chapterPages(item.source, item.itemId) }
 
+    /**
+     * The chapters of the volume the open one is in, one release each: the open one, else its language's, else the first of the work's reading order the source
+     * can open. Null when they cannot be had.
+     */
+    suspend fun chapters(): List<PlayItem>? = ref?.let { r ->
+        neighbour {
+            val all = SectionWalk(series, chapter.source, r).load(chapter.itemId, cached = true).rest().items
+            val language = all.firstOrNull { it.id == chapter.itemId }?.language
+            all.byEntry(series.languageOrder(chapter.source, r.seriesId)).mapNotNull { entry -> entry.translations.toOpen(chapter.itemId, language)?.toPlayItem(chapter.source) }
+        }
+    }
+
     /** Drops the work's own reader settings, so it follows Settings › Reading again. */
     fun resetToDefaults() {
         val seriesId = ref?.seriesId ?: return
@@ -202,6 +217,11 @@ class ReaderViewModel(
         // why: the state keeps following through a configuration change, then stops once nothing reads it
         const val STOP_AFTER_MILLIS = 5_000L
     }
+}
+
+/** The release of one entry that a tap opens: the one being read, else the first in [language] the source can open, else the first it can open. */
+private fun List<Item>.toOpen(current: String, language: String?): Item? = firstOrNull { it.id == current } ?: filter { it.unavailable == null }.let { open ->
+    open.firstOrNull { language != null && it.language.equals(language, ignoreCase = true) } ?: open.firstOrNull()
 }
 
 private suspend fun <T> neighbour(find: suspend () -> T?): T? = runCatchingExceptions {
