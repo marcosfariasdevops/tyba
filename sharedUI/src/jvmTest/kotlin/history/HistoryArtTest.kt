@@ -8,6 +8,8 @@ import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.unit.dp
+import coil3.ImageLoader
+import coil3.SingletonImageLoader
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.EntryRef
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.FeedDensity
@@ -28,11 +30,18 @@ import java.awt.image.BufferedImage
 import java.io.ByteArrayOutputStream
 import java.nio.file.Files
 import javax.imageio.ImageIO
+import kotlin.test.AfterTest
+import kotlin.test.BeforeTest
 import kotlin.test.Test
 
 /** docs/ui.md: a card of History's grid that stands for an entry's work draws the work's custom cover, else its poster, and the entry's own image only without either. */
 @OptIn(ExperimentalTestApi::class)
 class HistoryArtTest : UiTest() {
+    // why: the loader is process-wide, and one an earlier test left behind may refuse the poster
+    @BeforeTest fun ownLoader() = SingletonImageLoader.setUnsafe { ImageLoader.Builder(it).build() }
+
+    @AfterTest fun resetLoader() = SingletonImageLoader.reset()
+
     private fun png(rgb: Int): ByteArray {
         val image = BufferedImage(40, 60, BufferedImage.TYPE_INT_RGB)
         for (x in 0 until 40) for (y in 0 until 60) image.setRGB(x, y, rgb)
