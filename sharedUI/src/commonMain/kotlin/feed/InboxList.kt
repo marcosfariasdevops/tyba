@@ -34,6 +34,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateMapOf
@@ -163,7 +164,7 @@ internal fun InboxList(
     var placed by remember { mutableStateOf(false) }
     // why: a list drawn before its cards have their rows is shorter than the place it was left at, and would forget it
     if (!placed) {
-        val from = (state.firstVisibleItemIndex - 1).coerceAtLeast(0)
+        val from by remember(state) { derivedStateOf { (state.firstVisibleItemIndex - 1).coerceAtLeast(0) } }
         val first = groups?.drop(from)?.take(FIRST_CARDS)
         first?.forEach { group -> key(group.key.id) { LoadEntries(group.key, entries) { loaded[group.key.id] = it } } }
         if (first == null || first.any { it.key.id !in loaded }) {
