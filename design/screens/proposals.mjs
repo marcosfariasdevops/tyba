@@ -714,7 +714,7 @@ export function proposals(H, penpot) {
     H.text(v, "Go to source", 24, 72, 14, 600, "primary", { lh: 20 });
     [0, 25].forEach((i, k) => {
       line(v, 8, 96 + k * 56, 704, i, { on: !k, h: 56 });
-      H.text(v, k ? "" : "Enter", 610, 116, 12, 500, "onSecondaryContainer", { w: 86, lh: 16, align: "right" });
+      if (!k) H.text(v, "Enter", 610, 116, 12, 500, "onSecondaryContainer", { w: 86, lh: 16, align: "right" });
     });
     H.text(v, "Search “har” in", 24, 224, 14, 600, "primary", { lh: 20 });
     [
