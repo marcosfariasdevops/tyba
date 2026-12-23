@@ -3,7 +3,6 @@ package io.gitlab.marcosfariasdev.tyba.sharedlogic.series
 import io.gitlab.marcosfariasdev.tyba.extensionapi.EntryRef
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Item
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Series
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.runCatchingExceptions
 
 // why: a section is a few dozen entries; a source that never ends its pages must not hold the player or the reader
 private const val WALK_MAX_PAGES = 5
@@ -42,18 +41,8 @@ public class SectionWalk internal constructor(
         return fetch(WALK_MAX_PAGES) { all -> containing == null || all.any { it.id == containing } }
     }
 
-    /**
-     * This section's first pages, as many as [load] reads at most, from a cached first page that holds [containing] when there is one. A later page that fails
-     * ends the walk with what arrived; the first one's error propagates.
-     */
-    public suspend fun firstPages(containing: String): SectionWalk {
-        var walk = cachedPage(containing) ?: fetch(1) { true }
-        repeat(WALK_MAX_PAGES - 1) {
-            if (walk.cursor == null) return walk
-            walk = runCatchingExceptions { walk.more() }.getOrElse { return walk }
-        }
-        return walk
-    }
+    /** This section's first page, from the cache when the page there holds [containing]. Source errors propagate. */
+    public suspend fun firstPage(containing: String): SectionWalk = cachedPage(containing) ?: load()
 
     /** The cached first page, when it holds [containing] (or that is null). */
     private suspend fun cachedPage(containing: String?): SectionWalk? = sectionId?.let { id -> entries.cachedSectionEntries(source, ref.seriesId, id, series) }
