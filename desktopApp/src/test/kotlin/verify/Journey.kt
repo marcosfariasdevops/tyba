@@ -9,6 +9,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasClickAction
@@ -382,6 +383,14 @@ class Journey {
         check(n == 0) { "\"$t\" is still on screen ($n nodes)" }
     }
 
+    /** The nodes whose text or description has the rest of [arg], in a node tagged with its first word. */
+    private fun within(arg: String): SemanticsMatcher {
+        require(' ' in arg) { "a tag and a text, not \"$arg\"" }
+        val tag = hasTestTag(arg.substringBefore(' '))
+        val text = arg.substringAfter(' ')
+        return (hasText(text, substring = true) or hasContentDescription(text, substring = true)) and (tag or hasAnyAncestor(tag))
+    }
+
     private fun ComposeUiTest.step(line: String) {
         val cmd = line.substringBefore(' ')
         val arg = line.substringAfter(' ', "").trim()
@@ -436,6 +445,18 @@ class Journey {
             "expect-card", "expect-desc" -> expectCard(need())
 
             "absent" -> absent(need())
+
+            // why: a row's size on disk changes with its pages, and other rows share the screen, so these look for a part of a text in one tagged row
+            "holds" -> {
+                settle()
+                waitUntil(timeoutMillis = 5_000) { onAllNodes(within(need())).fetchSemanticsNodes().isNotEmpty() }
+            }
+
+            "lacks" -> {
+                settle()
+                check(onAllNodes(hasTestTag(need().substringBefore(' '))).fetchSemanticsNodes().isNotEmpty()) { "no ${arg.substringBefore(' ')} on screen" }
+                check(onAllNodes(within(arg)).fetchSemanticsNodes().isEmpty()) { "\"${arg.substringAfter(' ')}\" is in ${arg.substringBefore(' ')}" }
+            }
 
             "ctrl-k" -> {
                 onAllNodes(isRoot()).onFirst().performKeyInput {

@@ -45,8 +45,8 @@ import io.gitlab.marcosfariasdev.tyba.uicore.resources.browse_load_more
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.common_close
 import org.jetbrains.compose.resources.stringResource
 
-/** The key of the row that stands for the pages not loaded. */
-private const val REST = "rest"
+/** The key of the row that stands for the pages not loaded; a number, since a chapter is keyed by its id, which can be any text. */
+private const val REST = 0
 
 /** The rows left in view above the open chapter, for context. */
 private const val ROWS_ABOVE = 2

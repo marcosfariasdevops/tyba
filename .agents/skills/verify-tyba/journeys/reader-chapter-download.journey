@@ -1,12 +1,16 @@
-# ADR 0010: a finished chapter download shows in its series on the Downloads shelf as "3 pages · N MB", with no Pin, and opens in the reader
-# from its folder. The seed writes a 3-page copy of Fixture Comic ch 1 (the source has 6), so three pages in the reader prove the
-# folder was read.
+# ADR 0010: a finished chapter download shows in its series on the Downloads shelf as "3 pages · N MB", with Delete as its one button (no menu,
+# so no Pin), and opens in the reader from its folder. The seed writes a 3-page copy of Fixture Comic ch 1 (the source has 6), so three pages in
+# the reader prove the folder was read.
 size desktop
 seed showcase+chapter
 library Downloads
 scroll Fixture Comic
 click Fixture Comic
 scroll Chapter 1
+holds downloads-chapter 3 pages
+holds downloads-chapter Delete   # its one button
+lacks downloads-chapter More     # no menu
+lacks downloads-chapter Pin
 shot downloads-chapter-row
 click Chapter 1
 wait 1500

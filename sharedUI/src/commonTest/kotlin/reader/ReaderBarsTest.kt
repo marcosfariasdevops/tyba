@@ -106,9 +106,13 @@ private class OneVolume(real: SeriesRepository, private val pages: Int, private 
     }
 
     private fun page(at: Int): Page<Item> = when {
-        at < before -> Page(List(10) { chapter("e$at-$it", "Early", -1000 + at * 10 + it) }, "${at + 1}")
+        // why: a source may give a chapter any id, also the name of the row for the pages not loaded, which comes right after this one
+        at < before -> Page(List(10) { chapter(if (at == 19 && it == 9) "rest" else "e$at-$it", "Early", -1000 + at * 10 + it) }, "${at + 1}")
+
         at == before && before > 0 -> Page(chapters, "${at + 1}")
+
         at == before -> Page(chapters)
+
         else -> Page(List(30) { chapter("l$it", "Late", 20 + it) })
     }
 

@@ -268,6 +268,7 @@ globalThis.extension = {
         val list = vm.chapters()
         assertEquals(CHAPTER_PAGES, list.items.size)
         assertEquals(false to ChapterListEnd.PAUSED, list.reached to list.end)
+        assertEquals(list, vm.chapters(), "opened again, it waits for a press")
         val further = vm.chapters(further = true)
         assertEquals((1..30).map { "c$it" }, further.ids())
         assertEquals(true to ChapterListEnd.MORE, further.reached to further.end)

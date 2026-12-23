@@ -21,6 +21,7 @@ A journey is a text file with one command per line. `#` starts a comment, and so
 | `scroll <text>` | Scrolls the list that holds `<text>` (a text, or part of a card's description) until it shows |
 | `expect <text>` / `expect-card <title part>` (alias `expect-desc`) | Fails unless the text or card shows within 5 s |
 | `absent <text>` | Fails if any text or description still contains it |
+| `holds <testTag> <text>` / `lacks <testTag> <text>` | Fails unless a node with that tag has, or if one has, the text in a part of its texts or descriptions (`holds downloads-chapter 3 pages`) |
 | `ctrl-k` | Presses Ctrl+K (opens Browse and its search) |
 | `custom <testTag> <label part>` | Runs the custom accessibility action whose label contains the text, on the node with that tag (a reorderable row's `Move … up`, since a journey cannot drag) |
 | `slide <testTag> <value>` | Sets a slider to a value through its accessibility action (the library dialog's `score-slider`: 0 is no score, then the scale's steps) |
