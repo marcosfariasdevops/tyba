@@ -5,6 +5,8 @@ size desktop
 seed showcase
 click Browse
 submit Fixture Comic
+click Search everywhere      # Browse opens on Videos, and a search asks the open type's sources only
+scroll Fixture Comic, Fake Comics
 card Fixture Comic, Fake Comics
 click Start reading · Vol. 1 Ch. 1
 wait 1500

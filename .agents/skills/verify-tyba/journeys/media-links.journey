@@ -8,7 +8,8 @@ seed showcase
 # 1. Follow the three works through Browse (Follow, then Follow in the dialog). The clips channel is not followed.
 click Browse
 submit Fixture Comic
-expect-card Fixture Comic, Fake Comics
+click Search everywhere      # Browse opens on Videos, and a search asks the open type's sources only
+scroll Fixture Comic, Fake Comics
 shot search-three-works
 card Fixture Comic, Fake Comics
 expect Add to library
