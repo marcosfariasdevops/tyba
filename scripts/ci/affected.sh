@@ -37,7 +37,8 @@ touches() {
         # why: build-logic is its own build, so the module tasks never reach it. Its tests also read the root build script (the copy of
         # the floors parser) and the floors file (#758), so a change to either runs them too
         # why: build-logic's Gradle version, version catalog and ktlint rules come from gradle/ and .editorconfig
-        build-logic/* | build.gradle.kts | gradle/* | .editorconfig) echo all buildlogic ;;
+        # why: VerifyJarsTest runs the verifier, and desktopApp packages with it (#1620)
+        build-logic/* | build.gradle.kts | gradle/* | .editorconfig | scripts/package/VerifyJars.java) echo all buildlogic ;;
         # why: only coverageRatchet reads the floors, and only detekt (build-logic's too, #756) reads its config (#545)
         config/coverage/floors.properties) echo ratchet ;;
         config/detekt/*) echo detekt ;;

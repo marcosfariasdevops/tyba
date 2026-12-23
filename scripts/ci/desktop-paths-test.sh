@@ -62,4 +62,4 @@ expect yes desktopApp/src/main/kotlin/Window.kt sharedUI/src/jvmSharedMain/kotli
     feature-subscriptions/src/commonMain/kotlin/subscriptions/SubscriptionsScreen.kt \
     feature-settings/src/commonMain/kotlin/settings/SettingsScreen.kt \
     sharedLogic/src/commonMain/kotlin/Player.kt extension-api/src/commonMain/kotlin/Extension.kt \
-    packaging/macos/tyba.icns gradle/wrapper/gradle-wrapper.properties scripts/ci/jdk.sh CHANGELOG.md LICENSE
+    packaging/macos/tyba.icns gradle/wrapper/gradle-wrapper.properties scripts/ci/jdk.sh scripts/package/VerifyJars.java CHANGELOG.md LICENSE
