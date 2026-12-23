@@ -35,4 +35,7 @@
     <string name="detail_fact_views">观看次数</string>
     <string name="detail_fact_likes">点赞数</string>
     <string name="detail_fact_source">来源</string>
+    <string name="detail_fact_items">项目</string>
+    <string name="detail_fact_schedule">更新频率</string>
+    <string name="detail_fact_updated">更新</string>
 </resources>

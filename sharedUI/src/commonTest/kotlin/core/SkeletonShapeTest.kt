@@ -123,6 +123,23 @@ class SkeletonShapeTest : UiTest() {
         assertSkeletonRowMatchesMediaRow(CardShape.SQUARE, ContentType.MUSIC)
     }
 
+    @Test fun aPlaylistsSkeletonRowMatchesItsRows() = runComposeUiTest {
+        setContent {
+            TestHost(testGraph()) {
+                val layout = gridLayout(FeedDensity(list = true), 400.dp, multiColumnList = false)
+                Column(Modifier.width(400.dp)) {
+                    PlaylistMediaRow(MediaItemUi(item(ContentType.VIDEO)), NoMenu, layout, current = false, {})
+                    MediaGrid(layout) { playlistSkeletons(layout, count = 1) }
+                }
+            }
+        }
+        waitForIdle()
+        val skeleton = onNodeWithTag("playlist-skeleton", useUnmergedTree = true).getBoundsInRoot()
+        val row = onNodeWithTag("playlist-row", useUnmergedTree = true).getBoundsInRoot()
+        assertEquals(row.height.value, skeleton.height.value, 0.5f)
+        assertEquals(row.width.value, skeleton.width.value, 0.5f)
+    }
+
     @Test fun delayedSkeletonComposesNothingUntilTheDelayPasses() = runComposeUiTest {
         mainClock.autoAdvance = false
         setContent {

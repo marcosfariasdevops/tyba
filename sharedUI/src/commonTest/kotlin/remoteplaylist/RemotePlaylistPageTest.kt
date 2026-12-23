@@ -3,10 +3,12 @@ package io.gitlab.marcosfariasdev.tyba.sharedui.remoteplaylist
 import androidx.compose.runtime.remember
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.waitUntilAtLeastOneExists
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentRating
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
@@ -38,7 +40,7 @@ class RemotePlaylistPageTest : UiTest() {
 const item = (id, rating) => ({ id, type: "video", title: "Video " + id, url: "https://t.test/" + id, contentRating: rating });
 globalThis.extension = { async playlist() { return { items: [item("v1", "erotica"), item("v2", "safe"), item("v3", "safe")] }; } };"""
 
-    private fun graph(): TestGraph {
+    private fun graph(code: String = this.code): TestGraph {
         val lib = testGraph()
         val manifest = """{"id":"t.ext","name":"T","version":"1.0.0","minApi":"2.0.0","audience":"general","domains":["t.test"],"capabilities":["detail"]}"""
         runBlocking {
@@ -67,6 +69,42 @@ globalThis.extension = { async playlist() { return { items: [item("v1", "erotica
         waitUntil(timeoutMillis = 10_000) { played.isNotEmpty() }
         assertEquals(listOf("v2"), played)
         assertEquals(listOf("v3"), runBlocking { lib.queueRepository.queue().first() }.map { it.itemId })
+    }
+
+    // why: thirty items fill the page, so the next page is not asked for by its end coming into view
+    private fun paged(third: String) = """
+const item = (n) => ({ id: "t" + n, type: "video", title: "Talk " + n, url: "https://t.test/" + n });
+globalThis.extension = { async playlist(id, cursor) {
+  if (cursor === "p3") $third
+  return cursor ? { items: [item(31)], nextCursor: "p3" } : { items: Array.from({ length: 30 }, (_, n) => item(n + 1)), nextCursor: "p2" }; } };"""
+
+    private fun ComposeUiTest.search(text: String) {
+        waitUntilAtLeastOneExists(hasTestTag("volume-tools"), 10_000)
+        onNodeWithTag("volume-tools").performClick()
+        onNodeWithTag("entry-search").performTextInput(text)
+    }
+
+    private val row = hasContentDescription("Talk 3", substring = true)
+
+    @Test fun aSearchSaysHowMuchItCoversAndLoadsTheRest() = runComposeUiTest(900, 1200) {
+        open(graph(paged("return { items: [item(32)] };")), count = 32)
+        search("talk 32")
+        waitUntilAtLeastOneExists(hasText("Loaded so far: 30 items"), 10_000)
+        onNode(row).assertDoesNotExist()
+        onNodeWithTag("entry-load-all").performClick()
+        waitUntilAtLeastOneExists(row, 10_000)
+        onNodeWithTag("entry-part-loaded").assertDoesNotExist()
+    }
+
+    @Test fun aPageThatFailsKeepsWhatArrivedAndOffersToGoOn() = runComposeUiTest(900, 1200) {
+        open(graph(paged("throw new Error(\"down\");")), count = 32)
+        search("talk 31")
+        waitUntilAtLeastOneExists(hasTestTag("entry-load-all"), 10_000)
+        onNodeWithTag("entry-load-all").performClick()
+        waitUntilAtLeastOneExists(hasText("down", substring = true), 10_000)
+        onNode(row).assertExists()
+        onNode(hasText("Loaded so far: 31 items")).assertExists()
+        onNodeWithTag("entry-load-all").assertExists()
     }
 
     @Test fun aCountBelowThePlaceIsLeftOut() = runComposeUiTest(900, 1200) {

@@ -513,7 +513,7 @@ fun creatorLink(item: PlayItem): (() -> Unit)? {
 /** Opens [ChannelListDialog] when an item has two or more channels (native co-authors or linked copies); otherwise falls back to [creatorLink]. */
 @Composable
 @ReadOnlyComposable
-private fun rememberItemChannelAction(item: PlayItem, targets: List<ChannelTarget>, onOpenDialog: (List<ChannelTarget>) -> Unit): (() -> Unit)? {
+internal fun rememberItemChannelAction(item: PlayItem, targets: List<ChannelTarget>, onOpenDialog: (List<ChannelTarget>) -> Unit): (() -> Unit)? {
     if (item.entry != null) return creatorLink(item)
     return if (targets.size > 1) ({ onOpenDialog(targets) }) else creatorLink(item)
 }
@@ -1026,7 +1026,7 @@ internal fun PointerMenu(menu: MenuState, content: @Composable (expanded: Boolea
 
 // why: its own click target, so a click on the creator does not also play the item; screen readers get the card's custom action instead, so the node is cleared
 @Composable
-private fun Modifier.channelClick(item: PlayItem, open: (() -> Unit)?): Modifier {
+internal fun Modifier.channelClick(item: PlayItem, open: (() -> Unit)?): Modifier {
     val cleared = clearAndSetSemantics {}
     if (open == null) return cleared
     return cleared.clickable(onClickLabel = creatorLinkLabel(item), onClick = open)
