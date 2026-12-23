@@ -168,6 +168,13 @@ globalThis.extension = {
   },
   streams(id) { return { streams: [{ url: "https://e/" + id, kind: "progressive", height: 720 }] }; } };"""
 
+// why: one section of four entries, whose streams take a request each, so a test can hold the load of one
+private const val HELD_SERIES_BUNDLE = """const ep = n => ({ id: "e1" + n, type: "video", title: "E" + n, url: "https://e/e1" + n });
+globalThis.extension = {
+  series(id) { return { id, title: "Show", url: "https://e/sr", sections: [{ id: "s1", title: "Section 1", number: 1 }] }; },
+  section(seriesId, sectionId) { return { items: [ep(1), ep(2), ep(3), ep(4)] }; },
+  async streams(id) { await http.get("https://example.org/" + id); return { streams: [{ url: "https://e/" + id, kind: "progressive", height: 720 }] }; } };"""
+
 private const val LANG_BUNDLE = """globalThis.extension = {
   streams(id) { return {
     streams: [{ url: "https://e/v.mp4", kind: "video-only", height: 720 },
@@ -1187,8 +1194,8 @@ class ControllerTest {
 
     private fun entry(id: String, section: Int) = PlayItem("se.ext", id, ContentType.VIDEO, id, "https://e/$id", entry = EntryRef("sr", "Show", "s$section", section, id.last().digitToInt().toDouble()))
 
-    private suspend fun withSeries(bundle: String = SERIES_BUNDLE, block: suspend (TestGraph, FakeEngine, PlayerController) -> Unit) {
-        val l = testGraph()
+    private suspend fun withSeries(bundle: String = SERIES_BUNDLE, http: HttpFetcher = HttpFetcher { HttpResponse(it.url, 404, emptyMap(), "") }, block: suspend (TestGraph, FakeEngine, PlayerController) -> Unit) {
+        val l = testGraph(extensionHttp = http)
         val e = FakeEngine()
         val realScope = CoroutineScope(threads.dispatcher + Job())
         val c = PlayerController(l, e, realScope)
@@ -1379,6 +1386,106 @@ class ControllerTest {
             c.previous()
             assertEquals(before, e.loaded.size)
             assertEquals("e21", c.nowPlaying.value!!.item.itemId)
+        }
+    }
+
+    @Test fun aPreviousThatFailedDoesNotStartTheItemOver() = runTest {
+        withSeries(LONG_SERIES_BUNDLE) { _, e, c ->
+            coroutineScope {
+                val notice = async(start = CoroutineStart.UNDISPATCHED) { c.notices.first() }
+                c.play(entry("e21", 2).let { it.copy(entry = it.entry?.copy(seriesId = "down")) })
+                e.state.update { it.copy(positionMillis = 3_000) }
+                c.previous()
+                assertEquals(PlayerNotice.EntryFailed(forward = false), notice.await())
+            }
+            assertEquals("e21" to emptyList<Long>(), c.nowPlaying.value!!.item.itemId to e.seeks)
+        }
+    }
+
+    /** The loads of the streams of [HELD_SERIES_BUNDLE]: the first one of [id] waits for [gate]. */
+    private class HeldStreams(val id: String) {
+        val gate = CompletableDeferred<Unit>()
+        val asked = CompletableDeferred<Unit>()
+        val http = HttpFetcher { request ->
+            if (request.url.endsWith("/$id") && asked.complete(Unit)) gate.await()
+            HttpResponse(request.url, 200, emptyMap(), "")
+        }
+    }
+
+    /** Plays with [start] until an item loads that [held] holds, then does [press], then lets both end. */
+    private suspend fun pressed(held: HeldStreams, start: suspend (TestGraph, FakeEngine, PlayerController) -> Unit, press: suspend (PlayerController) -> Unit, check: (FakeEngine, PlayerController) -> Unit) = withSeries(HELD_SERIES_BUNDLE, held.http) { l, e, c ->
+        coroutineScope {
+            launch { start(l, e, c) }
+            held.asked.await()
+            assertEquals(true, c.nowPlaying.value!!.loading)
+            launch(start = CoroutineStart.UNDISPATCHED) { press(c) }
+            held.gate.complete(Unit)
+        }
+        assertEquals(false to null, c.nowPlaying.value!!.let { it.loading to it.error })
+        check(e, c)
+    }
+
+    @Test fun twoQuickPressesOfNextGoTwoEntriesOn() = runTest {
+        val start: suspend (TestGraph, FakeEngine, PlayerController) -> Unit = { _, _, c ->
+            c.play(entry("e11", 1))
+            c.next()
+        }
+        pressed(HeldStreams("e12"), start, { it.next() }) { e, c ->
+            assertEquals("e13" to "https://e/e13", c.nowPlaying.value!!.item.itemId to e.loaded.last().url)
+        }
+    }
+
+    @Test fun twoQuickPressesOfPreviousGoTwoEntriesBack() = runTest {
+        val start: suspend (TestGraph, FakeEngine, PlayerController) -> Unit = { _, _, c ->
+            c.play(entry("e14", 1))
+            c.previous()
+        }
+        pressed(HeldStreams("e13"), start, { it.previous() }) { e, c ->
+            assertEquals("e12" to "https://e/e12", c.nowPlaying.value!!.item.itemId to e.loaded.last().url)
+        }
+    }
+
+    @Test fun previousWhileTheNextEntryLoadsGoesBackToTheOneThatPlayed() = runTest {
+        val start: suspend (TestGraph, FakeEngine, PlayerController) -> Unit = { _, e, c ->
+            c.play(entry("e12", 1))
+            e.state.update { it.copy(positionMillis = 60_000) }
+            c.next()
+        }
+        pressed(HeldStreams("e13"), start, { it.previous() }) { e, c ->
+            assertEquals("e12" to emptyList<Long>(), c.nowPlaying.value!!.item.itemId to e.seeks)
+        }
+    }
+
+    @Test fun aNextOrPreviousWithNothingToGoToLeavesTheItemLoading() = runTest {
+        for (forward in listOf(true, false)) {
+            val id = if (forward) "e14" else "e11"
+            pressed(HeldStreams(id), { _, _, c -> c.play(entry(id, 1), startMillis = 30_000) }, { if (forward) it.next() else it.previous() }) { e, c ->
+                assertEquals(id, c.nowPlaying.value!!.item.itemId)
+                assertEquals("https://e/$id" to 30_000L, e.loaded.last().let { it.url to it.startMillis }, "where it was to start")
+                assertEquals(emptyList(), e.seeks)
+            }
+        }
+    }
+
+    @Test fun aNextToWhatOpensElsewhereLeavesTheItemLoading() = runTest {
+        val start: suspend (TestGraph, FakeEngine, PlayerController) -> Unit = { l, _, c ->
+            l.queueRepository.enqueue(PlayItem("se.ext", "comic", ContentType.COMIC, "Comic", "u"))
+            c.play(entry("e11", 1))
+        }
+        pressed(HeldStreams("e11"), start, { it.next() }) { e, c ->
+            assertEquals("e11" to "https://e/e11", c.nowPlaying.value!!.item.itemId to e.loaded.last().url)
+        }
+    }
+
+    @Test fun aPreviousTriedAgainDoesNotStartTheItemOver() = runTest {
+        withSeries { _, e, c ->
+            c.play(entry("e12", 1))
+            e.state.update { it.copy(positionMillis = 60_000) }
+            c.previous()
+            assertEquals("e12" to listOf(0L), c.nowPlaying.value!!.item.itemId to e.seeks)
+            e.state.update { it.copy(positionMillis = 60_000) }
+            c.previous(restarts = false)
+            assertEquals("e11", c.nowPlaying.value!!.item.itemId)
         }
     }
 

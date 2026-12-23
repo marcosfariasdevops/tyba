@@ -236,6 +236,7 @@ class PlayerScreenStateTest {
         stale.retry()
         runCurrent()
         assertEquals("c", t.controller.nowPlaying.value?.item?.itemId)
+        t.engine.seekTo(8_000)
         assertIs<PlayerSnack.EntryFailed>(t.s.snackFor(PlayerNotice.EntryFailed(forward = false))).retry()
         until { t.controller.nowPlaying.value?.item?.itemId == "b" }
     }

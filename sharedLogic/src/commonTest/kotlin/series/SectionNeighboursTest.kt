@@ -14,6 +14,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.Keys
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.lenientJson
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.manifest
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.NowPlaying
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.RepositoryNavigation
 import io.gitlab.marcosfariasdev.tyba.testing.TestGraph
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineDispatcher
@@ -24,6 +26,7 @@ import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
@@ -55,6 +58,7 @@ class SectionNeighboursTest {
     private val lock = Mutex()
     private var down = emptySet<String>()
     private var added = emptySet<String>()
+    private var between = emptySet<String>()
     private var gate: CompletableDeferred<Unit>? = null
     private var now = 1_000_000L
 
@@ -69,6 +73,7 @@ globalThis.extension = {
     const p = cursor ? Number(cursor) : 1;
     const more = (await http.get("https://example.org/" + v + "/" + p)).body;
     const items = $items;
+    if (more === "between") items.splice(1, 0, ch(v, 2 * p - 0.5));
     return { items: more === "new" ? [...items, ch(v, 2 * p + 1)] : items, nextCursor: $cursor };
   } };"""
 
@@ -78,7 +83,18 @@ globalThis.extension = {
             lock.withLock { asked += page }
             gate?.await()
             if (page in down) error("offline")
-            HttpResponse(request.url, 200, emptyMap(), if (page in added) "new" else "old")
+            HttpResponse(
+                request.url,
+                200,
+                emptyMap(),
+                if (page in added) {
+                    "new"
+                } else if (page in between) {
+                    "between"
+                } else {
+                    "old"
+                },
+            )
         }
         val l = TestGraph(testDatabase(), extensionHttp = http, scope = CoroutineScope(UnconfinedTestDispatcher()), clock = { now })
         val mb = lenientJson.encodeToString(manifest().copy(id = SRC))
@@ -275,6 +291,117 @@ globalThis.extension = {
         added = setOf("v1/12")
         assertEquals("v2-1", series.next("v1-25"))
         assertEquals("v2-1", l.continueAfter("v1-25"))
+    }
+
+    /** The volume read to its end by a lookup, then a chapter v1-13.5 added on its seventh page. */
+    private suspend fun SeriesRepository.readBeforeAChapterCameBetween() {
+        next("v1-24")
+        now += 61_000
+        between = setOf("v1/7")
+        pages()
+    }
+
+    @Test fun aChapterAddedBetweenOthersIsFoundWhenAPersonAsks() = check(long) { series, _ ->
+        series.next("v1-15")
+        now += 1_000
+        between = setOf("v1/7")
+        pages()
+        assertEquals("v1-13" to "v1-14", series.previous("v1-13.5") to series.next("v1-13.5"))
+        assertEquals(pagesOf("v1", 9..12) + pagesOf("v1", 1..7), pages(), "the pages kept do not list it, so they are read once more")
+    }
+
+    @Test fun thePlayerFindsAnEntryAddedBetweenOthers() = check(long) { series, l ->
+        series.readBeforeAChapterCameBetween()
+        val player = RepositoryNavigation(l.queueRepository, series)
+        val item = PlayItem(SRC, "v1-13.5", ContentType.VIDEO, "Chapter 13.5", "u", entry = ref("v1-13.5"))
+        val page = checkNotNull(player.entries(item, ref("v1-13.5")))
+        assertEquals(listOf("v1-13", "v1-13.5", "v1-14") to false, page.items.takeLast(3).map { it.id } to page.failed)
+        val playing = NowPlaying(item, entryRef = ref("v1-13.5"), entries = page.items, entriesCursor = page.cursor)
+        assertEquals("v1-13" to "v1-14", player.previousEntry(playing)?.itemId to player.nextEntry(playing)?.itemId)
+    }
+
+    @Test fun aChapterAddedBetweenOthersIsNotKnownToALookupNobodyAskedFor() = check(long) { series, l ->
+        series.readBeforeAChapterCameBetween()
+        assertEquals(EntriesAhead(emptyList(), complete = false), series.entriesAhead(SRC, ref("v1-13.5"), "v1-13.5", 3))
+        assertEquals("v1-13.5", l.continueAfter("v1-13.5"))
+        assertEquals(pagesOf("v1", 12..12), pages(), "only the page where a new entry mostly shows up")
+        assertEquals("v1-14", series.entryToContinue(SRC, "w")?.itemId, "a press reads them again")
+        assertEquals("v1-14", l.continued())
+        assertEquals(listOf("v1-14", "v1-15") to true, series.entriesAhead(SRC, ref("v1-13.5"), "v1-13.5", 2).let { a -> a.items.map { it.id } to a.complete })
+    }
+
+    @Test fun whatFollowsAnEntryThatIsNotListedIsNotKnown() = check(long) { series, _ ->
+        assertNull(series.next("v1-99"))
+        assertEquals(EntriesAhead(emptyList(), complete = false), series.entriesAhead(SRC, ref("v1-99"), "v1-99", 3))
+        assertEquals(EntriesAhead(emptyList(), complete = false), series.entriesAhead(SRC, EntryRef("w", "Work"), "v1-3", 3), "nor with no volume to look in")
+    }
+
+    @Test fun aRefreshAPersonAsksForShowsAChapterAddedBetweenOthers() = check(long) { series, _ ->
+        series.readBeforeAChapterCameBetween()
+        assertEquals("v1-14", series.next("v1-13"), "as the pages kept have it")
+        series.forgetPages(SRC, "other")
+        assertEquals("v1-14", series.next("v1-13"))
+        series.forgetPages(SRC, "w")
+        assertEquals("v1-13.5", series.next("v1-13"))
+    }
+
+    @Test fun aSeriesPageThatIsRefreshedShowsAChapterAddedBetweenOthers() = check(long) { series, _ ->
+        series.readBeforeAChapterCameBetween()
+        coroutineScope {
+            val page = series.sections(this, SRC, "w")
+            page.show(series.info(SRC, "w").series)
+            page.reload()
+            page.close()
+        }
+        assertEquals("v1-13.5", series.next("v1-13"))
+    }
+
+    @Test fun aRefreshAPersonAsksForLooksAgainForAnEntryThatWasNotListed() = check(long) { series, _ ->
+        assertNull(series.next("v1-13.5"))
+        between = setOf("v1/7")
+        now += 61_000
+        assertNull(series.next("v1-13.5"), "looked for just before")
+        series.forgetPages(SRC, "w")
+        assertEquals("v1-14", series.next("v1-13.5"))
+    }
+
+    @Test fun aPressOnContinueGoesAsFarAsItTakes() = check(long) { series, l ->
+        l.finish("v1-21")
+        val offered = checkNotNull(series.seriesContinue(SRC, "w").first())
+        assertEquals("v1-21" to false, offered.item.itemId to offered.known)
+        assertEquals("v1-22", series.entryToContinue(SRC, "w")?.itemId)
+        assertEquals(pagesOf("v1", 1..11), pages(), "each page once")
+        assertEquals("v1-22" to true, checkNotNull(series.seriesContinue(SRC, "w").first()).let { it.item.itemId to it.known })
+    }
+
+    @Test fun aPressOnContinueSaysWhenItCannotTell() = check(long) { series, l ->
+        assertNull(series.entryToContinue(SRC, "w"), "nothing was read")
+        l.finish("v3-2")
+        assertNull(series.entryToContinue(SRC, "w"), "the very last one")
+        now += 1
+        l.finish("v1-21")
+        down = setOf("v1/8")
+        assertFails { series.entryToContinue(SRC, "w") }
+    }
+
+    @Test fun aPageOpenedAgainAndAgainStillGetsToTheNextEntry() = check(long) { _, l ->
+        assertEquals("v1-21", l.continueAfter("v1-21"))
+        repeat(4) {
+            now += 31_000
+            l.continued()
+        }
+        assertEquals("v1-22", l.continued())
+        assertEquals(pagesOf("v1", 1..11), pages(), "a look that asks for nothing does not put off the next one")
+    }
+
+    @Test fun withPagesNeverReusedContinueLooksAtTheSameFiveAgain() = check(long) { series, l ->
+        l.prefs.set(ReusePagesPref, ReusePages.OFF)
+        repeat(2) {
+            assertEquals("v1-21", l.continueAfter("v1-21"))
+            assertEquals(pagesOf("v1", 1..5), pages())
+            now += 61_000
+        }
+        assertEquals("v1-22", series.entryToContinue(SRC, "w")?.itemId)
     }
 
     @Test fun downloadAheadWalksOnceForAllItsChapters() = check(long) { series, l ->
