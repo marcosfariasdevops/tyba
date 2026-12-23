@@ -3,6 +3,7 @@ package io.gitlab.marcosfariasdev.tyba.sharedui.reader
 import androidx.lifecycle.ViewModel
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.EntryRef
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ReadingLanguagesPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.parseUnsignedExtension
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.reader.SkipReadPref
@@ -62,6 +63,33 @@ globalThis.extension = {
   async pages(itemId) { return { images: [1, 2, 3, 4, 5].map((p) => ({ url: "https://r.test/" + itemId + "/" + p + ".png" })) }; } };"""
 
     private val noPages = """globalThis.extension = { async series(id) { return { id, title: "Work", url: "https://r.test/w", type: "comic", sections: [] }; } };"""
+
+    // why: chapter 2 has two groups in English and a Portuguese release; chapter 3 has none in English, and chapter 4 none the source can open; the page after "broken" fails
+    private val releases = """
+const ch = (n, id, language, group, extra = {}) => ({ id, type: "comic", title: "Chapter " + n, url: "https://r.test/" + id, language, group,
+  entry: { seriesId: "w", seriesTitle: "Work", sectionId: "v1", section: 1, number: n }, ...extra });
+globalThis.extension = {
+  async series(id) { return { id, title: "Work", url: "https://r.test/w", type: "comic", sections: [ { id: "v1", title: "Volume 1", number: 1 } ] }; },
+  async section(seriesId, sectionId, cursor) {
+    if (cursor === "broken") throw new Error("offline");
+    return { items: [ch(1, "c1a", "en", "A"), ch(1, "c1b", "en", "B"), ch(1, "c1pt", "pt-BR", "B"), ch(2, "c2a", "en", "A"), ch(2, "c2pt", "pt-BR", "B"), ch(2, "c2b", "en", "B"),
+      ch(3, "c3fr", "fr", "C"), ch(3, "c3pt", "pt-BR", "A"), ch(4, "c4", "en", "A", { unavailable: "Licensed" })], nextCursor: "broken" };
+  } };"""
+
+    // why: a volume whose pages never end, one chapter a page
+    private val endless = """
+globalThis.extension = {
+  async series(id) { return { id, title: "Work", url: "https://r.test/w", type: "comic", sections: [ { id: "v1", title: "Volume 1", number: 1 } ] }; },
+  async section(seriesId, sectionId, cursor) {
+    const n = cursor ? Number(cursor) : 1;
+    return { items: [{ id: "c" + n, type: "comic", title: "Chapter " + n, url: "https://r.test/c" + n, entry: { seriesId: "w", seriesTitle: "Work", sectionId: "v1", section: 1, number: n } }], nextCursor: String(n + 1) };
+  } };"""
+
+    private suspend fun TestScope.listed(code: String, id: String): List<String>? {
+        val lib = seededGraph(code)
+        lib.prefs.set(ReadingLanguagesPref, "en,pt")
+        return viewModel(lib, chapter(1).copy(itemId = id)).chapters()?.map { it.itemId }
+    }
 
     private fun seededGraph(code: String = comic): TestGraph {
         val lib = testGraph()
@@ -143,6 +171,20 @@ globalThis.extension = {
         vm.uiState.first { it.load is ChapterLoad.Ready }
         vm.leave(1)
         lib.waitForResumePage(chapter(1), 1)
+    }
+
+    @Test fun theChaptersStayWithTheLanguageThenTheGroupBeingRead() = runTest {
+        assertEquals(listOf("c1b", "c2b", "c3pt"), listed(releases, "c1b"), "group B, then the reading order where nothing is in English")
+        assertEquals(listOf("c1a", "c2a", "c3pt"), listed(releases, "c1a"))
+        assertEquals(listOf("c1pt", "c2pt", "c3pt"), listed(releases, "c1pt"))
+    }
+
+    @Test fun theChaptersThatArrivedAreListedWhenALaterPageFails() = runTest {
+        assertEquals(3, listed(releases, "c1a")?.size)
+    }
+
+    @Test fun theListOfChaptersStopsAfterAFewPages() = runTest {
+        assertEquals(listOf("c1", "c2", "c3", "c4", "c5"), listed(endless, "c1"))
     }
 
     @Test fun aBookmarkIsToggledOnThePage() = runTest {

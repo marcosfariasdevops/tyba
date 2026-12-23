@@ -22,6 +22,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.reader.PagesUnsupported
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.reader.ReadingModePref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.reader.SkipReadPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.reader.WorkReaderSettings
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.series.ChapterVisit
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.series.SectionWalk
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.series.SeriesRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefStore
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.watch.LoadFailure
@@ -166,6 +168,17 @@ class ReaderViewModel(
 
     /** The pages of [item], to fetch the first ones of the next chapter ahead; null when they cannot be had. */
     suspend fun pagesOf(item: PlayItem): Pages? = neighbour { series.chapterPages(item.source, item.itemId) }
+
+    /**
+     * The chapters of the volume the open one is in, one release each: the open one, else the one next and previous would open. Hidden chapters are listed
+     * too. Null when none can be had.
+     */
+    suspend fun chapters(): List<PlayItem>? = ref?.let { r ->
+        neighbour {
+            val listed = SectionWalk(series, chapter.source, r).firstPages(chapter.itemId).items
+            ChapterVisit(series.languageOrder(chapter.source, r.seriesId)).releases(listed, chapter.itemId).map { it.toPlayItem(chapter.source) }
+        }
+    }
 
     /** Drops the work's own reader settings, so it follows Settings › Reading again. */
     fun resetToDefaults() {

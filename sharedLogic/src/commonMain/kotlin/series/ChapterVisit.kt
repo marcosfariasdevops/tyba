@@ -27,18 +27,28 @@ public class ChapterVisit(private val languages: List<String>, private val hidde
     /** The last entry of [items] that has a release to open, as that release. */
     internal fun last(items: List<Item>, current: Item): Item? = entries(items, current).lastNotNullOfOrNull { it.second }
 
+    /**
+     * One release of each entry of [items], in their order: the item [openId] for its own entry, else the one [after] and [before] would open from it. An
+     * entry with none to open is left out.
+     */
+    public fun releases(items: List<Item>, openId: String): List<Item> {
+        val current = items.firstOrNull { it.id == openId }
+        val own = current?.entryKey()
+        return entries(items, current).mapNotNull { (key, release) -> if (key == own) current else release }
+    }
+
     // why: ADR 0019 puts every release of an entry in one row, where its first release is listed; this is that order with the release to open
-    private fun entries(items: List<Item>, current: Item): List<Pair<String, Item?>> {
+    private fun entries(items: List<Item>, current: Item?): List<Pair<String, Item?>> {
         val groups = LinkedHashMap<String, MutableList<Item>>()
         for (item in items) groups.getOrPut(item.entryKey()) { mutableListOf() } += item
         return groups.map { (key, releases) -> key to choose(releases.filter { it.openable && !hidden(it) }, current) }
     }
 
     /** The release to open: the current chapter's language, then its group, then the reading order, then the source's order. */
-    private fun choose(releases: List<Item>, current: Item): Item? = releases.withIndex().minWithOrNull(
+    private fun choose(releases: List<Item>, current: Item?): Item? = releases.withIndex().minWithOrNull(
         compareBy<IndexedValue<Item>>(
-            { if (sameTag(it.value.language, current.language)) 0 else 1 },
-            { if (sameTag(it.value.group, current.group)) 0 else 1 },
+            { if (sameTag(it.value.language, current?.language)) 0 else 1 },
+            { if (sameTag(it.value.group, current?.group)) 0 else 1 },
             { languageRank(it.value.language, languages) },
             { it.index },
         ),

@@ -88,7 +88,7 @@ fun BoxScope.ReaderPlayer(player: PlayerUi, tuckPref: PrefState<ReaderPlayerTuck
     val tuck = tuckPref.value
     val branded = rememberBranded(np.item)
     val label = stringResource(ReaderRes.string.reader_player_toolbar, listOfNotNull(branded.title, creatorLine(np.item)).joinToString(" · "))
-    val lift = if (chrome) BAR_HEIGHT + Spacing.sm else CHIP_CLEARANCE
+    val lift = if (chrome) bottomBarSpace() + Spacing.sm else CHIP_CLEARANCE
     val align = if (tuck == ReaderPlayerTuck.START) Alignment.BottomStart else Alignment.BottomEnd
     Box(Modifier.matchParentSize().windowInsetsPadding(WindowInsets.systemBars)) {
         if (tuck == ReaderPlayerTuck.SHOWN) {
@@ -210,9 +210,6 @@ fun ReaderAudio(player: PlayerUi) {
         onDispose { if (switched && player.controller.nowPlaying.value?.item == item) player.controller.setAudioOnly(false, remember = false) }
     }
 }
-
-/** The reader's bottom bar, the 64dp row both readers draw. */
-private val BAR_HEIGHT = 64.dp
 
 /** Above the page chip that shows while the bars are hidden. */
 private val CHIP_CLEARANCE = 48.dp

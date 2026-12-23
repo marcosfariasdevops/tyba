@@ -58,7 +58,7 @@ class ReaderSettingsTest : UiTest() {
         onNodeWithText("White").performClick()
         waitUntil { runBlocking { graph.prefs.pref(workReaderPref(ReaderBackgroundPref, "s", "w")).first() } == ReaderBackground.WHITE }
         assertEquals(ReaderBackground.GRAY, runBlocking { graph.prefs.pref(ReaderBackgroundPref).first() }, "the default is untouched")
-        onNodeWithTag("reader-use-defaults").assertIsEnabled().performClick()
+        onNodeWithTag("reader-use-defaults").assertIsEnabled().performScrollTo().performClick()
         waitUntil { runBlocking { graph.prefs.pref(workReaderPref(ReaderBackgroundPref, "s", "w")).first() } == null }
     }
 
