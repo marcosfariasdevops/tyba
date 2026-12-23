@@ -1,10 +1,18 @@
 package io.gitlab.marcosfariasdev.tyba.sharedui.settings
 
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.assertIsNotSelected
+import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.assertTextEquals
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasAnyDescendant
 import androidx.compose.ui.test.hasClickAction
@@ -17,10 +25,9 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.unit.dp
 import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.SettingsRes
-import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.appearance_high_contrast_on
 import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.appearance_mode_light
-import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.appearance_mode_system
 import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.appearance_palette_dynamic
 import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.appearance_palette_tyba
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.FeedDensity
@@ -39,20 +46,23 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.SettingsSection
 import io.gitlab.marcosfariasdev.tyba.sharedui.runComposeUiTest
 import io.gitlab.marcosfariasdev.tyba.sharedui.shell.rememberSettingsSlots
 import io.gitlab.marcosfariasdev.tyba.sharedui.testGraph
+import io.gitlab.marcosfariasdev.tyba.sharedui.testSettingsModel
 import io.gitlab.marcosfariasdev.tyba.sharedui.testShell
 import io.gitlab.marcosfariasdev.tyba.testing.TestGraph
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
-import io.gitlab.marcosfariasdev.tyba.uicore.resources.appearance_mode
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.appearance_palette
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.appearance_screen_downloads
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.appearance_screen_feed
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.appearance_screen_groups
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.appearance_screen_history
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.layout_list
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.settings_section_screen_layouts
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.jetbrains.compose.resources.getString
 import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertTrue
 
 @OptIn(ExperimentalTestApi::class)
 class AppearanceSettingsTest : UiTest() {
@@ -119,39 +129,71 @@ class AppearanceSettingsTest : UiTest() {
 
     private fun ComposeUiTest.hasChild(tag: String, text: String) = onNode(hasText(text) and hasAnyAncestor(hasTestTag(tag)), useUnmergedTree = true).assertExists()
 
+    private fun stored(graph: TestGraph) = runBlocking { graph.prefs.pref(ThemeModePref).first() to graph.prefs.pref(HighContrastPref).first() }
+
     @Test
-    fun themeRowsShowDefaults() = runComposeUiTest {
+    fun theThemeStartsOnTheSystems() = runComposeUiTest {
         showTheme(testGraph())
         hasChild("theme-palette", str(SettingsRes.string.appearance_palette_dynamic))
-        hasChild("theme-mode", str(SettingsRes.string.appearance_mode_system))
+        onNodeWithTag("theme-SYSTEM").assertIsSelected()
+        listOf("theme-LIGHT", "theme-DARK", "theme-HIGH_CONTRAST").forEach { onNodeWithTag(it).assertIsNotSelected() }
     }
 
     @Test
-    fun paletteAndModeWriteTheirSettings() = runComposeUiTest {
+    fun aPreviewIsNamedByItsThemeAndPicksIt() = runComposeUiTest {
+        val graph = testGraph()
+        showTheme(graph)
+        onNodeWithTag("theme-LIGHT").assertTextEquals(str(SettingsRes.string.appearance_mode_light)).performClick()
+        waitUntil { stored(graph) == ThemeMode.LIGHT to false }
+        onNodeWithTag("theme-LIGHT").assertIsSelected()
+        onNodeWithTag("theme-SYSTEM").assertIsNotSelected()
+    }
+
+    // why: high contrast is stored apart from the mode and overrides it, so picking it keeps the mode and picking a mode turns it off
+    @Test
+    fun highContrastTakesThePlaceOfTheModeUntilAnotherIsPicked() = runComposeUiTest {
+        val graph = testGraph()
+        runBlocking { graph.prefs.set(ThemeModePref, ThemeMode.LIGHT) }
+        showTheme(graph)
+        onNodeWithTag("theme-HIGH_CONTRAST").performClick()
+        waitUntil { stored(graph) == ThemeMode.LIGHT to true }
+        onNodeWithTag("theme-HIGH_CONTRAST").assertIsSelected()
+        onNodeWithTag("theme-LIGHT").assertIsNotSelected()
+        onNodeWithTag("theme-LIGHT").performClick()
+        waitUntil { stored(graph) == ThemeMode.LIGHT to false }
+        onNodeWithTag("theme-LIGHT").assertIsSelected()
+    }
+
+    @Test
+    fun aNarrowPagePutsThePreviewsInTwoRows() = runComposeUiTest {
+        var narrow by androidx.compose.runtime.mutableStateOf(false)
+        val graph = testGraph()
+        setContent { TestHost(graph) { Box(Modifier.width(if (narrow) 390.dp else 720.dp)) { Column { ThemePicker(testSettingsModel(graph)) } } } }
+        fun top(tag: String) = onNodeWithTag(tag).getUnclippedBoundsInRoot().top
+        assertEquals(top("theme-SYSTEM"), top("theme-HIGH_CONTRAST"))
+        narrow = true
+        waitForIdle()
+        assertEquals(top("theme-SYSTEM"), top("theme-LIGHT"))
+        assertEquals(top("theme-DARK"), top("theme-HIGH_CONTRAST"))
+        assertTrue(top("theme-DARK") > top("theme-SYSTEM"))
+    }
+
+    @Test
+    fun thePaletteWritesItsSetting() = runComposeUiTest {
         val graph = testGraph()
         showTheme(graph)
         onNodeWithTag("theme-palette").performScrollTo()
         onNode(hasClickAction() and hasAnyDescendant(hasText(str(CoreRes.string.appearance_palette))) and hasAnyAncestor(hasTestTag("theme-palette")), useUnmergedTree = true).performClick()
         onAllNodesWithText(str(SettingsRes.string.appearance_palette_tyba)).onLast().performClick()
         waitUntil { runBlocking { graph.prefs.pref(ThemePalettePref).first() } == ThemePalette.TYBA }
-        onNodeWithTag("theme-mode").performScrollTo()
-        onNode(hasClickAction() and hasAnyDescendant(hasText(str(CoreRes.string.appearance_mode))) and hasAnyAncestor(hasTestTag("theme-mode")), useUnmergedTree = true).performClick()
-        onAllNodesWithText(str(SettingsRes.string.appearance_mode_light)).onLast().performClick()
-        waitUntil { runBlocking { graph.prefs.pref(ThemeModePref).first() } == ThemeMode.LIGHT }
     }
 
     @Test
-    fun highContrastNoteShowsOnlyWhenOn() = runComposeUiTest {
-        val off = testGraph()
-        showTheme(off)
-        onNodeWithText(str(SettingsRes.string.appearance_high_contrast_on)).assertDoesNotExist()
-    }
-
-    @Test
-    fun highContrastNoteShows() = runComposeUiTest {
+    fun theLayoutOpensThePageOfTheScreens() = runComposeUiTest {
+        val opened = mutableListOf<SettingsSection>()
         val graph = testGraph()
-        runBlocking { graph.prefs.set(HighContrastPref, true) }
-        showTheme(graph)
-        waitUntil { onAllNodesWithText(str(SettingsRes.string.appearance_high_contrast_on)).fetchSemanticsNodes().isNotEmpty() }
+        setContent { TestHost(graph) { Column { LayoutSection(testSettingsModel(graph), null) { opened += it } } } }
+        onNodeWithText(str(CoreRes.string.settings_section_screen_layouts)).performClick()
+        assertEquals(listOf(SettingsSection.SCREEN_LAYOUTS), opened)
     }
 }

@@ -206,7 +206,7 @@ fun LanguageRow(
     common: List<String> = COMMON_LANGUAGES,
     onPick: (String) -> Unit,
 ) = LanguageRowWith(stringResource(setting.title), settingHint(setting), languages, selected, extras, common, ::languageEntryLabel, onPick) { status, open ->
-    SettingRow(setting, status, modifier, onClick = open)
+    SettingRow(setting, status, modifier, onClick = open) { OpensIcon() }
 }
 
 /** A one-language row that is not a setting of its own (a source's titles language); as the other [LanguageRow]. */
@@ -219,7 +219,7 @@ fun LanguageRow(
     extras: List<Pair<String, String>> = emptyList(),
     label: (String) -> String = ::languageEntryLabel,
     onPick: (String) -> Unit,
-) = LanguageRowWith(title, hint, languages, selected, extras, COMMON_LANGUAGES, label, onPick) { status, open -> SettingRow(title, status, onClick = open) }
+) = LanguageRowWith(title, hint, languages, selected, extras, COMMON_LANGUAGES, label, onPick) { status, open -> SettingRow(title, status, onClick = open) { OpensIcon() } }
 
 @Composable
 private fun LanguageRowWith(
@@ -247,6 +247,6 @@ private fun LanguageRowWith(
 @Composable
 fun LanguagesRow(setting: Setting, languages: List<String>, picked: List<String>, modifier: Modifier = Modifier, onChange: (List<String>) -> Unit) {
     var open by remember { mutableStateOf(false) }
-    SettingRow(setting, picked.joinToString(", ") { languageName(it) }, modifier, onClick = { open = true })
+    SettingRow(setting, picked.joinToString(", ") { languageName(it) }, modifier, onClick = { open = true }) { OpensIcon() }
     if (open) LanguagePicker(stringResource(setting.title), languages, picked, { open = false }, onChange = onChange)
 }
