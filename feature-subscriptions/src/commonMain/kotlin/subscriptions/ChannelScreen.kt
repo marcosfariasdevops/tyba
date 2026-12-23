@@ -46,6 +46,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
@@ -56,6 +57,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -89,6 +91,7 @@ import io.gitlab.marcosfariasdev.tyba.featuresubscriptions.resources.channel_tab
 import io.gitlab.marcosfariasdev.tyba.featuresubscriptions.resources.channel_tab_videos
 import io.gitlab.marcosfariasdev.tyba.featuresubscriptions.resources.channel_uploads
 import io.gitlab.marcosfariasdev.tyba.featuresubscriptions.resources.media_link_part_of
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.FeedDensity
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.LayoutScreen
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.channels.ChannelInfo
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.channels.ChannelRepository
@@ -129,6 +132,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.ItemMenuEvents
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ItemStatuses
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LinkEvents
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LoadingBar
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalCompactWindow
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalContentGate
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalGridMargin
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalShell
@@ -148,7 +152,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.compactCount
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.contrastOutline
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.count
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.creatorLink
-import io.gitlab.marcosfariasdev.tyba.sharedui.core.gridLayout
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.errorSummary
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.hoverTone
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.label
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.lastCardShapePref
@@ -329,7 +333,7 @@ fun ChannelScreen(route: ChannelRoute, onPlay: (PlayItem) -> Unit, onBack: () ->
     val searchLabel = stringResource(SubscriptionsRes.string.channel_search)
     val uploads = DetailContents(
         stringResource(SubscriptionsRes.string.channel_uploads),
-        { gridLayout(density, it) },
+        { channelLayout(density, it, body) },
         { layout, _ -> channelBody(body, layout, layout.width, items, onPlay, onOpenPlaylist, ownTabs = false) },
         channelSections(body),
         loading = body.loading,
@@ -362,7 +366,7 @@ fun ChannelScreen(route: ChannelRoute, onPlay: (PlayItem) -> Unit, onBack: () ->
                         view()
                         Box {
                             bar.actions()
-                            if (viewing) ViewOptions(LayoutScreen.CHANNEL, density, width, viewModel::setDensity, { viewing = false })
+                            if (viewing) ViewOptions(LayoutScreen.CHANNEL, density, width, viewModel::setDensity, { viewing = false }, autoColumns = channelLayout(FeedDensity.AUTO, width, body).columns)
                         }
                     }
                 }
@@ -391,6 +395,15 @@ fun ChannelScreen(route: ChannelRoute, onPlay: (PlayItem) -> Unit, onBack: () ->
             onDismiss = { viewModel.askUnsubscribe(false) },
         )
     }
+}
+
+/** The grid of [b]'s open tab, [width] wide. */
+// why: a phone's Auto gives each of a channel's videos a row, as the approved frame does; shorts and covers leave a wide card half empty, so they keep Auto's columns
+@Composable
+private fun channelLayout(density: FeedDensity, width: Dp, b: ChannelBody): GridLayout {
+    val compact = LocalCompactWindow.current
+    val one = compact && density == FeedDensity.AUTO && b.tab != CreatorTab.SHORTS && b.shape == CardShape.LANDSCAPE
+    return GridLayout(density, width, margin = LocalGridMargin.current, fixedColumns = if (one) 1 else null, compactWindow = compact)
 }
 
 /** The channel's search as its bar's field, which takes the focus once when its button opened it ([focusing], over with [onFocused]). */
@@ -424,7 +437,7 @@ private fun channelNotice(info: ChannelInfo?, linkedIn: MediaLinkView?, onRetry:
 private fun ChannelNotice(error: String?, local: Boolean, linkedIn: MediaLinkView?, onRetry: () -> Unit, onOpenLink: (MediaLinkView) -> Unit) = Column(Modifier.testTag("channel-notice")) {
     error?.let {
         Text(
-            stringResource(CoreRes.string.channel_failed, it),
+            stringResource(CoreRes.string.channel_failed, errorSummary(it)),
             Modifier.semantics { liveRegion = LiveRegionMode.Polite },
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.error,
@@ -467,8 +480,8 @@ class ChannelBody(
     /** What [LocalContentGate] hides is dropped from the remote tabs before they reach the lazy grid. */
     val gate: ContentGate,
     val select: (CreatorTab) -> Unit,
-    /** The last shape shown for the open tab (its source and tab), landscape on the first visit. */
-    val lastShape: CardShape = CardShape.LANDSCAPE,
+    /** The shape of most of the open tab's first rows; until they are in, the last one it showed (its source and tab), landscape on the first visit. */
+    val shape: CardShape = CardShape.LANDSCAPE,
     /** Leaves only the loaded rows it finds; null to show them all. */
     val search: ChannelSearch? = null,
 ) {
@@ -501,7 +514,8 @@ fun rememberChannelBody(holder: ChannelTabs, local: List<ChannelItem>?, source: 
         onDispose {}
     }
     val tab = if (uploads != ChannelUploads.REMOTE) null else holder.selected.collectAsStateWithLifecycle().value
-    val state = tab?.let { holder.state(it).collectAsStateWithLifecycle().value }
+    // why: collected under the tab's key, or the first frame after a switch would still draw the tab before it, and lose the row of a longer one
+    val state = tab?.let { t -> key(t) { remember(holder) { holder.state(t) }.collectAsStateWithLifecycle().value } }
     val shapeKey = tab?.let { "channel/$source/${it.name.lowercase()}" }
     // why: a tab's declared type is only a first-visit default; a music artist's Videos tab is square once its first page was seen
     val declared = tab?.declaredType()?.let { cardShape(it) } ?: CardShape.LANDSCAPE
@@ -516,10 +530,13 @@ fun rememberChannelBody(holder: ChannelTabs, local: List<ChannelItem>?, source: 
         written.value = true
         if (lastShape.value != majority && prefs != null && shapeKey != null) prefs.set(lastCardShapePref(shapeKey, declared), majority)
     }
+    // why: kept from the first rows on, so a further page of another shape does not lay out again the ones on screen
+    val rows = if (uploads == ChannelUploads.LOCAL) local?.map { it.play.cardShape } else state?.page?.items?.map { it.cardShape }
+    val shown = remember(shapeKey, rows.isNullOrEmpty()) { rows?.let(::majorityCardShape) }
     return ChannelBody(source, creatorId, name, avatar, info, holder, tabs, tab, state, local, end, more, LocalContentGate.current, { t ->
         savedTab = t.name
         holder.select(t)
-    }, lastShape?.value ?: declared, search)
+    }, shown ?: lastShape?.value ?: declared, search)
 }
 
 /**
@@ -596,7 +613,7 @@ fun LazyGridScope.channelBody(
     }
     val tab = b.tab
     val state = b.state
-    val shape = b.lastShape
+    val shape = b.shape
     if (tab == null) {
         val list = b.local
         when {
@@ -645,13 +662,13 @@ fun LazyGridScope.channelBody(
                 loadingSkeletons(layout, shape = shape)
             }
 
-            // why: a tab that could not be read is not an empty one
+            // why: a tab that could not be read is not an empty one; larger text gets the room that keeps Try again in view
             TabView.EMPTY -> if (failed != null) {
                 item(key = "error", span = { GridItemSpan(maxLineSpan) }) {
                     EmptyState(
                         Icons.Default.CloudOff,
-                        stringResource(CoreRes.string.channel_failed, failed),
-                        Modifier.heightIn(max = 320.dp),
+                        stringResource(CoreRes.string.channel_failed, errorSummary(failed)),
+                        Modifier.heightIn(max = 320.dp * LocalDensity.current.fontScale.coerceAtLeast(1f)),
                         actionLabel = stringResource(CoreRes.string.error_try_again),
                         onAction = b.holder::refresh,
                         actionIcon = Icons.Default.Refresh,
@@ -732,7 +749,7 @@ private fun LazyGridScope.loadFailed(key: String, layout: GridLayout, error: Str
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(
-            stringResource(CoreRes.string.channel_failed, error),
+            stringResource(CoreRes.string.channel_failed, errorSummary(error)),
             Modifier.weight(1f).semantics { liveRegion = LiveRegionMode.Polite },
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.error,
