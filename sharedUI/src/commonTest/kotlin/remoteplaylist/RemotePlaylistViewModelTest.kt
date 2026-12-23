@@ -101,7 +101,7 @@ globalThis.extension = { async playlist(id, cursor) { const n = cursor ? Number(
     }
 
     /** Loads all of a playlist whose page at the numbered cursor `n` (0 the first) is [page]. */
-    private suspend fun kotlinx.coroutines.test.TestScope.loadedAll(page: String): RemotePlaylistUiState {
+    private suspend fun kotlinx.coroutines.test.TestScope.loadedAll(rows: Int, page: String): RemotePlaylistUiState {
         val vm = viewModel(
             seededGraph(
                 """
@@ -111,17 +111,18 @@ globalThis.extension = { async playlist(id, cursor) { const n = cursor ? Number(
         )
         vm.uiState.first { it.items != null && !it.busy }
         vm.loadAll()
-        return vm.uiState.first { !it.loadingAll && !it.busy }
+        // why: the rows are worked out apart from the paging, so the last page can show a moment after the loading ends
+        return vm.uiState.first { !it.loadingAll && !it.busy && it.items?.size == rows }
     }
 
     @Test fun cursorsThatGoRoundEndTheLoading() = runTest {
-        val all = loadedAll("""{ items: [item("v" + n)], nextCursor: String(n === 2 ? 1 : n + 1) }""")
+        val all = loadedAll(rows = 3, """{ items: [item("v" + n)], nextCursor: String(n === 2 ? 1 : n + 1) }""")
         assertEquals(listOf("v0", "v1", "v2"), all.items?.map { it.ui.item.itemId })
         assertNull(all.cursor)
     }
 
     @Test fun emptyPagesThatNeverEndStopAtTheCap() = runTest {
-        val all = loadedAll("""{ items: n ? [] : [item("v0")], nextCursor: String(n + 1) }""")
+        val all = loadedAll(rows = 1, """{ items: n ? [] : [item("v0")], nextCursor: String(n + 1) }""")
         assertEquals("${1 + WALK_TO_END_MAX_PAGES}", all.cursor)
         assertFalse(all.loadFailed)
     }
