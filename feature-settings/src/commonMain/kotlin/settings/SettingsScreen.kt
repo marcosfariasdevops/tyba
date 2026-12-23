@@ -3,6 +3,7 @@ package io.gitlab.marcosfariasdev.tyba.sharedui.settings
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
@@ -64,8 +65,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalInnerPage
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalSettingFocus
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalShell
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SectionButton
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.SectionGroup
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SectionItem
-import io.gitlab.marcosfariasdev.tyba.sharedui.core.SectionListHeading
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SettingFocus
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SettingsCategory
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SettingsModel
@@ -278,7 +279,7 @@ private val SettingsPaneAnchors = listOf(
     PaneExpansionAnchor.Offset.fromStart(Sizes.settingsNav + 80.dp),
 )
 
-/** The categories under the titles of their groups. [picked] is the one beside the list; null when the list has the window to itself. [end] clears the pane's handle. */
+/** The categories, one segmented group each; only a screen reader hears the groups' names. [picked] is the one beside the list; null when the list has the window to itself. [end] clears the pane's handle. */
 @Composable
 private fun CategoryList(picked: SettingsCategory?, scroll: ScrollState, end: Dp, onPick: (SettingsCategory) -> Unit) {
     // why: opening the list puts the focus on its first item, which must not lay that item's tooltip over the search bar; a person who moves by keyboard gets it
@@ -289,24 +290,26 @@ private fun CategoryList(picked: SettingsCategory?, scroll: ScrollState, end: Dp
             false
         },
     ) {
-        Column(Modifier.fillMaxSize().verticalScroll(scroll).padding(start = Spacing.sm, top = Spacing.sm, end = end, bottom = Spacing.lg).then(if (picked == null) Modifier else Modifier.selectableGroup())) {
-            CategoryGroup.entries.forEachIndexed { i, group ->
-                SectionListHeading(stringResource(group.title), if (i == 0) Modifier else Modifier.padding(top = Spacing.sm), MaterialTheme.typography.labelMedium)
-                SettingsCategory.entries.filter { it.group == group }.forEach { c -> CategoryItem(c, picked, keyboard) { onPick(c) } }
+        Column(Modifier.fillMaxSize().verticalScroll(scroll).padding(start = Spacing.sm, top = Spacing.sm, end = end, bottom = Spacing.lg).then(if (picked == null) Modifier else Modifier.selectableGroup()), Arrangement.spacedBy(Spacing.md)) {
+            CategoryGroup.entries.forEach { group ->
+                SectionGroup(label = stringResource(group.title)) {
+                    SettingsCategory.entries.filter { it.group == group }.forEach { c ->
+                        // why: a list with the window to itself has the room to say what a category holds, so a setting is found without opening them all
+                        if (picked == null) SectionButton(stringResource(c.title), c.icon, { onPick(c) }, stringResource(c.hint)) else CategoryItem(c, c == picked, keyboard) { onPick(c) }
+                    }
+                }
             }
         }
         ListScrollbar(scroll, Modifier.align(Alignment.CenterEnd).fillMaxHeight())
     }
 }
 
-// why: the hint says what a category holds, so a setting is found without opening them all; the list shows names alone, so a hover, the keyboard's focus or a long press shows it
+// why: beside a page the list shows names alone, so a hover, the keyboard's focus or a long press shows it
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun CategoryItem(category: SettingsCategory, picked: SettingsCategory?, keyboard: Boolean, onClick: () -> Unit) {
+private fun CategoryItem(category: SettingsCategory, open: Boolean, keyboard: Boolean, onClick: () -> Unit) {
     val title = stringResource(category.title)
     val hint = stringResource(category.hint)
-    val said = "$title, $hint"
-    val open = category == picked
     val tip = rememberTooltipState()
     var focused by remember { mutableStateOf(false) }
     var pointed by remember { mutableStateOf(false) }
@@ -318,7 +321,7 @@ private fun CategoryItem(category: SettingsCategory, picked: SettingsCategory?, 
         state = tip,
         modifier = Modifier.onFocusChanged { focused = it.hasFocus }.onPointed { pointed = it },
     ) {
-        if (picked == null) SectionButton(title, category.icon, onClick, said) else SectionItem(title, category.icon, open, onClick, description = said)
+        SectionItem(title, category.icon, open, onClick, description = "$title, $hint")
     }
 }
 

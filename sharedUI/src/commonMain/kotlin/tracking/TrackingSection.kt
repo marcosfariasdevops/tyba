@@ -78,6 +78,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.OverflowItem
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.PlaylistNameDialog
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ScrollToTopOnReselect
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SectionBar
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.SectionGroup
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SectionItem
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SectionListHeading
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SeriesRoute
@@ -226,18 +227,22 @@ internal fun ColumnScope.TrackingListItems(
 ) {
     val type = rows.oneType()
     SectionListHeading(stringResource(Res.string.tracking_collection))
-    SectionItem(stringResource(LibrarySection.WORKS.label), LibrarySection.WORKS.icon, selected == CollectionList(), onAll, rows.size)
-    TrackStatus.entries.forEach { s ->
-        SectionItem(trackStatusLabel(s, type), s.icon, selected == CollectionList(status = s), { onPick(s) }, rows.count { it.status == s })
+    SectionGroup {
+        SectionItem(stringResource(LibrarySection.WORKS.label), LibrarySection.WORKS.icon, selected == CollectionList(), onAll, rows.size)
+        TrackStatus.entries.forEach { s ->
+            SectionItem(trackStatusLabel(s, type), s.icon, selected == CollectionList(status = s), { onPick(s) }, rows.count { it.status == s })
+        }
     }
     val tags = trackTags(rows)
     if (tags.isNotEmpty()) {
-        SectionListHeading(stringResource(Res.string.tracking_tags), Modifier.padding(top = Spacing.sm))
-        tags.forEach { t ->
-            SectionItem(t, Icons.AutoMirrored.Outlined.Label, selected == CollectionList(tag = t), { onTag(t) }, rows.count { t in it.tagList })
+        SectionListHeading(stringResource(Res.string.tracking_tags), Modifier.padding(top = Spacing.md))
+        SectionGroup {
+            tags.forEach { t ->
+                SectionItem(t, Icons.AutoMirrored.Outlined.Label, selected == CollectionList(tag = t), { onTag(t) }, rows.count { t in it.tagList })
+            }
         }
     }
-    SectionListHeading(stringResource(Res.string.tracking_library_heading), Modifier.padding(top = Spacing.sm))
+    SectionListHeading(stringResource(Res.string.tracking_library_heading), Modifier.padding(top = Spacing.md))
 }
 
 /** The name of a part of the collection's list, over its cards. */
