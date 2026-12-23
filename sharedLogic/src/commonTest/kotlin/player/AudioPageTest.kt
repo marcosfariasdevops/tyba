@@ -98,4 +98,13 @@ class AudioPageTest {
         assertFalse(offersPicture(np(ContentType.MUSIC, audioOnly = true, streams = arrayOf(sound.copy(kind = StreamKind.AUDIO_ONLY)))))
         assertFalse(offersPicture(np(ContentType.PODCAST, streams = arrayOf(picture))), "it shows already")
     }
+
+    @Test fun aSourceMayHaveAPictureWhateverThePlayerShows() {
+        assertTrue(hasPicture(np(ContentType.VIDEO)))
+        assertTrue(hasPicture(np(ContentType.MUSIC, streams = arrayOf(picture))))
+        assertTrue(hasPicture(np(ContentType.PODCAST, streams = arrayOf(picture))))
+        assertFalse(hasPicture(np(ContentType.MUSIC)))
+        assertFalse(hasPicture(np(ContentType.PODCAST)))
+        assertFalse(hasPicture(np(ContentType.PODCAST, streams = arrayOf(sound))))
+    }
 }

@@ -36,6 +36,7 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
@@ -50,6 +51,7 @@ import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
+import kotlin.time.Duration.Companion.hours
 
 /** PlayerViewModel (docs/ui.md) over the in-memory repositories of testGraph(): the reads follow the item the screen shows, the writes reach the stores. */
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -92,7 +94,11 @@ class PlayerViewModelTest {
     private class TestStreams(base: StreamRepository) : StreamRepository by base {
         val sorts = mutableMapOf<String, CompletableDeferred<List<CommentSort>>>()
 
-        override suspend fun captionLines(captions: Subtitle, headers: Map<String, String>): List<TranscriptCue> = listOf(TranscriptCue(0, 1_000, captions.language))
+        /** How many times the captions were asked for; the first [captionFailures] answers have no line, as a request that failed. */
+        var captionAsks = 0
+        var captionFailures = 0
+
+        override suspend fun captionLines(captions: Subtitle, headers: Map<String, String>): List<TranscriptCue> = if (++captionAsks <= captionFailures) emptyList() else listOf(TranscriptCue(0, 1_000, captions.language))
 
         override fun commentSurfaces(source: String, sourceId: String?, live: Boolean): Flow<CommentSurfaces> = flowOf(CommentSurfaces(below = Surface()))
 
@@ -141,6 +147,32 @@ class PlayerViewModelTest {
         vm.captions.first { it.singleOrNull()?.text == "pt" }
         vm.readCaptions(null)
         vm.captions.first { it.isEmpty() }
+    }
+
+    private val captioned = NowPlaying(
+        item("a").copy(type = ContentType.PODCAST),
+        loading = false,
+        streams = Streams(listOf(Stream("https://x/a.mp3", StreamKind.PROGRESSIVE)), subtitles = listOf(Subtitle("https://x/en.vtt", "en"))),
+    )
+
+    @Test fun captionsThatFailedAreAskedForAgain() = runTest {
+        val graph = testGraph()
+        val streams = TestStreams(graph.streams).also { it.captionFailures = 2 }
+        val vm = viewModel(graph, streams)
+        backgroundScope.launch { vm.captions.collect {} }
+        vm.readCaptions(captioned)
+        assertEquals("en", vm.captions.first { it.isNotEmpty() }.single().text)
+        assertEquals(3, streams.captionAsks)
+    }
+
+    @Test fun captionsThatKeepFailingAreGivenUp() = runTest {
+        val graph = testGraph()
+        val streams = TestStreams(graph.streams).also { it.captionFailures = Int.MAX_VALUE }
+        val vm = viewModel(graph, streams)
+        backgroundScope.launch { vm.captions.collect {} }
+        vm.readCaptions(captioned)
+        delay(1.hours)
+        assertEquals(4, streams.captionAsks)
     }
 
     @Test fun theQueueIsListedAndCleared() = runTest {

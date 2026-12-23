@@ -1,8 +1,14 @@
 package io.gitlab.marcosfariasdev.tyba.sharedui.player
 
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.platform.LocalDensity
@@ -40,7 +46,10 @@ import androidx.compose.ui.test.pressKey
 import androidx.compose.ui.test.requestFocus
 import androidx.compose.ui.test.swipe
 import androidx.compose.ui.test.swipeDown
+import androidx.compose.ui.test.swipeUp
 import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.DpSize
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.height
 import androidx.compose.ui.unit.width
 import androidx.navigationevent.DirectNavigationEventInput
@@ -90,8 +99,8 @@ class AudioPlayerTest : UiTest() {
 
     private val engine get() = ui.platform.engine as FakeEngine
 
-    /** The player open on an item of [type], at 10 of its 48 minutes, with [queued] after it. */
-    private fun ComposeUiTest.audio(type: ContentType = ContentType.PODCAST, queued: Int = 0, desktop: Boolean = true, together: WatchControls = WatchControls.None, fontScale: Float = 1f) {
+    /** The player open on an item of [type], at 10 of its 48 minutes, with [queued] after it, in the room [page] gives it. */
+    private fun ComposeUiTest.audio(type: ContentType = ContentType.PODCAST, queued: Int = 0, desktop: Boolean = true, together: WatchControls = WatchControls.None, fontScale: Float = 1f, page: () -> Modifier = { Modifier }) {
         graph = testGraph()
         val playing = item("now", type)
         runBlocking {
@@ -119,7 +128,7 @@ class AudioPlayerTest : UiTest() {
                     onDispose {}
                 }
                 BackHandler(enabled = true) { ui.expanded = false }
-                CompositionLocalProvider(LocalDensity provides Density(1f, fontScale)) { ExpandedPlayer(ui, titleBar = false, together = together) }
+                CompositionLocalProvider(LocalDensity provides Density(1f, fontScale)) { Box(page()) { ExpandedPlayer(ui, titleBar = false, together = together) } }
             }
         }
         waitForIdle()
@@ -367,6 +376,29 @@ class AudioPlayerTest : UiTest() {
         waitUntil(timeoutMillis = 5_000) { runBlocking { row() }?.error == null }
     }
 
+    private fun ComposeUiTest.failedDownload(type: ContentType, audioOnly: Boolean) {
+        audio(type)
+        runOnIdle { ui.controller.setAudioOnly(true, remember = false) }
+        runBlocking { graph.db.downloads().upsert(item("now", type).toDownloadEntry(DownloadKind.MANUAL, audioOnly = audioOnly, height = null, nowMillis = 1).copy(status = DownloadStatus.FAILED, error = "HTTP 503")) }
+        waitForIdle()
+        press("More options")
+        waitUntil(timeoutMillis = 5_000) { onAllNodes(hasText("Download") and hasClickAction()).fetchSemanticsNodes().isNotEmpty() }
+    }
+
+    @Test fun aFailedDownloadOfASongWithAPictureIsAlsoTriedInTheOtherFormat() = listOf(true to "Download video", false to "Download audio only").forEach { (audioOnly, other) ->
+        runComposeUiTest(1280, 800) {
+            failedDownload(ContentType.MUSIC, audioOnly)
+            option(other)
+            waitUntil(timeoutMillis = 5_000) { runBlocking { graph.db.downloads().get(RSS_SOURCE, "now") }?.audioOnly == !audioOnly }
+        }
+    }
+
+    @Test fun aFailedDownloadOfSoundAloneHasNoOtherFormat() = runComposeUiTest(1280, 800) {
+        failedDownload(ContentType.PODCAST, audioOnly = false)
+        onNode(hasText("Download audio only") and hasClickAction()).assertDoesNotExist()
+        onNode(hasText("Download video") and hasClickAction()).assertDoesNotExist()
+    }
+
     @Test fun theKeysStillWorkOnceTheVideoTookThePagesPlace() = runComposeUiTest(1280, 800) {
         audio(ContentType.MUSIC)
         onNodeWithContentDescription("More options").requestFocus()
@@ -404,6 +436,23 @@ class AudioPlayerTest : UiTest() {
         assertTrue(ui.expanded)
         drag(cover.top + 10f, cover.bottom - 10f)
         assertFalse(ui.expanded, "from the top it collapses")
+    }
+
+    @Test fun aSwipeStillCollapsesAScrolledPageTurnedLow() = runComposeUiTest(800, 800) {
+        var size by mutableStateOf(DpSize(390.dp, 640.dp))
+        audio(desktop = false, fontScale = 2f, page = { Modifier.size(size) })
+        val before = onNodeWithTag("audio-transport").getUnclippedBoundsInRoot().top
+        onNodeWithTag("audio-cover").performTouchInput { swipeUp(durationMillis = 400) }
+        waitForIdle()
+        val after = onNodeWithTag("audio-transport").getUnclippedBoundsInRoot().top
+        assertTrue(after < before, "the page did not scroll: the transport is at $after, from $before, the cover at ${onNodeWithTag("audio-cover").getUnclippedBoundsInRoot()}")
+        size = DpSize(800.dp, 390.dp)
+        waitForIdle()
+        val cover = onNodeWithTag("audio-cover")
+        assertTrue(cover.getUnclippedBoundsInRoot().right <= onNodeWithTag("audio-transport").getUnclippedBoundsInRoot().left, "the cover is beside the controls")
+        cover.performTouchInput { swipeDown() }
+        waitForIdle()
+        assertFalse(ui.expanded)
     }
 
     @Test fun aFailureTakesThePlaceOfTheControls() = runComposeUiTest(1280, 800) {
