@@ -40,6 +40,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.ReadOnlyComposable
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
@@ -487,16 +488,16 @@ private fun Pages(
     var startShown by remember { mutableStateOf(false) }
     var endShown by remember { mutableStateOf(false) }
     // why: an opening looks only as far as a few pages; the rest of the way waits until the reader goes to the transition page that names the chapter
-    LaunchedEffect(startShown, around.before.lookup) { if (startShown && around.before.lookup == Lookup.PAUSED) events.lookPrevious() }
-    LaunchedEffect(endShown, around.after.lookup) { if (endShown && around.after.lookup == Lookup.PAUSED) events.lookNext() }
+    SideEffect(startShown, around.before.lookup) { if (startShown && around.before.lookup == Lookup.PAUSED) events.lookPrevious() }
+    SideEffect(endShown, around.after.lookup) { if (endShown && around.after.lookup == Lookup.PAUSED) events.lookNext() }
     // why: a chapter asked for with its button before it was found opens once it is, unless the reader turned the page meanwhile
     var awaited by remember(page) { mutableStateOf<ChapterSide?>(null) }
-    LaunchedEffect(awaited, around) {
+    SideEffect(awaited, around) {
         val found = when (awaited) {
             ChapterSide.PREVIOUS -> around.previous
             ChapterSide.NEXT -> around.next
             null -> null
-        } ?: return@LaunchedEffect
+        } ?: return@SideEffect
         openNow(found, if (awaited == ChapterSide.PREVIOUS) LAST_PAGE else null)
         awaited = null
     }

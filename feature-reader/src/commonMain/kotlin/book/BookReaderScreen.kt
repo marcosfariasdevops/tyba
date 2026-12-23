@@ -555,7 +555,7 @@ private fun BookReaderReady(
     }
     val next = uiState.next.item
     // why: opening the book looks only a few pages on for the next entry; the rest of the way waits until its end page
-    LaunchedEffect(atEnd, uiState.next.lookup) { if (atEnd && uiState.next.lookup == Lookup.PAUSED) actions.lookNext() }
+    SideEffect(atEnd, uiState.next.lookup) { if (atEnd && uiState.next.lookup == Lookup.PAUSED) actions.lookNext() }
     val terms = Terms.of(ContentType.BOOK)
     val nextLabel = next?.let { n -> n.entry?.let { entryLabel(terms, it.section, it.number) } ?: n.title }
     val readNext: () -> Unit = {
