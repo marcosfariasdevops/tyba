@@ -1,10 +1,18 @@
 package io.gitlab.marcosfariasdev.tyba.sharedui.reader
 
+import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.layout.Box
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.remember
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsNodeInteraction
@@ -13,6 +21,7 @@ import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onAllNodesWithTag
@@ -23,6 +32,8 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performKeyInput
+import androidx.compose.ui.test.performMouseInput
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.pressKey
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
@@ -40,20 +51,27 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.reader.ReadingModePref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.reader.TapZonesSeenPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.series.SeriesInfo
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.series.SeriesRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.toWire
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.watch.Command
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.watch.ReaderPosition
 import io.gitlab.marcosfariasdev.tyba.sharedui.PlayerTestHost
 import io.gitlab.marcosfariasdev.tyba.sharedui.UiTest
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalWindowControls
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.PlayerUi
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.WatchControls
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.WindowControls
 import io.gitlab.marcosfariasdev.tyba.sharedui.runComposeUiTest
 import io.gitlab.marcosfariasdev.tyba.sharedui.testAppModule
 import io.gitlab.marcosfariasdev.tyba.sharedui.testGraph
 import io.gitlab.marcosfariasdev.tyba.sharedui.waitFor
+import io.gitlab.marcosfariasdev.tyba.testing.TestGraph
 import kotlinx.coroutines.runBlocking
 import org.koin.compose.KoinIsolatedContext
 import org.koin.dsl.koinApplication
 import org.koin.dsl.module
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 
 private const val SRC = "bar.ext"
@@ -61,12 +79,12 @@ private const val PAGES = 24
 
 private fun entry(number: Int) = EntryRef("w", "The Lighthouse Ledger", "v3", 3, number.toDouble())
 
-/** [real], with one volume of three chapters of [PAGES] pages each; while [failing], the list of chapters cannot be had. */
-private class OneVolume(real: SeriesRepository) : SeriesRepository by real {
+/** [real], with one volume of three chapters of [pages] pages each; while [failing], the list of chapters cannot be had. */
+private class OneVolume(real: SeriesRepository, private val pages: Int) : SeriesRepository by real {
     var failing = false
     private val chapters = listOf("The storm glass", "The keeper’s first night", "Ninety-two stairs").mapIndexed { i, title -> Item("c${10 + i}", ContentType.COMIC, title, "https://bar.test/${10 + i}", entry = entry(10 + i)) }
 
-    override suspend fun chapterPages(source: String, itemId: String, forDownload: Boolean): Pages = Pages(List(PAGES) { PageImage("file:///absent-$it.png", 1000, 1500) })
+    override suspend fun chapterPages(source: String, itemId: String, forDownload: Boolean): Pages = Pages(List(pages) { PageImage("file:///absent-$it.png", 1000, 1500) })
     override suspend fun info(source: String, seriesId: String): SeriesInfo = SeriesInfo(source, Series("w", "The Lighthouse Ledger", "", type = ContentType.COMIC, sections = listOf(Section("v3", "Volume 3", 3))), followed = false)
     override suspend fun cachedSectionEntries(source: String, seriesId: String, sectionId: String, series: Series?): Page<Item>? = null
     override suspend fun sectionEntries(source: String, seriesId: String, sectionId: String, cursor: String?, series: Series?): Page<Item> = if (failing) error("offline") else Page(chapters)
@@ -74,15 +92,26 @@ private class OneVolume(real: SeriesRepository) : SeriesRepository by real {
     override suspend fun readerNext(source: String, ref: EntryRef, currentId: String, skipRead: Boolean): Item = chapters.last()
 }
 
+/** A desktop window that counts the drags its bar lets through to it. */
+private class DraggedWindow : WindowControls {
+    var drags = 0
+    override val maximized = false
+    override fun minimize() = Unit
+    override fun toggleMaximize() = Unit
+    override fun close() = Unit
+
+    @Composable override fun DragArea(modifier: Modifier, content: @Composable () -> Unit) = Box(modifier.pointerInput(Unit) { detectDragGestures(onDragStart = { drags++ }) { _, _ -> } }) { content() }
+}
+
 /** docs/reader.md, "Chrome": the comic reader's bars, its progress and the panel beside the page. */
 @OptIn(ExperimentalTestApi::class)
 class ReaderBarsTest : UiTest() {
     private lateinit var ui: PlayerUi
     private lateinit var volume: OneVolume
+    private val openChapter = PlayItem(SRC, "c11", ContentType.COMIC, "The keeper’s first night", "https://bar.test/11", entry = entry(11))
 
-    private fun ComposeUiTest.open(startPage: Int = 0, mode: ReadingMode = ReadingMode.PAGED_LTR, together: WatchControls = WatchControls(null, {}) { _, _, _ -> }) {
-        val graph = testGraph()
-        volume = OneVolume(graph.seriesRepository)
+    private fun ComposeUiTest.open(startPage: Int = 0, mode: ReadingMode = ReadingMode.PAGED_LTR, pages: Int = PAGES, window: WindowControls? = null, graph: TestGraph = testGraph()) {
+        volume = OneVolume(graph.seriesRepository, pages)
         // why: the overlay of the tap zones covers the first chapter a device opens
         runBlocking {
             graph.prefs.set(TapZonesSeenPref, true)
@@ -94,12 +123,12 @@ class ReaderBarsTest : UiTest() {
                 ui = player
                 val koin = remember { koinApplication { modules(testAppModule(graph, player), module { single<SeriesRepository> { volume } }) } }
                 DisposableEffect(koin) { onDispose { koin.close() } }
-                KoinIsolatedContext(koin) { ReaderScreen(player, together) }
+                CompositionLocalProvider(LocalWindowControls provides window) { KoinIsolatedContext(koin) { ReaderScreen(player, WatchControls(null, {}) { _, _, _ -> }) } }
             }
         }
         runOnIdle {
             ui.readingStartPage = startPage
-            ui.reading = PlayItem(SRC, "c11", ContentType.COMIC, "The keeper’s first night", "https://bar.test/11", entry = entry(11))
+            ui.reading = openChapter
         }
         waitFor { shows("reader-bottom-bar") }
         waitForIdle()
@@ -109,6 +138,17 @@ class ReaderBarsTest : UiTest() {
     private fun ComposeUiTest.says(text: String) = onAllNodesWithText(text).fetchSemanticsNodes().isNotEmpty()
     private fun SemanticsNodeInteraction.bounds(): Rect = fetchSemanticsNode().boundsInRoot
     private fun ComposeUiTest.inBar(bar: String) = onAllNodes(hasClickAction() and hasAnyAncestor(hasTestTag(bar))).fetchSemanticsNodes().map { it.touchBoundsInRoot }
+
+    /** The slider of the pages, which describes the page it stands at. */
+    private fun ComposeUiTest.slider() = onNode(hasContentDescription("p. ", substring = true) and hasAnyAncestor(hasTestTag("reader-bottom-bar")))
+    private fun ComposeUiTest.slideTo(screen: Int) = slider().performSemanticsAction(SemanticsActions.SetProgress) { it(screen.toFloat()) }
+
+    /** Lets what a tap or the wheel does to a page happen: a page waits for a second tap before it takes the first. */
+    private fun ComposeUiTest.settle() {
+        waitForIdle()
+        mainClock.advanceTimeBy(1_000)
+        waitForIdle()
+    }
 
     @Test fun aWideTopBarNamesTheChapterAndShowsItsActionsAsButtons() = runComposeUiTest(1280, 800) {
         open()
@@ -155,7 +195,111 @@ class ReaderBarsTest : UiTest() {
         assertTrue(onNodeWithContentDescription("Next chapter").bounds().right <= total.left)
     }
 
-    @Test fun theBarsHoldTheirOwnTapsAndTheirTargetsDoNotOverlap() {
+    @Test fun aTapOrTheWheelOnABarStaysOffThePage() {
+        for (width in listOf(400, 700, 1280)) {
+            runComposeUiTest(width, 800) {
+                open(startPage = 6)
+                val shown = if (width == 1280) "7–8" else "7"
+                val next = onNodeWithContentDescription("Next chapter").bounds()
+                val spots = listOf("The Lighthouse Ledger", shown, "24").map { it to onNodeWithText(it, useUnmergedTree = true).bounds().center } + ("beside Next chapter" to Offset(next.right + 6f, next.center.y))
+                for ((name, at) in spots) {
+                    onRoot().performTouchInput { click(at) }
+                    settle()
+                    assertTrue(shows("reader-top-bar"), "a tap on $name at $width hid the bars")
+                    assertTrue(says(shown), "a tap on $name at $width turned the page")
+                    onRoot().performMouseInput {
+                        moveTo(at)
+                        scroll(1f)
+                    }
+                    settle()
+                    assertTrue(says(shown), "the wheel over $name at $width turned the page")
+                }
+            }
+        }
+    }
+
+    @Test fun theTopBarStillMovesTheDesktopWindow() = runComposeUiTest(1280, 800) {
+        val window = DraggedWindow()
+        open(startPage = 6, window = window)
+        val title = onNodeWithText("The Lighthouse Ledger", useUnmergedTree = true).bounds().center
+        onRoot().performMouseInput {
+            moveTo(title)
+            press()
+            moveBy(Offset(60f, 0f))
+            moveBy(Offset(60f, 0f))
+            release()
+        }
+        settle()
+        assertEquals(1, window.drags)
+        assertTrue(says("7–8"))
+    }
+
+    @Test fun besideAPanelTheBarKeepsOnlyTheActionsItHasRoomFor() = runComposeUiTest(1000, 800) {
+        open(window = DraggedWindow())
+        onNodeWithTag("reader-fullscreen").assertIsDisplayed()
+        onNodeWithContentDescription("Reading settings").performClick()
+        waitFor { shows("reader-settings") }
+        onNodeWithTag("reader-fullscreen").assertDoesNotExist()
+        onNodeWithTag("reader-info-open").assertDoesNotExist()
+        onNodeWithContentDescription("More options").performClick()
+        waitForIdle()
+        listOf("Enter fullscreen", "Information", "Chapters", "Watch together").forEach { assertTrue(says(it), it) }
+    }
+
+    @Test fun theNumberFollowsTheThumbAndLettingGoOpensThatSpread() = runComposeUiTest(1280, 800) {
+        open()
+        val spread = Regex("""(\d+)–(\d+)""")
+        fun number() = onAllNodes(hasText("–", substring = true) and hasAnyAncestor(hasTestTag("reader-bottom-bar")), useUnmergedTree = true).fetchSemanticsNodes()
+            .flatMap { it.config[SemanticsProperties.Text] }.firstNotNullOf { spread.matchEntire(it.text) }.groupValues[1].toInt()
+        slider().performTouchInput {
+            // why: Material reports a slider 10 dp wider at each end than what it takes a press on
+            down(Offset(20f, centerY))
+            moveTo(center)
+        }
+        waitForIdle()
+        val halfway = number()
+        assertTrue(halfway in 9..15, "the number says where the thumb is: $halfway")
+        slider().performTouchInput { moveTo(percentOffset(0.8f, 0.5f)) }
+        waitForIdle()
+        val further = number()
+        assertTrue(further > halfway, "$further")
+        slider().performTouchInput { up() }
+        settle()
+        assertEquals(further, number(), "the page stays where the thumb was let go")
+        onRoot().performKeyInput { pressKey(Key.DirectionLeft) }
+        waitFor { number() == further - 2 }
+    }
+
+    @Test fun lettingGoBetweenTwoPagesOpensTheNearerOne() = runComposeUiTest(400, 800) {
+        // why: past 200 stops the slider rests between pages, here at 99.67
+        open(pages = 300)
+        slideTo(100)
+        waitFor { says("101") }
+        onRoot().performKeyInput { pressKey(Key.DirectionRight) }
+        waitFor { says("102") }
+    }
+
+    @Test fun theSliderReachesTheLastPages() = runComposeUiTest(1280, 800) {
+        open()
+        slideTo(PAGES / 2 - 1)
+        waitFor { says("23–24") }
+        onNodeWithContentDescription("p. 23/24").assertIsDisplayed()
+    }
+
+    @Test fun rightToLeftTheSliderEndsOnTheLeft() = runComposeUiTest(1280, 800) {
+        open(mode = ReadingMode.PAGED_RTL)
+        slider().performTouchInput {
+            down(center)
+            moveTo(Offset(1f, centerY))
+            up()
+        }
+        settle()
+        assertTrue(says("23–24"))
+        onRoot().performKeyInput { pressKey(Key.DirectionRight) }
+        waitFor { says("21–22") }
+    }
+
+    @Test fun theTargetsOfTheBarsDoNotOverlap() {
         for (width in listOf(360, 600, 1280)) {
             runComposeUiTest(width, 800) {
                 open()
@@ -167,9 +311,6 @@ class ReaderBarsTest : UiTest() {
                         targets.drop(i + 1).forEach { b -> assertTrue(a.intersect(b).let { it.width <= 0.5f || it.height <= 0.5f }, "$bar at $width: $a over $b") }
                     }
                 }
-                onNodeWithText("The Lighthouse Ledger").performTouchInput { click() }
-                waitForIdle()
-                assertTrue(shows("reader-top-bar"), "a tap on the bar at $width is not one on the page")
             }
         }
     }
@@ -202,6 +343,7 @@ class ReaderBarsTest : UiTest() {
         onRoot().performTouchInput { click(Offset(width * 0.5f, height * 0.5f)) }
         waitFor { !shows("reader-bottom-bar") }
         onNodeWithTag("reader-settings").assertIsDisplayed()
+        assertEquals(panel.left / 2, onNodeWithTag("reader-page-chip").bounds().center.x, 12f)
         onRoot().performKeyInput { pressKey(Key.PageDown) }
         waitForIdle()
         onRoot().performTouchInput { click(Offset(width * 0.5f, height * 0.5f)) }
@@ -246,6 +388,23 @@ class ReaderBarsTest : UiTest() {
         waitFor { ui.reading?.itemId == "c12" }
         waitFor { !shows("reader-chapters") }
         assertEquals(null, ui.readingStartPage)
+    }
+
+    @Test fun aChapterPickedInASessionOpensAtItsFirstPageForEveryone() = runComposeUiTest(400, 800) {
+        val graph = testGraph()
+        runBlocking { graph.watchTogether.host() }
+        try {
+            val session = assertNotNull(graph.watchTogether.session.value)
+            runBlocking { session.command(Command.Open(openChapter.toWire(), reader = ReaderPosition(6, 0L))) }
+            open(startPage = 6, graph = graph)
+            onNodeWithContentDescription("Chapters").performClick()
+            waitFor { says("Ch. 12 · Ninety-two stairs") }
+            onNodeWithText("Ch. 12 · Ninety-two stairs").performClick()
+            waitFor { session.state.value?.item?.itemId == "c12" }
+            assertEquals(ReaderPosition(0, 0L), session.state.value?.reader)
+        } finally {
+            runBlocking { graph.watchTogether.end() }
+        }
     }
 
     @Test fun chaptersThatCannotBeHadAreAskedForAgain() = runComposeUiTest(400, 800) {

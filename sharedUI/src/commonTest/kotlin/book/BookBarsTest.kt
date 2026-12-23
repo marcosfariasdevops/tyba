@@ -1,13 +1,17 @@
 package io.gitlab.marcosfariasdev.tyba.sharedui.book
 
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.click
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -16,6 +20,8 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performKeyInput
+import androidx.compose.ui.test.performMouseInput
+import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.pressKey
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.LOCAL_SOURCE
@@ -24,6 +30,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.files.systemFileSystem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.reader.TapZonesSeenPref
 import io.gitlab.marcosfariasdev.tyba.sharedui.PlayerTestHost
+import io.gitlab.marcosfariasdev.tyba.sharedui.TestHost
 import io.gitlab.marcosfariasdev.tyba.sharedui.UiTest
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.PlayerUi
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.WatchControls
@@ -34,6 +41,7 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlin.test.Test
+import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
 /** docs/reader.md, "Books": the book reader's bars, its progress and the panel beside the page. */
@@ -79,6 +87,55 @@ class BookBarsTest : UiTest() {
         onNodeWithContentDescription("More options").performClick()
         waitForIdle()
         listOf("Enter fullscreen", "Information", "Watch together").forEach { assertTrue(says(it), it) }
+    }
+
+    @Test fun aTapOrTheWheelOnABarStaysOffThePage() = runComposeUiTest(1280, 800) {
+        open()
+        repeat(2) {
+            onRoot().performKeyInput { pressKey(Key.PageDown) }
+            waitForIdle()
+        }
+        fun percent() = onNodeWithTag("book-slider").fetchSemanticsNode().config[SemanticsProperties.ProgressBarRangeInfo].current
+        val at = percent()
+        assertTrue(at > 0f)
+        val next = onNodeWithContentDescription("Next chapter").fetchSemanticsNode().boundsInRoot
+        val spots = listOf("title" to onNodeWithText("The Harbor Almanac", useUnmergedTree = true).fetchSemanticsNode().boundsInRoot.center, "gap" to Offset(next.right + 6f, next.center.y))
+        for ((name, spot) in spots) {
+            onRoot().performTouchInput { click(spot) }
+            waitForIdle()
+            mainClock.advanceTimeBy(1_000)
+            waitForIdle()
+            assertTrue(shows("book-top-bar"), "a tap on the $name hid the bars")
+            assertEquals(at, percent(), "a tap on the $name turned the page")
+            onRoot().performMouseInput {
+                moveTo(spot)
+                scroll(1f)
+            }
+            waitForIdle()
+            assertEquals(at, percent(), "the wheel over the $name turned the page")
+        }
+        // why: the same tap below the bar turns the page, so the ones above say something
+        onNodeWithTag("book-pager").performTouchInput { click(Offset(spots.first().second.x, 400f)) }
+        waitFor { percent() < at }
+    }
+
+    @Test fun whatStandsOverThePageStandsBesideThePanel() = runComposeUiTest(1280, 800) {
+        open()
+        onNodeWithContentDescription("Contents").performClick()
+        waitForIdle()
+        val panel = onNodeWithTag("book-toc").fetchSemanticsNode().boundsInRoot
+        onRoot().performTouchInput { click(Offset(600f, 400f)) }
+        waitFor { shows("book-status-bar") }
+        assertTrue(onNodeWithTag("book-status-bar").fetchSemanticsNode().boundsInRoot.right <= panel.left)
+        onRoot().performTouchInput { longClick(Offset(200f, 300f)) }
+        waitFor { shows("book-selection-actions") }
+        val actions = onNodeWithTag("book-selection-actions").fetchSemanticsNode().boundsInRoot
+        assertEquals(panel.left / 2, actions.center.x, absoluteTolerance = 12f)
+    }
+
+    @Test fun aChapterNamedByItsNumberIsNamedOnce() = runComposeUiTest(1280, 800) {
+        setContent { TestHost(testGraph()) { BookTopBar("Work", "Chapter 4", {}, entryLabel = "Chapter 4") } }
+        onNodeWithText("Chapter 4").assertIsDisplayed()
     }
 
     @Test fun theBarsTargetsDoNotOverlap() {
