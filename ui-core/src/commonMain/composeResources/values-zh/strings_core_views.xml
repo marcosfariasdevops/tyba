@@ -1,6 +1,5 @@
 <resources>
-    <string name="views_title">已保存的视图</string>
-    <string name="views_default">默认</string>
+    <string name="views_default">默认视图</string>
     <string name="views_save_as">另存为新视图</string>
     <string name="views_save_changes">将更改保存到“%1$s”</string>
     <string name="views_manage">管理视图</string>

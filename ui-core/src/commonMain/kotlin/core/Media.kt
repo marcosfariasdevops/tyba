@@ -1586,15 +1586,15 @@ fun rowThumbnailWidth(thumbnail: Dp, shape: CardShape): Dp = if (shape == CardSh
 
 /**
  * A screen's View button (docs/ui.md): an icon of the current layout and the name View, opening the screen's [ViewOptions]. The pick goes to
- * [onSet], which the screen's ViewModel stores with `prefs.set(screen.pref, density)`. [extra] is what else of the screen can be shown or hidden.
+ * [onSet], which the screen's ViewModel stores with `prefs.set(screen.pref, density)`.
  */
 @Composable
-fun ViewAction(screen: LayoutScreen, current: FeedDensity?, width: Dp, onSet: (FeedDensity) -> Unit, extra: @Composable () -> Unit = {}) {
+fun ViewAction(screen: LayoutScreen, current: FeedDensity?, width: Dp, onSet: (FeedDensity) -> Unit) {
     var open by remember { mutableStateOf(false) }
     Box {
         // why: docs/ui.md, the button pictures the layout it changes, the way Files and Drive show grid or list
         BarAction(viewIcon(current ?: screen.default), stringResource(CoreRes.string.feed_view), { open = true })
-        if (open) ViewOptions(screen, current, width, onSet, { open = false }, extra)
+        if (open) ViewOptions(screen, current, width, onSet, { open = false })
     }
 }
 
@@ -1608,12 +1608,11 @@ fun viewIcon(d: FeedDensity): ImageVector = if (d.list) Icons.AutoMirrored.Fille
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun ViewOptions(screen: LayoutScreen, current: FeedDensity?, width: Dp, onSet: (FeedDensity) -> Unit, onDismiss: () -> Unit, extra: @Composable () -> Unit = {}, autoColumns: Int? = null) {
+fun ViewOptions(screen: LayoutScreen, current: FeedDensity?, width: Dp, onSet: (FeedDensity) -> Unit, onDismiss: () -> Unit, autoColumns: Int? = null) {
     val body: @Composable (Modifier) -> Unit = { m ->
         Column(m.testTag("view-options")) {
             Text(stringResource(CoreRes.string.feed_view), Modifier.padding(bottom = Spacing.md).semantics { heading() }, style = MaterialTheme.typography.titleMedium)
             LayoutPanel(screen, current ?: screen.default, width.value.toInt(), autoColumns, onSet)
-            extra()
         }
     }
     if (!LocalShell.current.window.atLeastExpanded) {

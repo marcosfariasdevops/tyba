@@ -34,7 +34,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.filter.FacetGroup
 import io.gitlab.marcosfariasdev.tyba.sharedui.filter.FacetValueChip
 import io.gitlab.marcosfariasdev.tyba.sharedui.filter.FilterQuickRow
 import io.gitlab.marcosfariasdev.tyba.sharedui.filter.Polarity
-import io.gitlab.marcosfariasdev.tyba.sharedui.filter.SavedViewsButton
+import io.gitlab.marcosfariasdev.tyba.sharedui.filter.SavedViewsChip
 import io.gitlab.marcosfariasdev.tyba.sharedui.filter.SavedViewsPicker
 import io.gitlab.marcosfariasdev.tyba.sharedui.filter.label
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
@@ -74,7 +74,7 @@ private val FeedNarrowing.hideFinishedSource: StringResource
         false -> Res.string.feed_hide_watched_here_shows
     }
 
-/** The Feed's quick row (docs/ui.md): the media families of [choices], and the mix the editor's media picks ([shownMedia]) or a highlight's scope make while they fit none of them. */
+/** The Feed's quick row (docs/ui.md): the media families of [choices], and the mix the editor's media picks ([shownMedia]) or a highlight's scope make while they fit none of them, between the chip of the saved [views] and the [layout] button beside Filters. */
 @Composable
 internal fun FeedQuickRow(
     choices: List<MediaChoice>,
@@ -85,6 +85,7 @@ internal fun FeedQuickRow(
     onToggleFilters: () -> Unit,
     shownMedia: Int = 0,
     views: SavedViewsPicker? = null,
+    layout: (@Composable () -> Unit)? = null,
 ) = FilterQuickRow(
     families = choices.mapNotNull { it.family },
     picked = (chip as? MediaChipState.Single)?.family,
@@ -95,7 +96,8 @@ internal fun FeedQuickRow(
     tag = "feed",
     onPick = onPickMedia,
     onToggleFilters = onToggleFilters,
-    views = views?.let { { SavedViewsButton(it) } },
+    views = views?.let { { SavedViewsChip(it) } },
+    layout = layout,
 )
 
 /** The chip of a choice of the [scope], which also opens the subscriptions it stands for when it can [inspect] them. */

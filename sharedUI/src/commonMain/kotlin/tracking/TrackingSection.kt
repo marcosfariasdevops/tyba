@@ -99,9 +99,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.filter.FacetKind
 import io.gitlab.marcosfariasdev.tyba.sharedui.filter.FilterEditorPane
 import io.gitlab.marcosfariasdev.tyba.sharedui.filter.FilterEditorSheet
 import io.gitlab.marcosfariasdev.tyba.sharedui.filter.SavedViewsDialogs
-import io.gitlab.marcosfariasdev.tyba.sharedui.filter.SavedViewsItem
-import io.gitlab.marcosfariasdev.tyba.sharedui.filter.SavedViewsMenu
-import io.gitlab.marcosfariasdev.tyba.sharedui.filter.SavedViewsPicker
 import io.gitlab.marcosfariasdev.tyba.sharedui.filter.rememberFilterTap
 import io.gitlab.marcosfariasdev.tyba.sharedui.filter.rememberSavedViewsPicker
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
@@ -318,8 +315,6 @@ internal fun TrackingScreen(list: CollectionList, width: Dp, bar: SectionBar, on
     val searched = if (tag == null) title.replaceFirstChar { it.lowercase() } else title
     val search = rememberBarSearch(viewModel.query(list)) { viewModel.search(list, it) }
     val scroll = rememberBarScroll(BarKind.Search, LibraryRoute)
-    // why: on a compact window the button would take a family's room in the quick row, as in the Feed
-    val viewsInOverflow = !LocalShell.current.window.atLeastMedium
     val filters: (@Composable () -> Unit)? = if (offers.isEmpty()) {
         null
     } else {
@@ -334,8 +329,7 @@ internal fun TrackingScreen(list: CollectionList, width: Dp, bar: SectionBar, on
                 onToggleFilters = { if (draft == null) viewModel.openEditor(list) else viewModel.closeEditor() },
                 onRemove = { viewModel.removeFilter(list, it) },
                 onClear = { viewModel.clearApplied(list) },
-                views = views.takeUnless { viewsInOverflow },
-                active = views,
+                views = views,
             )
         }
     }
@@ -345,7 +339,7 @@ internal fun TrackingScreen(list: CollectionList, width: Dp, bar: SectionBar, on
     val editor: @Composable () -> Unit = { CollectionFilterPanel(offers, draft ?: filter.facets, tap, type, state.installed, viewModel::edit) }
     Column(Modifier.fillMaxSize()) {
         AppBar(title, bar.onBack, filters = filters, search = search.spec(stringResource(Res.string.tracking_search, searched)), scroll = scroll) {
-            CollectionActions(sort, viewModel::sortBy, { viewModel.showStats(true) }, statsEnabled = !blocked, onRename = { viewModel.renaming(true) }.takeIf { tag != null }, onDelete = { viewModel.deleting(true) }.takeIf { tag != null }, views = views.takeIf { viewsInOverflow && offers.isNotEmpty() })
+            CollectionActions(sort, viewModel::sortBy, { viewModel.showStats(true) }, statsEnabled = !blocked, onRename = { viewModel.renaming(true) }.takeIf { tag != null }, onDelete = { viewModel.deleting(true) }.takeIf { tag != null })
         }
         val grid = rememberLazyGridState()
         ScrollToTopOnReselect(LibraryRoute, grid)
@@ -446,12 +440,11 @@ internal fun TrackingScreen(list: CollectionList, width: Dp, bar: SectionBar, on
 /** The page of this work. */
 internal fun TrackedWork.route(): SeriesRoute = SeriesRoute(source, seriesId, title, poster)
 
-/** What a list of the collection does as a whole: its sort, beside the overflow from medium width and in it on compact windows, the saved [views] where the quick row has no room for them, Statistics, and a tag's rename and delete. */
+/** What a list of the collection does as a whole: its sort, beside the overflow from medium width and in it on compact windows, Statistics, and a tag's rename and delete. */
 @Composable
-private fun CollectionActions(sort: TrackSort, onSort: (TrackSort) -> Unit, onStats: () -> Unit, statsEnabled: Boolean, onRename: (() -> Unit)?, onDelete: (() -> Unit)?, views: SavedViewsPicker?) {
+private fun CollectionActions(sort: TrackSort, onSort: (TrackSort) -> Unit, onStats: () -> Unit, statsEnabled: Boolean, onRename: (() -> Unit)?, onDelete: (() -> Unit)?) {
     var sorting by remember { mutableStateOf(false) }
     var more by remember { mutableStateOf(false) }
-    var viewsOpen by remember { mutableStateOf(false) }
     val sortLabel = stringResource(Res.string.tracking_sort)
     val sortMenu: @Composable () -> Unit = {
         DropdownMenu(sorting, { sorting = false }) {
@@ -479,12 +472,10 @@ private fun CollectionActions(sort: TrackSort, onSort: (TrackSort) -> Unit, onSt
                 action()
             }
             if (!beside) OverflowItem(sortLabel, Icons.AutoMirrored.Filled.Sort) { act { sorting = true } }
-            if (views != null) SavedViewsItem(views) { act { viewsOpen = true } }
             OverflowItem(stringResource(Res.string.tracking_stats), Icons.Outlined.Insights, enabled = statsEnabled) { act(onStats) }
             if (onRename != null) OverflowItem(stringResource(Res.string.tracking_tag_rename), Icons.Outlined.Edit) { act(onRename) }
             if (onDelete != null) OverflowItem(stringResource(Res.string.tracking_tag_delete), Icons.Outlined.Delete) { act(onDelete) }
         }
         if (!beside) sortMenu()
-        if (views != null) SavedViewsMenu(views, viewsOpen) { viewsOpen = false }
     }
 }
