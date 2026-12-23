@@ -48,15 +48,20 @@ import io.ktor.client.engine.mock.respond
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.take
+import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
@@ -1377,13 +1382,117 @@ class ControllerTest {
         }
     }
 
-    @Test fun theNextButtonWaitsForTheEntriesToLoad() = runTest {
+    @Test fun entriesThatDoNotLoadAreNotTheEnd() = runTest {
         withSeries(BROKEN_SECTION_BUNDLE) { _, e, c ->
-            c.play(entry("e11", 1))
-            c.nowPlaying.await { it?.loading == false }
-            assertTrue(c.nowPlaying.value!!.entries.isEmpty())
-            assertEquals(false to false, e.navigation)
+            coroutineScope {
+                val notices = async(start = CoroutineStart.UNDISPATCHED) { c.notices.take(2).toList() }
+                c.play(entry("e11", 1))
+                assertTrue(c.nowPlaying.value!!.entries.isEmpty())
+                assertEquals(true to true, e.navigation)
+                c.next()
+                e.end()
+                c.onEvent(EngineEvent.Ended)
+                assertEquals(List(2) { PlayerNotice.EntryFailed(forward = true) }, notices.await())
+            }
+            assertEquals("e11", c.nowPlaying.value!!.item.itemId)
         }
+    }
+
+    /** The section a, b, c, whose page is held until [gate] opens; [fails] of the first loads end without it. */
+    private class HeldEntries(var fails: Int = 0) : NavigationSource by GatedSource(emptyList(), pointer = -1) {
+        val gate = CompletableDeferred<Unit>()
+        var loads = 0
+        var ended = 0
+        private val ids = listOf("a", "b", "c")
+
+        override suspend fun entries(item: PlayItem, ref: EntryRef): EntriesPage {
+            loads++
+            try {
+                gate.await()
+            } finally {
+                ended++
+            }
+            if (fails > 0) {
+                fails--
+                return EntriesPage(emptyList(), null, last = false, failed = true)
+            }
+            return EntriesPage(ids.map { Item(it, ContentType.PODCAST, it, "u") }, null, last = item.itemId == ids.last())
+        }
+
+        override suspend fun nextEntry(np: NowPlaying) = beside(np, 1)
+        override suspend fun previousEntry(np: NowPlaying) = beside(np, -1)
+        private fun beside(np: NowPlaying, step: Int) = ids.getOrNull(ids.indexOf(np.item.itemId) + step)?.let(::held)
+
+        companion object {
+            fun held(id: String) = rss(id).copy(entry = EntryRef("sr", "Show", "s1", 1))
+        }
+    }
+
+    /** A player on [id], whose entries are being loaded by [source]. */
+    private fun TestScope.playing(id: String, source: HeldEntries): Pair<FakeEngine, PlayerController> {
+        val e = FakeEngine()
+        val c = PlayerController(playerParts(testGraph()), e, backgroundScope, { "en" }, tempDirectory(), source)
+        c.open(HeldEntries.held(id))
+        return e to c
+    }
+
+    @Test fun aNextOrPreviousWhileTheEntriesLoadWaitsForThem() = runTest {
+        for ((forward, to) in listOf(true to "c", false to "a")) {
+            val source = HeldEntries()
+            val (_, c) = playing("b", source)
+            c.nowPlaying.await { it?.entryRef != null }
+            val move = backgroundScope.launch { if (forward) c.next() else c.previous() }
+            runCurrent()
+            assertEquals("b", c.nowPlaying.value!!.item.itemId)
+            assertEquals(1 to 0, source.loads to source.ended, "the press left the load alone")
+            source.gate.complete(Unit)
+            move.join()
+            assertEquals(to, c.nowPlaying.value!!.item.itemId)
+        }
+    }
+
+    @Test fun anEndWhileTheEntriesLoadGoesOnOnceTheyAreThere() = runTest {
+        val source = HeldEntries()
+        val (e, c) = playing("a", source)
+        c.nowPlaying.await { it?.entryRef != null }
+        e.end()
+        val end = backgroundScope.launch { c.onEvent(EngineEvent.Ended) }
+        runCurrent()
+        source.gate.complete(Unit)
+        end.join()
+        assertEquals("b", c.nowPlaying.value!!.item.itemId)
+        c.nowPlaying.await { it?.entries?.size == 3 }
+    }
+
+    @Test fun aNextWithNothingToGoToKeepsTheEntries() = runTest {
+        val source = HeldEntries()
+        val (e, c) = playing("c", source)
+        c.nowPlaying.await { it?.entryRef != null }
+        val move = backgroundScope.launch { c.next() }
+        runCurrent()
+        source.gate.complete(Unit)
+        move.join()
+        assertEquals(3, c.nowPlaying.value!!.entries.size)
+        assertEquals(true to false, e.navigation)
+    }
+
+    @Test fun anotherItemEndsTheLoadOfTheEntries() = runTest {
+        val source = HeldEntries()
+        val (_, c) = playing("a", source)
+        c.nowPlaying.await { it?.entryRef != null }
+        c.play(rss("x"))
+        assertEquals(1 to 1, source.loads to source.ended)
+        assertTrue(c.nowPlaying.value!!.entries.isEmpty())
+    }
+
+    @Test fun entriesThatFailedLoadAgainOnTheWayToTheNextOne() = runTest {
+        val source = HeldEntries(fails = 1).also { it.gate.complete(Unit) }
+        val (e, c) = playing("a", source)
+        c.nowPlaying.await { it?.entriesFailed == true }
+        runCurrent()
+        assertEquals(true to true, e.navigation)
+        c.next()
+        assertEquals("b", c.nowPlaying.value!!.item.itemId)
     }
 
     private fun PlayerController.row(id: OptionId) = options.value!!.first { it.id == id }

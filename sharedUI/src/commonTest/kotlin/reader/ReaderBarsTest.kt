@@ -20,11 +20,13 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasAnySibling
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasScrollToNodeAction
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isRoot
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -38,6 +40,7 @@ import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.pressKey
+import androidx.compose.ui.test.swipeRight
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.EntryRef
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Item
@@ -51,6 +54,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.reader.FirstPageAlonePref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.reader.ReadingModePref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.reader.TapZonesSeenPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.series.SectionWalk
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.series.SeriesInfo
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.series.SeriesRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.series.WalkUnfinishedException
@@ -68,6 +72,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.testAppModule
 import io.gitlab.marcosfariasdev.tyba.sharedui.testGraph
 import io.gitlab.marcosfariasdev.tyba.sharedui.waitFor
 import io.gitlab.marcosfariasdev.tyba.testing.TestGraph
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.runBlocking
 import org.koin.compose.KoinIsolatedContext
 import org.koin.dsl.koinApplication
@@ -89,16 +94,23 @@ private class OneVolume(real: SeriesRepository, private val pages: Int, private 
     var failing = false
     var longBefore = false
     var wentOn = 0
+
+    /** What the lookup of the previous chapter waits for when it is told to go on; while [lost], it then fails. */
+    var held: CompletableDeferred<Unit>? = null
+    var lost = false
     private val chapters = listOf("The storm glass", "The keeper’s first night", "Ninety-two stairs").mapIndexed { i, title -> Item("c${10 + i}", ContentType.COMIC, title, "https://bar.test/${10 + i}", entry = entry(10 + i)) }
 
     override suspend fun chapterPages(source: String, itemId: String, forDownload: Boolean): Pages = Pages(List(pages) { PageImage("file:///absent-$it.png", 1000, 1500) })
     override suspend fun info(source: String, seriesId: String): SeriesInfo = SeriesInfo(source, Series("w", "The Lighthouse Ledger", "", type = ContentType.COMIC, sections = listOf(Section("v3", "Volume 3", 3))), followed = false)
     override suspend fun cachedSectionEntries(source: String, seriesId: String, sectionId: String, series: Series?): Page<Item>? = null
     override suspend fun sectionEntries(source: String, seriesId: String, sectionId: String, cursor: String?, series: Series?): Page<Item> = if (failing) error("offline") else page(cursor?.toInt() ?: 0)
+    override fun walk(source: String, ref: EntryRef, items: List<Item>, cursor: String?): SectionWalk = SectionWalk(this, source, ref, items, cursor)
     override suspend fun readerNext(source: String, ref: EntryRef, currentId: String, skipRead: Boolean, further: Boolean): Item = chapters.last()
     override suspend fun readerPrevious(source: String, ref: EntryRef, currentId: String, further: Boolean): Item {
         if (further) {
             wentOn++
+            held?.await()
+            if (lost) error("offline")
         } else if (longBefore) {
             throw WalkUnfinishedException()
         }
@@ -184,6 +196,35 @@ class ReaderBarsTest : UiTest() {
         onNodeWithContentDescription("Previous chapter").performClick()
         waitFor { ui.reading?.itemId == "c10" }
         assertEquals(1, volume.wentOn)
+    }
+
+    @Test fun aChapterThatWasNotFoundOpensOnlyAtAnotherPress() = runComposeUiTest(1280, 800) {
+        open(longBefore = true)
+        volume.lost = true
+        onNodeWithContentDescription("Previous chapter").performClick()
+        waitFor { volume.wentOn == 1 }
+        settle()
+        volume.lost = false
+        // why: the button keeps the focus and its tooltip, a root of its own, so the page is turned by touch
+        onAllNodes(isRoot())[0].performTouchInput { swipeRight() }
+        waitFor { says("The previous chapter did not load") }
+        // why: the page's Retry only looks; the button's press is over
+        onNode(hasText("Retry") and hasAnySibling(hasText("The previous chapter did not load"))).performClick()
+        waitFor { says("Read previous") }
+        settle()
+        assertEquals("c11", ui.reading?.itemId)
+    }
+
+    @Test fun aChapterAskedForStaysShutOnceThePageIsTurned() = runComposeUiTest(1280, 800) {
+        open(longBefore = true)
+        val held = CompletableDeferred<Unit>().also { volume.held = it }
+        onNodeWithContentDescription("Previous chapter").performClick()
+        waitFor { volume.wentOn == 1 }
+        slideTo(3)
+        settle()
+        held.complete(Unit)
+        settle()
+        assertEquals("c11", ui.reading?.itemId)
     }
 
     @Test fun theWayToAFarPreviousChapterGoesOnWhereThePageNamesIt() {

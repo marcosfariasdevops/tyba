@@ -4,7 +4,6 @@ import androidx.room.Room
 import androidx.sqlite.driver.bundled.BundledSQLiteDriver
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.EntryRef
-import io.gitlab.marcosfariasdev.tyba.extensionapi.Item
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.DownloadEntry
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.DownloadKind
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.DownloadStatus
@@ -21,7 +20,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.toDownloadEntry
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.reader.SkipReadPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.reader.workReaderPref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.series.ChapterVisit
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.series.EntriesAhead
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.series.SeriesRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.tempDirectory
 import io.gitlab.marcosfariasdev.tyba.testing.FakeDownloadHost
@@ -74,6 +73,18 @@ globalThis.extension = {
   },
   async pages(itemId) { return { images: [{ url: "https://example.org/" + itemId + "/1.png" }] }; } };"""
 
+// why: one volume of twelve pages, a chapter on each, more than a lookup that nobody asked for reads
+private const val ONE_A_PAGE_BUNDLE = """
+globalThis.extension = {
+  async series(id) { return { id, title: "Comic", url: "u", type: "comic", sections: [ { id: "v1", title: "Volume 1", number: 1 } ] }; },
+  async section(seriesId, sectionId, cursor) {
+    const n = Number(cursor || 1);
+    return { items: [{ id: "c" + n, type: "comic", title: "Chapter " + n, url: "u", entry: { seriesId: "cm", seriesTitle: "Comic", sectionId: "v1", section: 1, number: n } }], nextCursor: n < 12 ? String(n + 1) : undefined };
+  },
+  async pages(itemId) { return { images: [{ url: "https://example.org/" + itemId + "/1.png" }] }; } };"""
+
+private fun paged(n: Int) = PlayItem(SRC, "c$n", ContentType.COMIC, "Chapter $n", "u", entry = EntryRef("cm", "Comic", "v1", 1, n.toDouble()))
+
 // why: an Error (out of memory, a broken JVM) is not an Exception, so a test throws one of its own
 private class SourceFatal : Error("fatal")
 
@@ -88,14 +99,9 @@ private class FailingSource(private val real: SeriesRepository, private val fail
         }
     }
 
-    override suspend fun nextEntry(source: String, ref: EntryRef, currentId: String, visit: ChapterVisit?): Item? {
+    override suspend fun entriesAhead(source: String, ref: EntryRef, currentId: String, count: Int, skipRead: Boolean): EntriesAhead {
         check(ref)
-        return real.nextEntry(source, ref, currentId, visit)
-    }
-
-    override suspend fun nextUnreadEntry(source: String, ref: EntryRef, currentId: String, visit: ChapterVisit?): Item? {
-        check(ref)
-        return real.nextUnreadEntry(source, ref, currentId, visit)
+        return real.entriesAhead(source, ref, currentId, count, skipRead)
     }
 }
 
@@ -255,6 +261,18 @@ class SeriesManagerTest {
         t.m.readAlong(t.opened(2))
         assertEquals(setOf("c2", "c3", "c4", "c5"), t.dao.list().map { it.itemId }.toSet(), "c1 read and deleted; c2 open, c3 next, c4 pinned, c5 unread")
         assertTrue(t.lib.prefs.prefValue(RemovedDownloadsPref).isEmpty(), "a chapter read on is not a removal")
+    }
+
+    @Test fun chaptersAheadThatAreNotKnownAreNotDeletedAsRead() = runBlocking<Unit> {
+        val t = SeriesEnv(ONE_A_PAGE_BUNDLE)
+        t.lib.prefs.set(DeleteReadPref, true)
+        t.lib.prefs.set(DownloadAheadPref, 3)
+        for (n in listOf(1, 8, 9)) {
+            t.dao.upsert(paged(n).toDownloadEntry(DownloadKind.ARCHIVE, audioOnly = false, height = null, nowMillis = 1).copy(status = DownloadStatus.DONE))
+            t.finish("c$n")
+        }
+        t.m.readAlong(HistoryEntry(SRC, "c7", ContentType.COMIC, "Chapter 7", "u", lastWatchedAtMillis = 2, entry = paged(7).entry))
+        assertEquals(setOf("c8", "c9"), t.dao.list().map { it.itemId }.toSet(), "the walk stops at page five, so only what comes before the open chapter is known to be read on from")
     }
 
     private fun theWatchGoesOnAfter(failure: () -> Throwable) = runBlocking<Unit> {

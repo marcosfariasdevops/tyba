@@ -24,6 +24,7 @@ import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.sync.Mutex
@@ -196,12 +197,113 @@ globalThis.extension = {
         assertEquals(pagesOf("v2", 1..8), pages())
     }
 
-    @Test fun aRefreshOfTheVolumeDropsThePagesKept() = check(long) { series, _ ->
+    @Test fun aRefreshThatChangesTheVolumeDropsThePagesKept() = check(long) { series, _ ->
         series.next("v1-15")
         series.sectionEntries(SRC, "w", "v1")
         pages()
         assertEquals("v1-16", series.next("v1-15"))
+        assertEquals(emptyList(), pages(), "the first page is as it was")
+        added = setOf("v1/1")
+        series.sectionEntries(SRC, "w", "v1")
+        pages()
+        assertEquals("v1-16", series.next("v1-15"))
         assertEquals(pagesOf("v1", 2..8), pages())
+    }
+
+    /** What Continue offers after [id], finished: the entry's id. */
+    private suspend fun TestGraph.continueAfter(id: String): String? {
+        finish(id)
+        return continued()
+    }
+
+    private suspend fun TestGraph.continued(): String? = seriesRepository.seriesContinue(SRC, "w").first()?.item?.itemId
+
+    private suspend fun TestGraph.finish(id: String) = history.markWatched(PlayItem(SRC, id, ContentType.COMIC, id, "https://example.org/$id", entry = ref(id).copy(number = id.substringAfter('-').toDouble())))
+
+    @Test fun continueAsksForFivePagesAndGoesOnFromThemTheNextTime() = check(long) { _, l ->
+        assertEquals("v1-21", l.continueAfter("v1-21"), "not the end: the entry read last, whose Next goes on")
+        assertEquals(pagesOf("v1", 1..5), pages())
+        assertEquals("v1-21", l.continued())
+        assertEquals(emptyList(), pages(), "the page opened again")
+        now += 61_000
+        assertEquals("v1-21", l.continued())
+        assertEquals(pagesOf("v1", 6..10), pages())
+        now += 61_000
+        assertEquals("v1-22", l.continued())
+        assertEquals(pagesOf("v1", 11..11), pages())
+        assertEquals("v1-22", l.continued())
+        assertEquals(emptyList(), pages())
+    }
+
+    @Test fun continueFindsWhatAReaderReadMeanwhile() = check(long) { series, l ->
+        assertEquals("v1-21", l.continueAfter("v1-21"))
+        series.next("v1-21")
+        pages()
+        assertEquals("v1-22", l.continued())
+        assertEquals(emptyList(), pages())
+    }
+
+    @Test fun continueCountsThePagesOfEveryVolumeTogether() = check(bundle(mapOf("v1" to 1, "v2" to 12))) { _, l ->
+        assertEquals("v2-1", l.continueAfter("v1-2"), "found, though the volume has pages that were not asked for")
+        assertEquals(pagesOf("v1", 1..1) + pagesOf("v2", 1..4), pages())
+    }
+
+    @Test fun twoContinuesAtOnceAreOneLookup() = check(long) { _, l ->
+        l.finish("v1-21")
+        val both = elsewhere()
+        assertEquals(listOf("v1-21", "v1-21"), List(2) { both.async { l.continued() } }.awaitAll())
+        assertEquals(pagesOf("v1", 1..5), pages())
+        both.cancel()
+    }
+
+    @Test fun anEntryItsVolumeNoLongerListsIsNotLookedForAgain() = check(long) { series, l ->
+        assertNull(series.next("v1-99"))
+        assertEquals(pagesOf("v1", 1..12), pages())
+        now += 61_000
+        assertNull(l.continueAfter("v1-99"))
+        assertEquals(emptyList(), pages(), "nobody asked")
+        assertNull(series.next("v1-99"))
+        assertEquals(pagesOf("v1", 12..12), pages(), "a person did: only the page where a new entry shows up")
+        now += 31 * 60_000
+        assertEquals("v1-99", l.continueAfter("v1-99"))
+        assertEquals(pagesOf("v1", 1..5), pages(), "after the reuse window it is looked for once more")
+    }
+
+    @Test fun anEntryThatShowsUpIsNoLongerTakenForMissing() = check(long) { series, l ->
+        assertNull(series.next("v1-25"))
+        now += 61_000
+        added = setOf("v1/12")
+        assertEquals("v2-1", series.next("v1-25"))
+        assertEquals("v2-1", l.continueAfter("v1-25"))
+    }
+
+    @Test fun downloadAheadWalksOnceForAllItsChapters() = check(long) { series, l ->
+        l.prefs.set(ReusePagesPref, ReusePages.OFF)
+        val ahead = series.entriesAhead(SRC, ref("v1-3"), "v1-3", 5)
+        assertEquals((4..8).map { "v1-$it" } to true, ahead.items.map { it.id } to ahead.complete)
+        assertEquals(pagesOf("v1", 1..4), pages())
+    }
+
+    @Test fun downloadAheadStopsShortAndSaysSo() = check(long) { series, l ->
+        l.finish("v1-6")
+        val ahead = series.entriesAhead(SRC, ref("v1-5"), "v1-5", 20, skipRead = true)
+        assertEquals((7..10).map { "v1-$it" } to false, ahead.items.map { it.id } to ahead.complete)
+        assertEquals(pagesOf("v1", 1..5), pages())
+        now += 61_000
+        assertEquals((7..20).map { "v1-$it" }, series.entriesAhead(SRC, ref("v1-5"), "v1-5", 20, skipRead = true).items.map { it.id })
+        assertEquals(pagesOf("v1", 6..10), pages())
+    }
+
+    @Test fun aLookupNobodyAskedForLeavesThePagesKeptWhenItFails() = check(long) { series, l ->
+        series.next("v1-3")
+        now += 61_000
+        pages()
+        down = setOf("v1/3")
+        assertNull(l.continueAfter("v1-4"))
+        down = emptySet()
+        pages()
+        assertEquals("v1-5", series.next("v1-4"))
+        assertEquals(pagesOf("v1", 3..3), pages())
     }
 
     @Test fun pagesAreReusedAsLongAsTheSettingSays() = check(long) { series, l ->

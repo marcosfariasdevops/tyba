@@ -276,15 +276,15 @@ class ComicTest {
         assertFailsWith<IllegalArgumentException> { workReaderPref(ReadingModePref, SOURCE, "cm") }
     }
 
-    @Test fun nextUnreadEntrySkipsFinishedChaptersAcrossVolumes() = runBlocking<Unit> {
+    @Test fun skippingReadChaptersGoesAcrossVolumes() = runBlocking<Unit> {
         val l = graph()
         l.history.recordPageProgress(chapter("c2", 1, 2.0), 4, 5)
-        assertEquals("c10", l.seriesRepository.nextUnreadEntry(SOURCE, ref(1, 1.0), "c1")!!.id, "c2 was read to its last page")
+        assertEquals("c10", l.seriesRepository.readerNext(SOURCE, ref(1, 1.0), "c1", skipRead = true)!!.id, "c2 was read to its last page")
         l.history.recordPageProgress(chapter("c10", 2, 10.0), 0, 8)
-        assertEquals("c10", l.seriesRepository.nextUnreadEntry(SOURCE, ref(1, 1.0), "c1")!!.id, "a chapter only started is not skipped")
+        assertEquals("c10", l.seriesRepository.readerNext(SOURCE, ref(1, 1.0), "c1", skipRead = true)!!.id, "a chapter only started is not skipped")
         l.history.recordPageProgress(chapter("c10", 2, 10.0), 7, 8)
         l.history.recordPageProgress(chapter("c10.5", 2, 10.5), 2, 3)
-        assertNull(l.seriesRepository.nextUnreadEntry(SOURCE, ref(1, 1.0), "c1"), "every later chapter is finished")
+        assertNull(l.seriesRepository.readerNext(SOURCE, ref(1, 1.0), "c1", skipRead = true), "every later chapter is finished")
         l.scope.cancel()
     }
 
