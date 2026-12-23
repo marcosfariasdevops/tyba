@@ -26,7 +26,6 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.style.TextAlign
 import io.gitlab.marcosfariasdev.tyba.featurereader.resources.ReaderRes
 import io.gitlab.marcosfariasdev.tyba.featurereader.resources.reader_chapters_failed
@@ -66,7 +65,7 @@ internal fun ReaderChapters(current: PlayItem, terms: Terms, load: suspend (furt
         found = read(asks > 0)
         loading = false
     }
-    ReaderPanel(stringResource(terms.entry.titleRes()), stringResource(CoreRes.string.common_close), onDismiss, Modifier.testTag("reader-chapters")) { close ->
+    ReaderPanel(stringResource(terms.entry.titleRes()), stringResource(CoreRes.string.common_close), onDismiss, "reader-chapters") { close ->
         val list = found
         val none = list == null || (list.items.isEmpty() && list.end == ChapterListEnd.FAILED)
         when {

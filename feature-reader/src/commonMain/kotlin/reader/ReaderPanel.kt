@@ -41,12 +41,14 @@ import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.input.key.type
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.isTraversalGroup
 import androidx.compose.ui.semantics.paneTitle
@@ -80,20 +82,20 @@ private fun panelIsBeside(): Boolean = paneSizeClass(readerWidth() - PANEL_SPACE
 
 /**
  * A reader's settings, contents or chapters under a [title]: a side panel over the page's trailing edge where the window has room for it, which leaves the page
- * in sight and in use, else a bottom sheet. [content] gets a function that closes the panel, calls [onDismiss], and then what it is given.
+ * in sight and in use, else a bottom sheet, either of them tagged [tag]. [content] gets a function that closes the panel, calls [onDismiss], and then what it is given.
  */
 @Composable
 internal fun ReaderPanel(
     title: String,
     closeLabel: String,
     onDismiss: () -> Unit,
-    modifier: Modifier = Modifier,
+    tag: String,
     content: @Composable ColumnScope.(close: (then: () -> Unit) -> Unit) -> Unit,
-) = if (panelIsBeside()) SidePanel(title, closeLabel, onDismiss, modifier, content) else SheetPanel(title, closeLabel, onDismiss, modifier, content)
+) = if (panelIsBeside()) SidePanel(title, closeLabel, onDismiss, tag, content) else SheetPanel(title, closeLabel, onDismiss, tag, content)
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun SheetPanel(title: String, closeLabel: String, onDismiss: () -> Unit, modifier: Modifier, content: @Composable ColumnScope.(close: (then: () -> Unit) -> Unit) -> Unit) {
+private fun SheetPanel(title: String, closeLabel: String, onDismiss: () -> Unit, tag: String, content: @Composable ColumnScope.(close: (then: () -> Unit) -> Unit) -> Unit) {
     // why: half open, the sheet hides most of what it holds
     val sheet = rememberBottomSheetState(SheetValue.Hidden, setOf(SheetValue.Hidden, SheetValue.Expanded))
     val scope = rememberCoroutineScope()
@@ -103,7 +105,7 @@ private fun SheetPanel(title: String, closeLabel: String, onDismiss: () -> Unit,
             then()
         }
     }
-    ModalBottomSheet(onDismiss, sheetState = sheet, modifier = modifier) {
+    ModalBottomSheet(onDismiss, Modifier.testTag(tag), sheetState = sheet) {
         // why: a desktop sheet has no back gesture and grows past the middle of the window, so it gets its own close button
         PanelTitle(title, closeLabel, Modifier.padding(horizontal = Spacing.gutter)) { close {} }
         content(close)
@@ -111,7 +113,7 @@ private fun SheetPanel(title: String, closeLabel: String, onDismiss: () -> Unit,
 }
 
 @Composable
-private fun SidePanel(title: String, closeLabel: String, onDismiss: () -> Unit, surfaceModifier: Modifier, content: @Composable ColumnScope.(close: (then: () -> Unit) -> Unit) -> Unit) {
+private fun SidePanel(title: String, closeLabel: String, onDismiss: () -> Unit, tag: String, content: @Composable ColumnScope.(close: (then: () -> Unit) -> Unit) -> Unit) {
     val shown = remember { MutableTransitionState(false).apply { targetState = true } }
     var closed by remember { mutableStateOf<(() -> Unit)?>(null) }
     val close: (() -> Unit) -> Unit = { then ->
@@ -119,6 +121,7 @@ private fun SidePanel(title: String, closeLabel: String, onDismiss: () -> Unit, 
         shown.targetState = false
     }
     val focus = remember { FocusRequester() }
+    var takesFocus by remember { mutableStateOf(false) }
     val reduce = reduceMotion()
     val then = closed
     if (then != null && shown.isIdle && !shown.currentState) {
@@ -137,16 +140,20 @@ private fun SidePanel(title: String, closeLabel: String, onDismiss: () -> Unit, 
             // why: the keys work the panel once it is open, as they do in a sheet; the page takes them back when it closes or is tapped. The panel takes them a frame after it is placed
             LaunchedEffect(focus) {
                 withFrameNanos {}
-                focus.requestFocus()
+                // why: after a touch on Android a button or tab takes no focus, and with none in the panel the page would keep the keys, its Esc included; so the panel takes it itself
+                if (!focus.requestFocus()) {
+                    takesFocus = true
+                    focus.requestFocus()
+                }
             }
             Surface(
-                surfaceModifier.width(Sizes.sidePanel).fillMaxHeight().semantics {
+                Modifier.testTag(tag).width(Sizes.sidePanel).fillMaxHeight().semantics {
                     paneTitle = title
                     isTraversalGroup = true
                 }.onKeyEvent { e ->
                     // why: the page, which has the reader's own Esc, is beside the panel and does not get the keys pressed in it
                     (e.type == KeyEventType.KeyDown && e.key == Key.Escape).also { if (it) close {} }
-                }.focusRequester(focus).focusGroup(),
+                }.focusRequester(focus).focusProperties { if (takesFocus) canFocus = true }.focusGroup(),
                 shape = MaterialTheme.shapes.extraLarge,
                 color = MaterialTheme.colorScheme.surfaceContainer,
                 shadowElevation = BAR_SHADOW,

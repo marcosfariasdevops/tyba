@@ -243,7 +243,7 @@ fun BookSettingsSheet(
     val seriesId = item.entry?.seriesId
     var tab by rememberSaveable { mutableStateOf(BookSettingsTab.TEXT) }
     val flow = rememberReaderPref(prefs, BookFlowPref, item).value
-    ReaderPanel(stringResource(ReaderRes.string.book_settings), stringResource(ReaderRes.string.reader_settings_close), onDismiss, Modifier.testTag("book-settings")) { close ->
+    ReaderPanel(stringResource(ReaderRes.string.book_settings), stringResource(ReaderRes.string.reader_settings_close), onDismiss, "book-settings") { close ->
         SecondaryTabRow(tab.ordinal, containerColor = Color.Transparent) {
             BookSettingsTab.entries.forEach { t ->
                 Tab(t == tab, { tab = t }, Modifier.testTag("book-tab-${t.name}"), text = { Text(stringResource(t.title), maxLines = 1, overflow = TextOverflow.Ellipsis) })

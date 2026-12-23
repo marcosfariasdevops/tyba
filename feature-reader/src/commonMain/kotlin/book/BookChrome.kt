@@ -141,7 +141,7 @@ fun BookBottomBar(
         rtl,
         onSeek,
         label = { percentLabel(it, length) },
-        Modifier.testTag("book-slider"),
+        tag = "book-slider",
         after = {
             Box {
                 Text(stringResource(CoreRes.string.book_row_percent, 100), Modifier.alpha(0f).clearAndSetSemantics {}, style = MaterialTheme.typography.labelLarge)
