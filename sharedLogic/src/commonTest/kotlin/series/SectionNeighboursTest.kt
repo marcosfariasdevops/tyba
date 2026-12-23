@@ -16,6 +16,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.manifest
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
 import io.gitlab.marcosfariasdev.tyba.testing.TestGraph
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
@@ -96,6 +97,9 @@ globalThis.extension = {
         }
     }
 
+    // why: a parameter with the default, because detekt's InjectDispatcher flags Dispatchers.Default used in a body
+    private fun elsewhere(dispatcher: CoroutineDispatcher = Dispatchers.Default) = CoroutineScope(dispatcher)
+
     private val long = bundle(mapOf("v1" to 12, "v2" to 8, "v3" to 1))
 
     private fun ref(id: String) = EntryRef("w", "Work", id.substringBefore('-'), id.substringBefore('-').drop(1).toInt())
@@ -131,7 +135,7 @@ globalThis.extension = {
     }
 
     @Test fun twoLookupsAtOnceAskForAPageOnce() = check(long) { series, _ ->
-        val both = CoroutineScope(Dispatchers.Default)
+        val both = elsewhere()
         assertEquals(listOf("v1-14", "v1-16"), listOf(both.async { series.previous("v1-15") }, both.async { series.next("v1-15") }).awaitAll())
         assertEquals(pagesOf("v1", 1..8), pages())
         both.cancel()
@@ -213,7 +217,7 @@ globalThis.extension = {
 
     @Test fun aLookupLeftAsksForNothingMore() = check(long) { series, _ ->
         val held = CompletableDeferred<Unit>().also { gate = it }
-        val lookup = CoroutineScope(Dispatchers.Default).launch {
+        val lookup = elsewhere().launch {
             series.next("v1-15")
             awaitCancellation()
         }
