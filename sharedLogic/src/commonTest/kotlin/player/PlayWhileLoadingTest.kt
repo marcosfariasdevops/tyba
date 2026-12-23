@@ -11,16 +11,22 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.Keys
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.lenientJson
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.manifest
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.Handoff
 import io.gitlab.marcosfariasdev.tyba.testing.TestGraph
 import io.gitlab.marcosfariasdev.tyba.testing.TestThreads
 import io.gitlab.marcosfariasdev.tyba.testing.testGraph
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.withTimeout
 import kotlinx.serialization.encodeToString
@@ -144,6 +150,50 @@ class PlayWhileLoadingTest {
     @Test fun playDuringTheLoadOfAnItemTakenUpPausedStartsIt() = player {
         loadB { controller.prepare(b) }
         controller.togglePlay()
+        finishLoad()
+        assertTrue(engine.state.value.playing)
+    }
+
+    @Test fun theSleepTimerThatRunsOutDuringTheLoadHolds() = player {
+        playA(ended = false)
+        loadB()
+        controller.sleepTimer.start(0)
+        controller.sleepTimer.state.await { it == SleepState.Off }
+        finishLoad()
+        assertFalse(engine.state.value.playing)
+    }
+
+    @Test fun anotherDeviceThatStartsPlayingDuringTheLoadPausesIt() = player {
+        playA(ended = false)
+        loadB()
+        val requests = MutableStateFlow(0L)
+        // why: unconfined, so the request is carried out before its assignment returns
+        val handoff = CoroutineScope(Dispatchers.Unconfined).launch { Handoff(graph.deviceSync, graph.watchTogether, graph.prefs, graph.clock, controller, emptyFlow(), requests).run { } }
+        requests.subscriptionCount.await { it > 0 }
+        requests.value = 1
+        finishLoad()
+        handoff.cancelAndJoin()
+        assertFalse(engine.state.value.playing)
+    }
+
+    @Test fun aVideoWhoseWindowGoesDuringItsLoadIsReadyPaused() = player {
+        playA(ended = false)
+        loadB()
+        controller.pauseUnseen()
+        finishLoad()
+        assertFalse(engine.state.value.playing)
+        controller.togglePlay()
+        controller.pauseUnseen()
+        assertFalse(engine.state.value.playing)
+    }
+
+    @Test fun whatOnlySoundsGoesOnWithoutItsWindow() = player {
+        playA(ended = false)
+        controller.pauseUnseen()
+        assertTrue(engine.state.value.playing)
+        graph.prefs.set(AudioOnlyPref, true)
+        loadB()
+        controller.pauseUnseen()
         finishLoad()
         assertTrue(engine.state.value.playing)
     }

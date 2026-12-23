@@ -10,6 +10,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Repo
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.Keys
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.lenientJson
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.manifest
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.history.HistoryPausedPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.queue.pointerIndex
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefScope
@@ -203,6 +204,24 @@ class AutoplayTest {
         assertFalse(engine.state.value.playing)
         controller.next()
         assertEquals("b", item)
+    }
+
+    /** With the history paused nothing remembers the part, so only the player knows which one failed. */
+    @Test fun playAndTryAgainOnAFailedPartStartThatPartAgain() = listOf<Fixture.() -> Unit>({ controller.togglePlay() }, { controller.retry() }).forEach { again ->
+        player(true) {
+            graph.prefs.set(HistoryPausedPref, true)
+            controller.play(work("film"))
+            controller.playPart(1)
+            controller.nowPlaying.await { it?.partIndex == 1 }
+            engine.state.update { it.copy(error = "the network went away", playing = false) }
+            controller.nowPlaying.await { it?.error != null }
+            again()
+            engine.loadCount.await { it == 3 }
+            assertEquals("p2", loaded)
+            controller.nowPlaying.await { it?.loading == false && it.error == null }
+            assertEquals(1, controller.nowPlaying.value?.partIndex)
+            assertTrue(engine.state.value.playing)
+        }
     }
 
     @Test fun partsThatAreEpisodesFollowTheSetting() {

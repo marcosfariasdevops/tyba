@@ -193,6 +193,29 @@ class AdmittedPeersTest {
         scope.coroutineContext[kotlinx.coroutines.Job]?.cancel()
     }
 
+    // why: what this device plays is published once it is loaded, so only the player knows whether the request has something to pause
+    @Test fun aPeerThatStartsPlayingAsksForThePauseWhateverThisDeviceTold() = runBlocking<Unit> {
+        val a = peers("a")
+        val b = peers("b")
+        for ((x, other) in listOf(a to "b", b to "a")) {
+            x.store.start(x.id)
+            x.library.db.sync().putPeer(SyncPeer(other))
+        }
+        val pipe = Pipe()
+        val scope = CoroutineScope(threads.dispatcher)
+        val hello = { name: String -> Message.Hello(name, io.gitlab.marcosfariasdev.tyba.sharedlogic.database.DB_VERSION) }
+        scope.launch { a.admitted.sync(pipe.a, "b", hello("B")) { true } }
+        scope.launch { b.admitted.sync(pipe.b, "a", hello("A")) { true } }
+        val item = WireItem("yt", "v", ContentType.VIDEO, "V", "u")
+        for (position in listOf(1_000L, 2_000L)) {
+            a.admitted.publish(RemotePlayback("a", "A", item, position, playing = true, atMillis = position))
+            soon { b.records.remote.value["a"]?.takeIf { it.positionMillis == position } }
+        }
+        assertEquals(1, b.admitted.pauseRequests.value)
+        pipe.cut()
+        scope.coroutineContext[kotlinx.coroutines.Job]?.cancel()
+    }
+
     @Test fun aReconnectWhileBothPlayPausesNeither() = runBlocking<Unit> {
         val a = peers("a")
         val b = peers("b")
