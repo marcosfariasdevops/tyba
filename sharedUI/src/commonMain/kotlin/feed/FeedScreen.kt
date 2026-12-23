@@ -154,6 +154,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.entryCountText
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.entryRangesText
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.gridLayout
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.itemLabel
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.justified
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.justifiedPlan
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.loadingSkeletons
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.masked
@@ -1057,9 +1058,6 @@ private fun ArchiveBanner(onEnable: () -> Unit, onLater: () -> Unit) {
 /** Why the gate emptied the stored rows of [list] (the ViewModel's [hiddenBy]), live; read only where the empty state asks. */
 @Composable
 private fun rememberHiddenBy(list: StoredList, hiddenBy: (StoredList) -> Flow<HiddenBy?>): HiddenBy? = remember(list) { hiddenBy(list) }.collectAsStateWithLifecycle(null).value
-
-/** Recent mixes shapes in justified rows; a list, and one card per row, keep columns of one width. */
-private val GridLayout.justified: Boolean get() = !list && (density.columns == null || columns > 1)
 
 /** One card of Recent's mixed grid: an entry on its own or the group of a work's entries. */
 private sealed interface FeedCell {

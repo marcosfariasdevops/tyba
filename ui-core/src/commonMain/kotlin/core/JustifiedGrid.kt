@@ -39,6 +39,9 @@ private val ROOMY_CARD = 180.dp
 @Immutable
 data class RowRule(val target: Dp, val gap: Dp, val maxPerRow: Int = Int.MAX_VALUE)
 
+/** Whether a grid that mixes shapes (the Feed's Recent, History) puts them in justified rows; a list, and one card per row, keep columns of one width. */
+val GridLayout.justified: Boolean get() = !list && (density.columns == null || columns > 1)
+
 /**
  * The [RowRule] of a [layout] whose rows are [width] wide (docs/ui.md). Auto aims at one row height, taller with a larger font
  * ([fontScale]), so a narrow cover still holds its words; a picked column count is the number of videos in a row and the most cards of any shape.

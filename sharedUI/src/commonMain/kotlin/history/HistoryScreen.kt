@@ -97,6 +97,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.entryNumberText
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.entryRangesText
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.gridLayout
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.itemLabel
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.justified
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.justifiedPlan
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.loadingSkeletons
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.metaLine
@@ -290,9 +291,6 @@ private fun HistoryActions(state: HistoryUiState, width: Dp, events: HistoryEven
         if (viewOpen) ViewOptions(LayoutScreen.HISTORY, state.density, width, events.onDensity, { viewOpen = false })
     }
 }
-
-/** History mixes shapes in justified rows, as the Feed's Recent does; a list, and one card per row, keep columns of one width. */
-private val GridLayout.justified: Boolean get() = !list && (density.columns == null || columns > 1)
 
 /** The shapes of the first load: a video's, the most common card. */
 private val LoadingAspects = List(12) { CardShape.LANDSCAPE.aspect }
