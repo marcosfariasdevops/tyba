@@ -1,6 +1,6 @@
 # Player
 
-How playback, its controls, the video page, previews, gestures, comments, subtitles, live rewind and the readers' audio behave.
+How playback, autoplay, its controls, the video page, previews, gestures, comments, subtitles, live rewind and the readers' audio behave.
 
 ## Pipeline
 
@@ -32,6 +32,9 @@ sequenceDiagram
         Eng-->>PC: EngineState ticks (onState) and EngineEvent.Ended
         PC->>HR: recordProgress(item, positionMillis, durationMillis, live)
         HR->>HR: upsert row in history (part_progress for parts)
+        opt Ended
+            PC->>PC: next() for a part, else with AutoplayPref on, or pause()
+        end
         Note over HR,Sync: SQLite triggers write sync_log, peers pull by seq
     end
 ```
@@ -74,9 +77,19 @@ flowchart TB
 - Volume boost 100% to 200% (`volume-max=200` in libmpv, `LoudnessEnhancer` in Media3).
 - Subtitle appearance: text scale 50% to 200% (chips 75% to 175%), background opacity 0% to 100% (65% by default), delay -10 s to +10 s in libmpv and 0 to +10 s on Android (delayed cue emission).
 
+## Autoplay
+
+What plays by itself once an item ends. The setting `player.autoplay` (`AutoplayPref`) is on by default, syncs and is backed up; the controller reads it at each end, so it holds in the background and on both engines, which only ever hold the one item.
+
+- In this order: the sleep timer at the end of the item stops there, Repeat plays the item again, the next part of the same work follows, then the queue's next item, then the next episode. Only the last two need autoplay on. Parts that are episodes (`PartsKind.EPISODES`) count as episodes, except in an audiobook, which is one work.
+- With it off the item is saved as finished and stays, paused at its end, and the queue does not move. Next (in the app, the notification or a media key) and a pick from a list play as ever. Play starts the item again from its beginning, or from where a seek left it.
+- Whatever the setting, an item that fails to start or stops before its end leads nowhere, and what the source relates to an item never starts by itself.
+- The switch is in Settings > Playback > Video and audio, and in the player's panel over the queue and the episodes, beside or below the video and on the audio page, and over the queue in full screen. A work's own parts and the related items have none, as it does not rule them.
+- A [watch session](#watch-together) follows its host's autoplay and not this one, and the panel's switch is away while it runs.
+
 ## Watch together
 
-Each participant opens the session's video, live stream or music through their own library and extensions. The [watch session](watch-together.md) controls the item, play state, seek position and speed. The host chooses what opens next through the shared session queue, Previous, Next or end-of-item autoplay; the queue is separate from everyone's personal queue and can mix videos, live items, music, comics and books, each opening in the player or the reader. Repeat can be off, item or queue, and autoplay follows the host's setting. A guest with permission to change the current item can open a live stream, video, track, comic or book directly. Automatic segment skips use the current host's settings and send a shared seek. Manual skips and undo also send shared seeks.
+Each participant opens the session's video, live stream or music through their own library and extensions. The [watch session](watch-together.md) controls the item, play state, seek position and speed. The host chooses what opens next through the shared session queue, Previous, Next or end-of-item autoplay; the queue is separate from everyone's personal queue and can mix videos, live items, music, comics and books, each opening in the player or the reader. Repeat can be off, item or queue, and autoplay follows the session's own switch, which the host sets in its queue, whatever each device's [Autoplay](#autoplay) says. A guest with permission to change the current item can open a live stream, video, track, comic or book directly. Automatic segment skips use the current host's settings and send a shared seek. Manual skips and undo also send shared seeks.
 
 Loop, A–B repeat and the sleep timer are off during the session. Automatic device-sync handoff leaves the session playback alone. Frame step works locally while paused. Volume, mute, quality, tracks and audio-only mode remain local. Leaving the session restores direct playback controls and the local playback speed.
 

@@ -99,6 +99,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.TunnelServersPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.TunnelSourcePref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.AudioLanguagePref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.AudioQualityPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.AutoplayPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.CaptionsLanguagePref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.KeepAwakePref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.MusicAudioOnlyPref
@@ -413,6 +414,8 @@ import io.gitlab.marcosfariasdev.tyba.uicore.resources.playback_audio
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.playback_audio_hint
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.playback_audio_quality
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.playback_audio_quality_hint
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.playback_autoplay
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.playback_autoplay_hint
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.playback_captions
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.playback_captions_hint
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.playback_keep_awake
@@ -487,6 +490,7 @@ import io.gitlab.marcosfariasdev.tyba.uicore.resources.settings_shows_once_hidde
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.settings_shows_once_removed
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.settings_shows_once_server
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.settings_words_accessibility
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.settings_words_autoplay
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.settings_words_changelog
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.settings_words_diagnostics
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.settings_words_doh
@@ -645,6 +649,7 @@ class Setting private constructor(
         val playbackQuality = add(SettingsSection.QUALITY, CoreRes.string.playback_quality, CoreRes.string.playback_quality_hint, pref = QualityPref)
         val playbackAudioQuality = add(SettingsSection.QUALITY, CoreRes.string.playback_audio_quality, CoreRes.string.playback_audio_quality_hint, pref = AudioQualityPref)
         val playbackMusicAudioOnly = add(SettingsSection.QUALITY, CoreRes.string.playback_music_audio_only, CoreRes.string.playback_music_audio_only_hint, pref = MusicAudioOnlyPref)
+        val playbackAutoplay = add(SettingsSection.QUALITY, CoreRes.string.playback_autoplay, CoreRes.string.playback_autoplay_hint, pref = AutoplayPref, words = CoreRes.string.settings_words_autoplay)
         val playbackSkipSilence = add(SettingsSection.QUALITY, CoreRes.string.playback_skip_silence, CoreRes.string.playback_skip_silence_hint, pref = SkipSilencePref)
         val playbackKeepAwake = add(SettingsSection.QUALITY, CoreRes.string.playback_keep_awake, CoreRes.string.playback_keep_awake_hint, pref = KeepAwakePref, words = CoreRes.string.settings_words_keep_awake)
         val playbackNormalizeVolume = add(SettingsSection.QUALITY, CoreRes.string.playback_normalize_volume, CoreRes.string.playback_normalize_volume_hint, pref = NormalizeVolumePref)

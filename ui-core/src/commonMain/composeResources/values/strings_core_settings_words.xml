@@ -58,6 +58,7 @@
     <string name="settings_words_about">version, open source, GitHub, support, help, licence</string>
     <string name="settings_words_mode">dark, light, night</string>
     <string name="settings_words_pause_history">incognito, private mode</string>
+    <string name="settings_words_autoplay">play next, next episode, continue, stop at the end, binge</string>
     <string name="settings_words_keep_awake">screen on, sleep, screen off, timeout</string>
     <string name="settings_words_diagnostics">logs, debug, crash, bug report, error</string>
     <string name="settings_words_changelog">release notes, what is new, version</string>

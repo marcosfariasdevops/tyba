@@ -74,6 +74,9 @@ public const val AUDIO_ONLY_SETTING: String = "player.audioOnly"
 /** "true": music (a MUSIC item, or a source category of "Music") starts audio-only; the player's toggle still turns the video on. */
 public const val MUSIC_AUDIO_ONLY_SETTING: String = "player.musicAudioOnly"
 
+/** "false": what follows an item, from the queue or as the next episode, waits for Next or a pick. */
+public const val AUTOPLAY_SETTING: String = "player.autoplay"
+
 internal fun isMusic(item: PlayItem, detail: Detail?): Boolean = item.type == ContentType.MUSIC || detail?.item?.type == ContentType.MUSIC || detail?.category.equals("Music", ignoreCase = true)
 
 /** The language of the last captions picked; empty means off. */
@@ -131,6 +134,9 @@ public data class NowPlaying(
     val entryIndex: Int? get() = entries.indexOfFirst { it.id == item.itemId }.takeIf { it >= 0 }
     val parts: List<Part> get() = detail?.parts.orEmpty()
     val part: Part? get() = partIndex?.let { parts.getOrNull(it) }
+
+    /** [parts] are episodes, each with its own end for autoplay (docs/player.md); else they are one work, played on to its end, as an audiobook's always are. */
+    val partsAreEpisodes: Boolean get() = detail?.partsKind == PartsKind.EPISODES && item.type != ContentType.AUDIOBOOK
 
     /** Who reads an audiobook aloud (API 1.35.0): the detail's narrators, else its item's; empty when the source does not say. */
     val narrators: List<String> get() = detail?.narrators?.ifEmpty { detail.item.narrators }.orEmpty()
@@ -536,6 +542,8 @@ public class PlayerController internal constructor(
         if (control != null) {
             sendWatch(control, if (playing) Command.Play else Command.Pause)
         } else if (playing) {
+            // why: both engines stay at the end they reached until something seeks, and Play there means the item again
+            if (engine.state.value.ended && _nowPlaying.value?.live != true) startOver()
             engine.play()
         } else {
             engine.pause()
@@ -912,6 +920,14 @@ public class PlayerController internal constructor(
         if (target != null) sendWatch(control, Command.PlayEntry(target.id, autoplay = true))
     }
 
+    private fun startOver() {
+        session?.looped()
+        engine.seekTo(0)
+    }
+
+    /** Whether what follows [np], which ended, starts by itself (docs/player.md, "Autoplay"): the next part of the same work always, an episode or the queue only with the setting on. */
+    private suspend fun goesOn(np: NowPlaying): Boolean = (navigation.nextPart(np) != null && !np.partsAreEpisodes) || prefs.prefValue(AutoplayPref)
+
     public suspend fun close() {
         loadJob?.cancel()
         segmentsJob?.cancel()
@@ -992,8 +1008,7 @@ public class PlayerController internal constructor(
                     return
                 }
                 if (watchControl == null && _loop.value && !np.live) {
-                    session?.looped()
-                    engine.seekTo(0)
+                    startOver()
                     engine.play()
                     return
                 }
@@ -1002,7 +1017,14 @@ public class PlayerController internal constructor(
                 record(np, d, d)
                 saveSession()
                 val control = watchControl
-                if (control != null) advanceWatchAfterEnd(control) else next()
+                if (control != null) {
+                    advanceWatchAfterEnd(control)
+                } else if (goesOn(np)) {
+                    next()
+                } else if (_nowPlaying.value?.playId == np.playId) {
+                    // why: an item picked while this end was saved keeps playing
+                    engine.pause()
+                }
             }
 
             EngineEvent.NextRequested -> next()
