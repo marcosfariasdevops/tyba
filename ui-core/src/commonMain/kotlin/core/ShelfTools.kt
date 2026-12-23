@@ -51,8 +51,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.series.ShelfState
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.series.ShelfVolume
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.series.ShelfWalk
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.series_entries_default
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.series_entries_newest
-import io.gitlab.marcosfariasdev.tyba.uicore.resources.series_entries_oldest
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.series_entries_sort
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.series_entries_tools
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.series_see_all
@@ -114,7 +114,7 @@ private fun SortAction(tools: EntryTools, onReveal: () -> Unit) = Box {
         EntryOrder.entries.forEach { o ->
             val newest = o == EntryOrder.NEWEST_FIRST
             DropdownMenuItem(
-                { Text(stringResource(if (newest) CoreRes.string.series_entries_newest else CoreRes.string.series_entries_oldest)) },
+                { Text(stringResource(if (newest) CoreRes.string.series_entries_newest else CoreRes.string.series_entries_default)) },
                 {
                     open = false
                     if (o != order) {
@@ -126,7 +126,7 @@ private fun SortAction(tools: EntryTools, onReveal: () -> Unit) = Box {
                 Modifier.semantics {
                     role = Role.RadioButton
                     selected = o == order
-                }.testTag(if (newest) "entry-newest" else "entry-oldest"),
+                }.testTag(if (newest) "entry-newest" else "entry-default"),
                 trailingIcon = if (o == order) ({ Icon(Icons.Default.Check, null) }) else null,
             )
         }

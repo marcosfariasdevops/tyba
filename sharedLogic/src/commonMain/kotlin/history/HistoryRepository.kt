@@ -8,7 +8,6 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.Part
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.pref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.TextSearch
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.runCatchingExceptions
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.DoneKey
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.HistoryEntry
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.ItemKey
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.PartProgress
@@ -24,9 +23,11 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.SourceCalls
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.errorText
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.groups.within
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.inbox.consumeInbox
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.DownloadOffer
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.ItemStatus
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.Progress
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.downloadOffer
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.drawn
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.hasDuration
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.progress
@@ -466,9 +467,12 @@ public class RoomHistoryRepository(
         val history = db.history().observeStatus().map { rows ->
             rows.associate { "${it.source}/${it.itemId}" to Progress.of(it.type, it.positionMillis, it.durationMillis, it.finished).let { p -> ItemStatus(p.finished, p.fraction?.drawn()) } }
         }.distinctUntilChanged()
-        fun Flow<List<DoneKey>>.keys() = map { rows -> rows.map { "${it.source}/${it.itemId}" }.toSet() }.distinctUntilChanged()
-        combine(history, db.downloads().observeDoneKeys().keys(), db.downloads().observeWaitingKeys().keys()) { byKey, done, waiting ->
-            (byKey.keys + done + waiting).associateWith { (byKey[it] ?: ItemStatus.NONE).copy(downloaded = it in done, downloading = it in waiting) }
+        val downloads = db.downloads().observeStates().distinctUntilChanged().map { rows -> rows.associate { "${it.source}/${it.itemId}" to downloadOffer(it.status, it.error) } }
+        combine(history, downloads) { byKey, offers ->
+            (byKey.keys + offers.keys).associateWith { key ->
+                val offer = offers[key]
+                (byKey[key] ?: ItemStatus.NONE).copy(downloaded = offer == DownloadOffer.DONE, downloading = offer == DownloadOffer.QUEUED, undownloadable = offer == DownloadOffer.UNAVAILABLE)
+            }
         }.distinctUntilChanged().stateIn(scope, SharingStarted.WhileSubscribed(5_000), emptyMap())
     }
 

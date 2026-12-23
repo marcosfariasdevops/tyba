@@ -293,7 +293,8 @@ internal fun SeriesScreen(
             } else if (isBook) {
                 bookContents(info?.contents, shelfState?.progress?.get(route.seriesId), body.first?.let { book -> { offset: Int -> onPlayFrom(book, offset.toLong()) } })
             } else {
-                seriesBody(body, layout, volumeActions, rating, ownTabs = false, barTools = beside, onPlay)
+                // why: the bar of a selection takes the place of the tools, and a selection is narrowed with them
+                seriesBody(body, layout, volumeActions, rating, ownTabs = false, barTools = beside && shelfState?.selected.isNullOrEmpty(), onPlay)
             }
         }
         val contents = DetailContents(

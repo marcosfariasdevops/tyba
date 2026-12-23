@@ -133,10 +133,10 @@ private fun shelfEntry(b: SeriesBody, st: ShelfState, entry: EntryTranslations, 
 
 /**
  * What every row and card of an entry is: a tap opens it, or picks it while others are picked; a long press or a right click starts a selection where the
- * page has one, else opens the menu; and it reads as one line, with [meta]. It is filled with [fill], or lit under the pointer without one. [content] gets the menu to draw at its button.
+ * page has one, else opens the menu; and it reads as one line, [title] with [meta]. It is filled with [fill], or lit under the pointer without one. [content] gets the menu to draw at its button.
  */
 @Composable
-private fun EntrySurface(e: ShelfEntry, meta: String?, shape: Shape, fill: Color?, modifier: Modifier = Modifier, content: @Composable (menu: @Composable () -> Unit, openMenu: () -> Unit) -> Unit) {
+private fun EntrySurface(e: ShelfEntry, title: String, meta: String?, shape: Shape, fill: Color?, modifier: Modifier = Modifier, content: @Composable (menu: @Composable () -> Unit, openMenu: () -> Unit) -> Unit) {
     val item = e.ui.item
     val menuState = remember { MenuState() }
     val interaction = remember { MutableInteractionSource() }
@@ -148,7 +148,7 @@ private fun EntrySurface(e: ShelfEntry, meta: String?, shape: Shape, fill: Color
     Box(
         modifier.clip(shape).then(if (fill == null) Modifier else Modifier.contrastOutline(shape)).background(fill ?: hoverTone(interaction))
             .mediaGestures(menuState, interaction, e.onClick, e.onSelect)
-            .mediaSemantics(item, if (e.blurred) stringResource(CoreRes.string.sfw_blurred) else e.title, meta.takeUnless { e.blurred }, status, e.ui.status.watched, e.ui.status.downloaded, menuState, true, null, e.picked),
+            .mediaSemantics(item, if (e.blurred) stringResource(CoreRes.string.sfw_blurred) else title, meta.takeUnless { e.blurred }, status, e.ui.status.watched, e.ui.status.downloaded, menuState, true, null, e.picked),
     ) {
         content({ ItemMenu(menuState.atButton, { menuState.atButton = false }, item, e.menu, creatorLink = false, menuSection = e.menuSection) }) { menuState.atButton = true }
         PointerMenu(menuState) { expanded, dismiss -> ItemMenu(expanded, dismiss, item, e.menu, creatorLink = false, menuSection = e.menuSection) }
@@ -198,6 +198,8 @@ internal fun ChapterRow(b: SeriesBody, st: ShelfState, entry: EntryTranslations,
     CompositionLocalProvider(LocalContentColor provides if (lit) scheme.onSecondaryContainer else scheme.onSurface) {
         EntrySurface(
             e,
+            // why: the row draws the number apart from the title, where it is not read out
+            if (e.leadsWithNumber) e.led else e.title,
             meta,
             MaterialTheme.shapes.medium,
             if (lit) scheme.secondaryContainer else scheme.surfaceContainer,
@@ -244,13 +246,23 @@ private fun DownloadMark(e: ShelfEntry) {
     when {
         status.downloaded -> StateMark(Icons.Default.DownloadDone)
         status.downloading -> StateMark(Icons.Default.Downloading)
-        e.play.unavailable == null && e.play.type.downloadable -> IconAction(Icons.Default.Download, stringResource(CoreRes.string.dlmenu_download), { perform(ItemOffer.Download(DownloadOffer.AVAILABLE)) }, tint = quietTone())
+        e.play.unavailable == null && e.play.type.downloadable && !status.undownloadable -> IconAction(Icons.Default.Download, stringResource(CoreRes.string.dlmenu_download), { perform(ItemOffer.Download(DownloadOffer.AVAILABLE)) }, tint = quietTone())
     }
 }
 
 // why: the row says the state itself, so the mark has no name of its own to say twice
 @Composable
 private fun StateMark(icon: ImageVector) = Box(Modifier.size(Sizes.touchTarget), contentAlignment = Alignment.Center) { Icon(icon, null, tint = quietTone()) }
+
+/** The entry has a number its title does not hold. */
+private val ShelfEntry.leadsWithNumber: Boolean get() {
+    val number = play.entry?.number?.let { entryNumberText(it) } ?: return false
+    return !Regex("(?<![\\d.])0*${Regex.escape(number)}(?![\\d.]*\\d)").containsMatchIn(play.title)
+}
+
+/** The title led by the entry's number: "3. Someone else's voice". */
+// why: a masked title says nothing, so neither does its number
+private val ShelfEntry.led: String get() = play.entry?.number?.takeUnless { blurred }?.let { "${entryNumberText(it)}. $title" } ?: title
 
 /** An episode's title and line. */
 private class EpisodeWords(val title: String, val meta: String?, val shown: String?)
@@ -259,9 +271,8 @@ private class EpisodeWords(val title: String, val meta: String?, val shown: Stri
 @Composable
 private fun episodeWords(b: SeriesBody, st: ShelfState, e: ShelfEntry): EpisodeWords {
     val ref = e.play.entry
-    val number = ref?.number?.let { entryNumberText(it) }
     // why: a group of the app's or the user's may hold episodes of several seasons, whose numbers repeat
-    val led = number != null && (st.open?.volume?.kind == VolumeKind.SOURCE || ref.section == null) && !Regex("(?<![\\d.])0*${Regex.escape(number)}(?![\\d.]*\\d)").containsMatchIn(e.play.title)
+    val led = e.leadsWithNumber && (st.open?.volume?.kind == VolumeKind.SOURCE || ref?.section == null)
     val shown = e.entry.shown
     val rest = listOfNotNull(
         ref?.takeUnless { led }?.let { entryLabel(b.terms, it.section, it.number) },
@@ -270,8 +281,7 @@ private fun episodeWords(b: SeriesBody, st: ShelfState, e: ShelfEntry): EpisodeW
         shown.group,
     )
     val line = { new: String? -> (listOfNotNull(e.place, new) + rest).joinToString(" · ").ifEmpty { null } }
-    // why: a masked title says nothing, so neither does its number
-    return EpisodeWords(if (led && !e.blurred) "$number. ${e.title}" else e.title, line(null), line(stringResource(CoreRes.string.series_entry_new).takeIf { e.new }))
+    return EpisodeWords(if (led) e.led else e.title, line(null), line(stringResource(CoreRes.string.series_entry_new).takeIf { e.new }))
 }
 
 /** An episode's picture with its length and how far it is watched, dimmed and checked once watched; a picked one has the selection's mark. */
@@ -301,7 +311,7 @@ internal fun EpisodeEntry(b: SeriesBody, st: ShelfState, entry: EntryTranslation
     CompositionLocalProvider(LocalContentColor provides if (picked) scheme.onSecondaryContainer else scheme.onSurface) {
         val tone = if (e.current && !picked) scheme.primary else LocalContentColor.current
         val outer = if (layout.list) Modifier.padding(horizontal = (layout.inset - Spacing.sm).coerceAtLeast(0.dp)) else Modifier
-        EntrySurface(e, words.meta, MaterialTheme.shapes.largeIncreased, scheme.secondaryContainer.takeIf { picked }, outer.fillMaxWidth().testTag(if (e.current) "episode-current" else "episode")) { menu, openMenu ->
+        EntrySurface(e, words.title, words.meta, MaterialTheme.shapes.largeIncreased, scheme.secondaryContainer.takeIf { picked }, outer.fillMaxWidth().testTag(if (e.current) "episode-current" else "episode")) { menu, openMenu ->
             val text: @Composable () -> Unit = {
                 EntryTitle(e, words.title, tone)
                 Spacer(Modifier.size(2.dp))
