@@ -1,4 +1,5 @@
 <resources>
+    <string name="series_continue_none">上次看完的内容之后没有更多了</string>
     <string name="series_download_nothing">没有新内容可下载</string>
     <string name="series_download_pick">下载…</string>
     <string name="series_download_count">数量</string>

@@ -165,8 +165,11 @@ internal class SeriesFeed(
     }
 }
 
-/** What a series page's Continue plays (ADR 0019): [item], and [resume] when it carries on from history rather than starting the series. */
-public data class SeriesContinue(val item: PlayItem, val resume: Boolean)
+/**
+ * What a series page's Continue shows (ADR 0019): [item], and [resume] when it carries on from history rather than starting the series. Not [known], [item] is the entry
+ * finished last, as what follows it is more pages away than a lookup nobody asked for reads: a press looks for it with [SeriesRepository.entryToContinue].
+ */
+public data class SeriesContinue(val item: PlayItem, val resume: Boolean, val known: Boolean = true)
 
 /** How far the user is in one section of a series: its entries finished and whether one is part read. */
 public data class SectionReads(val finished: Int, val started: Boolean)

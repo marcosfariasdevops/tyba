@@ -54,6 +54,7 @@ import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.mapLatest
+import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
@@ -260,7 +261,8 @@ internal class RoomMediaLinkRepository(
                 if (series.isEmpty()) {
                     flowOf(emptyList())
                 } else {
-                    combine(series.map { (key, type) -> seriesRepository.seriesContinue(key.source, key.refId).map { c -> c?.let { MemberContinue(key, type, it) } } }) { it.filterNotNull() }
+                    // why: each shows as it is found, so a member whose source is slow holds back neither the others nor the page
+                    combine(series.map { (key, type) -> seriesRepository.seriesContinue(key.source, key.refId).map { c -> c?.let { MemberContinue(key, type, it) } }.onStart { emit(null) } }) { it.filterNotNull() }
                 }
             }
         // why: combine takes at most five typed flows, so the six are joined in two typed triples, with no cast from an Array<Any?>

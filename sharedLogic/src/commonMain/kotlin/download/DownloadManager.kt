@@ -6,7 +6,6 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.BookContent
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Detail
 import io.gitlab.marcosfariasdev.tyba.extensionapi.EntryRef
-import io.gitlab.marcosfariasdev.tyba.extensionapi.Item
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ItemKind
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Pages
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Streams
@@ -43,6 +42,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.playbackPrefs
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.reader.PagesUnsupported
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.reader.SkipReadPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.reader.WorkReaderSettings
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.series.EntriesAhead
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.series.SectionWalk
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.series.SeriesRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.series.openable
@@ -639,13 +639,13 @@ public class DownloadManager(
         val count = prefs.prefValue(DownloadAheadPref)
         val deleteRead = prefs.prefValue(DeleteReadPref)
         if (count == 0 && !deleteRead) return
-        val ahead = if (count > 0) aheadOf(row.source, ref, row.itemId, count) else emptyList()
+        val (ahead, complete) = if (count > 0) aheadOf(row.source, ref, row.itemId, count) else EntriesAhead(emptyList(), complete = true)
         if (deleteRead) {
             val work = dao.list().filter { it.source == row.source && it.entry?.seriesId == ref.seriesId }
             val finished = readRows(work).map { it.key }.toSet()
             val keep = ahead.map { it.id }.toSet()
             // why: a chapter read on and deleted is not a removal, so it is not added to the removed list and can be downloaded again
-            readToDelete(work, row.source, ref.seriesId, row.itemId, finished).filter { it.itemId !in keep }.forEach { removeRow(it.source, it.itemId, keepFinished = false) }
+            readToDelete(work, row.source, ref.seriesId, row.itemId, finished).filter { it.itemId !in keep && (complete || it.isBefore(ref)) }.forEach { removeRow(it.source, it.itemId, keepFinished = false) }
         }
         if (ahead.isEmpty()) return
         val removed = prefs.prefValue(RemovedDownloadsPref).map { it.key }.toSet()
@@ -657,11 +657,16 @@ public class DownloadManager(
         kick()
     }
 
-    // why: the same walk as the reader's Next, with the work's "skip read chapters", so the chapters downloaded are the ones it opens
-    private suspend fun aheadOf(source: String, ref: EntryRef, currentId: String, count: Int): List<Item> {
-        val skipRead = workReader.setting(SkipReadPref, source, ref.seriesId).first()
-        return chaptersAhead(currentId, ref, count) { at, id -> if (skipRead) seriesRepository.nextUnreadEntry(source, at, id) else seriesRepository.nextEntry(source, at, id) }
+    // why: with some of the chapters ahead not known, only an earlier volume, or a lower number in the open one's, says that a chapter is not among them
+    private fun DownloadEntry.isBefore(open: EntryRef): Boolean {
+        val own = entry ?: return false
+        return if (own.sectionId == open.sectionId) isLess(own.number, open.number) else isLess(own.section, open.section)
     }
+
+    private fun <T : Comparable<T>> isLess(a: T?, b: T?): Boolean = a != null && b != null && a < b
+
+    // why: the same walk as the reader's Next, with the work's "skip read chapters", so the chapters downloaded are the ones it opens
+    private suspend fun aheadOf(source: String, ref: EntryRef, currentId: String, count: Int): EntriesAhead = seriesRepository.entriesAhead(source, ref, currentId, count, workReader.setting(SkipReadPref, source, ref.seriesId).first())
 
     internal suspend fun queueAlwaysArchive(feed: List<FeedItem>) {
         val subs = db.subscriptions().list()

@@ -1,7 +1,9 @@
 package io.gitlab.marcosfariasdev.tyba.sharedui.series
 
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsMatcher
@@ -28,7 +30,9 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedui.TestHost
 import io.gitlab.marcosfariasdev.tyba.sharedui.UiTest
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalContentGate
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalNotices
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalPlayingNow
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.Notices
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.PlayingNow
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.PlayingState
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SeriesRoute
@@ -78,6 +82,11 @@ globalThis.extension = {
 
     private fun talk(n: Int) = PlayItem(SRC, "e$n", ContentType.PODCAST, "Talk $n", "https://a.test/$n", durationSeconds = 1800, entry = EntryRef("w", "Work", "s1", 1, n.toDouble()))
 
+    // why: eight pages of forty talks, so the list on the page reads only its first ones and Continue stops before the last
+    private val manyTalks = Array(40) { "$it" }.joinToString(prefix = "[", postfix = "]") + """.map((i) => 40 * (Number(cursor || 1) - 1) + i + 1)
+        .map((n) => ({ id: "e" + n, type: "podcast", title: "Talk " + n, url: "https://a.test/" + n, entry: entry(1, n) }))"""
+    private val eightPages = "Number(cursor || 1) < 8 ? String(Number(cursor || 1) + 1) : undefined"
+
     private fun ComposeUiTest.waitFor(m: SemanticsMatcher) = waitUntilAtLeastOneExists(m, 10_000)
 
     // why: the row's play button and its menu name the entry too
@@ -110,6 +119,33 @@ globalThis.extension = {
         waitUntil(timeoutMillis = 10_000) { played.size == 2 }
         val queued = runBlocking { lib.queueRepository.queue().first() }.map { it.itemId }
         assertEquals(setOf("t11", "t12"), (queued + played.last().itemId).toSet())
+    }
+
+    @Test fun continueLooksForTheEntryAfterAFinishedOneThatIsManyPagesAway() = runComposeUiTest(420, 900) {
+        val lib = graph(show, manyTalks, eightPages)
+        runBlocking { lib.history.markWatched(talk(280)) }
+        open(lib)
+        waitFor(hasTestTag("detail-primary") and hasText("E280", substring = true))
+        onNodeWithTag("detail-primary").performClick()
+        waitUntil(timeoutMillis = 10_000) { played.isNotEmpty() }
+        assertEquals(listOf("e281"), played.map { it.itemId })
+    }
+
+    @Test fun continueDoesNotOpenTheLastEntryAgain() = runComposeUiTest(420, 900) {
+        val lib = graph(show, manyTalks, eightPages)
+        runBlocking { lib.history.markWatched(talk(320)) }
+        val notices = SnackbarHostState()
+        setContent {
+            TestHost(lib, shell = testShell()) {
+                CompositionLocalProvider(LocalNotices provides Notices(notices, rememberCoroutineScope())) {
+                    SeriesScreen(SeriesRoute(SRC, "w"), { played += it }, onBack = {}, viewModel = remember { testSeriesViewModel(lib, SeriesRoute(SRC, "w")) })
+                }
+            }
+        }
+        waitFor(hasTestTag("detail-primary") and hasText("E320", substring = true))
+        onNodeWithTag("detail-primary").performClick()
+        waitUntil(timeoutMillis = 10_000) { notices.currentSnackbarData?.visuals?.message == "Nothing comes after the last one you finished" }
+        assertEquals(emptyList(), played)
     }
 
     @Test fun aPodcastSaysHowMuchThereIsAndWhereItGoesOn() = runComposeUiTest(420, 2000) {

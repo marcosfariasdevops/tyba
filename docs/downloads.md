@@ -96,9 +96,9 @@ flowchart TD
 ## Download ahead and delete after read
 
 - Two synced global settings in Settings > Downloads & storage > Comic chapters: **Download ahead** (off, 1, 2, 3, 5, 10) and **Delete chapters once read** (off).
-- Both run when this device's latest history row names another comic chapter, never from a synced row. The walk matches the reader's Next (`SeriesRepository.nextEntry`, or `SeriesRepository.nextUnreadEntry` with "skip read chapters").
+- Both run when this device's latest history row names another comic chapter, never from a synced row. The walk matches the reader's Next, "skip read chapters" included. It is one walk for all the chapters (`SeriesRepository.entriesAhead`) and costs [at most five new pages](library.md#shelves-and-series), so it can find fewer.
 - Chapters ahead are archive rows: they wait for Wi-Fi, count toward archive space and are evicted oldest-watched first. Existing rows and removed-list items are skipped.
-- Delete after read removes the work's finished, unpinned chapter downloads of any kind (manual ones too; pinning keeps one), except the open chapter and those ahead. It does not put them on the removed list.
+- Delete after read removes the work's finished, unpinned chapter downloads of any kind (manual ones too; pinning keeps one), except the open chapter and those ahead. When the walk stopped before it knew them all, or the pages it read do not list the open one, only chapters before the open one go. It does not put them on the removed list.
 - A chapter finished on another device is deleted here when a chapter of the work next opens.
 - Book entries stay manual.
 
@@ -109,8 +109,8 @@ flowchart TD
     O["followReading:<br/>latest history row of this device<br/>names a paged chapter"] --> RA["readAlong"]
     RA --> CFG{"DownloadAheadPref downloads.ahead is 0<br/>and DeleteReadPref downloads.deleteRead is off"}
     CFG -->|"yes"| X["nothing"]
-    CFG -->|"no"| WK["ahead over 0: aheadOf, chaptersAhead<br/>SeriesRepository.nextEntry or nextUnreadEntry"]
-    WK --> RT["deleteRead on: readToDelete, DONE, not pinned,<br/>history finished, not open, not ahead,<br/>then removeRow, not on RemovedDownloadsPref"]
+    CFG -->|"no"| WK["ahead over 0: aheadOf<br/>SeriesRepository.entriesAhead"]
+    WK --> RT["deleteRead on: readToDelete, DONE, not pinned,<br/>history finished, not open, not ahead<br/>(walk incomplete: only before the open one),<br/>then removeRow, not on RemovedDownloadsPref"]
     RT --> SK{"for each chapter ahead:<br/>row exists or key in RemovedDownloadsPref"}
     SK -->|"yes"| X
     SK -->|"no"| Q["downloads row<br/>type COMIC, kind ARCHIVE, QUEUED"]

@@ -186,10 +186,19 @@ globalThis.extension = {
         assertEquals(Neighbour(lookup = Lookup.FAILED), failed.after)
         assertEquals("c1", failed.previous?.itemId)
         vm.lookNext()
-        assertEquals(Lookup.FAILED, vm.uiState.first { it.around.looked }.around.after.lookup)
+        assertEquals(Neighbour(lookup = Lookup.FAILED, tries = 1), vm.uiState.first { it.around.looked && it.around.after.tries == 1 }.around.after, "told apart from the first failure")
         offline = false
         vm.lookNext()
         assertEquals("c3", vm.uiState.first { it.around.next != null }.around.next?.itemId)
+    }
+
+    @Test fun theListOpensWithThePageTheLookupsRead() = runTest {
+        // why: each title says which request of the source gave it
+        val counted = endless.replace("globalThis", "let asked = 0;\nglobalThis").replace("\"Chapter \" + n", "\"Request \" + ++asked")
+        val vm = viewModel(seededGraph(counted), chapter(30))
+        vm.uiState.first { it.around.looked }
+        val first = vm.chapters().items.first()
+        assertEquals("c1" to "Request 1", first.itemId to first.title)
     }
 
     @Test fun leavingTheChapterStopsItsLookups() = runTest {

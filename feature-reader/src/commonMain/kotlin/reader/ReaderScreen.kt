@@ -250,9 +250,6 @@ private class ChapterEvents(
     val info: ReaderInfoEvents,
 )
 
-/** The side of the open chapter a button goes to. */
-private enum class ChapterSide { PREVIOUS, NEXT }
-
 /** What stands beside the page, or over it on a small window. */
 private enum class ComicPanel { SETTINGS, CHAPTERS }
 
@@ -491,16 +488,9 @@ private fun Pages(
     SideEffect(startShown, around.before.lookup) { if (startShown && around.before.lookup == Lookup.PAUSED) events.lookPrevious() }
     SideEffect(endShown, around.after.lookup) { if (endShown && around.after.lookup == Lookup.PAUSED) events.lookNext() }
     // why: a chapter asked for with its button before it was found opens once it is, unless the reader turned the page meanwhile
-    var awaited by remember(page) { mutableStateOf<ChapterSide?>(null) }
-    SideEffect(awaited, around) {
-        val found = when (awaited) {
-            ChapterSide.PREVIOUS -> around.previous
-            ChapterSide.NEXT -> around.next
-            null -> null
-        } ?: return@SideEffect
-        openNow(found, if (awaited == ChapterSide.PREVIOUS) LAST_PAGE else null)
-        awaited = null
-    }
+    val awaited = remember(page) { AwaitedChapter() }
+    val stepBack = awaitedStep(around.before, end = false, awaited, events.lookPrevious) { onOpen(it, LAST_PAGE) }
+    val stepOn = awaitedStep(around.after, end = true, awaited, events.lookNext) { onOpen(it, null) }
     val opened = remember { BooleanArray(1) }
     // why: the settle past the end page and a layout change can both ask for the next chapter; it opens once
     val openNext = {
@@ -732,18 +722,8 @@ private fun Pages(
         AnimatedVisibility(chrome, Modifier.align(Alignment.BottomCenter).padding(end = beside), enter = fadeIn(), exit = fadeOut()) {
             ReaderBottomBar(
                 rtl,
-                previous = around.before.step(
-                    look = {
-                        awaited = ChapterSide.PREVIOUS
-                        events.lookPrevious()
-                    },
-                ) { onOpen(it, LAST_PAGE) },
-                next = around.after.step(
-                    look = {
-                        awaited = ChapterSide.NEXT
-                        events.lookNext()
-                    },
-                ) { onOpen(it, null) },
+                previous = stepBack,
+                next = stepOn,
                 settings = ReaderSettingsButton(Icons.Default.Tune, stringResource(ReaderRes.string.reader_settings), openSettings),
                 contents = openChapters?.takeIf { !floating }?.let { contentsAction(chaptersLabel, it) },
                 modifier = Modifier.testTag("reader-bottom-bar"),

@@ -132,6 +132,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.local_not_here
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.local_open_file
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.local_remove
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.local_remove_confirm
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.series_continue_none
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.series_download_all_count
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.series_download_confirm
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.series_download_count
@@ -148,6 +149,7 @@ import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.book_toc
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.common_all
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.common_cancel
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.common_failed
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.series_failed
 import kotlinx.coroutines.launch
 import kotlinx.datetime.TimeZone
@@ -210,6 +212,13 @@ internal fun SeriesScreen(
             notices.show(if (n == 0) getString(Res.string.series_download_nothing) else getPluralString(body.words.queued, n, n))
         }
     }
+    val carryingOn = rememberActionRunner(report = { notices.show(getString(CoreRes.string.common_failed, it)) })
+    val carryOn: () -> Unit = {
+        carryingOn.run {
+            val next = viewModel.entryToContinue()
+            if (next != null) onPlay(next) else notices.show(getString(Res.string.series_continue_none))
+        }
+    }
     val downloadChapters: (List<SeriesChapter>) -> Unit = { chapters -> queue { viewModel.downloadChapters(chapters) } }
     val downloadVolume: (Volume) -> Unit = { v ->
         body.shelf?.let { shelf -> queue { viewModel.downloadChapters(shelf.toDownload(v.id).map { SeriesChapter(it, false, false) }) } }
@@ -253,6 +262,7 @@ internal fun SeriesScreen(
             titleLanguage,
             SeriesDetailEvents(
                 play = onPlay,
+                carryOn = carryOn.takeUnless { carryingOn.busy },
                 show = viewModel::show,
                 volume = { volumeDialog = it },
                 pickCover = pickCover,

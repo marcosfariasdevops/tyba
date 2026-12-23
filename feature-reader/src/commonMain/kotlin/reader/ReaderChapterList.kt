@@ -57,7 +57,7 @@ internal class ReaderChapterWalk(private val series: SeriesRepository, private v
             var pages = 0
             // why: a source gives a volume from its start only, a page after another, so the way to the open chapter goes through every one before it
             while (!ended && !found() && pages++ < CHAPTER_PAGES_AT_ONCE) {
-                val next = walk?.more() ?: SectionWalk(series, chapter.source, ref).firstPage(chapter.itemId)
+                val next = walk?.more() ?: series.walk(chapter.source, ref).firstPage(chapter.itemId)
                 walk = next
                 releases = visit.releases(next.items, chapter.itemId)
             }

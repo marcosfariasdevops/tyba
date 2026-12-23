@@ -163,6 +163,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.masked
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.memberTypeLabel
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.pageProgress
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.relativeTime
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberActionRunner
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberBarScroll
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberSeriesBody
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.seriesBody
@@ -242,6 +243,8 @@ class MediaLinkEvents(
     val playlistArt: PlaylistArt,
     val tabs: (CoroutineScope, String, String) -> ChannelTabs,
     val sections: SectionsFactory,
+    /** What a member's Continue opens where the page does not know it; null when nothing follows, or the source fails. */
+    val entryToContinue: suspend (MemberKey) -> PlayItem?,
 )
 
 /**
@@ -276,6 +279,7 @@ fun MediaLinkScreen(route: MediaLinkRoute, onPlay: (PlayItem) -> Unit, onBack: (
             viewModel.playlistArt,
             viewModel.tabs,
             viewModel.sections,
+            viewModel::entryToContinue,
         )
     }
     MediaLinkContent(state, items, viewModel.filters, events, route, onPlay, onBack, prefs)
@@ -343,6 +347,19 @@ private fun MediaLinkContent(state: MediaLinkUiState, items: MediaLinkItems, fil
         val source = m.view.key.source
         DetailPart(attributed(m.view, extensions), DetailSynopsis(text, LinkContext(source), events.links, events.menu, onPlay = onPlay))
     }
+    val carryingOn = rememberActionRunner()
+    val carryOn: (MemberContinue) -> Unit = { c ->
+        if (c.next.known) {
+            onPlay(c.next.item)
+        } else {
+            carryingOn.runIfIdle {
+                val next = events.entryToContinue(c.key)
+                val member = members.firstOrNull { it.view.key == c.key }?.view
+                // why: a source that is offline or names no next entry still has the series' page to pick from
+                if (next != null) onPlay(next) else nav.openSeries(SeriesRoute(c.key.source, c.key.refId, member?.name, member?.avatar))
+            }
+        }
+    }
     val recentRows = remember(page?.recent, gate) { page?.recent.orEmpty().filter { gate.visibility(it.item) != ContentVisibility.HIDE } }
     val recentFacets = remember(recentRows) { FacetRows(recentRows, RecentItem::facets) }
     val picked by filters.state.collectAsStateWithLifecycle(filters.now)
@@ -393,7 +410,7 @@ private fun MediaLinkContent(state: MediaLinkUiState, items: MediaLinkItems, fil
 
                 selected == null -> {
                     val continues = page.continues.filter { c -> members.any { it.view.key == c.key } }
-                    continueItem(continues, members, state.progress, blurred, extensions, layout, onPlay)
+                    continueItem(continues, members, state.progress, blurred, extensions, layout, carryingOn.busy, carryOn)
                     if (filter.offers.isNotEmpty()) {
                         item(key = "recent-filters", span = { GridItemSpan(maxLineSpan) }, contentType = "filters") { FacetFilterBar(filters, filter, "link", name = facetLabel) }
                     }
@@ -414,7 +431,7 @@ private fun MediaLinkContent(state: MediaLinkUiState, items: MediaLinkItems, fil
                             nav.openSeries(SeriesRoute(view.key.source, view.key.refId, view.name, view.avatar))
                         }
                     }
-                    continueItem(page.continues.filter { it.key == view.key }, null, state.progress, blurred, extensions, layout, onPlay)
+                    continueItem(page.continues.filter { it.key == view.key }, null, state.progress, blurred, extensions, layout, carryingOn.busy, carryOn)
                     when {
                         channel != null -> channelBody(channel, layout, layout.width, channelItems, onPlay, nav::openPlaylist)
                         series != null -> seriesBody(series, layout, open = onPlay)
@@ -623,7 +640,7 @@ private fun LazyGridScope.memberItem(m: MemberState, sources: InstalledSources, 
 
 /**
  * One Continue per series member with history (docs/library.md), labelled in its own terms: "Comic · Ch. 40 · p. 8/20". [members] names whose each
- * is where several show; null in a member's own tab. [blurred], a button says only what kind of thing it opens.
+ * is where several show; null in a member's own tab. [blurred], a button says only what kind of thing it opens. While one is [looking] for its entry, no other can.
  */
 @OptIn(ExperimentalLayoutApi::class)
 private fun LazyGridScope.continueItem(
@@ -633,7 +650,8 @@ private fun LazyGridScope.continueItem(
     blurred: Boolean,
     extensions: List<InstalledExtension>,
     layout: GridLayout,
-    onPlay: (PlayItem) -> Unit,
+    looking: Boolean,
+    onContinue: (MemberContinue) -> Unit,
 ) {
     if (continues.isEmpty()) return
     item(key = "continue", span = { GridItemSpan(maxLineSpan) }, contentType = "continue") {
@@ -644,7 +662,7 @@ private fun LazyGridScope.continueItem(
                     val owner = members?.firstOrNull { it.view.key == c.key }?.view.takeUnless { blurred }
                     Column {
                         owner?.let { Text(attributed(it, extensions), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis) }
-                        ContinueButton(c, progress[c.key.source + "/" + c.next.item.itemId], blurred, onPlay)
+                        ContinueButton(c, progress[c.key.source + "/" + c.next.item.itemId], blurred, enabled = c.next.known || !looking) { onContinue(c) }
                     }
                 }
             }
@@ -653,7 +671,7 @@ private fun LazyGridScope.continueItem(
 }
 
 @Composable
-private fun ContinueButton(c: MemberContinue, progress: HistoryEntry?, blurred: Boolean, onPlay: (PlayItem) -> Unit) {
+private fun ContinueButton(c: MemberContinue, progress: HistoryEntry?, blurred: Boolean, enabled: Boolean, onClick: () -> Unit) {
     val item = c.next.item
     val type = c.type ?: item.type
     val label = listOfNotNull(
@@ -661,7 +679,7 @@ private fun ContinueButton(c: MemberContinue, progress: HistoryEntry?, blurred: 
         item.entry.takeUnless { blurred }?.let { entryLabel(Terms.of(type), it.section, it.number) },
         pageProgress(progress).takeUnless { blurred },
     ).joinToString(" · ")
-    HeaderButton(if (item.type.readable) Icons.AutoMirrored.Filled.MenuBook else Icons.Default.PlayArrow, label, { onPlay(item) }, HeaderButtonStyle.TONAL)
+    HeaderButton(if (item.type.readable) Icons.AutoMirrored.Filled.MenuBook else Icons.Default.PlayArrow, label, onClick, HeaderButtonStyle.TONAL, enabled)
 }
 
 /** What a member is, in words: its name, its type and its source, and whether it is followed, on no source, or failed to load. [blurred], neither its name nor its source. */

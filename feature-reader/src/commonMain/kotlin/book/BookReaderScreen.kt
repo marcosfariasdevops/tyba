@@ -171,12 +171,14 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.entryLabel
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.openWeb
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.paneSizeClass
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberPref
+import io.gitlab.marcosfariasdev.tyba.sharedui.reader.AwaitedChapter
 import io.gitlab.marcosfariasdev.tyba.sharedui.reader.InfoWork
 import io.gitlab.marcosfariasdev.tyba.sharedui.reader.Lookup
 import io.gitlab.marcosfariasdev.tyba.sharedui.reader.ReaderInfo
 import io.gitlab.marcosfariasdev.tyba.sharedui.reader.ReaderInfoEvents
 import io.gitlab.marcosfariasdev.tyba.sharedui.reader.ReaderPlayer
 import io.gitlab.marcosfariasdev.tyba.sharedui.reader.TapZonesOverlay
+import io.gitlab.marcosfariasdev.tyba.sharedui.reader.awaitedStep
 import io.gitlab.marcosfariasdev.tyba.sharedui.reader.barsFloat
 import io.gitlab.marcosfariasdev.tyba.sharedui.reader.panelSpace
 import io.gitlab.marcosfariasdev.tyba.sharedui.reader.rememberReaderPref
@@ -569,6 +571,9 @@ private fun BookReaderReady(
             }
         }
     }
+    // why: a next entry asked for with its button before it was found opens once it is, unless the reader turned the page meanwhile
+    val awaited = remember(offset) { AwaitedChapter() }
+    val stepOn = awaitedStep(uiState.next, end = true, awaited, actions.lookNext) { readNext() }
     val endPage: @Composable (Modifier) -> Unit = { BookEndPage(nextLabel, uiState.next.lookup, readNext, actions.lookNext, close, it) }
     val onRead = { at: Int, end: Boolean ->
         if (panel == null && !infoOpen && note == null) {
@@ -590,7 +595,7 @@ private fun BookReaderReady(
             { jumpWithHistory(BookPosition(currentChapter + 1, 0)) }
         }
 
-        else -> uiState.next.step(look = actions.lookNext) { readNext() }
+        else -> stepOn
     }
 
     val handleEscape = {
