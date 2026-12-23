@@ -3,7 +3,6 @@ package io.gitlab.marcosfariasdev.tyba.sharedui.history
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
-import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.unit.dp
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
@@ -44,21 +43,24 @@ class HistoryRunsUiTest : UiTest() {
         db.history().upsert(HistoryEntry("s", "v", ContentType.VIDEO, "A video", "u", lastWatchedAtMillis = 1))
     }
 
-    @Test fun aRunIsOneRowThatExpandsAndRemovesAsAWhole() = runComposeUiTest {
+    @Test fun aRunIsOneCardThatExpandsAndRemovesAsAWhole() = aRunExpandsAndRemoves(FeedDensity.AUTO, ranges = 0)
+
+    @Test fun aRunIsOneRowThatNamesItsChaptersExpandsAndRemovesAsAWhole() = aRunExpandsAndRemoves(FeedDensity.LIST, ranges = 1)
+
+    // why: a cover of a justified row has no room for the numbers line, so a run there shows [ranges] = 0 of them
+    private fun aRunExpandsAndRemoves(density: FeedDensity, ranges: Int) = runComposeUiTest {
         val db = testDatabase()
         val lib = testGraph(db)
         seed(db)
-        runBlocking { lib.prefs.set(LayoutScreen.HISTORY.pref, FeedDensity.AUTO) }
+        runBlocking { lib.prefs.set(LayoutScreen.HISTORY.pref, density) }
         setContent { TestHost(lib, shell = testShell(expanded = true)) { HistoryScreen({}, 800.dp, SectionBar("History", null), testHistoryViewModel(lib)) } }
         waitUntil(timeoutMillis = 15_000) { onAllNodes(hasText("3 chapters", substring = true), useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty() }
-        assertEquals(1, onAllNodes(hasText("Ch. 1–3", substring = true), useUnmergedTree = true).fetchSemanticsNodes().size)
+        assertEquals(ranges, onAllNodes(hasText("Ch. 1–3", substring = true), useUnmergedTree = true).fetchSemanticsNodes().size)
         assertEquals(1, onAllNodes(hasText("Comic"), useUnmergedTree = true).fetchSemanticsNodes().size)
-        assertEquals(2, onAllNodesWithTag("card-thumb", useUnmergedTree = true).fetchSemanticsNodes().size)
+        assertEquals(1, onAllNodes(hasText("Moon Saga", substring = true)).fetchSemanticsNodes().size)
         onAllNodes(hasContentDescription("Show Chapters"))[0].performClick()
-        waitUntil(timeoutMillis = 15_000) { onAllNodes(hasText("Ch. 2", substring = true), useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty() }
-        // why: the run's own label "Ch. 1–3" also contains "Ch. 1" and "Ch. 3", so those match twice once the chapters show
-        assertEquals(1, onAllNodes(hasText("Ch. 2", substring = true), useUnmergedTree = true).fetchSemanticsNodes().size)
-        waitUntil(timeoutMillis = 15_000) { onAllNodes(hasText("Ch. 1", substring = true), useUnmergedTree = true).fetchSemanticsNodes().size == 2 }
+        // why: under their run the chapters go by their own names, not by the work's again
+        waitUntil(timeoutMillis = 15_000) { (1..3).all { n -> onAllNodes(hasContentDescription("Chapter $n, ", substring = true) and hasContentDescription("Ch. $n", substring = true)).fetchSemanticsNodes().size == 1 } }
         onAllNodes(hasContentDescription("More"))[0].performClick()
         onNode(hasText("Remove from history")).performClick()
         waitUntil(timeoutMillis = 15_000) { runBlocking { db.history().observe().first().size } == 1 }

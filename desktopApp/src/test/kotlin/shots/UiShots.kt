@@ -383,17 +383,14 @@ abstract class UiShots(private val sizeName: String, private val w: Int, private
             clickDesc("More")
         }
         shot("library-history-stats") {
-            library("History")
-            clickDesc("Stats")
+            historyStats()
         }
         shot("library-history-stats-month") {
-            library("History")
-            clickDesc("Stats")
+            historyStats()
             click("30 days")
         }
         shot("library-history-stats-year") {
-            library("History")
-            clickDesc("Stats")
+            historyStats()
             click("1 year")
         }
         shot("library-bookmarks") {

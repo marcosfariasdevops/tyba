@@ -5,9 +5,9 @@ A journey is a text file with one command per line. `#` starts a comment, and so
 | Command | Does |
 |---|---|
 | `click <text>` | Clicks the first clickable node whose text is exactly `<text>` (buttons, tabs, chips, menu items, list rows) |
-| `desc <description>` | Clicks the node with that content description (icon buttons: `More` on a card, `More options` on a bar, `View`, `Back`, `Manage groups`; FABs by `tag create-fab`) |
+| `desc <description>` | Clicks the node with that content description (icon buttons: `More` on a card, `More options` on a bar, `View`, `Back`; FABs by `tag create-fab`) |
 | `card <title part>` | Clicks a media, channel or playlist card. Cards carry their title in the merged content description, not in text |
-| `tag <testTag> [n]` | Clicks by test tag (`chips-more`, `key-add-<Action>`, `key-recorder`); with `n`, the n-th node with that tag (`tag link-tab-member 2`) |
+| `tag <testTag> [n]` | Clicks by test tag (`chips-more`, `subs-more` for the overflow of Subscriptions, `key-add-<Action>`, `key-recorder`); with `n`, the n-th node with that tag (`tag link-tab-member 2`) |
 | `nth <n> <text>` | Clicks the n-th clickable node whose text is exactly `<text>` (several `Link` buttons) |
 | `more <title part>` | Opens the `More` menu of the card whose description contains the text |
 | `type <text>` / `submit <text>` | Types into the last text field on screen; `submit` also presses Enter |
