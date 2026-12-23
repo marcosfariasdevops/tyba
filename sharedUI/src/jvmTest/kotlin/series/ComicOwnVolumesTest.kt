@@ -179,6 +179,23 @@ globalThis.extension = {
         waitFor(hasText("New volume"))
     }
 
+    @Test fun anOwnVolumeIsTurnedAroundInTheOrderThePersonGaveIt() = runComposeUiTest(420, 2000) {
+        val lib = seededGraph()
+        runBlocking { lib.seriesRepository.addCustomVolume(SRC, "m", "Arc A", 1.0, 12.0) }
+        open(lib)
+        val arc = customs(lib).single()
+        waitFor(hasTestTag("volume-loose"))
+        onNodeWithTag("volume-custom:" + arc.id).performClick()
+        waitFor(chapter(12))
+        onNodeWithTag("volume-sort").performClick()
+        waitFor(hasTestTag("entry-newest") and hasText("Reversed"))
+        onNodeWithTag("entry-newest").performClick()
+        onNodeWithTag("volume-loose").performClick()
+        waitFor(chapter(13))
+        onNodeWithTag("volume-sort").performClick()
+        waitFor(hasTestTag("entry-newest") and hasText("Newest first"))
+    }
+
     // why: docs/library.md, a right click or a long press on a volume opens its whole menu, the one its three-dots button opens, not only View cover
     private fun ComposeUiTest.assertFullMenuOf(lib: TestGraph, gesture: (String) -> Unit) {
         val arc = customs(lib).single()
