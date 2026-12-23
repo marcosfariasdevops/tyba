@@ -1,7 +1,6 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.network
 
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.concurrent.concurrentSet
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.concurrent.newLock
 import io.ktor.client.HttpClient
 import io.ktor.client.HttpClientConfig
 import io.ktor.client.plugins.api.Send
@@ -45,7 +44,7 @@ public class DarwinNetworkEngine internal constructor(private val network: AppNe
     }
 
     private val resolverClient: HttpClient by lazy {
-        HttpClient(RoutedDarwinEngine.Factory({ resolverProxy.open() }, engines::add, engines::remove)) { followRedirects = false }
+        HttpClient(RoutedDarwinEngine.Factory({ resolverProxy.current() }, engines::add, engines::remove)) { followRedirects = false }
     }
 
     private val dialer = AppDialer(network, KtorSockets) { url, host -> dohLookup(resolverClient, url, host) }
@@ -90,19 +89,11 @@ public class DarwinNetworkEngine internal constructor(private val network: AppNe
         if (route == Route.APP) network.ensureTunnel() else network.awaitStored()
         val settings = network.settings
         val routed = publicOnlyDns || settings.proxy != null || settings.doh != DohProvider.OFF || (route == Route.APP && settings.tunnel != null)
-        return if (routed) gate.proxy.open() else null
+        return if (routed) gate.proxy.current() else null
     }
 
     /** Builds the engine of one [AppNetwork]; the platform module binds it as the [NetworkEngine.Factory] (ADR 0002). */
     public companion object : NetworkEngine.Factory {
         override fun create(network: AppNetwork): NetworkEngine = DarwinNetworkEngine(network)
     }
-}
-
-/** A loopback proxy that [make] opens again when iOS took the last one's socket while the app was suspended. */
-private class ReopenedProxy(private val make: () -> ConnectionProxy) {
-    private val lock = newLock()
-    private var proxy: ConnectionProxy? = null
-
-    fun open(): ConnectionProxy = lock.withLock { proxy?.takeIf { it.open } ?: make().also { proxy = it } }
 }

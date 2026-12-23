@@ -9,10 +9,12 @@ private const val MAX_BLOCKING_DIALS = 32
 
 /** The loopback proxies of iOS, over POSIX sockets. A client through one is not written yet and fails. */
 public class IosLoopbackProxies : LoopbackProxies {
-    override fun open(dial: suspend (String, Int) -> Upstream, allowHost: (String) -> Boolean): LoopbackProxy = ConnectionProxy(KtorSockets, KtorSockets.scope, Semaphore(MAX_BLOCKING_DIALS), allowHost) { host, port ->
-        val upstream = dial(host, port)
-        require(upstream is ConnectionUpstream)
-        upstream.connection
+    override fun open(dial: suspend (String, Int) -> Upstream, allowHost: (String) -> Boolean): LoopbackProxy = ReopenedProxy {
+        ConnectionProxy(KtorSockets, KtorSockets.scope, Semaphore(MAX_BLOCKING_DIALS), allowHost) { host, port ->
+            val upstream = dial(host, port)
+            require(upstream is ConnectionUpstream)
+            upstream.connection
+        }
     }
 
     override fun relayClients(proxy: LoopbackProxy): RelayClients = notOnIos("clients through the loopback proxy")
