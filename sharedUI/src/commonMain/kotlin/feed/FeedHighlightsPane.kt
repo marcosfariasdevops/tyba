@@ -38,10 +38,11 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalGridMargin
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Spacing
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.feed_also_new_hide
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.feed_also_new_label
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.feed_also_new_open_inbox
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.feed_also_new_subtitle
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.feed_inbox_older
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.feed_also_new
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 
@@ -65,7 +66,7 @@ internal fun FeedHighlightsPane(
 ) = Column(modifier.fillMaxSize()) {
     Row(Modifier.fillMaxWidth().padding(start = Spacing.lg, top = Spacing.md, end = Spacing.xs, bottom = Spacing.sm)) {
         Column(Modifier.weight(1f).padding(top = Spacing.sm)) {
-            Text(stringResource(Res.string.feed_also_new_label), Modifier.semantics { heading() }, style = MaterialTheme.typography.titleLarge)
+            Text(stringResource(CoreRes.string.feed_also_new), Modifier.semantics { heading() }, style = MaterialTheme.typography.titleLarge)
             Text(stringResource(Res.string.feed_also_new_subtitle), Modifier.padding(top = Spacing.xs), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         IconAction(Icons.Default.Close, stringResource(Res.string.feed_also_new_hide), onHide, Modifier.testTag("feed-highlights-close"), tint = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -92,7 +93,7 @@ internal fun FeedHighlightsPane(
 internal fun FeedHighlightsRow(groups: List<HighlightGroup>, onOpen: (HighlightKind, SubKey?) -> Unit, modifier: Modifier = Modifier) = Column(modifier.fillMaxWidth().testTag("feed-highlights")) {
     val margin = LocalGridMargin.current
     Text(
-        stringResource(Res.string.feed_also_new_label),
+        stringResource(CoreRes.string.feed_also_new),
         Modifier.padding(start = margin, top = Spacing.sm, end = margin, bottom = Spacing.sm).semantics { heading() },
         style = MaterialTheme.typography.labelLarge,
         color = MaterialTheme.colorScheme.primary,

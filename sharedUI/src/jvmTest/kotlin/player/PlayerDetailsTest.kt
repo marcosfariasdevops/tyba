@@ -13,6 +13,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertHasNoClickAction
@@ -20,6 +21,7 @@ import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasProgressBarRangeInfo
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onLast
@@ -42,6 +44,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.ChannelTarget
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.channelTargets
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.creatorChannels
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.CommentOrder
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.CommentThreads
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.CommentsMode
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.NowPlaying
@@ -61,6 +64,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.testItemActions
 import io.gitlab.marcosfariasdev.tyba.sharedui.testLinkEvents
 import io.gitlab.marcosfariasdev.tyba.sharedui.testShell
 import io.gitlab.marcosfariasdev.tyba.testing.TestGraph
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
@@ -103,6 +107,8 @@ class PlayerDetailsTest {
     }
 
     private fun on(threads: CommentThreads?) = CommentsUi(false, false, CommentsMode.OFF, null, null, below = threads)
+
+    private fun hearted(threads: CommentThreads?) = CommentsUi(false, false, CommentsMode.OFF, null, null, below = threads, order = CommentOrder.HEARTED)
 
     private fun ComposeUiTest.show(graph: TestGraph = testGraph(), ui: (CommentThreads?) -> CommentsUi = ::on, now: NowPlaying = playing, shell: Shell = testShell(), onComments: (() -> Unit)? = null, fetch: (suspend (String?) -> Page<Comment>)?) {
         setContent { TestHost(graph, shell = shell) { Details(graph, ui, fetch, now, onComments) } }
@@ -241,5 +247,58 @@ class PlayerDetailsTest {
     @Test fun theCardSaysWhenTheCommentsCouldNotBeLoaded() = runComposeUiTest(390, 844) {
         show(onComments = {}) { error("offline") }
         waitForText("Comments could not be loaded")
+    }
+
+    private val cardSpins = hasAnyAncestor(hasTestTag("comments-card")) and hasProgressBarRangeInfo(ProgressBarRangeInfo.Indeterminate)
+
+    @Test fun theCardSpinsWhileTheFirstPageLoads() = runComposeUiTest(390, 844) {
+        show(onComments = {}) { awaitCancellation() }
+        onNode(cardSpins, useUnmergedTree = true).assertExists()
+    }
+
+    @Test fun theCardOfAPageWithNoHeartedCommentOpensTheListWithoutSpinning() = runComposeUiTest(390, 844) {
+        var opened = 0
+        show(ui = ::hearted, onComments = { opened++ }) { Page(listOf(comment), "more") }
+        waitUntil { runCatching { onNode(cardSpins, useUnmergedTree = true).assertDoesNotExist() }.isSuccess }
+        onNodeWithText("first comment").assertDoesNotExist()
+        onNodeWithTag("comments-card").performScrollTo().performClick()
+        assertEquals(1, opened)
+    }
+
+    @Test fun theCardSaysWhenNoCommentAtAllIsHearted() = runComposeUiTest(390, 844) {
+        show(ui = ::hearted, onComments = {}) { Page(listOf(comment)) }
+        waitForText("No comments hearted by the creator")
+        onNode(cardSpins, useUnmergedTree = true).assertDoesNotExist()
+    }
+
+    @Test fun theCardPassesOverABlankComment() = runComposeUiTest(390, 844) {
+        show(onComments = {}) { Page(listOf(Comment("blank", " \n ", null), comment)) }
+        waitForText("first comment")
+    }
+
+    @Test fun theCardOfBlankCommentsDoesNotSpin() = runComposeUiTest(390, 844) {
+        show(onComments = {}) { Page(listOf(Comment("blank", " ", null))) }
+        waitUntil { runCatching { onNode(cardSpins, useUnmergedTree = true).assertDoesNotExist() }.isSuccess }
+        onNode(hasClickAction() and hasAnyAncestor(hasTestTag("comments-card"))).assertExists()
+    }
+
+    private fun ComposeUiTest.assertTheLineClearsTheArrow() {
+        val (arrow, line) = listOf("details-expand", "details-channel").map { onNodeWithTag(it).fetchSemanticsNode().touchBoundsInRoot }
+        listOf(arrow, line).forEach { assertTrue(it.width >= 47.5f && it.height >= 47.5f, "$it is under the touch target") }
+        assertTrue(arrow.intersect(line).let { it.width <= 0.5f || it.height <= 0.5f }, "the line at $line covers the arrow at $arrow")
+    }
+
+    private val longWork = episode.copy(entryRef = EntryRef("show", "A work with a name that is much longer than the line it is given on a phone", "s2", 2, 5.0))
+
+    @Test fun onAPhoneTheSourceLineLeavesTheArrowItsWholeTarget() = runComposeUiTest(390, 844) {
+        show(now = longWork.copy(item = item)) { Page(listOf(comment)) }
+        onNodeWithText("Follow").assertDoesNotExist()
+        assertTheLineClearsTheArrow()
+    }
+
+    @Test fun onAPhoneTheSourceLineWithFollowLeavesTheArrowItsWholeTarget() = runComposeUiTest(390, 844) {
+        show(now = longWork) { Page(listOf(comment)) }
+        waitForText("Follow")
+        assertTheLineClearsTheArrow()
     }
 }

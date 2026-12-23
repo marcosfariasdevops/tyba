@@ -7,12 +7,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.OpenInNew
-import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material.icons.filled.Extension
-import androidx.compose.material.icons.filled.Storage
-import androidx.compose.material.icons.filled.SwapVert
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.LinearWavyProgressIndicator
@@ -69,6 +65,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.SettingsGroup
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SettingsSection
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Spacing
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SubPage
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.TileInset
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.TrailingIcon
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.count
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.errorSummary
@@ -271,17 +268,15 @@ internal fun ExtensionSettingsScreen(section: SettingsSection? = null, viewModel
                     NavRow(
                         stringResource(CoreRes.string.ext_installed_title),
                         if (updates > 0) count + " · " + pluralStringResource(Res.plurals.ext_updates_count, updates, updates) else count,
-                        Icons.Default.Extension,
                         { viewModel.openPage(ExtPage.INSTALLED) },
                     )
-                    NavRow(stringResource(CoreRes.string.source_order_title), stringResource(Res.string.ext_source_order_entry), Icons.Default.SwapVert, { viewModel.openPage(ExtPage.SOURCE_ORDER) })
+                    NavRow(stringResource(CoreRes.string.source_order_title), stringResource(Res.string.ext_source_order_entry), { viewModel.openPage(ExtPage.SOURCE_ORDER) })
                     NavRow(
                         stringResource(CoreRes.string.ext_repos_title),
                         if (repos.isEmpty()) stringResource(Res.string.ext_repos_none) else pluralStringResource(Res.plurals.ext_repos_count, repos.size, repos.size),
-                        Icons.Default.Storage,
                         { viewModel.openPage(ExtPage.REPOS) },
                     )
-                    NavRow(stringResource(CoreRes.string.ext_add_title), stringResource(CoreRes.string.ext_add_hint), Icons.Default.Add, { viewModel.openPage(ExtPage.ADD) })
+                    NavRow(stringResource(CoreRes.string.ext_add_title), stringResource(CoreRes.string.ext_add_hint), { viewModel.openPage(ExtPage.ADD) })
                 }
                 SearchKeysSection(null, state.sources.browseSources, state.keys, viewModel::setSearchTrigger)
             }
@@ -420,7 +415,7 @@ internal fun ExtensionSettingsScreen(section: SettingsSection? = null, viewModel
 @Composable
 internal fun InputRow(value: String, onValue: (String) -> Unit, label: String, action: String, enabled: Boolean, onAction: () -> Unit) {
     Row(
-        Modifier.groupTile().padding(horizontal = Spacing.gutter, vertical = Spacing.sm),
+        Modifier.groupTile().padding(horizontal = TileInset, vertical = Spacing.sm),
         horizontalArrangement = Arrangement.spacedBy(Spacing.md),
         verticalAlignment = Alignment.CenterVertically,
     ) {

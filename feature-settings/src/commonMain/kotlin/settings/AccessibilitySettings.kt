@@ -48,15 +48,15 @@ import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.a11y_cc_os_open
 import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.a11y_cc_scope_app
 import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.a11y_cc_scope_whole
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.Animations
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.AnimationsPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.ColorCorrectionIntensityPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.ColorCorrectionPref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.ColorCorrectionScopePref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.CorrectionIntensity
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.CorrectionScope
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.CorrectionType
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.HighContrastPref
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ChoiceRow
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalDesktop
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.OpensIcon
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.OsCorrection
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.OsCorrectionType
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Section
@@ -66,7 +66,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.SettingRow
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SettingsModel
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SettingsSection
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Spacing
-import io.gitlab.marcosfariasdev.tyba.sharedui.core.SwitchRow
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.correctionMatrix
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.isMacOs
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberOpenSystemColorCorrection
@@ -86,15 +85,17 @@ private fun animationLabels() = listOf(
     Animations.OFF to stringResource(SettingsRes.string.a11y_animations_off),
 )
 
+/** Appearance & accessibility › Language and accessibility: the app's language, motion, colour correction and, on the desktop, the way to the keyboard shortcuts ([onSection]). */
 @Composable
-fun AccessibilitySettings(model: SettingsModel, shown: SettingsSection?) {
+fun AccessibilitySettings(model: SettingsModel, shown: SettingsSection?, onSection: (SettingsSection) -> Unit = {}) {
     val contrast = rememberPref(model.prefs, HighContrastPref)
     val os = systemColorCorrection(model.ioDispatcher)
     val openSystem = rememberOpenSystemColorCorrection()
     Section(SettingsSection.ACCESSIBILITY, shown) {
-        SwitchRow(Setting.a11yHighContrast, model.prefs)
-        ColorCorrectionRows(model, os, isMacOs(), contrast.value, openSystem)
+        AppLanguageRow(model)
         ChoiceRow(Setting.a11yAnimations, model.prefs, animationLabels())
+        ColorCorrectionRows(model, os, isMacOs(), contrast.value, openSystem)
+        if (LocalDesktop.current) SectionPageRow(model, SettingsSection.SHORTCUTS, onSection)
     }
 }
 
@@ -110,7 +111,7 @@ fun ColorCorrectionRows(model: SettingsModel, os: OsCorrection, mac: Boolean, hi
     val intensity = rememberPref(model.prefs, ColorCorrectionIntensityPref)
     var picking by remember { mutableStateOf(false) }
     Box(Modifier.testTag("cc-type")) {
-        SettingRow(Setting.a11yCcCc, correctionLabel(type.value), onClick = { picking = true })
+        SettingRow(Setting.a11yCcCc, correctionLabel(type.value), onClick = { picking = true }) { OpensIcon() }
     }
     if (picking) {
         CorrectionDialog(type.value, intensity.value, { picking = false }) {

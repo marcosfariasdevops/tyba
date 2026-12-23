@@ -18,6 +18,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.pref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Subscription
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.testDatabase
 import io.gitlab.marcosfariasdev.tyba.sharedui.TestHost
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.CategoryGroup
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SeekBar
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SettingsCategory
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SettingsSection
@@ -73,14 +74,14 @@ class ScreensSemanticsTest {
     fun settingsPageHasHeading() = runComposeUiTest {
         val graph = testGraph()
         setContent { TestHost(graph, shell = testShell(expanded = true)) { SettingsScreen(SettingsSection.QUALITY, {}, null, slots = rememberSettingsSlots(lock = null, onJoinWatch = {})) } }
-        onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading)).assertCountEquals(1 + SettingsCategory.PLAYBACK.sections.size) // the page heading and one per section; the search bar holds no title
+        onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading)).assertCountEquals(CategoryGroup.entries.size + 1 + SettingsCategory.PLAYBACK.sections.size) // one per group of categories, the page heading and one per section; the search bar holds no title
     }
 
     @Test
     fun settingsTilesOfPagesHaveOneHeading() = runComposeUiTest {
         val graph = testGraph()
         setContent { TestHost(graph, shell = testShell(expanded = true)) { SettingsScreen(SettingsSection.TRACKERS, {}, null, slots = rememberSettingsSlots(lock = null, onJoinWatch = {})) } }
-        onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading)).assertCountEquals(2 + SettingsCategory.INTEGRATIONS.sections.count { it.page == null }) // the page heading, one per section and one over the tiles of the sections that are pages
+        onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading)).assertCountEquals(CategoryGroup.entries.size + 2 + SettingsCategory.INTEGRATIONS.sections.count { it.page == null }) // one per group of categories, the page heading, one per section and one over the tiles of the sections that are pages
     }
 
     @Test

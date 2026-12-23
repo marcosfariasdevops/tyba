@@ -116,13 +116,17 @@ import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.layoutId
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.progressBarRangeInfo
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.setProgress
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -429,7 +433,9 @@ fun HudBottomBar(
     }
     val place = @Composable { m: Modifier ->
         Row(m, verticalAlignment = Alignment.CenterVertically) {
-            HudTime(es, c.live, showRemainingTime, if (narrow) MaterialTheme.typography.labelMedium else MaterialTheme.typography.labelLarge, onToggleRemainingTime, controller::goLive)
+            // why: the end of the item is the longest text of the bar, so it leaves the room to the sleep timer and the loop
+            val endsAt = sleep == SleepState.Off && abLoop.startMillis == null
+            HudTime(es, c.live, showRemainingTime, endsAt, if (narrow) MaterialTheme.typography.labelMedium else MaterialTheme.typography.labelLarge, onToggleRemainingTime, controller::goLive)
             chapterAt(es.positionMillis, chapters)?.let {
                 BoxWithConstraints(Modifier.weight(1f, fill = false).padding(start = Spacing.xs)) {
                     if (maxWidth >= with(LocalDensity.current) { PILL_MIN.toDp() }) HudChapterPill(it.title, onChapters)
@@ -507,29 +513,37 @@ fun HudBottomBar(
 // why: a chapter's name cut to a letter or two says nothing, so a bar with less room than this leaves the pill out
 private val PILL_MIN = 112.sp
 
-/** The position and the length ("12:30 / 24:00"); a press on the length swaps it with the time left and when that ends. A live item has its chip here. */
+/**
+ * The position and the length ("12:30 / 24:00"); a press on the length swaps it with the time left and, with [endsAt], when that ends. What has no room is
+ * left out whole: first when it ends, then the length or the time left. A live item has its chip here.
+ */
 @Composable
-private fun HudTime(es: EngineState, live: Boolean, showRemaining: Boolean, style: TextStyle, onToggle: () -> Unit, onLive: () -> Unit) {
+private fun HudTime(es: EngineState, live: Boolean, showRemaining: Boolean, endsAt: Boolean, style: TextStyle, onToggle: () -> Unit, onLive: () -> Unit) {
     if (live) return FilterChip(es.atLiveEdge, onLive, { Text(stringResource(PlayerRes.string.player_live)) })
     val figures = style.copy(fontFeatureSettings = "tnum")
-    val end = if (showRemaining) {
-        val remaining = formatRemainingTime(es.positionMillis, es.durationMillis)
-        formatEndsAt(es.positionMillis, es.durationMillis, es.speed)?.let { "$remaining · ${stringResource(PlayerRes.string.player_time_ends_at, it)}" } ?: remaining
-    } else {
-        formatTime(es.durationMillis ?: 0)
-    }
+    val end = if (showRemaining) formatRemainingTime(es.positionMillis, es.durationMillis) else formatTime(es.durationMillis ?: 0)
+    val ending = if (showRemaining && endsAt) formatEndsAt(es.positionMillis, es.durationMillis, es.speed)?.let { "$end · ${stringResource(PlayerRes.string.player_time_ends_at, it)}" } else null
     val toggleLabel = stringResource(if (showRemaining) PlayerRes.string.player_time_show_duration else PlayerRes.string.player_time_show_remaining)
     val mode = stringResource(if (showRemaining) PlayerRes.string.player_time_remaining else PlayerRes.string.player_time_duration)
     Text(formatTime(es.positionMillis), Modifier.testTag("hud-time-current"), style = figures, maxLines = 1)
-    Text(" / ", Modifier.clearAndSetSemantics {}, style = figures, maxLines = 1)
-    Box(
-        Modifier.sizeIn(minWidth = Sizes.touchTarget, minHeight = Sizes.touchTarget).clip(MaterialTheme.shapes.small)
-            .clickable(onClickLabel = toggleLabel, role = Role.Button, onClick = onToggle)
-            .semantics { stateDescription = mode }
-            .testTag("hud-time-end"),
-        contentAlignment = Alignment.CenterStart,
-    ) { Text(end, style = figures, maxLines = 1) }
+    val measurer = rememberTextMeasurer()
+    BoxWithConstraints {
+        val room = constraints.maxWidth - measurer.measure(TIME_BREAK, figures).size.width
+        val shown = listOfNotNull(ending, end).firstOrNull { measurer.measure(it, figures, softWrap = false, maxLines = 1).size.width <= room } ?: return@BoxWithConstraints
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(TIME_BREAK, Modifier.clearAndSetSemantics {}, style = figures, maxLines = 1)
+            Box(
+                Modifier.sizeIn(minWidth = Sizes.touchTarget, minHeight = Sizes.touchTarget).clip(MaterialTheme.shapes.small)
+                    .clickable(onClickLabel = toggleLabel, role = Role.Button, onClick = onToggle)
+                    .semantics { stateDescription = mode }
+                    .testTag("hud-time-end"),
+                contentAlignment = Alignment.CenterStart,
+            ) { Text(shown, style = figures, softWrap = false, maxLines = 1) }
+        }
+    }
 }
+
+private const val TIME_BREAK = " / "
 
 @Composable
 private fun ThreeZoneRow(
@@ -780,7 +794,10 @@ private fun FullscreenButton(fullscreen: Boolean, onFullscreen: () -> Unit) {
     }
 }
 
-/** Mute and, with [slider], the volume beside it: out while the pointer or the keyboard is on the control, and always for a finger. */
+/**
+ * Mute and, with [slider], the volume beside it: out while the pointer or the keyboard is on the control, and always for a finger. While it is in, the
+ * control itself is the volume to a screen reader, whose cursor is neither.
+ */
 @Composable
 private fun VolumeControl(c: ControlState, controller: PlayerController, slider: Boolean, touch: Boolean) {
     val reduce = reduceMotion()
@@ -789,16 +806,29 @@ private fun VolumeControl(c: ControlState, controller: PlayerController, slider:
     val drag = remember { MutableInteractionSource() }
     val dragged by drag.collectIsDraggedAsState()
     var focused by remember { mutableStateOf(false) }
-    Row(Modifier.hoverable(over).onFocusChanged { focused = it.hasFocus }.testTag("hud-volume"), verticalAlignment = Alignment.CenterVertically) {
+    val out = slider && (touch || hovered || focused || dragged)
+    val volume = stringResource(PlayerRes.string.player_volume)
+    val spoken = if (out) {
+        Modifier
+    } else {
+        Modifier.semantics {
+            contentDescription = volume
+            progressBarRangeInfo = ProgressBarRangeInfo(c.volume, 0f..1f)
+            setProgress {
+                controller.setVolume(it.coerceIn(0f, 1f))
+                true
+            }
+        }
+    }
+    Row(Modifier.hoverable(over).onFocusChanged { focused = it.hasFocus }.testTag("hud-volume").then(spoken), verticalAlignment = Alignment.CenterVertically) {
         val label = stringResource(if (c.muted) PlayerRes.string.player_unmute else PlayerRes.string.player_mute)
         BarButton(if (c.muted) Icons.AutoMirrored.Filled.VolumeOff else Icons.AutoMirrored.Filled.VolumeUp, label, controller::toggleMute)
         AnimatedVisibility(
-            slider && (touch || hovered || focused || dragged),
+            out,
             enter = if (reduce) EnterTransition.None else fadeIn() + expandHorizontally(),
             exit = if (reduce) ExitTransition.None else shrinkHorizontally() + fadeOut(),
         ) {
-            val volume = stringResource(PlayerRes.string.player_volume)
-            Slider(c.volume, controller::setVolume, Modifier.width(84.dp).semantics { contentDescription = volume }, interactionSource = drag)
+            Slider(c.volume, controller::setVolume, Modifier.width(84.dp).testTag("hud-volume-slider").semantics { contentDescription = volume }, interactionSource = drag)
         }
     }
     if (c.volumeBoost > 1.01f && !c.muted) {

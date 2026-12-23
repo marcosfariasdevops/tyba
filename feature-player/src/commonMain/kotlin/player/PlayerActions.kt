@@ -16,6 +16,7 @@ import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.DownloadDone
 import androidx.compose.material.icons.filled.Downloading
 import androidx.compose.material.icons.filled.Group
+import androidx.compose.material.icons.filled.Headphones
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.ThumbDown
 import androidx.compose.material.icons.filled.ThumbUp
@@ -79,6 +80,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.itemdialogs.SaveToPlaylistScreen
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.common_more_options
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.dlmenu_download
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.dlmenu_download_audio
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.playlists_dislike
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.playlists_disliked
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.playlists_like
@@ -232,6 +234,9 @@ private fun ActionBar(n: NowPlaying, offered: List<ItemOffer>, perform: (ItemOff
     val host = LocalPlayerActions.current
     val watchStart = host.together().start(n.item, position = host.positionMillis)
     val watchAction = watchStart?.takeUnless { n.live }?.let { ItemAction(stringResource(CoreRes.string.watch_together), Icons.Default.Group, onClick = it) }
+    // why: the item menu offers only a fresh download, and the button tries the whole item again
+    val audioRetry = download?.takeIf { it.offer == DownloadOffer.RETRY && !it.audioOnly && !n.audioOnly }
+        ?.let { ItemAction(stringResource(CoreRes.string.dlmenu_download_audio), Icons.Default.Headphones) { perform(it.copy(audioOnly = true)) } }
     FlowRow(modifier.testTag("details-actions"), Arrangement.spacedBy(Spacing.sm), Arrangement.spacedBy(Spacing.sm)) {
         if (votes.isNotEmpty()) {
             Row(Modifier.padding(end = Spacing.xs), Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween)) {
@@ -258,7 +263,7 @@ private fun ActionBar(n: NowPlaying, offered: List<ItemOffer>, perform: (ItemOff
         }
         Box {
             RoundAction(Icons.Default.MoreVert, stringResource(CoreRes.string.common_more_options), { more = true })
-            ItemMenu(more, { more = false }, n.item, host.menu, extra = listOfNotNull(watchAction), creatorLink = false)
+            ItemMenu(more, { more = false }, n.item, host.menu, extra = listOfNotNull(audioRetry, watchAction), creatorLink = false)
         }
     }
 }

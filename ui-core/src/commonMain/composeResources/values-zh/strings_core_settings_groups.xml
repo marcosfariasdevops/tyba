@@ -1,4 +1,8 @@
 <resources>
+    <string name="settings_group_experience">应用体验</string>
+    <string name="settings_group_content">内容</string>
+    <string name="settings_group_data">数据与连接</string>
+    <string name="settings_group_app">应用</string>
     <string name="settings_cat_appearance">外观与无障碍</string>
     <string name="settings_cat_appearance_hint">主题、布局、应用语言、无障碍</string>
     <string name="settings_cat_playback_hint">视频与音频、语言、手势、链接</string>
@@ -23,7 +27,6 @@
     <string name="settings_cat_about">关于与诊断</string>
     <string name="settings_section_rating">内容分级</string>
     <string name="settings_section_hide">隐藏</string>
-    <string name="settings_section_app_language">应用语言</string>
     <string name="settings_section_screen_layouts">各页面布局</string>
     <string name="settings_screen_layouts_hint">每个页面使用网格还是列表，以及列数</string>
     <string name="settings_section_video_audio">视频与音频</string>

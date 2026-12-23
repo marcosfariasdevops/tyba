@@ -1,21 +1,27 @@
 package io.gitlab.marcosfariasdev.tyba.sharedui.player
 
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.assertTextEquals
+import androidx.compose.ui.test.click
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isHeading
 import androidx.compose.ui.test.moveTo
+import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
@@ -25,7 +31,11 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.test.performMouseInput
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.pressKey
+import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.unit.Density
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Chapter
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.RSS_SOURCE
@@ -64,42 +74,46 @@ class PlayerHudTest {
         heightDp: Int,
         fullscreen: Boolean = false,
         withFrames: Boolean = false,
+        durationMillis: Long = 600_000L,
+        fontScale: Float = 1f,
         block: ComposeUiTest.() -> Unit,
     ) = runComposeUiTest(widthDp, heightDp) {
         val graph = testGraph()
         setContent {
-            PlayerTestHost(graph, desktop = true) { base ->
-                val hostUi = if (withFrames) {
-                    PlayerUi(graph.watchTogether, base.controller, PreviewPlatform(base.platform), base.downloads)
-                } else {
-                    base
-                }
-                ui = hostUi
-                DisposableEffect(hostUi) {
-                    hostUi.controller.open(PlayItem(RSS_SOURCE, "p", ContentType.VIDEO, "Sample Video Title", "https://x/p.mp4"))
-                    hostUi.controller.useCommentChapters(
-                        "c1",
-                        "Author",
-                        listOf(
-                            Chapter("Intro", 0.0),
-                            Chapter("Deep Dive", 60.0),
-                            Chapter("Wrap Up", 420.0),
-                        ),
-                    )
-                    (hostUi.platform.engine as FakeEngine).state.update {
-                        it.copy(
-                            playing = false,
-                            positionMillis = 90_000L,
-                            durationMillis = 600_000L,
-                            bufferedMillis = 300_000L,
-                            subtitleTracks = listOf(Track("en", "English", "en"), Track("pt", "Portuguese", "pt")),
-                        )
+            CompositionLocalProvider(LocalDensity provides Density(1f, fontScale)) {
+                PlayerTestHost(graph, desktop = true) { base ->
+                    val hostUi = if (withFrames) {
+                        PlayerUi(graph.watchTogether, base.controller, PreviewPlatform(base.platform), base.downloads)
+                    } else {
+                        base
                     }
-                    if (fullscreen) hostUi.platform.windowMode.setFullscreen(true)
-                    hostUi.expanded = true
-                    onDispose {}
+                    ui = hostUi
+                    DisposableEffect(hostUi) {
+                        hostUi.controller.open(PlayItem(RSS_SOURCE, "p", ContentType.VIDEO, "Sample Video Title", "https://x/p.mp4"))
+                        hostUi.controller.useCommentChapters(
+                            "c1",
+                            "Author",
+                            listOf(
+                                Chapter("Intro", 0.0),
+                                Chapter("Deep Dive", 60.0),
+                                Chapter("Wrap Up", 420.0),
+                            ),
+                        )
+                        (hostUi.platform.engine as FakeEngine).state.update {
+                            it.copy(
+                                playing = false,
+                                positionMillis = 90_000L,
+                                durationMillis = durationMillis,
+                                bufferedMillis = 300_000L,
+                                subtitleTracks = listOf(Track("en", "English", "en"), Track("pt", "Portuguese", "pt")),
+                            )
+                        }
+                        if (fullscreen) hostUi.platform.windowMode.setFullscreen(true)
+                        hostUi.expanded = true
+                        onDispose {}
+                    }
+                    ExpandedPlayer(hostUi, titleBar = false, together = WatchControls.None)
                 }
-                ExpandedPlayer(hostUi, titleBar = false, together = WatchControls.None)
             }
         }
         waitForIdle()
@@ -186,10 +200,57 @@ class PlayerHudTest {
 
     @Test
     fun theVolumeSliderComesOutUnderThePointer() = openPlayer(1300, 900) {
-        onNodeWithContentDescription("Volume").assertDoesNotExist()
+        onNodeWithTag("hud-volume-slider").assertDoesNotExist()
         onNodeWithTag("hud-volume").performMouseInput { moveTo(center) }
         waitForIdle()
-        onNodeWithContentDescription("Volume").assertExists()
+        onNodeWithTag("hud-volume-slider").assertExists()
+        onAllNodesWithContentDescription("Volume").assertCountEquals(1)
+    }
+
+    /** A screen reader's cursor neither hovers nor takes the keyboard's focus. */
+    @Test
+    fun theVolumeIsReadAndSetWithoutThePointer() = openPlayer(1300, 900) {
+        onNodeWithTag("hud-volume-slider").assertDoesNotExist()
+        onNodeWithContentDescription("Volume").performSemanticsAction(SemanticsActions.SetProgress) { it(0.25f) }
+        waitForIdle()
+        assertEquals(0.25f, ui.platform.engine.state.value.volume)
+        assertEquals(0.25f, onNodeWithContentDescription("Volume").fetchSemanticsNode().config[SemanticsProperties.ProgressBarRangeInfo].current)
+    }
+
+    /** The end of the bar's time, whole: a cut text overflows the place it is given. */
+    private fun ComposeUiTest.assertTimeIsWhole(remaining: String, touch: Boolean = false) {
+        onNodeWithTag("hud-time-end").run { if (touch) performTouchInput { click() } else performClick() }
+        waitForIdle()
+        onNodeWithTag("hud-time-end").assertTextContains(remaining, substring = true)
+        val layouts = mutableListOf<TextLayoutResult>()
+        onNode(hasText(remaining, substring = true) and hasAnyAncestor(hasTestTag("hud-time-end")), useUnmergedTree = true).performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(layouts) }
+        val text = layouts.single()
+        assertTrue(!text.didOverflowHeight && text.multiParagraph.intrinsics.maxIntrinsicWidth <= text.size.width + 1f, "'${text.layoutInput.text}' is cut at ${text.size}")
+        val end = onNodeWithTag("hud-time-end").fetchSemanticsNode().boundsInRoot
+        val center = onNodeWithTag("hud-zone-center").fetchSemanticsNode().boundsInRoot
+        assertTrue(end.right <= center.left, "the time at $end reaches the transport at $center")
+    }
+
+    // why: a page of 656 dp has 8 dp beside its video, so its bar is 640 dp wide
+    @Test fun aMediumBarNeverCutsTheTimeLeft() = openPlayer(656, 1000) {
+        val bar = onNodeWithTag("player-hud-bottom").fetchSemanticsNode().boundsInRoot
+        assertEquals(640f, bar.width, 1f)
+        assertTimeIsWhole("-8:30")
+    }
+
+    @Test fun aMediumBarNeverCutsHoursLeft() = openPlayer(656, 1000, durationMillis = 36_090_000L) { assertTimeIsWhole("-10:00:00") }
+
+    @Test fun aMediumBarNeverCutsLargeText() = openPlayer(656, 1000, fontScale = 1.3f) { assertTimeIsWhole("-8:30") }
+
+    @Test fun aWideBarSaysWhenTheItemEnds() = openPlayer(1300, 900) {
+        assertTimeIsWhole("-8:30")
+        onNodeWithTag("hud-time-end").assertTextContains("Ends at", substring = true)
+    }
+
+    @Test fun theVolumesSliderDoesNotCutTheTimeLeft() = openPlayer(1300, 900, durationMillis = 36_090_000L) {
+        // why: a finger's press keeps the slider out
+        assertTimeIsWhole("-10:00:00", touch = true)
+        onNodeWithTag("hud-volume-slider").assertExists()
     }
 
     private fun ComposeUiTest.assertButtonsStandApart() {

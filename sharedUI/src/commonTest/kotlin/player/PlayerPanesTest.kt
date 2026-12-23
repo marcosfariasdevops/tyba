@@ -212,17 +212,17 @@ class PlayerPanesTest : UiTest() {
 
     @Test fun onOnePaneThePageListsWhatPlaysNextAndItsLinkOpensThePanel() = runComposeUiTest(400, 1600) {
         val graph = testGraph()
-        var all = 0
+        val all = mutableListOf<PanelTab>()
         setContent {
             PlayerTestHost(graph, desktop = true) { player ->
-                PlayerActionsTestHost(graph) { UpNextBelow(player, series, emptyQueue(), PartsDone(emptyMap(), emptyMap()) { _, _, _ -> }, 16.dp) { all++ } }
+                PlayerActionsTestHost(graph) { UpNextBelow(player, series, emptyQueue(), PartsDone(emptyMap(), emptyMap()) { _, _, _ -> }, 16.dp) { all += it } }
             }
         }
         onNodeWithText("2. Entry 2").assertDoesNotExist()
         onNodeWithText("3. Entry 3").assertExists()
         onNodeWithText("4. Entry 4").assertExists()
         onNodeWithText("See all").performClick()
-        assertEquals(1, all)
+        assertEquals(listOf(PanelTab.PARTS), all)
     }
 
     @Test fun theQueueIsWhatPlaysNextAndSeeAllOpensItInTheSheet() = runComposeUiTest(400, 1600) {
