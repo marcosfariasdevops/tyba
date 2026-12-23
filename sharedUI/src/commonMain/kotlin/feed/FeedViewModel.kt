@@ -422,6 +422,8 @@ internal class FeedViewModel(
     private val alsoNew = prefs.prefState(AlsoNewPref)
     private val groupsMode = combine(feedKinds, alsoNew) { kinds, on -> if (on) kinds.groupsMode else GroupsMode.None }.distinctUntilChanged()
 
+    private val excludedSources = selection.map { it.excludedSources }.distinctUntilChanged()
+
     // why: the groups are read only while Dynamic (highlights) or Automatic resolves to a family (Also new), and not while Recent is off screen;
     // starting empty keeps the Feed from waiting on them, since the shares hold back while a refresh round runs
     private val highlightGroups: StateFlow<List<HighlightGroup>> = groupsMode
@@ -429,11 +431,12 @@ internal class FeedViewModel(
             if (mode == GroupsMode.None) {
                 flowOf(emptyList())
             } else {
-                val groups: Flow<List<HighlightGroup>> = recentShown.flatMapLatest { shown ->
+                // why: a source picked here changes only the read below, so the groups on screen stay until the new ones answer
+                val groups: Flow<List<HighlightGroup>> = combine(recentShown, excludedSources, ::Pair).flatMapLatest { (shown, excluded) ->
                     if (shown) {
                         when (mode) {
-                            GroupsMode.Highlights -> highlights.highlights()
-                            is GroupsMode.AlsoNew -> highlights.alsoNew(mode.main)
+                            GroupsMode.Highlights -> highlights.highlights(excluded)
+                            is GroupsMode.AlsoNew -> highlights.alsoNew(mode.main, excluded)
                             GroupsMode.None -> flowOf(emptyList())
                         }
                     } else {
@@ -954,7 +957,7 @@ internal class FeedViewModel(
     private fun withoutApplied(base: FeedFilter, choice: AppliedChoice): FeedFilter = when (choice) {
         is AppliedChoice.Group -> if (choice.excluded) base.copy(excludedGroups = base.excludedGroups - choice.id) else base.copy(groupId = base.groupId.takeUnless { it == choice.id })
 
-        is AppliedChoice.Source -> base.copy(sources = base.sources - choice.source)
+        is AppliedChoice.Source -> base.within(offered.value).withTag(ScopeTag.Source(choice.source), TagState.OFF)
 
         is AppliedChoice.Category -> if (choice.excluded) {
             base.copy(excludedCategories = base.excludedCategories - choice.category)
@@ -1168,6 +1171,7 @@ internal class FeedViewModel(
         handle[FREQUENCIES] = ArrayList(f.frequencies.map { it.name })
         handle[EXCLUDED_GROUPS] = ArrayList(f.excludedGroups.map { it.toString() })
         handle[EXCLUDED_TYPES] = ArrayList(f.excludedTypes.map { it.name })
+        handle[EXCLUDED_SOURCES] = ArrayList(f.excludedSources)
         handle[EXCLUDED_CATEGORIES] = ArrayList(f.excludedCategories)
         handle[EXCLUDED_FREQUENCIES] = ArrayList(f.excludedFrequencies.map { it.name })
         handle[SERIES] = f.series
@@ -1183,6 +1187,7 @@ internal class FeedViewModel(
         frequencies = handle.get<List<String>>(FREQUENCIES).orEmpty().mapNotNull { n -> UploadFrequency.entries.firstOrNull { it.name == n } }.toSet(),
         excludedGroups = handle.get<List<String>>(EXCLUDED_GROUPS).orEmpty().mapNotNull { it.toLongOrNull() }.toSet(),
         excludedTypes = handle.get<List<String>>(EXCLUDED_TYPES).orEmpty().mapNotNull { n -> ContentType.entries.firstOrNull { it.name == n } }.toSet(),
+        excludedSources = handle.get<List<String>>(EXCLUDED_SOURCES).orEmpty().toSet(),
         excludedCategories = handle.get<List<String>>(EXCLUDED_CATEGORIES).orEmpty().toSet(),
         excludedFrequencies = handle.get<List<String>>(EXCLUDED_FREQUENCIES).orEmpty().mapNotNull { n -> UploadFrequency.entries.firstOrNull { it.name == n } }.toSet(),
         series = handle.get<Boolean>(SERIES) == true,
@@ -1303,6 +1308,7 @@ internal class FeedViewModel(
         const val FREQUENCIES = "frequencies"
         const val EXCLUDED_GROUPS = "excludedGroups"
         const val EXCLUDED_TYPES = "excludedTypes"
+        const val EXCLUDED_SOURCES = "excludedSources"
         const val EXCLUDED_CATEGORIES = "excludedCategories"
         const val EXCLUDED_FREQUENCIES = "excludedFrequencies"
         const val SERIES = "series"

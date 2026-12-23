@@ -96,15 +96,14 @@ private fun RowScope.TapButton(on: Boolean, label: String, icon: ImageVector?, s
     Text(label, textAlign = TextAlign.Center, maxLines = 2, overflow = TextOverflow.Ellipsis)
 }
 
-/** The facet [title] of the editor over its values as [chips], with what it means behind a [help] button and a [note] on what it cannot do. */
+/** The facet [title] of the editor over its values as [chips], with what it means behind a [help] button. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun FacetGroup(title: String, modifier: Modifier = Modifier, help: String? = null, note: String? = null, chips: @Composable () -> Unit) = Column(modifier.fillMaxWidth().padding(top = Spacing.sm)) {
+fun FacetGroup(title: String, modifier: Modifier = Modifier, help: String? = null, chips: @Composable () -> Unit) = Column(modifier.fillMaxWidth().padding(top = Spacing.sm)) {
     Row(verticalAlignment = Alignment.CenterVertically) {
         Text(title, Modifier.semantics { heading() }, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
         if (help != null) HelpButton(title, help, Modifier.padding(start = Spacing.xs))
     }
-    if (note != null) Text(note, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     // why: a chip's 48 dp target is taller than the chip, so the rows need no gap of their own and no target covers another
     FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) { chips() }
 }
@@ -114,7 +113,7 @@ fun FacetGroup(title: String, modifier: Modifier = Modifier, help: String? = nul
  * error colours) or neither (null). A click does what [tap] says, or lifts the value where it already holds that; the state and the click are both said in words.
  */
 @Composable
-fun FacetValueChip(label: String, polarity: Polarity?, tap: Polarity, testTag: String, modifier: Modifier = Modifier, enabled: Boolean = true, onSet: (Polarity?) -> Unit) {
+fun FacetValueChip(label: String, polarity: Polarity?, tap: Polarity, testTag: String, modifier: Modifier = Modifier, onSet: (Polarity?) -> Unit) {
     val hidden = polarity == Polarity.EXCLUDE
     val state = polarity?.let { stringResource(if (hidden) CoreRes.string.filter_hidden else CoreRes.string.filter_shown) }
     val action = stringResource(
@@ -130,9 +129,8 @@ fun FacetValueChip(label: String, polarity: Polarity?, tap: Polarity, testTag: S
         label = { Text(label, textDecoration = if (hidden) TextDecoration.LineThrough else null, maxLines = 1, overflow = TextOverflow.Ellipsis) },
         modifier = modifier.testTag(testTag).semantics {
             if (state != null) stateDescription = state
-            if (enabled) onClick(action, null)
+            onClick(action, null)
         },
-        enabled = enabled,
         leadingIcon = if (polarity == null) {
             null
         } else {

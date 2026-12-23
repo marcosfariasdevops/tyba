@@ -404,10 +404,8 @@ internal fun FeedScreen(onPlay: (PlayItem) -> Unit, onOpenSubscriptions: () -> U
     val picks = listOf(state.selection, staged.selection)
     val frequencies = UploadFrequency.entries.filter { f -> f in state.frequencies || picks.any { f in it.frequencies || f in it.excludedFrequencies } }
     val narrowing = FeedNarrowing(
-        (state.offeredSources + picks.flatMap { it.sources.sorted() }).distinct(),
+        (state.offeredSources + picks.flatMap { (it.sources + it.excludedSources).sorted() }).distinct(),
         installed,
-        staged.selection.sources,
-        { edit(staged.toggleSource(it)) },
         draft?.hidesWatched ?: state.hideWatched,
         state.hideWatchedInSettings,
         { hide -> viewModel.editDraft { it.withHideWatched(hide) } },

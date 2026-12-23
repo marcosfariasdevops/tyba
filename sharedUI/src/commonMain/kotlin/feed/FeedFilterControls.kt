@@ -44,7 +44,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.feed_hide_watched_help
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.feed_hide_watched_here_hides
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.feed_hide_watched_here_shows
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.feed_hide_watched_same
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.feed_sources_only_shown
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.feed_frequency
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.filter_category
@@ -62,8 +61,6 @@ import org.jetbrains.compose.resources.stringResource
 internal class FeedNarrowing(
     val sources: List<String>,
     val installed: List<InstalledExtension>,
-    val picked: Set<String>,
-    val onToggleSource: (String) -> Unit,
     val hideWatched: Boolean,
     val hideWatchedInSettings: Boolean,
     val onHideWatched: (Boolean) -> Unit,
@@ -101,15 +98,16 @@ internal fun FeedQuickRow(
     views = views?.let { { SavedViewsButton(it) } },
 )
 
-/** The chip of a choice of the [scope], which also opens the subscriptions it stands for. */
+/** The chip of a choice of the [scope], which also opens the subscriptions it stands for when it can [inspect] them. */
 @Composable
-private fun TagChip(label: String, tag: ScopeTag, scope: LibraryScope, tap: Polarity, testTag: String, inspect: ChipInspect, onInspect: (ChipInspect) -> Unit, onChange: (FeedFilter) -> Unit) {
+private fun TagChip(label: String, tag: ScopeTag, scope: LibraryScope, tap: Polarity, testTag: String, inspect: ChipInspect?, onInspect: (ChipInspect) -> Unit, onChange: (FeedFilter) -> Unit) {
     val polarity = when (scope.tagState(tag)) {
         TagState.OFF -> null
         TagState.INCLUDED -> Polarity.INCLUDE
         TagState.EXCLUDED -> Polarity.EXCLUDE
     }
-    FacetValueChip(label, polarity, tap, testTag, Modifier.chipInspectable(inspect, stringResource(CoreRes.string.groups_channels)) { onInspect(inspect) }) { picked ->
+    val channels = if (inspect == null) Modifier else Modifier.chipInspectable(inspect, stringResource(CoreRes.string.groups_channels)) { onInspect(inspect) }
+    FacetValueChip(label, polarity, tap, testTag, channels) { picked ->
         val next = when (picked) {
             null -> TagState.OFF
             Polarity.INCLUDE -> TagState.INCLUDED
@@ -156,7 +154,7 @@ internal fun FeedFilterPanel(
     onInspect: (ChipInspect) -> Unit,
     onChange: (FeedFilter) -> Unit,
 ) {
-    val chip: @Composable (String, ScopeTag, String, ChipInspect) -> Unit = { label, tag, id, inspect -> TagChip(label, tag, scope, tap, "feed-filter-$id", inspect, onInspect, onChange) }
+    val chip: @Composable (String, ScopeTag, String, ChipInspect?) -> Unit = { label, tag, id, inspect -> TagChip(label, tag, scope, tap, "feed-filter-$id", inspect, onInspect, onChange) }
     if (showTypes) {
         FacetGroup(stringResource(CoreRes.string.filter_type)) {
             ContentType.entries.forEach { t ->
@@ -172,13 +170,9 @@ internal fun FeedFilterPanel(
             groups.forEach { g -> chip(g.name, ScopeTag.Group(g.id), "group-${g.id}", ChipInspect.UserGroup(g)) }
         }
     }
-    if (narrowing.sources.size > 1 || narrowing.picked.isNotEmpty()) {
-        // why: the Feed keeps the sources it is told and cannot leave one out, so while a tap hides, the chips rest and say why
-        val shows = tap == Polarity.INCLUDE
-        FacetGroup(stringResource(CoreRes.string.filter_source), note = if (shows) null else stringResource(Res.string.feed_sources_only_shown)) {
-            narrowing.sources.forEach { s ->
-                FacetValueChip(sourceLabel(s, narrowing.installed), Polarity.INCLUDE.takeIf { s in narrowing.picked }, Polarity.INCLUDE, "feed-filter-source-$s", enabled = shows) { narrowing.onToggleSource(s) }
-            }
+    if (narrowing.sources.size > 1 || scope.selection.sources.isNotEmpty() || scope.selection.excludedSources.isNotEmpty()) {
+        FacetGroup(stringResource(CoreRes.string.filter_source)) {
+            narrowing.sources.forEach { s -> chip(sourceLabel(s, narrowing.installed), ScopeTag.Source(s), "source-$s", null) }
         }
     }
     if (frequencies.isNotEmpty()) {
