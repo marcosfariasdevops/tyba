@@ -193,6 +193,12 @@ class DownloadsScreenTest : UiTest() {
         onNode(hasText("Archive · 0 MB")).assertExists()
     }
 
+    @Test fun theShelfCountsWhatHasArrivedOfItsUnfinishedEntries() = runComposeUiTest(900, 800) {
+        val half = episode(2, DownloadStatus.PAUSED).copy(downloadedBytes = 300_000_000, totalBytes = 700_000_000)
+        show(FakeDownloads(listOf(episode(1, DownloadStatus.DONE).copy(sizeBytes = 700_000_000), half, episode(3, DownloadStatus.MISSING).copy(sizeBytes = 700_000_000))), density = FeedDensity.AUTO)
+        onNode(hasText("1 series · 1.0 GB")).assertExists()
+    }
+
     @Test fun aSeriesThatIsReadAndPlayedIsTwoRowsInAnyLayout() = runComposeUiTest(900, 800) {
         val rows = List(2) { episode(it, DownloadStatus.DONE) } + List(2) { episode(it + 2, DownloadStatus.DONE, ContentType.COMIC) }
         val graph = testGraph()
