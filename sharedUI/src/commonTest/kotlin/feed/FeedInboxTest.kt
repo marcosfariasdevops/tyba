@@ -7,6 +7,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertContentDescriptionEquals
@@ -15,6 +16,7 @@ import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.assertTouchHeightIsEqualTo
 import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasTestTag
@@ -29,6 +31,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.pressKey
 import androidx.compose.ui.test.requestFocus
@@ -391,8 +394,68 @@ class FeedInboxTest : UiTest() {
         onNodeWithTag("feed-inbox-seen-rss/a1").performClick()
 
         gone("feed-inbox-seen-rss/a1")
-        val (alpha, beta) = listOf("alpha", "beta").map { onNodeWithTag(group(it)).fetchSemanticsNode().positionInRoot.y }
-        assertTrue(alpha < beta, "alpha at $alpha is below beta at $beta")
+        assertTrue(isAbove("alpha", "beta"), "alpha moved below beta")
+    }
+
+    private fun ComposeUiTest.isAbove(first: String, second: String): Boolean {
+        val (top, below) = listOf(first, second).map { onAllNodesWithTag(group(it)).fetchSemanticsNodes().singleOrNull()?.positionInRoot?.y ?: return false }
+        return top < below
+    }
+
+    @Test fun aSearchOrdersTheCardsByWhatItFinds() = runComposeUiTest(500, 900) {
+        val lib = library(
+            item("a1", "alpha"),
+            item("a2", "alpha", at = now - 2 * HOUR).copy(title = "match a"),
+            item("b1", "beta", at = now - HOUR).copy(title = "match b"),
+        )
+        openInbox(lib, group("beta"))
+        waitUntil { isAbove("alpha", "beta") }
+
+        onAllNodes(hasSetTextAction()).onLast().performTextInput("match")
+
+        gone("feed-inbox-seen-rss/a1")
+        waitUntil { isAbove("beta", "alpha") }
+    }
+
+    @Test fun aChipOrdersTheCardsByWhatItLeavesAfterAMarkToo() = runComposeUiTest(500, 900) {
+        val lib = library(
+            item("a1", "alpha"),
+            item("a2", "alpha", ContentType.COMIC, at = now - 2 * HOUR),
+            item("b1", "beta", ContentType.COMIC, at = now - HOUR),
+        )
+        openInbox(lib, group("beta"))
+        waitUntilAtLeastOneExists(hasTestTag("feed-inbox-seen-rss/a1"))
+        onNodeWithTag("feed-media-COMICS").performClick()
+        gone("feed-inbox-seen-rss/a1")
+        waitUntil { isAbove("beta", "alpha") }
+        onNodeWithTag("feed-media-all").performClick()
+        waitUntil { isAbove("alpha", "beta") }
+
+        waitUntilAtLeastOneExists(hasTestTag("feed-inbox-seen-rss/a1"))
+        onNodeWithTag("feed-inbox-seen-rss/a1").performClick()
+        gone("feed-inbox-seen-rss/a1")
+        assertTrue(isAbove("alpha", "beta"), "a marked card keeps its place")
+        onNodeWithTag("feed-media-COMICS").performClick()
+
+        waitUntil { isAbove("beta", "alpha") }
+    }
+
+    @Test fun aClearedWorkComesBackToItsPlaceWithUndo() = runComposeUiTest(500, 900) {
+        val lib = library(item("a1", "alpha"), item("a2", "alpha", at = now - 2 * HOUR), item("b1", "beta", at = now - HOUR))
+        openInbox(lib, group("beta"))
+        for (id in listOf("a1", "a2")) {
+            waitUntilAtLeastOneExists(hasTestTag("feed-inbox-seen-rss/$id"))
+            onNodeWithTag("feed-inbox-seen-rss/$id").performClick()
+            gone("feed-inbox-seen-rss/$id")
+        }
+        gone(group("alpha"))
+        waitUntil { pendingIds(lib) == setOf("b1") }
+
+        undo()
+
+        waitUntilAtLeastOneExists(hasTestTag("feed-inbox-seen-rss/a2"))
+        onNodeWithTag("feed-inbox-seen-rss/a1").assertDoesNotExist()
+        assertTrue(isAbove("alpha", "beta"), "the undo brought alpha back below beta")
     }
 
     @Test fun aNumberTheTitleLeavesOutIsNamedBeforeIt() = runComposeUiTest {
@@ -413,6 +476,41 @@ class FeedInboxTest : UiTest() {
 
         gone(group("alpha"))
         waitUntilAtLeastOneExists(isFocused() and hasAnyAncestor(hasTestTag(menu("publisher/rss/beta"))))
+    }
+
+    @Test fun keyboardFocusMovesToTheNextCardWhenAMenuClearsOne() = runComposeUiTest(500, 900) {
+        val keyboard = KeyboardMode()
+        openInbox(library(item("a1", "alpha"), item("a2", "alpha"), item("b1", "beta", at = now - HOUR)), group("beta"), keyboard = keyboard)
+        runOnIdle { keyboard.use() }
+        val button = hasClickAction() and hasAnyAncestor(hasTestTag(menu("publisher/rss/alpha")))
+        onNode(button).requestFocus()
+        waitUntilAtLeastOneExists(button and isFocused())
+        onNode(button).performKeyInput { pressKey(Key.Enter) }
+        val row = hasText("Mark all 2 seen") and hasAnyAncestor(isPopup())
+        waitUntilAtLeastOneExists(row)
+
+        // why: a click would switch to touch mode, where the menu's button gives up its focus
+        onNode(row).performSemanticsAction(SemanticsActions.OnClick)
+
+        gone(group("alpha"))
+        waitUntilAtLeastOneExists(isFocused() and hasAnyAncestor(hasTestTag(menu("publisher/rss/beta"))))
+    }
+
+    @Test fun keyboardFocusStaysOnTheCardThatCloses() = runComposeUiTest(500, 900) {
+        val keyboard = KeyboardMode()
+        val lib = library(*(10..69).map { item("a$it", "alpha", at = now - it * 1_000L) }.toTypedArray())
+        openInbox(lib, group("alpha"), keyboard = keyboard)
+        val less = "feed-inbox-less-publisher/rss/alpha"
+        onNodeWithTag(more("publisher/rss/alpha")).performClick()
+        waitUntilAtLeastOneExists(hasTestTag(less))
+        runOnIdle { keyboard.use() }
+        onNodeWithTag(less).requestFocus()
+        waitUntilAtLeastOneExists(hasTestTag(less) and isFocused())
+
+        onNodeWithTag(less).performKeyInput { pressKey(Key.Enter) }
+
+        gone(less)
+        waitUntilAtLeastOneExists(hasTestTag(more("publisher/rss/alpha")) and isFocused())
     }
 
     @Test fun keyboardFocusStaysInTheListWhenARowLeaves() = runComposeUiTest {
