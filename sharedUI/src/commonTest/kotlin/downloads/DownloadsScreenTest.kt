@@ -266,6 +266,16 @@ class DownloadsScreenTest : UiTest() {
 
     @Test fun aBlurredSeriesHasNoNameOnItsPageOrInItsDialog() = runComposeUiTest(400, 800) { assertBlurredPage(ContentType.VIDEO, 400.dp) }
 
+    @Test fun theMenuOfAnUnratedEpisodeIsBlurredWithItsSeries() = runComposeUiTest(400, 800) {
+        show(FakeDownloads(adultSeries(ContentType.VIDEO)), 400.dp, gate = blur)
+        onNodeWithTag("download-row").performClick()
+        waitUntil(timeoutMillis = 5_000) { onAllNodes(hasContentDescription("More") and hasAnyAncestor(hasTestTag("downloads-series"))).fetchSemanticsNodes().size == 2 }
+        onAllNodes(hasContentDescription("More") and hasAnyAncestor(hasTestTag("downloads-series")))[0].performClick()
+        waitUntil(timeoutMillis = 5_000) { onAllNodes(hasText("Pin")).fetchSemanticsNodes().isNotEmpty() }
+        assertNoNames()
+        onNode(hasText("Thumbnails")).assertDoesNotExist()
+    }
+
     @Test fun aBlurredComicsChaptersHaveNoNameInThePane() = runComposeUiTest(900, 800) { assertBlurredPage(ContentType.COMIC, 900.dp) }
 
     @Test fun aSectionOfTheGridCountsOnlyWhatItLists() = runComposeUiTest(900, 800) {
