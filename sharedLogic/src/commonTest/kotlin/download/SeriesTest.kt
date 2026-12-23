@@ -102,6 +102,14 @@ class SeriesTest {
         assertEquals(listOf("c1"), g.single().rows.map { it.itemId })
     }
 
+    @Test fun episodesOfASeriesAreAGroupAndOneOnItsOwnIsNot() {
+        val video = ContentType.VIDEO
+        val g = seriesDownloads(listOf(row("e2", type = video, number = 2.0), row("e1", type = video), row("b1", type = video, series = "B")))
+        assertEquals(listOf("e1", "e2"), g.single().rows.map { it.itemId })
+        assertEquals("Series A", g.single().title)
+        assertEquals(video, g.single().type)
+    }
+
     @Test fun aComicRowWithoutAnEntryIsAGroupOfItsOwn() {
         val g = seriesDownloads(listOf(row("solo", series = null, thumb = "t.png")))
         val s = g.single()

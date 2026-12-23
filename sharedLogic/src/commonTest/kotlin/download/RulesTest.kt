@@ -157,6 +157,17 @@ class RulesTest {
         assertEquals(12, keptBytes(all))
     }
 
+    @Test fun usedBytesCountsWhatHasArrivedOfAnUnfinishedDownload() {
+        val all = listOf(
+            dl("M", DownloadKind.MANUAL, size = 5),
+            dl("A", size = 100),
+            dl("R", status = DownloadStatus.RUNNING).copy(downloadedBytes = 30, totalBytes = 90),
+            dl("F", status = FAILED).copy(downloadedBytes = 2),
+            dl("G", status = DownloadStatus.MISSING, size = 1000),
+        )
+        assertEquals(137, usedBytes(all))
+    }
+
     @Test fun aDownloadedChapterIsKeptAndNeverEvicted() {
         val chapter = DownloadEntry("s", "ch", ContentType.COMIC, "ch", "u", kind = DownloadKind.MANUAL, status = DONE, sizeBytes = 40, createdAtMillis = 1, completedAtMillis = 1)
         val old = dl("old", size = 60, completed = 10)

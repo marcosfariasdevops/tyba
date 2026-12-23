@@ -38,6 +38,7 @@ import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
@@ -91,6 +92,18 @@ class DownloadsViewModelTest : UiTest() {
         assertEquals(2, state.rows?.size)
         assertEquals(listOf("s/A"), state.series.map { it.key })
         assertEquals(5L, state.cap)
+    }
+
+    @Test fun theFreeSpaceIsAskedAgainOnceTheFilesHaveGrown() = runTest {
+        val running = chapter("1", 1.0, DownloadStatus.RUNNING)
+        val repo = FakeDownloads(listOf(running), free = 900)
+        val vm = viewModel(repo)
+        assertEquals(900, vm.uiState.first { it.free != null }.free)
+        repo.free = 100
+        repo.rows.value = listOf(running.copy(downloadedBytes = 1))
+        assertEquals(900, vm.uiState.first { it.rows?.single()?.downloadedBytes == 1L }.free)
+        repo.rows.value = listOf(running.copy(downloadedBytes = 80_000_000))
+        assertEquals(100, vm.uiState.first { it.free != 900L }.free)
     }
 
     @Test fun theFiltersTheSearchAndTheOrderAreKeptInTheSavedState() = runTest {
@@ -208,8 +221,9 @@ class DownloadsViewModelTest : UiTest() {
 
     @Test fun theViewButtonsPickIsStoredForDownloads() = runTest {
         val vm = viewModel(FakeDownloads(listOf(chapter("1", 1.0))))
-        vm.setDensity(FeedDensity(list = true))
-        assertTrue(vm.uiState.first { it.density.list }.density.list)
-        assertEquals(FeedDensity(list = true), graph.prefs.pref(LayoutScreen.DOWNLOADS.pref).first { it?.list == true })
+        assertTrue(vm.uiState.first { it.rows != null }.density.list)
+        vm.setDensity(FeedDensity.AUTO)
+        assertFalse(vm.uiState.first { !it.density.list }.density.list)
+        assertEquals(FeedDensity.AUTO, graph.prefs.pref(LayoutScreen.DOWNLOADS.pref).first { it?.list == false })
     }
 }

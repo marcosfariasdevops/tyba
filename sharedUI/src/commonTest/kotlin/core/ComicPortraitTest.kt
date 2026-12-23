@@ -40,7 +40,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
-/** Comics keep their 2:3 portrait shape from the loading skeleton to History, where a chapter's cover sits beside its text and every entry names its source. */
+/** Comics keep their 2:3 portrait shape from the loading skeleton to History, where a work's entry stands under the work's cover, or beside it in one column, and every entry names its source. */
 @OptIn(ExperimentalTestApi::class)
 class ComicPortraitTest : UiTest() {
     @Test fun aPortraitSkeletonCardIsTwoByThree() = runComposeUiTest {
@@ -86,24 +86,35 @@ class ComicPortraitTest : UiTest() {
         assertEquals(1.5f, ratios[1], 0.01f)
     }
 
-    @Test fun aHistoryComicSitsBesideItsCoverAsTallAsAVideoCard() = runComposeUiTest {
+    @Test fun aHistoryEntryOfAWorkGoesByItsNameAndPlaceUnderACoverAsTallAsAVideos() = runComposeUiTest {
         val db = testDatabase()
         val lib = testGraph(db)
         runBlocking {
             lib.prefs.set(LayoutScreen.HISTORY.pref, FeedDensity.AUTO)
+            db.history().upsert(HistoryEntry("s", "c", ContentType.VIDEO, "The long way back", "u", creatorName = "Studio", lastWatchedAtMillis = 2, entry = EntryRef("cm", "Moon Saga", null, 1, 7.0)))
+            db.history().upsert(HistoryEntry("s", "v", ContentType.VIDEO, "A video", "u", creatorName = "Channel", lastWatchedAtMillis = 1))
+        }
+        setContent { TestHost(lib, shell = testShell(expanded = true)) { HistoryScreen({}, 800.dp, SectionBar("History", null), testHistoryViewModel(lib)) } }
+        awaitHistoryCards()
+        onNode(hasContentDescription("Moon Saga", substring = true) and hasContentDescription("S1 E7", substring = true) and hasContentDescription("Series", substring = true)).assertExists()
+        val thumbs = onAllNodesWithTag("card-thumb", useUnmergedTree = true).fetchSemanticsNodes().map { it.boundsInRoot }
+        assertEquals(thumbs[0].top, thumbs[1].top, 0.5f)
+        assertEquals(thumbs[0].height, thumbs[1].height, 0.5f)
+        assertEquals(1.5f, thumbs.maxOf { it.height / it.width }, 0.02f)
+    }
+
+    @Test fun inOneColumnAHistoryComicSitsBesideItsCover() = runComposeUiTest {
+        val db = testDatabase()
+        val lib = testGraph(db)
+        runBlocking {
+            lib.prefs.set(LayoutScreen.HISTORY.pref, FeedDensity(columns = 1))
             db.history().upsert(HistoryEntry("s", "c", ContentType.COMIC, "Chapter 7", "u", creatorName = "Studio", lastWatchedAtMillis = 2, entry = EntryRef("cm", "Moon Saga", null, 1, 7.0)))
             db.history().upsert(HistoryEntry("s", "v", ContentType.VIDEO, "A video whose title is long enough to wrap onto a second line of its card", "u", creatorName = "Channel", lastWatchedAtMillis = 1))
         }
         setContent { TestHost(lib, shell = testShell(expanded = true)) { HistoryScreen({}, 800.dp, SectionBar("History", null), testHistoryViewModel(lib)) } }
         awaitHistoryCards()
-        val comicCard = onNode(hasContentDescription("Moon Saga", substring = true)).fetchSemanticsNode().boundsInRoot
-        val videoCard = onNode(hasContentDescription("A video whose", substring = true)).fetchSemanticsNode().boundsInRoot
-        val thumbs = onAllNodesWithTag("card-thumb", useUnmergedTree = true).fetchSemanticsNodes().map { it.boundsInRoot }
-        val cover = thumbs.maxBy { it.height / it.width }
-        val frame = thumbs.minBy { it.height / it.width }
+        val cover = onAllNodesWithTag("card-thumb", useUnmergedTree = true).fetchSemanticsNodes().map { it.boundsInRoot }.maxBy { it.height / it.width }
         val creator = onNode(hasText("Studio"), useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
-        assertEquals(frame.top, cover.top, 0.5f)
-        assertEquals(videoCard.height, comicCard.height, 2f)
         assertTrue(creator.left >= cover.right, "the text sits beside the cover")
     }
 

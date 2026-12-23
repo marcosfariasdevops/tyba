@@ -1,0 +1,196 @@
+package io.gitlab.marcosfariasdev.tyba.sharedui.downloads
+
+import androidx.compose.ui.test.ComposeUiTest
+import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.assertTouchHeightIsEqualTo
+import androidx.compose.ui.test.assertTouchWidthIsEqualTo
+import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasStateDescription
+import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isDialog
+import androidx.compose.ui.test.longClick
+import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
+import io.gitlab.marcosfariasdev.tyba.extensionapi.EntryRef
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.FeedDensity
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.LayoutScreen
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.pref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.DownloadEntry
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.DownloadKind
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.DownloadStatus
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.FakeDownloads
+import io.gitlab.marcosfariasdev.tyba.sharedui.TestHost
+import io.gitlab.marcosfariasdev.tyba.sharedui.UiTest
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.SectionBar
+import io.gitlab.marcosfariasdev.tyba.sharedui.library.sectionDownloadsViewModel
+import io.gitlab.marcosfariasdev.tyba.sharedui.runComposeUiTest
+import io.gitlab.marcosfariasdev.tyba.sharedui.testGraph
+import io.gitlab.marcosfariasdev.tyba.sharedui.testShell
+import kotlinx.coroutines.runBlocking
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertTrue
+
+/** Downloads drawn from DownloadsViewModel over a fake repository (docs/ui.md): a row says its state and its amount in words, and each action reaches the repository. */
+@OptIn(ExperimentalTestApi::class)
+class DownloadsScreenTest : UiTest() {
+    private fun item(id: String, status: DownloadStatus, error: String? = null, got: Long = 0) = DownloadEntry(
+        "s", id, ContentType.VIDEO, "Video $id", "u", kind = DownloadKind.MANUAL, status = status, height = 1080, sizeBytes = if (status == DownloadStatus.DONE) 640_000_000 else 0,
+        downloadedBytes = got, totalBytes = 640_000_000, error = error, createdAtMillis = 1,
+    )
+
+    private fun episode(n: Int, status: DownloadStatus, type: ContentType = ContentType.VIDEO) = DownloadEntry(
+        "s", "e$n", type, "The one with $n", "u", kind = DownloadKind.MANUAL, status = status, createdAtMillis = 1, entry = EntryRef("A", "Tidewatch", "s2", 2, n.toDouble()),
+    )
+
+    private val played = mutableListOf<String>()
+
+    private fun ComposeUiTest.show(repo: FakeDownloads, width: Dp = 900.dp, density: FeedDensity? = null) {
+        val graph = testGraph()
+        if (density != null) runBlocking { graph.prefs.set(LayoutScreen.DOWNLOADS.pref, density) }
+        val vm = sectionDownloadsViewModel(graph, repo)
+        setContent { TestHost(graph, shell = testShell(expanded = width >= 600.dp)) { DownloadsScreen({ played += it.itemId }, width, SectionBar("Downloads", null), vm) } }
+        waitUntil(timeoutMillis = 5_000) { onAllNodes(hasTestTag("downloads-storage")).fetchSemanticsNodes().isNotEmpty() }
+    }
+
+    private fun ComposeUiTest.row(text: String) = onNode(hasTestTag("download-row") and hasText(text, substring = true))
+
+    private fun ComposeUiTest.button(row: String, label: String) = onNode(hasContentDescription(label) and hasAnyAncestor(hasTestTag("download-row") and hasText(row, substring = true)))
+
+    @Test fun aRowSaysItsStateAndHowMuchIsThereInWords() = runComposeUiTest(900, 800) {
+        show(FakeDownloads(listOf(item("a", DownloadStatus.RUNNING, got = 210_000_000), item("b", DownloadStatus.DONE), item("c", DownloadStatus.QUEUED), item("d", DownloadStatus.PAUSED, got = 210_000_000))))
+        row("Video a").assert(hasStateDescription("Downloading")).assert(hasText("1080p · 210 MB of 640 MB", substring = true))
+        row("Video b").assert(hasStateDescription("On this device")).assert(hasText("1080p · 640 MB", substring = true))
+        row("Video c").assert(hasStateDescription("Queued"))
+        row("Video d").assert(hasStateDescription("Paused")).assert(hasText("210 MB of 640 MB", substring = true))
+    }
+
+    @Test fun aFailedRowSaysWhyAndTriesAgain() = runComposeUiTest(900, 800) {
+        val repo = FakeDownloads(listOf(item("a", DownloadStatus.FAILED, error = "Source did not answer")))
+        show(repo)
+        row("Video a").assert(hasStateDescription("Failed")).assert(hasText("Source did not answer", substring = true))
+        button("Video a", "Retry").performClick()
+        assertEquals(listOf("resume a"), repo.calls)
+    }
+
+    @Test fun aNarrowRowNamesTheStateItHasNoLabelFor() = runComposeUiTest(400, 800) {
+        show(FakeDownloads(listOf(item("a", DownloadStatus.QUEUED), item("b", DownloadStatus.FAILED, error = "HTTP 503"))), 400.dp)
+        row("Video a").assert(hasText("Queued", substring = true))
+        row("Video b").assert(hasText("Failed: HTTP 503", substring = true))
+    }
+
+    @Test fun eachRowPausesResumesAndPlays() = runComposeUiTest(900, 800) {
+        val repo = FakeDownloads(listOf(item("a", DownloadStatus.RUNNING), item("b", DownloadStatus.PAUSED), item("c", DownloadStatus.DONE)))
+        show(repo)
+        button("Video a", "Pause").assertTouchWidthIsEqualTo(48.dp).assertTouchHeightIsEqualTo(48.dp).performClick()
+        button("Video b", "Resume").performClick()
+        button("Video c", "Play").performClick()
+        row("Video c").performClick()
+        assertEquals(listOf("pause a", "resume b"), repo.calls)
+        assertEquals(listOf("c", "c"), played)
+    }
+
+    @Test fun theMenuCancelsAndAsksBeforeItDeletes() = runComposeUiTest(900, 800) {
+        val repo = FakeDownloads(listOf(item("a", DownloadStatus.RUNNING), item("c", DownloadStatus.DONE)))
+        show(repo)
+        button("Video a", "More").performClick()
+        onNode(hasText("Cancel")).performClick()
+        button("Video c", "More").performClick()
+        onNode(hasText("Delete")).performClick()
+        assertEquals(listOf("cancel a"), repo.calls)
+        onNode(hasText("Delete") and hasAnyAncestor(isDialog()), useUnmergedTree = true).performClick()
+        assertEquals(listOf("cancel a", "delete c"), repo.calls)
+    }
+
+    @Test fun aLongPressOpensTheMenuOfARowNothingPlaysYet() = runComposeUiTest(900, 800) {
+        show(FakeDownloads(listOf(item("a", DownloadStatus.RUNNING))))
+        row("Video a").performTouchInput { longClick() }
+        onNode(hasText("Pin")).assertExists()
+    }
+
+    @Test fun theStorageCardTellsWhatIsUsedAndPausesOrResumesAll() = runComposeUiTest(900, 800) {
+        val repo = FakeDownloads(listOf(item("a", DownloadStatus.RUNNING, got = 60_000_000), item("b", DownloadStatus.DONE), item("c", DownloadStatus.PAUSED)), free = 41_000_000_000)
+        show(repo)
+        onNode(hasText("700 MB used")).assertExists()
+        onNode(hasText("41 GB free")).assertExists()
+        onNode(hasText("Pause all")).performClick()
+        repo.rows.value = listOf(item("a", DownloadStatus.PAUSED), item("b", DownloadStatus.DONE), item("c", DownloadStatus.PAUSED))
+        waitUntil(timeoutMillis = 5_000) { onAllNodes(hasText("Resume all")).fetchSemanticsNodes().isNotEmpty() }
+        onNode(hasText("Resume all")).performClick()
+        assertEquals(listOf("pauseAll a", "resumeAll a, b, c"), repo.calls)
+        repo.rows.value = listOf(item("b", DownloadStatus.DONE))
+        waitUntil(timeoutMillis = 5_000) { onAllNodes(hasText("Resume all")).fetchSemanticsNodes().isEmpty() }
+    }
+
+    @Test fun theStorageCardNamesTheArchivesShareOnceSomethingIsArchived() = runComposeUiTest(400, 800) {
+        show(FakeDownloads(listOf(item("b", DownloadStatus.DONE).copy(kind = DownloadKind.ARCHIVE))), 400.dp)
+        onNode(hasText("Archive · 640 MB of", substring = true) and !hasTestTag("download-row")).assertExists()
+    }
+
+    @Test fun episodesOfASeriesAreOneRowThatOpensThemWithTheirOwnActions() = runComposeUiTest(900, 800) {
+        val repo = FakeDownloads(listOf(episode(1, DownloadStatus.DONE), episode(2, DownloadStatus.RUNNING), episode(3, DownloadStatus.QUEUED)))
+        show(repo)
+        onAllNodesWithTag("download-row").assertCountEquals(1)
+        row("Tidewatch").assert(hasStateDescription("Downloading")).assert(hasText("Season 2 · 1 of 3 episodes", substring = true))
+        button("Tidewatch", "Pause all").performClick()
+        assertEquals(listOf("pauseAll e2, e3"), repo.calls)
+        row("Tidewatch").performClick()
+        waitUntil(timeoutMillis = 5_000) { onAllNodesWithTag("downloads-series").fetchSemanticsNodes().isNotEmpty() }
+        row("Tidewatch").assertIsSelected()
+        button("The one with 2", "Pause").performClick()
+        assertEquals("pause e2", repo.calls.last())
+    }
+
+    @Test fun aFinishedSeriesPlaysFromItsRow() = runComposeUiTest(900, 800) {
+        show(FakeDownloads(listOf(episode(1, DownloadStatus.DONE), episode(2, DownloadStatus.DONE))))
+        row("Tidewatch").assert(hasText("Season 2 · 2 episodes", substring = true))
+        button("Tidewatch", "Play").performClick()
+        assertEquals(listOf("e1"), played)
+    }
+
+    @Test fun theSeriesMenuCancelsWhatIsOnItsWayAndAsksBeforeItDeletesAll() = runComposeUiTest(900, 800) {
+        val repo = FakeDownloads(listOf(episode(1, DownloadStatus.DONE), episode(2, DownloadStatus.RUNNING)))
+        show(repo)
+        button("Tidewatch", "More").performClick()
+        onNode(hasText("Cancel 1")).performClick()
+        assertEquals(listOf("cancelAll e2"), repo.calls)
+        button("Tidewatch", "More").performClick()
+        onNode(hasText("Delete all")).performClick()
+        waitUntil(timeoutMillis = 5_000) { onAllNodes(hasText("2 episodes are removed from this device.")).fetchSemanticsNodes().isNotEmpty() }
+        assertEquals(listOf("cancelAll e2"), repo.calls)
+    }
+
+    @Test fun theGridKeepsTheShelfAndTheCards() = runComposeUiTest(900, 800) {
+        show(FakeDownloads(listOf(episode(1, DownloadStatus.DONE, ContentType.COMIC), item("b", DownloadStatus.DONE))), density = FeedDensity.AUTO)
+        onNodeWithTag("downloads-series-tile").assertExists()
+        onAllNodesWithTag("download-row").assertCountEquals(0)
+        onAllNodesWithTag("card-thumb", useUnmergedTree = true).assertCountEquals(1)
+    }
+
+    @Test fun onAPhoneTheOrderAndTheLayoutAreInTheOverflowMenu() = runComposeUiTest(400, 800) {
+        show(FakeDownloads(listOf(item("a", DownloadStatus.DONE), item("b", DownloadStatus.DONE))), 400.dp)
+        onAllNodes(hasContentDescription("Sort")).assertCountEquals(0)
+        onNode(hasContentDescription("More options")).performClick()
+        onNode(hasText("Storage")).assertExists()
+        onNode(hasText("Sort")).performClick()
+        onNode(hasText("Size")).performClick()
+        onNode(hasContentDescription("More options")).performClick()
+        onNode(hasText("View")).performClick()
+        waitUntil(timeoutMillis = 5_000) { onAllNodesWithTag("view-options").fetchSemanticsNodes().isNotEmpty() }
+    }
+
+    @Test fun onlyTheRowsInViewAreComposed() = runComposeUiTest(900, 800) {
+        show(FakeDownloads(List(3_000) { item("$it", DownloadStatus.DONE) }))
+        assertTrue(onAllNodesWithTag("download-row").fetchSemanticsNodes().size in 5..20)
+    }
+}
