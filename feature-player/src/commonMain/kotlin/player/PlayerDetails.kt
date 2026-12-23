@@ -46,6 +46,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.pointer.PointerIcon
 import androidx.compose.ui.input.pointer.pointerHoverIcon
@@ -111,7 +113,7 @@ import org.jetbrains.compose.resources.stringResource
  * It starts closed while the item has comments below, open when it has none (the source offers none or a switch turned them off).
  *
  * Comments sit in the page's own scroll ([page]), which loads their pages. A page without room for the panel beside it passes [onComments]: a card
- * then opens them, and [next] draws what plays next under it, given how far the page's content is from its edge.
+ * then opens them and takes [commentsFocus], and [next] draws what plays next under it, given how far the page's content is from its edge.
  */
 @Composable
 fun VideoDetails(
@@ -126,6 +128,7 @@ fun VideoDetails(
     titleLanguages: TitleLanguageActions? = null,
     kept: List<String> = emptyList(),
     onComments: (() -> Unit)? = null,
+    commentsFocus: FocusRequester? = null,
     next: @Composable (inset: Dp) -> Unit = {},
 ) = BoxWithConstraints(modifier.fillMaxWidth(), Alignment.TopCenter) {
     val width = paneSizeClass(maxWidth)
@@ -138,8 +141,9 @@ fun VideoDetails(
     val titleLanguage = rememberTitleLanguage(titleLanguages, n.item.source, n.item.itemId, d?.item, d, kept)
     val about = playerDetail(n, onSeek, titleLanguage.text)
     val aboutShown = showsAbout(n)
-    // why: a button in the line needs its own room; a line of text alone sits close to the title, as text does
-    val loose = followShown(n, channel)
+    // why: a button in the line, or in the title's row, needs its own room; a line of text alone sits close to the title, as text does
+    val loose = followShown(n, channel) || titleLanguage.visible
+    val arrowShown = compact && aboutShown
     val head = @Composable { m: Modifier ->
         Column(m) {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -149,9 +153,10 @@ fun VideoDetails(
                     style = if (compact) MaterialTheme.typography.titleLarge else MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.SemiBold),
                 )
                 if (titleLanguage.visible) TitleLanguageChip(titleLanguage, Modifier.padding(start = Spacing.sm))
-                if (compact && aboutShown) AboutArrow(expanded, if (loose) Modifier else Modifier.tightened()) { picked = !expanded }
+                if (arrowShown) AboutArrow(expanded, if (loose) Modifier else Modifier.tightened()) { picked = !expanded }
             }
-            SourceLine(n, channel, compact, if (loose) Modifier else Modifier.tightened())
+            // why: the tightened line reaches into the title's row, so it ends before the arrow there
+            SourceLine(n, channel, compact, if (loose) Modifier else Modifier.padding(end = if (arrowShown) Sizes.touchTarget else 0.dp).tightened())
             val muted = MaterialTheme.colorScheme.onSurfaceVariant
             partLabel(n)?.let { Text("$it · ${n.part?.title.orEmpty()}", style = MaterialTheme.typography.bodyMedium, color = muted) }
             n.relay?.let { Text(stringResource(PlayerRes.string.player_through, it.deviceName), Modifier.testTag("player-through"), style = MaterialTheme.typography.bodyMedium, color = muted) }
@@ -175,7 +180,7 @@ fun VideoDetails(
             if (aboutShown) AboutCard(about, loading = d == null && n.error == null, expanded, preview = !compact) { picked = !expanded }
             // why: docs/player.md, the comments' place shows from the start with a loading indicator, and goes only once the item is known to have none below
             if (comments.below != null || comments.belowPending) {
-                if (onComments != null) CommentsCard(comments, onComments, Modifier.padding(top = Spacing.lg)) else PageComments(n, comments, onSeek, onUseChapters, onStopChapters, page, Modifier.padding(top = Spacing.sm))
+                if (onComments != null) CommentsCard(comments, onComments, Modifier.padding(top = Spacing.lg).then(if (commentsFocus != null) Modifier.focusRequester(commentsFocus) else Modifier)) else PageComments(n, comments, onSeek, onUseChapters, onStopChapters, page, Modifier.padding(top = Spacing.sm))
             }
         }
         next(inset)
@@ -197,7 +202,8 @@ private fun AboutArrow(expanded: Boolean, modifier: Modifier, onClick: () -> Uni
 @Composable
 private fun AboutCard(about: DetailModel, loading: Boolean, expanded: Boolean, preview: Boolean, onToggle: () -> Unit) {
     val reduce = reduceMotion()
-    val start = about.about?.synopsis?.text?.lineSequence()?.filter { it.isNotBlank() }?.joinToString("\n")
+    val description = about.about?.synopsis?.text
+    val start = remember(description) { description?.lineSequence()?.filter { it.isNotBlank() }?.joinToString("\n") }
     val whole = @Composable {
         AnimatedVisibility(
             expanded,

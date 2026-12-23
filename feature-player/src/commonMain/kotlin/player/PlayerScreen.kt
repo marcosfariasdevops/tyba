@@ -83,8 +83,10 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
@@ -215,6 +217,9 @@ import org.koin.compose.koinInject
 import org.koin.compose.viewmodel.koinViewModel
 import kotlin.math.roundToInt
 
+/** The frames for which the comments' card claims the focus once their sheet has closed. */
+private const val SHEET_FOCUS_FRAMES = 4
+
 /**
  * The expanded player (docs/player.md): the video with its controls, the page under it and the side panel, or the music page. App draws it outside
  * NavDisplay, so [viewModel] is App's and follows the item playing. [together] is Watch together's session and start, from App.
@@ -268,7 +273,8 @@ fun PlayerScreen(player: PlayerUi, onCollapse: () -> Unit, modifier: Modifier = 
     val panelHidden = fullscreen || s.theater
     // why: keep the desktop side panel preference separate from the narrow bottom sheet so shrinking below the breakpoint does not pop up a sheet or close the panel on restore
     var desktopPanelOpen by remember { mutableStateOf(true) }
-    var lastMultiPane by remember { mutableStateOf(multiPane) }
+    // why: saved as the navigator is, so a sheet that was up on one pane comes back and only a panel from beside the video is closed
+    var lastMultiPane by rememberSaveable { mutableStateOf(multiPane) }
     // why: hide the supporting pane synchronously on the frame a two-pane window shrinks to one pane so SupportingPaneScaffold never mounts and disposes a transient levitated Popup before navigateBack runs
     val collapsingToSinglePane = lastMultiPane && !multiPane
     val sheetOpen = !multiPane && panelOpen && !panelHidden && !collapsingToSinglePane
@@ -276,7 +282,7 @@ fun PlayerScreen(player: PlayerUi, onCollapse: () -> Unit, modifier: Modifier = 
         SideEffect { s.closeDrawer() }
     }
     LaunchedEffect(multiPane) {
-        if (!multiPane && panelOpen) {
+        if (collapsingToSinglePane && panelOpen) {
             panes.navigateBack(BackNavigationBehavior.PopUntilCurrentDestinationChange)
         } else if (multiPane && desktopPanelOpen && !panelOpen) {
             panes.navigateTo(SupportingPaneScaffoldRole.Supporting)
@@ -295,18 +301,40 @@ fun PlayerScreen(player: PlayerUi, onCollapse: () -> Unit, modifier: Modifier = 
         }
     }
 
+    // why: saved as the navigator is, so a sheet that comes back holds what it held
+    var sheetComments by rememberSaveable { mutableStateOf(false) }
+
     /** On one pane the sheet holds the panel or, from their card, the comments; the other one takes its place while it is up. */
     fun openSheet(comments: Boolean) {
-        s.sheetComments = comments
+        sheetComments = comments
         if (!sheetOpen) togglePanel()
     }
 
     fun openComments() = openSheet(comments = true)
-    fun openPanel() = openSheet(comments = false)
-    val commentsOpen = sheetOpen && s.sheetComments
+    fun openPanel(tab: PanelTab) {
+        s.showTab(tab)
+        openSheet(comments = false)
+    }
     val focus = remember { FocusRequester() }
     val playing = es.playing
     val comments = commentsUi(np, state.comments, settings.commentsMode, settings.commentOrder, viewModel::setCommentOrder)
+    // why: the item can change under the sheet, and one with no comments has only the panel to show there
+    val commentsInSheet = sheetComments && (comments.below != null || comments.belowPending)
+    val commentsOpen = sheetOpen && commentsInSheet
+    val cardFocus = remember { FocusRequester() }
+    var commentsWereOpen by remember { mutableStateOf(false) }
+    // why: Material gives the focus to a sheet that comes up and then to the page's first control, not to the card that opened the comments
+    LaunchedEffect(commentsOpen) {
+        val closed = commentsWereOpen && !commentsOpen
+        commentsWereOpen = commentsOpen
+        if (!closed) return@LaunchedEffect
+        // why: the panel button keeps the focus as it swaps the comments for the panel; where there is no card or it takes none, the player's keys still work.
+        // Material gives the focus to the page's first control a frame or two after the sheet goes, so the card asks again until that is over
+        repeat(SHEET_FOCUS_FRAMES) {
+            withFrameNanos {}
+            if (sheetComments && (sheetOpen || !cardFocus.requestFocus())) focus.requestFocus()
+        }
+    }
     LoadTimedComments(comments.track, es.positionMillis)
     val bookmarkItem = np?.item
     val bookmarks = state.bookmarks
@@ -483,7 +511,7 @@ fun PlayerScreen(player: PlayerUi, onCollapse: () -> Unit, modifier: Modifier = 
                                                 onPanel = {
                                                     // why: over the comments' sheet the button puts the panel in its place rather than closing it
                                                     val swap = commentsOpen
-                                                    s.sheetComments = false
+                                                    sheetComments = false
                                                     if (!swap) togglePanel()
                                                 },
                                                 onChapterSeek = {
@@ -491,7 +519,7 @@ fun PlayerScreen(player: PlayerUi, onCollapse: () -> Unit, modifier: Modifier = 
                                                     if (panelHidden) {
                                                         if (s.drawerTab != null) s.openDrawer(PlayerDrawerTab.CHAPTERS)
                                                     } else if (panelOpen && !commentsOpen) {
-                                                        s.showChapters()
+                                                        s.showTab(PanelTab.CHAPTERS)
                                                     }
                                                 },
                                                 bookmarks = bookmarks,
@@ -509,8 +537,8 @@ fun PlayerScreen(player: PlayerUi, onCollapse: () -> Unit, modifier: Modifier = 
                                                     if (panelHidden) {
                                                         s.openDrawer(PlayerDrawerTab.CHAPTERS)
                                                     } else {
-                                                        s.showChapters()
-                                                        s.sheetComments = false
+                                                        s.showTab(PanelTab.CHAPTERS)
+                                                        sheetComments = false
                                                         if (!panelOpen) togglePanel()
                                                     }
                                                 },
@@ -633,6 +661,7 @@ fun PlayerScreen(player: PlayerUi, onCollapse: () -> Unit, modifier: Modifier = 
                                                     titleLanguages = viewModel.titleLanguages,
                                                     kept = kept,
                                                     onComments = if (multiPane) null else ::openComments,
+                                                    commentsFocus = cardFocus,
                                                 ) { inset -> if (!multiPane) UpNextBelow(player, n, queue, done, inset, ::openPanel) }
                                             }
                                         }
@@ -648,7 +677,7 @@ fun PlayerScreen(player: PlayerUi, onCollapse: () -> Unit, modifier: Modifier = 
                                     // why: the panel's rows line up with its chips, whatever margin the window's grids have
                                     CompositionLocalProvider(LocalGridMargin provides Spacing.gutter) {
                                         // why: the sheet closes over its content, so its last content stays drawn until it is gone
-                                        if (levitated && s.sheetComments) {
+                                        if (levitated && commentsInSheet) {
                                             CommentsSheet(n, comments, controller::seekTo, controller::useCommentChapters, controller::clearCommentChapters)
                                         } else {
                                             SidePanel(player, n, comments, es.positionMillis, es.durationMillis, controller::seekTo, marks, queue, done, Modifier.fillMaxSize(), panelThumbnail(maxWidth), requestedTab = s.requestedTab, onTabShown = s::tabShown)

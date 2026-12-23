@@ -173,7 +173,8 @@ fun CommentsBelow(
     val context = LinkContext(item.source, item.sourceId)
     Column(modifier, verticalArrangement = Arrangement.spacedBy(Spacing.lg)) {
         if (chapters != null) ChaptersBanner(chapters, onStopChapters)
-        val shown = orderThreads(state.threads, order, offered)
+        // why: the page recomposes on every tick of the position, and the sort is over every loaded comment
+        val shown = remember(state.threads, order, offered) { orderThreads(state.threads, order, offered) }
         shown.forEach { t ->
             key(t.comment.id) {
                 ThreadView(t, context, links, item, onSeek, use, onToggle = { scope.launch { threads.toggleReplies(t.comment.id) } }, onMore = { scope.launch { threads.moreReplies(t.comment.id) } })
@@ -232,15 +233,23 @@ fun CommentsCard(comments: CommentsUi, onOpen: () -> Unit, modifier: Modifier = 
     // why: the list that loads its pages is not drawn here, so the card asks for the first one
     SideEffect(threads) { threads?.takeIf { it.loaded.value == 0 }?.nearEnd() }
     val waiting = threads?.end?.collectAsStateWithLifecycle()?.value == ListEnd.BUTTON
-    val first = state?.let { orderThreads(it.threads, comments.order, comments.offered).firstOrNull() }?.comment?.text?.lineSequence()?.firstOrNull { it.isNotBlank() }
-    val none = state != null && state.end && state.threads.isEmpty()
+    val loaded = state?.threads.orEmpty()
+    // why: the page recomposes on every tick of the position, and the sort is over every loaded comment
+    val first = remember(loaded, comments.order, comments.offered) {
+        orderThreads(loaded, comments.order, comments.offered).firstNotNullOfOrNull { t -> t.comment.text.lineSequence().firstOrNull { it.isNotBlank() } }
+    }
+    val none = state != null && state.end && loaded.isEmpty()
+    val noneHearted = state != null && state.end && comments.order == CommentOrder.HEARTED && loaded.none { it.comment.hearted }
     val line = when {
         first != null -> first
         none -> stringResource(PlayerRes.string.comments_below_none)
+        noneHearted -> stringResource(PlayerRes.string.comments_order_hearted_none)
         state?.failed == true -> stringResource(PlayerRes.string.comments_below_failed)
-        waiting -> stringResource(PlayerRes.string.comments_load)
+        waiting && loaded.isEmpty() -> stringResource(PlayerRes.string.comments_load)
         else -> null
     }
+    // why: comments that are in but give no line (none hearted so far, only blank ones) are not still loading
+    val loading = line == null && loaded.isEmpty()
     val opens = threads != null && !none
     Surface(modifier.fillMaxWidth().testTag("comments-card"), shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.surfaceContainer) {
         Row(
@@ -251,9 +260,9 @@ fun CommentsCard(comments: CommentsUi, onOpen: () -> Unit, modifier: Modifier = 
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
                 Text(stringResource(PlayerRes.string.player_comments), style = MaterialTheme.typography.titleSmall)
                 // why: a blank line keeps the card's height while the first page loads, so nothing under it moves when it is in
-                Text(line.orEmpty(), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                if (line != null || loading) Text(line.orEmpty(), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
-            if (line == null) {
+            if (loading) {
                 LoadingIndicator(Modifier.size(Spacing.xl))
             } else if (opens) {
                 Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)

@@ -42,10 +42,11 @@ private const val NEXT_ROWS = 10
 
 /**
  * What plays next, under the details of a page with no room for the panel beside it (docs/player.md): the parts after the one playing, else the queue, else
- * the entries after this one, as autoplay picks them, else what the source relates to the item. [onAll] opens the panel.
+ * the entries after this one, as autoplay picks them, else what the source relates to the item. [onAll] opens the panel on the tab
+ * that lists them.
  */
 @Composable
-fun UpNextBelow(player: PlayerUi, n: NowPlaying, queue: PlayerQueue, done: PartsDone, inset: Dp, onAll: () -> Unit) {
+fun UpNextBelow(player: PlayerUi, n: NowPlaying, queue: PlayerQueue, done: PartsDone, inset: Dp, onAll: (PanelTab) -> Unit) {
     val host = LocalPlayerActions.current
     val related = host.upNext()
     val parts = if (partPosition(n) == null) emptyList() else n.parts.indices.drop((n.partIndex ?: -1) + 1)
@@ -70,11 +71,17 @@ fun UpNextBelow(player: PlayerUi, n: NowPlaying, queue: PlayerQueue, done: Parts
         }
     }
     if (rows.isEmpty()) return
+    val tab = when {
+        parts.isNotEmpty() -> PanelTab.PARTS
+        queued.isNotEmpty() -> PanelTab.QUEUE
+        entries.isNotEmpty() -> PanelTab.PARTS
+        else -> PanelTab.UP_NEXT
+    }
     val ownRows = parts.isNotEmpty() || (queued.isEmpty() && entries.isNotEmpty())
     Column(Modifier.fillMaxWidth().padding(top = Spacing.sm).testTag("up-next-below")) {
         Row(Modifier.fillMaxWidth().heightIn(min = Sizes.touchTarget).padding(start = inset, end = inset - Spacing.md), verticalAlignment = Alignment.CenterVertically) {
             Text(stringResource(CoreRes.string.queue_up_next), Modifier.weight(1f).semantics { heading() }, style = MaterialTheme.typography.titleMedium)
-            TextButton(onAll) { Text(stringResource(CoreRes.string.series_see_all)) }
+            TextButton({ onAll(tab) }) { Text(stringResource(CoreRes.string.series_see_all)) }
         }
         CompositionLocalProvider(LocalGridMargin provides inset) {
             // why: a row of the panel is inset on its own, so its picture lines up with the page's text
