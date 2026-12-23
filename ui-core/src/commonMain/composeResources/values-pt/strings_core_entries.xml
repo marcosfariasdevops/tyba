@@ -12,6 +12,7 @@
     <string name="series_see_all">Ver tudo</string>
     <string name="series_select_all">Selecionar tudo</string>
     <string name="series_entries_oldest">Mais antigos primeiro</string>
+    <string name="series_entries_reversed">Ordem inversa</string>
     <string name="series_entries_unplayed">Não ouvidos</string>
     <string name="series_entries_played">Ouvidos</string>
     <string name="entry_time_left">Restam %1$s</string>
