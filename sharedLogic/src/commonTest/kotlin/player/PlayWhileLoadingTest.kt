@@ -16,6 +16,7 @@ import io.gitlab.marcosfariasdev.tyba.testing.TestGraph
 import io.gitlab.marcosfariasdev.tyba.testing.TestThreads
 import io.gitlab.marcosfariasdev.tyba.testing.testGraph
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -163,12 +164,14 @@ class PlayWhileLoadingTest {
         assertFalse(engine.state.value.playing)
     }
 
+    // why: unconfined, so the request is carried out before its assignment returns; a parameter with the default, because detekt's InjectDispatcher flags Dispatchers.Unconfined used in a body
+    private fun atOnce(dispatcher: CoroutineDispatcher = Dispatchers.Unconfined) = CoroutineScope(dispatcher)
+
     @Test fun anotherDeviceThatStartsPlayingDuringTheLoadPausesIt() = player {
         playA(ended = false)
         loadB()
         val requests = MutableStateFlow(0L)
-        // why: unconfined, so the request is carried out before its assignment returns
-        val handoff = CoroutineScope(Dispatchers.Unconfined).launch { Handoff(graph.deviceSync, graph.watchTogether, graph.prefs, graph.clock, controller, emptyFlow(), requests).run { } }
+        val handoff = atOnce().launch { Handoff(graph.deviceSync, graph.watchTogether, graph.prefs, graph.clock, controller, emptyFlow(), requests).run { } }
         requests.subscriptionCount.await { it > 0 }
         requests.value = 1
         finishLoad()

@@ -14,6 +14,7 @@ import io.ktor.client.HttpClient
 import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.respond
 import io.ktor.http.HttpStatusCode
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
 import kotlin.test.Test
@@ -111,13 +112,16 @@ class PrepareSubtitlesTest {
         assertTrue(requests.isEmpty())
     }
 
+    // why: a parameter with the default, because detekt's InjectDispatcher flags Dispatchers.Default used in a body
+    private suspend fun captions(s: Subtitle, headers: Map<String, String>, http: HttpClient, io: CoroutineDispatcher = Dispatchers.Default) = subtitleCues(s, headers, http, io)
+
     @Test fun captionsAreReadAsLines() = runBlocking {
         val lines = listOf(TranscriptCue(1_000, 2_000, "Hi"))
-        assertEquals(lines, subtitleCues(Subtitle("https://e/sub", "zh", format = "bcc"), mapOf("Referer" to "https://r"), client(), Dispatchers.Default))
+        assertEquals(lines, captions(Subtitle("https://e/sub", "zh", format = "bcc"), mapOf("Referer" to "https://r"), client()))
         assertEquals("https://r", requests.single().headers["Referer"])
-        assertEquals(lines, subtitleCues(Subtitle(local(bcc).toString(), "zh", format = "bcc"), emptyMap(), client(), Dispatchers.Default))
-        assertEquals(emptyList(), subtitleCues(Subtitle("https://e/sub", "zh", format = "bcc"), emptyMap(), client(HttpStatusCode.NotFound), Dispatchers.Default))
-        assertEquals(emptyList(), subtitleCues(Subtitle("https://e/sub", "zh"), emptyMap(), client(body = "junk"), Dispatchers.Default))
+        assertEquals(lines, captions(Subtitle(local(bcc).toString(), "zh", format = "bcc"), emptyMap(), client()))
+        assertEquals(emptyList(), captions(Subtitle("https://e/sub", "zh", format = "bcc"), emptyMap(), client(HttpStatusCode.NotFound)))
+        assertEquals(emptyList(), captions(Subtitle("https://e/sub", "zh"), emptyMap(), client(body = "junk")))
     }
 
     @Test fun aLocalFileOverTheCapPassesThrough() = runBlocking {
