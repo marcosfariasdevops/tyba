@@ -1,7 +1,5 @@
 package io.gitlab.marcosfariasdev.tyba.sharedui.settings
 
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.FilterAlt
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -15,6 +13,7 @@ import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.privacy_search_c
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ConfirmDialog
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalNotices
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.NavRow
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.OpensIcon
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Section
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Setting
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SettingRow
@@ -43,7 +42,7 @@ fun SearchPrivacySection(model: SettingsModel, shown: SettingsSection?) = Sectio
 /** Privacy & security's way to the content rating, whose rows live in Content & languages. */
 @Composable
 fun ContentRatingLink(onOpen: () -> Unit) = SettingsGroup {
-    NavRow(stringResource(CoreRes.string.settings_section_rating), stringResource(CoreRes.string.settings_cat_content), Icons.Default.FilterAlt, onOpen)
+    NavRow(stringResource(CoreRes.string.settings_section_rating), stringResource(CoreRes.string.settings_cat_content), onOpen)
 }
 
 @Composable
@@ -53,7 +52,7 @@ private fun SearchPrivacyRows(model: SettingsModel) {
     var confirm by remember { mutableStateOf(false) }
     SwitchRow(Setting.privacySearchHistory, model.prefs)
     SwitchRow(Setting.privacySearchSuggestions, model.prefs)
-    SettingRow(Setting.privacySearchClear, onClick = { confirm = true })
+    SettingRow(Setting.privacySearchClear, onClick = { confirm = true }) { OpensIcon() }
     if (confirm) {
         ConfirmDialog(
             stringResource(SettingsRes.string.privacy_search_clear_confirm),

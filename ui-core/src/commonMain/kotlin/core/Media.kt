@@ -1104,6 +1104,8 @@ fun MediaCard(
     copies: List<FeedItem> = emptyList(),
     largeAvatar: Boolean = false,
     cell: JustifiedCell? = null,
+    /** Stands in for the item's own title: the name of the work on a card that puts the entry in [meta]. */
+    title: String? = null,
 ) {
     val item = ui.item
     val watched = ui.status.watched
@@ -1116,7 +1118,7 @@ fun MediaCard(
     val small = if (large) MaterialTheme.typography.bodyMedium else MaterialTheme.typography.bodySmall
     val tap = onClick
     val shown = rememberBranded(item)
-    val displayTitle = rememberCardTitle(item, shown.title)
+    val displayTitle = title ?: rememberCardTitle(item, shown.title)
     val candidates = rememberThumbnailCandidates(item, shape, art)
     val menuState = remember { MenuState() }
     val interaction = remember { MutableInteractionSource() }
@@ -1544,6 +1546,8 @@ fun MediaEntry(
     copies: List<FeedItem> = emptyList(),
     /** The card's place in a justified row; null in a grid of columns and in a list. */
     cell: JustifiedCell? = null,
+    /** Stands in for the item's own title on a card: the name of the work where [meta] names the entry. */
+    title: String? = null,
 ) {
     val shown = progress ?: ui.status.progress
     if (layout.list) {
@@ -1561,7 +1565,7 @@ fun MediaEntry(
             compact = compact, large = layout.large, progress = shown, indeterminate = indeterminate,
             actions = listOfNotNull(primary) + actions, queueActions = queueActions,
             creatorLink = creatorLink, badge = badge, source = source, creatorAvatar = creatorAvatar, shape = shape, art = art, copies = copies,
-            beside = beside.takeUnless { compact }, largeAvatar = layout.columns == 1 && !compact && cell == null, cell = cell,
+            beside = beside.takeUnless { compact }, largeAvatar = layout.columns == 1 && !compact && cell == null, cell = cell, title = title,
         )
     }
 }

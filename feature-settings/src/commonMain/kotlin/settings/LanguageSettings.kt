@@ -1,17 +1,10 @@
 package io.gitlab.marcosfariasdev.tyba.sharedui.settings
 
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.ProvidedValue
-import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.key
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.intl.Locale
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import io.gitlab.marcosfariasdev.tyba.extensionapi.Manifest
 import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.SettingsRes
 import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.lang_system
 import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.playback_audio_auto
@@ -24,13 +17,10 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.TitlesLanguagePref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.keptLanguagesFor
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.otherLanguagesRule
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.readingLanguagesFor
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.translate
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.APP_LANGUAGE
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.AudioLanguagePref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.CaptionsLanguagePref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.ORIGINAL_AUDIO
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefScope
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.optionalStringPref
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.APP_LANGUAGES
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.CONTENT_LANGUAGES
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LanguagePref
@@ -49,25 +39,23 @@ import io.gitlab.marcosfariasdev.tyba.uicore.resources.lang_titles_original
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.playback_captions_app
 import org.jetbrains.compose.resources.stringResource
 
-/** Appearance & accessibility › App language. */
+/** Appearance & accessibility › Language and accessibility: the app's language. */
 @Composable
-fun AppLanguageSection(model: SettingsModel, shown: SettingsSection?) {
+internal fun AppLanguageRow(model: SettingsModel) {
     val language = rememberPref(model.prefs, LanguagePref)
     val tag = language.value
-    Section(SettingsSection.LANGUAGE, shown) {
-        // why: the native name beside each one, so someone stuck in a language they cannot read still finds their own
-        LanguageRow(
-            Setting.langTitle,
-            APP_LANGUAGES,
-            tag.orEmpty(),
-            extras = listOf("" to stringResource(SettingsRes.string.lang_system)),
-            common = emptyList(),
-            modifier = Modifier.testTag("app-language"),
-        ) { picked ->
-            val next = picked.ifEmpty { null }
-            reopenLanguageSettings = next != tag
-            language.set(next)
-        }
+    // why: the native name beside each one, so someone stuck in a language they cannot read still finds their own
+    LanguageRow(
+        Setting.langTitle,
+        APP_LANGUAGES,
+        tag.orEmpty(),
+        extras = listOf("" to stringResource(SettingsRes.string.lang_system)),
+        common = emptyList(),
+        modifier = Modifier.testTag("app-language"),
+    ) { picked ->
+        val next = picked.ifEmpty { null }
+        reopenLanguageSettings = next != tag
+        language.set(next)
     }
 }
 

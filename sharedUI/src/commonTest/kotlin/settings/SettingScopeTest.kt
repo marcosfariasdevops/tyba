@@ -46,6 +46,13 @@ class SettingScopeTest : UiTest() {
         assertNull(Setting.scopeOf(SettingsSection.THIS_DEVICE))
     }
 
+    // why: the previews are the themes of this device but for high contrast, which syncs; the line under them says so, so the header can say the rest
+    @Test fun theThemeStaysHereThoughHighContrastSyncs() {
+        assertEquals(PrefScope.DEVICE, Setting.scopeOf(SettingsSection.THEME))
+        assertEquals(PrefScope.SYNCED, Setting.a11yHighContrast.scope)
+        assertEquals(true, Setting.langTitle.staysHere)
+    }
+
     @Test fun onlyARowThatDiffersFromItsSectionSaysWhereItApplies() {
         assertEquals(true, Setting.playbackKeepAwake.staysHere)
         assertEquals(false, Setting.playbackQuality.staysHere)

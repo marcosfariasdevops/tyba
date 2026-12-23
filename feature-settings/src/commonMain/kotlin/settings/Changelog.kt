@@ -68,6 +68,7 @@ import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.changelog_type_r
 import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.changelog_type_security
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.GroupInset
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Spacing
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.TileInset
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.openWeb
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
@@ -205,7 +206,7 @@ fun ChangelogView(text: String) {
     var picked by remember { mutableStateOf(emptySet<ChangeType>()) }
     // why: the chips read as one filter, a set of types; none picked shows every type
     FlowRow(
-        Modifier.fillMaxWidth().padding(horizontal = GroupInset + Spacing.gutter, vertical = Spacing.sm).testTag("changelog-filters"),
+        Modifier.fillMaxWidth().padding(horizontal = GroupInset, vertical = Spacing.sm).testTag("changelog-filters"),
         horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
     ) {
         types.forEach { t ->
@@ -230,11 +231,11 @@ private fun ReleaseCard(release: ChangelogRelease, entries: List<ChangeEntry>, n
     var open by rememberSaveable(release.version) { mutableStateOf(newest) }
     Card(
         Modifier.fillMaxWidth().padding(horizontal = GroupInset, vertical = Spacing.xs).testTag("changelog-${release.version}"),
-        shape = MaterialTheme.shapes.large,
+        shape = MaterialTheme.shapes.largeIncreased,
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
     ) {
         Row(
-            Modifier.fillMaxWidth().clickable(onClickLabel = release.version, role = Role.Button) { open = !open }.padding(horizontal = Spacing.gutter, vertical = Spacing.md),
+            Modifier.fillMaxWidth().clickable(onClickLabel = release.version, role = Role.Button) { open = !open }.padding(horizontal = TileInset, vertical = Spacing.md),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
         ) {
@@ -246,7 +247,7 @@ private fun ReleaseCard(release: ChangelogRelease, entries: List<ChangeEntry>, n
             Icon(if (open) Icons.Default.ExpandLess else Icons.Default.ExpandMore, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         AnimatedVisibility(open) {
-            Column(Modifier.padding(start = Spacing.gutter, end = Spacing.gutter, bottom = Spacing.md), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+            Column(Modifier.padding(start = TileInset, end = TileInset, bottom = Spacing.md), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
                 ChangeType.entries.forEach { type ->
                     val ofType = entries.filter { it.type == type }
                     if (ofType.isNotEmpty()) {

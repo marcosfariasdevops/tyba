@@ -178,7 +178,7 @@ private fun SubscriptionsContent(
 
     // why: the grid follows the entry at its top by key, so a new order would carry the page off with it; one left further down stays where it is
     var ordered by remember { mutableStateOf<SubscriptionSort?>(null) }
-    SideEffect(rows) {
+    SideEffect(rows, state.sort) {
         if (loaded == null) return@SideEffect
         val top = gridState.firstVisibleItemIndex == 0 && gridState.firstVisibleItemScrollOffset == 0
         if (top || (ordered != null && ordered != state.sort)) gridState.requestScrollToItem(0)
