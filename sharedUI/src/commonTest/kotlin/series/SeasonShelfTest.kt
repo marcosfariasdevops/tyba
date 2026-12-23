@@ -26,6 +26,8 @@ import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.longClick
+import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
@@ -65,8 +67,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.testGraph
 import io.gitlab.marcosfariasdev.tyba.sharedui.testShell
 import io.gitlab.marcosfariasdev.tyba.testing.TestGraph
 import kotlinx.coroutines.runBlocking
+import kotlin.math.abs
 import kotlin.test.Test
-import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
 /** docs/library.md: a video series' seasons are a shelf like a comic's volumes, and only the chosen season's episodes are listed. */
@@ -100,6 +102,13 @@ const ep = (n) => ({ id: "e1-" + n, type: "video", title: "Episode 1-" + n, url:
   entry: { seriesId: "a", seriesTitle: "Anime", sectionId: "s1", section: 1, number: n } });
 globalThis.extension = {
   async series(id) { return { id, title: "Anime", url: "https://v.test/a", type: "video", sections: [ { id: "s1", title: "", number: 1, entryCount: 3 } ] }; },
+  async section() { return { items: [ep(1), ep(2), ep(3)] }; } };"""
+
+    // why: the source says no season at all, so the app makes them
+    private val seasonlessCode = """
+const ep = (n) => ({ id: "e" + n, type: "video", title: "Episode " + n, url: "https://v.test/" + n, entry: { seriesId: "a", seriesTitle: "Anime", sectionId: "all", number: n } });
+globalThis.extension = {
+  async series(id) { return { id, title: "Anime", url: "https://v.test/a", type: "video", sections: [ { id: "all", title: "Episodes", entryCount: 3 } ] }; },
   async section() { return { items: [ep(1), ep(2), ep(3)] }; } };"""
 
     private fun seededGraph(code: String = this.code): TestGraph {
@@ -195,12 +204,66 @@ globalThis.extension = {
         waitUntilAtLeastOneExists(hasText("1 of 3"), 5_000)
     }
 
-    @Test fun theOnlySeasonIsNamedByItsHeadingWithoutAShelf() = runComposeUiTest(420, 2000) {
+    @Test fun theOnlySeasonOfTheSourceIsAShelfOfOne() = runComposeUiTest(420, 2000) {
         val lib = seededGraph(oneSeasonCode)
         setContent { TestHost(lib, shell = testShell()) { SeriesScreen(SeriesRoute("v.ext", "a"), {}, onBack = {}, viewModel = remember { testSeriesViewModel(lib, SeriesRoute("v.ext", "a")) }) } }
         waitUntilAtLeastOneExists(hasContentDescription("Episode 1-3", substring = true), 5_000)
-        waitUntilAtLeastOneExists(hasText("Season 1"), 5_000)
-        onNodeWithTag("volume-shelf").assertDoesNotExist()
+        waitUntilAtLeastOneExists(hasTestTag("volume-volume:1") and hasText("Season 1"), 5_000)
+        onNodeWithTag("volume-volume:1").assertIsSelected()
+        onNodeWithTag("volume-new").assertDoesNotExist()
+    }
+
+    @Test fun aShowWithoutSeasonsIsSeasonOneAndOffersANewOne() = runComposeUiTest(420, 2000) {
+        show(seededGraph(seasonlessCode))
+        waitUntilAtLeastOneExists(hasTestTag("volume-block:1") and hasText("Season 1") and hasText("3 episodes"), 5_000)
+        waitUntilAtLeastOneExists(hasText("E1–3 · 3 episodes"), 5_000)
+        onNodeWithTag("volume-new").assertExists().performClick()
+        waitUntilAtLeastOneExists(hasTestTag("volume-title"), 5_000)
+    }
+
+    @Test fun theShelfTheHeadingAndTheEpisodesStartOnOneLine() = runComposeUiTest(1700, 1400) {
+        val lib = seededGraph()
+        var width by mutableIntStateOf(390)
+        setContent {
+            TestHost(lib, shell = testShell()) {
+                Box(Modifier.width(width.dp).fillMaxHeight()) { SeriesScreen(SeriesRoute("v.ext", "a"), {}, onBack = {}, viewModel = remember { testSeriesViewModel(lib, SeriesRoute("v.ext", "a")) }) }
+            }
+        }
+        waitUntilAtLeastOneExists(hasContentDescription("Episode 1-2", substring = true), 5_000)
+        for ((w, picture) in listOf(390 to "row-thumb", 700 to "card-thumb", 1700 to "card-thumb")) {
+            width = w
+            waitUntil(timeoutMillis = 5_000) { onAllNodesWithTag(picture, useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty() }
+            waitForIdle()
+            val cover = onNodeWithTag("volume-cover-s1", useUnmergedTree = true).getBoundsInRoot().left
+            val heading = onNodeWithTag("group-heading").getBoundsInRoot().left
+            val episode = onAllNodesWithTag(picture, useUnmergedTree = true).onFirst().getBoundsInRoot().left
+            assertTrue(abs((cover - heading).value) <= 1f && abs((cover - episode).value) <= 1f, "$w: $cover $heading $episode")
+        }
+    }
+
+    @Test fun theHeadingOrganizesAndDownloadsFromAMediumWidth() = runComposeUiTest(1300, 1400) {
+        val lib = seededGraph()
+        var width by mutableIntStateOf(420)
+        setContent {
+            TestHost(lib, shell = testShell()) {
+                Box(Modifier.width(width.dp).fillMaxHeight()) { SeriesScreen(SeriesRoute("v.ext", "a"), {}, onBack = {}, viewModel = remember { testSeriesViewModel(lib, SeriesRoute("v.ext", "a")) }) }
+            }
+        }
+        waitUntilAtLeastOneExists(hasContentDescription("Episode 1-2", substring = true), 5_000)
+        onNodeWithTag("group-organize").assertDoesNotExist()
+        for (w in listOf(620, 1300)) {
+            width = w
+            waitUntilAtLeastOneExists(hasTestTag("group-organize"), 5_000)
+            waitForIdle()
+            val name = onNodeWithTag("group-heading").getBoundsInRoot()
+            val organize = onNodeWithTag("group-organize").getBoundsInRoot()
+            val download = onNode(hasText("Download season") and hasClickAction()).getBoundsInRoot()
+            assertTrue(organize.right <= download.left && download.right <= w.dp, "$w: $organize $download")
+            assertTrue(name.right <= organize.left || name.bottom <= organize.top, "$w: $name $organize")
+            assertTrue(name.right - name.left >= 120.dp, "$w: $name")
+        }
+        onNodeWithTag("group-organize").performClick()
+        waitUntilAtLeastOneExists(hasText("Organize seasons"), 5_000)
     }
 
     @Test fun onAWidePageTheSeasonsAndTheEpisodesShareTheMainPane() = runComposeUiTest(1300, 900) {
@@ -210,11 +273,12 @@ globalThis.extension = {
         waitUntilAtLeastOneExists(hasTestTag("volume-s2") and hasAnyAncestor(hasTestTag("series-main-pane")), 5_000)
     }
 
-    @Test fun seasonsWithoutArtOfTheirOwnAreNamedAndNotDrawnAsCovers() = runComposeUiTest(420, 2000) {
+    @Test fun seasonsWithoutArtOfTheirOwnAreCoversToo() = runComposeUiTest(420, 2000) {
         show(seededGraph())
         waitUntilAtLeastOneExists(hasTestTag("volume-s2"), 5_000)
         onNodeWithTag("volume-shelf").assertExists()
-        onNodeWithTag("volume-cover-s1", useUnmergedTree = true).assertDoesNotExist()
+        onNodeWithTag("volume-cover-s1", useUnmergedTree = true).assertExists()
+        // why: the source sets the seasons, so a new one is in the menus alone
         onNodeWithTag("volume-new").assertDoesNotExist()
     }
 
@@ -247,11 +311,6 @@ globalThis.extension = {
         width = 1300
         waitUntil(timeoutMillis = 5_000) { bounds(1).top == bounds(2).top }
         assertTrue(bounds(1).right <= bounds(2).left)
-        // why: a wide row of names has the season's download at its end, and no heading that says the name again
-        val download = onNode(hasText("Download season") and hasClickAction()).getBoundsInRoot()
-        val chip = onNodeWithTag("volume-s2").getBoundsInRoot()
-        assertTrue(download.top < chip.bottom && chip.top < download.bottom && chip.right <= download.left, "$download $chip")
-        assertEquals(1, onAllNodes(hasText("Season 1")).fetchSemanticsNodes().size)
     }
 
     @Test fun aPickedEpisodeIsSelectedInTheGrid() = runComposeUiTest(1300, 900) {
@@ -300,7 +359,7 @@ globalThis.extension = {
     @Test fun oneSeasonIsChosenAndNoneWhileEpisodesArePicked() = runComposeUiTest(420, 2000) {
         show(seededGraph())
         waitUntilAtLeastOneExists(hasContentDescription("Episode 1-2", substring = true), 5_000)
-        onNodeWithTag("volume-s2").assert(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.RadioButton)).assertIsEnabled()
+        onNodeWithTag("volume-s2").assert(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Tab)).assertIsEnabled()
         onNode(hasContentDescription("Episode 1-2", substring = true)).performTouchInput { longClick() }
         waitUntilAtLeastOneExists(hasTestTag("chapter-selection"), 5_000)
         onNodeWithTag("volume-s2").assertIsNotEnabled()
@@ -395,17 +454,19 @@ globalThis.extension = {
         lib.allow(sfw = false)
         runBlocking { lib.seriesRepository.setGrouping("v.ext", "a", 5, true) }
         show(lib, adult)
-        waitUntilAtLeastOneExists(hasText("The Drowned Choir E1–Season 2 E1"), 5_000)
-        waitUntilAtLeastOneExists(hasText("Season 2 E2–E4"), 5_000)
+        waitUntilAtLeastOneExists(hasText("The Drowned Choir E1–Season 2 E1 · 5 episodes"), 5_000)
+        waitUntilAtLeastOneExists(hasTestTag("volume-block:2") and hasText("Season 2"), 5_000)
+        onNodeWithTag("volume-block:2").performClick()
+        waitUntilAtLeastOneExists(hasText("Season 2 E2–E4 · 3 episodes"), 5_000)
     }
 
-    @Test fun aBlockNamedAfterAWrittenSectionIsMaskedOnABlurredPage() = runComposeUiTest(420, 2000) {
+    @Test fun aBlockOverAWrittenSectionTellsNothingOnABlurredPage() = runComposeUiTest(420, 2000) {
         val lib = seededGraph(numberlessCode)
         lib.allow(sfw = true)
         runBlocking { lib.seriesRepository.setGrouping("v.ext", "a", 5, true) }
         show(lib, blurredGate)
-        waitUntilAtLeastOneExists(hasText("Season 2 E2–E4"), 5_000)
-        assertNowhere("The Drowned Choir")
+        waitUntilAtLeastOneExists(hasTestTag("volume-block:2") and hasText("Season 2"), 5_000)
+        assertNowhere("The Drowned Choir", "E1–", "5 episodes")
     }
 
     @Test fun anEpisodeWithoutANumberIsNotOfferedByABlockOfTheApp() = runComposeUiTest(420, 2000) {
@@ -417,11 +478,11 @@ globalThis.extension = {
         waitUntilAtLeastOneExists(hasText("Continue · 12:30"), 5_000)
     }
 
-    @Test fun blocksOverSeasonsAreNamedByTheirFirstAndLastEpisode() = runComposeUiTest(420, 2000) {
+    @Test fun blocksOverSeasonsSayTheirFirstAndLastEpisode() = runComposeUiTest(420, 2000) {
         val lib = seededGraph()
         runBlocking { lib.seriesRepository.setGrouping("v.ext", "a", 5, true) }
         show(lib)
-        waitUntilAtLeastOneExists(hasText("S1 E1–S2 E3"), 5_000)
+        waitUntilAtLeastOneExists(hasText("S1 E1–S2 E3 · 5 episodes"), 5_000)
     }
 
     @Test fun theGroupSizesCountInTheSourcesTerm() = runComposeUiTest(420, 2000) {
@@ -430,7 +491,8 @@ globalThis.extension = {
         onNode(hasContentDescription("Arc options")).performClick()
         waitUntilAtLeastOneExists(hasTestTag("volume-organize"), 5_000)
         onNodeWithTag("volume-organize").performClick()
-        waitUntilAtLeastOneExists(hasText("24 chapters"), 5_000)
+        waitUntilAtLeastOneExists(hasText("Organize arcs"), 5_000)
+        waitUntilAtLeastOneExists(hasText("Default · 2 arcs, 1 chapter each", substring = true), 5_000)
     }
 
     @Test fun anEpisodeWatchedToTheEndGoesOnToTheNextOneFromItsStart() = runComposeUiTest(420, 2000) {
