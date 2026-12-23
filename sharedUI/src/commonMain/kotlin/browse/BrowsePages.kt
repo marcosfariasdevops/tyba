@@ -238,8 +238,9 @@ internal fun BrowseSectionScreen(session: BrowseViewModel, route: BrowseSectionR
 
                 else -> {
                     val shown = st.items.withoutHiddenSourced()
+                    val tellSeries = shown.tellSeries()
                     MediaGrid(layout, rememberLazyGridState()) {
-                        sourcedItems(shown, layout, env, showSource = false)
+                        sourcedItems(shown, layout, env, showSource = false, seriesBadge = tellSeries)
                         pagedTail(feed, more, end, shown.size, layout, shape = shape)
                     }
                 }
@@ -315,11 +316,12 @@ internal fun BrowseResultsScreen(session: BrowseViewModel, route: BrowseResultsR
                     val shown = list.withoutHiddenSourced()
                     FilteredResults(shown, listOf(route.source), env.names, session.resultsFilters, width) { results, mainWidth ->
                         val mainLayout = gridLayout(env.density, mainWidth)
+                        val tellSeries = results.rows.tellSeries()
                         MediaGrid(mainLayout, grid) {
                             if (results.narrowed) {
                                 item(key = "head", span = { GridItemSpan(maxLineSpan) }, contentType = "head") { LoadedCount(results, Modifier.padding(start = mainLayout.inset, top = Spacing.sm)) }
                             }
-                            sourcedItems(results.rows, mainLayout, env, showSource = false)
+                            sourcedItems(results.rows, mainLayout, env, showSource = false, seriesBadge = tellSeries)
                             if (results.narrowed) {
                                 if (more) narrowedTail(end, search::loadMore)
                             } else {

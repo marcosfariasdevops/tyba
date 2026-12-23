@@ -63,6 +63,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
@@ -302,7 +303,7 @@ internal fun BrowseTypeBar(types: List<ContentType>, picked: ContentType?, onPic
     )
 }
 
-/** A shelf's header: the title, the source beside it (a link to its page when [onSource] is given), under it when the line has no room, and [trailing] actions at the end. */
+/** A shelf's header: the title, the source beside it (a link to its page when [onSource] is given), under it when the line has no room, and [trailing] actions at the end. Without a [source] the title is the link. */
 @Composable
 private fun ShelfHeader(title: String?, source: String?, onSource: (() -> Unit)?, trailing: @Composable () -> Unit) {
     val margin = LocalGridMargin.current
@@ -312,21 +313,29 @@ private fun ShelfHeader(title: String?, source: String?, onSource: (() -> Unit)?
             if (title == null) {
                 SkeletonBlock(Modifier.size(width = 160.dp, height = 20.dp))
             } else {
-                Text(title, Modifier.semantics { heading() }, style = MaterialTheme.typography.titleMedium)
+                val link = onSource.takeIf { source == null }
+                Box(Modifier.headerLink(title, link), contentAlignment = Alignment.CenterStart) {
+                    Text(title, Modifier.semantics { heading() }, style = MaterialTheme.typography.titleMedium, color = if (link != null) MaterialTheme.colorScheme.primary else Color.Unspecified)
+                }
             }
             if (source != null) {
-                val open = stringResource(Res.string.browse_open_source, source)
-                Box(
-                    (if (onSource != null) Modifier.clip(MaterialTheme.shapes.small).clickable(onClickLabel = open, role = Role.Button, onClick = onSource).sizeIn(minWidth = HEADER_HEIGHT, minHeight = HEADER_HEIGHT) else Modifier)
-                        .padding(horizontal = Spacing.sm),
-                    contentAlignment = Alignment.CenterStart,
-                ) {
+                Box(Modifier.headerLink(source, onSource).padding(horizontal = Spacing.sm), contentAlignment = Alignment.CenterStart) {
                     Text(source, style = MaterialTheme.typography.labelMedium, color = if (onSource != null) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
             }
         }
         trailing()
     }
+}
+
+/** Makes a part of a shelf's header a link to the page of [source] when [onOpen] is given. */
+@Composable
+private fun Modifier.headerLink(source: String, onOpen: (() -> Unit)?): Modifier = if (onOpen == null) {
+    this
+} else {
+    clip(MaterialTheme.shapes.small)
+        .clickable(onClickLabel = stringResource(Res.string.browse_open_source, source), role = Role.Button, onClick = onOpen)
+        .sizeIn(minWidth = HEADER_HEIGHT, minHeight = HEADER_HEIGHT)
 }
 
 // why: the header's links and buttons are 48dp targets, so a loading header takes the same height
@@ -403,12 +412,14 @@ private fun ShelfRow(feed: FeedState, type: ContentType?, env: ShelfEnv, rows: I
     val shown = feed.items.withoutHiddenSourced()
     // why: the shelf's width follows what its cards are, so a video shelf of series gets cover widths; the section type stands in until items arrive
     val shape = majorityCardShape(shown.map { it.item.cardShape }) ?: type?.let { cardShape(it) } ?: fallbackShape
+    val tellSeries = shown.tellSeries()
     val gap = shelfGap()
     val cardW = shelfCardWidth(shape, density.columns, env.width - margin * 2, gap, !LocalShell.current.window.atLeastMedium, shelfGrowth())
     val colW = cardW + gap
     val layout = remember(cardW) { GridLayout(FeedDensity(columns = 1), colW, fixedColumns = 1) }
     val fontScale = LocalDensity.current.fontScale
-    val tallest = remember(cardW, fontScale, shape) { IntArray(1) }
+    // why: the skeletons are gone once the items arrive, so the row must not stay as tall as they were
+    val tallest = remember(cardW, fontScale, shape, shown.isEmpty()) { IntArray(1) }
     val rowState = rememberLazyListState()
     HorizontalScrollFrame(rowState) {
         LazyRow(Modifier.keepTallest(tallest), rowState, contentPadding = PaddingValues(horizontal = (margin - gap / 2).coerceAtLeast(0.dp))) {
@@ -423,12 +434,12 @@ private fun ShelfRow(feed: FeedState, type: ContentType?, env: ShelfEnv, rows: I
             } else if (rows == 2) {
                 items(shown.chunked(2), key = { "${it.first().key}/${it.first().item.id}" }) { pair ->
                     Column(Modifier.width(colW)) {
-                        pair.forEach { sourced -> SourcedEntry(sourced, layout, env, showSource = false, cell = shelfCell(cardW, sourced.item.cardShape, gap)) }
+                        pair.forEach { sourced -> SourcedEntry(sourced, layout, env, showSource = false, cell = shelfCell(cardW, sourced.item.cardShape, gap), seriesBadge = tellSeries) }
                     }
                 }
             } else {
                 items(shown, key = { "${it.key}/${it.item.id}" }) { sourced ->
-                    Box(Modifier.width(colW)) { SourcedEntry(sourced, layout, env, showSource = false, cell = shelfCell(cardW, sourced.item.cardShape, gap)) }
+                    Box(Modifier.width(colW)) { SourcedEntry(sourced, layout, env, showSource = false, cell = shelfCell(cardW, sourced.item.cardShape, gap), seriesBadge = tellSeries) }
                 }
             }
         }
@@ -455,10 +466,12 @@ private fun ListShelf(feed: FeedState, type: ContentType?, env: ShelfEnv, densit
                 }
             }
         } else {
-            feed.items.withoutHiddenSourced().take(LIST_SHELF_ROWS * layout.columns).chunked(layout.columns).forEach { chunk ->
+            val shown = feed.items.withoutHiddenSourced()
+            val tellSeries = shown.tellSeries()
+            shown.take(LIST_SHELF_ROWS * layout.columns).chunked(layout.columns).forEach { chunk ->
                 Row(Modifier.fillMaxWidth()) {
                     chunk.forEach { sourced ->
-                        Box(Modifier.weight(1f)) { SourcedEntry(sourced, layout, env, showSource = false) }
+                        Box(Modifier.weight(1f)) { SourcedEntry(sourced, layout, env, showSource = false, seriesBadge = tellSeries) }
                     }
                     repeat(layout.columns - chunk.size) { Spacer(Modifier.weight(1f)) }
                 }

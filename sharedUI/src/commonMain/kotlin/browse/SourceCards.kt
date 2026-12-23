@@ -98,7 +98,7 @@ private fun sourceLine(source: CatalogSource, languages: List<String>): Pair<Str
 }
 
 /** The languages of [tags] by the name each has for itself, a language once however many of its regions are listed; a tag that names none is left out. */
-internal fun sourceLanguages(tags: List<String>): List<String> = tags.map { it.substringBefore('-').substringBefore('_').lowercase() }.distinct().mapNotNull(::nativeLanguageName)
+internal fun sourceLanguages(tags: List<String>): List<String> = tags.map { it.substringBefore('-').substringBefore('_').lowercase() }.mapNotNull(::nativeLanguageName).distinct()
 
 /** How many languages a source's card has room to name. */
 private const val NAMED_LANGUAGES = 2
