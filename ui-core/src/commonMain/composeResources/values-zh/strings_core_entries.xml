@@ -3,6 +3,8 @@
     <string name="series_entries_tools">搜索和筛选</string>
     <string name="series_entries_search">按标题或编号搜索</string>
     <string name="series_entries_newest">最新优先</string>
+    <string name="series_entries_default">默认顺序</string>
+    <string name="series_entries_sort">排序</string>
     <string name="series_entries_no_match">没有符合筛选条件的内容</string>
     <string name="series_entries_clear">清除筛选</string>
     <string name="series_entries_loaded">目前已加载：%1$s</string>

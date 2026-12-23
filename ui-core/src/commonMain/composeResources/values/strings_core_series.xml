@@ -33,8 +33,9 @@
     <string name="series_download_skipped">Chapters already downloaded are skipped</string>
     <string name="series_download_load_failed">Could not load the chapters: %1$s</string>
     <string name="series_volume_done">Read</string>
-    <string name="series_volume_progress">%1$d/%2$d</string>
+    <string name="series_volume_progress">%1$d of %2$d</string>
     <string name="series_volume_finished_count">%1$d read</string>
+    <string name="series_volume_finished_of">%1$d of %2$d read</string>
     <string name="series_volume_download">Download volume</string>
     <string name="series_volumes">Volumes</string>
     <string name="series_cover_view">View cover</string>
@@ -67,6 +68,7 @@
     <string name="series_season_download_load_failed">Could not load the episodes: %1$s</string>
     <string name="series_season_done">Watched</string>
     <string name="series_season_finished_count">%1$d watched</string>
+    <string name="series_season_finished_of">%1$d of %2$d watched</string>
     <string name="series_season_download">Download season</string>
     <string name="series_seasons">Seasons</string>
     <string name="series_season_new">New season</string>

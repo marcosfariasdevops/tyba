@@ -170,7 +170,7 @@ private const val LARGE_TEXT = 1.5f
  * creator, source, counts, entry labels, messages or notice, and offers [onSfwOff].
  */
 @Composable
-fun DetailHeader(model: DetailModel, width: Dp, inset: Dp, onSfwOff: () -> Unit, modifier: Modifier = Modifier, place: DetailHeaderPlace = DetailHeaderPlace.ALONE) {
+fun DetailHeader(model: DetailModel, width: Dp, inset: Dp, onSfwOff: () -> Unit, modifier: Modifier = Modifier, place: DetailHeaderPlace = DetailHeaderPlace.ALONE, onArt: (url: String) -> Unit = {}) {
     val identity = model.identity
     val visibility = identity.visibility()
     if (visibility == ContentVisibility.HIDE) return
@@ -188,10 +188,10 @@ fun DetailHeader(model: DetailModel, width: Dp, inset: Dp, onSfwOff: () -> Unit,
         // why: on a phone the year and the source are in About, so the names stay as high as the cover
         val brief = place == DetailHeaderPlace.COLUMN && !wide && model.about != null
         when {
-            stacked -> StackedHeader(model, blurred, more = place != DetailHeaderPlace.COLUMN)
+            stacked -> StackedHeader(model, blurred, more = place != DetailHeaderPlace.COLUMN, onArt)
 
             wide -> Row(horizontalArrangement = Arrangement.spacedBy(Spacing.xl)) {
-                identity.art?.let { DetailArtwork(it, identity, ArtSize.LARGE, blurred) }
+                identity.art?.let { DetailArtwork(it, identity, ArtSize.LARGE, blurred, onArt) }
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
                     DetailNames(identity, blurred, brief)
                     progress?.let { DetailProgressSummary(it, ActionsWidth) }
@@ -204,7 +204,7 @@ fun DetailHeader(model: DetailModel, width: Dp, inset: Dp, onSfwOff: () -> Unit,
             else -> {
                 Row(Modifier.padding(bottom = Spacing.sm), horizontalArrangement = Arrangement.spacedBy(Spacing.lg)) {
                     val art = identity.art
-                    if (art != null) DetailArtwork(art, identity, ArtSize.SMALL, blurred)
+                    if (art != null) DetailArtwork(art, identity, ArtSize.SMALL, blurred, onArt)
                     Column(Modifier.weight(1f).heightIn(min = art?.height(ArtSize.SMALL) ?: 0.dp), Arrangement.SpaceBetween) {
                         DetailNames(identity, blurred, brief)
                         progress?.let { DetailProgressSummary(it, Modifier.padding(top = Spacing.sm)) }
@@ -227,9 +227,9 @@ private val ActionsWidth = Modifier.widthIn(max = Sizes.textMax).fillMaxWidth()
 
 /** The art over the names and both over the buttons; the actions without a label share a line with the progress. */
 @Composable
-private fun StackedHeader(model: DetailModel, blurred: Boolean, more: Boolean) {
+private fun StackedHeader(model: DetailModel, blurred: Boolean, more: Boolean, onArt: (url: String) -> Unit) {
     val identity = model.identity
-    identity.art?.let { DetailArtwork(it, identity, ArtSize.LARGE, blurred) }
+    identity.art?.let { DetailArtwork(it, identity, ArtSize.LARGE, blurred, onArt) }
     DetailNames(identity, blurred, brief = false, Modifier.padding(vertical = Spacing.sm), centred = true)
     model.actions.primary?.let { DetailPrimaryAction(it, blurred, ActionsWidth) }
     val bell = model.actions.bell
@@ -288,7 +288,7 @@ private fun DetailArt.height(size: ArtSize): Dp = when (this) {
 }
 
 @Composable
-private fun DetailArtwork(art: DetailArt, identity: DetailIdentity, size: ArtSize, blurred: Boolean) {
+private fun DetailArtwork(art: DetailArt, identity: DetailIdentity, size: ArtSize, blurred: Boolean, onArt: (url: String) -> Unit) {
     val shape = if (size == ArtSize.LARGE) MaterialTheme.shapes.large else MaterialTheme.shapes.medium
     when (art) {
         is DetailArt.Cover -> {
@@ -306,15 +306,16 @@ private fun DetailArtwork(art: DetailArt, identity: DetailIdentity, size: ArtSiz
                 pinned = art.pinned,
                 blurred = blurred,
                 typeBadge = false,
+                onLoaded = onArt,
             )
         }
 
         // why: an initial or a face would name a blurred creator, and a mosaic shows its covers, so a blurred page draws neither
-        is DetailArt.Portrait -> Avatar(if (blurred) "" else identity.title, art.imageUrl.takeUnless { blurred }, size.avatar, art.source ?: identity.source)
+        is DetailArt.Portrait -> Avatar(if (blurred) "" else identity.title, art.imageUrl.takeUnless { blurred }, size.avatar, art.source ?: identity.source, onArt)
 
         is DetailArt.Collage -> Box(Modifier.width(size.landscape).aspectRatio(CardShape.LANDSCAPE.aspect).clip(shape)) {
             val thumbnails = if (blurred) emptyList() else art.thumbnails
-            Mosaic(thumbnails, art.emptyIcon, Modifier.matchParentSize(), thumbnails.indices.map { art.sources.getOrNull(it) ?: identity.source })
+            Mosaic(thumbnails, art.emptyIcon, Modifier.matchParentSize(), thumbnails.indices.map { art.sources.getOrNull(it) ?: identity.source }, onArt)
         }
     }
 }

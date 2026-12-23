@@ -112,6 +112,8 @@ public data class ShelfState(
     val blockSize: Int = VolumeBlockPref.default,
     /** Typed cause of [walkError] while in memory; cleared on success and retry. */
     val walkErrorCause: Throwable? = null,
+    /** The entry the page goes on with, by item id: the one part read or watched, else the next one; null with nothing to continue. */
+    val continuing: String? = null,
 ) {
     /** Rows picked: an entry counts once however many of its translations are selected. */
     val selectedEntries: Int get() = picked.size
@@ -455,7 +457,7 @@ public class SeriesShelf internal constructor(
         val firstEntries = { items: List<Item> -> items.byEntry(r.languages).firstNotNullOfOrNull { e -> e.translations.firstOrNull { it.openable } } }
         val first = sections.firstOrNull()?.let { r.pages[it.id]?.walk?.items }.orEmpty().let(firstEntries) ?: walked.orEmpty().let(firstEntries)
         return ShelfState(
-            shelf, open, r.chosen, walk, r.walkError.takeIf { walk == ShelfWalk.FAILED }, first, r.custom, if (selectable) r.selected else emptyList(), r.progress, r.grouping, r.blockSize, r.walkErrorCause.takeIf { walk == ShelfWalk.FAILED },
+            shelf, open, r.chosen, walk, r.walkError.takeIf { walk == ShelfWalk.FAILED }, first, r.custom, if (selectable) r.selected else emptyList(), r.progress, r.grouping, r.blockSize, r.walkErrorCause.takeIf { walk == ShelfWalk.FAILED }, resume?.itemId,
         )
     }
 

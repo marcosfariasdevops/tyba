@@ -73,6 +73,7 @@ internal fun ShelfWords.calling(term: SectionTerm): ShelfWords {
         shelf = group.shelf,
         done = done,
         finishedCount = finishedCount,
+        finishedOf = finishedOf,
         download = group.download,
         new = group.new,
         edit = group.edit,
