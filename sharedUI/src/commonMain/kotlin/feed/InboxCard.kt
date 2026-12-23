@@ -31,6 +31,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
@@ -365,6 +366,7 @@ private fun OpenButton(event: InboxEvent, newest: Boolean, modifier: Modifier, o
 }
 
 @Composable
+@ReadOnlyComposable
 private fun isBlurred(event: InboxEvent): Boolean = LocalContentGate.current.visibility(event) != ContentVisibility.SHOW
 
 /** Whether what is about to leave (a row, a card or a button) has the keyboard focus; a tap leaves the focus alone. */

@@ -58,6 +58,7 @@ class InboxGateTest {
 
         assertEquals(mapOf<InboxGroupKey, Int>(mixed to 1), lib.counts())
         assertEquals(1, lib.inbox.pendingGroupCount().first())
+        assertEquals(mapOf(SubKey("rss", "c1") to FollowNews(1)), lib.inbox.pendingByFollow().first())
         assertEquals(listOf("safe"), lib.ids(mixed))
         assertTrue(lib.ids(adult).isEmpty())
         val group = lib.inbox.pendingGroups().first().single()

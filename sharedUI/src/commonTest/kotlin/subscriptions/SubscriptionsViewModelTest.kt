@@ -2,13 +2,18 @@ package io.gitlab.marcosfariasdev.tyba.sharedui.subscriptions
 
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
+import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.CreatorRef
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.FeedDensity
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.LayoutScreen
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.FollowState
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.InboxDiscovery
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.InboxEvent
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.SubKey
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Subscription
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.key
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.testDatabase
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.inbox.FollowNews
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.medialink.SubscriptionRow
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.medialink.asMember
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.updates.NotifyMode
@@ -122,6 +127,37 @@ class SubscriptionsViewModelTest : UiTest() {
         vm.search("gamma")
         val state = vm.uiState.first { it.rows.size == 1 }
         assertTrue(state.narrowed && state.rows.single() is SubscriptionRow.Linked)
+    }
+
+    private suspend fun pending(creator: String, vararg ids: String) {
+        db.followStates().upsertAll(listOf(FollowState("rss", creator, baselineComplete = true, baselineAtMillis = 1)))
+        db.inbox().insertIgnore(
+            ids.map {
+                InboxEvent(
+                    source = "rss", itemId = it, creatorId = creator, creatorName = creator, type = ContentType.VIDEO, title = it, url = "https://x/$it", publishedAtMillis = 2,
+                    entryKey = "rss:$it", subSource = "rss", subCreatorId = creator, generation = 0, firstSeenAtMillis = 2, discovery = InboxDiscovery.DATED,
+                )
+            },
+        )
+    }
+
+    @Test fun theOrderIsRestoredAndWhatIsNewComesFirstUnderIt() = runTest {
+        seed()
+        pending("https://h/beta", "one", "two")
+        val handle = SavedStateHandle()
+        val vm = subscriptions(handle)
+        val byName = vm.uiState.first { it.news != null && it.rows.size == 2 }
+        assertEquals(listOf("Alpha", "Beta"), byName.rows.map { it.name })
+        assertEquals(mapOf(beta.key to FollowNews(2)), byName.news)
+        vm.sortBy(SubscriptionSort.NEW)
+        assertEquals(listOf("Beta", "Alpha"), vm.uiState.first { it.sort == SubscriptionSort.NEW }.rows.map { it.name })
+        assertEquals(listOf("Beta", "Alpha"), subscriptions(handle.restored()).uiState.first { it.news != null && it.rows.size == 2 }.rows.map { it.name })
+    }
+
+    @Test fun theSameNameOnTwoSourcesIsToldApart() = runTest {
+        seed()
+        db.subscriptions().upsert(Subscription("other", "a", "ALPHA"))
+        assertEquals(setOf("alpha"), subscriptions().uiState.first { it.rows.size == 3 }.twins)
     }
 
     @Test fun failedSubscriptionsListsOnlyTheFailedOnes() = runTest {

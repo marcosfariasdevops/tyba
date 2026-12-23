@@ -76,6 +76,7 @@ class PlayerScreenState(
         private set
     var drawerTab by mutableStateOf<PlayerDrawerTab?>(null)
         private set
+
     var lastDrawerTab by mutableStateOf(PlayerDrawerTab.QUEUE)
         private set
     var controlsLocked by mutableStateOf(false)
@@ -225,13 +226,13 @@ class PlayerScreenState(
         drawerTab = null
     }
 
-    /** The tab the panel should switch to, set by [showChapters] and cleared by the panel once it has switched. */
+    /** The tab the panel should switch to, set by [showTab] and cleared by the panel once it has switched. */
     var requestedTab by mutableStateOf<PanelTab?>(null)
         private set
 
-    /** A seek by chapter switches the panel to its chapters; the screen asks only while the panel is open, so a closed panel stays closed. */
-    fun showChapters() {
-        requestedTab = PanelTab.CHAPTERS
+    /** Switches the panel to [tab]; for a seek by chapter the screen asks only while the panel is open, so a closed panel stays closed. */
+    fun showTab(tab: PanelTab) {
+        requestedTab = tab
     }
 
     fun tabShown() {

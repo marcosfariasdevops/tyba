@@ -19,7 +19,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.channelLabel
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.channelTargets
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.measure
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.progress
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.NowPlaying
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.book_row_percent
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.entries_count_chapter
@@ -179,10 +178,6 @@ fun entryLabel(terms: Terms, section: Int?, number: Double?): String? {
 /** "Series title · S2 E5" for an entry of [ref]. */
 @Composable
 fun entryMeta(ref: EntryRef, terms: Terms): String = listOfNotNull(ref.seriesTitle, entryLabel(terms, ref.section, ref.number)).joinToString(" · ")
-
-/** "Series title · S2 E5" for a playing entry, else null. */
-@Composable
-fun nowPlayingEntryLine(n: NowPlaying): String? = n.entryRef?.let { entryMeta(it, Terms.of(n.item.type)) }?.ifEmpty { null }
 
 /** The line under an item's title: an entry names its series and place, anything else its creator(s). */
 @Composable
