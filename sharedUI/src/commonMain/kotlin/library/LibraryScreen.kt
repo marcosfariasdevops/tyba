@@ -64,6 +64,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.OverflowAction
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.OverflowItem
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.PLAYED_ALPHA
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SectionBar
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.SectionItem
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SeriesRoute
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SfwAction
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Sizes
@@ -89,7 +90,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.nav_library
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.queue_clear
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.queue_clear_title
 import io.gitlab.marcosfariasdev.tyba.sharedui.tracking.CollectionList
-import io.gitlab.marcosfariasdev.tyba.sharedui.tracking.SectionItem
 import io.gitlab.marcosfariasdev.tyba.sharedui.tracking.TrackingListItems
 import io.gitlab.marcosfariasdev.tyba.sharedui.tracking.TrackingScreen
 import io.gitlab.marcosfariasdev.tyba.sharedui.tracking.TrackingViewModel

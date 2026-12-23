@@ -1104,6 +1104,8 @@ fun MediaCard(
     copies: List<FeedItem> = emptyList(),
     largeAvatar: Boolean = false,
     cell: JustifiedCell? = null,
+    /** Stands in for the item's own title: the name of the work on a card that puts the entry in [meta]. */
+    title: String? = null,
 ) {
     val item = ui.item
     val watched = ui.status.watched
@@ -1116,7 +1118,7 @@ fun MediaCard(
     val small = if (large) MaterialTheme.typography.bodyMedium else MaterialTheme.typography.bodySmall
     val tap = onClick
     val shown = rememberBranded(item)
-    val displayTitle = rememberCardTitle(item, shown.title)
+    val displayTitle = title ?: rememberCardTitle(item, shown.title)
     val candidates = rememberThumbnailCandidates(item, shape, art)
     val menuState = remember { MenuState() }
     val interaction = remember { MutableInteractionSource() }
@@ -1544,6 +1546,8 @@ fun MediaEntry(
     copies: List<FeedItem> = emptyList(),
     /** The card's place in a justified row; null in a grid of columns and in a list. */
     cell: JustifiedCell? = null,
+    /** Stands in for the item's own title on a card: the name of the work where [meta] names the entry. */
+    title: String? = null,
 ) {
     val shown = progress ?: ui.status.progress
     if (layout.list) {
@@ -1561,7 +1565,7 @@ fun MediaEntry(
             compact = compact, large = layout.large, progress = shown, indeterminate = indeterminate,
             actions = listOfNotNull(primary) + actions, queueActions = queueActions,
             creatorLink = creatorLink, badge = badge, source = source, creatorAvatar = creatorAvatar, shape = shape, art = art, copies = copies,
-            beside = beside.takeUnless { compact }, largeAvatar = layout.columns == 1 && !compact && cell == null, cell = cell,
+            beside = beside.takeUnless { compact }, largeAvatar = layout.columns == 1 && !compact && cell == null, cell = cell, title = title,
         )
     }
 }
@@ -1570,34 +1574,40 @@ fun MediaEntry(
 fun rowThumbnailWidth(thumbnail: Dp, shape: CardShape): Dp = if (shape == CardShape.LANDSCAPE) thumbnail else thumbnail * (9f / 16f * shape.aspect)
 
 /**
- * A screen's View button (docs/ui.md): an icon of the current layout and the name View, opening the screen's layout options. Where the Feed's View pane
- * levitates (a one-pane window) they are a bottom sheet; from expanded they are a menu under the button, as the item menu is. The pick goes to
+ * A screen's View button (docs/ui.md): an icon of the current layout and the name View, opening the screen's [ViewOptions]. The pick goes to
  * [onSet], which the screen's ViewModel stores with `prefs.set(screen.pref, density)`. [extra] is what else of the screen can be shown or hidden.
  */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ViewAction(screen: LayoutScreen, current: FeedDensity?, width: Dp, onSet: (FeedDensity) -> Unit, extra: @Composable () -> Unit = {}) {
     var open by remember { mutableStateOf(false) }
-    val d = current ?: screen.default
-    val w = width.value.toInt()
-    val sheet = !LocalShell.current.window.atLeastExpanded
+    Box {
+        // why: docs/ui.md, the button pictures the layout it changes, the way Files and Drive show grid or list
+        BarAction(viewIcon(current ?: screen.default), stringResource(CoreRes.string.feed_view), { open = true })
+        if (open) ViewOptions(screen, current, width, onSet, { open = false }, extra)
+    }
+}
+
+/** The picture of the layout [d] on what opens the View options. */
+fun viewIcon(d: FeedDensity): ImageVector = if (d.list) Icons.AutoMirrored.Filled.ViewList else Icons.Default.GridView
+
+/**
+ * The layout options of a [screen], open over it until [onDismiss]; [ViewAction] opens them, or an item of the screen's overflow menu. Where the Feed's View
+ * pane levitates (a one-pane window) they are a bottom sheet; from expanded they are a menu under what they are drawn beside, as the item menu is.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun ViewOptions(screen: LayoutScreen, current: FeedDensity?, width: Dp, onSet: (FeedDensity) -> Unit, onDismiss: () -> Unit, extra: @Composable () -> Unit = {}) {
     val body: @Composable (Modifier) -> Unit = { m ->
         Column(m.testTag("view-options")) {
             Text(stringResource(CoreRes.string.feed_view), Modifier.padding(bottom = Spacing.md).semantics { heading() }, style = MaterialTheme.typography.titleMedium)
-            LayoutPanel(screen, d, w, onSet)
+            LayoutPanel(screen, current ?: screen.default, width.value.toInt(), onSet)
             extra()
         }
     }
-    Box {
-        // why: docs/ui.md, the button pictures the layout it changes, the way Files and Drive show grid or list
-        BarAction(if (d.list) Icons.AutoMirrored.Filled.ViewList else Icons.Default.GridView, stringResource(CoreRes.string.feed_view), { open = true })
-        if (open) {
-            if (sheet) {
-                ModalBottomSheet({ open = false }) { body(Modifier.padding(horizontal = Spacing.lg).padding(bottom = Spacing.xxl)) }
-            } else {
-                DropdownMenu(true, { open = false }, shape = MaterialTheme.shapes.extraLarge) { body(Modifier.width(360.dp).padding(Spacing.lg)) }
-            }
-        }
+    if (!LocalShell.current.window.atLeastExpanded) {
+        ModalBottomSheet(onDismiss) { body(Modifier.padding(horizontal = Spacing.lg).padding(bottom = Spacing.xxl)) }
+    } else {
+        DropdownMenu(true, onDismiss, shape = MaterialTheme.shapes.extraLarge) { body(Modifier.width(360.dp).padding(Spacing.lg)) }
     }
 }
 

@@ -1,4 +1,8 @@
 <resources>
+    <string name="settings_group_experience">Experiência do app</string>
+    <string name="settings_group_content">Conteúdo</string>
+    <string name="settings_group_data">Dados e conectividade</string>
+    <string name="settings_group_app">App</string>
     <string name="settings_cat_appearance">Aparência e acessibilidade</string>
     <string name="settings_cat_appearance_hint">Tema, layout, idioma do app, acessibilidade</string>
     <string name="settings_cat_playback_hint">Vídeo e áudio, idiomas, gestos, links</string>
@@ -23,7 +27,6 @@
     <string name="settings_cat_about">Sobre e diagnóstico</string>
     <string name="settings_section_rating">Classificação de conteúdo</string>
     <string name="settings_section_hide">Ocultar</string>
-    <string name="settings_section_app_language">Idioma do app</string>
     <string name="settings_section_screen_layouts">Layout das telas</string>
     <string name="settings_screen_layouts_hint">Grade ou lista, e quantas colunas, em cada tela</string>
     <string name="settings_section_video_audio">Vídeo e áudio</string>

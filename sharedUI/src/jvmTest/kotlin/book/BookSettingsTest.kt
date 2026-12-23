@@ -107,7 +107,7 @@ class BookSettingsTest {
     @Test fun settingsReaderBooksChangesTheDefault() = runComposeUiTest {
         val graph = testGraph()
         setContent { TestHost(graph) { Column(Modifier.verticalScroll(rememberScrollState())) { ReaderDefaultsSettings(testSettingsModel(graph), SettingsSection.READER_BOOKS) } } }
-        onNodeWithText("Theme").performClick()
+        onNodeWithText("Theme").performScrollTo().performClick()
         onNodeWithText("Dark").performClick()
         waitUntil { runBlocking { graph.prefs.pref(BookThemePref).first() } == BookTheme.DARK }
     }

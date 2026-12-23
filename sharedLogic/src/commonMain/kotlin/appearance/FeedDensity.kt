@@ -30,7 +30,7 @@ public enum class LayoutScreen(
     FEED("device.feed.density", FeedDensity.AUTO),
     FEED_COMICS("device.feed.comics.density", FeedDensity.AUTO, COMIC_AUTO_CARD_DP, COMIC_MIN_CARD_DP),
     HISTORY("device.history.density", FeedDensity.AUTO),
-    DOWNLOADS("device.downloads.density", FeedDensity.AUTO),
+    DOWNLOADS("device.downloads.density", FeedDensity.LIST),
     BROWSE("device.browse.density", FeedDensity.AUTO),
     CHANNEL("device.channel.density", FeedDensity.AUTO),
     REMOTE_PLAYLIST("device.remotePlaylist.density", FeedDensity.AUTO),

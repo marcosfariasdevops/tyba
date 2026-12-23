@@ -22,6 +22,7 @@ import androidx.compose.ui.window.DialogProperties
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.lock.AppLockPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.lock.LockTimeout
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ChoiceRow
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.OpensIcon
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Setting
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SettingNote
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SettingRow
@@ -83,7 +84,7 @@ internal fun LockSettingsRows(model: SettingsModel, ui: LockUi?) {
     if (enabled) {
         ChoiceRow(Setting.lockTimeout, model.prefs, timeoutOptions())
         if (os == null && ui != null) {
-            SettingRow(Setting.lockChange, onClick = { setup = SetupFor.CHANGE })
+            SettingRow(Setting.lockChange, onClick = { setup = SetupFor.CHANGE }) { OpensIcon() }
             SettingRow(Setting.lockNow, onClick = ui.lock::lockNow)
         }
     }

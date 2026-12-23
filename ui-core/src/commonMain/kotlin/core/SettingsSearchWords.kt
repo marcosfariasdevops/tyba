@@ -20,7 +20,6 @@ import io.gitlab.marcosfariasdev.tyba.uicore.resources.settings_words_gestures
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.settings_words_history
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.settings_words_images
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.settings_words_installed
-import io.gitlab.marcosfariasdev.tyba.uicore.resources.settings_words_language
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.settings_words_layout
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.settings_words_library
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.settings_words_links
@@ -63,7 +62,6 @@ val SettingsSection.words: StringResource
     get() = when (this) {
         SettingsSection.THEME -> CoreRes.string.settings_words_theme
         SettingsSection.LAYOUT -> CoreRes.string.settings_words_layout
-        SettingsSection.LANGUAGE -> CoreRes.string.settings_words_language
         SettingsSection.ACCESSIBILITY -> CoreRes.string.settings_words_accessibility
         SettingsSection.SCREEN_LAYOUTS -> CoreRes.string.settings_words_screen_layouts
         SettingsSection.SHORTCUTS -> CoreRes.string.settings_words_shortcuts
