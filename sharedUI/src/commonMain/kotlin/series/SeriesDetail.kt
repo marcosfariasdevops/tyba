@@ -24,6 +24,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.LOCAL_SOURCE
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.tagList
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ContentVisibility
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.LinkContext
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.UploadFrequency
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.frequency
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.cardShape
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.progress
@@ -67,6 +69,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.detail.DetailSynopsis
 import io.gitlab.marcosfariasdev.tyba.sharedui.detail.DetailTag
 import io.gitlab.marcosfariasdev.tyba.sharedui.detail.PublicationStatus
 import io.gitlab.marcosfariasdev.tyba.sharedui.detail.visibility
+import io.gitlab.marcosfariasdev.tyba.sharedui.filter.label
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.local_remove
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.playlists_shuffle
@@ -100,6 +103,9 @@ private val SeriesUiState.ratingPending: Boolean get() = info == null && storedR
 @Composable
 @ReadOnlyComposable
 internal fun SeriesUiState.blurred(source: String): Boolean = DetailIdentity("", source, rating = rating, ratingPending = ratingPending).visibility() == ContentVisibility.BLUR
+
+/** How often a followed podcast publishes, once enough of its episodes are known to tell. */
+private val SeriesUiState.schedule: UploadFrequency? get() = subscription?.takeIf { followed && info?.series?.type == ContentType.PODCAST && (it.uploadGapMillis ?: 0) > 0 }?.frequency()
 
 /** What the detail of a series asks for, as plain functions: the page and its ViewModel do it. */
 internal class SeriesDetailEvents(
@@ -154,7 +160,7 @@ internal fun seriesDetail(
             follow = follow.takeIf { !isLocal && (state.followed || state.canFollow) },
             secondary = when {
                 isLocal -> emptyList()
-                body.shelved -> listOf(DetailAction(stringResource(Res.string.series_download_pick), Icons.Default.Download, enabled = series != null) { events.show(SeriesDialog.DOWNLOAD) })
+                body.shelved || series?.type == ContentType.PODCAST -> listOf(DetailAction(stringResource(Res.string.series_download_pick), Icons.Default.Download, enabled = series != null) { events.show(SeriesDialog.DOWNLOAD) })
                 series?.type == ContentType.MUSIC -> listOf(shuffle(body, events.playAll))
                 else -> emptyList()
             },
@@ -199,9 +205,17 @@ private fun identity(route: SeriesRoute, state: SeriesUiState, body: SeriesBody,
         ),
         type = type,
         year = series?.year,
-        status = series?.ongoing?.let { if (it) PublicationStatus.ONGOING else PublicationStatus.COMPLETE },
+        // why: how often it comes says that it still does
+        status = series?.ongoing?.takeIf { state.schedule == null }?.let { if (it) PublicationStatus.ONGOING else PublicationStatus.COMPLETE },
         originalTitle = series?.let { it.originalTitle ?: it.title },
-        summary = if (body.audio) listing(body) else null,
+        summary = when {
+            // why: the progress under it counts a podcast's episodes already, and About has how long they are together
+            type == ContentType.PODCAST -> state.schedule?.let { stringResource(it.label) }
+
+            body.audio -> listing(body)
+
+            else -> null
+        },
     )
 }
 
@@ -284,6 +298,7 @@ private fun about(route: SeriesRoute, state: SeriesUiState, body: SeriesBody, ti
         synopsis = text?.let { DetailSynopsis(it, LinkContext(route.source), events.links, events.menu, onPlay = events.play) },
         facts = listOf(
             DetailFact(DetailFactKind.NARRATOR, body.page?.walk?.items.orEmpty().flatMap { it.narrators }.distinct().joinToString(", ")),
+            DetailFact(DetailFactKind.SCHEDULE, state.schedule?.let { stringResource(it.label) }.orEmpty()),
             DetailFact(DetailFactKind.ENTRIES, body.total?.takeIf { route.source != LOCAL_SOURCE }?.toString().orEmpty()),
             DetailFact(DetailFactKind.DURATION, body.seconds?.let { duration(it) }.orEmpty()),
             DetailFact(DetailFactKind.LANGUAGES, series?.languages.orEmpty().joinToString(", ") { languageName(it) }),

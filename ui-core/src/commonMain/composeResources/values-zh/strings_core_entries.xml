@@ -11,4 +11,8 @@
     <string name="series_entries_load_all">全部加载</string>
     <string name="series_see_all">查看全部</string>
     <string name="series_select_all">全选</string>
+    <string name="series_entries_oldest">最早优先</string>
+    <string name="series_entries_unplayed">未播放</string>
+    <string name="series_entries_played">已播放</string>
+    <string name="entry_time_left">剩余 %1$s</string>
 </resources>

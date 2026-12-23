@@ -11,4 +11,8 @@
     <string name="series_entries_load_all">Load all</string>
     <string name="series_see_all">See all</string>
     <string name="series_select_all">Select all</string>
+    <string name="series_entries_oldest">Oldest first</string>
+    <string name="series_entries_unplayed">Not played</string>
+    <string name="series_entries_played">Played</string>
+    <string name="entry_time_left">%1$s left</string>
 </resources>

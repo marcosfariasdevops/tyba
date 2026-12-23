@@ -41,6 +41,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -74,29 +75,47 @@ private val EPISODE_THUMBNAIL = 142.dp
 /** The most of a narrow row an episode's picture takes. */
 private const val EPISODE_THUMBNAIL_SHARE = 0.4f
 
-/** One entry of the open group as it is drawn, over all its releases: read, watched or downloaded in any of them is so for the entry. */
-private class ShelfEntry(
-    val entry: EntryTranslations,
+/** One item of a page's list as it is drawn, and what a tap, a long press and its menu do. */
+internal open class RowItem(
     val play: PlayItem,
     val ui: MediaItemUi,
     val menu: ItemMenuEvents,
     /** Its title, masked when [blurred]. */
     val title: String,
     val blurred: Boolean,
+    val onClick: () -> Unit,
     /** It waits in the Inbox. */
-    val new: Boolean,
+    val new: Boolean = false,
+    /** In a selection: whether it is picked; null without one. */
+    val picked: Boolean? = null,
+    val onSelect: (() -> Unit)? = null,
+    val menuSection: (@Composable ColumnScope.(() -> Unit) -> Unit)? = null,
+    /** What the list adds to the item's menu. */
+    val actions: List<ItemAction> = emptyList(),
+    /** Opens who made it, where the page is not theirs; its menu then offers that too. */
+    val openCreator: (() -> Unit)? = null,
+)
+
+/** One entry of the open group as it is drawn, over all its releases: read, watched or downloaded in any of them is so for the entry. */
+private class ShelfEntry(
+    val entry: EntryTranslations,
+    play: PlayItem,
+    ui: MediaItemUi,
+    menu: ItemMenuEvents,
+    title: String,
+    blurred: Boolean,
+    new: Boolean,
     /** The entry being read or watched, which the page's button goes on with. */
     val current: Boolean,
-    /** In a selection: whether it is picked; null without one. */
-    val picked: Boolean?,
+    picked: Boolean?,
     /** History of the release read last, null once the entry is finished. */
     val seen: HistoryEntry?,
     /** Where [seen] is, "Page 7 of 24" or "12:30 of 24:00". */
     val place: String?,
-    val onClick: () -> Unit,
-    val onSelect: (() -> Unit)?,
-    val menuSection: (@Composable ColumnScope.(() -> Unit) -> Unit)?,
-)
+    onClick: () -> Unit,
+    onSelect: (() -> Unit)?,
+    menuSection: (@Composable ColumnScope.(() -> Unit) -> Unit)?,
+) : RowItem(play, ui, menu, title, blurred, onClick, new, picked, onSelect, menuSection)
 
 /** What the row of [entry] draws and does; null when the content gate hides it. */
 @Composable
@@ -136,7 +155,7 @@ private fun shelfEntry(b: SeriesBody, st: ShelfState, entry: EntryTranslations, 
  * page has one, else opens the menu; and it reads as one line, [title] with [meta]. It is filled with [fill], or lit under the pointer without one. [content] gets the menu to draw at its button.
  */
 @Composable
-private fun EntrySurface(e: ShelfEntry, title: String, meta: String?, shape: Shape, fill: Color?, modifier: Modifier = Modifier, content: @Composable (menu: @Composable () -> Unit, openMenu: () -> Unit) -> Unit) {
+internal fun EntrySurface(e: RowItem, title: String, meta: String?, shape: Shape, fill: Color?, modifier: Modifier = Modifier, content: @Composable (menu: @Composable () -> Unit, openMenu: () -> Unit) -> Unit) {
     val item = e.ui.item
     val menuState = remember { MenuState() }
     val interaction = remember { MutableInteractionSource() }
@@ -148,10 +167,10 @@ private fun EntrySurface(e: ShelfEntry, title: String, meta: String?, shape: Sha
     Box(
         modifier.clip(shape).then(if (fill == null) Modifier else Modifier.contrastOutline(shape)).background(fill ?: hoverTone(interaction))
             .mediaGestures(menuState, interaction, e.onClick, e.onSelect)
-            .mediaSemantics(item, if (e.blurred) stringResource(CoreRes.string.sfw_blurred) else title, meta.takeUnless { e.blurred }, status, e.ui.status.watched, e.ui.status.downloaded, menuState, true, null, e.picked),
+            .mediaSemantics(item, if (e.blurred) stringResource(CoreRes.string.sfw_blurred) else title, meta.takeUnless { e.blurred }, status, e.ui.status.watched, e.ui.status.downloaded, menuState, true, e.openCreator, e.picked),
     ) {
-        content({ ItemMenu(menuState.atButton, { menuState.atButton = false }, item, e.menu, creatorLink = false, menuSection = e.menuSection) }) { menuState.atButton = true }
-        PointerMenu(menuState) { expanded, dismiss -> ItemMenu(expanded, dismiss, item, e.menu, creatorLink = false, menuSection = e.menuSection) }
+        content({ ItemMenu(menuState.atButton, { menuState.atButton = false }, item, e.menu, e.actions, creatorLink = e.openCreator != null, menuSection = e.menuSection) }) { menuState.atButton = true }
+        PointerMenu(menuState) { expanded, dismiss -> ItemMenu(expanded, dismiss, item, e.menu, e.actions, creatorLink = e.openCreator != null, menuSection = e.menuSection) }
     }
 }
 
@@ -169,9 +188,13 @@ private fun EntryLines(e: ShelfEntry, meta: String?) {
             Text(if (e.blurred) meta.masked() else meta, Modifier.clearAndSetSemantics {}.sfwBlur(e.blurred), color = quietTone(), style = style, maxLines = 2, overflow = TextOverflow.Ellipsis)
         }
     }
-    entryStatus(e.play)?.let {
-        Text(it, Modifier.clearAndSetSemantics {}, color = if (e.play.unavailable != null) MaterialTheme.colorScheme.error else quietTone(), style = style, maxLines = 1, overflow = TextOverflow.Ellipsis)
-    }
+    EntryStatusLine(e.play)
+}
+
+/** Why [play] cannot be opened and the counts its source shows. */
+@Composable
+internal fun EntryStatusLine(play: PlayItem) = entryStatus(play)?.let {
+    Text(it, Modifier.clearAndSetSemantics {}, color = if (play.unavailable != null) MaterialTheme.colorScheme.error else quietTone(), style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
 }
 
 /** The colour of what is said quietly: on a lit row its content colour, which is made for it. */
@@ -179,8 +202,13 @@ private fun EntryLines(e: ShelfEntry, meta: String?) {
 @ReadOnlyComposable
 internal fun quietTone(): Color = LocalContentColor.current.takeIf { it == MaterialTheme.colorScheme.onSecondaryContainer } ?: MaterialTheme.colorScheme.onSurfaceVariant
 
+/** The accent on a lit row: primary, but for a scheme where that is the row's own colour (high contrast), which leaves only its content colour. */
 @Composable
-private fun EntryTitle(e: ShelfEntry, title: String, color: Color, modifier: Modifier = Modifier) = Text(title, modifier.clearAndSetSemantics {}.sfwBlur(e.blurred), color = color, style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
+@ReadOnlyComposable
+internal fun litAccent(): Color = with(MaterialTheme.colorScheme) { if (primary == secondaryContainer) onSecondaryContainer else primary }
+
+@Composable
+internal fun EntryTitle(e: RowItem, title: String, color: Color, modifier: Modifier = Modifier, style: TextStyle = MaterialTheme.typography.titleSmall) = Text(title, modifier.clearAndSetSemantics {}.sfwBlur(e.blurred), color = color, style = style, maxLines = 2, overflow = TextOverflow.Ellipsis)
 
 /**
  * A chapter as a filled row: its number, checked once read, its title over how far it is read, its languages, release group and date, New, its download and
@@ -237,9 +265,9 @@ private fun ChapterMark(e: ShelfEntry, tone: Color) {
     }
 }
 
-/** The download of a chapter: the button that starts it, then a mark while it waits or runs and one once it is there. */
+/** The download of an entry: the button that starts it, then a mark while it waits or runs and one once it is there. */
 @Composable
-private fun DownloadMark(e: ShelfEntry) {
+internal fun DownloadMark(e: RowItem) {
     val status = e.ui.status
     // why: there is nowhere to choose a playlist from a download, which is the only thing this performs
     val perform = rememberItemPerform(e.menu.perform, e.ui.item) {}

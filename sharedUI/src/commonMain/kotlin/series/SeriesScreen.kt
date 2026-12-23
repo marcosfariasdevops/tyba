@@ -152,6 +152,7 @@ import io.gitlab.marcosfariasdev.tyba.uicore.resources.series_failed
 import kotlinx.coroutines.launch
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.todayIn
+import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.getPluralString
 import org.jetbrains.compose.resources.getString
 import org.jetbrains.compose.resources.pluralStringResource
@@ -321,7 +322,7 @@ internal fun SeriesScreen(
                                 WorkLanguagesAction(s, settings.workLanguages, settings.readingLanguages) { tags -> viewModel.pickLanguages(s, tags) }
                             }
                             if (!body.shelved && !body.audio) ViewAction(LayoutScreen.SERIES, settings.density, width, viewModel::setDensity)
-                            if (bar.beside && body.shelved && !isBook) ShelfTools(body, volumeActions, bar.rating) { scope.launch { page.contentsGrid.animateScrollToItem(0) } }
+                            if (bar.beside && !isBook) ShelfTools(body, volumeActions, bar.rating) { scope.launch { page.contentsGrid.animateScrollToItem(0) } }
                             bar.actions()
                         }
                     }
@@ -347,7 +348,7 @@ internal fun SeriesScreen(
             onReset = if (customCover != null) viewModel::resetCover else null,
         ) { viewModel.hide(SeriesDialog.COVER) }
     }
-    if (state.shows(SeriesDialog.DOWNLOAD)) series?.let { s -> DownloadChaptersSheet(body.words, s.id, { viewModel.seriesChapters(s.title) }, downloadChapters) { viewModel.hide(SeriesDialog.DOWNLOAD) } }
+    if (state.shows(SeriesDialog.DOWNLOAD)) series?.let { s -> DownloadChaptersSheet(body.words, body.unfinishedLabel, body.finishedLabel, s.id, { viewModel.seriesChapters(s.title) }, downloadChapters) { viewModel.hide(SeriesDialog.DOWNLOAD) } }
     if (state.shows(SeriesDialog.LINK) && !blurred) {
         val s = series
         val member = NewMember(
@@ -415,12 +416,20 @@ internal fun SeriesScreen(
 }
 
 /**
- * The entry picker of a shelved series (#150, docs/library.md): which chapters or episodes (unread, read or all) and how many, over every entry of the series
+ * The entry picker of a shelved series or a podcast (#150, docs/library.md): which chapters or episodes ([unfinished], [finished] or all) and how many, over every entry of the series
  * ([loadChapters]), skipping the ones already downloaded; [onDownload] queues the pick.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun DownloadChaptersSheet(words: ShelfWords, seriesId: String, loadChapters: suspend () -> List<SeriesChapter>, onDownload: (List<SeriesChapter>) -> Unit, onDismiss: () -> Unit) {
+private fun DownloadChaptersSheet(
+    words: ShelfWords,
+    unfinished: StringResource,
+    finished: StringResource,
+    seriesId: String,
+    loadChapters: suspend () -> List<SeriesChapter>,
+    onDownload: (List<SeriesChapter>) -> Unit,
+    onDismiss: () -> Unit,
+) {
     var set by rememberSaveable { mutableStateOf(ChapterSet.UNREAD) }
     // why: 0 is "all"; a primitive state avoids boxing a nullable Int
     var limit by rememberSaveable { mutableIntStateOf(10) }
@@ -441,7 +450,7 @@ private fun DownloadChaptersSheet(words: ShelfWords, seriesId: String, loadChapt
         Column(Modifier.padding(horizontal = Spacing.xl).padding(bottom = Spacing.xl).testTag("series-download-sheet")) {
             Text(stringResource(words.pickTitle), Modifier.semantics { heading() }, style = MaterialTheme.typography.titleLarge)
             label(stringResource(words.pickWhich))
-            val sets = listOf(ChapterSet.UNREAD to words.pickUnfinished, ChapterSet.READ to words.pickFinished, ChapterSet.ALL to CoreRes.string.common_all)
+            val sets = listOf(ChapterSet.UNREAD to unfinished, ChapterSet.READ to finished, ChapterSet.ALL to CoreRes.string.common_all)
             SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
                 sets.forEachIndexed { i, (v, name) ->
                     SegmentedButton(set == v, { set = v }, SegmentedButtonDefaults.itemShape(i, sets.size)) { Text(stringResource(name), maxLines = 1) }

@@ -56,6 +56,8 @@ public data class SeriesSectionsState(
     /** The shelf's chosen volume, to keep across a recreation of the page. */
     val chosenVolume: String? = null,
     val pages: Map<String, SectionPage> = emptyMap(),
+    /** The sections whose pages left are all being loaded ([SeriesSections.rest]). */
+    val loadingRest: Set<String> = emptySet(),
     /** History of every loaded entry and of the one to continue ([SeriesSections.follow]), by item id; empty for a shelved series (its shelf has its own). */
     val progress: Map<String, HistoryEntry> = emptyMap(),
     /** The shelf (docs/library.md) once a shelved series is known; null for any other series. */
@@ -73,6 +75,7 @@ public class SeriesSections internal constructor(
     private val cached: suspend (EntryRef) -> SectionWalk?,
     private val load: suspend (SectionWalk) -> SectionWalk = { it.load() },
     private val next: suspend (SectionWalk) -> SectionWalk = { it.more() },
+    private val toEnd: suspend (SectionWalk) -> SectionWalk = { it.rest() },
     progressOf: (List<String>) -> Flow<Map<String, HistoryEntry>>,
     private val shelfOf: (CoroutineScope, Series, String?) -> SeriesShelf,
 ) {
@@ -210,14 +213,23 @@ public class SeriesSections internal constructor(
         fetchMore(sectionId, cur)
     }
 
+    /** Loads every page left of section [sectionId], for a search or an order over all of it; a failure keeps what was loaded, as in [more]. */
+    public fun rest(sectionId: String) {
+        val cur = mutable.value.pages[sectionId] ?: return
+        if (cur.next == null) return
+        publish { it.copy(loadingRest = it.loadingRest + sectionId) }
+        // why: a page already on its way ends in the rest, or the same page would be asked for twice
+        if (sectionId !in paging) fetchMore(sectionId, cur, toEnd)
+    }
+
     // why: a pending page belongs to this page and reload generation; a refresh or replacement must win
-    private fun fetchMore(sectionId: String, cur: SectionPage) {
+    private fun fetchMore(sectionId: String, cur: SectionPage, step: suspend (SectionWalk) -> SectionWalk = next) {
         if (!paging.add(sectionId)) return
         val requestGeneration = generation
         own.launch {
             try {
                 val page = runCatchingExceptions {
-                    SectionPage(next(cur.walk), cur.generation)
+                    SectionPage(step(cur.walk), cur.generation)
                 }.getOrElse { e ->
                     SectionPage(cur.walk, cur.generation, e.errorText(), e, continuationFailed = true)
                 }
@@ -225,8 +237,15 @@ public class SeriesSections internal constructor(
                 if (current === cur && generation == requestGeneration) putPage(sectionId, page)
             } finally {
                 paging.remove(sectionId)
+                endRest(sectionId, wasRest = step === toEnd)
             }
         }
+    }
+
+    private fun endRest(sectionId: String, wasRest: Boolean) {
+        if (sectionId !in mutable.value.loadingRest) return
+        val page = mutable.value.pages[sectionId]
+        if (wasRest || page?.next == null) publish { it.copy(loadingRest = it.loadingRest - sectionId) } else fetchMore(sectionId, page, toEnd)
     }
 
     /** Fetches the open section again (a shelved series: its shelf); returns once that answered. */

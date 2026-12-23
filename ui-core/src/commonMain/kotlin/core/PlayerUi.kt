@@ -48,12 +48,15 @@ class PlayerUi(private val watch: WatchTogether, val controller: PlayerControlle
         controller.unplayable = UnplayableSink { open(it) }
     }
 
-    /** The one way anything opens, as [Opening] decides: a chapter in the reader, a series card on its page, anything else in the player. */
-    fun open(item: PlayItem, startMillis: Long? = null) {
+    /**
+     * The one way anything opens, as [Opening] decides: a chapter in the reader, a series card on its page, anything else in the player,
+     * which covers the page unless [expand] is off.
+     */
+    fun open(item: PlayItem, startMillis: Long? = null, expand: Boolean = true) {
         when (val opening = Opening.of(item)) {
             Opening.Play -> {
                 controller.open(item, startMillis)
-                expanded = true
+                if (expand) expanded = true
             }
 
             Opening.Read, Opening.ReadBook -> {

@@ -32,7 +32,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.DriveFileMove
 import androidx.compose.material.icons.automirrored.filled.MenuBook
 import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.DoneAll
@@ -302,7 +301,7 @@ fun VolumeShelfSkeleton(modifier: Modifier = Modifier, cover: Dp = SHELF_COVER, 
     }
 }
 
-/** Measures like the row of an entry to listen to, or of a book's table of contents: a 48 dp leading number block, no artwork, and two lines of text. */
+/** Measures like the row of a book's table of contents: a 48 dp leading number block, no artwork, and two lines of text. */
 @Composable
 fun ChapterRowSkeleton(modifier: Modifier = Modifier) {
     val type = MaterialTheme.typography
@@ -508,14 +507,14 @@ private fun LazyGridScope.volumeChapters(b: SeriesBody, st: ShelfState, layout: 
     // why: a wide page of chapters has room for the filters at all times
     val quick = b.comic && layout.wide
     if (tools.open && v.entries.isNotEmpty()) {
-        item(key = "volume-tools", span = { GridItemSpan(maxLineSpan) }, contentType = "tools") { EntryToolsPanel(b, v, layout.inset, filters = !quick) }
+        item(key = "volume-tools", span = { GridItemSpan(maxLineSpan) }, contentType = "tools") { EntryToolsPanel(b, v.languages, layout.inset, filters = !quick) }
     }
     if (quick && (v.complete == null || v.entries.size > 1 || tools.view.filters)) {
-        item(key = "entry-chips", span = { GridItemSpan(maxLineSpan) }, contentType = "tools") { EntryChips(b, v, Modifier.padding(horizontal = layout.inset)) }
+        item(key = "entry-chips", span = { GridItemSpan(maxLineSpan) }, contentType = "tools") { EntryChips(b, v.languages, Modifier.padding(horizontal = layout.inset)) }
     }
     // why: a changed list has no footer to page it on, so it says that it stops at what is loaded, also with the tools closed
     if (v.more && tools.view.changes) {
-        item(key = "part-loaded/${v.id}", span = { GridItemSpan(maxLineSpan) }, contentType = "note") { PartLoadedNote(b, v, v.loadingRest || st.walk == ShelfWalk.WALKING, layout.inset) }
+        item(key = "part-loaded/${v.id}", span = { GridItemSpan(maxLineSpan) }, contentType = "note") { PartLoadedNote(entryCountText(b.terms.entry, v.entries.size), v.loadingRest || st.walk == ShelfWalk.WALKING, layout.inset) { b.shelf?.rest(v.id) } }
     }
     // why: a page and the walk of every chapter that stop at the same failure say it once
     val failure = listOfNotNull(v.error, st.walkError.takeIf { st.walk == ShelfWalk.FAILED }).distinct()
@@ -611,24 +610,6 @@ internal fun VolumeMenuItems(b: SeriesBody, st: ShelfState, v: ShelfVolume, acti
     }
     item(stringResource(CoreRes.string.series_organize), Icons.Default.Tune, "volume-organize") { actions.show(VolumeDialog.Organize) }
     item(stringResource(b.words.new), Icons.Default.Add, "volume-menu-new") { actions.show(VolumeDialog.Create()) }
-}
-
-/** What leads a row that has no artwork: the entry's [number], or [icon] for an entry without one, marked while it is [started] and checked once [finished]. */
-@Composable
-internal fun EntryNumber(number: Double?, started: Boolean, finished: Boolean, icon: ImageVector? = null) {
-    val tone = when {
-        started -> MaterialTheme.colorScheme.primary
-        finished -> MaterialTheme.colorScheme.outline
-        else -> MaterialTheme.colorScheme.onSurface
-    }
-    Column(Modifier.width(48.dp).testTag("chapter-number"), horizontalAlignment = Alignment.CenterHorizontally) {
-        if (number == null && icon != null) {
-            Icon(icon, null, Modifier.size(24.dp), tint = tone)
-        } else {
-            Text(number?.let { entryNumberText(it) }.orEmpty(), style = MaterialTheme.typography.titleMedium, color = tone, maxLines = 1)
-        }
-        if (finished) Icon(Icons.Default.Check, null, Modifier.size(16.dp), tint = tone)
-    }
 }
 
 /** What an entry's row draws ([ui]) and offers ([menu]), and whether it waits in the Inbox ([new]). */

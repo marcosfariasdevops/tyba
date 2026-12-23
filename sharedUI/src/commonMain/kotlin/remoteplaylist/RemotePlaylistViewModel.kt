@@ -56,7 +56,7 @@ internal data class RemoteEntry(val ui: MediaItemUi, val publishedAtMillis: Long
 /**
  * What a source playlist's page draws (docs/library.md). [items] is what the content gate leaves of the loaded ones, null until the first page answers,
  * [partial] says that it hides some and [hiddenBy] that it hides them all; [covers] are the pictures of the first ones it shows in clear; [cursor] is the next page's, null on the last;
- * [busy] is a page loading and [saving] a save running; [saved] is the library's copy of this playlist, null while it is not saved;
+ * [busy] is a page loading, [loadingAll] every page left, and [saving] a save running; [saved] is the library's copy of this playlist, null while it is not saved;
  * [error] is the text of the last failed load or save, [loadFailed] whether that was the load, which stops paging; [density] is the page's layout,
  * [sources] the installed extensions, which name its source, and [resume] where the playlist goes on among [items].
  */
@@ -68,6 +68,7 @@ internal data class RemotePlaylistUiState(
     val covers: List<String?> = emptyList(),
     val cursor: String? = null,
     val busy: Boolean = false,
+    val loadingAll: Boolean = false,
     val saving: Boolean = false,
     val saved: Playlist? = null,
     val error: String? = null,
@@ -124,6 +125,7 @@ internal class RemotePlaylistViewModel(
             covers = e?.covers.orEmpty(),
             cursor = p.cursor,
             busy = p.loading,
+            loadingAll = p.all,
             saving = p.saving,
             saved = s,
             error = p.loadError ?: p.saveError,
@@ -147,6 +149,15 @@ internal class RemotePlaylistViewModel(
 
     /** Loads the page after the last one, when there is one. */
     fun loadMore() = load(more = true)
+
+    /** Loads every page left, for a search or an order over all of the playlist; a failure keeps what was loaded. */
+    fun loadAll() {
+        val s = paging.value
+        if (s.all || s.cursor == null) return
+        // why: a page already on its way goes on with the rest once it lands
+        paging.update { it.copy(all = true) }
+        if (!s.loading) load(more = true)
+    }
 
     /** Stores the layout the View button picked. */
     fun setDensity(d: FeedDensity) {
@@ -184,12 +195,13 @@ internal class RemotePlaylistViewModel(
             var firstPage: List<Item>? = null
             try {
                 runCatchingExceptions {
-                    val page = channels.remotePlaylist(route.source, route.playlistId, if (more) paging.value.cursor else null)
+                    val from = if (more) paging.value.cursor else null
+                    val page = channels.remotePlaylist(route.source, route.playlistId, from)
                     if (!more) firstPage = page.items
-                    paging.update { s -> s.copy(items = if (more) (s.items.orEmpty() + page.items).distinctBy { it.id } else page.items, cursor = page.nextCursor) }
+                    paging.update { s -> s.copy(items = if (more) (s.items.orEmpty() + page.items).distinctBy { it.id } else page.items, cursor = page.nextCursor, all = s.all && page.nextCursor != null && page.nextCursor != from) }
                 }.onFailure { e ->
                     // why: a failed page is shown, never fatal
-                    paging.update { it.copy(loadError = e.errorText()) }
+                    paging.update { it.copy(loadError = e.errorText(), all = false) }
                 }
             } finally {
                 // why: a first page that failed still leaves the error state with an empty list, never the skeleton
@@ -199,6 +211,7 @@ internal class RemotePlaylistViewModel(
             if (!more && arrived != null && arrived.isNotEmpty()) {
                 majorityCardShape(arrived.map { it.cardShape })?.let { shape -> prefs.set(lastCardShapePref("remoteplaylist/${route.source}"), shape) }
             }
+            if (paging.value.all) load(more = true)
         }
     }
 
@@ -206,6 +219,8 @@ internal class RemotePlaylistViewModel(
         val items: List<Item>? = null,
         val cursor: String? = null,
         val loading: Boolean = false,
+        /** Every page left is wanted, one after the other. */
+        val all: Boolean = false,
         val saving: Boolean = false,
         val loadError: String? = null,
         val saveError: String? = null,
