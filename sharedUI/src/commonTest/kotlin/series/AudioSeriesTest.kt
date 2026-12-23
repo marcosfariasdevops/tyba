@@ -1,17 +1,23 @@
 package io.gitlab.marcosfariasdev.tyba.sharedui.series
 
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assertContentDescriptionEquals
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertTextEquals
+import androidx.compose.ui.test.getBoundsInRoot
+import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.waitUntilAtLeastOneExists
 import androidx.compose.ui.test.waitUntilDoesNotExist
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
@@ -20,6 +26,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.parseUnsignedExtensi
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedui.TestHost
 import io.gitlab.marcosfariasdev.tyba.sharedui.UiTest
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalPlayingNow
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.PlayingNow
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SeriesRoute
 import io.gitlab.marcosfariasdev.tyba.sharedui.runComposeUiTest
 import io.gitlab.marcosfariasdev.tyba.sharedui.testGraph
@@ -32,7 +40,7 @@ import kotlin.test.assertEquals
 
 private const val SRC = "a.ext"
 
-/** docs/ui.md: what is listened to has its tracks, episodes or parts as numbered rows with their length, and says only what its source gave. */
+/** docs/ui.md: what is listened to has its tracks, episodes or parts as rows with a play button of their own, and says only what its source gave. */
 @OptIn(ExperimentalTestApi::class)
 class AudioSeriesTest : UiTest() {
     private val played = mutableListOf<PlayItem>()
@@ -57,9 +65,15 @@ globalThis.extension = {
     private val audiobook = """type: "audiobook", sections: [{ id: "s1", title: "", number: 1 }]"""
     private val parts = """[1, 2].map((n) => ({ id: "b" + n, type: "audiobook", title: "Part " + n, url: "https://a.test/" + n, durationSeconds: n === 1 ? 600 : undefined, narrators: ["Nora Voice"], entry: entry(1, n) }))"""
 
-    private fun ComposeUiTest.open(lib: TestGraph) = setContent {
-        TestHost(lib, shell = testShell()) { SeriesScreen(SeriesRoute(SRC, "w"), { played += it }, onBack = {}, viewModel = remember { testSeriesViewModel(lib, SeriesRoute(SRC, "w")) }) }
+    private fun ComposeUiTest.open(lib: TestGraph, playing: PlayingNow = PlayingNow()) = setContent {
+        TestHost(lib, shell = testShell()) {
+            CompositionLocalProvider(LocalPlayingNow provides playing) {
+                SeriesScreen(SeriesRoute(SRC, "w"), { played += it }, onBack = {}, viewModel = remember { testSeriesViewModel(lib, SeriesRoute(SRC, "w")) })
+            }
+        }
     }
+
+    private fun talk(n: Int) = PlayItem(SRC, "e$n", ContentType.PODCAST, "Talk $n", "https://a.test/$n", durationSeconds = 1800, entry = EntryRef("w", "Work", "s1", 1, n.toDouble()))
 
     private fun ComposeUiTest.waitFor(m: SemanticsMatcher) = waitUntilAtLeastOneExists(m, 10_000)
     private fun row(title: String) = hasContentDescription(title, substring = true)
@@ -70,7 +84,9 @@ globalThis.extension = {
         onAllNodesWithTag("detail-section").assertCountEquals(2)
         onNodeWithTag("detail-tab-about").assertExists()
         onNode(row("Song 11") and row("3:20")).assertExists()
-        onAllNodesWithTag("chapter-number", useUnmergedTree = true).assertCountEquals(2)
+        onAllNodesWithTag("audio-play").assertCountEquals(2)
+        // why: an album's tracks are few and play in their order
+        onNodeWithTag("volume-sort").assertDoesNotExist()
         onNode(hasTestTag("detail-section") and hasText("Disc two")).performClick()
         waitFor(row("Song 21"))
         waitUntilDoesNotExist(row("Song 11"), 10_000)
@@ -93,12 +109,12 @@ globalThis.extension = {
 
     @Test fun aPodcastSaysHowMuchThereIsAndWhereItGoesOn() = runComposeUiTest(420, 2000) {
         val lib = graph(show, episodes)
-        val second = PlayItem(SRC, "e2", ContentType.PODCAST, "Talk 2", "https://a.test/2", durationSeconds = 1800, entry = EntryRef("w", "Work", "s1", 1, 2.0))
-        runBlocking { lib.history.recordProgress(second, 600_000, 1_800_000, live = false) }
+        runBlocking { lib.history.recordProgress(talk(2), 600_000, 1_800_000, live = false) }
         open(lib)
-        waitFor(hasText("2 episodes · 1:00:00", substring = true))
+        waitFor(hasText("0 of 2 episodes"))
         waitFor(hasTestTag("detail-primary") and hasText("Continue · E2, 10:00"))
-        onNode(row("Talk 2") and row("10:00 of 30:00")).assertExists()
+        onNode(row("Talk 2") and row("20 min left")).assertExists()
+        onNode(hasTestTag("audio-current") and row("Talk 2")).assertExists()
         onNodeWithTag("detail-follow").assertExists()
         // why: rows of one kind have one layout, so there is no View button
         onNode(hasContentDescription("View")).assertDoesNotExist()
@@ -121,5 +137,57 @@ globalThis.extension = {
         onNode(hasText("10:00", substring = true)).assertDoesNotExist()
         onNodeWithTag("detail-tab-about").performClick()
         waitFor(hasText("Nora Voice", substring = true))
+    }
+
+    @Test fun aRowPlaysFromItsOwnButton() = runComposeUiTest(420, 2000) {
+        open(graph(show, episodes))
+        waitFor(row("Talk 2"))
+        onAllNodesWithTag("audio-play")[1].assertContentDescriptionEquals("Play").performClick()
+        runOnIdle { assertEquals(listOf("e2"), played.map { it.itemId }) }
+    }
+
+    @Test fun theEpisodeInThePlayerIsLitAndPausedFromItsRow() = runComposeUiTest(420, 2000) {
+        val lib = graph(show, episodes)
+        runBlocking { lib.history.recordProgress(talk(2), 600_000, 1_800_000, live = false) }
+        var toggled = 0
+        val started = mutableListOf<String>()
+        open(lib, PlayingNow(talk(1), running = true, toggle = { toggled++ }, play = { started += it.itemId }))
+        waitFor(hasTestTag("audio-current") and row("Talk 1"))
+        // why: one row is lit, and the one the page would go on with gives way to the one playing
+        onAllNodesWithTag("audio-current").assertCountEquals(1)
+        onAllNodesWithTag("audio-play")[0].assertContentDescriptionEquals("Pause").performClick()
+        onAllNodesWithTag("audio-play")[1].performClick()
+        runOnIdle {
+            assertEquals(1, toggled)
+            assertEquals(listOf("e2"), started)
+            assertEquals(emptyList(), played)
+        }
+    }
+
+    @Test fun aPodcastsEpisodesAreFilteredSearchedAndTurnedAround() = runComposeUiTest(420, 2000) {
+        val lib = graph(show, episodes)
+        runBlocking { lib.history.markWatched(talk(1)) }
+        open(lib)
+        waitFor(row("Talk 1"))
+        onNodeWithTag("entry-unfinished").assertTextEquals("Not played").performClick()
+        waitUntilDoesNotExist(row("Talk 1"), 10_000)
+        onNodeWithTag("entry-unfinished").performClick()
+        waitFor(row("Talk 1"))
+        onNodeWithTag("volume-sort").performClick()
+        onNodeWithTag("entry-newest").performClick()
+        waitUntil(timeoutMillis = 10_000) { onNode(row("Talk 2")).getBoundsInRoot().top < onNode(row("Talk 1")).getBoundsInRoot().top }
+        onNodeWithTag("volume-tools").performClick()
+        onNodeWithTag("entry-search").performTextInput("no such")
+        waitUntilDoesNotExist(row("Talk 2"), 10_000)
+        onNode(hasText("Clear", substring = true) and hasClickAction()).performClick()
+        waitFor(row("Talk 2"))
+    }
+
+    @Test fun aPodcastsEpisodesAreDownloadedFromASheet() = runComposeUiTest(420, 2000) {
+        open(graph(show, episodes))
+        waitFor(row("Talk 1"))
+        onNode(hasContentDescription("Download…") and hasClickAction()).performClick()
+        waitFor(hasTestTag("series-download-sheet"))
+        onNode(hasText("Not played") and hasAnyAncestor(hasTestTag("series-download-sheet"))).assertExists()
     }
 }

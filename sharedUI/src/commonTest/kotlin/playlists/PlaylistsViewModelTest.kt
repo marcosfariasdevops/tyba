@@ -159,4 +159,16 @@ class PlaylistsViewModelTest : UiTest() {
         val state = vm.uiState.first { s -> s.open != null && s.open != id }
         assertEquals("Copy", state.playlists.orEmpty().first { it.playlist.id == state.open }.playlist.name)
     }
+
+    @Test fun onlyWhatCanBeDownloadedAndIsNotYetIsLeftToDownload() = runTest {
+        val repo = graph.playlistRepository
+        val first = PlayItem("rss", "v1", ContentType.VIDEO, "First", "https://h/v1")
+        val id = repo.createPlaylist("Mine")
+        listOf(first, first.copy(itemId = "v2"), first.copy(itemId = "live", type = ContentType.LIVE)).forEach { repo.addToPlaylist(id, it) }
+        val vm = viewModel(repo)
+        vm.open(id)
+        assertEquals(listOf("v1", "v2"), vm.uiState.first { it.itemUis.size == 3 }.toDownload.map { it.itemId })
+        vm.downloadAll()
+        assertEquals(emptyList(), vm.uiState.first { it.itemUis.size == 3 && it.toDownload.isEmpty() }.toDownload)
+    }
 }

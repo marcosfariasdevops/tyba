@@ -79,6 +79,35 @@ globalThis.extension = {
         assertNull(all.cursor)
     }
 
+    private val threePages = """
+const item = (id) => ({ id, type: "video", title: id, url: "https://t.test/" + id });
+globalThis.extension = { async playlist(id, cursor) { const n = cursor ? Number(cursor) : 1; return { items: [item("v" + n)], nextCursor: n < 3 ? String(n + 1) : undefined }; } };"""
+
+    @Test fun everyPageLeftLoadsInOneGo() = runTest {
+        val vm = viewModel(seededGraph(threePages))
+        vm.uiState.first { it.items != null && !it.busy }
+        vm.loadAll()
+        val all = vm.uiState.first { it.items?.size == 3 && !it.busy }
+        assertNull(all.cursor)
+        assertFalse(all.loadingAll)
+    }
+
+    @Test fun aSourceThatGivesTheSamePageAgainEndsTheLoading() = runTest {
+        val vm = viewModel(seededGraph("""globalThis.extension = { async playlist(id, cursor) { const v = cursor ? "v2" : "v1"; return { items: [{ id: v, type: "video", title: v, url: "https://t.test/" + v }], nextCursor: "p2" }; } };"""))
+        vm.uiState.first { it.items != null && !it.busy }
+        vm.loadAll()
+        assertFalse(vm.uiState.first { it.items?.size == 2 && !it.busy }.loadingAll)
+    }
+
+    @Test fun aFailureEndsTheLoadingOfEveryPage() = runTest {
+        val vm = viewModel(seededGraph("""globalThis.extension = { async playlist(id, cursor) { if (cursor) throw new Error("down"); return { items: [{ id: "v1", type: "video", title: "First", url: "https://t.test/v1" }], nextCursor: "p2" }; } };"""))
+        vm.uiState.first { it.items != null && !it.busy }
+        vm.loadAll()
+        val failed = vm.uiState.first { it.loadFailed && !it.busy }
+        assertFalse(failed.loadingAll)
+        assertEquals(1, failed.items?.size)
+    }
+
     @Test fun thePageNamesTheInstalledSource() = runTest {
         val vm = viewModel(seededGraph(paged))
         assertEquals(mapOf("t.ext" to "T"), vm.uiState.first { it.sources.installed != null }.sources.names)

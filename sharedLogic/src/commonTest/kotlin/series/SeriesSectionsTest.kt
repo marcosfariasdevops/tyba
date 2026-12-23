@@ -38,6 +38,7 @@ private class Rig(
     val loader: suspend (String, Int) -> List<Item> = { _, _ -> listOf(entry("c1")) },
     val paging: suspend (SectionWalk) -> SectionWalk = { it },
     val cursor: String? = null,
+    val toEnd: suspend (SectionWalk) -> SectionWalk = { it },
 ) {
     private val threads = TestThreads()
     val dispatcher = threads.dispatcher.limitedParallelism(1)
@@ -55,6 +56,7 @@ private class Rig(
             SectionWalk(library.seriesRepository, SECTIONS_SRC, w.ref, loader(id, loads.value.count { it == id }), cursor)
         },
         next = paging,
+        toEnd = toEnd,
         progressOf = { ids ->
             progressAsks += ids
             flowOf(emptyMap())
@@ -302,6 +304,60 @@ class SeriesSectionsTest {
             val music = until { it.pages["s1"] != null }
             assertFalse(music.shelved)
             assertNull(music.shelf)
+        }
+    }
+
+    private val repository = testGraph().seriesRepository
+
+    private fun SectionWalk.with(vararg ids: String, cursor: String? = null) = SectionWalk(repository, source, ref, items + ids.map(::entry), cursor)
+
+    @Test
+    fun theRestOfASectionLoadsInOneGo() {
+        val gate = CompletableDeferred<Unit>()
+        Rig(cursor = "p2", toEnd = {
+            gate.await()
+            it.with("c2", "c3")
+        }).run {
+            holder.show(show)
+            until { it.pages["s1"]?.generation == 0 }
+            holder.rest("s1")
+            until { "s1" in it.loadingRest }
+            gate.complete(Unit)
+            until { it.loadingRest.isEmpty() }
+            assertEquals(listOf("c1", "c2", "c3"), page("s1")!!.items.map { it.itemId })
+            // why: nothing is left, so nothing starts
+            holder.rest("s1")
+            assertTrue(holder.state.value.loadingRest.isEmpty())
+        }
+    }
+
+    @Test
+    fun theRestWaitsForThePageOnItsWay() {
+        val gate = CompletableDeferred<Unit>()
+        Rig(cursor = "p2", paging = {
+            gate.await()
+            it.with("c2", cursor = "p3")
+        }, toEnd = { it.with("c3") }).run {
+            holder.show(show)
+            until { it.pages["s1"]?.generation == 0 }
+            holder.more("s1")
+            holder.rest("s1")
+            until { "s1" in it.loadingRest }
+            assertEquals(listOf("c1"), page("s1")!!.items.map { it.itemId })
+            gate.complete(Unit)
+            until { it.loadingRest.isEmpty() }
+            assertEquals(listOf("c1", "c2", "c3"), page("s1")!!.items.map { it.itemId })
+        }
+    }
+
+    @Test
+    fun aFailureOfTheRestKeepsWhatWasLoaded() {
+        Rig(cursor = "p2", toEnd = { throw IllegalStateException("boom") }).run {
+            holder.show(show)
+            until { it.pages["s1"]?.generation == 0 }
+            holder.rest("s1")
+            until { it.pages["s1"]?.error != null && it.loadingRest.isEmpty() }
+            assertEquals(listOf("c1"), page("s1")!!.items.map { it.itemId })
         }
     }
 }
