@@ -14,7 +14,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.shows
 /** The type Browse shows: the [stored] one when a source still offers it, else the first of [types]. */
 internal fun pickedType(types: List<ContentType>, stored: ContentType?): ContentType? = stored?.takeIf { it in types } ?: types.firstOrNull()
 
-/** The sources a type's home lists as tiles: those that offer [type]. */
+/** The sources a type's home has a card for: those that offer [type]. */
 internal fun typeSources(type: ContentType?, sources: List<CatalogSource>): List<CatalogSource> = if (type == null) emptyList() else sources.filter { type in it.types }
 
 /** The sources that failed to load and belong to [type] (or whose type is unknown because loading failed before any type was known). */
