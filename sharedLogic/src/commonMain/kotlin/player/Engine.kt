@@ -131,6 +131,9 @@ public interface PlayerEngine {
     public fun setVolume(volume: Float)
     public fun setMuted(muted: Boolean)
 
+    /** Whether [setSkipSilence] and [setNormalizeVolume] do anything; the UI offers neither when not. */
+    public val audioFilters: Boolean get() = true
+
     /** Skips quiet stretches; stays set across [load]. */
     public fun setSkipSilence(enabled: Boolean)
 
