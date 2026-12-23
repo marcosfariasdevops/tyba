@@ -132,6 +132,14 @@ class ChapterVisitTest {
         l.scope.cancel()
     }
 
+    @Test fun theListPrefersAReleaseNoRuleHidesAndKeepsAChapterThatHasNoOther() {
+        fun release(id: String, number: Int, title: String) = Item(id, ContentType.COMIC, title, "u", language = "en", entry = ref(1).copy(number = number.toDouble()))
+        val listed = listOf(release("c1", 1, "One"), release("c2x", 2, "Spoiler"), release("c2", 2, "Two"), release("c3x", 3, "Spoiler"))
+        val visit = ChapterVisit(listOf("en")) { it.title == "Spoiler" }
+        assertEquals(listOf("c1", "c2", "c3x"), visit.releases(listed, "c1").map { it.id })
+        assertEquals(listOf("c1", "c2x", "c3x"), visit.releases(listed, "c2x").map { it.id }, "the open chapter is listed as it is")
+    }
+
     @Test fun aHiddenWordForChannelNamesNeverHidesAChapterByItsCreator() = runBlocking<Unit> {
         val l = graph()
         l.prefs.set(HiddenWordsPref, listOf(HiddenWord("scanner", inChannel = true)))
