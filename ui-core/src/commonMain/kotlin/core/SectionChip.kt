@@ -27,6 +27,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import coil3.compose.LocalPlatformContext
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.series.ShelfState
@@ -73,9 +74,9 @@ internal fun SectionChip(b: SeriesBody, st: ShelfState, v: ShelfVolume, actions:
 
 /** The loading state of a row of [SectionChip]s. */
 @Composable
-internal fun SectionChipsSkeleton() {
+internal fun SectionChipsSkeleton(inset: Dp = LocalGridMargin.current) {
     Row(
-        Modifier.testTag("section-chips-skeleton").fillMaxWidth().clearAndSetSemantics {}.padding(horizontal = LocalGridMargin.current, vertical = Spacing.sm),
+        Modifier.testTag("section-chips-skeleton").fillMaxWidth().clearAndSetSemantics {}.padding(horizontal = inset, vertical = Spacing.sm),
         horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
     ) {
         repeat(3) { SkeletonBlock(Modifier.size(width = 96.dp, height = FilterChipDefaults.Height)) }

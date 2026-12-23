@@ -557,7 +557,7 @@ class FeedShellTest : UiTest() {
         vm.openEditor()
         vm.pickMedia(FeedKind.COMICS)
         vm.uiState.first { it.draft?.included?.get(FacetKind.MEDIA) == setOf(FacetValue(FacetKind.MEDIA, ContentType.COMIC.name)) }
-        vm.removeApplied(AppliedChoice.Source("rss"))
+        vm.removeApplied(AppliedChoice.Source("rss", excluded = false))
         vm.applyDraft()
         assertEquals(FeedFilter(types = setOf(ContentType.COMIC)), vm.uiState.first { it.draft == null && it.selection.types.isNotEmpty() && it.selection.sources.isEmpty() }.selection)
 
@@ -792,7 +792,7 @@ class FeedShellTest : UiTest() {
             setOf(
                 AppliedChoice.Group(includedGroup, excluded = false),
                 AppliedChoice.Group(excludedGroup, excluded = true),
-                AppliedChoice.Source("src1"),
+                AppliedChoice.Source("src1", excluded = false),
                 AppliedChoice.Category("Story", excluded = false),
                 AppliedChoice.Type(ContentType.VIDEO, excluded = false),
                 AppliedChoice.Type(ContentType.COMIC, excluded = false),

@@ -18,21 +18,29 @@ class FeedAppliedChoicesTest {
     @Test fun sourcesAreListedInOfferedOrder() {
         val selection = FeedFilter(sources = setOf("gamma", "alpha"))
         assertEquals(
-            listOf(AppliedChoice.Source("alpha"), AppliedChoice.Source("gamma")),
+            listOf(AppliedChoice.Source("alpha", excluded = false), AppliedChoice.Source("gamma", excluded = false)),
             applied(selection, offeredSources = listOf("alpha", "beta", "gamma")),
         )
     }
 
     @Test fun theOneOfferedSourceIsListedWhilePicked() {
         val selection = FeedFilter(sources = setOf("only"))
-        assertEquals(listOf<AppliedChoice>(AppliedChoice.Source("only")), applied(selection, offeredSources = listOf("only")))
+        assertEquals(listOf<AppliedChoice>(AppliedChoice.Source("only", excluded = false)), applied(selection, offeredSources = listOf("only")))
     }
 
     @Test fun aSourceNoLongerOfferedIsListedAfterTheOfferedOnes() {
         val selection = FeedFilter(sources = setOf("alpha", "beta"))
         assertEquals(
-            listOf(AppliedChoice.Source("beta"), AppliedChoice.Source("alpha")),
+            listOf(AppliedChoice.Source("beta", excluded = false), AppliedChoice.Source("alpha", excluded = false)),
             applied(selection, offeredSources = listOf("beta", "gamma")),
+        )
+    }
+
+    @Test fun aHiddenSourceIsListedInItsPlaceAndAGoneOneLast() {
+        val selection = FeedFilter(sources = setOf("gamma"), excludedSources = setOf("old", "alpha"))
+        assertEquals(
+            listOf(AppliedChoice.Source("alpha", excluded = true), AppliedChoice.Source("gamma", excluded = false), AppliedChoice.Source("old", excluded = true)),
+            applied(selection, offeredSources = listOf("alpha", "beta", "gamma")),
         )
     }
 
@@ -125,8 +133,8 @@ class FeedAppliedChoicesTest {
         )
         assertEquals(
             listOf(
-                AppliedChoice.Source("a"),
-                AppliedChoice.Source("b"),
+                AppliedChoice.Source("a", excluded = false),
+                AppliedChoice.Source("b", excluded = false),
                 AppliedChoice.Type(ContentType.VIDEO, excluded = false),
                 AppliedChoice.Type(ContentType.PODCAST, excluded = true),
                 AppliedChoice.Type(ContentType.MUSIC, excluded = false),

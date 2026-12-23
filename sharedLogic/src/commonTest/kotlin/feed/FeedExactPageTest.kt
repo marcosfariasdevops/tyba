@@ -121,12 +121,13 @@ class FeedExactPageTest {
         lib.groups.setCategoryMode(CategoryMode.VIDEO)
 
         assertEquals(listOf("best", "after"), lib.ids())
-        for (filter in listOf(FeedFilter(sources = setOf("b", "c")), FeedFilter(groupId = mirrors), FeedFilter(excludedGroups = setOf(first)), FeedFilter(categories = setOf("News")))) {
+        for (filter in listOf(FeedFilter(sources = setOf("b", "c")), FeedFilter(excludedSources = setOf("a")), FeedFilter(groupId = mirrors), FeedFilter(excludedGroups = setOf(first)), FeedFilter(categories = setOf("News")))) {
             assertEquals(listOf("m1", "after"), lib.ids(filter), "$filter")
             assertEquals(listOf("m1"), lib.ids(filter, limit = 1), "$filter")
         }
         assertEquals(setOf("m1", "after"), lib.found("mirrored"))
         assertEquals(listOf("m2", "after"), lib.ids(FeedFilter(sources = setOf("c"))))
+        assertEquals(listOf("m2", "after"), lib.ids(FeedFilter(excludedSources = setOf("a", "b"))))
     }
 
     @Test fun aCopyFromBeforeTheRecentWindowDoesNotTakeANewerOneAlong() = runTest {
@@ -147,6 +148,7 @@ class FeedExactPageTest {
         assertEquals(listOf("new"), lib.ids(recent.copy(categories = setOf("News"))))
         assertEquals(listOf("old"), lib.ids(FeedFilter(groupId = mirrors)), "without a window the better copy stands")
         assertEquals(listOf("new"), lib.ids(recent.copy(sources = setOf("b", "c"))))
+        assertEquals(listOf("new"), lib.ids(recent.copy(excludedSources = setOf("a"))))
     }
 
     @Test fun byChannelACopyIsFoundUnderTheCategoryOfItsOwnChannel() = runTest {

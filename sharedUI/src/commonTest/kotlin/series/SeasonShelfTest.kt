@@ -19,7 +19,9 @@ import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
@@ -64,6 +66,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.testShell
 import io.gitlab.marcosfariasdev.tyba.testing.TestGraph
 import kotlinx.coroutines.runBlocking
 import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertTrue
 
 /** docs/library.md: a video series' seasons are a shelf like a comic's volumes, and only the chosen season's episodes are listed. */
 @OptIn(ExperimentalTestApi::class)
@@ -155,6 +159,11 @@ globalThis.extension = {
         }
     }
 
+    private fun ComposeUiTest.openOptions(description: String) {
+        waitUntilAtLeastOneExists(hasContentDescription(description), 5_000)
+        onNodeWithContentDescription(description).performClick()
+    }
+
     private fun watched(s: Int, n: Int, finished: Boolean, positionMillis: Long = 0) = watched("e$s-$n", EntryRef("a", "Anime", "s$s", s, n.toDouble()), finished, positionMillis, n.toLong())
 
     private fun watched(id: String, entry: EntryRef, finished: Boolean, positionMillis: Long, at: Long) = runBlocking {
@@ -169,10 +178,11 @@ globalThis.extension = {
         waitUntilAtLeastOneExists(hasContentDescription("Episode 1-2", substring = true), 5_000)
         onNodeWithTag("volume-s1").assertIsSelected()
         waitUntilAtLeastOneExists(hasText("Season 2"), 5_000)
-        waitUntilAtLeastOneExists(hasText("Download season"), 5_000)
         onNodeWithTag("volume-s2").performClick()
         waitUntilAtLeastOneExists(hasContentDescription("Episode 2-3", substring = true), 5_000)
         onNodeWithTag("volume-s2").assertIsSelected()
+        openOptions("Season options")
+        waitUntilAtLeastOneExists(hasText("Download season"), 5_000)
     }
 
     @Test fun itOpensOnTheSeasonBeingWatchedAndCountsWhatIsWatched() = runComposeUiTest(420, 2000) {
@@ -182,7 +192,7 @@ globalThis.extension = {
         setContent { TestHost(lib, shell = testShell()) { SeriesScreen(SeriesRoute("v.ext", "a"), {}, onBack = {}, viewModel = remember { testSeriesViewModel(lib, SeriesRoute("v.ext", "a")) }) } }
         waitUntilAtLeastOneExists(hasContentDescription("Episode 2-2", substring = true), 5_000)
         onNodeWithTag("volume-s2").assertIsSelected()
-        waitUntilAtLeastOneExists(hasText("1/3"), 5_000)
+        waitUntilAtLeastOneExists(hasText("1 of 3"), 5_000)
     }
 
     @Test fun theOnlySeasonIsNamedByItsHeadingWithoutAShelf() = runComposeUiTest(420, 2000) {
@@ -216,6 +226,45 @@ globalThis.extension = {
         waitUntilAtLeastOneExists(hasContentDescription("Episode 2-2", substring = true) and hasContentDescription("12:30", substring = true), 5_000)
     }
 
+    @Test fun theEpisodeBeingWatchedSaysItsTimeAndItsLength() = runComposeUiTest(420, 2000) {
+        val lib = seededGraph()
+        watched(2, 2, finished = false, positionMillis = 750_000)
+        show(lib)
+        waitUntilAtLeastOneExists(hasTestTag("episode-current") and hasContentDescription("12:30 of 24:00", substring = true), 5_000)
+    }
+
+    @Test fun episodesAreRowsOnAPhoneAndAGridOnAWidePage() = runComposeUiTest(1300, 1400) {
+        val lib = seededGraph()
+        var width by mutableIntStateOf(390)
+        setContent {
+            TestHost(lib, shell = testShell()) {
+                Box(Modifier.width(width.dp).fillMaxHeight()) { SeriesScreen(SeriesRoute("v.ext", "a"), {}, onBack = {}, viewModel = remember { testSeriesViewModel(lib, SeriesRoute("v.ext", "a")) }) }
+            }
+        }
+        fun bounds(n: Int) = onNode(hasContentDescription("Episode 1-$n", substring = true)).getBoundsInRoot()
+        waitUntilAtLeastOneExists(hasContentDescription("Episode 1-2", substring = true), 5_000)
+        assertTrue(bounds(1).bottom <= bounds(2).top)
+        width = 1300
+        waitUntil(timeoutMillis = 5_000) { bounds(1).top == bounds(2).top }
+        assertTrue(bounds(1).right <= bounds(2).left)
+        // why: a wide row of names has the season's download at its end, and no heading that says the name again
+        val download = onNode(hasText("Download season") and hasClickAction()).getBoundsInRoot()
+        val chip = onNodeWithTag("volume-s2").getBoundsInRoot()
+        assertTrue(download.top < chip.bottom && chip.top < download.bottom && chip.right <= download.left, "$download $chip")
+        assertEquals(1, onAllNodes(hasText("Season 1")).fetchSemanticsNodes().size)
+    }
+
+    @Test fun aPickedEpisodeIsSelectedInTheGrid() = runComposeUiTest(1300, 900) {
+        show(seededGraph())
+        val first = hasContentDescription("Episode 1-1", substring = true)
+        waitUntilAtLeastOneExists(first, 5_000)
+        onNode(first).performMouseInput { rightClick() }
+        waitUntilAtLeastOneExists(hasTestTag("chapter-selection"), 5_000)
+        onNode(first).assertIsSelected()
+        onNode(hasContentDescription("Episode 1-2", substring = true)).performClick()
+        waitUntilAtLeastOneExists(hasText("2 selected"), 5_000)
+    }
+
     private val pilot = EntryRef("a", "Anime", "s1", 1, 1.0)
 
     @Test fun anEpisodesTimeIsThatOfTheReleaseWatchedLast() = runComposeUiTest(420, 2000) {
@@ -234,6 +283,11 @@ globalThis.extension = {
         show(lib)
         waitUntilAtLeastOneExists(hasContentDescription("Pilot", substring = true) and hasContentDescription("Watched", substring = true), 5_000)
         onNode(hasContentDescription("Pilot", substring = true) and hasContentDescription("12:30", substring = true)).assertDoesNotExist()
+    }
+
+    @Test fun anEpisodeIsReadOutWithTheNumberItsTitleLeavesOut() = runComposeUiTest(420, 2000) {
+        show(seededGraph(releasesCode))
+        waitUntilAtLeastOneExists(hasTestTag("episode") and hasContentDescription("1. Pilot", substring = true), 5_000)
     }
 
     @Test fun aSpecialWithoutANumberIsOfferedByItsGroup() = runComposeUiTest(420, 2000) {
@@ -274,7 +328,7 @@ globalThis.extension = {
         waitUntilAtLeastOneExists(hasText(numbered), 5_000)
         waitUntilAtLeastOneExists(hasContentDescription(options), 5_000)
         waitForIdle()
-        assertNowhere("The Drowned Choir", "1/3", "3 episodes", "3 chapters")
+        assertNowhere("The Drowned Choir", "1 of 3", "3 episodes", "3 chapters")
         onNodeWithTag("volume-s1").performMouseInput { rightClick() }
         waitUntilAtLeastOneExists(hasTestTag("volume-organize"), 5_000)
         onNodeWithTag("volume-view-cover").assertDoesNotExist()
@@ -286,13 +340,14 @@ globalThis.extension = {
         runBlocking { (1..7).forEach { lib.seriesRepository.addCustomVolume("v.ext", "a", "Private pile $it", itemIds = if (it == 1) listOf("e1-1", "e1-2") else emptyList()) } }
         watched(1, 1, finished = true)
         show(lib, blurredGate)
+        waitUntilAtLeastOneExists(hasTestTag("volume-shelf"), 5_000)
+        openOptions("Season options")
         waitUntilAtLeastOneExists(hasTestTag("volume-see-all"), 5_000)
-        waitForIdle()
-        assertNowhere("Private pile", "1/2")
+        assertNowhere("Private pile", "1 of 2")
         onNodeWithTag("volume-see-all").performClick()
         waitUntilAtLeastOneExists(hasTestTag("volume-picker-list"), 5_000)
         waitUntilAtLeastOneExists(hasText("••••••• ••••", substring = true) and hasAnyAncestor(hasTestTag("volume-picker-list")), 5_000)
-        assertNowhere("Private pile", "1/2")
+        assertNowhere("Private pile", "1 of 2")
     }
 
     @Test fun aBlurredShowsOwnSeasonHasNoFormThatOpensOnItsName() = runComposeUiTest(420, 2000) {
@@ -389,9 +444,9 @@ globalThis.extension = {
     @Test fun aSourceThatNamesArcsIsShownInItsOwnWords() = runComposeUiTest(420, 2000) {
         show(seededGraph(arcsCode))
         waitUntilAtLeastOneExists(hasText("Arc 2"), 5_000)
-        waitUntilAtLeastOneExists(hasText("Download arc"), 5_000)
-        onNode(hasContentDescription("Arc options")).assertExists()
         waitUntilAtLeastOneExists(hasText("1 chapter", substring = true), 5_000)
+        openOptions("Arc options")
+        waitUntilAtLeastOneExists(hasText("Download arc"), 5_000)
         waitUntilAtLeastOneExists(hasContentDescription("Part 1-1", substring = true) and hasContentDescription("Harbor Subs", substring = true), 5_000)
     }
 
