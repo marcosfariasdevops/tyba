@@ -359,6 +359,23 @@ class ArchitectureTest {
         assertNone("suspend, or launch in an injected CoroutineScope, instead of runBlocking in commonMain", found)
     }
 
+    // why: Kotlin 2.4.21 crashes when it links iOS (#1625): for each suspend function or lambda it reads the annotations of the extension receiver's
+    // class and supertypes, looking for RestrictsSuspension, and throws on an annotation inside another, as in @Database(autoMigrations =
+    // [AutoMigration(1, 2)]) or @Entity(indices = [Index("a")]). The klib compiles, so only a Mac shows it. As a parameter the same class is fine
+    @Test fun noSuspendReceiverHasAnAnnotationInsideAnother() {
+        val nested = Regex("""[(\[,=]\s*(?:\w+\.)*[A-Z]\w*\s*\(""")
+        val classes = project.classes(includeNested = true) + project.interfaces(includeNested = true)
+        val refused = classes.filter { c -> c.annotations.any { nested.containsMatchIn(commentsAndStrings.replace(it.text, " ")) } }.map { it.name }.toMutableSet()
+        assertTrue(refused.containsAll(listOf("TybaDatabase", "Bookmark")), "found only $refused: is the nested annotation still told apart?")
+        do {
+            val grew = refused.addAll(classes.filter { c -> c.parents().any { it.name.substringBefore('<') in refused } }.map { it.name })
+        } while (grew)
+        val files = project.files.filter { f -> listOf("/src/commonMain/", "/src/skiaMain/", "/src/iosMain/").any { it in f.path } }
+        val receiver = Regex("""\bsuspend\s+(?:inline\s+)?(?:fun\s+)?(?:<[^>]*>\s*)?(?:\w+\.)*?([A-Z]\w*)(?:<[^()]*>)?\??\.(?:\(|`?\w+`?\s*\()""")
+        val found = files.flatMap { f -> receiver.findAll(commentsAndStrings.replace(f.text, " ")).filter { it.groupValues[1] in refused }.map { "${f.name}: ${it.value}" } }
+        assertNone("the iOS link crashes on a suspend function with this receiver: take it as the first parameter", found)
+    }
+
     // why: the Kotlin docs keep expect/actual for small stateless functions and call expected classes Beta; a platform service with state or
     // dependencies is an interface in commonMain whose implementation the platform's Koin module binds, with a fake in :testing (ADR 0002).
     // Room's KMP setup makes TybaDatabaseConstructor the one expected type. The rule rejects the three forms it can tell from a declaration:
