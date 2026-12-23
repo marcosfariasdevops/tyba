@@ -132,7 +132,7 @@ fun QueuePanel(
                     Box(Modifier.reorderShift(reorder, e.id)) {
                         SwipeToRemove({ removeWithUndo(queue, notices, e, i, removed, undo) }) {
                             if (covers != null) {
-                                CoverRow(item, menu, { queue.onPlay(e) }, isNow, covers.leftSeconds, rowModifier, remove, moves, grip)
+                                CoverRow(item, menu, { queue.onPlay(e) }, isNow, { covers.leftSeconds.value }, rowModifier, remove, moves, grip)
                             } else {
                                 MediaRow(
                                     MediaItemUi(item),
@@ -191,13 +191,13 @@ private fun CoverRow(
     menu: ItemMenuEvents,
     onPlay: () -> Unit,
     now: Boolean,
-    leftSeconds: State<Long?>,
+    leftSeconds: () -> Long?,
     modifier: Modifier,
     actions: List<ItemAction>,
     moves: List<CustomAccessibilityAction>,
     trailing: @Composable RowScope.() -> Unit,
 ) {
-    val left = if (now) leftSeconds.value else null
+    val left = if (now) leftSeconds() else null
     val time = if (left != null) stringResource(PlayerRes.string.audio_time_left, formatTime(left * 1000)) else item.durationSeconds?.let(::duration)
     val scheme = MaterialTheme.colorScheme
     val shape = MaterialTheme.shapes.medium

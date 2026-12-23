@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -78,6 +79,7 @@ import androidx.compose.material3.rememberBottomSheetScaffoldState
 import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -289,7 +291,7 @@ fun AudioPlayer(
     val beside = audioPanelBeside(window, directive)
     val framed = !window.compactHeight && !window.compactWidth
     val titleLanguage = rememberTitleLanguage(titleLanguages, n.item.source, n.item.itemId, n.detail?.item, n.detail, kept)
-    val page = @Composable { m: Modifier -> AudioPage(player, n, es, queue, events, data, segmentColors, titleLanguage.text, gestures, showStats, m, failure) }
+    val page = @Composable { inner: PaddingValues -> AudioPage(player, n, es, queue, events, data, segmentColors, titleLanguage.text, gestures, showStats, inner, failure) }
     var tab by rememberSaveable { mutableStateOf<AudioTab?>(null) }
     val panel = @Composable { m: Modifier -> AudioPanel(player, n, es, queue, data, titleLanguage, tab, { tab = it }, m) }
     Column(modifier.fillMaxSize().background(if (framed) MaterialTheme.colorScheme.surfaceContainerLow else MaterialTheme.colorScheme.surface)) {
@@ -313,7 +315,7 @@ fun audioPanelBeside(window: WindowAdaptiveInfo, directive: PaneScaffoldDirectiv
 /** The player and the panel as two cards, with the panel at the step it was last dragged to, here or beside a video. */
 @OptIn(ExperimentalMaterial3AdaptiveApi::class)
 @Composable
-private fun BesidePanel(directive: PaneScaffoldDirective, panelWidth: Int, onPanelWidth: (Int) -> Unit, modifier: Modifier, page: @Composable (Modifier) -> Unit, panel: @Composable (Modifier) -> Unit) {
+private fun BesidePanel(directive: PaneScaffoldDirective, panelWidth: Int, onPanelWidth: (Int) -> Unit, modifier: Modifier, page: @Composable (PaddingValues) -> Unit, panel: @Composable (Modifier) -> Unit) {
     val saved = panelWidth.coerceIn(AudioPaneAnchors.indices)
     val expansion = rememberPaneExpansionState(keyProvider = BothPanes, anchors = AudioPaneAnchors, initialAnchoredIndex = saved)
     val savedNow by rememberUpdatedState(saved)
@@ -336,7 +338,7 @@ private fun BesidePanel(directive: PaneScaffoldDirective, panelWidth: Int, onPan
         expansion = expansion,
         preferredAnchor = AudioPaneAnchors[saved],
         onSettledWidth = { settledPx = it },
-        main = { Surface(Modifier.fillMaxSize(), shape = MaterialTheme.shapes.large) { page(Modifier) } },
+        main = { Surface(Modifier.fillMaxSize(), shape = MaterialTheme.shapes.large) { page(PaddingValues()) } },
         side = { Surface(Modifier.fillMaxSize(), shape = MaterialTheme.shapes.large) { panel(Modifier.fillMaxSize()) } },
     )
 }
@@ -351,14 +353,14 @@ private val BothPanes = ThreePaneScaffoldValue(PaneAdaptedValue.Expanded, PaneAd
 /** The player with the queue's sheet over its foot: what plays next while it peeks, the whole panel once it is up. Back closes it before the player. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun QueueSheet(sheet: SheetState, n: NowPlaying, queue: PlayerQueue, framed: Boolean, modifier: Modifier, page: @Composable (Modifier) -> Unit, panel: @Composable (Modifier) -> Unit) {
+private fun QueueSheet(sheet: SheetState, n: NowPlaying, queue: PlayerQueue, framed: Boolean, modifier: Modifier, page: @Composable (PaddingValues) -> Unit, panel: @Composable (Modifier) -> Unit) {
     val scope = rememberCoroutineScope()
     val open = sheet.targetValue == SheetValue.Expanded
     BackHandler(enabled = open) { scope.launch { sheet.partialExpand() } }
     // why: the control that opened or closed the sheet leaves with it, and with no focus the keyboard would reach neither the sheet nor the player
     val focus = remember { FocusRequester() }
     var was by remember { mutableStateOf(open) }
-    LaunchedEffect(open) {
+    SideEffect(open) {
         if (open != was) focus.requestFocus()
         was = open
     }
@@ -380,7 +382,7 @@ private fun QueueSheet(sheet: SheetState, n: NowPlaying, queue: PlayerQueue, fra
             },
             containerColor = Color.Transparent,
         ) {
-            Surface(Modifier.fillMaxSize(), shape = if (framed) MaterialTheme.shapes.large.copy(bottomStart = ZeroCornerSize, bottomEnd = ZeroCornerSize) else RectangleShape) { page(Modifier.padding(bottom = peek)) }
+            Surface(Modifier.fillMaxSize(), shape = if (framed) MaterialTheme.shapes.large.copy(bottomStart = ZeroCornerSize, bottomEnd = ZeroCornerSize) else RectangleShape) { page(PaddingValues(bottom = peek)) }
         }
     }
 }
@@ -437,7 +439,7 @@ private fun NextUp(n: NowPlaying, queue: PlayerQueue, short: Boolean, onOpen: ()
     }
 }
 
-/** The player itself. A window too short for the cover over the controls has them side by side, and what still does not fit scrolls. */
+/** The player itself; its backdrop also fills [contentPadding], which only insets what is on it. A window too short for the cover over the controls has them side by side, and what still does not fit scrolls. */
 @Composable
 private fun AudioPage(
     player: PlayerUi,
@@ -450,7 +452,7 @@ private fun AudioPage(
     text: LocalizedText?,
     gestures: GestureSettings,
     showStats: Boolean,
-    modifier: Modifier,
+    contentPadding: PaddingValues,
     failure: @Composable () -> Unit,
 ) {
     val blurred = rememberVisibility(n.item) != ContentVisibility.SHOW
@@ -472,7 +474,7 @@ private fun AudioPage(
     }
     Box(Modifier.fillMaxSize()) {
         Backdrop(colour, BACKDROP)
-        BoxWithConstraints(modifier.fillMaxSize()) {
+        BoxWithConstraints(Modifier.padding(contentPadding).fillMaxSize()) {
             val wide = paneSizeClass(maxWidth).atLeastMedium
             val low = wide && maxHeight < LOW
             Column {

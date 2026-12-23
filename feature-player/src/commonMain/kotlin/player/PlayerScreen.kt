@@ -312,7 +312,7 @@ fun PlayerScreen(player: PlayerUi, onCollapse: () -> Unit, modifier: Modifier = 
     val commentsOpen = sheetOpen && commentsInSheet && !audioPage
     // why: once the panel took the comments' place it stays, or the next item with comments would push it out again
     val commentsGone = sheetOpen && !audioPage && sheetComments && comments.belowOff != null
-    LaunchedEffect(commentsGone) { if (commentsGone) sheetComments = false }
+    SideEffect(commentsGone) { if (commentsGone) sheetComments = false }
     val cardFocus = remember { FocusRequester() }
     var focusInPage by remember { mutableStateOf(false) }
     var commentsWereOpen by remember { mutableStateOf(false) }
