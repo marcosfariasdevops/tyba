@@ -49,6 +49,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.semantics.toggleableState
 import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.text.style.TextOverflow
@@ -73,6 +74,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.WatchTier
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.failed
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.medialink.MediaLinkView
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.medialink.SubscriptionRow
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.updates.NotifyFor
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.updates.NotifyMode
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.updates.notifies
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Avatar
@@ -84,6 +86,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.MediaLinkRoute
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.MemberIcons
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.NotifyMenuItems
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.OverflowItem
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.RoundAction
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SettingsSection
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Sizes
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SkeletonBlock
@@ -93,6 +96,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.categoryLabelOrSourceName
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.contrastOutline
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.label
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.onSecondaryClick
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.pageActionColors
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.sourceLabel
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.span
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
@@ -101,6 +105,7 @@ import io.gitlab.marcosfariasdev.tyba.uicore.resources.common_more
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.failed_title
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.media_link_menu
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.media_link_open
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.notify_channel
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.series_badge
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.subs_unsubscribe
 import org.jetbrains.compose.resources.stringResource
@@ -139,7 +144,7 @@ private fun ChannelEntry(row: SubscriptionRow.Single, status: FollowStatus?, sta
         avatar = { ChannelAvatar(sub, if (list) Sizes.avatar else AVATAR) },
         // why: the source tells apart the same channel followed on two of them; anywhere else it is in the menu
         line = { FollowStatusText(status, sourceLabel(sub.source, extensions).takeIf { sub.name.lowercase() in state.twins }) },
-        bell = { ChannelBell(sub, state, events) },
+        bell = { ChannelBell(sub, state.newUploads, state.notifyFor, { events.onNotify(sub, it) }, { events.onShowInInbox(sub, it) }) },
         menu = { close -> ChannelMenu(sub, state.categoriesOf[sub.key].orEmpty(), extensions, events, close) },
         modifier = modifier,
     )
@@ -278,26 +283,32 @@ private val NotifyMode.outlined: ImageVector
 
 /**
  * The bell of [sub]: when its uploads notify, and whether the Inbox lists it. It is dim while nothing of the channel can notify, and its name says why.
- * With New uploads off no mode does anything, so its menu leads to that switch instead.
+ * With [newUploads] off no mode does anything, so its menu leads to that switch instead. The [round] one is the button of the channel's own page, which
+ * says what it does and not whose it is.
  */
 @Composable
-private fun ChannelBell(sub: Subscription, state: SubscriptionsUiState, events: SubscriptionsEvents) {
+internal fun ChannelBell(sub: Subscription, newUploads: Boolean, notifyFor: NotifyFor, onNotify: (NotifyMode) -> Unit, onShowInInbox: (Boolean) -> Unit, round: Boolean = false) {
     var open by remember { mutableStateOf(false) }
     val nav = LocalShell.current.nav
     // why: how often a channel is watched is not read here, and one watched often enough is what the choice is about
-    val notifies = state.newUploads && notifies(state.notifyFor, sub.notify, WatchTier.FREQUENT)
-    val mode = if (state.newUploads) sub.notify.label() else stringResource(SubscriptionsRes.string.subs_bell_off)
+    val notifies = newUploads && notifies(notifyFor, sub.notify, WatchTier.FREQUENT)
+    val mode = if (newUploads) sub.notify.label() else stringResource(SubscriptionsRes.string.subs_bell_off)
     Box {
-        IconAction(
-            sub.notify.outlined,
-            stringResource(SubscriptionsRes.string.subs_bell, sub.name, mode),
-            { open = true },
-            Modifier.testTag("channel-bell"),
-            tint = if (notifies) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.outline,
-        )
+        val tint = if (notifies) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.outline
+        if (round) {
+            RoundAction(
+                sub.notify.outlined,
+                stringResource(CoreRes.string.notify_channel),
+                { open = true },
+                Modifier.testTag("channel-bell").semantics { stateDescription = mode },
+                colors = pageActionColors().copy(contentColor = tint),
+            )
+        } else {
+            IconAction(sub.notify.outlined, stringResource(SubscriptionsRes.string.subs_bell, sub.name, mode), { open = true }, Modifier.testTag("channel-bell"), tint = tint)
+        }
         DropdownMenu(open, { open = false }) {
-            if (state.newUploads) {
-                NotifyMenuItems(sub.notify, { events.onNotify(sub, it) }) { open = false }
+            if (newUploads) {
+                NotifyMenuItems(sub.notify, onNotify) { open = false }
             } else {
                 OverflowItem(stringResource(SubscriptionsRes.string.subs_bell_settings), Icons.Outlined.Settings) {
                     open = false
@@ -306,7 +317,7 @@ private fun ChannelBell(sub: Subscription, state: SubscriptionsUiState, events: 
             }
             HorizontalDivider()
             // why: the Inbox does not depend on notifications (docs/library.md), so its checkbox shows while New uploads is off too
-            InboxMenuItem(sub.showInInbox) { events.onShowInInbox(sub, it) }
+            InboxMenuItem(sub.showInInbox, onShowInInbox)
         }
     }
 }

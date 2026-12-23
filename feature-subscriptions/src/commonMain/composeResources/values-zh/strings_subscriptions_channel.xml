@@ -13,4 +13,6 @@
     <string name="channel_poll_votes">%1$s 票</string>
     <string name="channel_post_show_more">阅读更多</string>
     <string name="channel_post_image">帖子图片</string>
+    <string name="channel_search">搜索此频道</string>
+    <string name="channel_search_loaded">仅搜索已加载的内容</string>
 </resources>
