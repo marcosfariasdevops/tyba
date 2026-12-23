@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="item_mark_played">Marcar como ouvido</string>
+    <string name="item_mark_unplayed">Marcar como não ouvido</string>
+    <string name="item_menu_read_in">Ler em</string>
+    <string name="item_menu_watch_in">Assistir em</string>
+    <string name="item_menu_listen_in">Ouvir em</string>
+    <plurals name="item_menu_versions">
+        <item quantity="one">%1$d versão</item>
+        <item quantity="other">%1$d versões</item>
+    </plurals>
+    <string name="item_menu_rate">Avaliar</string>
+    <string name="item_menu_thumbnail">Ver miniatura</string>
+    <string name="item_menu_artist">Ir para o artista</string>
+    <string name="item_menu_author">Ir para o autor</string>
+</resources>

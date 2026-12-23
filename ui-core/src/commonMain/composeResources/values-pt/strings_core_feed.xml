@@ -7,13 +7,7 @@
     <string name="feed_added_to_queue">Adicionado à fila</string>
     <string name="feed_playing_next">Será reproduzido a seguir</string>
     <string name="feed_failed_show">Mostrar</string>
-    <string name="item_menu_play_next">A seguir</string>
-    <string name="item_menu_queue">Fila</string>
-    <string name="item_menu_queued">Na fila</string>
-    <string name="item_menu_later">Depois</string>
     <string name="item_menu_audio_only">Só o áudio</string>
-    <string name="item_menu_more_downloads">Mais opções de download</string>
-    <string name="item_menu_save">Salvar</string>
     <string name="feed_view">Ver</string>
     <string name="feed_start">Abrir o Feed em</string>
     <string name="feed_start_hint">O tipo que o Feed mostra quando o app abre. Último usado é o último tipo escolhido no Feed; com qualquer outra opção, um tipo escolhido nele vale até o app fechar.</string>
