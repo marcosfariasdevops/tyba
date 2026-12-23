@@ -107,6 +107,20 @@ globalThis.extension = { async playlist(id, cursor) {
         onNodeWithTag("entry-load-all").assertExists()
     }
 
+    /** One item, then pages that add none, each with a cursor of its own, up to the ninth, which ends the playlist. */
+    private val mostlyEmpty = """
+const item = (n) => ({ id: "t" + n, type: "video", title: "Talk " + n, url: "https://t.test/" + n });
+globalThis.extension = { async playlist(id, cursor) { const n = cursor ? Number(cursor) : 1; return { items: n === 1 || n === 9 ? [item(n)] : [], nextCursor: n < 9 ? String(n + 1) : undefined }; } };"""
+
+    @Test fun scrollingStopsAfterPagesThatAddNothingAndOffersToGoOn() = runComposeUiTest(900, 1200) {
+        open(graph(mostlyEmpty), count = 2)
+        waitUntilAtLeastOneExists(hasTestTag("entry-load-all"), 10_000)
+        onNode(hasContentDescription("Talk 9", substring = true)).assertDoesNotExist()
+        onNodeWithTag("entry-load-all").performClick()
+        waitUntilAtLeastOneExists(hasContentDescription("Talk 9", substring = true), 10_000)
+        onNodeWithTag("entry-part-loaded").assertDoesNotExist()
+    }
+
     @Test fun aCountBelowThePlaceIsLeftOut() = runComposeUiTest(900, 1200) {
         val lib = graph()
         runBlocking { lib.history.recordProgress(video("v3"), 60_000, 600_000, live = false) }
