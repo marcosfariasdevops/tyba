@@ -721,7 +721,7 @@ private fun BookReaderReady(
                 ReaderPosition(section, (offsetNow - doc.chapterStart(section)).toLong())
             })
         }
-        AnimatedVisibility(!chrome && prefs.statusBar, Modifier.align(Alignment.BottomCenter), enter = fadeIn(), exit = fadeOut()) {
+        AnimatedVisibility(!chrome && prefs.statusBar, Modifier.align(Alignment.BottomCenter).padding(end = beside), enter = fadeIn(), exit = fadeOut()) {
             val range = if (prefs.flow == BookFlow.PAGED) pageProgress?.let { it.first to it.second } else null
             val totalPages = if (prefs.flow == BookFlow.PAGED) pageProgress?.third ?: 0 else 0
             BookStatusBar(chapterTitle, range, totalPages, bookPercent(offset, length), prefs.style.content, remaining)
@@ -743,6 +743,7 @@ private fun BookReaderReady(
                 onInfo = { openInfo(true) },
                 onWatch = watchStart,
                 together = together,
+                beside = beside,
             )
         }
         AnimatedVisibility(chrome, Modifier.align(Alignment.BottomCenter).padding(end = beside), enter = fadeIn(), exit = fadeOut()) {
@@ -761,7 +762,7 @@ private fun BookReaderReady(
             }
         }
         if (selection.active) {
-            BookSelectionActions(actions, doc, selection, Modifier.align(Alignment.TopCenter)) { row ->
+            BookSelectionActions(actions, doc, selection, Modifier.align(Alignment.TopCenter).padding(end = beside)) { row ->
                 selection.clear()
                 editingNote = row
             }

@@ -3,6 +3,7 @@ package io.gitlab.marcosfariasdev.tyba.sharedlogic.series
 import io.gitlab.marcosfariasdev.tyba.extensionapi.EntryRef
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Item
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Series
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.runCatchingExceptions
 
 // why: a section is a few dozen entries; a source that never ends its pages must not hold the player or the reader
 private const val WALK_MAX_PAGES = 5
@@ -37,14 +38,27 @@ public class SectionWalk internal constructor(
      * first page that holds [containing] is used without asking the source.
      */
     public suspend fun load(containing: String? = null, cached: Boolean = false): SectionWalk {
-        val id = sectionId ?: return this
-        if (cached) {
-            entries.cachedSectionEntries(source, ref.seriesId, id, series)?.let { hit ->
-                if (containing == null || hit.items.any { it.id == containing }) return SectionWalk(entries, source, ref, hit.items, hit.nextCursor, series)
-            }
-        }
+        if (cached) cachedPage(containing)?.let { return it }
         return fetch(WALK_MAX_PAGES) { all -> containing == null || all.any { it.id == containing } }
     }
+
+    /**
+     * This section's first pages, as many as [load] reads at most, from a cached first page that holds [containing] when there is one. A later page that fails
+     * ends the walk with what arrived; the first one's error propagates.
+     */
+    public suspend fun firstPages(containing: String): SectionWalk {
+        var walk = cachedPage(containing) ?: fetch(1) { true }
+        repeat(WALK_MAX_PAGES - 1) {
+            if (walk.cursor == null) return walk
+            walk = runCatchingExceptions { walk.more() }.getOrElse { return walk }
+        }
+        return walk
+    }
+
+    /** The cached first page, when it holds [containing] (or that is null). */
+    private suspend fun cachedPage(containing: String?): SectionWalk? = sectionId?.let { id -> entries.cachedSectionEntries(source, ref.seriesId, id, series) }
+        ?.takeIf { hit -> containing == null || hit.items.any { it.id == containing } }
+        ?.let { hit -> SectionWalk(entries, source, ref, hit.items, hit.nextCursor, series) }
 
     /** This section from its first page to its last (at most [WALK_TO_END_MAX_PAGES] pages; a cursor already followed ends it). Source errors propagate. */
     public suspend fun toEnd(): SectionWalk = toEnd(WALK_TO_END_MAX_PAGES)

@@ -55,6 +55,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalWindowInfo
@@ -102,9 +103,9 @@ internal fun readerWidth(): Dp = with(LocalDensity.current) { LocalWindowInfo.cu
 @Composable
 internal fun barsFloat(): Boolean = paneSizeClass(readerWidth()).atLeastMedium
 
-/** Whether a floating top bar has room for every action as a button; the desktop window's own buttons take some of a medium one. */
+/** Whether a floating top bar has room for every action as a button, with [beside] taken by an open panel; the desktop window's own buttons take some of a medium one. */
 @Composable
-private fun barHoldsActions(): Boolean = paneSizeClass(readerWidth()).let { it.atLeastExpanded || (it.atLeastMedium && LocalWindowControls.current == null) }
+private fun barHoldsActions(beside: Dp): Boolean = paneSizeClass(readerWidth() - beside).let { it.atLeastExpanded || (it.atLeastMedium && LocalWindowControls.current == null) }
 
 /** What the bottom bar takes from the window's bottom edge, its margin included. */
 @Composable
@@ -129,11 +130,11 @@ internal fun fullscreenAction(fullscreen: Boolean, onFullscreen: () -> Unit, tag
 
 /**
  * The end of a reader's top bar: [often] as buttons where the bar has room for them, and the [rest] in More options, which takes [often] too on a
- * narrow bar. A menu of a single row is that button instead, unless the row is [ReaderAction.menuOnly].
+ * narrow bar. A menu of a single row is that button instead, unless the row is [ReaderAction.menuOnly]. [beside] is what an open panel takes from the bar.
  */
 @Composable
-internal fun ReaderActions(often: List<ReaderAction>, rest: List<ReaderAction>) {
-    val roomy = barHoldsActions()
+internal fun ReaderActions(often: List<ReaderAction>, rest: List<ReaderAction>, beside: Dp) {
+    val roomy = barHoldsActions(beside)
     if (roomy) often.forEach { it.Button() }
     val rows = if (roomy) rest else often + rest
     val only = rows.singleOrNull()?.takeIf { !it.menuOnly }
@@ -184,7 +185,7 @@ internal fun ReaderTopBar(
         if (barsFloat()) {
             val controls = LocalWindowControls.current
             val pill = @Composable {
-                HorizontalFloatingToolbar(true, Modifier.fillMaxWidth(), contentPadding = PaddingValues(horizontal = Spacing.sm), expandedShadowElevation = BAR_SHADOW) {
+                HorizontalFloatingToolbar(true, Modifier.fillMaxWidth().keepsPointer(), contentPadding = PaddingValues(horizontal = Spacing.sm), expandedShadowElevation = BAR_SHADOW) {
                     // why: the toolbar puts its content at its top edge, which shows once large text makes the title taller than the buttons
                     Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
                         back()
@@ -215,6 +216,12 @@ internal fun ReaderTopBar(
         WatchSessionChip(together)
     }
 }
+
+/**
+ * Keeps taps and the wheel over a floating bar off the page under it, as Material's Surface does for the docked ones: a toolbar takes no pointer input of
+ * its own, so what misses its buttons would reach the page. It consumes nothing, so the window's drag area around the bar still gets the drag.
+ */
+private fun Modifier.keepsPointer(): Modifier = pointerInput(Unit) {}
 
 /** The docked top bar's height: [DOCKED_TOP_BAR], or more when enlarged text needs it. */
 // why: Material's bar has a fixed height, which would cut the second line at a large font scale
@@ -253,7 +260,7 @@ internal fun ReaderBottomBar(
     val right = @Composable { ChapterStep(Icons.Default.SkipNext, if (rtl) previous else next, isNext = !rtl) }
     if (barsFloat()) {
         Box(modifier.windowInsetsPadding(insets).padding(Spacing.lg)) {
-            HorizontalFloatingToolbar(true, Modifier.widthIn(max = FLOATING_BAR_WIDTH).fillMaxWidth().heightIn(min = FLOATING_BAR), contentPadding = PaddingValues(start = Spacing.lg, end = Spacing.xl), expandedShadowElevation = BAR_SHADOW) {
+            HorizontalFloatingToolbar(true, Modifier.widthIn(max = FLOATING_BAR_WIDTH).fillMaxWidth().heightIn(min = FLOATING_BAR).keepsPointer(), contentPadding = PaddingValues(start = Spacing.lg, end = Spacing.xl), expandedShadowElevation = BAR_SHADOW) {
                 contents?.Button()
                 left()
                 Row(Modifier.weight(1f).padding(horizontal = Spacing.md), verticalAlignment = Alignment.CenterVertically, content = progress)

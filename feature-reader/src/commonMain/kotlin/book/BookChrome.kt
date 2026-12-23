@@ -30,6 +30,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
 import io.gitlab.marcosfariasdev.tyba.featurereader.resources.ReaderRes
 import io.gitlab.marcosfariasdev.tyba.featurereader.resources.book_jump_back
 import io.gitlab.marcosfariasdev.tyba.featurereader.resources.book_search_hint
@@ -69,7 +71,7 @@ fun bookPercent(offset: Int, length: Int): Int = if (length <= 0) 0 else (offset
 
 /**
  * The top bar over a book (docs/reader.md): the work over the [entryLabel] and the [chapterTitle] being read, of which a docked bar names the first there is. Find
- * and the bookmark are always buttons, and so is Jump back while there is somewhere to go back to.
+ * and the bookmark are always buttons, and so is Jump back while there is somewhere to go back to. [beside] is what an open panel takes from the bar.
  */
 @Composable
 fun BookTopBar(
@@ -89,8 +91,10 @@ fun BookTopBar(
     onInfo: (() -> Unit)? = null,
     onWatch: (() -> Unit)? = null,
     together: WatchControls = WatchControls.None,
+    beside: Dp = 0.dp,
 ) {
-    val places = listOfNotNull(entryLabel, chapterTitle)
+    // why: a book whose chapters are named by their number would say it twice
+    val places = listOfNotNull(entryLabel, chapterTitle).distinct()
     ReaderTopBar(workTitle, if (barsFloat()) places.joinToString(" · ").ifEmpty { null } else places.firstOrNull(), onClose, modifier.testTag("book-top-bar"), together) {
         if (onFind != null) IconAction(Icons.Default.Search, stringResource(ReaderRes.string.book_search_hint), onFind, Modifier.testTag("book-find"))
         if (bookmarked != null) BookmarkToggle(bookmarked, onBookmark, Modifier.testTag("book-bookmark"))
@@ -101,6 +105,7 @@ fun BookTopBar(
                 onReadAloud?.let { ReaderAction(stringResource(ReaderRes.string.book_speech_title), Icons.Default.RecordVoiceOver, it, "book-read-aloud") },
                 onWatch?.let { watchAction(it) },
             ),
+            beside,
         )
     }
 }

@@ -672,7 +672,7 @@ private fun Pages(
 
         if (dim.alpha > 0f) Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = dim.alpha)).testTag("reader-dim"))
         BrightnessDim(player.platform.levels)
-        AnimatedVisibility(!chrome && pageChip, Modifier.align(Alignment.BottomCenter), enter = fadeIn(), exit = fadeOut()) {
+        AnimatedVisibility(!chrome && pageChip, Modifier.align(Alignment.BottomCenter).padding(end = beside), enter = fadeIn(), exit = fadeOut()) {
             PageChip(stringResource(ReaderRes.string.reader_page_chip, page + 1, count))
         }
         val floating = barsFloat()
@@ -693,6 +693,7 @@ private fun Pages(
                 chaptersLabel = chaptersLabel,
                 onChapters = openChapters.takeIf { floating },
                 together = together,
+                beside = beside,
             )
         }
         menu?.let { target ->
@@ -749,7 +750,7 @@ private fun Modifier.wheelTurns(key: Any, turn: (Int) -> Unit): Modifier = point
 /** One page per wheel burst: a wheel notch closer than this to the last one that turned a page is taken as the same scroll. */
 private const val WHEEL_GAP_MS = 250L
 
-/** The comic reader's top bar: the work over its chapter, which a floating bar names in full with [chapterTitle], and what the bar does. */
+/** The comic reader's top bar: the work over its chapter, which a floating bar names in full with [chapterTitle], and what the bar does. [beside] is what an open panel takes from it. */
 @Composable
 fun TopBar(
     workTitle: String,
@@ -765,6 +766,7 @@ fun TopBar(
     chaptersLabel: String = "",
     onChapters: (() -> Unit)? = null,
     together: WatchControls = WatchControls.None,
+    beside: Dp = 0.dp,
 ) {
     val subtitle = if (chapterTitle != null && barsFloat()) "$chapterLabel · $chapterTitle" else chapterLabel
     ReaderTopBar(workTitle, subtitle, onClose, Modifier.testTag("reader-top-bar"), together) {
@@ -772,6 +774,7 @@ fun TopBar(
         ReaderActions(
             often = listOfNotNull(fullscreen?.let { fullscreenAction(it, onFullscreen, "reader-fullscreen") }, onInfo?.let { infoAction(it) }),
             rest = listOfNotNull(onChapters?.let { contentsAction(chaptersLabel, it) }, onWatch?.let { watchAction(it) }),
+            beside,
         )
     }
 }
