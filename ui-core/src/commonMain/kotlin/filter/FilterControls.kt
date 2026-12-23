@@ -15,6 +15,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.FilterList
+import androidx.compose.material.icons.filled.MoreHoriz
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.AssistChipDefaults
 import androidx.compose.material3.Badge
@@ -85,6 +86,7 @@ import io.gitlab.marcosfariasdev.tyba.uicore.resources.filter_included
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.filter_media_custom
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.filter_media_more
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.filter_title
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.filter_title_applied
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
@@ -93,7 +95,7 @@ import org.jetbrains.compose.resources.stringResource
  * The one quick row of a filtered list (docs/ui.md): single-select media chips (All, [families], and Custom while the media picks fit no single one), with the
  * Filters button fixed at the trailing end. [picked] is the family picked, and [showMedia] is false for a list with no media to choose between. The families
  * that do not fit wait in the menu of a More chip; the selected one is always in the row. The button is a tonal icon button on compact windows and a labelled
- * tonal button from medium width; it counts what is [applied], stays selected while the editor shows and takes the focus back when it closes. [views], the button
+ * tonal button from medium width, and More drops its label with it, which leaves its room to a family; the button counts what is [applied], stays selected while the editor shows and takes the focus back when it closes. [views], the button
  * of a list that has saved views, stands before it. [tag] names the list in the test tags.
  */
 @Composable
@@ -127,6 +129,8 @@ fun FilterQuickRow(
         OverflowChipRow(
             listOf(ChipSegment(chips, collapseRank = 0)),
             Modifier.weight(1f),
+            // why: the buttons after the chips bring their own inset, and a grid margin before them costs the row a chip
+            endMargin = Spacing.xs,
             more = { hidden -> MoreMediaChip(hidden.filterIsInstance<FeedKind>(), tag, onPick) },
         )
         views?.invoke()
@@ -134,24 +138,37 @@ fun FilterQuickRow(
     }
 }
 
-/** The media families the quick row has no room for, in a menu. */
+/** The media families the quick row has no room for, in a menu; an icon alone on compact windows, like the Filters button. */
 @Composable
 private fun MoreMediaChip(hidden: List<FeedKind>, tag: String, onPick: (FeedKind?) -> Unit) {
     var open by remember { mutableStateOf(false) }
     val description = stringResource(CoreRes.string.filter_media_more)
     val expansion = stringResource(if (open) CoreRes.string.common_expanded else CoreRes.string.common_collapsed)
+    val labelled = LocalShell.current.window.atLeastMedium
     Box {
-        // why: it opens a menu and holds no pick of its own, so it is an action and not an unchecked filter
-        AssistChip(
-            { open = true },
-            { Text(stringResource(CoreRes.string.common_more), maxLines = 1, softWrap = false) },
-            Modifier.testTag("$tag-media-more").semantics {
-                role = Role.DropdownList
-                contentDescription = description
-                stateDescription = expansion
-            },
-            trailingIcon = { Icon(Icons.Default.ArrowDropDown, null, Modifier.size(AssistChipDefaults.IconSize)) },
-        )
+        Tip(description, show = !labelled) {
+            // why: it opens a menu and holds no pick of its own, so it is an action and not an unchecked filter
+            AssistChip(
+                { open = true },
+                {
+                    if (labelled) {
+                        Text(stringResource(CoreRes.string.common_more), maxLines = 1, softWrap = false)
+                    } else {
+                        Icon(Icons.Default.MoreHoriz, null, Modifier.size(AssistChipDefaults.IconSize))
+                    }
+                },
+                Modifier.testTag("$tag-media-more").semantics {
+                    role = Role.DropdownList
+                    contentDescription = description
+                    stateDescription = expansion
+                },
+                trailingIcon = if (labelled) {
+                    { Icon(Icons.Default.ArrowDropDown, null, Modifier.size(AssistChipDefaults.IconSize)) }
+                } else {
+                    null
+                },
+            )
+        }
         DropdownMenu(open, { open = false }) {
             hidden.forEach { family ->
                 DropdownMenuItem(
@@ -212,8 +229,8 @@ private fun FilterButton(applied: Int, filtersOpen: Boolean, tag: String, onTogg
         selected = filtersOpen
         if (appliedLabel != null) contentDescription = appliedLabel
     }.focusRequester(focus)
-    val container = if (filtersOpen) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.secondaryContainer
-    val content = if (filtersOpen) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSecondaryContainer
+    val container = if (filtersOpen) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.secondaryContainer
+    val content = if (filtersOpen) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSecondaryContainer
     if (labelled) {
         FilledTonalButton(
             onClick = onToggleFilters,
@@ -222,11 +239,7 @@ private fun FilterButton(applied: Int, filtersOpen: Boolean, tag: String, onTogg
         ) {
             Icon(Icons.Default.FilterList, null, Modifier.size(ButtonDefaults.IconSize))
             Spacer(Modifier.width(ButtonDefaults.IconSpacing))
-            Text(filterLabel, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            if (applied > 0) {
-                Spacer(Modifier.width(ButtonDefaults.IconSpacing))
-                Badge { Text(badgeText(applied)) }
-            }
+            Text(if (applied > 0) stringResource(CoreRes.string.filter_title_applied, badgeText(applied)) else filterLabel, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
     } else {
         Tip(filterLabel) {

@@ -1,7 +1,4 @@
 <resources>
     <string name="nav_browse">浏览</string>
     <string name="nav_library">媒体库</string>
-    <string name="feed_channel_all">全部</string>
-    <string name="feed_channel_filter">仅显示此频道</string>
-    <string name="feed_channel_open">前往频道</string>
 </resources>

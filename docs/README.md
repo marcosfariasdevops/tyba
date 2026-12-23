@@ -20,6 +20,7 @@ How Tyba works today, one doc per area. What it is for: [PRD](PRD.md). Why it is
 
 ## App
 
+- [Design in Penpot](design.md): the design file and the MCP server agents read it through
 - [UI](ui.md): destinations, bars, panes, dialogs, Settings and the desktop shell
 - [Library](library.md): shelves and series, media links, history, tracking, covers and filters
 - [Player](player.md): playback, controls, the video page, subtitles, comments and live rewind

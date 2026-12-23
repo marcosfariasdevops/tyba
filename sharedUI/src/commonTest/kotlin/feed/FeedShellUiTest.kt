@@ -59,6 +59,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.groups.VideoCategoriesPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedui.TestHost
 import io.gitlab.marcosfariasdev.tyba.sharedui.UiTest
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalCompactWindow
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalContentGate
 import io.gitlab.marcosfariasdev.tyba.sharedui.runComposeUiTest
 import io.gitlab.marcosfariasdev.tyba.sharedui.testGraph
@@ -100,6 +101,12 @@ class FeedShellUiTest : UiTest() {
             if (items.isNotEmpty()) db.feed().upsertAll(items.toList())
         }
         lib
+    }
+
+    /** A feed with more families than a narrow row has room for. */
+    private fun everyFamily(): TestGraph {
+        val types = listOf(ContentType.VIDEO, ContentType.COMIC, ContentType.MUSIC, ContentType.PODCAST, ContentType.BOOK, ContentType.AUDIOBOOK)
+        return seeded(*types.map { item(it.name, "${it.name} upload", type = it, creator = if (it == ContentType.COMIC) "c2" else "c1") }.toTypedArray())
     }
 
     private fun seededWithGroups(): Pair<TestGraph, Long> = testDatabase().let { db ->
@@ -257,9 +264,7 @@ class FeedShellUiTest : UiTest() {
     }
 
     @Test fun familiesThatDoNotFitWaitInTheMoreMenuAndAPickedOneComesIntoTheRow() = runComposeUiTest(411, 891) {
-        val types = listOf(ContentType.VIDEO, ContentType.COMIC, ContentType.MUSIC, ContentType.PODCAST, ContentType.BOOK, ContentType.AUDIOBOOK)
-        val lib = seeded(*types.map { item(it.name, "${it.name} upload", type = it, creator = if (it == ContentType.COMIC) "c2" else "c1") }.toTypedArray())
-        setContent { TestHost(lib) { FeedScreen({}, onOpenSubscriptions = {}) } }
+        setContent { TestHost(everyFamily()) { FeedScreen({}, onOpenSubscriptions = {}) } }
         waitUntilAtLeastOneExists(hasTestTag("feed-media-more"))
         onNodeWithTag("feed-media-all").assertIsSelected()
         onNodeWithTag("feed-media-AUDIOBOOKS").assertDoesNotExist()
@@ -278,6 +283,36 @@ class FeedShellUiTest : UiTest() {
         waitUntil { onAllNodes(hasContentDescription("VIDEO upload", substring = true)).fetchSemanticsNodes().isEmpty() }
         onNode(hasContentDescription("AUDIOBOOK upload", substring = true)).assertExists()
         onNodeWithTag("feed-media-more").assertExists()
+    }
+
+    @Test fun aCompactRowKeepsVideosAndSeriesBesideMoreWhichNeedsNoLabelThere() = runComposeUiTest(390, 844) {
+        val lib = everyFamily()
+        runBlocking {
+            lib.db.subscriptions().upsert(Subscription("rss", "show", "Show", family = "VIDEO", kind = SubscriptionKind.SERIES))
+            lib.db.feed().upsertAll(listOf(item("e1", "An episode", creator = "show")))
+        }
+        setContent { TestHost(lib) { FeedScreen({}, onOpenSubscriptions = {}) } }
+        waitUntilAtLeastOneExists(hasTestTag("feed-media-SERIES"))
+        waitUntilAtLeastOneExists(hasTestTag("feed-media-more"))
+        val videos = onNodeWithTag("feed-media-VIDEOS").getBoundsInRoot()
+        val series = onNodeWithTag("feed-media-SERIES").getBoundsInRoot()
+        val more = onNodeWithTag("feed-media-more").assert(!hasText("More")).getBoundsInRoot()
+        assertTrue(videos.right < series.left && series.right < more.left, "both families are in the row, before More")
+        assertTrue(more.right <= onNodeWithTag("feed-filter-action").getBoundsInRoot().left)
+    }
+
+    @Test fun aMediumRowNamesItsMoreChip() = runComposeUiTest(640, 900) {
+        setContent { TestHost(everyFamily(), shell = testShell(expanded = true)) { FeedScreen({}, onOpenSubscriptions = {}) } }
+        waitUntilAtLeastOneExists(hasTestTag("feed-media-more"))
+        onNodeWithTag("feed-media-more").assert(hasText("More"))
+    }
+
+    /** #578's strip of channel avatars is gone: the Subscriptions button leads to the channels. */
+    @Test fun aCompactRecentListsNoChannelsAboveItsCards() = runComposeUiTest(390, 844) {
+        val lib = seeded(item("v1", "Video upload", creator = "c1"))
+        setContent { TestHost(lib) { CompositionLocalProvider(LocalCompactWindow provides true) { FeedScreen({}, onOpenSubscriptions = {}) } } }
+        waitUntilAtLeastOneExists(hasContentDescription("Video upload", substring = true))
+        onNodeWithTag("feed-channel-strip").assertDoesNotExist()
     }
 
     @Test fun anEpisodeInTheMixedListIsNamedASeries() = runComposeUiTest(1300, 900) {

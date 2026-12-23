@@ -79,4 +79,17 @@
     <string name="tracking_no_match">Nenhuma obra corresponde</string>
     <string name="tracking_continue">Continuar</string>
     <string name="tracking_continue_after">Depois de %1$s</string>
+    <string name="tracking_card_finished">Terminado</string>
+    <plurals name="tracking_card_watched">
+        <item quantity="one">%1$d assistido</item>
+        <item quantity="other">%1$d assistidos</item>
+    </plurals>
+    <plurals name="tracking_card_read">
+        <item quantity="one">%1$d lido</item>
+        <item quantity="other">%1$d lidos</item>
+    </plurals>
+    <plurals name="tracking_card_heard">
+        <item quantity="one">%1$d ouvido</item>
+        <item quantity="other">%1$d ouvidos</item>
+    </plurals>
 </resources>

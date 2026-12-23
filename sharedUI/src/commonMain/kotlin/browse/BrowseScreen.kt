@@ -246,7 +246,7 @@ internal fun BrowseScreen(session: BrowseViewModel, onPlay: (PlayItem) -> Unit) 
         actions = { width ->
             SfwAction(state.sfw, session::setSfw)
             if (!view.provisional && !view.state.hidden && type != null) BarAction(Icons.Default.Edit, stringResource(Res.string.browse_manage), { managing = true })
-            ViewAction(LayoutScreen.BROWSE, state.density, width) { session.setDensity(LayoutScreen.BROWSE, it) }
+            ViewAction(LayoutScreen.BROWSE, state.density, width, { session.setDensity(LayoutScreen.BROWSE, it) })
         },
         header = {
             BrowseTypeBar(view.state.types, type, {
