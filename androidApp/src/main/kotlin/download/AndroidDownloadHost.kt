@@ -36,7 +36,7 @@ class AndroidDownloadHost(
         return list.ifEmpty { listOf(DownloadLocation(File(context.filesDir, "downloads").absolutePath)) }
     }
 
-    // why: the system clears other apps' caches for what this one writes, so more may be written than is free; it says so only of its own storage, not of a card.
+    // why: the figure counts the caches the system clears when storage runs low, as its own settings do; it knows them only for its own storage, not for a card.
     // The download folder is made by the first download, so its nearest parent speaks for it
     override suspend fun freeBytes(folder: Path): Long? = withContext(ioDispatcher) {
         val dir = generateSequence(folder.toFile().absoluteFile) { it.parentFile }.firstOrNull { it.exists() } ?: return@withContext null
@@ -44,7 +44,8 @@ class AndroidDownloadHost(
         try {
             sm.getAllocatableBytes(sm.getUuidForPath(dir))
         } catch (_: IOException) {
-            StatFs(dir.path).takeIf { it.totalBytes > 0 }?.availableBytes
+            // why: a card taken out in between makes the folder's figures unreadable
+            runCatching { StatFs(dir.path) }.getOrNull()?.takeIf { it.totalBytes > 0 }?.availableBytes
         }
     }
 
