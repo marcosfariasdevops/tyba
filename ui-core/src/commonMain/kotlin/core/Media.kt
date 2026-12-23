@@ -372,6 +372,8 @@ fun Thumbnail(
     typeBadge: Boolean = true,
     /** The artwork's height in a justified row ([JustifiedCell]), which every card of the row shares to the pixel; the [aspect] decides it elsewhere. */
     height: Dp? = null,
+    /** Gets the candidate that is drawn, once it has loaded; never a [pinned] one. */
+    onLoaded: (url: String) -> Unit = {},
 ) {
     val context = LocalPlatformContext.current
     var attempt by remember(candidates) { mutableStateOf(ThumbnailAttempt(candidates)) }
@@ -426,7 +428,7 @@ fun Thumbnail(
                 key(url, loadKey) {
                     when {
                         type == ContentType.PODCAST && !squareFrame -> CoverBesideWaveform(url, artAlpha, onError, Modifier.align(Alignment.Center).fillMaxHeight(0.78f), source = itemSource)
-                        else -> AsyncImage(sourceImageModel(context, url, itemSource), null, Modifier.fillMaxSize().mediaCorrection(), contentScale = ContentScale.Crop, alpha = artAlpha, onError = { onError(it.result.throwable) })
+                        else -> AsyncImage(sourceImageModel(context, url, itemSource), null, Modifier.fillMaxSize().mediaCorrection(), contentScale = ContentScale.Crop, alpha = artAlpha, onSuccess = { onLoaded(url) }, onError = { onError(it.result.throwable) })
                     }
                 }
             }

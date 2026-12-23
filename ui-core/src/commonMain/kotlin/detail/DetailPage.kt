@@ -256,7 +256,9 @@ fun DetailPage(
     }
     LaunchedEffect(state) { state.settleOnScroll() }
     val hidden = visibility == ContentVisibility.HIDE
-    val backdrop = backdropColour(identity.art.takeUnless { hidden }, identity.source, visibility == ContentVisibility.BLUR)
+    var loaded by remember { mutableStateOf<String?>(null) }
+    val onArt = remember { { url: String -> loaded = url } }
+    val backdrop = backdropColour(identity.art.takeUnless { hidden }, identity.source, visibility == ContentVisibility.BLUR, loaded)
     val title = when {
         hidden || !headerGone -> ""
         visibility == ContentVisibility.BLUR -> identity.title.masked()
@@ -277,7 +279,7 @@ fun DetailPage(
                     Box(Modifier.weight(1f)) { GateOrEmpty(gate.emptiedBy(listOf(identity), { it.source.orEmpty() }, { it.rating }) ?: HiddenBy.AGE_LIMIT, onSfwOff) {} }
                 } else {
                     RefreshBox(refreshing, onRefresh ?: {}, enabled = onRefresh != null) {
-                        DetailColumn(model, about, contents, columnWidth, headerBeside, state, onSfwOff)
+                        DetailColumn(model, about, contents, columnWidth, headerBeside, state, onSfwOff, onArt)
                     }
                 }
             }
@@ -292,9 +294,10 @@ fun DetailPage(
             header = { paneWidth ->
                 Box {
                     Backdrop(backdrop, PaneBackdrop)
-                    // why: the pane reaches the top of the window, where a bar would keep clear of the system's
-                    Column(Modifier.windowInsetsPadding(TopAppBarDefaults.windowInsets.only(WindowInsetsSides.Top)).padding(top = PaneTop)) {
-                        DetailHeader(model, paneWidth, Spacing.lg, onSfwOff, Modifier.onSizeChanged { paneHeader = it.height }, DetailHeaderPlace.PANE)
+                    Column {
+                        // why: the pane reaches the top of the window, where a bar would keep clear of the system's; the header is gone once that room is scrolled away too
+                        val place = Modifier.onSizeChanged { paneHeader = it.height }.windowInsetsPadding(TopAppBarDefaults.windowInsets.only(WindowInsetsSides.Top)).padding(top = PaneTop)
+                        DetailHeader(model, paneWidth, Spacing.lg, onSfwOff, place, DetailHeaderPlace.PANE, onArt)
                         DetailAboutContent(model, titled = true, Modifier.padding(horizontal = Spacing.lg))
                     }
                 }
@@ -317,7 +320,7 @@ class DetailBar(val title: String, val container: Color, val beside: Boolean, va
 
 /** The main column: the header unless it is [beside], the tabs when there is a choice, then the picked half. */
 @Composable
-private fun DetailColumn(model: DetailModel, about: DetailAbout?, contents: DetailContents?, width: Dp, beside: Boolean, state: DetailPageState, onSfwOff: () -> Unit) {
+private fun DetailColumn(model: DetailModel, about: DetailAbout?, contents: DetailContents?, width: Dp, beside: Boolean, state: DetailPageState, onSfwOff: () -> Unit, onArt: (url: String) -> Unit) {
     val inColumn = about != null && !beside
     val tabs = contents != null && (inColumn || contents.sections.needTabs())
     val showsAbout = inColumn && (contents == null || state.tab == DetailTab.ABOUT)
@@ -325,7 +328,7 @@ private fun DetailColumn(model: DetailModel, about: DetailAbout?, contents: Deta
     val rating = LocalContentGate.current.ratingOf(model.identity)
     val layout = shown?.layout?.invoke(width) ?: gridLayout(FeedDensity(list = true), width, multiColumnList = false)
     MediaGrid(layout, if (contents != null && showsAbout) state.aboutGrid else state.contentsGrid) {
-        if (!beside) item(key = "detail-header", span = { GridItemSpan(maxLineSpan) }, contentType = "detail-header") { DetailHeader(model, width, layout.inset, onSfwOff, place = DetailHeaderPlace.COLUMN) }
+        if (!beside) item(key = "detail-header", span = { GridItemSpan(maxLineSpan) }, contentType = "detail-header") { DetailHeader(model, width, layout.inset, onSfwOff, place = DetailHeaderPlace.COLUMN, onArt = onArt) }
         if (tabs) item(key = "detail-tabs", span = { GridItemSpan(maxLineSpan) }, contentType = "detail-tabs") { DetailTabs(contents, about = inColumn, state, layout.inset) }
         if (showsAbout) {
             item(key = "detail-about", span = { GridItemSpan(maxLineSpan) }, contentType = "detail-about") {
