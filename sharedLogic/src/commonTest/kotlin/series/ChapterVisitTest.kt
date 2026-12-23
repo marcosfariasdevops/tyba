@@ -2,6 +2,7 @@ package io.gitlab.marcosfariasdev.tyba.sharedlogic.series
 
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.EntryRef
+import io.gitlab.marcosfariasdev.tyba.extensionapi.Item
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.InstalledExtension
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Repo
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.testDatabase
@@ -144,6 +145,26 @@ class ChapterVisitTest {
         assertEquals("c3a", l.seriesRepository.readerNext(SOURCE, ref(1), "c1a", skipRead = true)!!.id)
         assertEquals("c2a", l.seriesRepository.readerNext(SOURCE, ref(1), "c1a", skipRead = false)!!.id)
         l.scope.cancel()
+    }
+
+    @Test fun theReleasesOfAListAreTheOnesNextAndPreviousOpen() {
+        fun release(number: Int, id: String, language: String, group: String, unavailable: String? = null) = Item(id, ContentType.COMIC, "Chapter $number", "u", entry = ref(1).copy(number = number.toDouble()), language = language, group = group, unavailable = unavailable)
+        val listed = listOf(
+            release(1, "1a", "en", "A"),
+            release(1, "1b", "en", "B"),
+            release(2, "2a", "en", "A"),
+            release(2, "2pt", "pt-BR", "B"),
+            release(2, "2b", "en", "B"),
+            release(3, "3fr", "fr", "C"),
+            release(3, "3pt", "pt-BR", "A"),
+            release(4, "4", "en", "A", unavailable = "Licensed"),
+        )
+        val visit = ChapterVisit(listOf("en", "pt"))
+        assertEquals(listOf("1b", "2b", "3pt"), visit.releases(listed, "1b").map { it.id })
+        assertEquals(listOf("1a", "2a", "3pt"), visit.releases(listed, "1a").map { it.id })
+        assertEquals(listOf("1b", "2pt", "3pt"), visit.releases(listed, "2pt").map { it.id }, "nothing in Portuguese for chapter 1, so the group decides")
+        assertEquals(listOf("1a", "2a", "3pt", "4"), visit.releases(listed, "4").map { it.id }, "the open chapter stays listed")
+        assertEquals(listOf("1a", "2a", "3pt"), visit.releases(listed, "elsewhere").map { it.id }, "the reading order alone")
     }
 
     @Test fun theEndsHaveNoNeighbour() = runBlocking<Unit> {
