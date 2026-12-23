@@ -65,7 +65,7 @@ internal class AdmittedPeers(
     private val local = MutableStateFlow<RemotePlayback?>(null)
     private val paused = MutableStateFlow(0L)
 
-    /** Bumped when a peer starts playing, so this device pauses what it plays or loads ([Handoff]). */
+    /** Bumped when a peer starts playing, so this device pauses what it plays or loads ([Handoff]); while this device tells nothing, only when the peer is sure to have started. */
     val pauseRequests: StateFlow<Long> = paused.asStateFlow()
     private val open = AtomicInt(0)
     private val offer: Flow<Message.Offer> =
@@ -151,7 +151,10 @@ internal class AdmittedPeers(
 
     // why: a playing peer that reconnects did not start playing; [PeerRecords.heard] answers with what it told before the disconnect
     private fun heard(peer: String, received: RemotePlayback?) {
+        val rested = records.rests(peer)
         val before = records.heard(peer, received)
-        if (received != null && received.playing && before?.playing != true) paused.update { it + 1 }
+        val starts = received != null && received.playing && before?.playing != true
+        // why: this device tells nothing while it loads an item, and a peer that was already playing, or went on to its next item, must not pause that load
+        if (starts && (rested || local.value?.playing == true)) paused.update { it + 1 }
     }
 }
