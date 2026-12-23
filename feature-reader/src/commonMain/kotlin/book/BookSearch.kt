@@ -22,6 +22,7 @@ import androidx.compose.material3.ExpandedDockedSearchBar
 import androidx.compose.material3.ExpandedFullScreenSearchBar
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ListItem
+import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SearchBar
 import androidx.compose.material3.SearchBarDefaults
@@ -39,6 +40,7 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
@@ -129,7 +131,8 @@ fun BookSearch(doc: BookDocument, onDismiss: () -> Unit, onPick: (Int) -> Unit, 
     }
     Box(modifier.windowInsetsPadding(WindowInsets.systemBars.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal))) {
         if (LocalShell.current.window.atLeastMedium) {
-            SearchBar(state, input, Modifier.padding(Spacing.sm).widthIn(min = 360.dp, max = 560.dp))
+            // why: inside the top bar's pill, whose end it covers
+            SearchBar(state, input, Modifier.padding(Spacing.lg + Spacing.xs).widthIn(min = 360.dp, max = 560.dp))
             ExpandedDockedSearchBar(state = state, inputField = input, content = panel)
         } else {
             ExpandedFullScreenSearchBar(state = state, inputField = input, content = panel)
@@ -188,6 +191,7 @@ private fun BookSearchResultsList(
                                     )
                                 },
                                 modifier = Modifier.clickable(role = Role.Button) { onPick(hit.offset) },
+                                colors = ListItemDefaults.colors(containerColor = Color.Transparent),
                             )
                         }
                     }

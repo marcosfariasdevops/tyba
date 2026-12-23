@@ -8,6 +8,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
@@ -19,5 +20,5 @@ import androidx.compose.ui.text.style.TextOverflow
 fun BookTocRow(title: String, depth: Int, here: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true) = ListItem(
     headlineContent = { Text(title, maxLines = 2, overflow = TextOverflow.Ellipsis, fontWeight = if (here) FontWeight.Bold else null) },
     modifier = modifier.semantics { selected = here }.clickable(enabled = enabled, role = Role.Button, onClick = onClick).padding(start = Spacing.lg * depth),
-    colors = if (here) ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.secondaryContainer) else ListItemDefaults.colors(),
+    colors = if (here) ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.secondaryContainer) else ListItemDefaults.colors(containerColor = Color.Transparent),
 )

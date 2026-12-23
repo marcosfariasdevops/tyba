@@ -67,6 +67,10 @@ fun playerDetail(n: NowPlaying, onSeek: (Long) -> Unit, text: LocalizedText? = n
     )
 }
 
+/** The playing item's title where the page names it, an entry's after its number ("2. Low water"); [text] is it in the language picked for it. */
+@Composable
+fun playingTitle(n: NowPlaying, text: LocalizedText? = null): String = numberedTitle((n.entryRef ?: n.item.entry)?.number, text?.title ?: rememberBranded(n.item).title)
+
 /** Whether the content gate shows the About of [n]. A blurred item's description and facts would tell what it is, so there is then nothing to open. */
 @Composable
 @ReadOnlyComposable

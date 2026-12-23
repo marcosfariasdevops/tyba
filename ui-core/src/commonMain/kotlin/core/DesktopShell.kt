@@ -171,8 +171,9 @@ data class DesktopUi(
 
 val LocalWindowControls = staticCompositionLocalOf<WindowControls?> { null }
 
+/** The desktop window's minimize, maximize and close, for a bar at the top of the window. */
 @Composable
-private fun WindowButtons(controls: WindowControls) {
+fun WindowButtons(controls: WindowControls) {
     val tint = MaterialTheme.colorScheme.onSurfaceVariant
     IconAction(Icons.Default.Remove, stringResource(CoreRes.string.shell_minimize), controls::minimize, tint = tint)
     if (controls.maximized) {
