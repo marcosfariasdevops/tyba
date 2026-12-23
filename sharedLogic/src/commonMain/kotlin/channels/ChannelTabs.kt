@@ -28,6 +28,8 @@ public data class TabState(
     val error: String? = null,
     /** Items and posts fetched so far, before Distractions hide any; the Load more footer counts these. */
     val loaded: Int = 0,
+    /** Whether [error] is of a further page, which leaves the ones before it whole; false for a first page's. */
+    val moreFailed: Boolean = false,
 )
 
 /** What a channel tab shows: skeletons until a page arrives, an empty state, or its playlists, posts or items. */
@@ -167,7 +169,7 @@ public class ChannelTabs(
     private fun load(tab: CreatorTab, more: Boolean) {
         val st = loadedStates.getValue(tab)
         if (st.value.loading) return
-        change(tab) { it.copy(loading = true, loadingMore = more, error = null) }
+        change(tab) { it.copy(loading = true, loadingMore = more, error = null, moreFailed = false) }
         scope.launch {
             try {
                 runCatchingExceptions {
@@ -185,7 +187,7 @@ public class ChannelTabs(
                     }
                     change(tab) { it.copy(page = page, cursor = next.nextCursor) }
                 }.onFailure { e ->
-                    change(tab) { it.copy(error = e.errorText(), page = it.page ?: TabPage()) }
+                    change(tab) { it.copy(error = e.errorText(), page = it.page ?: TabPage(), moreFailed = more) }
                 }
             } finally {
                 change(tab) { it.copy(loading = false, loadingMore = false) }
