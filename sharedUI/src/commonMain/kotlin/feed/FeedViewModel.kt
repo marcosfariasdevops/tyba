@@ -957,7 +957,7 @@ internal class FeedViewModel(
     private fun withoutApplied(base: FeedFilter, choice: AppliedChoice): FeedFilter = when (choice) {
         is AppliedChoice.Group -> if (choice.excluded) base.copy(excludedGroups = base.excludedGroups - choice.id) else base.copy(groupId = base.groupId.takeUnless { it == choice.id })
 
-        is AppliedChoice.Source -> base.within(offered.value).withTag(ScopeTag.Source(choice.source), TagState.OFF)
+        is AppliedChoice.Source -> base.copy(sources = base.sources - choice.source, excludedSources = base.excludedSources - choice.source)
 
         is AppliedChoice.Category -> if (choice.excluded) {
             base.copy(excludedCategories = base.excludedCategories - choice.category)
