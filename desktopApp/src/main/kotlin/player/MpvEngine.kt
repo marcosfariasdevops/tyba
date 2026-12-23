@@ -233,7 +233,7 @@ class MpvEngine internal constructor(
         routedSubtitles.forEach { cmd("change-list sub-files append ${quoted(it.url)}") }
         // why: mpv refuses an empty start and keeps the one of the load before (#1659)
         set("start", if (source.startMillis > 0 && !source.live) "+${source.startMillis / 1000.0}" else "none")
-        set("demuxer-lavf-o", "")
+        set("demuxer-lavf-o", demuxerOptions())
         val audioUrl = routedAudio
         val path = if (audioUrl != null) edlOf(routedUrl, audioUrl) else routedUrl
         staleEntry = prop("playlist/0/id")
@@ -309,7 +309,7 @@ class MpvEngine internal constructor(
         restart(target) {
             openBack = back
             openElapsedMillis = elapsedMillis()
-            set("demuxer-lavf-o", "live_start_index=-$back")
+            set("demuxer-lavf-o", demuxerOptions(back))
         }
     }
 
