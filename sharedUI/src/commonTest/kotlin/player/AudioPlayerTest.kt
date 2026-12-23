@@ -1,8 +1,10 @@
 package io.gitlab.marcosfariasdev.tyba.sharedui.player
 
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
@@ -12,11 +14,14 @@ import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.assertTextContains
+import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isFocused
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
@@ -28,14 +33,19 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.pressKey
+import androidx.compose.ui.test.requestFocus
 import androidx.compose.ui.test.swipeDown
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.height
 import androidx.compose.ui.unit.width
 import androidx.navigationevent.DirectNavigationEventInput
 import androidx.navigationevent.compose.LocalNavigationEventDispatcherOwner
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.DownloadKind
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.DownloadStatus
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.RSS_SOURCE
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.toDownloadEntry
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.AudioOnlyPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.FakeEngine
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.SleepState
@@ -75,7 +85,7 @@ class AudioPlayerTest : UiTest() {
     private val engine get() = ui.platform.engine as FakeEngine
 
     /** The player open on an item of [type], at 10 of its 48 minutes, with [queued] after it. */
-    private fun ComposeUiTest.audio(type: ContentType = ContentType.PODCAST, queued: Int = 0, desktop: Boolean = true, together: WatchControls = WatchControls.None) {
+    private fun ComposeUiTest.audio(type: ContentType = ContentType.PODCAST, queued: Int = 0, desktop: Boolean = true, together: WatchControls = WatchControls.None, fontScale: Float = 1f) {
         graph = testGraph()
         val playing = item("now", type)
         runBlocking {
@@ -103,7 +113,7 @@ class AudioPlayerTest : UiTest() {
                     onDispose {}
                 }
                 BackHandler(enabled = true) { ui.expanded = false }
-                ExpandedPlayer(ui, titleBar = false, together = together)
+                CompositionLocalProvider(LocalDensity provides Density(1f, fontScale)) { ExpandedPlayer(ui, titleBar = false, together = together) }
             }
         }
         waitForIdle()
@@ -277,6 +287,46 @@ class AudioPlayerTest : UiTest() {
         onNodeWithText("48:00", substring = true).assertExists()
         onNodeWithText("-38:00").assertDoesNotExist()
         assertNotEquals(null, onNodeWithTag("audio-time-end").fetchSemanticsNode().config.getOrNull(SemanticsProperties.StateDescription))
+    }
+
+    private fun ComposeUiTest.showLength() {
+        onNodeWithTag("audio-time-end").performScrollTo().performClick()
+        waitForIdle()
+    }
+
+    @Test fun theLengthSaysWhenTheItemEnds() = runComposeUiTest(390, 844) {
+        audio(desktop = false)
+        showLength()
+        onNodeWithTag("audio-time-end").assertTextContains("48:00 · Ends at", substring = true)
+    }
+
+    @Test fun inLargeTextTheEndLeavesTheLengthItsRoom() = runComposeUiTest(320, 640) {
+        audio(desktop = false, fontScale = 2f)
+        showLength()
+        onNodeWithTag("audio-time-end").assertTextEquals("48:00")
+    }
+
+    @Test fun aFailedDownloadIsTriedAgainFromTheMenu() = runComposeUiTest(1280, 800) {
+        audio()
+        suspend fun row() = graph.db.downloads().get(RSS_SOURCE, "now")
+        runBlocking { graph.db.downloads().upsert(item("now").toDownloadEntry(DownloadKind.MANUAL, audioOnly = false, height = null, nowMillis = 1).copy(status = DownloadStatus.FAILED, error = "HTTP 503")) }
+        waitForIdle()
+        press("More options")
+        waitUntil(timeoutMillis = 5_000) { onAllNodes(hasText("Download") and hasClickAction()).fetchSemanticsNodes().isNotEmpty() }
+        option("Download")
+        waitUntil(timeoutMillis = 5_000) { runBlocking { row() }?.error == null }
+    }
+
+    @Test fun theKeysStillWorkOnceTheVideoTookThePagesPlace() = runComposeUiTest(1280, 800) {
+        audio(ContentType.MUSIC)
+        onNodeWithContentDescription("More options").requestFocus()
+        press("More options")
+        option("Play video")
+        onNodeWithTag("audio-transport").assertDoesNotExist()
+        onNodeWithTag("player-video").assertExists()
+        onNode(isFocused()).performKeyInput { pressKey(Key.Escape) }
+        waitForIdle()
+        assertFalse(ui.expanded)
     }
 
     @Test fun swipingTheCoverDownCollapsesThePlayer() = runComposeUiTest(390, 844) {
