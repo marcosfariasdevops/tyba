@@ -30,6 +30,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.toSize
+import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentRating
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.EntryRef
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.FeedDensity
@@ -39,8 +40,11 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.DownloadEntry
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.DownloadKind
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.DownloadStatus
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.FakeDownloads
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ContentGate
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.SfwStyle
 import io.gitlab.marcosfariasdev.tyba.sharedui.TestHost
 import io.gitlab.marcosfariasdev.tyba.sharedui.UiTest
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalContentGate
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SectionBar
 import io.gitlab.marcosfariasdev.tyba.sharedui.library.sectionDownloadsViewModel
 import io.gitlab.marcosfariasdev.tyba.sharedui.runComposeUiTest
@@ -65,11 +69,11 @@ class DownloadsScreenTest : UiTest() {
 
     private val played = mutableListOf<String>()
 
-    private fun ComposeUiTest.show(repo: FakeDownloads, width: Dp = 900.dp, density: FeedDensity? = null, desktop: Boolean = false, direction: LayoutDirection = LayoutDirection.Ltr) {
+    private fun ComposeUiTest.show(repo: FakeDownloads, width: Dp = 900.dp, density: FeedDensity? = null, desktop: Boolean = false, direction: LayoutDirection = LayoutDirection.Ltr, gate: ContentGate = ContentGate()) {
         val graph = testGraph()
         if (density != null) runBlocking { graph.prefs.set(LayoutScreen.DOWNLOADS.pref, density) }
         val vm = sectionDownloadsViewModel(graph, repo)
-        setContent { TestHost(graph, shell = testShell(rail = desktop, expanded = width >= 600.dp), desktop = desktop) { CompositionLocalProvider(LocalLayoutDirection provides direction) { DownloadsScreen({ played += it.itemId }, width, SectionBar("Downloads", null), vm) } } }
+        setContent { TestHost(graph, shell = testShell(rail = desktop, expanded = width >= 600.dp), desktop = desktop) { CompositionLocalProvider(LocalLayoutDirection provides direction, LocalContentGate provides gate) { DownloadsScreen({ played += it.itemId }, width, SectionBar("Downloads", null), vm) } } }
         waitUntil(timeoutMillis = 5_000) { onAllNodes(hasTestTag("downloads-storage")).fetchSemanticsNodes().isNotEmpty() }
     }
 
@@ -234,6 +238,35 @@ class DownloadsScreenTest : UiTest() {
         show(FakeDownloads(listOf(episode(1, DownloadStatus.DONE), episode(2, DownloadStatus.MISSING))), 400.dp)
         row("Tidewatch").assert(hasStateDescription("File missing")).assert(hasText("File missing", substring = true))
     }
+
+    private val blur = ContentGate(max = ContentRating.PORNOGRAPHIC, sfwMode = true, style = SfwStyle.BLUR)
+
+    // why: a source may rate only some entries, so the first one here says nothing
+    private fun adultSeries(type: ContentType) = listOf(episode(1, DownloadStatus.DONE, type), episode(2, DownloadStatus.DONE, type).copy(contentRating = ContentRating.PORNOGRAPHIC))
+
+    private fun ComposeUiTest.assertNoNames() = listOf("Tidewatch", "The one with").forEach { onAllNodes(hasText(it, substring = true), useUnmergedTree = true).assertCountEquals(0) }
+
+    @Test fun aBlurredSeriesHasNoNameInTheGrid() = runComposeUiTest(900, 800) {
+        show(FakeDownloads(adultSeries(ContentType.VIDEO)), density = FeedDensity.AUTO, gate = blur)
+        onNodeWithTag("downloads-series-tile").assert(hasContentDescription("Adult content, blurred"))
+        assertNoNames()
+    }
+
+    private fun ComposeUiTest.assertBlurredPage(type: ContentType, width: Dp) {
+        show(FakeDownloads(adultSeries(type)), width, gate = blur)
+        assertNoNames()
+        onNodeWithTag("download-row").performClick()
+        waitUntil(timeoutMillis = 5_000) { onAllNodesWithTag("downloads-series").fetchSemanticsNodes().isNotEmpty() }
+        assertNoNames()
+        onNode(hasContentDescription("More options") and hasAnyAncestor(hasTestTag("downloads-series"))).performClick()
+        onNode(hasText("Delete all")).performClick()
+        waitUntil(timeoutMillis = 5_000) { onAllNodes(hasText("This removes 2", substring = true)).fetchSemanticsNodes().isNotEmpty() }
+        assertNoNames()
+    }
+
+    @Test fun aBlurredSeriesHasNoNameOnItsPageOrInItsDialog() = runComposeUiTest(400, 800) { assertBlurredPage(ContentType.VIDEO, 400.dp) }
+
+    @Test fun aBlurredComicsChaptersHaveNoNameInThePane() = runComposeUiTest(900, 800) { assertBlurredPage(ContentType.COMIC, 900.dp) }
 
     @Test fun aSectionOfTheGridCountsOnlyWhatItLists() = runComposeUiTest(900, 800) {
         val sized = DownloadStatus.DONE
