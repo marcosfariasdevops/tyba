@@ -19,6 +19,7 @@ import io.gitlab.marcosfariasdev.tyba.uicore.resources.detail_fact_category
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.detail_fact_creator
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.detail_fact_duration
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.detail_fact_entries
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.detail_fact_genres
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.detail_fact_likes
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.detail_fact_narrator
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.detail_fact_original_title
@@ -27,6 +28,7 @@ import io.gitlab.marcosfariasdev.tyba.uicore.resources.detail_fact_rating
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.detail_fact_source
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.detail_fact_status
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.detail_fact_subscribers
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.detail_fact_tags
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.detail_fact_type
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.detail_fact_views
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.detail_fact_work
@@ -77,7 +79,7 @@ class DetailIdentity(
     val status: PublicationStatus? = null,
     /** The title in the work's own language, for About. */
     val originalTitle: String? = null,
-    /** A wide decorative image over the header; one that does not load leaves no space. */
+    /** A wide decorative image over the header, for a creator (a work has its cover's colour); one that does not load leaves no space. */
     val banner: String? = null,
     /** What the page is or counts, in words, where the fields above cannot say it ("1.2M subscribers", "Media link"). Left out, as a count is, while the content gate blurs the page. */
     val summary: String? = null,
@@ -107,8 +109,8 @@ sealed interface DetailArt {
 
 /**
  * What the user can do. The parts are independent: saving never follows, following never saves, and the bell belongs to a follow.
- * [primary] is the page's one filled button. [secondary] are labelled buttons in order of use (Download, Shuffle, Hide): a header shows at most
- * three labelled buttons with Save and Follow, two below medium, and puts the rest first in the overflow, before [overflow].
+ * [primary] is the page's one filled button. [secondary] are in order of use (Download, Shuffle, Hide): a header has two labelled buttons, Save and
+ * Follow first, then these; the next one is an icon and the rest go first in the overflow, before [overflow].
  */
 @Immutable
 class DetailActions(
@@ -122,8 +124,8 @@ class DetailActions(
 /** The main action and, when it cannot run, why. */
 sealed interface DetailPrimary {
     /**
-     * Opens an entry. [step] and [type] pick the words (Start reading, Continue watching, Listen again). [target] is the entry's short label
-     * (`entryLabel`: "Ch. 12"), never its title, so the button stays short; [resume] says where it resumes and shows under the button.
+     * Opens an entry. [step] and [type] pick the words (Start reading, Continue, Listen again). [target] is the entry's short label
+     * (`entryLabel`: "Ch. 12"), never its title, so the button stays short; [resume] says where in it ("12:30").
      * [label] replaces the words where they do not fit ("Play all"); like every action's label it never names the object, its creator or an entry.
      * A null [type] is for mixed contents, which play.
      */
@@ -169,7 +171,7 @@ class DetailBell(val mode: NotifyMode, val onMode: (NotifyMode) -> Unit, val inI
 class DetailAction(val label: String, val icon: ImageVector, val enabled: Boolean = true, val onClick: () -> Unit)
 
 /**
- * How far the user is. With [term], [finished] entries of [total] ("Finished: 3 of 12 chapters"); without it, a position in one publication
+ * How far the user is. With [term], [finished] entries of [total] ("3 of 12 chapters"); without it, a position in one publication
  * (seconds, pages) that only the bar shows, with [location] as its words ("12:30 of 40:00"). An unknown [total] draws no bar and no percent.
  */
 @Immutable
@@ -186,7 +188,7 @@ class DetailProgress(val finished: Int, val total: Int? = null, val term: EntryT
 class DetailAbout(
     val synopsis: DetailSynopsis? = null,
     val facts: List<DetailFact> = emptyList(),
-    /** The source's genres and tags. */
+    /** The source's genres or tags, a fact of the kind [tagKind]. */
     val tags: List<DetailTag> = emptyList(),
     /** The user's own tags. */
     val myTags: List<String> = emptyList(),
@@ -196,6 +198,8 @@ class DetailAbout(
     val onOpenSource: (() -> Unit)? = null,
     /** What each object the page joins says of itself (a media link's members), one after the other and never merged. */
     val parts: List<DetailPart> = emptyList(),
+    /** What [tags] are called: a work's are its genres. */
+    val tagKind: DetailFactKind = DetailFactKind.TAGS,
 )
 
 /** One joined object's own description; [title] says whose it is and which source gave it. */
@@ -232,6 +236,10 @@ enum class DetailFactKind(val label: StringResource) {
     WORK(CoreRes.string.detail_fact_work),
     CREATOR(CoreRes.string.detail_fact_creator),
     NARRATOR(CoreRes.string.detail_fact_narrator),
+    LANGUAGES(CoreRes.string.langrows_languages),
+    SOURCE(CoreRes.string.detail_fact_source),
+    GENRES(CoreRes.string.detail_fact_genres),
+    TAGS(CoreRes.string.detail_fact_tags),
     TYPE(CoreRes.string.detail_fact_type),
     CATEGORY(CoreRes.string.detail_fact_category),
     YEAR(CoreRes.string.detail_fact_year),
@@ -239,10 +247,8 @@ enum class DetailFactKind(val label: StringResource) {
     STATUS(CoreRes.string.detail_fact_status),
     ENTRIES(CoreRes.string.detail_fact_entries),
     DURATION(CoreRes.string.detail_fact_duration),
-    LANGUAGES(CoreRes.string.langrows_languages),
     RATING(CoreRes.string.detail_fact_rating),
     SUBSCRIBERS(CoreRes.string.detail_fact_subscribers),
     VIEWS(CoreRes.string.detail_fact_views),
     LIKES(CoreRes.string.detail_fact_likes),
-    SOURCE(CoreRes.string.detail_fact_source),
 }

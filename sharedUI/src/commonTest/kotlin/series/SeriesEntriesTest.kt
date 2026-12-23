@@ -235,7 +235,7 @@ globalThis.extension = {
         onNode(hasContentDescription("Mark as read") and hasClickAction() and inBar).performClick()
         waitGone(hasTestTag("chapter-selection"))
         waitUntil(timeoutMillis = 10_000) { runBlocking { read() } == setOf("c1", "c2") }
-        waitFor(hasText("Finished: 2 of 4 chapters"))
+        waitFor(hasText("2 of 4 chapters"))
 
         onNode(chapter(1)).performTouchInput { longClick() }
         waitFor(hasText("1 selected"))
@@ -268,15 +268,15 @@ globalThis.extension = {
     @Test fun nothingReadStartsAtTheFirstChapter() = runComposeUiTest(420, 2000) {
         open(seededGraph())
         waitFor(hasText("Start reading · Vol. 1 Ch. 1", substring = true) and hasClickAction())
-        waitFor(hasText("Finished: 0 of 4 chapters"))
+        waitFor(hasText("0 of 4 chapters"))
     }
 
     @Test fun aChapterPartReadIsWhatContinues() = runComposeUiTest(420, 2000) {
         history(3, finished = true)
         history(4, finished = false)
         open(seededGraph(), listed = 4)
-        waitFor(hasText("Continue reading · Vol. 2 Ch. 4", substring = true) and hasClickAction())
-        waitFor(hasText("Finished: 1 of 4 chapters"))
+        waitFor(hasText("Continue · Vol. 2 Ch. 4", substring = true) and hasClickAction())
+        waitFor(hasText("1 of 4 chapters"))
         assertEquals(setOf("c3"), runBlocking { read() })
     }
 }

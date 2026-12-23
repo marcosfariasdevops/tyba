@@ -84,12 +84,12 @@ globalThis.extension = {
         onAllNodesWithTag("detail-section").assertCountEquals(2)
         onAllNodesWithText("Lantern Films").assertCountEquals(1)
         onNodeWithText("1.2K subscribers").assertExists()
-        onNodeWithText("Lamp Source").assertExists()
         onNodeWithText("Short pieces about lamps.").assertDoesNotExist()
         onNodeWithTag("detail-tab-about").performClick()
         waitForIdle()
         onNodeWithText("Short pieces about lamps.").assertExists()
         onNodeWithText("lamps").assertExists()
+        onNodeWithText("Lamp Source").assertExists()
         onNodeWithText("Open in browser").assertExists()
     }
 
@@ -146,7 +146,7 @@ globalThis.extension = {
     @Test fun followingOnAMaskedPageNamesNoOneAndOffersNoMediaLink() = runComposeUiTest(420, 1000) {
         open(remoteGraph(), remote, gate = ContentGate(sfwMode = true, adultSources = setOf(remote.source)))
         waitUntilAtLeastOneExists(hasTestTag("detail-secondary"), 10_000)
-        onNode(hasContentDescription("More options") and hasAnyAncestor(hasTestTag("detail-actions"))).assertDoesNotExist()
+        onNode(hasContentDescription("More options") and hasAnyAncestor(hasTestTag("detail-more"))).assertDoesNotExist()
         onNodeWithTag("detail-follow").performClick()
         waitUntilAtLeastOneExists(hasTestTag("subscribe-dialog"), 5_000)
         onAllNodes(item("Lantern Films"), useUnmergedTree = true).assertCountEquals(0)

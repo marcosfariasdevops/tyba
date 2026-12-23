@@ -1,8 +1,8 @@
 package io.gitlab.marcosfariasdev.tyba.sharedui.library
 
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
@@ -17,10 +17,7 @@ import androidx.compose.material.icons.filled.AutoStories
 import androidx.compose.material.icons.filled.ClearAll
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.DeleteSweep
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.NavigationDrawerItem
-import androidx.compose.material3.Text
 import androidx.compose.material3.adaptive.layout.PaneExpansionAnchor
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -35,10 +32,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.role
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.vinceglb.filekit.dialogs.FileKitType
@@ -96,6 +89,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.nav_library
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.queue_clear
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.queue_clear_title
 import io.gitlab.marcosfariasdev.tyba.sharedui.tracking.CollectionList
+import io.gitlab.marcosfariasdev.tyba.sharedui.tracking.SectionItem
 import io.gitlab.marcosfariasdev.tyba.sharedui.tracking.TrackingListItems
 import io.gitlab.marcosfariasdev.tyba.sharedui.tracking.TrackingScreen
 import io.gitlab.marcosfariasdev.tyba.sharedui.tracking.TrackingViewModel
@@ -147,20 +141,27 @@ internal fun LibraryScreen(
             modifier = modifier,
             listWidth = Sizes.sideNav,
             anchors = LibraryPaneAnchors,
-            list = {
+            cardGap = Spacing.sm,
+            list = { pane ->
+                // why: a card's list has the room its bar leaves above it; a phone's bar has a colour of its own, which the first heading would touch
+                val padding = PaddingValues(start = Spacing.sm, top = if (pane.twoPane) 0.dp else Spacing.sm, end = maxOf(Spacing.sm, pane.handleReach), bottom = Spacing.xs)
                 Column(Modifier.fillMaxSize()) {
                     val nav = LocalShell.current.nav
                     val openBookFile = rememberBookFilePicker(viewModel::importBook) { hash, title -> nav.openSeries(SeriesRoute(LOCAL_SOURCE, hash, title)) }
-                    AppBar(stringResource(Res.string.nav_library)) {
-                        SfwAction(state.sfw, viewModel::setSfw)
-                        OverflowAction { close ->
-                            OverflowItem(stringResource(Res.string.local_open_file), Icons.Default.AutoStories) {
-                                close()
-                                openBookFile()
+                    // why: the title starts where the icons and headings under it do, also on a phone, whose margin is narrower
+                    CompositionLocalProvider(LocalGridMargin provides Spacing.xl) {
+                        AppBar(stringResource(Res.string.nav_library)) {
+                            SfwAction(state.sfw, viewModel::setSfw)
+                            OverflowAction { close ->
+                                OverflowItem(stringResource(Res.string.local_open_file), Icons.Default.AutoStories) {
+                                    close()
+                                    openBookFile()
+                                }
                             }
                         }
                     }
-                    SectionList(tracked, section, trackList, margin, select, viewModel::pickStatus, viewModel::pickTag)
+                    // why: on one pane no section is open beside the list, so none is marked
+                    SectionList(tracked, section.takeIf { pane.twoPane }, trackList, padding, select, viewModel::pickStatus, viewModel::pickTag)
                 }
             },
             detail = { key, pane ->
@@ -192,19 +193,16 @@ private val LibraryPaneAnchors = listOf(
 @Composable
 private fun SectionList(
     tracked: List<TrackedWork>,
-    selected: LibrarySection,
+    selected: LibrarySection?,
     trackList: CollectionList,
-    margin: Dp,
+    padding: PaddingValues,
     onSelect: (LibrarySection) -> Unit,
     onTrack: (TrackStatus) -> Unit,
     onTag: (String) -> Unit,
 ) {
     val scroll = rememberScrollState()
     Box(Modifier.fillMaxSize()) {
-        Column(
-            Modifier.fillMaxSize().verticalScroll(scroll).padding(horizontal = margin - Spacing.sm, vertical = Spacing.md).selectableGroup(),
-            verticalArrangement = Arrangement.spacedBy(Spacing.xs),
-        ) {
+        Column(Modifier.fillMaxSize().verticalScroll(scroll).padding(padding).selectableGroup()) {
             val open = when (selected) {
                 LibrarySection.WORKS -> CollectionList()
                 LibrarySection.TRACKING -> trackList
@@ -212,13 +210,7 @@ private fun SectionList(
             }
             TrackingListItems(tracked, open, { onSelect(LibrarySection.WORKS) }, onTrack, onTag)
             LibrarySection.entries.filter { it != LibrarySection.WORKS && it != LibrarySection.TRACKING }.forEach { s ->
-                NavigationDrawerItem(
-                    label = { Text(stringResource(s.label)) },
-                    selected = s == selected,
-                    onClick = { onSelect(s) },
-                    icon = { Icon(s.icon, null) },
-                    modifier = Modifier.semantics { role = Role.RadioButton },
-                )
+                SectionItem(stringResource(s.label), s.icon, s == selected, { onSelect(s) })
             }
         }
         ListScrollbar(scroll, Modifier.align(Alignment.CenterEnd).fillMaxHeight())

@@ -51,7 +51,7 @@ internal fun richDetail(
         banner = banner,
     ),
     actions = DetailActions(
-        primary = DetailPrimary.Ready(DetailStep.CONTINUE, ContentType.COMIC, "Ch. 4", "Page 7 of 24", onClick = calls.on("primary")),
+        primary = DetailPrimary.Ready(DetailStep.CONTINUE, ContentType.COMIC, "Ch. 4", "12:30", onClick = calls.on("primary")),
         save = DetailSave("Reading", onClick = calls.on("save")),
         follow = DetailFollow(followed, { calls.made += "follow $it" }, DetailBell(NotifyMode.DEFAULT, { calls.made += "bell $it" }, true) { calls.made += "inbox $it" }),
         secondary = listOf(DetailAction("Download chapters", Icons.Default.Download, onClick = calls.on("download"))),
@@ -65,6 +65,7 @@ internal fun richDetail(
         myTags = listOf("rainy days"),
         libraryEntry = { Text("Score 8 of 10") },
         onOpenSource = calls.on("source"),
+        tagKind = DetailFactKind.GENRES,
     ),
 )
 

@@ -42,6 +42,6 @@ These starters in `journeys/` belong to a feature but are not walked through in 
 
 - `browse-search-desktop.journey`, `browse-search-phone.journey`: the adaptive Browse search (a full-screen search view on a phone, a docked dropdown on desktop). Feature: Browse and search.
 - `feed-adaptive-desktop.journey`, `feed-adaptive-tablet.journey`, `feed-adaptive-phone.journey`: the Feed's navigation, chips and `View` menu at each window size. Feature: Feed.
-- `series.journey`, `series-continue.journey`: a series from Browse's "Latest episodes" section, adding it to the library and following it, then Start watching and Continue watching on its page (docs/library.md). Feature: Library.
+- `series.journey`, `series-continue.journey`: a series from Browse's "Latest episodes" section, adding it to the library and following it, then Start watching and Continue on its page (docs/library.md). Feature: Library.
 - `tracking-desktop.journey`, `tracking-phone.journey`: adding a series to the library from its page, marking an episode watched and finding it in Library's lists and Statistics (docs/library.md). Feature: Library.
 - `perf-*.journey`: frame and heap timings, described in SKILL.md under Evidence.

@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyGridScope
 import androidx.compose.foundation.lazy.grid.items
@@ -146,12 +147,11 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.ReorderableItems
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SectionsFactory
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SeriesItemsUi
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SeriesRoute
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.Sizes
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SourceBadge
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Spacing
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Terms
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ViewAction
-import io.gitlab.marcosfariasdev.tyba.sharedui.core.atLeastMedium
-import io.gitlab.marcosfariasdev.tyba.sharedui.core.barScroll
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.creatorLine
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.entryLabel
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.gridLayout
@@ -162,7 +162,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.loadingSkeletons
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.masked
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.memberTypeLabel
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.pageProgress
-import io.gitlab.marcosfariasdev.tyba.sharedui.core.paneSizeClass
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.relativeTime
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberBarScroll
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberSeriesBody
@@ -447,14 +446,15 @@ private fun MediaLinkContent(state: MediaLinkUiState, items: MediaLinkItems, fil
                     model,
                     "link",
                     onSfwOff = events.onSfwOff,
-                    bar = { title ->
-                        AppBar(title, onBack = onBack, scroll = scroll) {
+                    bar = { bar ->
+                        AppBar(bar.title, onBack = onBack, scroll = scroll, container = bar.container) {
                             // why: the View button is only for the card grids
                             if (series == null) ViewAction(LayoutScreen.CHANNEL, density, width, events.onDensity)
+                            bar.actions()
                         }
                         LoadingBar(state.loading || members.any { it.loading } || channel?.state?.loading == true)
                     },
-                    modifier = Modifier.barScroll(scroll),
+                    barScroll = scroll,
                     contents = contents,
                     refreshing = state.refreshing,
                     onRefresh = events.onRefresh,
@@ -604,7 +604,7 @@ private fun LazyGridScope.memberItem(m: MemberState, sources: InstalledSources, 
                         follow = DetailFollow(v.followed, { follow -> if (follow) events.onFollow(v.key) else onUnfollow() }),
                         secondary = listOf(DetailAction(stringResource(open), Icons.AutoMirrored.Filled.ArrowForward, onClick = onOpen)),
                     ),
-                    wide = paneSizeClass(layout.width).atLeastMedium,
+                    Modifier.widthIn(max = Sizes.textMax),
                 )
             }
             m.error?.let { e ->

@@ -220,6 +220,7 @@ class MediaLinkScreenTest : UiTest() {
         // why: editing the link needs its members' names, avatars and sources, which are what the page masks
         onNodeWithText("Edit members").assertDoesNotExist()
         onNodeWithTag("detail-actions").assertDoesNotExist()
+        onNodeWithTag("detail-more").assertDoesNotExist()
     }
 
     @Test fun aDialogClosedByTheMaskStaysClosedOnceTheMaskGoes() = runComposeUiTest(420, 1000) {

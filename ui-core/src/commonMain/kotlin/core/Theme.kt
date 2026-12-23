@@ -191,6 +191,7 @@ object Motion {
 }
 
 object Sizes {
+    val touchTarget = 48.dp
     val rowThumbnail = 128.dp // width; height follows 16:9
     val rowThumbnailMax = 240.dp // a media list's artwork grows with its column up to this
     val chapterThumbnail = 112.dp // width; height follows 16:9
@@ -211,7 +212,7 @@ object Sizes {
     val postColumn = 440.dp // minimum width of a column of community posts
     val formMax = 720.dp // settings and forms
     val settingsNav = 320.dp // the category list pane of two-pane Settings, where each hint gets two lines
-    val sideNav = 240.dp // a desktop screen's side list (Library sections)
+    val sideNav = 264.dp // a desktop screen's side list (Library sections)
     val textMax = 420.dp
     val floatingPlayer = 360.dp
     val snackbarMax = 600.dp // why: Material's widest snackbar, which the mini-player's lift assumes

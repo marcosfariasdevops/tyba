@@ -16,6 +16,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ContentGate
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.MaxContentRatingPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.SfwModePref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.SfwStyle
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.inbox.follow
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.inbox.inboxEvent
 import io.gitlab.marcosfariasdev.tyba.testing.pendingEvent
 import io.gitlab.marcosfariasdev.tyba.testing.publish
 import io.gitlab.marcosfariasdev.tyba.testing.testGraph
@@ -141,6 +143,36 @@ class HighlightsTest {
         assertEquals(mapOf(HighlightKind.SERIES to listOf("mixed")), alsoNew(FeedKind.VIDEOS))
         assertEquals(mapOf(HighlightKind.VIDEOS to listOf("videos", "mixed")), alsoNew(FeedKind.SERIES))
         assertEquals(mapOf(HighlightKind.SERIES to listOf("mixed"), HighlightKind.VIDEOS to listOf("videos", "mixed")), alsoNew(FeedKind.COMICS))
+    }
+
+    @Test fun anExcludedSourceLeavesBothTheHighlightsAndAlsoNew() = runBlocking<Unit> {
+        val l = testGraph()
+        l.db.subscriptions().upsert(Subscription("s", "hourly", "hourly", uploadGapMillis = HOUR_MILLIS, family = "VIDEO"))
+        for (source in listOf("s", "t")) l.db.subscriptions().upsert(Subscription(source, "pod", "Pod $source", uploadGapMillis = 90 * DAY_MILLIS, family = "PODCAST"))
+        l.publish(listOf(item("hourly", "h1", ContentType.VIDEO, 300), item("pod", "p1", ContentType.PODCAST, 200), item("pod", "p2", ContentType.PODCAST, 100).copy(source = "t")))
+        val highlights = l.get<FeedHighlights>()
+
+        suspend fun sources(excluded: Set<String>) = listOf(highlights.highlights(excluded), highlights.alsoNew(FeedKind.VIDEOS, excluded)).map { groups -> groups.first().flatMap { it.entries }.map { it.key.source } }
+        assertEquals(listOf(listOf("s", "t"), listOf("s", "t")), sources(emptySet()))
+        assertEquals(listOf(listOf("t"), listOf("t")), sources(setOf("s")))
+        assertEquals(listOf(emptyList(), emptyList()), sources(setOf("s", "t")))
+        assertEquals(listOf(listOf("s", "t"), listOf("s", "t")), sources(setOf("gone")))
+    }
+
+    /** As in Recent and the Inbox: an entry is not lost because the copy that stood for it is on the source left out. */
+    @Test fun anEntryKeepsItsOtherCopyWhileTheSourceOfTheBestOneIsExcluded() = runBlocking<Unit> {
+        val l = testGraph()
+        l.follow("a", "best")
+        l.follow("b", "mirror")
+        l.db.subscriptions().upsert(Subscription("b", "mirror", "Mirror", uploadGapMillis = 30 * DAY_MILLIS, family = "PODCAST"))
+        l.db.inbox().insertIgnore(
+            listOf("a" to "best", "b" to "mirror").map { (source, creator) -> inboxEvent("e-$source", source = source, subCreatorId = creator, entryKey = "a:e-a").copy(type = ContentType.PODCAST, publishedAtMillis = 100) },
+        )
+        val highlights = l.get<FeedHighlights>()
+
+        suspend fun entries(excluded: Set<String>) = highlights.alsoNew(FeedKind.VIDEOS, excluded).first().flatMap { it.entries }.filter { it.key.source == "b" }.sumOf { it.newItems }
+        assertEquals(0, entries(emptySet()))
+        assertEquals(1, entries(setOf("a")))
     }
 
     @Test fun noDrownedSubscriptionsMakeNoGroups() {
