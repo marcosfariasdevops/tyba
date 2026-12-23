@@ -347,7 +347,7 @@ private fun EntryList(entries: List<HistoryEntry>, state: HistoryUiState, layout
     }
 }
 
-/** The card of [shown]; in a justified row ([cell]) an entry of a work goes by the work's name and cover, and any other opened [today] says how long ago. */
+/** The card of [shown]; in a justified row ([cell]) an entry of a work goes by the work's name and cover (custom first, then the poster), and any other opened [today] says how long ago. */
 @Composable
 private fun HistoryCard(shown: ShownRow, state: HistoryUiState, layout: GridLayout, cell: JustifiedCell?, today: Boolean, events: HistoryEvents, onPlay: (PlayItem) -> Unit) {
     val r = shown.row
@@ -387,9 +387,13 @@ private fun HistoryCard(shown: ShownRow, state: HistoryUiState, layout: GridLayo
         )
     } else if (cell != null && work != null) {
         val family = e.type.feedKind(series = true)
-        val place = entryPlace(e)
+        val cover = state.art.cover(e.source, work.seriesId)
+        val poster = state.art.poster(e.source, work.seriesId)
+        // why: the card stands for the work, so the work's artwork goes before the image pinned for this one entry of it
+        val shownUi = remember(ui, cover, poster) { MediaItemUi(item, ui.status, ui.queued, cover ?: ui.pinnedThumbnail.takeIf { poster == null }) }
+        val place = listOfNotNull(partPosition(e), entryPlace(e)).joinToString(" · ").ifEmpty { null }
         MediaEntry(
-            ui,
+            shownUi,
             events.menu,
             { onPlay(item) },
             layout,
@@ -399,7 +403,7 @@ private fun HistoryCard(shown: ShownRow, state: HistoryUiState, layout: GridLayo
             badge = stringResource(family.itemLabel).takeIf { state.filter.picks.quickFamily != family },
             source = extras.source,
             shape = r.shape,
-            art = state.art.poster(e.source, work.seriesId),
+            art = poster,
             actions = actions,
             copies = extras.copies,
             cell = cell,
@@ -492,17 +496,22 @@ private fun comicFacts(e: HistoryEntry): List<CardFact> = listOfNotNull(
 
 private fun runKey(r: HistoryRow.Run): String = "run/${r.latest.source}/${checkNotNull(r.latest.entry).seriesId}/${r.latest.itemId}"
 
-/** "Part 3 of 12 · Creator" for a multi-part item (partIndex is 1-based), else the creator; an entry names "Series · S2 E5" in its place. */
+/** "Part 3 of 12 · Creator" for a multi-part item, else the creator; an entry names "Series · S2 E5" in its place. */
 @Composable
 internal fun historyMeta(e: HistoryEntry, copies: List<FeedItem> = emptyList()): String? {
     val creator = e.toPlayItem().channelTargets(copies).map { it.creator }.channelLabel().ifEmpty { e.creatorName }
     val who = listOfNotNull(e.entry?.let { entryMeta(it, Terms.of(e.type)) } ?: creator, pageProgress(e)).joinToString(" · ").ifEmpty { null }
-    val count = e.partCount?.takeIf { it >= 2 } ?: return who
+    return listOfNotNull(partPosition(e), who).joinToString(" · ").ifEmpty { null }
+}
+
+/** "Part 3 of 12" for a multi-part item (partIndex is 1-based), in what its parts are called; null for any other. */
+@Composable
+private fun partPosition(e: HistoryEntry): String? {
+    val count = e.partCount?.takeIf { it >= 2 } ?: return null
     val res = when {
         e.type == ContentType.AUDIOBOOK -> CoreRes.string.chapters_position
         e.partsKind == "episodes" -> CoreRes.string.episodes_position
         else -> CoreRes.string.parts_position
     }
-    val label = stringResource(res, e.partIndex ?: 1, count)
-    return listOfNotNull(label, who).joinToString(" · ")
+    return stringResource(res, e.partIndex ?: 1, count)
 }
