@@ -656,7 +656,7 @@ class CreatorAvatar(val url: String?)
 
 /**
  * The one item menu: a bottom sheet on touch layouts and a 360dp card at the pointer otherwise. A header with the thumbnail, title and channel, a row of quick actions,
- * then [extra] and the rest of what [menu] (a ViewModel's `ItemActions.menuEvents`) offers as rows.
+ * then [extra] and the rest of what [menu] (a ViewModel's `ItemActions.menuEvents`) offers as rows. [blurred] masks the header of an item whose own rating would not.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -670,7 +670,9 @@ fun ItemMenu(
     creatorLink: Boolean = true,
     menuSection: (@Composable ColumnScope.(dismiss: () -> Unit) -> Unit)? = null,
     copies: List<FeedItem> = emptyList(),
+    blurred: Boolean = false,
 ) {
+    val masked = blurred || rememberVisibility(item) == ContentVisibility.BLUR
     val targets = remember(item, copies) { item.channelTargets(copies) }
     var channelsDialog by remember(item.source, item.itemId) { mutableStateOf<List<ChannelTarget>?>(null) }
     val channel = if (creatorLink) rememberItemChannelAction(item, targets) { channelsDialog = it } else null
@@ -710,11 +712,11 @@ fun ItemMenu(
         val titles = cardTitles
         if (touch) {
             ModalBottomSheet(onDismiss) {
-                ItemMenuBody(item, extra, channel, channelName, offered, onDismiss, run, Modifier.padding(bottom = Spacing.xxl), menuSection, titles, showOriginal, showTranslation, onThumbnails = { variantsOpen = true })
+                ItemMenuBody(item, masked, extra, channel, channelName, offered, onDismiss, run, Modifier.padding(bottom = Spacing.xxl), menuSection, titles, showOriginal, showTranslation, onThumbnails = { variantsOpen = true })
             }
         } else {
             DropdownMenu(true, onDismiss, shape = MaterialTheme.shapes.extraLarge) {
-                ItemMenuBody(item, extra, channel, channelName, offered, onDismiss, run, Modifier.width(360.dp), menuSection, titles, showOriginal, showTranslation, onThumbnails = { variantsOpen = true })
+                ItemMenuBody(item, masked, extra, channel, channelName, offered, onDismiss, run, Modifier.width(360.dp), menuSection, titles, showOriginal, showTranslation, onThumbnails = { variantsOpen = true })
             }
         }
     }
@@ -732,6 +734,7 @@ private fun ItemOffer.isQuick() = this is ItemOffer.PlayNext || this is ItemOffe
 @Composable
 private fun ItemMenuBody(
     item: PlayItem,
+    blurred: Boolean,
     extra: List<ItemAction>,
     channel: (() -> Unit)?,
     channelName: String?,
@@ -748,7 +751,6 @@ private fun ItemMenuBody(
     val shown = rememberBranded(item)
     val context = LocalPlatformContext.current
     val title = rememberCardTitle(item, shown.title)
-    val blurred = rememberVisibility(item) == ContentVisibility.BLUR
     val blurredLabel = stringResource(CoreRes.string.sfw_blurred)
     val quick = listOfNotNull(
         offered.firstOrNull { it is ItemOffer.PlayNext },
