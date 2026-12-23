@@ -21,6 +21,7 @@ import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -204,7 +205,7 @@ class FeedHighlightsTest : UiTest() {
         onNodeWithTag("feed-mode-inbox").assertIsSelected()
     }
 
-    @Test fun closingThePaneHidesItUntilTheViewMenuBringsItBack() = runComposeUiTest(1300, 900) {
+    @Test fun closingThePaneHidesItUntilTheOverflowBringsItBack() = runComposeUiTest(1300, 900) {
         val lib = seeded(drowned = true)
         setContent { TestHost(lib, shell = testShell(rail = true)) { FeedScreen({}, onOpenSubscriptions = {}) } }
         waitUntilAtLeastOneExists(hasTestTag("feed-highlights-close"))
@@ -212,12 +213,24 @@ class FeedHighlightsTest : UiTest() {
         waitUntil { onAllNodes(hasTestTag("feed-highlights-pane")).fetchSemanticsNodes().all { it.boundsInRoot.isEmpty } }
         assertEquals(false, runBlocking { lib.prefs.prefValue(AlsoNewPref) })
 
-        onNodeWithContentDescription("View").performClick()
+        onNodeWithContentDescription("More options").performClick()
         waitUntilAtLeastOneExists(hasTestTag("feed-also-new-switch"))
         onNodeWithTag("feed-also-new-switch").assertIsOff().performClick()
 
         waitUntil { onAllNodes(hasTestTag("feed-highlight-work-rss-weekly")).fetchSemanticsNodes().any { !it.boundsInRoot.isEmpty } }
         assertEquals(true, runBlocking { lib.prefs.prefValue(AlsoNewPref) })
+    }
+
+    @Test fun theInboxOffersNoAlsoNewInTheOverflow() = runComposeUiTest(1300, 900) {
+        val lib = seeded(drowned = true)
+        setContent { TestHost(lib, shell = testShell(rail = true)) { FeedScreen({}, onOpenSubscriptions = {}) } }
+        waitUntilAtLeastOneExists(hasTestTag("feed-mode-inbox"))
+        onNodeWithTag("feed-mode-inbox").performClick()
+        waitUntilAtLeastOneExists(hasTestTag("feed-inbox-group-publisher/rss/weekly"))
+        // why: every group's card has a menu of its own, under the bar's
+        onAllNodes(hasContentDescription("More options")).onFirst().performClick()
+        waitUntilAtLeastOneExists(hasText("Refresh all"))
+        onNodeWithTag("feed-also-new-switch").assertDoesNotExist()
     }
 
     @Test fun aHiddenAlsoNewLeavesNoRowOnANarrowWindow() = runComposeUiTest(500, 900) {
