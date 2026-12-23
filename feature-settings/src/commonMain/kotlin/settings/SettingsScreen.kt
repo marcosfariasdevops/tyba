@@ -311,7 +311,7 @@ private fun CategoryItem(category: SettingsCategory, picked: SettingsCategory?, 
     var focused by remember { mutableStateOf(false) }
     var pointed by remember { mutableStateOf(false) }
     // why: the page beside the list shows what the open category holds, and a click leaves the focus on it: its tooltip would stay over its neighbour and take the click meant for it. Turning the box's input off instead builds the item anew in the middle of a press, and the click is lost
-    LaunchedEffect(open, tip.isVisible) { if (open || (focused && !keyboard && !pointed)) tip.dismiss() }
+    SideEffect(open, tip.isVisible) { if (open || (focused && !keyboard && !pointed)) tip.dismiss() }
     TooltipBox(
         positionProvider = TooltipDefaults.rememberTooltipPositionProvider(TooltipAnchorPosition.Above),
         tooltip = { PlainTooltip { Text(hint) } },

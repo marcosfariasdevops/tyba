@@ -47,6 +47,7 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -97,14 +98,17 @@ import kotlin.math.roundToInt
 
 /** The width of the window; a reader covers all of it. */
 @Composable
+@ReadOnlyComposable
 internal fun readerWidth(): Dp = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.width.toDp() }
 
 /** Whether the bars float over the page as pills; on a compact window they are docked to its edges. */
 @Composable
+@ReadOnlyComposable
 internal fun barsFloat(): Boolean = paneSizeClass(readerWidth()).atLeastMedium
 
 /** Whether a floating top bar has room for every action as a button, with [beside] taken by an open panel; the desktop window's own buttons take some of a medium one. */
 @Composable
+@ReadOnlyComposable
 private fun barHoldsActions(beside: Dp): Boolean = paneSizeClass(readerWidth() - beside).let { it.atLeastExpanded || (it.atLeastMedium && LocalWindowControls.current == null) }
 
 /** What the bottom bar takes from the window's bottom edge, its margin included. */
@@ -226,6 +230,7 @@ private fun Modifier.keepsPointer(): Modifier = pointerInput(Unit) {}
 /** The docked top bar's height: [DOCKED_TOP_BAR], or more when enlarged text needs it. */
 // why: Material's bar has a fixed height, which would cut the second line at a large font scale
 @Composable
+@ReadOnlyComposable
 private fun dockedTopBarHeight(): Dp = with(LocalDensity.current) {
     MaterialTheme.typography.titleMedium.lineHeight.toDp() + MaterialTheme.typography.bodySmall.lineHeight.toDp() + Spacing.sm
 }.coerceAtLeast(DOCKED_TOP_BAR)
@@ -306,7 +311,7 @@ internal fun RowScope.ReaderSlider(
     rtl: Boolean,
     onSeek: (Int) -> Unit,
     label: @Composable (Int) -> String,
-    modifier: Modifier = Modifier,
+    sliderModifier: Modifier = Modifier,
     before: @Composable (Int) -> Unit = {},
     after: @Composable (Int) -> Unit = {},
 ) {
@@ -324,7 +329,7 @@ internal fun RowScope.ReaderSlider(
             Slider(
                 value = dragging ?: value.toFloat(),
                 onValueChange = { dragging = it },
-                modifier = modifier.weight(1f).semantics { contentDescription = description },
+                modifier = sliderModifier.weight(1f).semantics { contentDescription = description },
                 enabled = enabled,
                 onValueChangeFinished = {
                     dragging?.let { onSeek(it.roundToInt()) }

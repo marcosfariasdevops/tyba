@@ -17,10 +17,12 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -58,9 +60,10 @@ internal fun ReaderChapters(current: PlayItem, terms: Terms, load: suspend (furt
     var asks by remember { mutableIntStateOf(0) }
     var loading by remember { mutableStateOf(true) }
     var found by remember { mutableStateOf<ReaderChapterList?>(null) }
+    val read by rememberUpdatedState(load)
     LaunchedEffect(asks) {
         loading = true
-        found = load(asks > 0)
+        found = read(asks > 0)
         loading = false
     }
     ReaderPanel(stringResource(terms.entry.titleRes()), stringResource(CoreRes.string.common_close), onDismiss, Modifier.testTag("reader-chapters")) { close ->
@@ -110,7 +113,7 @@ private fun ChapterRows(list: ReaderChapterList, current: PlayItem, terms: Terms
 /** The pages not loaded, in their place: more on their way once this comes into view, else what stopped them and the button that goes on. */
 private fun LazyListScope.chapterRest(list: ReaderChapterList, loading: Boolean, onMore: () -> Unit) = item(key = REST) {
     val waits = list.end != ChapterListEnd.MORE
-    if (!loading && !waits) LaunchedEffect(list) { onMore() }
+    if (!loading && !waits) SideEffect(list) { onMore() }
     Column(Modifier.fillMaxWidth().padding(horizontal = Spacing.gutter, vertical = Spacing.md), Arrangement.Center, Alignment.CenterHorizontally) {
         if (loading || !waits) {
             LoadingIndicator()
