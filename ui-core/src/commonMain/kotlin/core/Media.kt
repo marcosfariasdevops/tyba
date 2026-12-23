@@ -1354,10 +1354,11 @@ fun MediaRow(
 @Composable
 private fun CardAvatar(name: String, avatar: CreatorAvatar, modifier: Modifier = Modifier, size: Dp = 28.dp, source: String? = null) = Box(modifier) { Box(Modifier.testTag("card-avatar")) { Box(Modifier.clearAndSetSemantics {}) { Avatar(name, avatar.url, size, source = source) } } }
 
-class GridLayout(val density: FeedDensity, val width: Dp, multiColumnList: Boolean = true, margin: Dp = Spacing.gutter, fixedColumns: Int? = null, compactWindow: Boolean = false) {
+/** The columns of a grid [width] wide and what follows from them. A list's rows stop growing at `Sizes.listMax` and stay centred, unless it [fills] the width. */
+class GridLayout(val density: FeedDensity, val width: Dp, multiColumnList: Boolean = true, margin: Dp = Spacing.gutter, fixedColumns: Int? = null, compactWindow: Boolean = false, val fills: Boolean = false) {
     val list = density.list
     val columns = fixedColumns ?: if (list && !multiColumnList) 1 else feedColumns(density, width.value.toInt(), compactWindow = compactWindow)
-    private val rowWidth = if (list) minOf(width / columns, Sizes.listMax) else 0.dp
+    private val rowWidth = if (list) minOf(width / columns, if (fills) width else Sizes.listMax) else 0.dp
 
     // why: side-by-side or wide list columns have room for card-like rows with bigger artwork; a phone keeps edge-to-edge rows
     val cardRows = list && (columns > 1 || paneSizeClass(rowWidth).atLeastMedium)
@@ -1392,7 +1393,7 @@ private val LocalSkeletonDelay = compositionLocalOf<State<Boolean>?> { null }
 fun MediaGrid(layout: GridLayout, state: LazyGridState = rememberLazyGridState(), margin: Dp = LocalGridMargin.current, plan: JustifiedPlan? = null, content: LazyGridScope.() -> Unit) {
     val edge = maxOf(0.dp, margin - if (plan == null) Spacing.sm else plan.gap / 2)
     val centred = maxOf(edge, (layout.width - Sizes.singleCardMax) / 2 - Spacing.sm)
-    val listSide = maxOf(0.dp, (layout.width - Sizes.listMax * layout.columns) / 2)
+    val listSide = if (layout.fills) 0.dp else maxOf(0.dp, (layout.width - Sizes.listMax * layout.columns) / 2)
     val padding = when {
         layout.list -> maxOf(listSide, if (layout.cardRows) edge else 0.dp).let { PaddingValues(start = it, end = it, bottom = Spacing.lg) }
         layout.columns == 1 && plan == null -> PaddingValues(start = centred, end = centred, bottom = Spacing.lg)

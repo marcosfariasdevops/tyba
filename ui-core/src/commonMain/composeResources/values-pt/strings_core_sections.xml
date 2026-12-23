@@ -9,8 +9,6 @@
     <string name="series_arc_restore">Restaurar arcos da fonte</string>
     <string name="series_arc_restore_body">Seus arcos desta série são excluídos e os arcos da fonte voltam a aparecer.</string>
     <string name="series_arc_move">Mover para o arco</string>
-    <string name="series_arc_organize_over_source">Também sobre os arcos da fonte</string>
-    <string name="series_arc_organize_own">Seus próprios arcos aparecem no lugar. Restaure os arcos da fonte para usar estes grupos.</string>
     <string name="series_parts">Partes</string>
     <string name="series_part_download">Baixar parte</string>
     <string name="series_part_new">Nova parte</string>
@@ -21,7 +19,23 @@
     <string name="series_part_restore">Restaurar partes da fonte</string>
     <string name="series_part_restore_body">Suas partes desta série são excluídas e as partes da fonte voltam a aparecer.</string>
     <string name="series_part_move">Mover para a parte</string>
-    <string name="series_part_organize_over_source">Também sobre as partes da fonte</string>
-    <string name="series_part_organize_own">Suas próprias partes aparecem no lugar. Restaure as partes da fonte para usar estes grupos.</string>
     <string name="series_group_range_hint">Os itens desse intervalo entram no grupo. Um item que você moveu à mão fica onde você o pôs.</string>
+    <string name="series_arc_organize">Organizar arcos</string>
+    <string name="series_arc_organize_source">Arcos da fonte</string>
+    <string name="series_arc_organize_none">Esta fonte não informa os arcos.</string>
+    <string name="series_arc_organize_ignores">Ignora os arcos da fonte</string>
+    <string name="series_arc_organize_own">Meus arcos</string>
+    <plurals name="series_arc_count">
+        <item quantity="one">%1$d arco</item>
+        <item quantity="other">%1$d arcos</item>
+    </plurals>
+    <string name="series_part_organize">Organizar partes</string>
+    <string name="series_part_organize_source">Partes da fonte</string>
+    <string name="series_part_organize_none">Esta fonte não informa as partes.</string>
+    <string name="series_part_organize_ignores">Ignora as partes da fonte</string>
+    <string name="series_part_organize_own">Minhas partes</string>
+    <plurals name="series_part_count">
+        <item quantity="one">%1$d parte</item>
+        <item quantity="other">%1$d partes</item>
+    </plurals>
 </resources>

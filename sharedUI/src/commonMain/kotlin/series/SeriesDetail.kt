@@ -9,7 +9,7 @@ import androidx.compose.material.icons.filled.Link
 import androidx.compose.material.icons.filled.Restore
 import androidx.compose.material.icons.filled.Shuffle
 import androidx.compose.material.icons.filled.Translate
-import androidx.compose.material.icons.filled.Tune
+import androidx.compose.material.icons.outlined.Folder
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -29,6 +29,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.frequency
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.cardShape
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.progress
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.series.ShelfWalk
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.TrackerService
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.updates.NotifyMode
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ChannelRoute
@@ -329,12 +330,14 @@ private fun overflow(state: SeriesUiState, body: SeriesBody, isLocal: Boolean, e
     val loaded = state.info != null
     // why: a book on this device is one entry, so there is nothing in it to group
     val volumes = body.shelved && !isLocal
+    // why: until every entry is walked it is not known whether the source sets groups, which the dialog starts from
+    val walking = body.shelfState?.walk == ShelfWalk.WALKING
     return listOfNotNull(
         events.moreLanguages?.let { DetailAction(stringResource(CoreRes.string.title_language_more), Icons.Default.Translate, onClick = it) },
         if (isLocal && state.hasCopy) DetailAction(stringResource(Res.string.local_remove), Icons.Default.Delete, loaded) { events.show(SeriesDialog.REMOVE_COPY) } else null,
         if (isLocal && state.hasCopy) body.first?.let { markBook(it, body, events.mark) } else null,
         if (volumes) DetailAction(stringResource(body.words.new), Icons.Default.Add, loaded) { events.volume(VolumeDialog.Create()) } else null,
-        if (volumes) DetailAction(stringResource(CoreRes.string.series_organize), Icons.Default.Tune, loaded) { events.volume(VolumeDialog.Organize) } else null,
+        if (volumes) DetailAction(stringResource(CoreRes.string.series_organize), Icons.Outlined.Folder, loaded && !walking) { events.volume(VolumeDialog.Organize) } else null,
         if (volumes && body.shelfState?.custom?.isNotEmpty() == true) DetailAction(stringResource(body.words.restore), Icons.Default.Restore) { events.volume(VolumeDialog.Restore) } else null,
         DetailAction(stringResource(CoreRes.string.series_cover_change), Icons.Default.Image, onClick = events.pickCover),
     )

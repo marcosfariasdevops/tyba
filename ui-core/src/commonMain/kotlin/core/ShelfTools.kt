@@ -2,6 +2,7 @@ package io.gitlab.marcosfariasdev.tyba.sharedui.core
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
@@ -11,10 +12,12 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ViewList
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.outlined.Folder
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -29,6 +32,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.selected
@@ -41,6 +45,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.series.ShelfState
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.series.ShelfVolume
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.series.ShelfWalk
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.series_organize
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.series_see_all
 import org.jetbrains.compose.resources.stringResource
 
@@ -96,21 +101,27 @@ private fun GroupMenuAction(b: SeriesBody, st: ShelfState, v: ShelfVolume, actio
             VolumeMenuItems(b, st, v, actions, { open = false }, { viewing = true }.takeUnless { blurred }, pickCover)
         }
     }
-    val art = v.art ?: b.info?.series?.poster
+    val art = b.artOf(v)
     if (viewing && !blurred) CoverViewer(volumeOwnCover(b, v) ?: art?.let { sourceImageModel(context, it, b.source) }, volumeTitle(b, v), null, null) { viewing = false }
     if (picking) VolumePicker(b, st) { picking = false }
 }
 
-/** The button that queues the download of group [v], on a page wide enough for it; its menu has it everywhere. */
+/** What the heading of group [v] offers on a page wide enough for it: how the work is grouped, and the group's download. Its menu has both everywhere. */
 @Composable
-internal fun GroupDownload(b: SeriesBody, st: ShelfState, v: ShelfVolume, actions: VolumeActions?) {
+private fun GroupActions(b: SeriesBody, st: ShelfState, v: ShelfVolume, actions: VolumeActions?) {
     // why: until every chapter is walked the volumes are provisional, and an action on one would act on the wrong volume
     if (actions == null || st.walk == ShelfWalk.WALKING) return
-    TextButton({ actions.download(v.volume) }, contentPadding = ButtonDefaults.TextButtonWithIconContentPadding) {
-        Icon(Icons.Default.Download, null, Modifier.size(ButtonDefaults.IconSize))
-        Spacer(Modifier.width(ButtonDefaults.IconSpacing))
-        Text(stringResource(b.words.download))
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        GroupAction(Icons.Outlined.Folder, stringResource(CoreRes.string.series_organize), "group-organize") { actions.show(VolumeDialog.Organize) }
+        GroupAction(Icons.Default.Download, stringResource(b.words.download), "group-download") { actions.download(v.volume) }
     }
+}
+
+@Composable
+private fun GroupAction(icon: ImageVector, label: String, tag: String, onClick: () -> Unit) = TextButton(onClick, Modifier.testTag(tag), contentPadding = ButtonDefaults.TextButtonWithIconContentPadding) {
+    Icon(icon, null, Modifier.size(ButtonDefaults.IconSize))
+    Spacer(Modifier.width(ButtonDefaults.IconSpacing))
+    Text(label, maxLines = 1)
 }
 
 /** The numbers of group [v]'s entries and how many are finished, or how many there are while none is begun: "Ch. 11–17 · 0 of 7 read". */
@@ -123,26 +134,28 @@ private fun groupLine(b: SeriesBody, v: ShelfVolume): String? {
         count != null -> stringResource(b.words.finishedOf, v.finished, count)
         else -> stringResource(b.words.finishedCount, v.finished)
     }
-    return listOfNotNull(v.numbers?.let { entryNumbers(b.terms, it) }, finished).joinToString(" · ").ifEmpty { null }
+    return listOfNotNull(volumeRange(b, v), finished).joinToString(" · ").ifEmpty { null }
 }
 
-/**
- * The heading of the open group [v]: its name, which a row of chips says already ([named]), and [groupLine] on one line, or under it where they do not fit;
- * then its download on a wide page and, unless the bar has them ([barTools]), its [GroupTools].
- */
+/** The least width of a heading's name and numbers beside its buttons, which else go under them. */
+private val HEADING_TEXT = 200.dp
+
+/** The heading of the open group [v]: its name over [groupLine]; then, on a wide page, its [GroupActions] and, unless the bar has them ([barTools]), its [GroupTools]. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-internal fun GroupHeading(b: SeriesBody, st: ShelfState, v: ShelfVolume, layout: GridLayout, actions: VolumeActions?, barTools: Boolean, named: Boolean) = Row(
+internal fun GroupHeading(b: SeriesBody, st: ShelfState, v: ShelfVolume, layout: GridLayout, actions: VolumeActions?, barTools: Boolean) = Row(
     // why: an icon button's glyph, not its touch target, ends at the margin
-    Modifier.fillMaxWidth().padding(start = layout.inset, end = if (barTools) layout.inset else (layout.inset - Spacing.md).coerceAtLeast(0.dp), top = Spacing.xs).heightIn(min = Sizes.touchTarget),
+    Modifier.fillMaxWidth().padding(start = layout.inset, end = if (barTools) layout.inset else (layout.inset - Spacing.md).coerceAtLeast(0.dp), top = Spacing.xs, bottom = Spacing.xs).heightIn(min = Sizes.touchTarget),
     verticalAlignment = Alignment.CenterVertically,
 ) {
     val blurred = b.blurred()
-    FlowRow(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(Spacing.md), itemVerticalAlignment = Alignment.CenterVertically) {
-        if (named) GroupName(b, v, blurred, Modifier.semantics { heading() }, style = MaterialTheme.typography.titleLarge)
-        groupLine(b, v)?.takeUnless { blurred }?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+    FlowRow(Modifier.weight(1f), horizontalArrangement = Arrangement.End, itemVerticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f).widthIn(min = HEADING_TEXT).testTag("group-heading")) {
+            GroupName(b, v, blurred, Modifier.semantics { heading() }, style = MaterialTheme.typography.titleLarge)
+            groupLine(b, v)?.takeUnless { blurred }?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+        }
+        if (layout.wide) GroupActions(b, st, v, actions)
     }
-    if (layout.wide) GroupDownload(b, st, v, actions)
     if (!barTools) GroupTools(b, st, v, actions)
 }
 
