@@ -22,10 +22,12 @@ import androidx.compose.ui.test.waitUntilAtLeastOneExists
 import androidx.compose.ui.test.waitUntilDoesNotExist
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.EntryRef
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ContentGate
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.parseUnsignedExtension
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedui.TestHost
 import io.gitlab.marcosfariasdev.tyba.sharedui.UiTest
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalContentGate
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalPlayingNow
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.PlayingNow
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.PlayingState
@@ -66,9 +68,9 @@ globalThis.extension = {
     private val audiobook = """type: "audiobook", sections: [{ id: "s1", title: "", number: 1 }]"""
     private val parts = """[1, 2].map((n) => ({ id: "b" + n, type: "audiobook", title: "Part " + n, url: "https://a.test/" + n, durationSeconds: n === 1 ? 600 : undefined, narrators: ["Nora Voice"], entry: entry(1, n) }))"""
 
-    private fun ComposeUiTest.open(lib: TestGraph, playing: PlayingNow = PlayingNow()) = setContent {
+    private fun ComposeUiTest.open(lib: TestGraph, playing: PlayingNow = PlayingNow(), gate: ContentGate = ContentGate()) = setContent {
         TestHost(lib, shell = testShell()) {
-            CompositionLocalProvider(LocalPlayingNow provides playing) {
+            CompositionLocalProvider(LocalPlayingNow provides playing, LocalContentGate provides gate) {
                 SeriesScreen(SeriesRoute(SRC, "w"), { played += it }, onBack = {}, viewModel = remember { testSeriesViewModel(lib, SeriesRoute(SRC, "w")) })
             }
         }
@@ -142,6 +144,12 @@ globalThis.extension = {
         onNode(hasText("10:00", substring = true)).assertDoesNotExist()
         onNodeWithTag("detail-tab-about").performClick()
         waitFor(hasText("Nora Voice", substring = true))
+    }
+
+    @Test fun aBlurredRowsButtonSaysSoAsTheRowDoes() = runComposeUiTest(420, 2000) {
+        open(graph(show, episodes), gate = ContentGate(sfwMode = true, adultSources = setOf(SRC)))
+        waitFor(row("Adult content, blurred"))
+        onAllNodesWithTag("audio-play")[0].assertContentDescriptionEquals("Play Adult content, blurred")
     }
 
     @Test fun aRowPlaysFromItsOwnButton() = runComposeUiTest(420, 2000) {

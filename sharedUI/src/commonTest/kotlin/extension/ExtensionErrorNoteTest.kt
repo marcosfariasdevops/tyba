@@ -10,6 +10,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Repo
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.testDatabase
 import io.gitlab.marcosfariasdev.tyba.sharedui.TestHost
 import io.gitlab.marcosfariasdev.tyba.sharedui.UiTest
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.ErrorDetailsButton
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ErrorNote
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SettingsPage
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.errorSummary
@@ -54,6 +55,18 @@ class ExtensionErrorNoteTest : UiTest() {
         onNodeWithText("java.net.UnknownHostException: r").assertExists()
         onAllNodes(hasText("Frame.kt:40", substring = true)).fetchSemanticsNodes().let { assertEquals(0, it.size) }
         onNodeWithTag("error-note-details").performClick()
+        onNodeWithText("Frame.kt:40", substring = true).assertExists()
+    }
+
+    @Test fun anErrorShownWholeHasNoDetails() = runComposeUiTest(1200, 1400) {
+        setContent {
+            TestHost(testGraph(), shell = testShell(expanded = true)) {
+                ErrorDetailsButton("the lamp is out\n", "short")
+                ErrorDetailsButton(long, "long")
+            }
+        }
+        onNodeWithTag("short-details").assertDoesNotExist()
+        onNodeWithTag("long-details").performClick()
         onNodeWithText("Frame.kt:40", substring = true).assertExists()
     }
 }

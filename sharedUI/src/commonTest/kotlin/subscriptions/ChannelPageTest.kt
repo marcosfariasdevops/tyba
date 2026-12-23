@@ -77,11 +77,15 @@ class ChannelPageTest : UiTest() {
     // why: no artwork URLs, so no test outside the App creates Coil's singleton loader before the App's tests set theirs
     private val code = """
 const item = (id, title, type = "video") => ({ id, type, title, url: "https://t.test/" + id });
-const tabs = { shapes: ["videos", "shorts"] };
+const tabs = { shapes: ["videos", "shorts"], lists: ["playlists"] };
+const long = "the lamp is out\nbulb 7 reported no current";
 const failOnce = (key, why) => { if (!store.get(key)) { store.set(key, "1"); throw new Error(why); } };
 globalThis.extension = {
-  async creator(id) { if (id === "gone") throw new Error("the lamp is out"); return { id, name: "Lantern Films", url: "https://t.test/c", description: "Short pieces about lamps.", subscribers: 1200, tabs: tabs[id] ?? ["videos", "live"], tags: ["lamps"] }; },
+  async creator(id) { if (id === "gone") throw new Error("the lamp is out"); if (id === "header") throw new Error(long); return { id, name: "Lantern Films", url: "https://t.test/c", description: "Short pieces about lamps.", subscribers: 1200, tabs: tabs[id] ?? ["videos", "live"], tags: ["lamps"] }; },
+  async playlists(id) { return { items: [{ id: "p1", title: "First list", url: "https://t.test/p1" }, { id: "p2", title: "Second list", url: "https://t.test/p2" }] }; },
   async uploads(id, cursor) {
+    if (id === "tab" || (id === "next" && cursor)) throw new Error(long);
+    if (id === "next") return { items: [item("v1", "First film")], nextCursor: "2" };
     if (id === "paged" && cursor === "2") return { items: [{ id: "v3", type: "video", title: "Third film", url: "https://t.test/v3" }] };
     if (id === "broken" && cursor === "2") {
       failOnce("reel", "the second reel is lost");
@@ -362,6 +366,11 @@ globalThis.extension = {
         waitUntilAtLeastOneExists(hasText("1 column"), 5_000)
     }
 
+    @Test fun onAPhoneAutoGivesEachPlaylistARow() = runComposeUiTest(420, 1400) {
+        open(remoteGraph(), ChannelRoute("t.ext", "lists", "Lantern Films"), compact = true)
+        assertOneARow("First list", "Second list")
+    }
+
     @Test fun onAPhoneAChoiceInViewWinsOverAuto() = runComposeUiTest(420, 1400) {
         val graph = remoteGraph()
         runBlocking { graph.prefs.set(LayoutScreen.CHANNEL.pref, FeedDensity(columns = 2)) }
@@ -476,6 +485,18 @@ globalThis.extension = {
         onNodeWithText("Letters from the pier.").assertExists()
         // why: a feed's address is its file, not a page of the channel
         onNodeWithText("Open in browser").assertDoesNotExist()
+    }
+
+    /** A header, a tab and a further page that failed say the first line of why, and the rest under Details. */
+    @Test fun theRestOfAnErrorIsUnderDetails() = listOf("header" to "channel-notice", "tab" to "channel-tab", "next" to "channel-error").forEach { (id, tag) ->
+        runComposeUiTest(420, 1000) {
+            open(remoteGraph(), ChannelRoute("t.ext", id, "Lantern Films"))
+            waitUntilAtLeastOneExists(hasText("the lamp is out", substring = true), 10_000)
+            onNodeWithText("bulb 7", substring = true).assertDoesNotExist()
+            onNodeWithTag("$tag-details").performClick()
+            onNodeWithTag("$tag-dialog").assertExists()
+            onNodeWithText("bulb 7 reported no current", substring = true).assertExists()
+        }
     }
 
     @Test fun aHeaderThatFailedSaysWhyAndOffersToTryAgain() = runComposeUiTest(420, 1000) {
