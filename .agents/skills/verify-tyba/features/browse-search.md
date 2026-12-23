@@ -1,20 +1,20 @@
 # Browse and search
 
-Browse opens on a content type (Videos, Live, Comics) with its sources as tiles and the user's pinned sections as shelves. A search asks only the place the user is in (the type's sources, or the open source) and shows matching channels and a list grouped by source. Each result has a menu for queueing, subscribing, liking and downloading.
+Browse opens on a content type (Videos, Live, Comics) with a card per source and the user's pinned sections as shelves. A search asks only the place the user is in (the type's sources, or the open source) and shows matching channels and a list grouped by source. Each result has a menu for queueing, subscribing, liking and downloading.
 
 ## Sub-features
 
 - `browse-search`: a query typed in Browse returns the channels and items that match it.
 - `browse-header-search`: on desktop, the header field ("Search your sources", Ctrl K) submits into Browse.
 - `browse-result-menu`: a result's `More` menu offers Play next, Queue, Later, Save, Follow, Hide this channel, Like, Dislike, Mark as watched, Download, Download audio only and Open in browser.
-- `browse-type`: the type bar offers only the types the sources have; a type's home lists its sources as tiles and its pinned sections as shelves (docs/library.md).
-- `browse-source-page`: a source tile or a shelf's source link opens the source's page: pinned sections as shelves, the rest as chips that open the section's page, where it can be pinned.
-- `browse-manage-shelves`: the Edit action opens Manage shelves (a sheet on a phone, a dialog from medium width) to pin, unpin and reorder.
-- `browse-search-scope`: the field says "Search comics" or "Search Fake Channel"; results group by source with "See all N", and "Search everywhere" widens the search.
+- `browse-type`: the type bar offers only the types the sources have; a type's home has a card per source and its pinned sections as shelves (docs/library.md). On a phone the types that do not fit are in the `More media types` chip.
+- `browse-source-page`: a source card or a shelf's source link opens the source's page: pinned sections as shelves, the rest as chips that open the section's page, where it can be pinned.
+- `browse-manage-shelves`: Manage shelves (a button from medium width, an entry of More options on a phone) opens a sheet on a phone and a dialog from medium width to pin, unpin and reorder.
+- `browse-search-scope`: the field says "Search comics in 2 sources" ("Search comics" on a phone) or "Search Fake Channel"; results group by source with "See all N", and "Search everywhere" widens the search.
 
 ## How to get to it (user POV)
 
-- Choose `Browse`, pick a type, then a source tile or a shelf; or type a query and press Enter.
+- Choose `Browse`, pick a type, then a source card or a shelf; or type a query and press Enter.
 - On desktop, type in the header field "Search your sources" and press Enter.
 - In a result card, choose the `More` (⋮) button.
 

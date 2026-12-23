@@ -110,7 +110,7 @@ internal fun rememberShelfEnv(ui: BrowseUiState, menu: ItemMenuEvents, width: an
     val texts = LocalExtensionTexts.current
     // why: by source key; a plain extension id also resolves, for items listed without a source id
     val names = ui.sources.names + browse.associate { it.key to texts.of(it.extensionId, it.name) }
-    return ShelfEnv(width, ui.subs, names, ui.sources.sourceIcons, ui.density, menu, onPlay, ui.statuses, onSubscribe, prefs)
+    return ShelfEnv(width, ui.subs, names, ui.sources.sourceIcons, ui.density, menu, onPlay, ui.statuses, onSubscribe, prefs, browse.associate { it.key to it.languages })
 }
 
 @Composable
