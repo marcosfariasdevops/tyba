@@ -31,7 +31,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.Comment
 import androidx.compose.material.icons.automirrored.filled.VolumeOff
 import androidx.compose.material.icons.automirrored.filled.VolumeUp
 import androidx.compose.material.icons.filled.AspectRatio
@@ -46,13 +45,13 @@ import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PhotoCamera
 import androidx.compose.material.icons.filled.PictureInPictureAlt
 import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material.icons.filled.Repeat
 import androidx.compose.material.icons.filled.Subtitles
 import androidx.compose.material3.BottomSheetDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.SheetValue
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
@@ -123,17 +122,12 @@ import io.gitlab.marcosfariasdev.tyba.featureplayer.resources.PlayerRes
 import io.gitlab.marcosfariasdev.tyba.featureplayer.resources.bookmarks_add
 import io.gitlab.marcosfariasdev.tyba.featureplayer.resources.bookmarks_add_at
 import io.gitlab.marcosfariasdev.tyba.featureplayer.resources.bookmarks_saved
-import io.gitlab.marcosfariasdev.tyba.featureplayer.resources.player_ab_loop
-import io.gitlab.marcosfariasdev.tyba.featureplayer.resources.player_ab_loop_off
-import io.gitlab.marcosfariasdev.tyba.featureplayer.resources.player_ab_loop_pending
-import io.gitlab.marcosfariasdev.tyba.featureplayer.resources.player_ab_loop_range
 import io.gitlab.marcosfariasdev.tyba.featureplayer.resources.player_ask_skip
 import io.gitlab.marcosfariasdev.tyba.featureplayer.resources.player_aspect_crop
 import io.gitlab.marcosfariasdev.tyba.featureplayer.resources.player_aspect_fit
 import io.gitlab.marcosfariasdev.tyba.featureplayer.resources.player_aspect_ratio
 import io.gitlab.marcosfariasdev.tyba.featureplayer.resources.player_aspect_stretch
 import io.gitlab.marcosfariasdev.tyba.featureplayer.resources.player_brightness
-import io.gitlab.marcosfariasdev.tyba.featureplayer.resources.player_comments
 import io.gitlab.marcosfariasdev.tyba.featureplayer.resources.player_pip
 import io.gitlab.marcosfariasdev.tyba.featureplayer.resources.player_screenshot
 import io.gitlab.marcosfariasdev.tyba.featureplayer.resources.player_screenshot_failed
@@ -141,17 +135,12 @@ import io.gitlab.marcosfariasdev.tyba.featureplayer.resources.player_screenshot_
 import io.gitlab.marcosfariasdev.tyba.featureplayer.resources.player_seek_back
 import io.gitlab.marcosfariasdev.tyba.featureplayer.resources.player_seek_forward
 import io.gitlab.marcosfariasdev.tyba.featureplayer.resources.player_skipped
-import io.gitlab.marcosfariasdev.tyba.featureplayer.resources.player_sleep_end_chapter_label
-import io.gitlab.marcosfariasdev.tyba.featureplayer.resources.player_sleep_end_label
-import io.gitlab.marcosfariasdev.tyba.featureplayer.resources.player_sleep_off
 import io.gitlab.marcosfariasdev.tyba.featureplayer.resources.player_sleep_timer
 import io.gitlab.marcosfariasdev.tyba.featureplayer.resources.player_stats
 import io.gitlab.marcosfariasdev.tyba.featureplayer.resources.player_subtitle_style
 import io.gitlab.marcosfariasdev.tyba.featureplayer.resources.player_subtitles_translated
 import io.gitlab.marcosfariasdev.tyba.featureplayer.resources.player_theater
 import io.gitlab.marcosfariasdev.tyba.featureplayer.resources.player_volume
-import io.gitlab.marcosfariasdev.tyba.featureplayer.resources.player_volume_boost
-import io.gitlab.marcosfariasdev.tyba.featureplayer.resources.player_volume_boost_value
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.Gesture
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.DeviceState
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Bookmark
@@ -162,17 +151,15 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.diagnoseSourceError
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.keptLanguagesFor
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.CommentsMode
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.CommentsState
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.NowPlaying
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.OptionId
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.OptionRow
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.PlayerController
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.SeekPreview
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.SleepState
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.SubtitleAppearance
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.VideoScaleMode
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.controlState
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.showsMusicPlayer
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.showsAudioPage
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.AudioOnlyBadge
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.BackHandler
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.BookmarkNoteDialog
@@ -187,7 +174,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.SourceRecovery
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Spacing
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.WatchControls
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.WindowButtonStrip
-import io.gitlab.marcosfariasdev.tyba.sharedui.core.WindowTitleBar
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.atLeastExpanded
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.atLeastMedium
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.chapterAt
@@ -206,17 +192,15 @@ import io.gitlab.marcosfariasdev.tyba.uicore.resources.player_skip
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.player_undo
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.watch_together
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.getString
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.koinInject
 import org.koin.compose.viewmodel.koinViewModel
-import kotlin.math.roundToInt
 
 /**
- * The expanded player (docs/player.md): the video with its controls, the page under it and the side panel, or the music page. App draws it outside
+ * The expanded player (docs/player.md): the video with its controls, the page under it and the side panel, or the audio page. App draws it outside
  * NavDisplay, so [viewModel] is App's and follows the item playing. [together] is Watch together's session and start, from App.
  */
 @OptIn(ExperimentalComposeUiApi::class, ExperimentalMaterial3Api::class)
@@ -304,6 +288,11 @@ fun PlayerScreen(player: PlayerUi, onCollapse: () -> Unit, modifier: Modifier = 
     fun openComments() = openSheet(comments = true)
     fun openPanel() = openSheet(comments = false)
     val commentsOpen = sheetOpen && s.sheetComments
+    // why: a track that loads keeps the page of the one before it, so an album does not blink between the two pages
+    val lastPage = remember(player) { AudioPageNow() }
+    val audioPage = np?.let { showsAudioPage(it, es, lastPage.shown) } == true && !fullscreen
+    SideEffect { if (np != null && !fullscreen) lastPage.shown = audioPage }
+    val queueSheet = rememberQueueSheetState()
     val focus = remember { FocusRequester() }
     val playing = es.playing
     val comments = commentsUi(np, state.comments, settings.commentsMode, settings.commentOrder, viewModel::setCommentOrder)
@@ -338,7 +327,9 @@ fun PlayerScreen(player: PlayerUi, onCollapse: () -> Unit, modifier: Modifier = 
             if (e.type == KeyEventType.KeyDown && e.key == Key.Escape) {
                 if (s.drawerTab != null) {
                     s.closeDrawer()
-                } else if (sheetOpen) {
+                } else if (audioPage && !audioPanelBeside(window, directive) && queueSheet.targetValue == SheetValue.Expanded) {
+                    scope.launch { queueSheet.partialExpand() }
+                } else if (sheetOpen && !audioPage) {
                     togglePanel()
                 } else {
                     s.collapse()
@@ -365,11 +356,20 @@ fun PlayerScreen(player: PlayerUi, onCollapse: () -> Unit, modifier: Modifier = 
     CompositionLocalProvider(LocalPlayerActions provides actionsHost) {
         Box(keys.fillMaxSize()) {
             val n = np
-            if (n != null && !fullscreen && n.showsMusicPlayer) {
-                Column(Modifier.fillMaxSize()) {
-                    if (titleBar) WindowTitleBar()
-                    Box(Modifier.weight(1f)) { MusicPlayer(player, n, es, queue, s::collapse) }
-                }
+            if (n != null && audioPage) {
+                AudioPlayer(
+                    player, n, es, queue,
+                    remember(s, viewModel) { AudioPlayerEvents(s::collapse, s::addBookmark, s::toggleStats, viewModel::setCommentsMode, viewModel::setPanelWidth) },
+                    data = AudioPanelData(comments, marks, done, channel),
+                    segmentColors = state.segmentColors,
+                    titleLanguages = viewModel.titleLanguages,
+                    kept = kept,
+                    gestures = gestures,
+                    showStats = s.showStats,
+                    panelWidth = settings.panelWidth,
+                    titleBar = titleBar,
+                    sheet = queueSheet,
+                ) { PlaybackFailure(n, controller, extensions, device, ink = MaterialTheme.colorScheme.onSurface) }
             } else {
                 val fitLabel = stringResource(PlayerRes.string.player_aspect_fit)
                 val cropLabel = stringResource(PlayerRes.string.player_aspect_crop)
@@ -532,16 +532,7 @@ fun PlayerScreen(player: PlayerUi, onCollapse: () -> Unit, modifier: Modifier = 
                         }
                         // why: drawn over the controls' scrim, so a slow open or seek never looks like a frozen frame
                         if (n != null && n.error == null && (n.loading || es.buffering)) PlayerLoading()
-                        n?.error?.let { err ->
-                            val cause = n.errorCause
-                            if (cause != null && diagnoseSourceError(cause) != SourceErrorKind.OTHER) {
-                                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                                    SourceRecovery(cause, { controller.retry(cause) }, extensions, device)
-                                }
-                            } else {
-                                PlaybackError(err, n.item.membersOnly, n.item.url, { if (cause != null) controller.retry(cause) else controller.open(n.item) }, Modifier.fillMaxSize())
-                            }
-                        }
+                        if (n != null) PlaybackFailure(n, controller, extensions, device, Modifier.fillMaxSize())
                     }
                 }
                 // why: fullscreen and the page are different call sites; movable content moves the one VideoSurface instead of disposing and recreating mpv's view
@@ -674,6 +665,23 @@ fun PlayerScreen(player: PlayerUi, onCollapse: () -> Unit, modifier: Modifier = 
     }
 }
 
+/** What went wrong with [n]: how to recover its source, or the failure itself in [ink]. */
+@Composable
+private fun PlaybackFailure(n: NowPlaying, controller: PlayerController, extensions: ExtensionRepository, device: DeviceState, modifier: Modifier = Modifier, ink: Color = Color.White) {
+    val err = n.error ?: return
+    val cause = n.errorCause
+    if (cause != null && diagnoseSourceError(cause) != SourceErrorKind.OTHER) {
+        Box(modifier, contentAlignment = Alignment.Center) { SourceRecovery(cause, { controller.retry(cause) }, extensions, device) }
+    } else {
+        PlaybackError(err, n.item.membersOnly, n.item.url, { if (cause != null) controller.retry(cause) else controller.open(n.item) }, modifier, ink)
+    }
+}
+
+/** Whether the page last shown was the audio one; it is read as the next is chosen and draws nothing itself. */
+private class AudioPageNow {
+    var shown = false
+}
+
 private val MainOnly = ThreePaneScaffoldValue(PaneAdaptedValue.Expanded, PaneAdaptedValue.Hidden, PaneAdaptedValue.Hidden)
 private val PanelClosed = listOf(ThreePaneScaffoldDestinationItem<Nothing>(SupportingPaneScaffoldRole.Main))
 private val PanelOpen = PanelClosed + ThreePaneScaffoldDestinationItem<Nothing>(SupportingPaneScaffoldRole.Supporting)
@@ -757,32 +765,14 @@ private fun Controls(
     LaunchedEffect(preview) { preview?.run() }
     val abLoop by controller.abLoop.collectAsStateWithLifecycle()
     val subtitleDelayRange = player.platform.engine.subtitleDelayRange
-    val belowState by (comments.below?.state ?: remember { MutableStateFlow(CommentsState()) }).collectAsStateWithLifecycle()
-    // why: the seek bar's heat reads the comments below, so their first page loads with the player, not only once the page scrolls to them
-    DisposableEffect(comments.below) {
-        comments.below?.nearEnd()
-        onDispose {}
-    }
-    val timedBelow = remember(belowState) { belowState.threads.flatMap { listOf(it.comment) + it.replies } }
+    val timedBelow = rememberTimedBelow(comments)
     val sleep by controller.sleepTimer.state.collectAsStateWithLifecycle()
     val options = controller.options.collectAsStateWithLifecycle().value.orEmpty()
-    val sleepLabel = when (val st = sleep) {
-        SleepState.Off -> stringResource(PlayerRes.string.player_sleep_off)
-        is SleepState.Counting -> formatTime(st.remainingMillis)
-        SleepState.EndOfItem -> stringResource(if (n.item.type == ContentType.AUDIOBOOK) PlayerRes.string.player_sleep_end_chapter_label else PlayerRes.string.player_sleep_end_label)
-        SleepState.Fading -> formatTime(0)
-    }
+    val audiobook = n.item.type == ContentType.AUDIOBOOK
+    val sleepLabel = sleepTimerLabel(sleep, audiobook)
     val sleepDescription = stringResource(PlayerRes.string.player_sleep_timer)
     val translations = c.translations
     val qualityLabel = c.qualityHeight?.let { "${it}p" } ?: stringResource(CoreRes.string.pickers_auto)
-    val abLoopLabel = abLoop.startMillis?.let { start ->
-        val end = abLoop.endMillis
-        if (end != null && end > start) {
-            stringResource(PlayerRes.string.player_ab_loop_range, formatTime(start), formatTime(end))
-        } else {
-            stringResource(PlayerRes.string.player_ab_loop_pending, formatTime(start))
-        }
-    } ?: stringResource(PlayerRes.string.player_ab_loop_off)
     val overlayDrawerAvailable = fullscreen || theater
     CompositionLocalWhite {
         BoxWithConstraints(Modifier.fillMaxSize().semantics { isTraversalGroup = true }.onFocusChanged { onFocusWithin(it.hasFocus) }) {
@@ -821,67 +811,25 @@ private fun Controls(
                 options.forEach { row ->
                     if (row.id == insertBeforeId) addAll(displayExtras)
                     if (row.id == OptionId.AUDIO_ONLY) add(OptRow.Divider)
-                    if (row.id == OptionId.SLEEP_TIMER && comments.available) {
-                        add(
-                            OptRow.Sub(
-                                Icons.AutoMirrored.Filled.Comment,
-                                stringResource(PlayerRes.string.player_comments),
-                                stringResource(commentsModeLabel(comments.mode)),
-                                CommentsMode.entries.map { m -> OptRow.Choice(stringResource(commentsModeLabel(m)), m == comments.mode) { onCommentsMode(m) } },
-                            ),
-                        )
-                    }
+                    if (row.id == OptionId.SLEEP_TIMER && comments.available) add(commentsOption(comments.mode, onCommentsMode))
                     when (row) {
                         is OptionRow.Menu -> {
-                            if (row.id == OptionId.SPEED) {
-                                add(
-                                    OptRow.CustomSub(optionIcon(row.id), optionTitle(row.id), c.speedLabel) {
-                                        ExpressiveSpeedPanel(es.speed, controller::setSpeed)
-                                    },
-                                )
-                            } else {
-                                val choices = row.choices.map { ch -> OptRow.Choice(choiceLabel(ch.command, audiobook = n.item.type == ContentType.AUDIOBOOK), ch.checked) { controller.perform(ch.command) } }
-                                val value = when (row.id) {
-                                    OptionId.QUALITY -> qualityLabel
-                                    OptionId.SLEEP_TIMER -> sleepLabel
-                                    else -> choices.firstOrNull { it.selected }?.label.orEmpty()
-                                }
-                                add(OptRow.Sub(optionIcon(row.id), optionTitle(row.id), value, choices))
-                            }
+                            add(
+                                when (row.id) {
+                                    OptionId.SPEED -> speedOption(row, c, es, controller)
+                                    OptionId.QUALITY -> choicesOption(row, audiobook, controller, qualityLabel)
+                                    OptionId.SLEEP_TIMER -> choicesOption(row, audiobook, controller, sleepLabel)
+                                    else -> choicesOption(row, audiobook, controller)
+                                },
+                            )
                             if (insertAfterQuality && row.id == OptionId.QUALITY) addAll(displayExtras)
                         }
 
-                        is OptionRow.Toggle -> {
-                            add(OptRow.Toggle(optionIcon(row.id), optionTitle(row.id), row.on) { controller.perform(row.command) })
-                        }
+                        is OptionRow.Toggle -> add(toggleOption(row, controller))
                     }
                     if (row.id == OptionId.SLEEP_TIMER) {
-                        add(
-                            OptRow.CustomSub(
-                                Icons.AutoMirrored.Filled.VolumeUp,
-                                stringResource(PlayerRes.string.player_volume_boost),
-                                stringResource(PlayerRes.string.player_volume_boost_value, (c.volumeBoost * 100f).roundToInt()),
-                            ) {
-                                VolumeBoostPanel(c.volumeBoost, controller::setVolumeBoost)
-                            },
-                        )
-                        if (!c.live) {
-                            add(
-                                OptRow.CustomSub(
-                                    Icons.Default.Repeat,
-                                    stringResource(PlayerRes.string.player_ab_loop),
-                                    abLoopLabel,
-                                ) {
-                                    AbLoopPanel(
-                                        loop = abLoop,
-                                        positionMillis = es.positionMillis,
-                                        onSetA = { controller.setLoopStart() },
-                                        onSetB = { controller.setLoopEnd() },
-                                        onClear = controller::clearAbLoop,
-                                    )
-                                },
-                            )
-                        }
+                        add(volumeBoostOption(c, controller))
+                        if (!c.live) add(abLoopOption(abLoop, es, controller))
                         if (c.subtitlesMenu) {
                             add(
                                 OptRow.CustomSub(
@@ -1104,7 +1052,7 @@ private fun LevelBar(level: Float, icon: ImageVector, label: String, modifier: M
 }
 
 // why: a panel plays an entry through the screen's scope, as opening it expands the player and the panel may leave
-private fun PlayerViewModel.queueOf(entries: List<QueueEntry>, scope: CoroutineScope, open: (PlayItem) -> Unit) = PlayerQueue(entries, { e -> scope.launch { playFromQueue(e.id)?.let(open) } }, ::clearPlayed, ::clearQueue, ::moveInQueue, ::removeFromQueue, ::restoreToQueue)
+private fun PlayerViewModel.queueOf(entries: List<QueueEntry>, scope: CoroutineScope, open: (PlayItem) -> Unit) = PlayerQueue(entries, { e -> scope.launch { playFromQueue(e.id)?.let(open) } }, ::clearPlayed, ::clearQueue, ::moveInQueue, ::removeFromQueue, ::restoreToQueue, ::shuffleUpNext, ::orderUpNext)
 
 @Composable
 private fun CompositionLocalWhite(content: @Composable () -> Unit) = androidx.compose.runtime.CompositionLocalProvider(

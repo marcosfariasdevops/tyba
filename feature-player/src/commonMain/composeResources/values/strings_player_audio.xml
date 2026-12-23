@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="audio_playing_from">Playing from %1$s</string>
+    <string name="audio_play_video">Play video</string>
+    <string name="audio_about">About</string>
+    <string name="audio_queue_open">Open queue</string>
+    <string name="audio_next_in_queue">Next in queue</string>
+    <string name="audio_time_left">%1$s left</string>
+    <string name="audio_shuffle">Shuffle what is up next</string>
+    <string name="audio_shuffled">Queue shuffled</string>
+    <string name="audio_repeat">Repeat</string>
+    <string name="audio_bookmark">Bookmark</string>
+    <string name="audio_options">Playback options</string>
+    <string name="audio_all_comments">All comments</string>
+</resources>

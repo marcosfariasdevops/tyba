@@ -257,6 +257,11 @@ class PlayerViewModel(
         viewModelScope.launch { queue.restoreToQueue(entry, index) }
     }
 
+    /** Shuffles what is up next and returns the order it had, for [orderUpNext]. */
+    suspend fun shuffleUpNext(): List<Long> = queue.shuffleUpNext()
+
+    suspend fun orderUpNext(ids: List<Long>) = queue.orderUpNext(ids)
+
     /** Saves a bookmark on [item] at [atMillis]; returns once it is stored, so the screen confirms it then. */
     suspend fun addBookmark(item: PlayItem, atMillis: Long, note: String) {
         bookmarks.add(item, atMillis, note)
