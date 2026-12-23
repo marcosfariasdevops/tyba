@@ -48,8 +48,10 @@ public fun chapterRanges(numbers: List<Double>): String {
     return parts.joinToString(", ")
 }
 
-/** The downloads of one series, chapters or episodes, in reading order. */
+/** The downloads of one series that are read, or those that play, in reading order: chapters or episodes, never both. */
 public data class SeriesDownloads(val source: String, val seriesId: String, val title: String, val cover: String?, val rows: List<DownloadEntry>) {
+    /** What tells it from every other group of [seriesDownloads]: "source/seriesId", with "play:" before it for the entries that play. */
+    val key: String get() = (if (type.readable) "" else "play:") + "$source/$seriesId"
     val type: ContentType get() = rows.first().type
     val done: Int get() = rows.count { it.status == DownloadStatus.DONE }
     val active: Int get() = rows.count { it.status == DownloadStatus.QUEUED || it.status == DownloadStatus.RUNNING || it.status == DownloadStatus.PAUSED }
@@ -64,15 +66,15 @@ private val readingOrder: Comparator<DownloadEntry> =
         .thenBy { it.createdAtMillis }
 
 /**
- * Groups [rows] by source + entry.seriesId; title = entry.seriesTitle, cover = first row's thumbnail (after sorting). A readable row (comics and books) is always in a group, its own (seriesId = itemId, title = row title) when it has no entry; a row that plays is in one only beside another of its series, else it is left out. Rows in reading order: entry.section (nulls first), entry.number (nulls last), createdAtMillis. Groups with active > 0 first, then by newest createdAtMillis, newest first.
+ * Groups [rows] by source + entry.seriesId, what is read apart from what plays (a series can hold both, and a group has one word and one button for all of its rows); title = entry.seriesTitle, cover = first row's thumbnail (after sorting). A readable row (comics and books) is always in a group, its own (seriesId = itemId, title = row title) when it has no entry; a row that plays is in one only beside another that plays of its series, or while its series is [open] (a [SeriesDownloads.key]), else it is left out. Rows in reading order: entry.section (nulls first), entry.number (nulls last), createdAtMillis. Groups with active > 0 first, then by newest createdAtMillis, newest first.
  */
-public fun seriesDownloads(rows: List<DownloadEntry>): List<SeriesDownloads> = rows.filter { it.type.readable || it.entry != null }
-    .groupBy { it.source to (it.entry?.seriesId ?: it.itemId) }
-    .filterValues { group -> group.size > 1 || group.first().type.readable }
+public fun seriesDownloads(rows: List<DownloadEntry>, open: String? = null): List<SeriesDownloads> = rows.filter { it.type.readable || it.entry != null }
+    .groupBy { Triple(it.source, it.entry?.seriesId ?: it.itemId, it.type.readable) }
     .map { (key, group) ->
         val sorted = group.sortedWith(readingOrder)
         SeriesDownloads(key.first, key.second, sorted.first().entry?.seriesTitle ?: sorted.first().title, sorted.first().thumbnail, sorted)
     }
+    .filter { it.rows.size > 1 || it.type.readable || it.key == open }
     .sortedWith(
         compareByDescending<SeriesDownloads> { it.active > 0 }.thenByDescending { s -> s.rows.maxOf { it.createdAtMillis } },
     )

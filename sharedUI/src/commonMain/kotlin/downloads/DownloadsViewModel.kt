@@ -13,6 +13,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.pref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.DownloadEntry
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.InstalledExtension
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.DEFAULT_ARCHIVE_CAP_BYTES
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.DownloadLocationPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.DownloadsRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.SeriesDownloads
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.downloadKey
@@ -56,9 +57,6 @@ import kotlinx.coroutines.launch
 internal fun interface ArchiveCap {
     fun observe(): Flow<Long>
 }
-
-/** The key of a series on the shelf and in [DownloadsUiState.selectedKey]. */
-internal val SeriesDownloads.key: String get() = "$source/$seriesId"
 
 /**
  * What Downloads draws (docs/ui.md). [rows] is null until the first query answers, so the first frame is a skeleton and not "nothing downloaded";
@@ -133,14 +131,17 @@ internal class DownloadsViewModel(
     private val loaded = downloads.downloads().map { rows -> Loaded(rows, seriesDownloads(rows), FacetRows(rows, DownloadEntry::facets)) }
         .flowOn(defaultDispatcher).shareIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_AFTER_MILLIS), replay = 1)
 
-    // why: a running download writes its progress many times a second, and the card shows whole gigabytes, so the volume is asked again only once the files have grown by a step
-    private val free: Flow<Long?> = loaded.map { usedBytes(it.rows) / FREE_STEP }.distinctUntilChanged().map { downloads.freeBytes() }.onStart { emit(null) }
+    // why: a running download writes its progress many times a second, and a step is under what the card's tenth of a gigabyte shows, so the volume is asked again
+    // only once the files have grown by one, or once they have moved to another volume, which leaves their size as it was
+    private val free: Flow<Long?> = combine(loaded.map { usedBytes(it.rows) / FREE_STEP }.distinctUntilChanged(), prefs.pref(DownloadLocationPref).distinctUntilChanged()) { _, _ -> downloads.freeBytes() }
+        .onStart { emit(null) }
     private val chrome = combine(items.statuses(), density, gate.hiddenBy(StoredList.Downloads), installed.sources(), free, ::Chrome)
 
     // why: no value until the rows and the cap have both answered, so uiState keeps its initial null rows until then and the cap never flashes its default
     val uiState: StateFlow<DownloadsUiState> = combine(loaded, archiveCap.observe(), view, chrome) { l, cap, v, c ->
         val rows = l.rows
-        val series = l.series
+        // why: an episode left alone is a row of its own in the list, but the page it is on stays open while it has any
+        val series = if (v.selected.isEmpty() || l.series.any { it.key == v.selected }) l.series else seriesDownloads(rows, open = v.selected)
         val open = series.firstOrNull { it.key == v.selected }
         val state = DownloadsUiState(
             rows,

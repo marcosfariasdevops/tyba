@@ -5,6 +5,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.TextSearch
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.DownloadEntry
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.DownloadStatus
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.SeriesDownloads
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.usedBytes
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.feedKind
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.isSeriesMedia
 import io.gitlab.marcosfariasdev.tyba.sharedui.filter.FacetKind
@@ -42,6 +43,8 @@ internal sealed interface ShownDownload {
     val key: String
     val title: String
     val active: Boolean
+
+    /** What it takes on this device, with what has arrived of a download on its way. */
     val bytes: Long
     val createdAtMillis: Long
 
@@ -49,7 +52,7 @@ internal sealed interface ShownDownload {
         override val key: String get() = series.key
         override val title: String get() = series.title
         override val active: Boolean get() = series.active > 0
-        override val bytes: Long get() = series.bytes
+        override val bytes: Long get() = usedBytes(series.rows)
         override val createdAtMillis: Long get() = series.rows.maxOf { it.createdAtMillis }
     }
 
@@ -57,7 +60,7 @@ internal sealed interface ShownDownload {
         override val key: String get() = "item/${entry.source}/${entry.itemId}"
         override val title: String get() = entry.title
         override val active: Boolean get() = entry.inProgress
-        override val bytes: Long get() = maxOf(entry.sizeBytes, entry.downloadedBytes)
+        override val bytes: Long get() = usedBytes(listOf(entry))
         override val createdAtMillis: Long get() = entry.createdAtMillis
     }
 }

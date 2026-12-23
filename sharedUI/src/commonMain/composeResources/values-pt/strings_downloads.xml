@@ -64,15 +64,20 @@
         <item quantity="other">Excluir %1$d episódios concluídos?</item>
     </plurals>
     <string name="downloads_delete_seen_none">Nenhum episódio concluído foi baixado</string>
-    <plurals name="downloads_delete_episodes_body">
-        <item quantity="one">%1$d episódio será removido deste dispositivo.</item>
-        <item quantity="other">%1$d episódios serão removidos deste dispositivo.</item>
+    <string name="downloads_delete_seen_chapters">Excluir capítulos concluídos</string>
+    <plurals name="downloads_delete_seen_chapters_title">
+        <item quantity="one">Excluir %1$d capítulo concluído?</item>
+        <item quantity="other">Excluir %1$d capítulos concluídos?</item>
     </plurals>
+    <string name="downloads_delete_seen_chapters_none">Nenhum capítulo concluído foi baixado</string>
+    <string name="downloads_delete_seen_tracks">Excluir faixas concluídas</string>
+    <plurals name="downloads_delete_seen_tracks_title">
+        <item quantity="one">Excluir %1$d faixa concluída?</item>
+        <item quantity="other">Excluir %1$d faixas concluídas?</item>
+    </plurals>
+    <string name="downloads_delete_seen_tracks_none">Nenhuma faixa concluída foi baixada</string>
     <string name="downloads_delete_all_title">Excluir tudo de %1$s?</string>
-    <plurals name="downloads_delete_all_body">
-        <item quantity="one">%1$d capítulo será removido deste dispositivo.</item>
-        <item quantity="other">%1$d capítulos serão removidos deste dispositivo.</item>
-    </plurals>
+    <string name="downloads_delete_all_body">Isso remove %1$s deste dispositivo.</string>
     <string name="downloads_search">Pesquisar downloads</string>
     <string name="downloads_status_active">Em andamento</string>
     <string name="downloads_status_done">Baixado</string>

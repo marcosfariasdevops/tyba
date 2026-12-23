@@ -1,6 +1,8 @@
 package io.gitlab.marcosfariasdev.tyba.sharedui.downloads
 
 import androidx.compose.runtime.Composable
+import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
+import io.gitlab.marcosfariasdev.tyba.extensionapi.EntryTerm
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.DownloadEntry
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.DownloadKind
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.DownloadStatus
@@ -20,6 +22,18 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.downloads_audio
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.downloads_chapters_done
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.downloads_chapters_progress
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.downloads_delete_read
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.downloads_delete_read_none
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.downloads_delete_read_title
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.downloads_delete_seen
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.downloads_delete_seen_chapters
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.downloads_delete_seen_chapters_none
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.downloads_delete_seen_chapters_title
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.downloads_delete_seen_none
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.downloads_delete_seen_title
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.downloads_delete_seen_tracks
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.downloads_delete_seen_tracks_none
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.downloads_delete_seen_tracks_title
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.downloads_downloading
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.downloads_missing
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.downloads_on_device
@@ -36,6 +50,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.downloads_unavailable
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.common_failed
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.downloads_section_archive
+import org.jetbrains.compose.resources.PluralStringResource
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
@@ -95,6 +110,24 @@ private fun seriesCount(s: SeriesDownloads): String {
     return if (s.done == s.rows.size) all else stringResource(Res.string.downloads_progress, "${s.done}", all)
 }
 
+/** What deleting the entries read, watched or heard to their end is called, in the word the rows count them by. */
+internal enum class DeleteFinished(val label: StringResource, val title: PluralStringResource, val none: StringResource) {
+    READ(Res.string.downloads_delete_read, Res.plurals.downloads_delete_read_title, Res.string.downloads_delete_read_none),
+    EPISODES(Res.string.downloads_delete_seen, Res.plurals.downloads_delete_seen_title, Res.string.downloads_delete_seen_none),
+    CHAPTERS(Res.string.downloads_delete_seen_chapters, Res.plurals.downloads_delete_seen_chapters_title, Res.string.downloads_delete_seen_chapters_none),
+    TRACKS(Res.string.downloads_delete_seen_tracks, Res.plurals.downloads_delete_seen_tracks_title, Res.string.downloads_delete_seen_tracks_none),
+    ;
+
+    companion object {
+        fun of(type: ContentType): DeleteFinished = when {
+            type.readable -> READ
+            Terms.of(type).entry == EntryTerm.TRACK -> TRACKS
+            Terms.of(type).entry == EntryTerm.CHAPTER -> CHAPTERS
+            else -> EPISODES
+        }
+    }
+}
+
 /** What a row of Downloads says of its downloads as a whole. */
 internal enum class RowState(val label: StringResource) {
     DOWNLOADING(Res.string.downloads_downloading),
@@ -152,8 +185,8 @@ internal class RowMeta(val problem: String?, facts: List<String?>) {
 internal fun seriesMeta(s: SeriesDownloads, state: RowState, labelled: Boolean): RowMeta {
     val section = s.rows.map { it.entry?.section }.distinct().singleOrNull()
     val problem = when {
-        s.failed > 0 -> pluralStringResource(Res.plurals.downloads_series_failed, s.failed, s.failed)
-        state == RowState.MISSING && !labelled -> stringResource(state.label)
+        s.rows.any { it.status == DownloadStatus.FAILED } -> pluralStringResource(Res.plurals.downloads_series_failed, s.failed, s.failed)
+        s.failed > 0 && !(labelled && state == RowState.MISSING) -> stringResource(RowState.MISSING.label)
         else -> null
     }
     return RowMeta(problem, listOf(waiting(state, labelled), section?.let { sectionName(Terms.of(s.type).section, it) }, seriesCount(s), bytes(s.bytes).takeIf { s.bytes > 0 }))

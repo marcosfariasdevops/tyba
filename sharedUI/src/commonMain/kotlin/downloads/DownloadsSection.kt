@@ -72,11 +72,10 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.DownloadStatus
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.InstalledExtension
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.DownloadAction
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.SeriesDownloads
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.archiveUsedBytes
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.chapterRanges
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.downloadKey
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.keptBytes
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.rowActions
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.usedBytes
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.FeedKind
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.CardShape
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
@@ -150,18 +149,10 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.downloads_delete_all
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.downloads_delete_all_body
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.downloads_delete_all_title
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.downloads_delete_body
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.downloads_delete_episodes_body
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.downloads_delete_read
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.downloads_delete_read_none
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.downloads_delete_read_title
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.downloads_delete_seen
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.downloads_delete_seen_none
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.downloads_delete_seen_title
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.downloads_delete_title
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.downloads_empty
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.downloads_in_progress
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.downloads_pinned
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.downloads_progress
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.downloads_retry
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.downloads_search
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.downloads_section
@@ -422,7 +413,7 @@ private fun DownloadDialogs(state: DownloadsUiState, events: DialogEvents) {
     val read = state.confirmRead
     if (read.isNotEmpty()) {
         ConfirmDialog(
-            title = pluralStringResource(if (read.first().type.readable) Res.plurals.downloads_delete_read_title else Res.plurals.downloads_delete_seen_title, read.size, read.size),
+            title = pluralStringResource(DeleteFinished.of(read.first().type).title, read.size, read.size),
             text = stringResource(Res.string.downloads_delete_body),
             confirmLabel = stringResource(CoreRes.string.common_delete),
             destructive = true,
@@ -434,7 +425,7 @@ private fun DownloadDialogs(state: DownloadsUiState, events: DialogEvents) {
     if (state.confirmAll && s != null) {
         ConfirmDialog(
             title = stringResource(Res.string.downloads_delete_all_title, s.title),
-            text = pluralStringResource(if (s.type.readable) Res.plurals.downloads_delete_all_body else Res.plurals.downloads_delete_episodes_body, s.rows.size, s.rows.size),
+            text = stringResource(Res.string.downloads_delete_all_body, entryCountText(Terms.of(s.type).entry, s.rows.size)),
             confirmLabel = stringResource(CoreRes.string.common_delete),
             destructive = true,
             onConfirm = { events.onDeleteAll(s.rows) },
@@ -502,15 +493,14 @@ private fun LazyGridScope.downloadCards(
     }
     // why: with only series downloaded or left by the filters, two empty sections would be all noise
     if (single.isEmpty() && series.isNotEmpty()) return
-    // why: a section's bytes are what its downloads take on this device, whatever a filter hides of them
-    val kept = keptBytes(rows.filter { !it.type.readable })
+    val grouped = state.series.flatMap { it.rows }
     for ((kind, title) in listOf(DownloadKind.MANUAL to CoreRes.string.downloads_section_manual, DownloadKind.ARCHIVE to CoreRes.string.downloads_section_archive)) {
         val list = single.filter { it.kind == kind }
         if (state.narrowed && list.isEmpty()) continue
-        sectionHeader("section/$kind", layout) {
-            val used = if (kind == DownloadKind.MANUAL) bytes(kept) else stringResource(Res.string.downloads_progress, bytes(archiveUsedBytes(rows)), bytes(state.cap))
-            stringResource(Res.string.downloads_section, stringResource(title), used)
-        }
+        // why: a section's bytes are what its own downloads take on this device, whatever a filter hides of them; the shelf counts those of a series, and the storage
+        // card all of the archive with its cap
+        val used = usedBytes(rows.filter { it.kind == kind }) - usedBytes(grouped.filter { it.kind == kind })
+        sectionHeader("section/$kind", layout) { stringResource(Res.string.downloads_section, stringResource(title), bytes(used)) }
         if (list.isEmpty()) sectionNote("empty/$kind", layout) { stringResource(Res.string.downloads_section_empty) }
         items(list, key = { "${it.source}/${it.itemId}" }, contentType = { "item" }) { e -> DownloadEntryItem(e, state.items[downloadKey(e.source, e.itemId)], layout, row, onPlay) }
     }
@@ -572,13 +562,14 @@ private fun SeriesDownloadsPage(s: SeriesDownloads, items: Map<String, MediaItem
     val scope = rememberCoroutineScope()
     val pending = s.rows.filter { it.status != DownloadStatus.DONE }
     val done = s.rows.filter { it.status == DownloadStatus.DONE }
+    val words = DeleteFinished.of(s.type)
     val menu: @Composable () -> Unit = {
         OverflowAction { close ->
-            OverflowItem(stringResource(if (s.type.readable) Res.string.downloads_delete_read else Res.string.downloads_delete_seen), Icons.Default.DeleteSweep, enabled = done.isNotEmpty()) {
+            OverflowItem(stringResource(words.label), Icons.Default.DeleteSweep, enabled = done.isNotEmpty()) {
                 close()
                 scope.launch {
                     val read = events.series.onReadRows(s.rows)
-                    if (read.isEmpty()) notices.show(getString(if (s.type.readable) Res.string.downloads_delete_read_none else Res.string.downloads_delete_seen_none)) else events.series.onAskRead(read)
+                    if (read.isEmpty()) notices.show(getString(words.none)) else events.series.onAskRead(read)
                 }
             }
             OverflowItem(stringResource(Res.string.downloads_delete_all), Icons.Default.Delete) {

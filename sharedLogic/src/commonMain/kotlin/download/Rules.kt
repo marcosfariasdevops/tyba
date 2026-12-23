@@ -94,9 +94,6 @@ public fun usedBytes(entries: List<DownloadEntry>): Long = entries.sumOf { e ->
     }
 }
 
-/** Finished files that never count against the archive cap: manual, or pinned. */
-public fun keptBytes(entries: List<DownloadEntry>): Long = entries.filter { it.status == DownloadStatus.DONE && (it.kind == DownloadKind.MANUAL || it.pinned) }.sumOf { it.sizeBytes }
-
 public enum class DownloadAction { PAUSE, RESUME, RETRY, DOWNLOAD_AGAIN, CANCEL, DELETE, PIN, UNPIN }
 
 /** [primary]: the row's main button, or null; [menu]: the rest, in display order. */

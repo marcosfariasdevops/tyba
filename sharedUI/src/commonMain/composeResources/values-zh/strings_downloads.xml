@@ -56,13 +56,18 @@
         <item quantity="other">删除 %1$d 个已看完的剧集？</item>
     </plurals>
     <string name="downloads_delete_seen_none">没有已下载且已看完的剧集</string>
-    <plurals name="downloads_delete_episodes_body">
-        <item quantity="other">%1$d 个剧集将从此设备中移除。</item>
+    <string name="downloads_delete_seen_chapters">删除已听完的章节</string>
+    <plurals name="downloads_delete_seen_chapters_title">
+        <item quantity="other">删除 %1$d 个已听完的章节？</item>
     </plurals>
+    <string name="downloads_delete_seen_chapters_none">没有已下载且已听完的章节</string>
+    <string name="downloads_delete_seen_tracks">删除已听完的曲目</string>
+    <plurals name="downloads_delete_seen_tracks_title">
+        <item quantity="other">删除 %1$d 首已听完的曲目？</item>
+    </plurals>
+    <string name="downloads_delete_seen_tracks_none">没有已下载且已听完的曲目</string>
     <string name="downloads_delete_all_title">删除《%1$s》的全部下载？</string>
-    <plurals name="downloads_delete_all_body">
-        <item quantity="other">%1$d 个章节将从此设备中移除。</item>
-    </plurals>
+    <string name="downloads_delete_all_body">这会从此设备中移除 %1$s。</string>
     <string name="downloads_search">搜索下载</string>
     <string name="downloads_status_active">进行中</string>
     <string name="downloads_status_done">已下载</string>
