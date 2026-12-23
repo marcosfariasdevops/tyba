@@ -55,6 +55,8 @@ kotlin {
                 // why: CryptoKit is Swift only; this library ships the Swift bridge to it already compiled
                 implementation(libs.cryptography.provider.cryptokit)
                 implementation(libs.ktor.client.darwin)
+                // why: the loopback proxy's sockets, which the JVM and Android have in java.net
+                implementation(libs.ktor.network)
             }
         }
         commonTest.dependencies {
