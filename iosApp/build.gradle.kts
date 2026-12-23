@@ -21,6 +21,9 @@ kotlin {
             implementation(libs.bundles.ui.compose)
             implementation(libs.bundles.ui.koin)
             implementation(libs.okio)
+            // why: only for its Kotlin view of libmpv's C functions, which a Linux host cannot generate; the libraries come from MPVKit
+            // (scripts/ios/libmpv.sh)
+            implementation(libs.mpv.kmp.core)
         }
     }
 }

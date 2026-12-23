@@ -1,0 +1,24 @@
+The iOS app of Tyba (GPL-3.0-or-later) contains these libraries, unchanged, as scripts/ios/libmpv.sh fetches them. The build scripts and the
+patches of all but the last are at https://github.com/mpvkit/MPVKit (tag 1.1.1, LGPL-3.0) and the *-build repositories beside it.
+
+mpv 0.42.0, built without GPL parts      LGPL-2.1-or-later                  https://github.com/mpv-player/mpv
+FFmpeg n9.1, built without GPL parts     LGPL-3.0-or-later                  https://github.com/FFmpeg/FFmpeg
+libplacebo 7.387.0                       LGPL-2.1-or-later                  https://github.com/haasn/libplacebo
+GnuTLS 3.8.11                            LGPL-2.1-or-later                  https://gitlab.com/gnutls/gnutls
+Nettle and Hogweed                       LGPL-3.0-or-later                  https://git.lysator.liu.se/nettle/nettle
+GMP                                      LGPL-3.0-or-later                  https://gmplib.org
+OpenSSL 3.3.5                            Apache-2.0                         https://github.com/openssl/openssl
+libass 0.17.5                            ISC                                https://github.com/libass/libass
+FreeType                                 GPL-2.0-or-later, taken as GPL-3.0 https://gitlab.freedesktop.org/freetype/freetype
+FriBidi                                  LGPL-2.1-or-later                  https://github.com/fribidi/fribidi
+HarfBuzz                                 MIT                                https://github.com/harfbuzz/harfbuzz
+libunibreak                              Zlib                               https://github.com/adah1972/libunibreak
+uchardet 0.0.8                           LGPL-2.1-or-later                  https://www.freedesktop.org/wiki/Software/uchardet
+libbluray 1.4.0                          LGPL-2.1-or-later                  https://code.videolan.org/videolan/libbluray
+dav1d 1.5.3                              BSD-2-Clause                       https://code.videolan.org/videolan/dav1d
+uavs3d 1.2.1                             BSD-3-Clause                       https://github.com/uavs3/uavs3d
+libdovi 3.3.2                            MIT                                https://github.com/quietvoid/dovi_tool
+Little CMS 2.17                          MIT                                https://github.com/mm2/Little-CMS
+shaderc 2025.5                           Apache-2.0                         https://github.com/google/shaderc
+MoltenVK 1.4.2                           Apache-2.0                         https://github.com/KhronosGroup/MoltenVK
+Mozilla's certificates, by certifi       MPL-2.0                            https://github.com/certifi/python-certifi

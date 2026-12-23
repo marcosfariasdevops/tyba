@@ -8,6 +8,7 @@ on:
   pull_request:
     paths:
       - 'iosApp/**'
+      - 'scripts/ios/**'
       - '.github/workflows/ios.yml'
       - '!**/AGENTS.md'
 
@@ -80,6 +81,8 @@ jobs:
           ls -la "$app"
           # why: without them every text of the UI is missing, and the app stops at its first one
           [ -d "$app/compose-resources" ] || { echo "the Compose resources are not in the app" >&2; exit 1; }
+          # why: without the list the player can check no server and refuses to play
+          [ -f "$app/cacert.pem" ] || { echo "the certificate list is not in the app" >&2; exit 1; }
           echo "APP=$app" >> "$GITHUB_ENV"
       - name: ipa
         if: ${{ matrix.sdk == 'iphoneos' }}
@@ -109,6 +112,10 @@ jobs:
           xcrun simctl io "$UDID" screenshot dist/screenshot.png
           # why: a simulator's app is a process of the Mac
           kill -0 "${launched##*: }" || { echo "the app ended by itself; its output and crash report are in the next step" >&2; exit 1; }
+      # why: after the start, whose app it replaces; it prints its own output when it fails
+      - name: playback
+        if: ${{ matrix.sdk == 'iphonesimulator' }}
+        run: sh scripts/ios/proof.sh "$UDID" "$BUNDLE_ID" "$GITHUB_WORKSPACE/dist"
       - name: app-output
         if: ${{ !cancelled() && matrix.sdk == 'iphonesimulator' }}
         run: |

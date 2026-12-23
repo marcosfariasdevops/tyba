@@ -51,8 +51,11 @@ flowchart TB
     PC["PlayerController<br/>(sharedLogic, player)"] --> PE["PlayerEngine<br/>(sharedLogic, Engine.kt)"]
     PE --> M3["Media3Engine<br/>(androidApp)"]
     PE --> Mpv["MpvEngine<br/>(desktopApp, libmpv)"]
+    PE --> Routed["RoutedMpvEngine<br/>(sharedLogic, player/mpv)"]
+    Routed --> Lib["LibMpv<br/>(iosApp, libmpv)"]
     PE --> Fake["FakeEngine<br/>(testing)"]
     Contract["EngineContract<br/>(testing)"] -.-> Mpv
+    Contract -.-> Routed
     Contract -.-> Fake
     PP["PlayerPlatform<br/>(sharedUI)"] -->|"engine"| PE
 ```
@@ -181,6 +184,17 @@ flowchart LR
 - On the desktop, a live HLS stream without a separate audio track can be rewound. The engine reads the media playlist (following a master's first variant) and takes the window as the segment count times the mean segment length. The seek range is that window up to the live edge.
 - A seek inside mpv's demuxer cache seeks in place; otherwise mpv reopens the stream with `demuxer-lavf-o=live_start_index=-N`, N segments back (at least 3, at most the window minus one), and the position is kept on the stream's own timeline. Going to the live edge reopens 3 segments back.
 - Media3 (Android) plays a live stream with its default live configuration and has no rewind beyond what the playlist offers.
+
+## iOS
+
+The prototype (#1625) plays with libmpv inside the app: the static LGPL libraries of MPVKit, which `scripts/ios/libmpv.sh` fetches by hash, called from Kotlin through the C bindings of mpv_kmp.
+
+- `RoutedMpvEngine` (common, tested on the JVM) holds the desktop engine's rules over `MpvPort`; `LibMpv` is that port, and starts with the first load. Every connection goes through a loopback proxy and TLS is always checked ([network.md](network.md#one-network-for-the-app)); what cannot be played that way ends in `EngineState.error`.
+- Refused: plain `http`, other schemes, and media of an extension's signed-in session, since there is no `SessionMediaBridge`. Through a relay an HLS stream plays without its list of sizes and without rewind.
+- FFmpeg there has no `silenceremove` and `dynaudnorm`, so `PlayerEngine.audioFilters` is false and Skip silence and Normalize volume are not offered. There are no seek bar frames, picture-in-picture or saved screenshots, and the media colour correction does not reach the picture.
+- Picture: `VideoScreen` draws with OpenGL ES through mpv's render API, on its own queue, into one `PictureView` that moves between the places that show the player. VideoToolbox decodes, 10-bit video as 8-bit; dav1d and FFmpeg decode the rest.
+- Background: the picture stops before the app leaves the screen (`BackgroundVideo` turns `vid` off, as iOS ends an app that draws there) and the sound goes on. A call or unplugged headphones pause; the lock screen shows the title, the position and the controls (`PlaybackSession`).
+- `scripts/ios/proof.sh` plays a clip on the simulator in `.github/workflows/ios.yml`, from a file and over HTTPS, and checks that a server with an unsigned certificate is refused.
 
 ## Readers
 

@@ -52,6 +52,9 @@ interface SettingsModel {
     /** Whether the device has a system volume and brightness the player's gestures can change instead of the app's own. */
     val offersSystemLevels: Boolean
 
+    /** Whether the player can skip silence and even out the loudness. */
+    val offersAudioFilters: Boolean
+
     /** Whether the app may write the system brightness, for the gestures that change it; when not, asks the user for the permission and returns false. */
     fun requestSystemBrightness(): Boolean
 
