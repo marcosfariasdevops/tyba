@@ -419,6 +419,6 @@ class CollectionScreenTest : UiTest() {
     @Test fun theCardWaitingForItsNextEntryShowsIt() = runComposeUiTest(400, 300) {
         val item = ContinueItem(opened("a", finished = true), work("a", "Alpha", TrackStatus.CURRENT))
         setContent { TestHost(testGraph()) { ContinueRow(listOf(item), Covers(emptyMap()), { false }, item.id, 0.dp) {} } }
-        onNodeWithTag("continue-busy").assertExists()
+        onNodeWithTag("continue-busy", useUnmergedTree = true).assertExists()
     }
 }
