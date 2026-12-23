@@ -76,6 +76,9 @@ class PlayerScreenState(
         private set
     var drawerTab by mutableStateOf<PlayerDrawerTab?>(null)
         private set
+
+    /** The bottom sheet of a page on one pane holds the comments instead of the panel. */
+    var sheetComments by mutableStateOf(false)
     var lastDrawerTab by mutableStateOf(PlayerDrawerTab.QUEUE)
         private set
     var controlsLocked by mutableStateOf(false)

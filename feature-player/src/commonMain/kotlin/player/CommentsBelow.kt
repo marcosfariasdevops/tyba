@@ -3,6 +3,7 @@
 package io.gitlab.marcosfariasdev.tyba.sharedui.player
 
 import androidx.compose.foundation.ScrollState
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -10,24 +11,27 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.filled.List
+import androidx.compose.material.icons.automirrored.filled.Sort
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.outlined.PushPin
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilledTonalButton
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
@@ -37,6 +41,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
@@ -60,8 +65,9 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
@@ -79,6 +85,7 @@ import io.gitlab.marcosfariasdev.tyba.featureplayer.resources.comments_copy_text
 import io.gitlab.marcosfariasdev.tyba.featureplayer.resources.comments_hearted
 import io.gitlab.marcosfariasdev.tyba.featureplayer.resources.comments_hide_replies
 import io.gitlab.marcosfariasdev.tyba.featureplayer.resources.comments_jump_to
+import io.gitlab.marcosfariasdev.tyba.featureplayer.resources.comments_load
 import io.gitlab.marcosfariasdev.tyba.featureplayer.resources.comments_load_more
 import io.gitlab.marcosfariasdev.tyba.featureplayer.resources.comments_more_replies
 import io.gitlab.marcosfariasdev.tyba.featureplayer.resources.comments_order_hearted
@@ -92,6 +99,7 @@ import io.gitlab.marcosfariasdev.tyba.featureplayer.resources.comments_stop_chap
 import io.gitlab.marcosfariasdev.tyba.featureplayer.resources.comments_use_chapters
 import io.gitlab.marcosfariasdev.tyba.featureplayer.resources.comments_use_chapters_none
 import io.gitlab.marcosfariasdev.tyba.featureplayer.resources.comments_use_n_chapters
+import io.gitlab.marcosfariasdev.tyba.featureplayer.resources.player_comments
 import io.gitlab.marcosfariasdev.tyba.featureplayer.resources.player_retry
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.ListEnd
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.LinkContext
@@ -109,6 +117,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.ItemMenuEvents
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LinkEvents
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LinkedText
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalShell
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.Sizes
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Spacing
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.compactCount
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.formatTime
@@ -127,6 +136,9 @@ import org.jetbrains.compose.resources.stringResource
 private const val COLLAPSED_LINES = 6
 private val PREFETCH_DISTANCE = 600.dp
 
+/** Replies start where the text of the comment they answer does: past its picture and the gap. */
+private val REPLY_INDENT = 36.dp + Spacing.md
+
 /** What the links in comments do (ADR 0003): [links] resolves and opens them, a claimed video's menu does what [menu] says, and [onPlay] plays it. */
 @Stable
 class CommentLinks(val links: LinkEvents, val menu: ItemMenuEvents, val onPlay: (PlayItem) -> Unit)
@@ -142,7 +154,6 @@ fun CommentsBelow(
     links: CommentLinks,
     modifier: Modifier = Modifier,
     order: CommentOrder = CommentOrder.LIKED,
-    onOrder: (CommentOrder) -> Unit = {},
     offered: List<CommentSort> = emptyList(),
     /** The comment whose chapters stand in for the item's, if any; [onUseChapters] puts a comment's chapters in, [onStopChapters] takes them out. */
     chapters: CommentChapters? = null,
@@ -160,18 +171,8 @@ fun CommentsBelow(
         snapshotFlow { nearEnd }.filter { it }.collect { threads.nearEnd() }
     }
     val context = LinkContext(item.source, item.sourceId)
-    Column(modifier.padding(Spacing.sm), verticalArrangement = Arrangement.spacedBy(Spacing.md)) {
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(Spacing.lg)) {
         if (chapters != null) ChaptersBanner(chapters, onStopChapters)
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-            CommentOrder.entries.forEach { o ->
-                FilterChip(
-                    o == order,
-                    { onOrder(o) },
-                    { Text(stringResource(orderName(o))) },
-                    leadingIcon = if (o == order) ({ Icon(Icons.Default.Check, null, Modifier.size(FilterChipDefaults.IconSize)) }) else null,
-                )
-            }
-        }
         val shown = orderThreads(state.threads, order, offered)
         shown.forEach { t ->
             key(t.comment.id) {
@@ -187,6 +188,77 @@ fun CommentsBelow(
             paused = end == ListEnd.BUSY,
             onRetry = threads::loadMore,
         )
+    }
+}
+
+/** The Comments heading; with [onOrder] the menu that picks their [order] ends its row. */
+@Composable
+fun CommentsHeading(order: CommentOrder, onOrder: ((CommentOrder) -> Unit)?, modifier: Modifier = Modifier) = Row(modifier.fillMaxWidth().heightIn(min = Sizes.touchTarget), verticalAlignment = Alignment.CenterVertically) {
+    Text(stringResource(PlayerRes.string.player_comments), Modifier.weight(1f).semantics { heading() }, style = MaterialTheme.typography.titleMedium)
+    if (onOrder != null) OrderMenu(order, onOrder)
+}
+
+@Composable
+private fun OrderMenu(order: CommentOrder, onOrder: (CommentOrder) -> Unit) = Box {
+    var open by remember { mutableStateOf(false) }
+    TextButton({ open = true }, Modifier.testTag("comments-order"), contentPadding = ButtonDefaults.TextButtonWithIconContentPadding) {
+        Icon(Icons.AutoMirrored.Filled.Sort, null, Modifier.size(ButtonDefaults.IconSize))
+        Spacer(Modifier.width(ButtonDefaults.IconSpacing))
+        Text(stringResource(orderName(order)), maxLines = 1)
+    }
+    DropdownMenu(open, { open = false }) {
+        CommentOrder.entries.forEach { o ->
+            DropdownMenuItem(
+                { Text(stringResource(orderName(o))) },
+                {
+                    open = false
+                    onOrder(o)
+                },
+                Modifier.semantics { selected = o == order },
+                trailingIcon = if (o == order) ({ Icon(Icons.Default.Check, null) }) else null,
+            )
+        }
+    }
+}
+
+/**
+ * The comments where the page has no room for them (docs/player.md): a card with the start of the first one, or what became of them, that opens the
+ * list with [onOpen]. An item with none has nothing to open.
+ */
+@Composable
+fun CommentsCard(comments: CommentsUi, onOpen: () -> Unit, modifier: Modifier = Modifier) {
+    val threads = comments.below
+    val state = threads?.state?.collectAsStateWithLifecycle()?.value
+    // why: the list that loads its pages is not drawn here, so the card asks for the first one
+    SideEffect(threads) { threads?.takeIf { it.loaded.value == 0 }?.nearEnd() }
+    val waiting = threads?.end?.collectAsStateWithLifecycle()?.value == ListEnd.BUTTON
+    val first = state?.let { orderThreads(it.threads, comments.order, comments.offered).firstOrNull() }?.comment?.text?.lineSequence()?.firstOrNull { it.isNotBlank() }
+    val none = state != null && state.end && state.threads.isEmpty()
+    val line = when {
+        first != null -> first
+        none -> stringResource(PlayerRes.string.comments_below_none)
+        state?.failed == true -> stringResource(PlayerRes.string.comments_below_failed)
+        waiting -> stringResource(PlayerRes.string.comments_load)
+        else -> null
+    }
+    val opens = threads != null && !none
+    Surface(modifier.fillMaxWidth().testTag("comments-card"), shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.surfaceContainer) {
+        Row(
+            (if (opens) Modifier.clickable(role = Role.Button, onClick = onOpen) else Modifier).padding(Spacing.lg),
+            horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
+                Text(stringResource(PlayerRes.string.player_comments), style = MaterialTheme.typography.titleSmall)
+                // why: a blank line keeps the card's height while the first page loads, so nothing under it moves when it is in
+                Text(line.orEmpty(), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+            if (line == null) {
+                LoadingIndicator(Modifier.size(Spacing.xl))
+            } else if (opens) {
+                Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
     }
 }
 
@@ -222,7 +294,7 @@ private fun ThreadView(t: CommentThread, context: LinkContext, links: CommentLin
         CommentView(t.comment, context, links, item, onSeek, use)
         val count = t.comment.replies
         if (t.comment.repliesCursor != null) {
-            TextButton(onToggle, Modifier.padding(start = 44.dp)) {
+            TextButton(onToggle, Modifier.padding(start = REPLY_INDENT)) {
                 Text(
                     if (t.expanded) {
                         stringResource(PlayerRes.string.comments_hide_replies)
@@ -235,7 +307,7 @@ private fun ThreadView(t: CommentThread, context: LinkContext, links: CommentLin
             }
         }
         if (t.expanded) {
-            Column(Modifier.padding(start = 44.dp), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+            Column(Modifier.padding(start = REPLY_INDENT), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
                 t.replies.forEach { CommentView(it, context, links, item, onSeek, use, reply = true) }
                 when {
                     t.loadingReplies -> LoadingIndicator(Modifier.size(32.dp))
@@ -272,49 +344,37 @@ private fun CommentView(c: Comment, context: LinkContext, links: CommentLinks, i
     val chapters = listed?.mapIndexed { i, ch -> if (ch.title.isBlank()) ch.copy(title = stringResource(PlayerRes.string.comments_chapter_numbered, i + 1)) else ch }
     val using = use.current?.commentId == c.id
     CommentMenuArea(c, chapters, using, use, onSeek) {
-        Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+        Row(horizontalArrangement = Arrangement.spacedBy(Spacing.md)) {
             Box(Modifier.testTag("comment-avatar-${c.id}").clip(CircleShape).then(avatarClick)) {
                 Avatar(name, author?.avatar, if (reply) 28.dp else 36.dp, source = item.source)
             }
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
-                Surface(
-                    shape = MaterialTheme.shapes.large.copy(topStart = MaterialTheme.shapes.extraSmall.topStart),
-                    color = if (c.byCreator) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainerHigh,
-                    contentColor = if (c.byCreator) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface,
-                ) {
-                    Column(Modifier.widthIn(min = 120.dp).padding(horizontal = 14.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            Text(
-                                name,
-                                Modifier.weight(1f, fill = false).clip(MaterialTheme.shapes.extraSmall).then(if (name.isNotBlank()) authorClick else Modifier),
-                                style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                            if (c.pinned) Icon(Icons.Outlined.PushPin, stringResource(PlayerRes.string.comments_pinned), Modifier.size(14.dp))
-                        }
-                        var expanded by remember(c.id) { mutableStateOf(false) }
-                        var overflow by remember(c.id) { mutableStateOf(false) }
-                        LinkedText(
-                            c.text,
-                            context,
-                            links.links,
-                            links.menu,
-                            links.onPlay,
-                            style = MaterialTheme.typography.bodyMedium,
-                            maxLines = if (expanded) Int.MAX_VALUE else COLLAPSED_LINES,
-                            overflow = TextOverflow.Ellipsis,
-                            current = item,
-                            onSeek = onSeek,
-                            onTextLayout = { if (!expanded) overflow = it.hasVisualOverflow },
-                        )
-                        if (overflow && !expanded) TextButton({ expanded = true }) { Text(stringResource(PlayerRes.string.comments_read_more)) }
-                    }
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+                    AuthorName(name, c.byCreator, authorClick, Modifier.weight(1f, fill = false))
+                    if (c.pinned) Icon(Icons.Outlined.PushPin, stringResource(PlayerRes.string.comments_pinned), Modifier.size(14.dp), tint = muted)
+                    c.publishedAtMillis?.let { Text(relativeTime(it), style = MaterialTheme.typography.bodySmall, color = muted, maxLines = 1) }
                 }
-                Row(Modifier.padding(start = 10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.md)) {
-                    c.publishedAtMillis?.let { Text(relativeTime(it), style = MaterialTheme.typography.labelSmall, color = muted) }
-                    c.likes?.let { Text(stringResource(CoreRes.string.channel_post_likes, compactCount(it)), style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold), color = muted) }
-                    if (c.hearted) Icon(Icons.Default.Favorite, stringResource(PlayerRes.string.comments_hearted), Modifier.size(12.dp), tint = MaterialTheme.colorScheme.error)
+                var expanded by remember(c.id) { mutableStateOf(false) }
+                var overflow by remember(c.id) { mutableStateOf(false) }
+                LinkedText(
+                    c.text,
+                    context,
+                    links.links,
+                    links.menu,
+                    links.onPlay,
+                    style = MaterialTheme.typography.bodyMedium,
+                    maxLines = if (expanded) Int.MAX_VALUE else COLLAPSED_LINES,
+                    overflow = TextOverflow.Ellipsis,
+                    current = item,
+                    onSeek = onSeek,
+                    onTextLayout = { if (!expanded) overflow = it.hasVisualOverflow },
+                )
+                if (overflow && !expanded) TextButton({ expanded = true }) { Text(stringResource(PlayerRes.string.comments_read_more)) }
+                if (c.likes != null || c.hearted) {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+                        c.likes?.let { Text(stringResource(CoreRes.string.channel_post_likes, compactCount(it)), style = MaterialTheme.typography.bodySmall, color = muted) }
+                        if (c.hearted) Icon(Icons.Default.Favorite, stringResource(PlayerRes.string.comments_hearted), Modifier.size(12.dp), tint = MaterialTheme.colorScheme.error)
+                    }
                 }
                 if (chapters != null) {
                     if (using) {
@@ -326,6 +386,21 @@ private fun CommentView(c: Comment, context: LinkContext, links: CommentLinks, i
             }
         }
     }
+}
+
+/** Who wrote a comment; the item's own creator ([byCreator]) is on a ground of its own colour. */
+@Composable
+private fun AuthorName(name: String, byCreator: Boolean, click: Modifier, modifier: Modifier = Modifier) {
+    val colors = MaterialTheme.colorScheme
+    Text(
+        name,
+        modifier.clip(MaterialTheme.shapes.extraSmall).then(if (byCreator) Modifier.background(colors.primaryContainer) else Modifier).then(if (name.isNotBlank()) click else Modifier)
+            .then(if (byCreator) Modifier.padding(horizontal = 6.dp, vertical = 2.dp) else Modifier),
+        style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
+        color = if (byCreator) colors.onPrimaryContainer else colors.onSurfaceVariant,
+        maxLines = 1,
+        overflow = TextOverflow.Ellipsis,
+    )
 }
 
 /** What the comments below do with chapters: which comment's are in use, and how to put a comment's in or take them out. */

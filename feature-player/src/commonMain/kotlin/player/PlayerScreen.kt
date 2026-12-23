@@ -6,15 +6,12 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.expandIn
-import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleOut
 import androidx.compose.animation.shrinkOut
-import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
@@ -30,7 +27,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
@@ -41,8 +37,6 @@ import androidx.compose.material.icons.automirrored.filled.VolumeUp
 import androidx.compose.material.icons.filled.AspectRatio
 import androidx.compose.material.icons.filled.BrightnessMedium
 import androidx.compose.material.icons.filled.Crop169
-import androidx.compose.material.icons.filled.ExpandLess
-import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.FastForward
 import androidx.compose.material.icons.filled.FastRewind
 import androidx.compose.material.icons.filled.Flag
@@ -50,21 +44,15 @@ import androidx.compose.material.icons.filled.Group
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PhotoCamera
+import androidx.compose.material.icons.filled.PictureInPictureAlt
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Repeat
 import androidx.compose.material.icons.filled.Subtitles
 import androidx.compose.material3.BottomSheetDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.ListItem
-import androidx.compose.material3.ListItemDefaults
-import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.LocalContentColor
-import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
@@ -119,29 +107,22 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.isTraversalGroup
 import androidx.compose.ui.semantics.progressBarRangeInfo
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.semantics.stateDescription
-import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.intl.Locale
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.compose.AsyncImage
 import coil3.compose.LocalPlatformContext
-import io.gitlab.marcosfariasdev.tyba.extensionapi.Chapter
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.SegmentCategory
 import io.gitlab.marcosfariasdev.tyba.featureplayer.resources.PlayerRes
 import io.gitlab.marcosfariasdev.tyba.featureplayer.resources.bookmarks_add
 import io.gitlab.marcosfariasdev.tyba.featureplayer.resources.bookmarks_add_at
 import io.gitlab.marcosfariasdev.tyba.featureplayer.resources.bookmarks_saved
-import io.gitlab.marcosfariasdev.tyba.featureplayer.resources.comments_load
 import io.gitlab.marcosfariasdev.tyba.featureplayer.resources.player_ab_loop
 import io.gitlab.marcosfariasdev.tyba.featureplayer.resources.player_ab_loop_off
 import io.gitlab.marcosfariasdev.tyba.featureplayer.resources.player_ab_loop_pending
@@ -153,11 +134,7 @@ import io.gitlab.marcosfariasdev.tyba.featureplayer.resources.player_aspect_rati
 import io.gitlab.marcosfariasdev.tyba.featureplayer.resources.player_aspect_stretch
 import io.gitlab.marcosfariasdev.tyba.featureplayer.resources.player_brightness
 import io.gitlab.marcosfariasdev.tyba.featureplayer.resources.player_comments
-import io.gitlab.marcosfariasdev.tyba.featureplayer.resources.player_details_collapsed
-import io.gitlab.marcosfariasdev.tyba.featureplayer.resources.player_details_expanded
-import io.gitlab.marcosfariasdev.tyba.featureplayer.resources.player_details_hide
-import io.gitlab.marcosfariasdev.tyba.featureplayer.resources.player_details_show
-import io.gitlab.marcosfariasdev.tyba.featureplayer.resources.player_read_by
+import io.gitlab.marcosfariasdev.tyba.featureplayer.resources.player_pip
 import io.gitlab.marcosfariasdev.tyba.featureplayer.resources.player_screenshot
 import io.gitlab.marcosfariasdev.tyba.featureplayer.resources.player_screenshot_failed
 import io.gitlab.marcosfariasdev.tyba.featureplayer.resources.player_screenshot_saved
@@ -172,23 +149,18 @@ import io.gitlab.marcosfariasdev.tyba.featureplayer.resources.player_stats
 import io.gitlab.marcosfariasdev.tyba.featureplayer.resources.player_subtitle_style
 import io.gitlab.marcosfariasdev.tyba.featureplayer.resources.player_subtitles_translated
 import io.gitlab.marcosfariasdev.tyba.featureplayer.resources.player_theater
-import io.gitlab.marcosfariasdev.tyba.featureplayer.resources.player_through
-import io.gitlab.marcosfariasdev.tyba.featureplayer.resources.player_views
 import io.gitlab.marcosfariasdev.tyba.featureplayer.resources.player_volume
 import io.gitlab.marcosfariasdev.tyba.featureplayer.resources.player_volume_boost
 import io.gitlab.marcosfariasdev.tyba.featureplayer.resources.player_volume_boost_value
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.Gesture
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.DeviceState
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.ListEnd
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Bookmark
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.QueueEntry
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ExtensionRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.SourceErrorKind
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.diagnoseSourceError
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.keptLanguagesFor
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.ChannelTarget
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.channelLabel
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.CommentsMode
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.CommentsState
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.NowPlaying
@@ -202,10 +174,9 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.VideoScaleMode
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.controlState
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.showsMusicPlayer
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.AudioOnlyBadge
-import io.gitlab.marcosfariasdev.tyba.sharedui.core.Avatar
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.BackHandler
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.BookmarkNoteDialog
-import io.gitlab.marcosfariasdev.tyba.sharedui.core.ConfirmDialog
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalGridMargin
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalKeymap
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalNotices
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.PlayerUi
@@ -214,45 +185,25 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.SidePaneScaffold
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Sizes
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SourceRecovery
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Spacing
-import io.gitlab.marcosfariasdev.tyba.sharedui.core.SubscribeDialog
-import io.gitlab.marcosfariasdev.tyba.sharedui.core.Tip
-import io.gitlab.marcosfariasdev.tyba.sharedui.core.TitleLanguageActions
-import io.gitlab.marcosfariasdev.tyba.sharedui.core.TitleLanguageChip
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.WatchControls
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.WindowButtonStrip
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.WindowTitleBar
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.atLeastExpanded
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.atLeastMedium
-import io.gitlab.marcosfariasdev.tyba.sharedui.core.categoryIcon
-import io.gitlab.marcosfariasdev.tyba.sharedui.core.categoryLabelOrSourceName
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.chapterAt
-import io.gitlab.marcosfariasdev.tyba.sharedui.core.compactCount
-import io.gitlab.marcosfariasdev.tyba.sharedui.core.creatorLink
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.displayLanguage
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.formatTime
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.mediaCorrection
-import io.gitlab.marcosfariasdev.tyba.sharedui.core.nowPlayingEntryLine
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.paneSizeClass
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.reduceMotion
-import io.gitlab.marcosfariasdev.tyba.sharedui.core.relativeTime
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberBranded
-import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberTitleLanguage
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.segmentLabel
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.sourceImageModel
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.sourceLabel
-import io.gitlab.marcosfariasdev.tyba.sharedui.detail.DetailAboutContent
-import io.gitlab.marcosfariasdev.tyba.sharedui.itemdialogs.ChannelListScreen
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
-import io.gitlab.marcosfariasdev.tyba.uicore.resources.channel_open
-import io.gitlab.marcosfariasdev.tyba.uicore.resources.channel_subscribe
-import io.gitlab.marcosfariasdev.tyba.uicore.resources.channel_unsubscribe
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.pickers_auto
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.player_skip
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.player_undo
-import io.gitlab.marcosfariasdev.tyba.uicore.resources.series_open
-import io.gitlab.marcosfariasdev.tyba.uicore.resources.subs_unsub_body
-import io.gitlab.marcosfariasdev.tyba.uicore.resources.subs_unsub_title
-import io.gitlab.marcosfariasdev.tyba.uicore.resources.subs_unsubscribe
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.watch_together
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -343,6 +294,16 @@ fun PlayerScreen(player: PlayerUi, onCollapse: () -> Unit, modifier: Modifier = 
             }
         }
     }
+
+    /** On one pane the sheet holds the panel or, from their card, the comments; the other one takes its place while it is up. */
+    fun openSheet(comments: Boolean) {
+        s.sheetComments = comments
+        if (!sheetOpen) togglePanel()
+    }
+
+    fun openComments() = openSheet(comments = true)
+    fun openPanel() = openSheet(comments = false)
+    val commentsOpen = sheetOpen && s.sheetComments
     val focus = remember { FocusRequester() }
     val playing = es.playing
     val comments = commentsUi(np, state.comments, settings.commentsMode, settings.commentOrder, viewModel::setCommentOrder)
@@ -507,7 +468,7 @@ fun PlayerScreen(player: PlayerUi, onCollapse: () -> Unit, modifier: Modifier = 
                                                 menu = s.menu,
                                                 setMenu = { s.menu = it },
                                                 theater = s.theater,
-                                                panelOpen = panelOpen,
+                                                panelOpen = panelOpen && !commentsOpen,
                                                 drawerTab = s.drawerTab,
                                                 lastDrawerTab = s.lastDrawerTab,
                                                 showRemainingTime = s.showRemainingTime,
@@ -519,12 +480,17 @@ fun PlayerScreen(player: PlayerUi, onCollapse: () -> Unit, modifier: Modifier = 
                                                 onTheater = s::toggleTheater,
                                                 onFullscreen = s::toggleFullscreen,
                                                 onPip = platform.windowMode::enterPictureInPicture,
-                                                onPanel = ::togglePanel,
+                                                onPanel = {
+                                                    // why: over the comments' sheet the button puts the panel in its place rather than closing it
+                                                    val swap = commentsOpen
+                                                    s.sheetComments = false
+                                                    if (!swap) togglePanel()
+                                                },
                                                 onChapterSeek = {
                                                     // why: only switch tabs when the drawer or panel is already open; never pop it open during scrubbing
                                                     if (panelHidden) {
                                                         if (s.drawerTab != null) s.openDrawer(PlayerDrawerTab.CHAPTERS)
-                                                    } else if (panelOpen) {
+                                                    } else if (panelOpen && !commentsOpen) {
                                                         s.showChapters()
                                                     }
                                                 },
@@ -544,6 +510,7 @@ fun PlayerScreen(player: PlayerUi, onCollapse: () -> Unit, modifier: Modifier = 
                                                         s.openDrawer(PlayerDrawerTab.CHAPTERS)
                                                     } else {
                                                         s.showChapters()
+                                                        s.sheetComments = false
                                                         if (!panelOpen) togglePanel()
                                                     }
                                                 },
@@ -612,7 +579,7 @@ fun PlayerScreen(player: PlayerUi, onCollapse: () -> Unit, modifier: Modifier = 
                 val paged = !fullscreen
                 // why: #399 and #445, a phone in landscape or portrait gives the video the whole width; the frame is for windows with room
                 val framed = paged && !window.compactHeight && !window.compactWidth
-                Column(Modifier.fillMaxSize().background(if (paged) MaterialTheme.colorScheme.surfaceContainer else Color.Black)) {
+                Column(Modifier.fillMaxSize().background(if (paged) MaterialTheme.colorScheme.surfaceContainerLow else Color.Black)) {
                     if (paged) {
                         if (titleBar) {
                             WindowButtonStrip()
@@ -646,22 +613,27 @@ fun PlayerScreen(player: PlayerUi, onCollapse: () -> Unit, modifier: Modifier = 
                                 if (fullscreen) {
                                     video(Modifier.fillMaxSize())
                                 } else {
-                                    Surface(Modifier.fillMaxSize(), shape = if (framed) MaterialTheme.shapes.large else RectangleShape) {
-                                        val inner = if (framed) Spacing.md else 0.dp
-                                        val videoHeight = if (framed) playerVideoHeight(maxWidth - inner * 2, maxHeight - inner * 2, s.theater) else playerVideoHeight(maxWidth, maxHeight, theater = true)
-                                        // why: the sheet fills the page below the video, so the video stays in sight while the panel is up
-                                        val below = maxOf(maxHeight - videoHeight - inner, maxHeight / 2)
-                                        SideEffect { sheetHeight = below }
-                                        val videoWidth = if (framed) minOf(maxWidth - inner * 2, videoHeight * 16f / 9f) else maxWidth
-                                        Column(Modifier.fillMaxSize().verticalScroll(page).padding(inner), horizontalAlignment = Alignment.CenterHorizontally) {
-                                            video(Modifier.height(videoHeight).width(videoWidth).then(if (framed) Modifier.clip(MaterialTheme.shapes.large) else Modifier))
-                                            if (n != null) {
+                                    val videoHeight = playerVideoHeight(maxWidth, maxHeight, theater = s.theater || !framed)
+                                    // why: the sheet fills the page below the video, so the video stays in sight while the panel is up
+                                    val below = maxOf(maxHeight - videoHeight, maxHeight / 2)
+                                    SideEffect { sheetHeight = below }
+                                    val videoWidth = if (framed) minOf(maxWidth, videoHeight * 16f / 9f) else maxWidth
+                                    // why: a window with room shows the video and its details as two cards; a phone's page is one surface with the video across it
+                                    val card = if (framed) MaterialTheme.shapes.large else RectangleShape
+                                    Column(
+                                        Modifier.fillMaxSize().background(if (framed) Color.Transparent else MaterialTheme.colorScheme.surface).verticalScroll(page),
+                                        horizontalAlignment = Alignment.CenterHorizontally,
+                                    ) {
+                                        video(Modifier.height(videoHeight).width(videoWidth).then(if (framed) Modifier.clip(card) else Modifier))
+                                        if (framed) Spacer(Modifier.height(Spacing.sm))
+                                        if (n != null) {
+                                            Surface(Modifier.fillMaxWidth(), shape = card) {
                                                 VideoDetails(
                                                     n, comments, channel, seekFromPage, controller::useCommentChapters, controller::clearCommentChapters, page,
-                                                    Modifier.widthIn(max = Sizes.playerColumnMax).fillMaxWidth().then(if (framed) Modifier else Modifier.padding(Spacing.md)),
                                                     titleLanguages = viewModel.titleLanguages,
                                                     kept = kept,
-                                                )
+                                                    onComments = if (multiPane) null else ::openComments,
+                                                ) { inset -> if (!multiPane) UpNextBelow(player, n, queue, done, inset, ::openPanel) }
                                             }
                                         }
                                     }
@@ -672,7 +644,16 @@ fun PlayerScreen(player: PlayerUi, onCollapse: () -> Unit, modifier: Modifier = 
                             val levitated = !multiPane
                             Surface(Modifier.fillMaxSize(), shape = if (levitated || !framed) RectangleShape else MaterialTheme.shapes.large, color = if (levitated) Color.Transparent else MaterialTheme.colorScheme.surface) {
                                 BoxWithConstraints(Modifier.fillMaxSize().testTag("player-panel")) {
-                                    if (n != null) SidePanel(player, n, comments, es.positionMillis, es.durationMillis, controller::seekTo, marks, queue, done, Modifier.fillMaxSize(), panelThumbnail(maxWidth), requestedTab = s.requestedTab, onTabShown = s::tabShown)
+                                    if (n == null) return@BoxWithConstraints
+                                    // why: the panel's rows line up with its chips, whatever margin the window's grids have
+                                    CompositionLocalProvider(LocalGridMargin provides Spacing.gutter) {
+                                        // why: the sheet closes over its content, so its last content stays drawn until it is gone
+                                        if (levitated && s.sheetComments) {
+                                            CommentsSheet(n, comments, controller::seekTo, controller::useCommentChapters, controller::clearCommentChapters)
+                                        } else {
+                                            SidePanel(player, n, comments, es.positionMillis, es.durationMillis, controller::seekTo, marks, queue, done, Modifier.fillMaxSize(), panelThumbnail(maxWidth), requestedTab = s.requestedTab, onTabShown = s::tabShown)
+                                        }
+                                    }
                                 }
                             }
                         },
@@ -808,10 +789,7 @@ private fun Controls(
             // why: docs/ui.md, the bar's own width class: compact moves captions and options to the top bar and drops volume
             val barClass = paneSizeClass(maxWidth)
             val narrow = !barClass.atLeastMedium
-            val showVolume = barClass.atLeastMedium
-            val volumeSlider = barClass.atLeastExpanded
-            val showQuickSkips = barClass.atLeastExpanded
-            val showAspectButton = barClass.atLeastExpanded
+            val roomy = barClass.atLeastExpanded
             // why: docs/player.md & 0160, the bar keeps what a viewer reaches for while watching; every other setting is in Options or the overlay panel
             val displayExtras = listOfNotNull(
                 if (!n.audioOnly) {
@@ -926,11 +904,14 @@ private fun Controls(
                 }
                 if (!insertedInLoop) addAll(displayExtras)
                 add(OptRow.Divider)
+                // why: a phone's bar has no room for the picture-in-picture button
+                if (narrow && !n.audioOnly) add(OptRow.Act(Icons.Default.PictureInPictureAlt, stringResource(PlayerRes.string.player_pip), onPip))
                 if (!c.live) add(OptRow.Act(Icons.Default.Flag, stringResource(PlayerRes.string.bookmarks_add), onBookmark))
                 if (!n.audioOnly) add(OptRow.Act(Icons.Default.PhotoCamera, stringResource(PlayerRes.string.player_screenshot), onShoot))
                 add(OptRow.Act(Icons.Default.Info, stringResource(PlayerRes.string.player_stats), onStats))
                 watchStart?.takeUnless { c.live }?.let { add(OptRow.Act(Icons.Default.Group, watchLabel, it)) }
             }
+            HudScrims(narrow, bottom = !failed, Modifier.matchParentSize())
             HudTopChrome(
                 n = n,
                 fullscreen = fullscreen,
@@ -957,7 +938,7 @@ private fun Controls(
             )
             // why: on touch or compact widths the bottom bar drops transport buttons, so play/prev/next and +/-10s sit centered over the video
             if ((centerPlay || narrow) && !failed && !n.loading && !es.buffering && drawerTab == null) {
-                HudCenterTransport(es.playing, c.live, controller, Modifier.align(Alignment.Center))
+                HudCenterTransport(es.playing, c.live, narrow, controller, Modifier.matchParentSize())
             }
             if (overlayDrawerAvailable && !failed) {
                 HudOverlayPanel(
@@ -1010,10 +991,8 @@ private fun Controls(
                     preview = preview,
                     abLoop = abLoop,
                     narrow = narrow,
-                    showVolume = showVolume,
-                    volumeSlider = volumeSlider,
-                    showQuickSkips = showQuickSkips,
-                    showAspectButton = showAspectButton,
+                    roomy = roomy,
+                    touch = centerPlay,
                     showRemainingTime = showRemainingTime,
                     onToggleRemainingTime = onToggleRemainingTime,
                     sleep = sleep,
@@ -1132,189 +1111,6 @@ private fun CompositionLocalWhite(content: @Composable () -> Unit) = androidx.co
     androidx.compose.material3.LocalContentColor provides Color.White,
     content = content,
 )
-
-/** The channel picture for the player page: the detail's own creator, else the subscription's saved one (a feed item carries neither). */
-fun playerCreatorAvatar(n: io.gitlab.marcosfariasdev.tyba.sharedlogic.player.NowPlaying, subs: List<io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Subscription>): String? = n.detail?.item?.creator?.avatar
-    ?: subs.firstOrNull { it.source == n.item.source && it.creatorId == n.item.creatorId }?.avatar
-
-/**
- * Under the video: the title, the channel with views, date and category and, at the row's end, the arrow that shows the details under it
- * (docs/player.md: the shared About, with the description and every fact the source gave), the actions, then the comments, the only content below (#448).
- * The details start collapsed while the item has comments below, open when it has none (the source offers none or a switch turned them off). With comment autoload off a "Load comments" button holds their place.
- * Comments sit in the page's own scroll ([page]), which loads their pages.
- */
-@Composable
-fun VideoDetails(
-    n: NowPlaying,
-    comments: CommentsUi,
-    channel: PlayerChannel,
-    onSeek: (Long) -> Unit,
-    onUseChapters: (String, String, List<Chapter>) -> Unit,
-    onStopChapters: () -> Unit,
-    page: ScrollState,
-    modifier: Modifier = Modifier,
-    titleLanguages: TitleLanguageActions? = null,
-    kept: List<String> = emptyList(),
-) {
-    val subs = channel.subscriptions.orEmpty()
-    val host = LocalPlayerActions.current
-    val below = comments.below
-    // why: the user's pick wins; until then the details open by themselves only once the item is known to have no comments below
-    var picked by remember(n.item) { mutableStateOf<Boolean?>(null) }
-    val expanded = picked ?: (comments.belowOff != null)
-    val reduce = reduceMotion()
-    // why: a multi-channel item opens the channel list instead of jumping to the primary (docs/library.md)
-    var channelsDialog by remember(n.item) { mutableStateOf<List<ChannelTarget>?>(null) }
-    var confirmUnsub by remember(n.item) { mutableStateOf(false) }
-    val d = n.detail
-    val titleLanguage = rememberTitleLanguage(titleLanguages, n.item.source, n.item.itemId, d?.item, d, kept)
-    val about = playerDetail(n, onSeek, titleLanguage.text)
-    val aboutShown = showsAbout(n)
-    Column(modifier.padding(top = Spacing.md)) {
-        Column(Modifier.padding(top = Spacing.xs)) {
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    titleLanguage.text?.title ?: rememberBranded(n.item).title,
-                    Modifier.weight(1f).semantics { heading() },
-                    style = MaterialTheme.typography.titleLarge,
-                )
-                if (titleLanguage.visible) TitleLanguageChip(titleLanguage, Modifier.padding(start = Spacing.sm))
-            }
-            partLabel(n)?.let { Text("$it · ${n.part?.title.orEmpty()}", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) }
-                ?: nowPlayingEntryLine(n)?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) }
-            n.relay?.let { Text(stringResource(PlayerRes.string.player_through, it.deviceName), Modifier.testTag("player-through"), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) }
-        }
-        val toggle: @Composable () -> Unit = {
-            val state = stringResource(if (expanded) PlayerRes.string.player_details_expanded else PlayerRes.string.player_details_collapsed)
-            val label = stringResource(if (expanded) PlayerRes.string.player_details_hide else PlayerRes.string.player_details_show)
-            Tip(label) {
-                IconButton({ picked = !expanded }, Modifier.testTag("details-expand").semantics { stateDescription = state }) {
-                    Icon(if (expanded) Icons.Default.ExpandLess else Icons.Default.ExpandMore, label)
-                }
-            }
-        }
-        // why: docs/ui.md, views, date and category sit under the channel's name; docs/player.md, the details' arrow ends the channel row
-        val hasFacts = d?.views != null || d?.item?.publishedAtMillis != null || d?.category != null
-        val targets = channel.targets
-        val primary = targets.singleOrNull()
-        // why: while the flow has not emitted the control is hidden, so an already-followed channel never flashes Subscribe
-        val isSubscribed = if (primary == null) false else channel.subscriptions?.any { it.source == primary.source && it.creatorId == primary.creator.id }
-        val openChannel = if (targets.size > 1) {
-            { channelsDialog = targets }
-        } else {
-            creatorLink(n.item)
-        }
-        val name = n.item.creatorName
-        if (name != null) {
-            ListItem(
-                headlineContent = { Text(targets.map { it.creator }.channelLabel().ifEmpty { name }, style = MaterialTheme.typography.titleSmall) },
-                supportingContent = if (!hasFacts) null else ({ DetailsFacts(d.views, d.item.publishedAtMillis, d.category, LocalTextStyle.current, LocalContentColor.current) }),
-                leadingContent = { Avatar(name, playerCreatorAvatar(n, subs), Sizes.avatar, source = n.item.source) },
-                trailingContent = {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        if (targets.size > 1) {
-                            FilledTonalButton({ channelsDialog = targets }) { Text(stringResource(CoreRes.string.channel_subscribe)) }
-                        } else if (primary != null && isSubscribed != null) {
-                            if (isSubscribed == true) {
-                                OutlinedButton({ confirmUnsub = true }) { Text(stringResource(CoreRes.string.channel_unsubscribe)) }
-                            } else {
-                                FilledTonalButton({ channel.onSubscribing(primary) }) { Text(stringResource(CoreRes.string.channel_subscribe)) }
-                            }
-                        }
-                        if (aboutShown) toggle()
-                    }
-                },
-                colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-                modifier = Modifier.testTag("details-channel").clip(MaterialTheme.shapes.large).let { m -> if (openChannel == null) m else m.clickable(onClickLabel = stringResource(if (n.item.entry == null) CoreRes.string.channel_open else CoreRes.string.series_open), role = Role.Button, onClick = openChannel) },
-            )
-        } else {
-            Row(Modifier.fillMaxWidth().testTag("details-channel"), verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.weight(1f)) {
-                    if (hasFacts) DetailsFacts(d.views, d.item.publishedAtMillis, d.category, MaterialTheme.typography.bodyMedium, MaterialTheme.colorScheme.onSurfaceVariant, Modifier.padding(vertical = Spacing.sm))
-                }
-                if (aboutShown) toggle()
-            }
-        }
-        channel.subscribing?.let { t -> SubscribeDialog(channel.groups, t.source, t.creator, onDismiss = { channel.onSubscribing(null) }) { ids, names -> channel.onSubscribe(t, ids, names) } }
-        if (confirmUnsub) {
-            primary?.let { one ->
-                ConfirmDialog(
-                    title = stringResource(CoreRes.string.subs_unsub_title),
-                    text = stringResource(CoreRes.string.subs_unsub_body, one.creator.name),
-                    confirmLabel = stringResource(CoreRes.string.subs_unsubscribe),
-                    destructive = true,
-                    onConfirm = { channel.onUnsubscribe(one) },
-                    onDismiss = { confirmUnsub = false },
-                )
-            }
-        }
-        channelsDialog?.let { ChannelListScreen(it, onDismiss = { channelsDialog = null }) }
-        // why: docs/library.md, who reads an audiobook sits next to its author
-        n.narrators.takeIf { it.isNotEmpty() }?.let { names ->
-            Text(
-                stringResource(PlayerRes.string.player_read_by, names.joinToString(", ")),
-                Modifier.padding(horizontal = Spacing.md).testTag("details-narrators"),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
-        AnimatedVisibility(
-            expanded && aboutShown,
-            enter = if (reduce) EnterTransition.None else fadeIn() + expandVertically(),
-            exit = if (reduce) ExitTransition.None else shrinkVertically() + fadeOut(),
-        ) {
-            Surface(Modifier.fillMaxWidth().padding(top = Spacing.sm).testTag("details-description"), shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.surfaceContainerLow) {
-                if (d == null && n.error == null) DetailsLoading() else DetailAboutContent(about, titled = false, Modifier.padding(horizontal = Spacing.md))
-            }
-        }
-        PlayerActions(n, compact = false, Modifier.padding(vertical = Spacing.sm))
-        // why: docs/player.md, the comments' place shows from the start with a loading indicator, and goes only once the item is known to have none below
-        if (below != null || comments.belowPending) {
-            Text(stringResource(PlayerRes.string.player_comments), Modifier.padding(top = Spacing.md).semantics { heading() }, style = MaterialTheme.typography.titleMedium)
-            Surface(Modifier.fillMaxWidth().padding(top = Spacing.sm).testTag("details-comments"), shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.surfaceContainerLow) {
-                if (below != null) {
-                    val end by below.end.collectAsStateWithLifecycle()
-                    val loaded by below.loaded.collectAsStateWithLifecycle()
-                    if (loaded == 0 && end == ListEnd.BUTTON) {
-                        Box(Modifier.fillMaxWidth().padding(Spacing.lg), contentAlignment = Alignment.Center) {
-                            FilledTonalButton(below::loadMore, Modifier.testTag("comments-load")) { Text(stringResource(PlayerRes.string.comments_load)) }
-                        }
-                    } else {
-                        CommentsBelow(
-                            below, n.item, onSeek, page, remember(host) { CommentLinks(host.links, host.menu, host.open) }, Modifier.padding(vertical = Spacing.sm), order = comments.order, onOrder = comments.onOrder, offered = comments.offered,
-                            chapters = n.commentChapters, onUseChapters = { c, list -> onUseChapters(c.id, c.author?.name.orEmpty(), list) }, onStopChapters = onStopChapters,
-                        )
-                    }
-                } else {
-                    DetailsLoading()
-                }
-            }
-        }
-    }
-}
-
-/** Views, date and category under the channel's name (docs/ui.md); the category has its icon before it. Nothing when all three are missing. */
-@Composable
-fun DetailsFacts(views: Long?, publishedAtMillis: Long?, category: String?, style: TextStyle, color: Color, modifier: Modifier = Modifier) {
-    val lead = listOfNotNull(
-        views?.let { stringResource(PlayerRes.string.player_views, compactCount(it)) },
-        publishedAtMillis?.let { relativeTime(it) },
-    ).joinToString(" · ")
-    if (lead.isEmpty() && category == null) return
-    Row(modifier, verticalAlignment = Alignment.CenterVertically) {
-        if (lead.isNotEmpty()) Text(lead + if (category != null) " · " else "", style = style, color = color, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        if (category != null) {
-            // why: decorative, the label next to it is what a screen reader reads
-            Icon(categoryIcon(category), null, Modifier.padding(end = 4.dp).size(16.dp).testTag("details-category-icon"), tint = color)
-            Text(categoryLabelOrSourceName(category), style = style, color = color, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        }
-    }
-}
-
-@Composable
-private fun DetailsLoading() {
-    Box(Modifier.fillMaxWidth().padding(Spacing.lg).testTag("details-loading"), contentAlignment = Alignment.Center) { LoadingIndicator() }
-}
 
 private fun shortError(s: String) = s.lineSequence().first().trim().take(160)
 
