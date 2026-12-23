@@ -166,7 +166,7 @@ internal fun ItemDownloadRow(e: DownloadEntry, shown: MediaItemUi?, layout: RowL
         blurred = blurred,
         primary = if (done) play else rowActions(e).primary?.let { rowAction(it, e, events) },
         onClick = play.takeIf { done },
-        menu = { open, close -> ItemDownloadMenu(e, item, events, open, close) },
+        menu = { open, close -> ItemDownloadMenu(e, item, events, open, close, blurred) },
         modifier = modifier,
     )
 }
@@ -272,9 +272,9 @@ internal fun rowAction(a: DownloadAction, e: DownloadEntry, events: RowEvents): 
 }
 
 @Composable
-private fun ItemDownloadMenu(e: DownloadEntry, item: PlayItem, events: RowEvents, open: Boolean, onDismiss: () -> Unit) {
+private fun ItemDownloadMenu(e: DownloadEntry, item: PlayItem, events: RowEvents, open: Boolean, onDismiss: () -> Unit, blurred: Boolean = false) {
     // why: queueing needs the file
-    ItemMenu(open, onDismiss, item, events.menu, rowActions(e).menu.map { rowAction(it, e, events) }, queueActions = e.status == DownloadStatus.DONE)
+    ItemMenu(open, onDismiss, item, events.menu, rowActions(e).menu.map { rowAction(it, e, events) }, queueActions = e.status == DownloadStatus.DONE, blurred = blurred)
 }
 
 /** The menu of a series' row; [play] is there while the row's button does something else. */
