@@ -28,14 +28,13 @@ internal class DetailCalls {
 
 internal const val RICH_TITLE = "The Lantern Street Chronicles: A Very Long Title That Needs More Than One Line Of A Phone"
 
-/** A work with everything known; [cover] and [banner] are images a golden can load. */
+/** A work with everything known; [cover] is an image a golden can load. */
 internal fun richDetail(
     links: LinkEvents,
     calls: DetailCalls = DetailCalls(),
     rating: ContentRating? = ContentRating.SAFE,
     followed: Boolean = true,
     cover: String? = null,
-    banner: String? = null,
     art: DetailArt? = null,
 ) = DetailModel(
     identity = DetailIdentity(
@@ -49,7 +48,6 @@ internal fun richDetail(
         year = 2019,
         status = PublicationStatus.ONGOING,
         originalTitle = "Rua da Lanterna",
-        banner = banner,
     ),
     actions = DetailActions(
         primary = DetailPrimary.Ready(DetailStep.CONTINUE, ContentType.COMIC, "Ch. 4", "12:30", onClick = calls.on("primary")),

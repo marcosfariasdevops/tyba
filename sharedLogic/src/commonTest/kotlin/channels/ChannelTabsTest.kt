@@ -183,6 +183,44 @@ class ChannelTabsTest {
         }
     }
 
+    @Test fun aFurtherPageThatFailsSaysSoUntilItIsAskedForAgain() = runTest {
+        var online = false
+        val f = Fixture(this)
+        f.fetcher = { _, c ->
+            when {
+                c == null -> list("1", cursor = "p2")
+                online -> list("2")
+                else -> throw IllegalStateException("boom")
+            }
+        }
+        f.tabs.setTabs(listOf(VIDEOS))
+        runCurrent()
+        assertFalse(f.tabs.state(VIDEOS).value.moreFailed)
+        f.tabs.loadMore()
+        runCurrent()
+        f.tabs.state(VIDEOS).value.let {
+            assertTrue(it.moreFailed)
+            assertEquals("boom", it.error)
+            assertEquals(listOf("1"), it.page!!.items.map { i -> i.id })
+        }
+        online = true
+        f.tabs.loadMore()
+        runCurrent()
+        f.tabs.state(VIDEOS).value.let {
+            assertFalse(it.moreFailed)
+            assertNull(it.error)
+            assertEquals(listOf("1", "2"), it.page!!.items.map { i -> i.id })
+        }
+    }
+
+    @Test fun aFirstPageThatFailsIsNotAFurtherOne() = runTest {
+        val f = Fixture(this) { _, _ -> throw IllegalStateException("boom") }
+        f.tabs.setTabs(listOf(VIDEOS))
+        runCurrent()
+        assertEquals("boom", f.tabs.state(VIDEOS).value.error)
+        assertFalse(f.tabs.state(VIDEOS).value.moreFailed)
+    }
+
     @Test fun selectUnknownTabIgnored() = runTest {
         val f = Fixture(this)
         f.tabs.setTabs(listOf(VIDEOS))

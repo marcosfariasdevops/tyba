@@ -291,11 +291,12 @@ class DetailPageTest : UiTest() {
         val resize = resizable(1300, rows(100, sections = twoSections()))
         onNode(contentsGrid).performScrollToIndex(40)
         waitForIdle()
-        val top = topOf("Row 40")
+        // why: the tabs hold still over the rows at both widths, so the row under them is the one that stays
+        val top = topOf("Row 41")
         resize(420)
-        assertEquals(top, topOf("Row 40"), 1f)
+        assertEquals(top, topOf("Row 41"), 1f)
         resize(1300)
-        assertEquals(top, topOf("Row 40"), 1f)
+        assertEquals(top, topOf("Row 41"), 1f)
     }
 
     /** Leaves a page [from] wide with item [index] of its contents at the top, comes back to it [to] wide and expects the same row there. */
@@ -591,6 +592,13 @@ class DetailPageTest : UiTest() {
         assertEquals(lefts.sorted(), lefts)
         assertEquals(3, lefts.distinct().size)
         onNode(hasText("Cy") and hasClickAction() and inAbout).assertExists()
+    }
+
+    @Test fun aFactOfSeveralValuesOpensEachOne() = runComposeUiTest(420, 2000) {
+        show(contents = null) { DetailModel(sparseDetail().identity, about = DetailAbout(facts = listOf(DetailFact(DetailFactKind.GROUPS, listOf(DetailTag("Retro", calls.on("retro")), DetailTag("Repair", calls.on("repair"))))))) }
+        onNodeWithText("Your groups").assertExists()
+        onNodeWithText("Repair").performClick()
+        assertEquals(listOf("repair"), calls.made)
     }
 
     @Test fun aScreensFactReplacesTheIdentitysOwn() = runComposeUiTest(420, 2000) {
