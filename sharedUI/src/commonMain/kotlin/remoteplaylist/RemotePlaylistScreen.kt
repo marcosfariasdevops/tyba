@@ -209,26 +209,34 @@ private fun LazyGridScope.remoteRows(list: RemoteRows, events: RemotePlaylistEve
             Text(stringResource(CoreRes.string.channel_failed, msg), Modifier.padding(layout.inset), color = MaterialTheme.colorScheme.error)
         }
     }
+    // why: a page that failed and pages that add nothing stop the paging, so what arrived says that it is not all and offers to go on
+    val part = loaded != null && state.cursor != null && (list.tools.view.changes || state.loadFailed || state.stalled || state.loadingAll)
+    val partNote = {
+        if (part) {
+            item(key = "part-loaded", span = { GridItemSpan(maxLineSpan) }, contentType = "note") {
+                PartLoadedNote(stringResource(CoreRes.string.playlists_count, loaded.orEmpty().size), state.loadingAll, layout.inset, events.onAll)
+            }
+        }
+    }
     when {
         loaded == null -> if (!state.loadFailed) playlistSkeletons(layout, list.shape)
 
         // why: only a failed load replaces the empty state and paging; a failed save shows its error above the list
-        loaded.isEmpty() -> if (!state.loadFailed) {
-            item(key = "empty", span = { GridItemSpan(maxLineSpan) }) {
-                GateOrEmpty(state.hiddenBy, events.onSfwOff) {
-                    EmptyState(Icons.Outlined.VideoLibrary, stringResource(Res.string.playlist_remote_empty), Modifier.heightIn(max = 320.dp))
+        loaded.isEmpty() -> {
+            partNote()
+            // why: with pages left that nobody read, it is not known to be empty
+            if (!state.loadFailed && (!part || state.hiddenBy != null)) {
+                item(key = "empty", span = { GridItemSpan(maxLineSpan) }) {
+                    GateOrEmpty(state.hiddenBy, events.onSfwOff) {
+                        EmptyState(Icons.Outlined.VideoLibrary, stringResource(Res.string.playlist_remote_empty), Modifier.heightIn(max = 320.dp))
+                    }
                 }
             }
         }
 
         else -> {
             playlistTools(list.tools, layout, sort)
-            // why: a page that failed and pages that add nothing stop the paging, so what arrived says that it is not all and offers to go on
-            if (state.cursor != null && (list.tools.view.changes || state.loadFailed || state.stalled || state.loadingAll)) {
-                item(key = "part-loaded", span = { GridItemSpan(maxLineSpan) }, contentType = "note") {
-                    PartLoadedNote(stringResource(CoreRes.string.playlists_count, loaded.size), state.loadingAll, layout.inset, events.onAll)
-                }
-            }
+            partNote()
             if (shown.isEmpty()) item(key = "no-match", span = { GridItemSpan(maxLineSpan) }) { NoListMatches { list.tools.view = list.tools.view.copy(query = "") } }
             items(shown, key = { it.ui.item.itemId }, contentType = { "item" }) { e ->
                 PlaylistEntryItem(e.ui, events.menu, layout, e.ui.item.rowKey == list.lit, onPlay, meta = e.publishedAtMillis?.let { t -> relativeTime(t) } ?: creatorLine(e.ui.item))
