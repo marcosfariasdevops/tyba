@@ -11,6 +11,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.SfwModePref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.parseUnsignedExtension
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.CardShape
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.series.WALK_TO_END_MAX_PAGES
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.RemotePlaylistRoute
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.lastCardShapePref
 import io.gitlab.marcosfariasdev.tyba.sharedui.joinViewModels
@@ -97,6 +98,37 @@ globalThis.extension = { async playlist(id, cursor) { const n = cursor ? Number(
         vm.uiState.first { it.items != null && !it.busy }
         vm.loadAll()
         assertFalse(vm.uiState.first { it.items?.size == 2 && !it.busy }.loadingAll)
+    }
+
+    /** Loads all of a playlist whose page at the numbered cursor `n` (0 the first) is [page]. */
+    private suspend fun kotlinx.coroutines.test.TestScope.loadedAll(page: String): RemotePlaylistUiState {
+        val vm = viewModel(
+            seededGraph(
+                """
+const item = (id) => ({ id, type: "video", title: id, url: "https://t.test/" + id });
+globalThis.extension = { async playlist(id, cursor) { const n = cursor ? Number(cursor) : 0; return $page; } };""",
+            ),
+        )
+        vm.uiState.first { it.items != null && !it.busy }
+        vm.loadAll()
+        return vm.uiState.first { !it.loadingAll && !it.busy }
+    }
+
+    @Test fun cursorsThatGoRoundEndTheLoading() = runTest {
+        val all = loadedAll("""{ items: [item("v" + n)], nextCursor: String(n === 2 ? 1 : n + 1) }""")
+        assertEquals(listOf("v0", "v1", "v2"), all.items?.map { it.ui.item.itemId })
+        assertNull(all.cursor)
+    }
+
+    @Test fun emptyPagesThatNeverEndStopAtTheCap() = runTest {
+        val all = loadedAll("""{ items: n ? [] : [item("v0")], nextCursor: String(n + 1) }""")
+        assertEquals("${1 + WALK_TO_END_MAX_PAGES}", all.cursor)
+        assertFalse(all.loadFailed)
+    }
+
+    @Test fun anItemListedTwiceShowsOnce() = runTest {
+        val vm = viewModel(seededGraph("""const v = { id: "v1", type: "video", title: "First", url: "https://t.test/v1" }; globalThis.extension = { async playlist() { return { items: [v, v] }; } };"""))
+        assertEquals(1, vm.uiState.first { it.items != null && !it.busy }.items?.size)
     }
 
     @Test fun aFailureEndsTheLoadingOfEveryPage() = runTest {

@@ -1,5 +1,11 @@
 package io.gitlab.marcosfariasdev.tyba.sharedui.playlists
 
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.requiredWidthIn
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertCountEquals
@@ -13,8 +19,10 @@ import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTextClearance
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.waitUntilAtLeastOneExists
+import androidx.compose.ui.test.waitUntilDoesNotExist
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
@@ -37,12 +45,14 @@ class PlaylistPageTest : UiTest() {
     private val videos = (1..3).map { PlayItem("rss", "v$it", ContentType.VIDEO, "Video $it", "https://h/v$it") }
     private val played = mutableListOf<String>()
 
-    private fun ComposeUiTest.open(lib: TestGraph, width: Dp = 900.dp) {
+    private fun ComposeUiTest.open(lib: TestGraph, width: Dp = 900.dp) = open(lib) { width }
+
+    private fun ComposeUiTest.open(lib: TestGraph, width: () -> Dp) {
         runBlocking {
             val id = lib.playlistRepository.createPlaylist("Mine")
             videos.forEach { lib.playlistRepository.addToPlaylist(id, it) }
         }
-        setContent { TestHost(lib) { PlaylistsScreen({ played += it.itemId }, width, SectionBar("Library", null)) } }
+        setContent { TestHost(lib) { Box(Modifier.requiredWidthIn(max = width())) { PlaylistsScreen({ played += it.itemId }, width(), SectionBar("Library", null)) } } }
         waitUntilAtLeastOneExists(hasContentDescription("Mine, ", substring = true), 10_000)
         onNode(hasContentDescription("Mine, ", substring = true)).performClick()
     }
@@ -116,6 +126,38 @@ class PlaylistPageTest : UiTest() {
         onNodeWithTag("entry-search").performTextInput("nothing like it")
         waitUntilAtLeastOneExists(hasText("Clear", substring = true) and hasClickAction(), 10_000)
         onNodeWithTag("playlist-row").assertDoesNotExist()
+    }
+
+    private fun ComposeUiTest.searchAndSort() {
+        onNode(hasContentDescription("More options") and hasAnyAncestor(hasTestTag("detail-more"))).performClick()
+        onNode(hasText("Search and sort")).performClick()
+    }
+
+    @Test fun onAPhoneASearchThatHidesItemsStaysInView() = runComposeUiTest(400, 900) {
+        open(testGraph(), 400.dp)
+        waitUntilAtLeastOneExists(hasTestTag("playlist-row"), 10_000)
+        searchAndSort()
+        waitUntilAtLeastOneExists(hasTestTag("entry-search"), 10_000)
+        onNodeWithTag("entry-search").performTextInput("video 2")
+        waitUntil(timeoutMillis = 10_000) { onAllNodesWithTag("playlist-row").fetchSemanticsNodes().size == 1 }
+        searchAndSort()
+        waitForIdle()
+        onNodeWithTag("entry-search").assertExists()
+        onNodeWithTag("entry-search").performTextClearance()
+        searchAndSort()
+        waitUntilDoesNotExist(hasTestTag("entry-search"), 10_000)
+    }
+
+    @Test fun anOrderPickedOnAWidePageIsInViewOnceItIsNarrow() = runComposeUiTest(900, 1200) {
+        var width by mutableStateOf(900.dp)
+        open(testGraph()) { width }
+        waitUntilAtLeastOneExists(hasTestTag("playlist-row"), 10_000)
+        onNodeWithTag("volume-sort").performClick()
+        onNodeWithTag("playlist-order-title").performClick()
+        onNodeWithTag("entry-search").assertDoesNotExist()
+        width = 400.dp
+        waitUntilAtLeastOneExists(hasTestTag("playlist-tools"), 10_000)
+        onNodeWithTag("volume-sort").assertExists()
     }
 
     @Test fun downloadingAllAsksFirst() = runComposeUiTest(900, 1200) {

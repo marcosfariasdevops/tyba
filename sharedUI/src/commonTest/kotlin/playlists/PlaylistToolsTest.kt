@@ -6,8 +6,10 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.playlists.PlaylistResume
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.PlayingNow
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertSame
+import kotlin.test.assertTrue
 
 /** docs/ui.md, "Playlist page": what the page's search and order leave of a playlist, which row is lit and how long it is. */
 class PlaylistToolsTest {
@@ -28,6 +30,18 @@ class PlaylistToolsTest {
     @Test fun anOrderTurnsTheListAroundOrGoesByTitle() {
         assertEquals(listOf("3", "2", "1"), ids(PlaylistView(order = PlaylistOrder.REVERSED)))
         assertEquals(listOf("2", "1", "3"), ids(PlaylistView(order = PlaylistOrder.TITLE)))
+    }
+
+    @Test fun aRowThatChangesTheListIsNotClosed() {
+        val tools = PlaylistTools()
+        assertTrue(tools.toggleRow())
+        assertFalse(tools.toggleRow())
+        tools.search("rain")
+        assertTrue(tools.toggleRow())
+        assertTrue(tools.takeFocus())
+        tools.search("")
+        assertTrue(tools.open, "the field stays while it is typed in")
+        assertFalse(tools.toggleRow())
     }
 
     @Test fun theItemInThePlayerIsLitBeforeTheOneToGoOnWith() {

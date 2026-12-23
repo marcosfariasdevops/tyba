@@ -28,6 +28,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.TestHost
 import io.gitlab.marcosfariasdev.tyba.sharedui.UiTest
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalPlayingNow
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.PlayingNow
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.PlayingState
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SeriesRoute
 import io.gitlab.marcosfariasdev.tyba.sharedui.runComposeUiTest
 import io.gitlab.marcosfariasdev.tyba.sharedui.testGraph
@@ -46,14 +47,14 @@ class AudioSeriesTest : UiTest() {
     private val played = mutableListOf<PlayItem>()
 
     // why: no artwork URLs, so no test outside the App creates Coil's singleton loader before the App's tests set theirs
-    private fun graph(series: String, items: String): TestGraph {
+    private fun graph(series: String, items: String, next: String = "undefined"): TestGraph {
         val lib = testGraph()
         val manifest = """{"id":"$SRC","name":"A","version":"1.0.0","minApi":"2.0.0","audience":"general","domains":["a.test"],"capabilities":["detail"]}"""
         val code = """
 const entry = (section, number) => ({ seriesId: "w", seriesTitle: "Work", sectionId: "s" + section, section, number });
 globalThis.extension = {
   async series(id) { return { id, title: "Work", url: "https://a.test/w", $series }; },
-  async section(seriesId, sectionId) { const s = Number(sectionId.slice(1)); return { items: $items }; } };"""
+  async section(seriesId, sectionId, cursor) { const s = Number(sectionId.slice(1)); return { items: $items, nextCursor: $next }; } };"""
         runBlocking { lib.extensions.installUnsigned(parseUnsignedExtension(manifest.encodeToByteArray(), code.encodeToByteArray()), approved = setOf("a.test")) }
         return lib
     }
@@ -76,7 +77,9 @@ globalThis.extension = {
     private fun talk(n: Int) = PlayItem(SRC, "e$n", ContentType.PODCAST, "Talk $n", "https://a.test/$n", durationSeconds = 1800, entry = EntryRef("w", "Work", "s1", 1, n.toDouble()))
 
     private fun ComposeUiTest.waitFor(m: SemanticsMatcher) = waitUntilAtLeastOneExists(m, 10_000)
-    private fun row(title: String) = hasContentDescription(title, substring = true)
+
+    // why: the row's play button and its menu name the entry too
+    private fun row(title: String) = (hasTestTag("audio-row") or hasTestTag("audio-current")) and hasContentDescription(title, substring = true)
 
     @Test fun anAlbumHasItsDiscsBesideAboutAndItsTracksUnderThem() = runComposeUiTest(420, 2000) {
         open(graph(album, tracks))
@@ -112,6 +115,8 @@ globalThis.extension = {
         runBlocking { lib.history.recordProgress(talk(2), 600_000, 1_800_000, live = false) }
         open(lib)
         waitFor(hasText("0 of 2 episodes"))
+        // why: it is not followed, so nothing says how often it comes
+        onNode(hasText("Podcast", substring = true) and hasText("1:00:00", substring = true)).assertExists()
         waitFor(hasTestTag("detail-primary") and hasText("Continue · E2, 10:00"))
         onNode(row("Talk 2") and row("20 min left")).assertExists()
         onNode(hasTestTag("audio-current") and row("Talk 2")).assertExists()
@@ -142,7 +147,7 @@ globalThis.extension = {
     @Test fun aRowPlaysFromItsOwnButton() = runComposeUiTest(420, 2000) {
         open(graph(show, episodes))
         waitFor(row("Talk 2"))
-        onAllNodesWithTag("audio-play")[1].assertContentDescriptionEquals("Play").performClick()
+        onAllNodesWithTag("audio-play")[1].assertContentDescriptionEquals("Play Talk 2").performClick()
         runOnIdle { assertEquals(listOf("e2"), played.map { it.itemId }) }
     }
 
@@ -151,17 +156,35 @@ globalThis.extension = {
         runBlocking { lib.history.recordProgress(talk(2), 600_000, 1_800_000, live = false) }
         var toggled = 0
         val started = mutableListOf<String>()
-        open(lib, PlayingNow(talk(1), running = true, toggle = { toggled++ }, play = { started += it.itemId }))
+        open(lib, PlayingNow(talk(1), PlayingState.PLAYING, toggle = { toggled++ }, play = { started += it.itemId }))
         waitFor(hasTestTag("audio-current") and row("Talk 1"))
         // why: one row is lit, and the one the page would go on with gives way to the one playing
         onAllNodesWithTag("audio-current").assertCountEquals(1)
-        onAllNodesWithTag("audio-play")[0].assertContentDescriptionEquals("Pause").performClick()
+        onAllNodesWithTag("audio-play")[0].assertContentDescriptionEquals("Pause Talk 1").performClick()
         onAllNodesWithTag("audio-play")[1].performClick()
         runOnIdle {
             assertEquals(1, toggled)
             assertEquals(listOf("e2"), started)
             assertEquals(emptyList(), played)
         }
+    }
+
+    @Test fun aRowSaysThatItsEpisodeLoads() = runComposeUiTest(420, 2000) {
+        var toggled = 0
+        open(graph(show, episodes), PlayingNow(talk(1), PlayingState.LOADING, toggle = { toggled++ }))
+        waitFor(hasContentDescription("Loading Talk 1"))
+        onAllNodesWithTag("audio-play")[0].performClick()
+        runOnIdle { assertEquals(0, toggled) }
+    }
+
+    @Test fun aPageThatFailsKeepsTheWayToTheRest() = runComposeUiTest(420, 2000) {
+        val failing = """cursor ? (() => { throw new Error("down"); })() : $episodes"""
+        open(graph(show, failing, next = "\"p2\""))
+        waitFor(hasText("down", substring = true))
+        onNode(hasText("Loaded so far: 2 episodes")).assertExists()
+        onNodeWithTag("entry-load-all").performClick()
+        waitFor(hasTestTag("entry-load-all"))
+        onNode(row("Talk 1")).assertExists()
     }
 
     @Test fun aPodcastsEpisodesAreFilteredSearchedAndTurnedAround() = runComposeUiTest(420, 2000) {
