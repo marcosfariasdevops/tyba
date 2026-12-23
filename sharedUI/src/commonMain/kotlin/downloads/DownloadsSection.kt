@@ -273,7 +273,7 @@ private fun DownloadsContent(state: DownloadsUiState, query: String, filters: Fa
         SeriesDownloadsPage(selected, state.items, onPlay, LocalGridMargin.current, events, onBack = { events.onSelect(null) })
     } else {
         val search = rememberBarSearch(query, events.onQuery)
-        val scroll = rememberBarScroll(BarKind.Search)
+        val scroll = rememberBarScroll(BarKind.Search, LibraryRoute)
         Column(Modifier.fillMaxSize()) {
             AppBar(bar.title, bar.onBack, search = search.spec(stringResource(Res.string.downloads_search)), scroll = scroll) {
                 DownloadsActions(state.sort, events.onSort, d, width, events.onDensity)

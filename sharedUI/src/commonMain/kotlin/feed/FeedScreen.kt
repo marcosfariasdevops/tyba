@@ -424,7 +424,7 @@ internal fun FeedScreen(onPlay: (PlayItem) -> Unit, onOpenSubscriptions: () -> U
         BoxWithConstraints(Modifier.fillMaxSize()) {
             // why: the bar, the chips and the grid sit in the main pane, so their layout follows the pane's own width
             val width = maxWidth
-            val scroll = rememberBarScroll(BarKind.Search)
+            val scroll = rememberBarScroll(BarKind.Search, FeedRoute)
             Column(Modifier.fillMaxSize()) {
                 val toSources = stringResource(Res.string.feed_search_sources)
                 AppBar(

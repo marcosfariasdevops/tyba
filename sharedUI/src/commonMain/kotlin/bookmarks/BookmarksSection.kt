@@ -91,7 +91,7 @@ private fun BookmarksContent(state: BookmarksUiState, menu: ItemMenuEvents, even
     val groups = state.groups
     val channels = state.channels
     val channel = state.channel
-    val scroll = rememberBarScroll()
+    val scroll = rememberBarScroll(place = LibraryRoute)
 
     when {
         channel != null -> {

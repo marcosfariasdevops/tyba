@@ -317,7 +317,7 @@ internal fun TrackingScreen(list: CollectionList, width: Dp, bar: SectionBar, on
     // why: "Search all works" reads as one phrase, while a tag keeps the spelling the user gave it
     val searched = if (tag == null) title.replaceFirstChar { it.lowercase() } else title
     val search = rememberBarSearch(viewModel.query(list)) { viewModel.search(list, it) }
-    val scroll = rememberBarScroll(BarKind.Search)
+    val scroll = rememberBarScroll(BarKind.Search, LibraryRoute)
     // why: on a compact window the button would take a family's room in the quick row, as in the Feed
     val viewsInOverflow = !LocalShell.current.window.atLeastMedium
     val filters: (@Composable () -> Unit)? = if (offers.isEmpty()) {

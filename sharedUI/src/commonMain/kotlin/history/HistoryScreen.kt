@@ -195,7 +195,7 @@ private fun HistoryContent(state: HistoryUiState, query: String, filters: FacetF
     val gridState = rememberLazyGridState()
     ScrollToTopOnReselect(LibraryRoute, gridState)
 
-    val scroll = rememberBarScroll(if (showStats) BarKind.Small else BarKind.Search)
+    val scroll = rememberBarScroll(if (showStats) BarKind.Small else BarKind.Search, LibraryRoute)
     Column(Modifier.fillMaxSize()) {
         // why: stats is a page under History, as in Tracking: the overflow menu opens it and Back returns to the list
         AppBar(
