@@ -62,6 +62,7 @@ import io.gitlab.marcosfariasdev.tyba.uicore.resources.entry_pause_named
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.entry_play_named
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.entry_time_left
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.series_entry_new
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.sfw_blurred
 import org.jetbrains.compose.resources.stringResource
 
 // why: docs/ui.md, what is listened to is a filled row with a play button of its own: a podcast's episodes, an album's tracks and the parts of an audiobook
@@ -169,7 +170,7 @@ private fun AudioEntryRow(b: SeriesBody, page: SectionPage, play: PlayItem, publ
             Modifier.padding(horizontal = layout.inset, vertical = Spacing.xs).fillMaxWidth().testTag(if (current) "audio-current" else "audio-row"),
         ) { menu, openMenu ->
             Row(Modifier.heightIn(min = AUDIO_HEIGHT).padding(start = Spacing.md), verticalAlignment = Alignment.CenterVertically) {
-                AudioPlayButton(e.title, playing.state.takeIf { held } ?: PlayingState.PAUSED, lit = current, enabled = play.unavailable == null) { playing.press(play, open) }
+                AudioPlayButton(if (blurred) stringResource(CoreRes.string.sfw_blurred) else e.title, playing.state.takeIf { held } ?: PlayingState.PAUSED, lit = current, enabled = play.unavailable == null) { playing.press(play, open) }
                 if (art) AudioPicture(e)
                 Column(Modifier.weight(1f).padding(start = Spacing.lg, top = Spacing.sm, bottom = Spacing.sm)) {
                     EntryTitle(

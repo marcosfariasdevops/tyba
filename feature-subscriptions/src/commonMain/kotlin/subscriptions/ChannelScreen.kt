@@ -125,6 +125,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.BadgeIcon
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ChannelRoute
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ConfirmDialog
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.EmptyState
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.ErrorDetailsButton
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.GateOrEmpty
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.GridLayout
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.GroupsFocus
@@ -398,7 +399,7 @@ fun ChannelScreen(route: ChannelRoute, onPlay: (PlayItem) -> Unit, onBack: () ->
 }
 
 /** The grid of [b]'s open tab, [width] wide. */
-// why: a phone's Auto gives each of a channel's videos a row, as the approved frame does; shorts and covers leave a wide card half empty, so they keep Auto's columns
+// why: a phone's Auto gives each of a channel's videos and playlists a row, as the approved frame does; shorts and covers leave a wide card half empty, so they keep Auto's columns
 @Composable
 private fun channelLayout(density: FeedDensity, width: Dp, b: ChannelBody): GridLayout {
     val compact = LocalCompactWindow.current
@@ -442,7 +443,10 @@ private fun ChannelNotice(error: String?, local: Boolean, linkedIn: MediaLinkVie
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.error,
         )
-        TextButton(onRetry) { Text(stringResource(CoreRes.string.error_try_again)) }
+        Row {
+            TextButton(onRetry) { Text(stringResource(CoreRes.string.error_try_again)) }
+            ErrorDetailsButton(it, "channel-notice")
+        }
     }
     if (local) Text(stringResource(SubscriptionsRes.string.channel_local_note), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
     linkedIn?.let { l ->
@@ -665,14 +669,17 @@ fun LazyGridScope.channelBody(
             // why: a tab that could not be read is not an empty one; larger text gets the room that keeps Try again in view
             TabView.EMPTY -> if (failed != null) {
                 item(key = "error", span = { GridItemSpan(maxLineSpan) }) {
-                    EmptyState(
-                        Icons.Default.CloudOff,
-                        stringResource(CoreRes.string.channel_failed, errorSummary(failed)),
-                        Modifier.heightIn(max = 320.dp * LocalDensity.current.fontScale.coerceAtLeast(1f)),
-                        actionLabel = stringResource(CoreRes.string.error_try_again),
-                        onAction = b.holder::refresh,
-                        actionIcon = Icons.Default.Refresh,
-                    )
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        EmptyState(
+                            Icons.Default.CloudOff,
+                            stringResource(CoreRes.string.channel_failed, errorSummary(failed)),
+                            Modifier.heightIn(max = 320.dp * LocalDensity.current.fontScale.coerceAtLeast(1f)),
+                            actionLabel = stringResource(CoreRes.string.error_try_again),
+                            onAction = b.holder::refresh,
+                            actionIcon = Icons.Default.Refresh,
+                        )
+                        ErrorDetailsButton(failed, "channel-tab")
+                    }
                 }
             } else {
                 item(key = "empty", span = { GridItemSpan(maxLineSpan) }) {
@@ -748,12 +755,15 @@ private fun LazyGridScope.loadFailed(key: String, layout: GridLayout, error: Str
         horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(
-            stringResource(CoreRes.string.channel_failed, errorSummary(error)),
-            Modifier.weight(1f).semantics { liveRegion = LiveRegionMode.Polite },
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.error,
-        )
+        Column(Modifier.weight(1f)) {
+            Text(
+                stringResource(CoreRes.string.channel_failed, errorSummary(error)),
+                Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.error,
+            )
+            ErrorDetailsButton(error, "channel-error")
+        }
         TextButton(onRetry) { Text(stringResource(CoreRes.string.error_try_again)) }
     }
 }
