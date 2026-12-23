@@ -100,7 +100,14 @@ private suspend fun WatchTogether.endWatchForQuit(expected: ActiveWatch? = null)
     }
 }
 
+// why: the launcher (packaging/flatpak/tyba.sh) hands the JVM its options in JAVA_TOOL_OPTIONS, and without the Flatpak's sandbox a browser the
+// app opens would pass them on: a Java older than 24 stops at the AOT ones
+private fun forgetLauncherOptions() {
+    if (System.getenv("APPIMAGE") != null) com.sun.jna.NativeLibrary.getInstance("c").getFunction("unsetenv").invokeInt(arrayOf<Any>("JAVA_TOOL_OPTIONS"))
+}
+
 fun main() {
+    forgetLauncherOptions()
     val dataDir = try {
         migrateDesktopData()
     } catch (e: DataDirLockedException) {

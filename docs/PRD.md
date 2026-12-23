@@ -92,7 +92,7 @@ Out of scope: casting.
 - An optional built-in WireGuard tunnel carries the app's own traffic, switches server when a source refuses, fails closed and stays on the device. Servers come from imported config files or from one Mullvad or Windscribe account, filtered by country or city, and can change for each video, on a timer or at start. ([ADR 0009](adr/0009-one-app-network.md))
 
 ### Updates
-- Linux: a `.flatpak` bundle from releases; there is no Flathub listing.
+- Linux: a `.flatpak` bundle and an `.AppImage` from releases; there is no Flathub listing.
 - Windows and macOS: the packages from releases, updated by hand.
 - Android: the APK from releases (Obtainium works too); there is no in-app update check and no F-Droid listing ([docs/platforms.md](platforms.md)).
 - Extensions: a daily index check.
@@ -107,5 +107,5 @@ Out of scope: casting.
 
 ## Infrastructure
 - `tyba` is public on GitHub. The extension repository `tyba-official-extensions` is public and pre-added by the app ([docs/extensions.md](extensions.md)).
-- GitHub Actions runs the full check on every pull request and every push to `dev` and `master`, and a `v*` tag builds every package (APK, Flatpak, Windows, macOS) and attaches it to the GitHub release. The APK signing key lives in a CI secret, with an offline backup.
+- GitHub Actions runs the full check on every pull request and every push to `dev` and `master`, and a `v*` tag builds every package (APK, Flatpak, AppImage, Windows, macOS) and attaches it to the GitHub release. The APK signing key lives in a CI secret, with an offline backup.
 - `tyba-official-extensions` builds, signs and publishes its `index.json` with its own release. Dev builds can load a repo from a local file or localhost.

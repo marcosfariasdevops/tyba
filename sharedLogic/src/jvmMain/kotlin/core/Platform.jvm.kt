@@ -81,7 +81,7 @@ public fun desktopTunnel(network: AppNetwork): Tunnel = WireproxyTunnel(
     { CrashReports.errors?.tunnel?.toFile() },
 )
 
-// why: the Windows and macOS launchers set tyba.wireproxy, the Flatpak installs /app/bin/wireproxy, and a dev run finds it on PATH (ADR 0009)
+// why: the Windows and macOS launchers set tyba.wireproxy, the Flatpak installs /app/bin/wireproxy, and the AppImage and a dev run find it on PATH (ADR 0009)
 private fun desktopWireproxy(): File? {
     val names = listOf("wireproxy", "wireproxy.exe")
     val onPath = System.getenv("PATH").orEmpty().split(File.pathSeparator).filter { it.isNotEmpty() }.flatMap { d -> names.map { File(d, it) } }

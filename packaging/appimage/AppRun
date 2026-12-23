@@ -3,7 +3,7 @@
 here=$(dirname "$(readlink -f "$0")")
 # why: the OpenSSL inside looks where Ubuntu keeps its certificates, and each distribution has its own place
 if [ -z "${SSL_CERT_FILE:-}" ]; then
-  for bundle in /etc/ssl/certs/ca-certificates.crt /etc/pki/tls/certs/ca-bundle.crt /etc/ssl/ca-bundle.pem /etc/ssl/cert.pem; do
+  for bundle in /etc/ssl/certs/ca-certificates.crt /etc/pki/ca-trust/extracted/pem/tls-ca-bundle.pem /etc/pki/tls/certs/ca-bundle.crt /etc/ssl/ca-bundle.pem /etc/ssl/cert.pem; do
     [ -r "$bundle" ] && { export SSL_CERT_FILE="$bundle"; break; }
   done
 fi

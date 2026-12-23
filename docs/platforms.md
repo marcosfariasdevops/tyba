@@ -57,10 +57,10 @@ The Flatpak runs on `org.gnome.Platform` with these permissions: network, PulseA
 
 One file for a Linux without Flatpak, run outside any sandbox (`scripts/package/appimage.sh`). Compose's own `AppImage` format is only the app folder, so the script puts that folder in a squashfs behind the pinned AppImage runtime, which needs no `libfuse2`.
 
-- `scripts/package/libmpv.sh` builds libmpv with FFmpeg, curl, libplacebo, libass and dav1d inside, and `ffmpeg`, `ffprobe` and `wireproxy`, from pinned commits. It decodes in software. ALSA, PulseAudio, Fontconfig, FreeType, FriBidi and HarfBuzz come from the system.
+- `scripts/package/libmpv.sh` builds libmpv with FFmpeg, curl, libplacebo, libass and dav1d inside, and `ffmpeg`, `ffprobe` and `wireproxy`, from pinned commits and hashes; OpenSSL, zlib and libstdc++ are Ubuntu's, linked in. The licence texts are in `usr/share/licenses` inside the file. It decodes in software. ALSA, PulseAudio, Fontconfig, FreeType, FriBidi and HarfBuzz come from the system.
 - `packaging/appimage/AppRun` finds the system's certificates and starts the Flatpak's launcher, whose AOT cache then sits in `~/.cache/tyba/aot`.
 - Its library is in `~/.local/share/tyba`, apart from the Flatpak's in `~/.var/app`: a backup or a device sync carries one to the other.
-- `scripts/package/appimage-smoke.sh` runs on every build: it plays a clip through the libmpv inside and opens the app to its first screen.
+- `scripts/package/appimage-smoke.sh` runs on every build: it plays a clip over HTTPS through the libmpv inside and checks that the app starts, stays up and logs no failure.
 
 ## Interface
 

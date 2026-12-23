@@ -1,7 +1,8 @@
 name: desktop
 
 # Builds the Windows MSI and the macOS DMGs with Compose's nativeDistributions (jpackage), and the Linux AppImages around the app folder
-# jpackage makes (scripts/package/appimage.sh), each on a runner of its own OS, since jpackage packages only for the OS it runs on (ADR 0001). release.yml calls it with upload, which attaches the packages to the tag's GitHub
+# jpackage makes (scripts/package/appimage.sh), each on a runner of its own OS, since jpackage packages only for the OS it runs on
+# (ADR 0001). release.yml calls it with upload, which attaches the packages to the tag's GitHub
 # release; a pull request or a push to dev that changes desktop package inputs builds them too, so a broken package shows before a release, and
 # keeps them as a short-lived Actions artifact.
 on:
@@ -175,11 +176,12 @@ jobs:
           TARGET: ${{ matrix.target }}
           TYBA_APPIMAGE_DEPS: '1'
         run: sh scripts/package/appimage.sh "dist/tyba-$(sh scripts/release/version.sh)-$TARGET.AppImage"
-      # why: opens the file itself, plays a clip through the libmpv inside and waits for the first screen, which no other job does (#1620)
+      # why: opens the file itself, plays a clip through the libmpv inside and watches that the app starts and stays up, which no other job does (#1620)
       - name: appimage-smoke
         if: ${{ runner.os == 'Linux' }}
         run: |
-          sudo apt-get install -y -qq --no-install-recommends xvfb xauth x11-utils ffmpeg >/dev/null
+          # why: libGL and libEGL are on every desktop (AppImage leaves them to the system) and not on the arm64 runner
+          sudo apt-get install -y -qq --no-install-recommends xvfb xauth x11-utils libgl1 libegl1 >/dev/null
           sh scripts/package/appimage-smoke.sh dist/*.AppImage
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -191,7 +193,8 @@ jobs:
   # why: only this job writes, and only when release.yml asks; the package jobs keep the read-only token
   upload:
     needs: package
-    if: ${{ inputs.upload }}
+    # why: a package that fails must not keep the others off the release; its own job stays red, and a rerun adds it
+    if: ${{ !cancelled() && inputs.upload }}
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     permissions:

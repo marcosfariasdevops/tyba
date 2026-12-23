@@ -20,10 +20,13 @@ esac
 ./gradlew -q -PappVersion="$(sh scripts/release/version.sh)" :desktopApp:createReleaseDistributable
 build=build/appimage
 dir=$build/AppDir
-[ -f "$build/natives/wireproxy" ] || sh scripts/package/libmpv.sh "$build/natives"
+# why: a local build keeps the natives until the script that makes them changes
+cmp -s scripts/package/libmpv.sh "$build/natives/licenses/libmpv.sh" || { rm -rf "$build/natives"; sh scripts/package/libmpv.sh "$build/natives"; }
 rm -rf "$dir" && mkdir -p "$dir/usr/share/metainfo"
 cp -a desktopApp/build/compose/binaries/main-release/app/tyba "$dir/tyba"
 cp -a "$build/natives" "$dir/natives"
+mkdir -p "$dir/usr/share/licenses"
+mv "$dir/natives/licenses" "$dir/usr/share/licenses/tyba"
 cp packaging/appimage/AppRun packaging/flatpak/tyba.sh "packaging/flatpak/$APP.desktop" "packaging/flatpak/$APP.svg" "$dir/"
 ln -s "$APP.svg" "$dir/.DirIcon"
 sh scripts/package/metainfo.sh > "$dir/usr/share/metainfo/$APP.metainfo.xml"

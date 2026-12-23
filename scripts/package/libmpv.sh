@@ -4,6 +4,7 @@
 # why: one libmpv with FFmpeg, libass, libplacebo and dav1d inside. The app loads the system's WebKitGTK into the same kind of process, so a
 # second glib or FFmpeg beside it would clash; what is left to the system is what every desktop has (glibc, fontconfig, PulseAudio, ALSA)
 set -eu
+self=$(readlink -f "$0")
 out=$(mkdir -p "$1" && cd "$1" && pwd)
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
@@ -21,7 +22,7 @@ archive() {
   curl -fsSL --retry 5 -o "$work/$1.tar" "$2"
   echo "$3  $work/$1.tar" | sha256sum -c --quiet
   mkdir -p "$work/$1"
-  tar -xf "$work/$1.tar" -C "$work/$1" "$4"
+  tar -xf "$work/$1.tar" -C "$work/$1" ${4:-}
 }
 build() {
   name=$1
@@ -53,7 +54,9 @@ case $(uname -m) in
   aarch64) set -- arm64 370e00bd2167960d1ecd1c3c1439715bbaa94a0a110a2040468670c9af6021b6 ;;
   *) set -- amd64 e88c1d090740373fc606c1bafd81d9a5eadc642cce5667616e20e9d7a444f51c ;;
 esac
-archive wireproxy "https://github.com/windtf/wireproxy/releases/download/v1.1.3/wireproxy_linux_$1.tar.gz" "$2" wireproxy
+archive wireproxy "https://github.com/windtf/wireproxy/releases/download/v1.1.3/wireproxy_linux_$1.tar.gz" "$2"
+curl -fsSL --retry 5 -o "$work/wireproxy/LICENSE" https://raw.githubusercontent.com/windtf/wireproxy/v1.1.3/LICENSE
+echo "12e05cf70e2876d0cfd1c649e1c0032f82a370b365dcccd7d5a03feee17f2625  $work/wireproxy/LICENSE" | sha256sum -c --quiet
 
 build dav1d --default-library=static -Denable_tools=false -Denable_tests=false
 # why: the distribution's libxml2.a wants ICU and its 30 MB of tables, which a DASH manifest never needs
@@ -83,10 +86,22 @@ ln -s "$(c++ -print-file-name=libstdc++.a)" "$prefix/lib/"
 sed -i 's/^Libs:.*/& -lstdc++/' "$prefix/lib/pkgconfig/libplacebo.pc"
 # why: the libraries inside keep their names to themselves, so another FFmpeg in the process (a system plugin's) can neither take nor give any,
 # and a name nothing gives fails the build here and not when the app loads it
-build mpv --auto-features=disabled -Dgl=disabled -Dlibmpv=true -Dlibcurl=enabled -Dcplayer=false -Dpulse=enabled -Dalsa=enabled -Diconv=enabled \
+build mpv --auto-features=disabled -Dgl=disabled -Dlibmpv=true -Dlibcurl=enabled -Dcplayer=false -Dpulse=enabled -Dalsa=enabled -Diconv=enabled -Dzlib=enabled -Dvector=enabled \
   -Dc_link_args='-Wl,-Bsymbolic -Wl,--exclude-libs,ALL -Wl,-z,defs'
 
 install -m 755 "$(readlink -f "$prefix/lib/libmpv.so.2")" "$out/libmpv.so.2"
 install -m 755 "$prefix/bin/ffmpeg" "$prefix/bin/ffprobe" "$work/wireproxy/wireproxy" "$out/"
 strip --strip-unneeded "$out/libmpv.so.2" "$out/ffmpeg" "$out/ffprobe"
 ln -sf libmpv.so.2 "$out/libmpv.so"
+
+# why: these are linked in or copied, and their licences ask for the text beside the binary; this script names the exact sources
+for name in dav1d libxml2 nghttp2 curl ffmpeg libplacebo libass mpv wireproxy; do
+  mkdir -p "$out/licenses/$name"
+  find "$work/$name" -maxdepth 1 -type f \( -iname 'copying*' -o -iname 'license*' -o -iname 'copyright' \) -exec cp {} "$out/licenses/$name/" \;
+  [ -n "$(ls "$out/licenses/$name")" ] || { echo "$name has no licence text" >&2; exit 1; }
+done
+for name in libssl-dev zlib1g-dev libstdc++6; do
+  mkdir -p "$out/licenses/$name"
+  cp -L "/usr/share/doc/$name/copyright" "$out/licenses/$name/"
+done
+cp "$self" "$out/licenses/libmpv.sh"
