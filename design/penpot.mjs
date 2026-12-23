@@ -46,6 +46,7 @@ function pathOf(s) {
     strokeWidth = (Number(s.svg.match(/stroke-width="([\d.]+)"/)[1]) * s.w) / 24;
   return {
     name: s.name,
+    appliedTokens: s.token,
     content,
     fills: [],
     strokes: [
