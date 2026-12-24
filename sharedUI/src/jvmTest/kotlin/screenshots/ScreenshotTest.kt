@@ -193,6 +193,8 @@ class ScreenshotTest {
 
     private fun ComposeUiTest.open(label: String, description: Boolean = false) {
         val matcher = if (description) hasContentDescription(label) else hasText(label)
+        // why: a bar draws its buttons once the settings are read, off the main thread
+        waitUntil(timeoutMillis = 10_000) { onAllNodes(matcher and hasClickAction()).fetchSemanticsNodes().isNotEmpty() }
         onAllNodes(matcher and hasClickAction()).onFirst().performClick()
         waitForIdle()
     }
