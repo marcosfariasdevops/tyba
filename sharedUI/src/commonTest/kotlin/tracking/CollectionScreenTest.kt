@@ -15,6 +15,8 @@ import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertIsNotSelected
+import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasClickAction
@@ -91,15 +93,19 @@ class CollectionScreenTest : UiTest() {
 
     private fun ComposeUiTest.open(graph: TestGraph, stack: NavState = NavState(), wide: Boolean = true, onPlay: (PlayItem) -> Unit = {}) {
         setContent { TestHost(graph, shell = testShell(rail = wide, large = wide, stack = stack)) { LibraryScreen(onPlay = onPlay, onPlayFrom = { _, _ -> }, onShowPlayer = {}) } }
+        if (!wide) openAll()
         waitUntilAtLeastOneExists(card("Alpha"), 10_000)
     }
+
+    /** From the tiles a phone opens on to every saved work. */
+    private fun ComposeUiTest.openAll() = onNodeWithTag("library-tile-WORKS").performClick()
 
     /** The Library under [gate]; the work with id `a` counts as erotica once its entry in history says so. */
     private fun ComposeUiTest.openGated(gate: ContentGate, history: List<HistoryEntry> = listOf(opened("a", finished = false).copy(contentRating = ContentRating.EROTICA)), wide: Boolean = true) = setContent { TestHost(library(history), shell = testShell(rail = wide, large = wide)) { CompositionLocalProvider(LocalContentGate provides gate) { LibraryScreen(onPlay = {}, onPlayFrom = { _, _ -> }, onShowPlayer = {}) } } }
 
     private fun podcast(at: Long = 9) = HistoryEntry("x", "talk", ContentType.PODCAST, "Pier talk", "https://x.test/talk", creatorName = "Dockside", positionMillis = 1_200_000, durationMillis = 3_600_000, lastWatchedAtMillis = at)
 
-    private fun count(list: String, n: Int) = hasText(list) and hasText(n.toString())
+    private fun count(n: Int) = hasText("All") and hasText(n.toString())
 
     private fun card(title: String) = hasTestTag("tracked-card") and hasContentDescription(title)
 
@@ -120,11 +126,10 @@ class CollectionScreenTest : UiTest() {
 
     @Test fun mediaStatusAndTagNarrowTheWorksAndClearBringsThemBack() = runComposeUiTest(1300, 900) {
         open(library())
-        onNodeWithTag("collection-media-SERIES").performClick()
+        filterBy("media-SERIES")
         waitUntilDoesNotExist(card("Gamma"), 10_000)
         onNode(card("Beta")).assertExists()
-        // why: the quick chip says it already, so no removable chip repeats it
-        onNodeWithTag("collection-active-filters").assertDoesNotExist()
+        onNodeWithTag("collection-active-media-SERIES").assertExists()
         filterBy("status-PLANNED")
         waitUntilDoesNotExist(card("Beta"), 10_000)
         onNode(hasText("No works match")).assertExists()
@@ -150,6 +155,39 @@ class CollectionScreenTest : UiTest() {
         onNodeWithTag("collection-active-filters").assertDoesNotExist()
     }
 
+    @Test fun aStatusChipShowsItsWorksAloneAndAllBringsTheRestBack() = runComposeUiTest(1300, 900) {
+        open(library())
+        onNodeWithTag("collection-status-all").assertIsSelected()
+        onNodeWithTag("collection-status-COMPLETED").performClick()
+        waitUntilDoesNotExist(card("Alpha"), 10_000)
+        onNode(card("Beta")).assertExists()
+        onNodeWithTag("collection-status-COMPLETED").assertIsSelected()
+        // why: the quick chip says it already, so no removable chip repeats it
+        onNodeWithTag("collection-active-filters").assertDoesNotExist()
+        onNodeWithTag("collection-status-all").performClick()
+        waitUntilAtLeastOneExists(card("Alpha"), 10_000)
+        filterBy("status-COMPLETED", "status-PLANNED")
+        waitUntilDoesNotExist(card("Alpha"), 10_000)
+        // why: two statuses are no single choice, and All would read as every one of them
+        onNodeWithTag("collection-status-all").assertIsNotSelected()
+        onNodeWithTag("collection-active-status-PLANNED").assertExists()
+    }
+
+    @Test fun aTypeOfMediaHasItsOwnPageWithItsWordsAndItsWorks() = runComposeUiTest(1300, 900) {
+        open(library(listOf(opened("c", finished = false).copy(type = ContentType.COMIC))))
+        onNode(hasText("Comics") and hasText("1")).performClick()
+        waitUntilDoesNotExist(card("Alpha"), 10_000)
+        onNode(card("Gamma")).assertExists()
+        // why: one status leaves nothing to choose between
+        onNodeWithTag("collection-status-all").assertDoesNotExist()
+        onNode(hasText("Series") and hasText("2")).performClick()
+        waitUntilAtLeastOneExists(card("Alpha"), 10_000)
+        onNode(hasTestTag("collection-status-CURRENT") and hasText("Watching")).assertExists()
+        onNodeWithTag("collection-views-action").assertDoesNotExist()
+        onNode(hasText("Books") and hasClickAction()).performClick()
+        waitUntilAtLeastOneExists(hasText("Nothing here yet", substring = true), 10_000)
+    }
+
     @Test fun cancelLeavesTheWorksAsTheyWere() = runComposeUiTest(400, 900) {
         open(library(), wide = false)
         onNodeWithTag("collection-filter-action").performClick()
@@ -169,6 +207,8 @@ class CollectionScreenTest : UiTest() {
         val gone = saved("Old list", "Gone")
         open(graph, wide = false)
         fun pick(id: String) {
+            onNodeWithTag("collection-filter-action").performClick()
+            waitUntilAtLeastOneExists(hasTestTag("collection-views-action"), 10_000)
             onNodeWithTag("collection-views-action").performClick()
             waitUntilAtLeastOneExists(hasTestTag("collection-view-$id"), 10_000)
             onNodeWithTag("collection-view-$id").performClick()
@@ -176,7 +216,7 @@ class CollectionScreenTest : UiTest() {
         pick(cozy)
         waitUntilDoesNotExist(card("Beta"), 10_000)
         onNode(card("Alpha")).assertExists()
-        onNode(hasTestTag("collection-views-action") and hasContentDescription("Saved view: Calm nights")).assertExists()
+        onNode(hasTestTag("collection-active-view") and hasText("Calm nights")).assertExists()
 
         pick(gone)
         waitUntilAtLeastOneExists(hasTestTag("collection-views-blocked"), 10_000)
@@ -188,32 +228,25 @@ class CollectionScreenTest : UiTest() {
         waitForIdle()
         onNode(hasText("Open the default") and hasClickAction()).performClick()
         waitUntilAtLeastOneExists(card("Beta"), 10_000)
-        onNode(hasTestTag("collection-views-action") and hasContentDescription("Saved view: Default")).assertExists()
+        onNodeWithTag("collection-active-view").assertDoesNotExist()
     }
 
-    @Test fun theSavedViewsAreTheFirstChipAndNotInTheOverflow() = runComposeUiTest(1300, 900) {
+    @Test fun theSavedViewsAreInThePanelAndNotInTheOverflow() = runComposeUiTest(1300, 900) {
         open(library())
-        val chip = onNodeWithTag("collection-views-action").getUnclippedBoundsInRoot()
-        assertTrue(chip.right < onNodeWithTag("collection-media-all").getUnclippedBoundsInRoot().left)
-        onNodeWithTag("views-divider").assertExists()
+        onNodeWithTag("collection-views-action").assertDoesNotExist()
+        onNode(hasTestTag("collection-filter-action") and hasContentDescription("View and filters")).performClick()
+        waitUntilAtLeastOneExists(hasTestTag("collection-views-action"), 10_000)
         onNodeWithTag("collection-more").performClick()
         onNode(hasText("Statistics") and hasClickAction()).assertExists()
         onNode(hasText("Saved views") and hasClickAction()).assertDoesNotExist()
     }
 
-    @Test fun worksOfOneMediaTypeHaveNoDividerAfterTheViewsChip() = runComposeUiTest(1300, 900) {
-        val graph = testGraph().also { graph ->
-            runBlocking {
-                graph.tracking.save(work("a", "Alpha", TrackStatus.CURRENT))
-                graph.tracking.save(work("b", "Beta", TrackStatus.PLANNED))
-            }
-        }
-        open(graph)
-        waitUntilAtLeastOneExists(hasTestTag("collection-views-action"), 5_000)
-        onNodeWithTag("collection-media-all").assertDoesNotExist()
-        onNodeWithTag("views-divider").assertDoesNotExist()
-        // why: Filters stays at the end of the row, away from the chip
-        assertTrue(onNodeWithTag("collection-filter-action").getUnclippedBoundsInRoot().left - onNodeWithTag("collection-views-action").getUnclippedBoundsInRoot().right > 200.dp)
+    @Test fun thePhonesChipsShareTheirLineWithTheFilters() = runComposeUiTest(390, 844) {
+        open(library(), wide = false)
+        val filters = onNodeWithTag("collection-filter-action").getUnclippedBoundsInRoot()
+        val chip = onNodeWithTag("collection-status-all").getUnclippedBoundsInRoot()
+        assertTrue(filters.top < chip.bottom && chip.top < filters.bottom, "$filters is beside $chip")
+        assertTrue(filters.top >= onNodeWithTag("collection-more").getUnclippedBoundsInRoot().bottom, "$filters is under the bar")
     }
 
     @Test fun onlyAllWorksHasSavedViews() = runComposeUiTest(400, 900) {
@@ -226,6 +259,8 @@ class CollectionScreenTest : UiTest() {
 
     @Test fun theSearchFiltersTheWorksInPlace() = runComposeUiTest(1300, 900) {
         open(library())
+        onNode(hasSetTextAction()).assertDoesNotExist()
+        onNodeWithTag("bar-search").performClick()
         onAllNodes(hasSetTextAction()).onLast().performTextInput("gam")
         waitUntilDoesNotExist(card("Alpha"), 10_000)
         onNode(card("Gamma")).assertExists()
@@ -252,6 +287,7 @@ class CollectionScreenTest : UiTest() {
     @Test fun aLargeFontKeepsTheButtonOfAContinueCardInAPhonesWindow() = runComposeUiTest(390, 844) {
         val graph = library(listOf(opened("a", finished = false)))
         setContent { CompositionLocalProvider(LocalDensity provides Density(1f, 2f)) { TestHost(graph, shell = testShell()) { LibraryScreen(onPlay = {}, onPlayFrom = { _, _ -> }, onShowPlayer = {}) } } }
+        openAll()
         waitUntilAtLeastOneExists(hasTestTag("continue-card"), 10_000)
         val button = onNodeWithTag("continue-action", useUnmergedTree = true).getUnclippedBoundsInRoot()
         assertTrue(button.right <= 390.dp, "$button")
@@ -339,11 +375,9 @@ class CollectionScreenTest : UiTest() {
         onNodeWithTag("continue-row").assertDoesNotExist()
     }
 
-    @Test fun aPhoneSortsFromTheOverflow() = runComposeUiTest(390, 844) {
+    @Test fun aPhoneSortsFromItsBar() = runComposeUiTest(390, 844) {
         open(library(), wide = false)
-        onNode(hasContentDescription("Sort")).assertDoesNotExist()
-        onNodeWithTag("collection-more").performClick()
-        onNode(hasText("Sort") and hasClickAction()).performClick()
+        onNode(hasContentDescription("Sort")).performClick()
         onNode(hasText("Title") and hasClickAction()).performClick()
         waitUntil(timeoutMillis = 10_000) { onAllNodesWithTag("tracked-card").fetchSemanticsNodes().map { it.config[SemanticsProperties.ContentDescription].first() } == listOf("Alpha", "Beta", "Gamma") }
     }
@@ -362,7 +396,7 @@ class CollectionScreenTest : UiTest() {
         open(library(listOf(opened("a", finished = false), podcast()))) { played = it }
         waitUntilAtLeastOneExists(hasTestTag("continue-card") and hasText("Pier talk"), 10_000)
         onAllNodesWithTag("continue-card").assertCountEquals(2)
-        onNode(count("All works", 3)).assertExists()
+        onNode(count(3)).assertExists()
         onNode(card("Pier talk")).assertDoesNotExist()
         onNode(hasTestTag("continue-card") and hasText("Pier talk")).performClick()
         waitUntil(timeoutMillis = 10_000) { played != null }
@@ -378,7 +412,7 @@ class CollectionScreenTest : UiTest() {
 
     @Test fun hiddenWorksAreNeitherDrawnNorCounted() = runComposeUiTest(1300, 900) {
         openGated(ContentGate(sfwMode = true, style = SfwStyle.HIDE))
-        waitUntilAtLeastOneExists(count("All works", 2), 10_000)
+        waitUntilAtLeastOneExists(count(2), 10_000)
         onNode(card("Beta")).assertExists()
         onNode(hasText("Alpha", substring = true)).assertDoesNotExist()
         onNodeWithTag("continue-row").assertDoesNotExist()
@@ -388,7 +422,7 @@ class CollectionScreenTest : UiTest() {
 
     @Test fun worksAboveTheAgeLimitAreHiddenWithSfwModeOff() = runComposeUiTest(1300, 900) {
         openGated(ContentGate(max = ContentRating.SUGGESTIVE))
-        waitUntilAtLeastOneExists(count("All works", 2), 10_000)
+        waitUntilAtLeastOneExists(count(2), 10_000)
         onNode(card("Alpha")).assertDoesNotExist()
         onNodeWithTag("continue-row").assertDoesNotExist()
     }
@@ -397,7 +431,7 @@ class CollectionScreenTest : UiTest() {
         openGated(ContentGate(sfwMode = true, style = SfwStyle.BLUR))
         waitUntilAtLeastOneExists(card(runBlocking { getString(CoreRes.string.sfw_blurred) }), 10_000)
         waitUntilAtLeastOneExists(hasTestTag("continue-card"), 10_000)
-        onNode(count("All works", 3)).assertExists()
+        onNode(count(3)).assertExists()
         onNode(hasText("Alpha", substring = true)).assertDoesNotExist()
         onNode(hasContentDescription("Alpha", substring = true)).assertDoesNotExist()
         onNode(card("Beta")).assertExists()
@@ -437,6 +471,7 @@ class CollectionScreenTest : UiTest() {
 
     @Test fun aListTheGateEmptiesSaysWhatHidesIt() = runComposeUiTest(400, 900) {
         openGated(ContentGate(sfwMode = true, style = SfwStyle.HIDE, adultSources = setOf("x")), history = emptyList(), wide = false)
+        onNodeWithTag("library-tile-WORKS").performClick()
         waitUntilAtLeastOneExists(hasTestTag("gate-empty"), 10_000)
         onNodeWithTag("tracked-card").assertDoesNotExist()
     }
