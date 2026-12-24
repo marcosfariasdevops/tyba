@@ -197,7 +197,7 @@ public fun TestGraph(
     chatConnector: ChatConnector? = null,
     pacers: Pacers = Pacers(),
     relayPeers: RelayPeers? = null,
-    cacheDir: Path = FileSystem.SYSTEM_TEMPORARY_DIRECTORY / "tyba-cache",
+    cacheDir: Path = FileSystem.SYSTEM_TEMPORARY_DIRECTORY / "tyba-cache-${Random.nextLong().toULong()}",
     booksDir: Path = FileSystem.SYSTEM_TEMPORARY_DIRECTORY / "tyba-books",
     syncHost: SyncHost = SyncHost(),
     tunnel: Tunnel? = null,

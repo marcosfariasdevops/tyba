@@ -32,7 +32,7 @@ internal suspend fun AddedTorrents.work(id: String): Series {
         // why: one that only the history or the library knows is saved and shown by what they say of it
         title = torrent.name.ifEmpty { keptTitle(id).orEmpty() },
         url = link(id).orEmpty(),
-        type = entries.firstOrNull()?.type ?: ContentType.VIDEO,
+        type = entries.firstOrNull()?.type ?: keptType(id) ?: ContentType.VIDEO,
         sections = entries.groupBy { it.sectionId }.map { (section, files) ->
             // why: a season is named by its number in the app's language; files outside a season are named by the torrent
             val season = files.first().season

@@ -32,6 +32,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.JsseSyncSockets
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncHost
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncSockets
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.torrent.JlibtorrentEngine
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.torrent.TorrentDir
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.torrent.TorrentEngine
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.LoopbackRedirects
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.SocketLoopbackRedirects
@@ -62,6 +63,9 @@ internal fun desktopModule(scope: CoroutineScope, appVersion: suspend () -> Stri
     // dir, since Room does not make a missing parent directory
     single<Path>(DatabaseFile) { File(desktopDataDir().apply { mkdirs() }, "tyba.db").toOkioPath() }
     single<Path>(CacheDir) { desktopCacheDir().toOkioPath() }
+    // why: a definition of its own, so the graph keeps the folder, and with it the lock, as long as the app is open
+    single { TorrentFolder.take(desktopCacheDir()) }
+    single<Path>(TorrentDir) { get<TorrentFolder>().dir.toOkioPath() }
     single<Path>(BooksDir) { File(desktopDataDir(), "books").toOkioPath() }
     single<SyncHost> { desktopSyncHost(appVersion) }
     single<SyncSockets> { JsseSyncSockets() }

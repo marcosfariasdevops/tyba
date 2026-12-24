@@ -8,7 +8,7 @@ How Tyba opens, plays, downloads and shares a torrent the person brings as a mag
 - *Add torrent* takes a magnet link of up to 64 KiB or a `.torrent` file of up to 10 MB. Nothing connects until the torrent's page opens.
 - A magnet link submitted in the search of the Feed or of Browse opens *Add torrent*. No source sees it, and it is not kept among past searches.
 - A link or a file from another app opens *Add torrent* filled in, after the app lock ([ADR 0012](adr/0012-app-lock-gates-ui.md)). Adding it is the person's own tap. Android takes `magnet:` links and `application/x-bittorrent` files; the Flatpak registers both.
-- On desktop an app that is already open gets the link over the socket `open.sock` in its data directory, and the second one closes.
+- On desktop an app that is already open gets the link over the socket `open.sock` in its data directory, and the second one closes. One started with nothing to open stays, and keeps the data of its torrents in a folder of its own, so neither deletes what the other plays. Once that one is closed the next start deletes its folder, and a download it had not finished is fetched again.
 - A torrent's page is the page of a work: seasons are its sections and files are its entries, in the order their names give. Other files are listed below them. It has no Follow, and its seasons cannot be rearranged. *Add to library* saves it like any work.
 - A torrent brings no cover, so the first of its videos to play past a tenth of its length, or five minutes, gives a frame (`TorrentCovers`), taken from the screen and kept on the device as its cover. It never replaces a cover the person chose, does not come back once reset, and goes when the torrent is removed.
 - The page asks for the file list when it opens. After two minutes without anyone it says so and offers to try again; the torrent stays in the list.
@@ -26,7 +26,7 @@ How Tyba opens, plays, downloads and shares a torrent the person brings as a mag
 
 - Download takes a file, a season or the picked files into the download queue ([downloads](downloads.md)), with its pause, retries and progress. There is no audio-only choice, and no archive rule picks a torrent.
 - `TorrentDownloads` fetches the file into the torrent's data, so what was fetched to watch and is still there is not fetched again. That data stays while the download is paused, failed or waiting, also through a restart of the app. The engine checks it when it opens the torrent again and fetches what is damaged anew.
-- With torrents off, or no network they may use for 30 seconds, the download goes back to the queue without a failed attempt and starts by itself later. Two minutes without a byte are a failed attempt; after the last one it says that nobody is sharing it.
+- With torrents off, or no network they may use for 30 seconds, the download goes back to the queue without a failed attempt and starts by itself later; with torrents off its row says so. Two minutes without a byte are a failed attempt; after the last one it says that nobody is sharing it.
 - The finished file goes to the downloads folder with its subtitles, at most 20 of up to 5 MB each. It is a second name of the same data where the system allows that, and else a copy (always on Android), which takes the room twice while it is shared. Moving or deleting the file leaves the sharing alone, but editing it in place changes what is shared too.
 - Deleting a download ends its sharing and deletes its data, unless it is being watched. The other downloads of the torrent go on.
 

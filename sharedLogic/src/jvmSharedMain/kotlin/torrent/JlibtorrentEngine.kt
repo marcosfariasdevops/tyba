@@ -310,6 +310,8 @@ public class JlibtorrentEngine(
             if (!handle.isValid) return
             recover()
             val state = session.stateOf(handle)
+            // why: a disk that filled just now is not known to be full yet, and the state would keep the torrent from writing
+            state.flags(state.flags().and_(TorrentFlags.UPLOAD_MODE.inv()))
             if (paused) state.flags(state.flags().or_(TorrentFlags.PAUSED))
             state.forget(dropped.flatMap { it.pieces })
             // why: a caller cancelled in between would leave every other holder without the torrent

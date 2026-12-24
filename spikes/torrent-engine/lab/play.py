@@ -32,7 +32,7 @@ for line in serve.stdout:
         break
 last = []
 threading.Thread(target=lambda: [last.append(l) for l in serve.stdout], daemon=True).start()
-ipc = tempfile.mktemp()
+ipc = os.path.join(tempfile.mkdtemp(), "mpv")
 began = time.time()
 mpv = subprocess.Popen(["mpv", "--no-config", "--vo=null", "--ao=null", "--vd-lavc-threads=1", "--really-quiet", "--cache=yes", "--demuxer-max-bytes=32MiB", f"--input-ipc-server={ipc}", url])
 while True:

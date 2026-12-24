@@ -44,6 +44,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.series.SeriesScreen
 import io.gitlab.marcosfariasdev.tyba.sharedui.series.testSeriesViewModel
 import io.gitlab.marcosfariasdev.tyba.sharedui.testGraph
 import io.gitlab.marcosfariasdev.tyba.sharedui.testShell
+import io.gitlab.marcosfariasdev.tyba.sharedui.textDialogWidth
 import io.gitlab.marcosfariasdev.tyba.testing.FakeDownloadHost
 import io.gitlab.marcosfariasdev.tyba.testing.TestGraph
 import kotlinx.coroutines.flow.first
@@ -105,7 +106,7 @@ class TorrentsUiTest : UiTest() {
         assertEquals(0, engine.starts)
     }
 
-    @Test fun aPastedLinkIsAddedAndNothingConnectsYet() = runComposeUiTest(420, 900) {
+    @Test fun aPastedLinkIsAddedAndNothingConnectsYet() = runComposeUiTest(textDialogWidth, 900) {
         val lib = library()
         section(lib)
         waitFor(hasTestTag("create-fab"))
@@ -121,7 +122,7 @@ class TorrentsUiTest : UiTest() {
         assertEquals(0, engine.starts)
     }
 
-    @Test fun aLinkFromAnotherAppOnlyFillsInTheDialog() = runComposeUiTest(420, 900) {
+    @Test fun aLinkFromAnotherAppOnlyFillsInTheDialog() = runComposeUiTest(textDialogWidth, 900) {
         val lib = library()
         dialog(lib, TorrentRequest.Link(magnet))
         waitFor(hasTestTag("torrent-link") and hasText(magnet))
@@ -155,7 +156,7 @@ class TorrentsUiTest : UiTest() {
         onNode(hasTestTag("torrent-add")).assertIsNotEnabled()
     }
 
-    @Test fun aLinkThatArrivesWhileTorrentsAreOffAsksToTurnThemOnFirst() = runComposeUiTest(420, 900) {
+    @Test fun aLinkThatArrivesWhileTorrentsAreOffAsksToTurnThemOnFirst() = runComposeUiTest(textDialogWidth, 900) {
         val lib = library(on = false)
         dialog(lib, TorrentRequest.Link(magnet))
         waitFor(hasText("Others can see your IP address"))

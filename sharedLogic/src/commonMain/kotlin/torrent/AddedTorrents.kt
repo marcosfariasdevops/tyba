@@ -1,5 +1,6 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.torrent
 
+import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TorrentListed
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TorrentRow
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TybaDatabase
@@ -126,6 +127,9 @@ public class AddedTorrents(
 
     /** The link of [id] this device has: of the torrent itself, or the one [kept]. */
     internal suspend fun link(id: String): String? = torrent(id).first()?.link ?: kept(id).first()?.magnet
+
+    /** What the torrent [id] was played as last; null when the history has nothing of it. */
+    internal suspend fun keptType(id: String): ContentType? = db.history().observeLastOfSeries(TORRENT_SOURCE, id).first()?.type
 
     /** What the history and the library call the torrent [id]; null when neither has it. */
     internal suspend fun keptTitle(id: String): String? = db.history().observeLastOfSeries(TORRENT_SOURCE, id).first()?.entry?.seriesTitle?.ifEmpty { null } ?: db.tracked().get(TORRENT_SOURCE, id)?.title?.ifEmpty { null }
