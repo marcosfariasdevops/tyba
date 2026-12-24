@@ -1,6 +1,8 @@
 package io.gitlab.marcosfariasdev.tyba.sharedui.core
 
 import androidx.compose.foundation.layout.Box
+import androidx.compose.material3.Button
+import androidx.compose.material3.Text
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -17,15 +19,12 @@ import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasText
-import androidx.compose.ui.test.isFocused
 import androidx.compose.ui.test.onAllNodesWithText
-import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.pressKey
-import androidx.compose.ui.test.requestFocus
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.toSize
@@ -88,15 +87,30 @@ class ItemMenuTest : UiTest() {
         waitForIdle()
     }
 
-    /** The menu of [item] offered [offers]; what it does goes to [done], and picking or dismissing closes it. */
-    private fun ComposeUiTest.menuOf(offers: List<ItemAction>, done: MutableList<ItemAction>, sheet: Boolean = false, direction: LayoutDirection = LayoutDirection.Ltr) {
+    /** The menu of [video] offered [offers], opened with a click, or in keyboard mode with [byKey]; what it does goes to [done], and picking or dismissing closes it. */
+    private fun ComposeUiTest.menuOf(offers: List<ItemAction>, done: MutableList<ItemAction>, sheet: Boolean = false, direction: LayoutDirection = LayoutDirection.Ltr, byKey: Boolean = false) {
         val graph = testGraph()
+        val keyboard = KeyboardMode()
         val events = ItemMenuEvents({ _, _ -> flowOf(offers) }, { _, _ -> offers }, { _, a -> null.also { done += a } }, { _, _ -> })
+        var open by mutableStateOf(false)
         setContent {
             TestHost(graph, shell = testShell(rail = !sheet), desktop = !sheet) {
-                var open by remember { mutableStateOf(true) }
-                CompositionLocalProvider(LocalLayoutDirection provides direction) { Box { ItemMenu(open, { open = false }, video, events) } }
+                keyboard.Capture()
+                CompositionLocalProvider(LocalLayoutDirection provides direction) {
+                    Box {
+                        Button({ open = true }) { Text("Opener") }
+                        ItemMenu(open, { open = false }, video, events)
+                    }
+                }
             }
+        }
+        if (byKey) {
+            runOnIdle {
+                keyboard.use()
+                open = true
+            }
+        } else {
+            onNodeWithText("Opener").performClick()
         }
         waitForIdle()
     }
@@ -108,9 +122,10 @@ class ItemMenuTest : UiTest() {
     // why: a submenu is a window of its own, so only the screen has both
     private fun SemanticsNodeInteraction.boundsOnScreen() = fetchSemanticsNode().let { Rect(it.positionOnScreen, it.size.toSize()) }
 
-    private fun ComposeUiTest.press(key: Key) {
-        // why: with a submenu open each of the two windows has a focus of its own, and the last one opened gets the keys
-        onAllNodes(isFocused()).onLast().performKeyInput { pressKey(key) }
+    /** Presses [key] in the window that has the item [r], whatever has the focus there. */
+    // why: an open menu holds the focus itself until a key is pressed, which no node says; the Android host opens it in touch mode, where no item can take the focus
+    private fun ComposeUiTest.press(r: StringResource, key: Key) {
+        row(r).performKeyInput { pressKey(key) }
         waitForIdle()
     }
 
@@ -210,52 +225,89 @@ class ItemMenuTest : UiTest() {
         assertEquals(listOf<ItemAction>(formats[0]), done)
     }
 
+    /** A menu opened with a click or a touch lights no item, and its first one takes the first key. */
     @Test
     fun theKeyboardWalksTheMenuAndItsSubmenu() = runComposeUiTest {
         val done = mutableListOf<ItemAction>()
         menuOf(rated, done)
-        row(CoreRes.string.item_menu_rate).requestFocus()
-        press(Key.DirectionDown)
+        press(CoreRes.string.item_menu_rate, Key.DirectionDown)
+        row(CoreRes.string.item_menu_rate).assertIsFocused()
+        press(CoreRes.string.item_menu_rate, Key.DirectionDown)
         row(CoreRes.string.item_menu_thumbnail).assertIsFocused()
-        press(Key.DirectionUp)
+        press(CoreRes.string.item_menu_thumbnail, Key.DirectionUp)
         row(CoreRes.string.item_menu_rate).assertIsFocused()
-        press(Key.DirectionUp)
+        press(CoreRes.string.item_menu_rate, Key.DirectionUp)
         row(CoreRes.string.feed_open_in_browser).assertIsFocused()
-        press(Key.DirectionDown)
+        press(CoreRes.string.feed_open_in_browser, Key.DirectionDown)
         row(CoreRes.string.item_menu_rate).assertIsFocused()
-        press(Key.DirectionRight)
+        press(CoreRes.string.item_menu_rate, Key.DirectionRight)
         row(CoreRes.string.playlists_like).assertIsFocused()
-        press(Key.DirectionLeft)
+        press(CoreRes.string.playlists_like, Key.DirectionLeft)
         shows(CoreRes.string.playlists_like, 0)
         row(CoreRes.string.item_menu_rate).assertIsFocused()
-        press(Key.DirectionRight)
-        press(Key.DirectionDown)
+        press(CoreRes.string.item_menu_rate, Key.DirectionRight)
+        press(CoreRes.string.playlists_like, Key.DirectionDown)
         row(CoreRes.string.playlists_dislike).assertIsFocused()
-        press(Key.Enter)
+        press(CoreRes.string.playlists_dislike, Key.Enter)
         assertEquals(listOf(rated[1]), done)
     }
 
     @Test
     fun escapeClosesTheSubmenuFirst() = runComposeUiTest {
         menuOf(rated, mutableListOf())
-        row(CoreRes.string.item_menu_rate).requestFocus()
-        press(Key.DirectionRight)
+        press(CoreRes.string.item_menu_rate, Key.DirectionDown)
+        press(CoreRes.string.item_menu_rate, Key.DirectionRight)
         row(CoreRes.string.playlists_like).assertIsFocused()
-        press(Key.Escape)
+        press(CoreRes.string.playlists_like, Key.Escape)
         shows(CoreRes.string.playlists_like, 0)
         row(CoreRes.string.item_menu_rate).assertIsFocused()
-        press(Key.Escape)
+        press(CoreRes.string.item_menu_rate, Key.Escape)
         shows(CoreRes.string.item_menu_rate, 0)
     }
 
     @Test
     fun rightToLeftTheKeysOfASubmenuSwap() = runComposeUiTest {
         menuOf(rated, mutableListOf(), direction = LayoutDirection.Rtl)
-        row(CoreRes.string.item_menu_rate).requestFocus()
-        press(Key.DirectionRight)
+        press(CoreRes.string.item_menu_rate, Key.DirectionDown)
+        press(CoreRes.string.item_menu_rate, Key.DirectionRight)
         shows(CoreRes.string.playlists_like, 0)
-        press(Key.DirectionLeft)
+        press(CoreRes.string.item_menu_rate, Key.DirectionLeft)
         row(CoreRes.string.playlists_like).assertExists()
+    }
+
+    @Test
+    fun aMenuOpenedByKeyStartsAtItsFirstItem() = runComposeUiTest {
+        menuOf(rated, mutableListOf(), byKey = true)
+        row(CoreRes.string.item_menu_rate).assertIsFocused()
+    }
+
+    @Test
+    fun inASheetTheKeysWalkTheItemsAndOpenASubmenuInPlace() = runComposeUiTest(400, 900) {
+        val done = mutableListOf<ItemAction>()
+        menuOf(rated, done, sheet = true)
+        press(CoreRes.string.item_menu_rate, Key.DirectionDown)
+        row(CoreRes.string.item_menu_rate).assertIsFocused()
+        // why: the sheet's handle is before the first item, and the keys do not leave the items for it
+        press(CoreRes.string.item_menu_rate, Key.DirectionUp)
+        row(CoreRes.string.item_menu_rate).assertIsFocused()
+        press(CoreRes.string.item_menu_rate, Key.DirectionRight)
+        press(CoreRes.string.item_menu_rate, Key.DirectionDown)
+        row(CoreRes.string.playlists_like).assertIsFocused()
+        press(CoreRes.string.playlists_like, Key.DirectionUp)
+        press(CoreRes.string.item_menu_rate, Key.DirectionLeft)
+        shows(CoreRes.string.playlists_like, 0)
+        press(CoreRes.string.item_menu_rate, Key.DirectionRight)
+        press(CoreRes.string.item_menu_rate, Key.DirectionDown)
+        press(CoreRes.string.playlists_like, Key.DirectionDown)
+        press(CoreRes.string.playlists_dislike, Key.Enter)
+        assertEquals(listOf(rated[1]), done)
+    }
+
+    @Test
+    fun escapeClosesASheet() = runComposeUiTest(400, 900) {
+        menuOf(rated, mutableListOf(), sheet = true)
+        press(CoreRes.string.item_menu_rate, Key.Escape)
+        shows(CoreRes.string.item_menu_rate, 0)
     }
 
     @Test

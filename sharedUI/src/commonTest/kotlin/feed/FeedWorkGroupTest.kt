@@ -6,6 +6,7 @@ import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.waitUntilAtLeastOneExists
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
@@ -47,7 +48,10 @@ class FeedWorkGroupTest : UiTest() {
         onNodeWithTag("card-thumb", useUnmergedTree = true).performTouchInput { longClick() }
         val download = hasText("Download") and hasClickAction()
         waitUntilAtLeastOneExists(download)
-        onNode(download).performClick()
+        onNode(download).performScrollTo().performClick()
+        val video = hasText("Video") and hasClickAction()
+        waitUntilAtLeastOneExists(video)
+        onNode(video).performScrollTo().performClick()
         fun rows() = runBlocking { lib.db.downloads().list() }.associate { it.itemId to (it.status to it.audioOnly) }
         waitUntil { rows().size == 3 && rows()["e1"]?.first == DownloadStatus.QUEUED }
         assertEquals(mapOf("e1" to true, "e2" to false, "e3" to false), rows().mapValues { it.value.second })
