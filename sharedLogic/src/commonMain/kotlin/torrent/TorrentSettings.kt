@@ -22,4 +22,4 @@ public val TorrentSpacePref: Pref<Long> =
 
 /** 0 stops sharing as soon as a download ends. */
 public val TorrentRatioPref: Pref<Double> =
-    Pref("torrents.ratio", PrefScope.SYNCED, DEFAULT_TORRENT_RATIO, Double::toString) { it.toDoubleOrNull()?.takeIf { v -> v >= 0 && v.isFinite() } }
+    Pref("device.torrents.ratio", PrefScope.DEVICE, DEFAULT_TORRENT_RATIO, Double::toString) { it.toDoubleOrNull()?.takeIf { v -> v >= 0 && v.isFinite() } }

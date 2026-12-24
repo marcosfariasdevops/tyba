@@ -1,0 +1,17 @@
+<resources>
+    <string name="torrents_connection">连接</string>
+    <string name="torrents_sharing">空间与分享</string>
+    <string name="torrents_off_note">关闭时，不会运行任何种子，也不会建立任何连接。</string>
+    <string name="torrents_unavailable">此版本的 Tyba 无法打开种子。</string>
+    <string name="torrents_through_tunnel">WireGuard 已开启：它会隐藏你的地址，可连接的人也会变少。</string>
+    <string name="torrents_through_proxy">代理已开启：它会隐藏你的地址，可连接的人也会变少。</string>
+    <string name="torrents_through_doh">DNS-over-HTTPS 已开启，可连接的人会变少。</string>
+    <string name="torrents_needs_wifi">种子正在等待 Wi-Fi。</string>
+    <string name="torrents_needs_route">种子正在等待代理或隧道。</string>
+    <string name="torrents_route_down">隧道已断开，种子正在等待。</string>
+    <string name="torrents_ratio_none">下载完成后立即停止</string>
+    <string name="torrents_ratio_half">上传量达到下载量的一半后</string>
+    <string name="torrents_ratio_same">上传量与下载量相同后</string>
+    <string name="torrents_ratio_double">上传量达到下载量的两倍后</string>
+    <string name="torrents_ratio_five">上传量达到下载量的五倍后</string>
+</resources>

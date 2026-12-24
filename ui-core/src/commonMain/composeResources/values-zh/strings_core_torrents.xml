@@ -1,0 +1,13 @@
+<resources>
+    <string name="torrents_title">种子</string>
+    <string name="torrents_on">通过种子观看</string>
+    <string name="torrents_on_hint">其他人可以看到你的 IP 地址，观看时也会上传</string>
+    <string name="torrents_routed_only">仅在使用代理或隧道时</string>
+    <string name="torrents_routed_only_hint">两者都未开启时，种子会等待</string>
+    <string name="torrents_wifi">仅在 Wi-Fi 下</string>
+    <string name="torrents_wifi_hint">使用移动数据时，种子会等待</string>
+    <string name="torrents_space">观看时的空间</string>
+    <string name="torrents_space_hint">更大的文件不会开始播放，因为播放时文件会保存在此设备上。</string>
+    <string name="torrents_ratio">停止分享下载内容</string>
+    <string name="torrents_ratio_hint">仅观看的内容会在你停止观看时停止上传。</string>
+</resources>

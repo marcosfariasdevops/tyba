@@ -133,6 +133,11 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefScope
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.RelayOnPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncNetworkPolicyPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncWifiVpnPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.torrent.TorrentRatioPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.torrent.TorrentSpacePref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.torrent.TorrentsOnPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.torrent.TorrentsRoutedOnlyPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.torrent.TorrentsWifiOnlyPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.TrackerService
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.trackerAccountPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.TrackSeriesPref
@@ -540,6 +545,16 @@ import io.gitlab.marcosfariasdev.tyba.uicore.resources.sync_type_settings
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.sync_type_settings_hint
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.sync_type_subscriptions
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.sync_type_subscriptions_hint
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.torrents_on
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.torrents_on_hint
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.torrents_ratio
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.torrents_ratio_hint
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.torrents_routed_only
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.torrents_routed_only_hint
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.torrents_space
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.torrents_space_hint
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.torrents_wifi
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.torrents_wifi_hint
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.trackers_anilist
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.trackers_anilist_hint
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.trackers_mal
@@ -841,6 +856,12 @@ class Setting private constructor(
         val appearanceImagesThumbnailsMetered = add(SettingsSection.METERED, CoreRes.string.appearance_images_thumbnails, CoreRes.string.appearance_images_hint, pref = meteredImagePref(ImageKind.THUMBNAIL))
         val appearanceImagesAvatarsMetered = add(SettingsSection.METERED, CoreRes.string.appearance_images_avatars, CoreRes.string.appearance_images_hint, pref = meteredImagePref(ImageKind.AVATAR))
         val appearanceImagesBannersMetered = add(SettingsSection.METERED, CoreRes.string.appearance_images_banners, CoreRes.string.appearance_images_hint, pref = meteredImagePref(ImageKind.BANNER))
+
+        val torrentsOn = add(SettingsSection.TORRENTS, CoreRes.string.torrents_on, CoreRes.string.torrents_on_hint, pref = TorrentsOnPref)
+        val torrentsRoutedOnly = add(SettingsSection.TORRENTS, CoreRes.string.torrents_routed_only, CoreRes.string.torrents_routed_only_hint, pref = TorrentsRoutedOnlyPref)
+        val torrentsWifi = add(SettingsSection.TORRENTS, CoreRes.string.torrents_wifi, CoreRes.string.torrents_wifi_hint, pref = TorrentsWifiOnlyPref)
+        val torrentsSpace = add(SettingsSection.TORRENTS, CoreRes.string.torrents_space, CoreRes.string.torrents_space_hint, pref = TorrentSpacePref)
+        val torrentsRatio = add(SettingsSection.TORRENTS, CoreRes.string.torrents_ratio, CoreRes.string.torrents_ratio_hint, pref = TorrentRatioPref)
 
         val lockSwitch = add(SettingsSection.APP_LOCK, CoreRes.string.lock_switch, searchOnly = CoreRes.string.lock_hint, scope = AppLockPref.scope)
         val lockTimeout = add(SettingsSection.APP_LOCK, CoreRes.string.lock_timeout, CoreRes.string.lock_timeout_hint, pref = LockTimeoutPref, under = lockSwitch)

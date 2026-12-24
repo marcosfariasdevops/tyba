@@ -177,15 +177,15 @@ export function torrents(H) {
     );
     [
       ["people", "Others can see your IP address", "Everyone who shares the same torrent can."],
-      ["upload", "Watching also uploads", "It stops after sending as much as you got."],
+      ["upload", "Watching also uploads", "It ends when you stop watching. A download ends after sending as much as you got."],
     ].forEach((d, i) => {
       const yy = y + 204 + i * 60;
       H.icon(p, d[0], x + 8, yy + 8, 24, "primary");
       H.text(p, d[1], x + 52, yy, 14, 600, "onSurface", { lh: 20 });
       H.text(p, d[2], x + 52, yy + 20, 14, 400, "onSurfaceVariant", { w: w - 52, lh: 20 });
     });
-    setting(p, x, y + 336, w, "Only with proxy or tunnel", "Torrents wait while neither is on", 16, false);
-    H.btn(p, "Turn on torrents", x, y + 432, w, 56, "primary", "onPrimary");
+    setting(p, x, y + 352, w, "Only with proxy or tunnel", "Torrents wait while neither is on", 16, false);
+    H.btn(p, "Turn on torrents", x, y + 448, w, 56, "primary", "onPrimary");
   };
   const phoneBar = (f, title) => {
     H.icon(f, "back", 16, 20, 24, "onSurface");
@@ -490,4 +490,115 @@ export function torrents(H) {
     alone(c, 32, y + 90, 326);
     H.nav(c, true, 1);
   }
+
+  // 9 and 10. The settings: a page of Downloads & storage, as WireGuard is one of Network
+  const CATS = [
+    [
+      ["moon", "Appearance & accessibility"],
+      ["play", "Playback"],
+      ["book", "Reading"],
+    ],
+    [
+      ["home", "Feed & library"],
+      ["eye", "Content & languages"],
+      ["bell", "Notifications & refresh"],
+      ["puzzle", "Sources & extensions"],
+      ["ref", "Integrations & trackers"],
+    ],
+    [
+      ["dl", "Downloads & storage"],
+      ["pip", "Devices, sync & backup"],
+      ["exp", "Network"],
+    ],
+    [
+      ["lock", "Privacy & security"],
+      ["info", "About & diagnostics"],
+    ],
+  ];
+  const tile = (p, x, y, w, h, i, n) => H.box(p, "tile", x, y, w, h, "surfaceContainer", [i ? 4 : 20, i ? 4 : 20, i === n - 1 ? 20 : 4, i === n - 1 ? 20 : 4]);
+  const group = (p, x, y, w, rows, dim) => {
+    rows.forEach((d, i) => {
+      const [title, text, end] = d,
+        lines = d[3] || 1,
+        h = title ? 52 + lines * 20 : 24 + lines * 20;
+      const c = tile(p, x, y, w, h, i, rows.length),
+        fg = dim ? "outline" : "onSurface",
+        sub = fg === "outline" ? "outline" : "onSurfaceVariant";
+      if (title) H.text(c, title, 20, 14, 16, 500, fg, { lh: 24 });
+      H.text(c, text, 20, title ? 40 : 12, 14, 400, sub, { w: w - (title ? 112 : 40), lh: 20 });
+      if (end === "right") H.icon(c, "right", w - 44, h / 2 - 12, 24, sub);
+      else if (end) {
+        const s = H.box(c, "switch", w - 72, h / 2 - 16, 52, 32, null);
+        H.sw(s, 0, 0, end === "on");
+        if (dim) s.opacity = 0.38;
+      }
+      y += h + 2;
+    });
+    return y;
+  };
+  const settings = (p, x, y, w, on) => {
+    const phone = w < 400;
+    H.text(p, "Only this device", x, y, 12, 500, "onSurfaceVariant", { lh: 16 });
+    y = group(p, x, y + 24, w, [
+      ["Watch from torrents", "Others can see your IP address, and watching also uploads", on ? "on" : "off", phone ? 2 : 1],
+      [
+        null,
+        on
+          ? "WireGuard is on: it hides your address and leaves fewer people to connect to."
+          : "While this is off, no torrent runs and nothing connects.",
+        null,
+        phone ? 2 : 1,
+      ],
+    ]);
+    H.text(p, "Connection", x, y + 16, 14, 600, "primary", { lh: 20 });
+    y = group(
+      p,
+      x,
+      y + 44,
+      w,
+      [
+        ["Only with proxy or tunnel", "Torrents wait while neither is on", "off"],
+        ["Only on Wi-Fi", "Torrents wait on mobile data", "on"],
+      ],
+      !on,
+    );
+    H.text(p, "Space and sharing", x, y + 16, 14, 600, "primary", { lh: 20 });
+    group(
+      p,
+      x,
+      y + 44,
+      w,
+      [
+        ["Space while watching", "10 GB. A larger file does not start", "right"],
+        ["Stop sharing a download", "After sending as much as you got", "right"],
+      ],
+      !on,
+    );
+  };
+  [true, false].forEach((on, k) => {
+    const name = on ? "Torrents 9, settings" : "Torrents 10, settings off";
+    const x = 10880 + k * 1360;
+    const [f, l] = H.sx(name + " · expanded", x, 0, 3, 336);
+    H.srch(l, 16, 8, 304, "Search settings");
+    let y = 80;
+    CATS.forEach((g) => {
+      g.forEach((d, i) => {
+        const sel = d[0] === "dl",
+          c = sel ? H.box(l, "tile", 16, y, 304, 44, "secondaryContainer", 22) : tile(l, 16, y, 304, 44, i, g.length);
+        H.icon(c, d[0], 16, 10, 24, sel ? "onSecondaryContainer" : "onSurfaceVariant");
+        H.text(c, d[1], 56, 12, 14, sel ? 600 : 500, sel ? "onSecondaryContainer" : "onSurface", { lh: 20 });
+        y += 46;
+      });
+      y += 10;
+    });
+    const m = H.box(f, "detail pane", 440, 8, 832, 784, "surface", 16);
+    H.icon(m, "back", 16, 26, 24, "onSurface");
+    H.text(m, "Torrents", 56, 20, 28, 600, "onSurface", { lh: 36 });
+    settings(m, 56, 72, 720, on);
+    const c = H.sc(name + " · compact", x, 900);
+    H.icon(c, "back", 16, 20, 24, "onSurface");
+    H.text(c, "Torrents", 56, 16, 22, 600, "onSurface", { lh: 32 });
+    settings(c, 16, 72, 358, on);
+    H.nav(c, true, 3);
+  });
 }
