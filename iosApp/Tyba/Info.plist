@@ -53,6 +53,9 @@
 	<!-- Asked when the scanner opens (CameraScanner) -->
 	<key>NSCameraUsageDescription</key>
 	<string>Tyba reads the QR codes of your other devices and of watch invites.</string>
+	<!-- Asked when the app lock is turned on (IosOsAuth); without it iOS ends the app there -->
+	<key>NSFaceIDUsageDescription</key>
+	<string>Tyba unlocks with your face when you turn on its app lock.</string>
 	<!-- iOS asks before the first connection to an address of the local network, with or without TLS, and before the first search for devices,
 	which finds only the services named here (BonjourDiscovery) -->
 	<key>NSBonjourServices</key>

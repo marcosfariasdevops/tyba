@@ -1,6 +1,8 @@
 package io.gitlab.marcosfariasdev.tyba.ios
 
 import androidx.compose.ui.window.ComposeUIViewController
+import io.gitlab.marcosfariasdev.tyba.ios.lock.IosOsAuth
+import io.gitlab.marcosfariasdev.tyba.ios.lock.SnapshotCover
 import io.gitlab.marcosfariasdev.tyba.ios.player.IosPlayerPlatform
 import io.gitlab.marcosfariasdev.tyba.ios.player.PlaybackSession
 import io.gitlab.marcosfariasdev.tyba.ios.player.proofScreen
@@ -70,7 +72,7 @@ private val lock: AppLock by lazy(::start)
 public fun MainViewController(): UIViewController {
     val appLock = lock
     val scanner = CameraScanner.orNull(links)
-    return ComposeUIViewController { App(lock = appLock, pairLink = links.pair, qrScanner = scanner, watchLink = links.watch, backgroundChecks = false) }
+    return ComposeUIViewController { App(lock = appLock, osAuth = IosOsAuth, pairLink = links.pair, qrScanner = scanner, watchLink = links.watch, backgroundChecks = false) }
 }
 
 internal val links = AppLinks()
@@ -98,6 +100,10 @@ public fun ExtensionProofViewController(ids: String, refused: String): UIViewCon
 @Suppress("FunctionName", "ktlint:standard:function-naming")
 public fun SyncProofViewController(silent: String, java: String): UIViewController = lock.let { syncProofScreen(KoinPlatform.getKoin(), SyncProofPeers(silent.toInt(), java.toInt())) }
 
+/** Proves what protects the user's data and accounts, for a debug build (`TybaApp.swift`). */
+@Suppress("FunctionName", "ktlint:standard:function-naming")
+public fun AccountsProofViewController(): UIViewController = lock.let { accountsProofScreen(KoinPlatform.getKoin()) }
+
 @Volatile private var knownVersion = "unknown"
 
 /** Starts the app's graph and what runs beside the screen, as the desktop's `main` does; returns the app lock. */
@@ -118,18 +124,20 @@ private fun start(): AppLock {
         start()
         watchPlayback(controller, scope, clock)
     }
-    // why: no OS prompt behind OsAuth yet, so the lock needs the app's own PIN or password (ADR 0012)
-    val appLock = AppLock.following(koin.get(), clock, scope, needsSecret = true)
+    val appLock = AppLock.following(koin.get(), clock, scope, needsSecret = false)
+    val cover = SnapshotCover(scope)
     val player = koin.get<IosPlayerPlatform>()
     PlaybackSession(controller, player, scope).start(koin.get(), koin.get())
     onEvery(UIApplicationDidEnterBackgroundNotification) {
         player.away()
         appLock.away()
+        if (appLock.enabled.value) cover.show()
         syncHost.onScreen.value = false
     }
     onEvery(UIApplicationWillEnterForegroundNotification) {
         player.back()
         appLock.back()
+        cover.lift()
         syncHost.onScreen.value = true
     }
     val needed = combine(syncHost.onScreen, controller.engine.state) { onScreen, state -> onScreen || state.playing }

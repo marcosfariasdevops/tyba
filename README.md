@@ -107,7 +107,7 @@ Some features are not on iOS yet, such as the WireGuard tunnel: [Platforms](docs
 | | Handoff and relay | Pick up on one device what another played; load a blocked source through another paired device |
 | Privacy | Proxy and DNS-over-HTTPS | HTTP or SOCKS5 proxy for every request; DNS-over-HTTPS presets (Cloudflare, Google, Quad9, AdGuard for ads and trackers, CleanBrowsing, OpenDNS) or your own |
 | | WireGuard | Built-in tunnel for the app's own traffic from config files or a Mullvad or Windscribe account; fails closed |
-| | App lock | Optional lock for the whole UI, with the device credential on Android and a PIN or password on desktop |
+| | App lock | Optional lock for the whole UI, with the device credential on Android and iOS and a PIN or password on desktop |
 | Everywhere | Languages | English, Brazilian Portuguese and Simplified Chinese; follows the system or pick one in **Settings › Appearance & accessibility › App language** |
 
 ## Extensions

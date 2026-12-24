@@ -111,7 +111,7 @@
 | | 接力与中继 | 在一台设备上接着另一台播放的内容；通过另一台已配对设备加载被屏蔽的来源 |
 | 隐私 | 代理与 DNS-over-HTTPS | 为所有请求使用 HTTP 或 SOCKS5 代理；提供 DNS-over-HTTPS 预设（Cloudflare、Google、Quad9、过滤广告与追踪器的 AdGuard、CleanBrowsing、OpenDNS），也可自定义 |
 | | WireGuard | 内置隧道，承载应用自身的流量，配置来自配置文件或 Mullvad、Windscribe 账号；断开时阻断流量 |
-| | 应用锁 | 可选的整个界面锁定，Android 使用设备凭据，桌面端使用 PIN 或密码 |
+| | 应用锁 | 可选的整个界面锁定，Android 和 iOS 使用设备凭据，桌面端使用 PIN 或密码 |
 | 通用 | 语言 | 英语、巴西葡萄牙语与简体中文；默认跟随系统，也可在 **设置 › 外观与无障碍 › 应用语言** 中选择 |
 
 <a id="extensions"></a>

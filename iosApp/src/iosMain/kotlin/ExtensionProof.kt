@@ -162,4 +162,4 @@ private suspend fun proveRefusals(http: HttpFetcher, refused: List<String>) {
     }
 }
 
-private suspend fun refusalOf(attempt: suspend () -> Unit): Throwable? = runCatchingExceptions { attempt() }.exceptionOrNull()
+internal suspend fun refusalOf(attempt: suspend () -> Unit): Throwable? = runCatchingExceptions { attempt() }.exceptionOrNull()
