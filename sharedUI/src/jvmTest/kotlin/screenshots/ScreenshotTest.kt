@@ -183,8 +183,8 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import okio.Buffer
+import okio.ByteString.Companion.toByteString
 import okio.Path.Companion.toOkioPath
-import okio.Path.Companion.toPath
 import org.jetbrains.compose.resources.getString
 import java.io.File
 import java.nio.file.Files
@@ -1009,7 +1009,7 @@ class ScreenshotTest {
     @Test fun telegramChannels() = sceneShot("telegram-channels", listOf(Width.COMPACT, Width.EXPANDED)) { _, thumbs ->
         val names = listOf("Harbor Days", "The Bakery", "Paper Press", "Dockside Radio", "Fog Signals")
         val rows = names.mapIndexed { i, name -> ChannelRowUi(i.toLong(), name, if (i < 3) TelegramPick(i.toLong(), name, TelegramContent.entries[i]) else null) }
-        TelegramChannelsPage(TelegramChannelsUiState(rows), TelegramChannelsEvents({}, { _, _ -> }, {}) { TelegramChannelDetails(48_000 / (it.toInt() + 1), thumbs.square(it.toInt()).toPath()) }, {})
+        TelegramChannelsPage(TelegramChannelsUiState(rows), TelegramChannelsEvents({}, { _, _ -> }, {}) { TelegramChannelDetails(48_000 / (it.toInt() + 1), File(java.net.URI(thumbs.square(it.toInt()))).readBytes().toByteString()) }, {})
     }
 
     @Test fun detailRich() = detailShot("detail-rich") { links, thumbs -> richDetail(links, cover = thumbs.thumb(5)) }

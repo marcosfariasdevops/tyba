@@ -1,6 +1,7 @@
 package io.gitlab.marcosfariasdev.tyba.sharedui.telegram
 
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Audience
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.secrets.FakeSecretVault
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.telegram.FAKE_TELEGRAM_CODE
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.telegram.TelegramKeyPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.telegram.TelegramPick
@@ -33,7 +34,8 @@ import kotlin.time.Duration.Companion.seconds
 @OptIn(ExperimentalCoroutinesApi::class)
 class TelegramViewModelTest {
     private val server = fakeTelegram()
-    private val graph = telegramGraph(server)
+    private val vault = FakeSecretVault()
+    private val graph = telegramGraph(server, secretVault = vault)
     private var now = 0L
     private val main = UnconfinedTestDispatcher()
 
@@ -119,6 +121,21 @@ class TelegramViewModelTest {
         }
     }
 
+    @Test fun comingBackToTheQrCodeKeepsTheOneShown() = viewModel().run {
+        uiState.whileCollected {
+            graph.prefs.set(TelegramKeyPref, testTelegramKey)
+            at<TelegramPage.Connect>()
+            events.onWay(SignInWay.QR_CODE)
+            uiState.first { (it.page as? TelegramPage.Connect)?.link != null && !it.busy }
+            events.onWay(SignInWay.PHONE)
+            server.refusal = TelegramRefusal.Other
+            events.onWay(SignInWay.QR_CODE)
+            val back = uiState.first { it.way == SignInWay.QR_CODE && !it.busy }
+            assertNull(back.refusal)
+            assertNotNull(assertIs<TelegramPage.Connect>(back.page).link)
+        }
+    }
+
     @Test fun steppingBackFromTheCodeGivesTheSignInUp() = viewModel().run {
         uiState.whileCollected {
             graph.prefs.set(TelegramKeyPref, testTelegramKey)
@@ -155,6 +172,35 @@ class TelegramViewModelTest {
             now = 37_000
             main.scheduler.advanceTimeBy(2.seconds)
             assertTrue(uiState.first { it.waitSeconds == null && !it.busy }.ready)
+        }
+    }
+
+    @Test fun aKeyTheSecretStoreDoesNotTakeIsSaid() = viewModel().run {
+        uiState.whileCollected {
+            at<TelegramPage.Key>()
+            vault.available = false
+            form.keyId = API_ID
+            form.keyHash = API_HASH
+            events.onSaveKey()
+            val after = uiState.first { it.refusal != null && !it.busy }
+            assertEquals(TelegramRefusal.SecretStore, after.refusal)
+            assertEquals(TelegramPage.Key(stored = false, signedIn = false), after.page)
+            assertFalse(after.plainText, "nothing goes in plain text where a store failed")
+            vault.available = true
+            events.onSaveKey()
+            at<TelegramPage.Connect>()
+        }
+    }
+
+    @Test fun aSessionTheSecretStoreDoesNotTakeIsEnded() = viewModel().run {
+        uiState.whileCollected {
+            graph.prefs.set(TelegramKeyPref, testTelegramKey)
+            toTheCode()
+            vault.available = false
+            form.code = FAKE_TELEGRAM_CODE
+            events.onCheckCode()
+            uiState.first { it.refusal == TelegramRefusal.SecretStore }
+            assertFalse(server.sessionOpen)
         }
     }
 

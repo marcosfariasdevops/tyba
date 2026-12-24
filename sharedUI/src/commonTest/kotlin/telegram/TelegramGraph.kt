@@ -1,5 +1,6 @@
 package io.gitlab.marcosfariasdev.tyba.sharedui.telegram
 
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.secrets.SecretVault
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.telegram.FakeTelegram
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.telegram.TelegramChannel
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.telegram.TelegramChannelDetails
@@ -27,8 +28,8 @@ internal fun fakeTelegram() = FakeTelegram().apply {
 }
 
 /** A test library over [server]. */
-internal fun telegramGraph(server: FakeTelegram, dispatcher: CoroutineDispatcher = Dispatchers.Unconfined): TestGraph {
+internal fun telegramGraph(server: FakeTelegram, dispatcher: CoroutineDispatcher = Dispatchers.Unconfined, secretVault: SecretVault? = null): TestGraph {
     val folder = FileSystem.SYSTEM_TEMPORARY_DIRECTORY / "tyba-telegram-ui-${Random.nextLong().toULong()}"
     val host = TelegramHost(server, folder) { TelegramDevice("Test", "Test", "1") }
-    return testFixture(newGraph = { d, clock -> coreTestGraph(db = d, clock = clock, defaultDispatcher = dispatcher, telegramHost = host) }).graph
+    return testFixture(newGraph = { d, clock -> coreTestGraph(db = d, clock = clock, defaultDispatcher = dispatcher, secretVault = secretVault, telegramHost = host) }).graph
 }
