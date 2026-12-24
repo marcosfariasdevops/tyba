@@ -1,4 +1,4 @@
-@file:OptIn(InternalAPI::class, ExperimentalForeignApi::class)
+@file:OptIn(InternalAPI::class)
 
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.network
 
@@ -14,25 +14,10 @@ import io.ktor.client.plugins.websocket.WebSocketCapability
 import io.ktor.client.request.HttpRequestData
 import io.ktor.client.request.HttpResponseData
 import io.ktor.utils.io.InternalAPI
-import kotlinx.cinterop.ExperimentalForeignApi
-import okio.IOException
-import platform.Foundation.NSSelectorFromString
-import platform.Foundation.NSURLAuthenticationMethodHTTPBasic
-import platform.Foundation.NSURLCredential
-import platform.Foundation.NSURLCredentialPersistence
 import platform.Foundation.NSURLRequestReloadIgnoringLocalCacheData
 import platform.Foundation.NSURLSessionAuthChallengePerformDefaultHandling
 import platform.Foundation.NSURLSessionAuthChallengeUseCredential
 import platform.Foundation.NSURLSessionConfiguration
-import platform.Foundation.credentialWithUser
-import platform.Foundation.setValue
-import platform.Foundation.valueForKey
-import platform.Network.nw_endpoint_create_host
-import platform.Network.nw_proxy_config_create_http_connect
-import platform.Network.nw_proxy_config_set_failover_allowed
-import platform.Network.nw_proxy_config_set_username_and_password
-
-private const val LOOPBACK = "127.0.0.1"
 
 /**
  * NSURLSession behind the app's route: each request goes to a session that is direct, or that has the proxy [proxyFor] returns for its host, chosen as the
@@ -101,31 +86,16 @@ private fun darwin(proxy: ConnectionProxy?): HttpClientEngine = Darwin.create {
         // why: the other platforms' client keeps no cache, and what a source answered must not stay on disk
         setURLCache(null)
         setRequestCachePolicy(NSURLRequestReloadIgnoringLocalCacheData)
-        if (proxy != null) goOnlyThrough(proxy)
+        if (proxy != null) goOnlyThrough(proxy.port, proxy.user, proxy.password)
     }
     if (proxy != null) answerLogin(proxy)
 }
 
-private const val PROXIES = "proxyConfigurations"
-
-/** Gives every connection of the session to [proxy], with no direct one when it fails; throws when the session does not take it, so none is made. */
-private fun NSURLSessionConfiguration.goOnlyThrough(proxy: ConnectionProxy) {
-    val http = nw_proxy_config_create_http_connect(nw_endpoint_create_host(LOOPBACK, proxy.port.toString()), null)
-    nw_proxy_config_set_username_and_password(http, proxy.user, proxy.password)
-    // why: the default, but the whole guarantee rests on it: a proxy that fails must not leak the request around it
-    nw_proxy_config_set_failover_allowed(http, false)
-    // why: Kotlin's Foundation leaves this property (iOS 17) out, so it is set by its name, which would end the app where it does not exist
-    if (http == null || !respondsToSelector(NSSelectorFromString("setProxyConfigurations:"))) throw IOException("this iOS has no proxy for NSURLSession")
-    setValue(listOf(http), forKey = PROXIES)
-    if ((valueForKey(PROXIES) as? List<*>)?.size != 1) throw IOException("NSURLSession did not take the proxy")
-}
-
 /** Answers the loopback [proxy]'s own login challenge. Every other challenge, a server's certificate first of all, is left to the system. */
 private fun DarwinClientEngineConfig.answerLogin(proxy: ConnectionProxy) = handleChallenge { _, _, challenge, done ->
-    val space = challenge.protectionSpace
-    val ours = space.isProxy() && space.host == LOOPBACK && space.port.toInt() == proxy.port && space.authenticationMethod == NSURLAuthenticationMethodHTTPBasic
-    if (ours && challenge.previousFailureCount.toInt() == 0) {
-        done(NSURLSessionAuthChallengeUseCredential, NSURLCredential.credentialWithUser(proxy.user, proxy.password, NSURLCredentialPersistence.NSURLCredentialPersistenceNone))
+    val login = proxyLogin(challenge, proxy.port, proxy.user, proxy.password)
+    if (login != null) {
+        done(NSURLSessionAuthChallengeUseCredential, login)
     } else {
         done(NSURLSessionAuthChallengePerformDefaultHandling, challenge.proposedCredential)
     }
