@@ -14,7 +14,8 @@ class WebViewRulesTest {
     )
 
     /** What WebKit does with an address: the last rule that matches decides, and one that ignores the ones before it lets it through. */
-    private fun loads(url: String): Boolean = Json.parseToJsonElement(rules.contentRules()).jsonArray.map { it.jsonObject }
+    private fun loads(url: String, resource: String = "document"): Boolean = Json.parseToJsonElement(rules.contentRules()).jsonArray.map { it.jsonObject }
+        .filter { rule -> rule.getValue("trigger").jsonObject["resource-type"]?.jsonArray?.any { it.jsonPrimitive.content == resource } ?: true }
         .lastOrNull { Regex(it.text("trigger", "url-filter")).containsMatchIn(url) }?.text("action", "type") != "block"
 
     private fun Map<String, JsonElement>.text(part: String, key: String) = getValue(part).jsonObject.getValue(key).jsonPrimitive.content
@@ -58,6 +59,11 @@ class WebViewRulesTest {
         "http://nas.local/",
         "http://[::1]/",
     )
+
+    @Test fun aPageLoadsNoVideoOrSound() {
+        assertEquals(false, loads("https://example.org/a.m3u8", "media"))
+        assertEquals(true, loads("https://example.org/a.png", "image"))
+    }
 
     @Test fun aSocketFollowsTheAllowlistAndAPagesOwnDataLoads() {
         assertEquals(listOf(true, false, false), listOf("wss://live.example.org/", "wss://evil.org/", "ws://127.0.0.1/").map(::loads))
