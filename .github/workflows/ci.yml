@@ -159,7 +159,7 @@ jobs:
         env:
           BASE_REF: ${{ inputs.base-ref || github.base_ref }}
         run: |
-          if [ -n "$BASE_REF" ] && git diff --quiet "origin/$BASE_REF...HEAD" -- scripts/ci/nightly.sh scripts/ci/nightly-test.sh scripts/ci/affected.sh '*.gradle.kts'; then
+          if [ -n "$BASE_REF" ] && git diff --quiet "origin/$BASE_REF...HEAD" -- scripts/ci/nightly.sh scripts/ci/nightly-test.sh scripts/ci/affected.sh .github/workflows/release.yml .github/workflows/ios.yml .github/workflows/nightly-report.yml '*.gradle.kts'; then
             echo "nightly-test.sh: nothing it reads changed, skipped"
           else
             sh scripts/ci/nightly-test.sh
