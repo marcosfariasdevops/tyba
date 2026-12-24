@@ -8,8 +8,14 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.ProxyType
 public enum class TorrentAccess {
     OPEN,
 
-    /** They work, but a proxy or the tunnel leaves fewer people to connect to. */
-    FEWER_PEOPLE,
+    /** They work through the tunnel, which hides the address and leaves fewer people to connect to. */
+    THROUGH_TUNNEL,
+
+    /** They work through the proxy, which hides the address and leaves fewer people to connect to. */
+    THROUGH_PROXY,
+
+    /** They work and dial people directly, but with the app's resolver, which leaves fewer people and hides no address. */
+    THROUGH_RESOLVER,
 
     /** The connection is mobile data or metered, and torrents wait for Wi-Fi. */
     NEEDS_WIFI,
@@ -41,10 +47,10 @@ private const val LOOPBACK = "127.0.0.1"
 /** What torrents may do under [network], with the settings and whether the connection is [metered]. */
 internal fun torrentAccess(network: NetworkSettings, metered: Boolean, wifiOnly: Boolean, routedOnly: Boolean): TorrentAccess = when {
     wifiOnly && metered -> TorrentAccess.NEEDS_WIFI
-    network.tunnel != null -> if (network.tunnel.port == null) TorrentAccess.ROUTE_DOWN else TorrentAccess.FEWER_PEOPLE
-    network.proxy != null -> TorrentAccess.FEWER_PEOPLE
+    network.tunnel != null -> if (network.tunnel.port == null) TorrentAccess.ROUTE_DOWN else TorrentAccess.THROUGH_TUNNEL
+    network.proxy != null -> TorrentAccess.THROUGH_PROXY
     routedOnly -> TorrentAccess.NEEDS_ROUTE
-    network.routed -> TorrentAccess.FEWER_PEOPLE
+    network.routed -> TorrentAccess.THROUGH_RESOLVER
     else -> TorrentAccess.OPEN
 }
 

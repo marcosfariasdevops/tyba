@@ -23,8 +23,6 @@ import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.torrents_through
 import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.torrents_through_proxy
 import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.torrents_through_tunnel
 import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.torrents_unavailable
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.ProxyPref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.TunnelOnPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.torrent.TorrentAccess
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.torrent.TorrentsOnPref
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ChoiceRow
@@ -77,29 +75,18 @@ fun TorrentRows(model: SettingsModel) {
 @Composable
 private fun torrentNote(model: SettingsModel, on: Boolean): StringResource? {
     val access by (model.torrentAccess ?: flowOf(null)).collectAsStateWithLifecycle(null)
-    val tunnel = rememberPref(model.prefs, TunnelOnPref).value
-    val proxy = rememberPref(model.prefs, ProxyPref).value != null
     return when {
         model.torrentAccess == null -> SettingsRes.string.torrents_unavailable
 
         !on -> SettingsRes.string.torrents_off_note
 
         else -> when (access) {
-            // why: a resolver alone hides no address, so only the tunnel and a proxy are said to
-            TorrentAccess.FEWER_PEOPLE -> if (tunnel) {
-                SettingsRes.string.torrents_through_tunnel
-            } else if (proxy) {
-                SettingsRes.string.torrents_through_proxy
-            } else {
-                SettingsRes.string.torrents_through_doh
-            }
-
+            TorrentAccess.THROUGH_TUNNEL -> SettingsRes.string.torrents_through_tunnel
+            TorrentAccess.THROUGH_PROXY -> SettingsRes.string.torrents_through_proxy
+            TorrentAccess.THROUGH_RESOLVER -> SettingsRes.string.torrents_through_doh
             TorrentAccess.NEEDS_WIFI -> SettingsRes.string.torrents_needs_wifi
-
             TorrentAccess.NEEDS_ROUTE -> SettingsRes.string.torrents_needs_route
-
             TorrentAccess.ROUTE_DOWN -> SettingsRes.string.torrents_route_down
-
             TorrentAccess.OPEN, null -> null
         }
     }
