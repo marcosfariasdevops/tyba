@@ -13,7 +13,7 @@ case "$1 $2" in
     'cache list') [ ! -f "$FAKE/list-fails" ] || exit 1; cat "$FAKE/list" ;;
     'cache delete') echo "$3" >> "$FAKE/deleted"; [ ! -f "$FAKE/delete-fails" ] ;;
     'pr list') echo '["refs/pull/7/merge"]' ;;
-    'api repos/o/r/actions/runs/1') echo 2026-01-02T00:00:00Z ;;
+    'api repos/o/r/actions/runs/1') echo '{"created_at":"2026-01-02T00:00:00Z","run_started_at":"2026-01-03T00:00:00Z"}' | jq -r "$4" ;;
     'api --paginate') [ ! -f "$FAKE/api-fails" ] || { echo "HTTP 403: rate limit" >&2; exit 1; }; cat "$FAKE/all" ;;
     *) echo "unexpected gh $*" >&2; exit 2 ;;
 esac
@@ -61,7 +61,7 @@ cache() { printf '{"id":%s,"ref":"%s","key":"%s","created_at":"%s","size_in_byte
     cache 7 refs/pull/8/merge gradle-pr-lint-a $old 100
     cache 8 refs/heads/master codeql-a $old 4
 } > "$tmp/all"
-expect "only old Gradle entries of refs that keep none are swept" "3 4 7" sweep
+expect "only old Gradle entries of refs that keep none are swept" "2 3 4 7" sweep
 
 # checked <ok|bad> <case> <text the output must hold> [CACHE_LIMIT_MB]
 checked() {

@@ -40,11 +40,11 @@ jobs:
           echo "$out"
           echo "$out" >> "$GITHUB_OUTPUT"
 
-  # why: it reports how the last attempt ended; a repeat that itself failed must not silence the report. An attempt somebody starts later
-  # reports nothing: the next green night closes the issue
+  # why: it reports how the last attempt ended; a repeat that itself failed must not silence the report. An attempt the
+  # repeat job starts reports nothing itself; one a person starts does, so it closes the issue when it is green
   report:
     needs: repeat
-    if: ${{ !cancelled() && github.event.workflow_run.run_attempt == 1 && github.event.workflow_run.event == 'schedule' }}
+    if: ${{ !cancelled() && (github.event.workflow_run.run_attempt == 1 || github.event.workflow_run.triggering_actor.login != 'github-actions[bot]') && github.event.workflow_run.event == 'schedule' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:

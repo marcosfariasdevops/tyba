@@ -72,7 +72,9 @@ on:
 # why: a newer push to a pull request makes the older packages moot; marking it ready changes no commit, and a release run
 # (workflow_call) is never cancelled
 concurrency:
-  group: desktop-${{ github.ref }}
+  # why: GitHub keeps one waiting run per group and cancels the one before it. So a night, a run by hand or a release has a group of
+  # its own; pushes to dev keep replacing each other, since macOS runners are scarce; and marking a pull request ready, which builds nothing but on a milestone's, does not take the place of its last push
+  group: desktop-${{ contains(fromJSON('["pull_request", "push"]'), github.event_name) && github.ref || github.run_id }}${{ github.event.action == 'ready_for_review' && !startsWith(github.head_ref, 'milestone/') && '-ready' || '' }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' && github.event.action != 'ready_for_review' }}
 
 permissions:

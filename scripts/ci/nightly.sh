@@ -148,9 +148,9 @@ repeat() {
             conclusion=${now##* }
             if [ "$conclusion" != failure ] || [ "$attempt" -ge 4 ]; then break; fi
             lost=$(gh api "$run/jobs?per_page=100" \
-                --jq '[.jobs[] | select(.conclusion == "cancelled" and .runner_id == 0 and (.steps | length) == 0)] | length')
+                --jq '[.jobs[] | select(.conclusion == "cancelled" and .runner_id == 0 and (.steps | length) == 0)] | length') || { sleep "${REPEAT_INTERVAL:-60}"; continue; }
             [ "$lost" -gt 0 ] || break
-            gh api -X POST "$run/rerun-failed-jobs" > /dev/null
+            gh api -X POST "$run/rerun-failed-jobs" > /dev/null || { sleep "${REPEAT_INTERVAL:-60}"; continue; }
             echo "attempt $attempt lost $lost jobs to a missing runner, so its failed jobs run again" >&2
             started=$attempt
         fi

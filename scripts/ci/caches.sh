@@ -1,7 +1,7 @@
 #!/bin/sh
 # The Actions caches within their 10 GB (#1544, docs/build-performance.md). Needs gh, jq and a token with actions: write.
 # Usage:
-#   sh scripts/ci/caches.sh superseded <prefix> <key>  deletes the entries of <prefix> on $REF created before this run ($RUN_ID) started,
+#   sh scripts/ci/caches.sh superseded <prefix> <key>  deletes the entries of <prefix> on $REF created before this run ($RUN_ID),
 #                                                      once <key> is in the list
 #   sh scripts/ci/caches.sh retired <prefix>           deletes the entries of <prefix> on $REF, a pull request's, created before this run
 #   sh scripts/ci/caches.sh sweep                      deletes the Gradle entries, over a day old, of refs that keep none
@@ -24,15 +24,15 @@ delete() {
 }
 
 superseded() {
-    start=$(gh api "repos/$GH_REPO/actions/runs/$RUN_ID" --jq .run_started_at) || {
-        echo "::warning::caches: cannot read this run's start, nothing deleted"; return 0; }
+    start=$(gh api "repos/$GH_REPO/actions/runs/$RUN_ID" --jq .created_at) || {
+        echo "::warning::caches: cannot read when this run was created, nothing deleted"; return 0; }
     list=$(gh cache list --ref "$REF" --key "$1" --limit 100 --json id,key,createdAt) || {
         echo "::warning::caches: cannot list $1, nothing deleted"; return 0; }
     # why: the old entry is worth more than none, so it goes only when the new one is there
     printf '%s' "$list" | jq -e --arg k "$2" 'any(.[]; .key == $k)' > /dev/null || {
         echo "::warning::caches: $2 is not in the list, nothing deleted"; return 0; }
     # why: only what was there before this run: a push to dev runs beside the next one (no cancel), and a newer commit's entry must
-    # survive the older run finishing last
+    # survive the older run finishing last, or running again later (run_started_at is the newest attempt's)
     printf '%s' "$list" | jq -r --arg k "$2" --arg t "$start" '.[] | select(.key != $k and .createdAt < $t) | "\(.id) \(.key)"' | delete
 }
 
@@ -40,8 +40,8 @@ superseded() {
 # stand in for its base's until it closes. Remove this, and its call in gradle-save, once none of those is open. The first run after it saves without what they hold, so the next one builds that again, once
 retired() {
     case $REF in refs/pull/*) ;; *) echo "caches: $REF is no pull request, nothing deleted"; return 0 ;; esac
-    start=$(gh api "repos/$GH_REPO/actions/runs/$RUN_ID" --jq .run_started_at) || {
-        echo "::warning::caches: cannot read this run's start, nothing deleted"; return 0; }
+    start=$(gh api "repos/$GH_REPO/actions/runs/$RUN_ID" --jq .created_at) || {
+        echo "::warning::caches: cannot read when this run was created, nothing deleted"; return 0; }
     list=$(gh cache list --ref "$REF" --key "$1" --limit 100 --json id,key,createdAt) || {
         echo "::warning::caches: cannot list $1, nothing deleted"; return 0; }
     printf '%s' "$list" | jq -r --arg t "$start" '.[] | select(.createdAt < $t) | "\(.id) \(.key)"' | delete
@@ -54,7 +54,7 @@ sweep() {
     before=$(date -u -d '1 day ago' +%Y-%m-%dT%H:%M:%SZ)
     list=$(all) || return 1
     printf '%s' "$list" | jq -r --argjson open "$open" --arg t "$before" 'select((.key | startswith("gradle-")) and .created_at < $t
-        and .ref != "refs/heads/dev" and (.ref | startswith("refs/heads/milestone/") | not) and (.ref as $r | $open | index($r) | not))
+        and .ref != "refs/heads/dev" and (.ref as $r | $open | index($r) | not))
         | "\(.id) \(.key)"' | delete
 }
 
