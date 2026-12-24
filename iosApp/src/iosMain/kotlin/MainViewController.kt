@@ -5,6 +5,7 @@ import io.gitlab.marcosfariasdev.tyba.ios.player.IosPlayerPlatform
 import io.gitlab.marcosfariasdev.tyba.ios.player.PlaybackSession
 import io.gitlab.marcosfariasdev.tyba.ios.player.proofScreen
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.Clock
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.DeviceState
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.crash.CrashEnvironment
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.crash.CrashReports
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.crash.CrashStore
@@ -28,10 +29,17 @@ import org.koin.mp.KoinPlatform
 import platform.Foundation.NSNotification
 import platform.Foundation.NSNotificationCenter
 import platform.Foundation.NSOperationQueue
+import platform.Network.nw_path_is_expensive
+import platform.Network.nw_path_monitor_create
+import platform.Network.nw_path_monitor_set_queue
+import platform.Network.nw_path_monitor_set_update_handler
+import platform.Network.nw_path_monitor_start
+import platform.Network.nw_path_monitor_t
 import platform.UIKit.UIApplicationDidEnterBackgroundNotification
 import platform.UIKit.UIApplicationWillEnterForegroundNotification
 import platform.UIKit.UIDevice
 import platform.UIKit.UIViewController
+import platform.darwin.dispatch_get_main_queue
 import kotlin.concurrent.Volatile
 import kotlin.experimental.ExperimentalNativeApi
 import kotlin.native.setUnhandledExceptionHook
@@ -74,6 +82,7 @@ private fun start(): AppLock {
     val device = UIDevice.currentDevice
     reportUncaught(CrashReports.open(dataDir()) { CrashEnvironment(knownVersion, "${device.systemName} ${device.systemVersion}", device.model) })
     val koin = startKoin { modules(listOf(iosModule(scope, network) { version.await() }) + sharedLogicModules + uiModule) }.koin
+    followNetworkCost(koin.get())
     // why: the stored proxy and resolver apply before the first request (each request waits for them)
     startAppNetwork(koin.get(), koin.get(), koin.get())
     val clock = koin.get<() -> Long>(Clock)
@@ -99,6 +108,17 @@ private fun start(): AppLock {
         syncHost.onScreen.value = true
     }
     return appLock
+}
+
+private val pathMonitor: nw_path_monitor_t = nw_path_monitor_create()
+
+/** Keeps [DeviceState.metered] as iOS prices the network: mobile data and a personal hotspot are metered. */
+private fun followNetworkCost(device: DeviceState) {
+    // why: until iOS answers, a guess must not spend mobile data
+    device.metered.value = true
+    nw_path_monitor_set_queue(pathMonitor, dispatch_get_main_queue())
+    nw_path_monitor_set_update_handler(pathMonitor) { path -> device.metered.value = nw_path_is_expensive(path) }
+    nw_path_monitor_start(pathMonitor)
 }
 
 internal fun onEvery(notification: String?, block: (NSNotification) -> Unit) {

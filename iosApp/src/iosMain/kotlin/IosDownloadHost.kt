@@ -2,6 +2,7 @@
 
 package io.gitlab.marcosfariasdev.tyba.ios
 
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.DeviceState
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.DownloadHost
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.DownloadLocation
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.ManifestFetcher
@@ -14,14 +15,13 @@ import platform.Foundation.NSHomeDirectory
 import platform.Foundation.NSNumber
 
 /** Downloads into the app's own folder. Joining a video with its audio and saving a manifest need AVFoundation, which nothing here calls yet. */
-internal class IosDownloadHost(private val dataDir: Path) : DownloadHost {
+internal class IosDownloadHost(private val dataDir: Path, private val device: DeviceState) : DownloadHost {
     override fun locations(): List<DownloadLocation> = listOf(DownloadLocation((dataDir / "downloads").toString()))
 
     // why: an app has one volume, so the folder does not matter
     override suspend fun freeBytes(folder: Path): Long? = (NSFileManager.defaultManager.attributesOfFileSystemForPath(NSHomeDirectory(), null)?.get(NSFileSystemFreeSize) as? NSNumber)?.longLongValue
 
-    // why: only NWPathMonitor knows, and spending someone's mobile data on a guess is worse than an archive download that waits
-    override fun unmetered(): Boolean = false
+    override fun unmetered(): Boolean = !device.metered.value
 
     override val muxExtension: String = "mp4"
 
