@@ -43,11 +43,11 @@ jobs:
           yes | "$bin/sdkmanager" --install emulator platform-tools "$IMAGE" > /dev/null
           echo no | "$bin/avdmanager" create avd -n spike -k "$IMAGE" --force
           nohup "$ANDROID_HOME/emulator/emulator" -avd spike -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -memory 2048 \
-            -tcpdump "$RUNNER_TEMP/net.pcap" > "$RUNNER_TEMP/emulator.txt" 2>&1 &
+            > "$RUNNER_TEMP/emulator.txt" 2>&1 &
           timeout 400 "$ANDROID_HOME/platform-tools/adb" wait-for-device shell 'while [ -z "$(getprop sys.boot_completed)" ]; do sleep 1; done' ||
             { tail -30 "$RUNNER_TEMP/emulator.txt"; exit 1; }
       - name: test
         run: |
           export JAVA_HOME=$JAVA_HOME_21_X64 PATH=$JAVA_HOME_21_X64/bin:$ANDROID_HOME/platform-tools:$PATH
-          bash spikes/torrent-engine/lab/android.sh "$RUNNER_TEMP/net.pcap" "$RUNNER_TEMP/out" ||
+          bash spikes/torrent-engine/lab/android.sh "$RUNNER_TEMP/out" ||
             { tail -n 30 "$RUNNER_TEMP"/out/*.txt; adb logcat -d | grep -iE 'jlibtorrent|DEBUG|linker|FATAL' | tail -40; exit 1; }
