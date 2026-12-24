@@ -6,7 +6,7 @@ For sessions with other people, see [Watch together](watch-together.md).
 
 ## Trust
 - Each device has an EC P-256 key and a self-signed certificate; its id is the SHA-256 fingerprint of the public key.
-- iOS has the identity, whose certificate common code writes (`selfSignedCertificate`) and CryptoKit signs, but no TLS sockets yet. `SyncSockets.available` is false there: sync never starts, and the device card, pairing, the relay switch and [Watch together](watch-together.md) say they are unavailable.
+- On iOS common code writes the identity's certificate (`selfSignedCertificate`) and CryptoKit signs it. The system gets the identity in memory, so its key is in no Keychain item. iOS finds no device by itself yet: a pairing there takes a typed address, a pasted link or the other device's side.
 - While the secret store fails ([network.md](network.md#secrets-at-rest)), `OwnIdentity` keeps an identity in memory for the run: its key is never stored in the open, and a sealed identity the store withholds is not replaced. Sync does not start and pairing fails as `PairingFailure.SECRET_STORE`, since a peer would keep a key that is gone after the run; the device card says why. Each use asks the store again, and sync starts once the identity is stored. History, handoff and the refresh lease go on under `device.sync.id`, the public id, which stays in plain text. An identity whose key is lost is replaced.
 - Pairing runs a commit-then-reveal nonce exchange bound to both certificates, and both users confirm the same 6-digit code, so a man in the middle cannot match a code it learns after committing.
 - Pairing with one member joins the whole group: the member list is the `sync_devices` table, and removals are recorded in `sync_removed`.
