@@ -32,8 +32,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.JsseSyncSockets
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncHost
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncSockets
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.torrent.JlibtorrentEngine
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.torrent.SocksBridge
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.torrent.TorrentBridge
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.torrent.TorrentEngine
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.LoopbackRedirects
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.SocketLoopbackRedirects
@@ -75,8 +73,7 @@ internal fun desktopModule(scope: CoroutineScope, appVersion: suspend () -> Stri
     single<FileServer> { SocketFileServer() }
     single<Tunnel> { desktopTunnel(get()) }
     // why: jlibtorrent has no build for Windows on ARM; without an engine the app says torrents are unavailable
-    if (!System.getProperty("os.name").startsWith("Windows") || System.getProperty("os.arch") != "aarch64") single<TorrentEngine> { JlibtorrentEngine(get(IoDispatcher)) }
-    single<TorrentBridge> { SocksBridge(get<AppNetwork>()::dialLikeApp) }
+    if (!System.getProperty("os.name").startsWith("Windows") || System.getProperty("os.arch") != "aarch64") single<TorrentEngine> { JlibtorrentEngine(get(IoDispatcher)) { it.usableSpace } }
     single { ProxyBridge(get(), get()) }
     single { DesktopPlayerPlatform(scope, window = window, network = get(), proxy = get<ProxyBridge>()::url) } bind PlayerPlatform::class
     single<PlayerEngine> { get<DesktopPlayerPlatform>().engine }

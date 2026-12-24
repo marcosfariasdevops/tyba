@@ -1,8 +1,13 @@
 package io.gitlab.marcosfariasdev.tyba.sharedui.player
 
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.torrent.TorrentDiskException
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.torrent.TorrentNobodyException
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.torrent.TorrentSpaceException
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.torrent.TorrentsOffException
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.host
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertNull
 
 class PlaybackProblemTest {
     @Test fun aBotCheckReadsAsBotCheck() {
@@ -25,6 +30,14 @@ class PlaybackProblemTest {
     }
 
     @Test fun detailsDropTheScriptStackAndErrorPrefix() = assertEquals("Sign in to confirm\nyoutube: LOGIN_REQUIRED", errorDetails("Error: Sign in to confirm\nyoutube: LOGIN_REQUIRED\n    at streams (x.js:1:2)\n    at <eval> (call.js:1:17)"))
+
+    @Test fun whatTheAppKnowsIsToldByItsCause() {
+        assertEquals(PlaybackProblem.NOBODY, playbackProblem(TorrentNobodyException()))
+        assertEquals(PlaybackProblem.SPACE, playbackProblem(TorrentSpaceException(2, 1)))
+        assertEquals(PlaybackProblem.DISK, playbackProblem(TorrentDiskException()))
+        assertEquals(PlaybackProblem.TORRENTS_OFF, playbackProblem(TorrentsOffException()))
+        assertNull(playbackProblem(null))
+    }
 
     @Test fun anythingElseIsOther() = assertEquals(PlaybackProblem.OTHER, playbackProblem("extractor returned no streams"))
 }

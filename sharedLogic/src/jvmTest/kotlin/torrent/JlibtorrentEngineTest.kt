@@ -1,5 +1,6 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.torrent
 
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.SocketLoopbackSocks
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.Upstream
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
@@ -40,7 +41,7 @@ class JlibtorrentEngineTest {
     }
 
     private fun session(route: TorrentRoute, block: suspend (TorrentEngine) -> Unit) = runBlocking {
-        val engine = JlibtorrentEngine()
+        val engine = JlibtorrentEngine { it.usableSpace }
         try {
             engine.start(TorrentSetup(folder.toOkioPath() / "data", route))
             withTimeout(60.seconds) { block(engine) }
@@ -51,11 +52,11 @@ class JlibtorrentEngineTest {
 
     @Test fun behindTheBridgeEveryConnectionIsDialedByTheApp(): Unit = runBlocking {
         val dialed = ConcurrentLinkedQueue<String>()
-        val bridge = SocksBridge { host, port ->
+        val bridge = SocketLoopbackSocks { host, port ->
             dialed += host
             Socket(host, port).let { Upstream(it, it.getInputStream()) }
         }
-        session(bridge.open()) { engine ->
+        session(bridge.open().route()) { engine ->
             val target = folder.toOkioPath() / "one.bin"
             engine.open(link).let { torrent -> torrent.download(torrent.files().first(), target) }
             assertContentEquals(contents.values.first(), target.toFile().readBytes())
@@ -68,7 +69,7 @@ class JlibtorrentEngineTest {
     @Test fun aTorrentOpenedDirectlyGoesThroughTheBridgeOnceTheRouteChanges(): Unit = runBlocking {
         val dialed = ConcurrentLinkedQueue<Int>()
         val from = ConcurrentLinkedQueue<Int>()
-        val bridge = SocksBridge { host, port ->
+        val bridge = SocketLoopbackSocks { host, port ->
             dialed += port
             Socket(host, port).let {
                 from += it.localPort
@@ -80,7 +81,7 @@ class JlibtorrentEngineTest {
             val (one, two) = torrent.files()
             torrent.download(two, folder.toOkioPath() / "two.bin")
             val direct = swarm.announces.size
-            engine.changeRoute(bridge.open())
+            engine.changeRoute(bridge.open().route())
             torrent.download(one, folder.toOkioPath() / "one.bin")
             assertContentEquals(contents.getValue(one.path), folder.resolve("one.bin").toFile().readBytes())
             val after = swarm.announces.drop(direct)
@@ -94,13 +95,13 @@ class JlibtorrentEngineTest {
     }
 
     @Test fun aReaderGoesOnThroughAChangeOfRoute(): Unit = runBlocking {
-        val bridge = SocksBridge { host, port -> Socket(host, port).let { Upstream(it, it.getInputStream()) } }
+        val bridge = SocketLoopbackSocks { host, port -> Socket(host, port).let { Upstream(it, it.getInputStream()) } }
         session(TorrentRoute.Direct) { engine ->
             val torrent = engine.open(link)
             val file = torrent.files().first()
             torrent.reader(file).use { reader ->
                 val part = ByteArray(1000)
-                for ((position, route) in listOf(0L to null, 1_000_000L to bridge.open(), 2_900_000L to TorrentRoute.Direct)) {
+                for ((position, route) in listOf(0L to null, 1_000_000L to bridge.open().route(), 2_900_000L to TorrentRoute.Direct)) {
                     route?.let { engine.changeRoute(it) }
                     val read = reader.read(position, part)
                     assertContentEquals(contents.getValue(file.path).copyOfRange(position.toInt(), position.toInt() + read), part.copyOf(read))
@@ -171,6 +172,14 @@ class JlibtorrentEngineTest {
         }
         torrent.download(two, folder.toOkioPath() / "two.bin")
         assertContentEquals(contents.getValue(two.path), folder.resolve("two.bin").toFile().readBytes())
+    }
+
+    // why: the engine stops a torrent it cannot store, and a reader would wait for ever
+    @Test fun aFileThatCannotBeStoredFailsWhoReadsIt() = session(TorrentRoute.Direct) { engine ->
+        val torrent = engine.open(link)
+        val file = torrent.files().first()
+        folder.resolve("data/${torrent.id}/${file.path}/taken").toFile().mkdirs()
+        torrent.reader(file).use { reader -> assertFailsWith<TorrentDiskException> { reader.read(0, ByteArray(10)) } }
     }
 
     // why: the system's own message would carry the path into a crash report (ADR 0028)

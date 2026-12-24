@@ -469,7 +469,16 @@ private fun AudioPage(
                 candidates, n.item.type, Modifier.fillMaxSize(), shape = MaterialTheme.shapes.extraLarge, aspect = CardShape.SQUARE.aspect, itemSource = n.item.source, decorative = true,
                 blurred = blurred, typeBadge = false, onLoaded = { loaded = it },
             )
-            if (n.error == null && (n.loading || es.buffering)) ContainedLoadingIndicator(Modifier.align(Alignment.Center).testTag("player-spinner"))
+            if (n.error == null && (n.loading || es.buffering)) {
+                val arrival = n.arriving?.arrival?.collectAsStateWithLifecycle()?.value
+                if (arrival == null) {
+                    ContainedLoadingIndicator(Modifier.align(Alignment.Center).testTag("player-spinner"))
+                } else {
+                    Surface(Modifier.align(Alignment.Center), shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.surfaceContainerHigh) {
+                        ArrivalStatus(arrival, started = !n.loading && es.started, ink = MaterialTheme.colorScheme.onSurface)
+                    }
+                }
+            }
         }
     }
     Box(Modifier.fillMaxSize()) {

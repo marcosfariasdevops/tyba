@@ -48,6 +48,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.SocketLoopbackProxies
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.Tunnel
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.TunnelControl
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.networkModule
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.FakeFileServer
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.FileServer
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.playlists.PlaylistRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.queue.QueueRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.reader.WorkReaderSettings
@@ -208,6 +210,7 @@ public fun TestGraph(
     networkEngine: NetworkEngine.Factory = OkHttpNetworkEngine,
     loopbackProxies: LoopbackProxies? = null,
     torrentEngine: TorrentEngine? = FakeTorrentEngine(),
+    fileServer: FileServer = FakeFileServer(),
     builtInSources: List<BuiltInSources> = emptyList(),
 ): TestGraph {
     val prefs = PrefStore(db, scope, secretVault)
@@ -251,6 +254,7 @@ public fun TestGraph(
                     single<LoopbackProxies> { loopbackProxies ?: if (networkEngine === OkHttpNetworkEngine) SocketLoopbackProxies(get()) else FakeLoopbackProxies() }
                     tunnel?.let { t -> single<Tunnel> { t } }
                     torrentEngine?.let { e -> single<TorrentEngine> { e } }
+                    single<FileServer> { fileServer }
                     relayPeers?.let { r -> single<RelayPeers> { r } }
                     // why: named by their place, since the tests' providers share one type and a second definition of it would replace the first
                     builtInSources.forEachIndexed { i, b -> single<BuiltInSources>(named("built-in-$i")) { b } }
@@ -279,6 +283,7 @@ public fun testGraph(
     networkEngine: NetworkEngine.Factory = OkHttpNetworkEngine,
     loopbackProxies: LoopbackProxies? = null,
     torrentEngine: TorrentEngine? = FakeTorrentEngine(),
+    fileServer: FileServer = FakeFileServer(),
     builtInSources: List<BuiltInSources> = emptyList(),
 ): TestGraph = TestGraph(
     db,
@@ -297,5 +302,6 @@ public fun testGraph(
     networkEngine = networkEngine,
     loopbackProxies = loopbackProxies,
     torrentEngine = torrentEngine,
+    fileServer = fileServer,
     builtInSources = builtInSources,
 )

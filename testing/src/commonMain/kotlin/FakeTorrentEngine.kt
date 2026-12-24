@@ -33,6 +33,9 @@ public class FakeTorrentEngine(private val contents: List<FakeTorrentContent> = 
     /** How many bytes of each file have arrived. */
     public val arrived: MutableStateFlow<Long> = MutableStateFlow(Long.MAX_VALUE)
 
+    /** What [freeBytes] answers. */
+    public var free: Long? = null
+
     /** The next call of [start], [changeRoute] or [open] throws it. */
     public var failure: IOException? = null
 
@@ -67,6 +70,8 @@ public class FakeTorrentEngine(private val contents: List<FakeTorrentContent> = 
         val content = contents.firstOrNull { file in it.sources } ?: throw IOException("Not a torrent")
         return TorrentDetails(content.id, content.files.keys.first().substringBefore('/'), content.list())
     }
+
+    override suspend fun freeBytes(folder: Path): Long? = free
 
     override suspend fun stop() {
         running.value = null

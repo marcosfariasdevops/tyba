@@ -2,6 +2,7 @@ package io.gitlab.marcosfariasdev.tyba.sharedlogic.torrent
 
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.DeviceState
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.AppNetwork
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.LoopbackSocks
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.NetworkSettings
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefStore
 import kotlinx.coroutines.CancellationException
@@ -46,7 +47,7 @@ public class Torrents(
     private val fileSystem: FileSystem,
     /** Null where the platform has none; [bridge] comes with it. */
     private val engine: TorrentEngine?,
-    private val bridge: TorrentBridge?,
+    private val bridge: LoopbackSocks?,
 ) {
     private data class Plan(val on: Boolean, val access: TorrentAccess, val way: TorrentWay)
 
@@ -104,6 +105,9 @@ public class Torrents(
         return engine.details(file)
     }
 
+    /** See [TorrentEngine.freeBytes], for the temporary data. */
+    internal suspend fun freeBytes(): Long? = engine?.freeBytes(folder)
+
     private suspend fun hold(source: TorrentSource): OpenTorrent = lock.withLock {
         val now = run ?: start()
         // why: a caller cancelled after the engine opened the torrent would leave it running with nobody to close it
@@ -144,7 +148,7 @@ public class Torrents(
 
     private suspend fun route(way: TorrentWay): TorrentRoute = when (way) {
         is TorrentWay.By -> way.route
-        is TorrentWay.Bridge -> bridge?.open() ?: TorrentRoute.Blocked
+        is TorrentWay.Bridge -> bridge?.open()?.route() ?: TorrentRoute.Blocked
     }
 
     private suspend fun follow(now: Run, plan: Plan) = lock.withLock {
@@ -204,6 +208,9 @@ public class Torrents(
             clear()
         }
     }
+
+    /** Deletes what an app that was closed while something played left behind, unless something is open. */
+    public suspend fun tidy(): Unit = lock.withLock { if (run == null) clear() }
 
     /** Deletes what it can: Windows keeps a file a reader still has open, and the next start tries again. */
     private fun clear() {

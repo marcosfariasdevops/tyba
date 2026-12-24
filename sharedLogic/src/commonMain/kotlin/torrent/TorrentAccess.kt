@@ -3,6 +3,7 @@ package io.gitlab.marcosfariasdev.tyba.sharedlogic.torrent
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.DohProvider
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.NetworkSettings
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.ProxyType
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.SocksAddress
 
 /** What the network lets torrents do now, as a screen says it. */
 public enum class TorrentAccess {
@@ -36,7 +37,7 @@ internal sealed interface TorrentWay {
     data class By(val route: TorrentRoute) : TorrentWay
 
     /**
-     * Through a loopback server of the app that dials as every request does, for what the engine cannot do itself ([TorrentBridge]).
+     * Through a loopback server of the app that dials as every request does, for what the engine cannot do itself ([LoopbackSocks][io.gitlab.marcosfariasdev.tyba.sharedlogic.network.LoopbackSocks]).
      * [network] tells one bridge from the next, since a connection it already made keeps the proxy or resolver it was dialed with.
      */
     data class Bridge(val network: NetworkSettings) : TorrentWay
@@ -67,11 +68,5 @@ internal fun torrentWay(access: TorrentAccess, network: NetworkSettings): Torren
     }
 }
 
-/** The app's own SOCKS5 server on 127.0.0.1, whose connections are dialed as the app dials ([io.gitlab.marcosfariasdev.tyba.sharedlogic.network.AppNetwork.dialLikeApp]). */
-public interface TorrentBridge {
-    /** Starts it if it is not running and returns the way in. */
-    public suspend fun open(): TorrentRoute.Proxy
-
-    /** Stops it with every connection it carries; does nothing when it is not running. */
-    public suspend fun close()
-}
+/** The way in of the app's own SOCKS5 server ([io.gitlab.marcosfariasdev.tyba.sharedlogic.network.LoopbackSocks]) for the engine. */
+internal fun SocksAddress.route(): TorrentRoute.Proxy = TorrentRoute.Proxy(host, port, user, password)

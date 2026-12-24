@@ -6,9 +6,11 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.files.systemFileSystem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.AppNetwork
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.DohProvider
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.FakeNetworkEngine
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.LoopbackSocks
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.NetworkSettings
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.ProxySetting
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.ProxyType
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.SocksAddress
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.TunnelRoute
 import io.gitlab.marcosfariasdev.tyba.testing.testGraph
 import kotlinx.coroutines.CompletableDeferred
@@ -37,12 +39,13 @@ import kotlin.time.Duration.Companion.seconds
 private const val TEN_KB = 10_000
 
 class TorrentsTest {
-    private class Bridge : TorrentBridge {
-        val way = TorrentRoute.Proxy("127.0.0.1", 9)
+    private class Bridge : LoopbackSocks {
+        private val address = SocksAddress("127.0.0.1", 9, "user", "password")
+        val way = address.route()
         var isOpen = false
         var starts = 0
 
-        override suspend fun open(): TorrentRoute.Proxy = way.also {
+        override suspend fun open(): SocksAddress = address.also {
             if (!isOpen) starts++
             isOpen = true
         }
