@@ -22,14 +22,14 @@ public class ContentGatekeeper internal constructor(
     private val feedReads: Lazy<FeedReads>,
     private val builtIns: BuiltInSourceRegistry,
 ) {
-    /** The age limit, SFW mode and its style now, with the keys of the adult and mixed sources, installed and built in (docs/library.md). */
+    /** The age limit, SFW mode and its style now, with the keys of the adult and mixed sources, installed and built in, and the id a stored row of a built-in source has ([byIdAlone]) (docs/library.md). */
     public fun contentGate(): Flow<ContentGate> = combine(
         prefs.pref(MaxContentRatingPref),
         prefs.pref(SfwModePref),
         prefs.pref(SfwStylePref),
         db.extensions().observeInstalled().map { exts -> exts.flatMap { it.browseSources() } }.distinctUntilChanged(),
         builtIns.sources.distinctUntilChanged(),
-    ) { max, sfw, style, installed, builtIn -> contentGateOf(max, sfw, style, installed + builtIn) }.distinctUntilChanged()
+    ) { max, sfw, style, installed, builtIn -> contentGateOf(max, sfw, style, installed + builtIn + builtIn.byIdAlone()) }.distinctUntilChanged()
 
     /** [rows] without the rows the gate hides; blurred rows stay for the UI to blur. */
     internal fun <T : ItemRow> gated(rows: Flow<List<T>>): Flow<List<T>> = combine(rows, contentGate()) { list, gate -> gate.visible(list) }

@@ -300,6 +300,7 @@ public class RoomExtensionRepository(
     override suspend fun removeGrant(extensionId: String, domain: String): Unit = db.extensions().removeGrant(extensionId, normalizeDomain(domain))
 
     override suspend fun openRuntime(extensionId: String, sourceId: String?): QuickJsRuntime? {
+        if (isBuiltInSource(extensionId)) return null
         val dao = db.extensions()
         // why: a store's writes are fire-and-forget, so wait for them or a new runtime reads stale values
         storeWrites.await()
@@ -363,7 +364,7 @@ public class RoomExtensionRepository(
 
     override suspend fun settings(m: Manifest): Map<String, String> = m.settings.mapNotNull { s -> prefs.secrets.get(if (s.type == SETTING_SECRET) extensionSecretKey(m.id, s.key) else extensionSettingKey(m.id, s.key))?.let { s.key to it } }.toMap()
 
-    override suspend fun hasChat(source: String, sourceId: String?): Boolean = db.extensions().installed(source)?.manifestOrNull()?.capabilitiesOf(sourceId)?.contains(Capability.CHAT) == true
+    override suspend fun hasChat(source: String, sourceId: String?): Boolean = !isBuiltInSource(source) && db.extensions().installed(source)?.manifestOrNull()?.capabilitiesOf(sourceId)?.contains(Capability.CHAT) == true
 
     override fun chat(source: String, itemId: String, sourceId: String?): Flow<ChatEvent> = flow {
         // why: not callSourceOrNull, which would count an exception thrown by the collector as a source failure and may reroute

@@ -75,8 +75,8 @@ public class SourceCalls internal constructor(
         }
         val filter = ContentFilter(
             maxRating = prefs.prefValue(MaxContentRatingPref),
-            // why: a source taken away since it was opened counts as the strictest
-            audience = builtIns.of(source).pick(sourceId)?.audience ?: Audience.ADULT,
+            // why: a call that names no source may answer with any of them, so it goes by the most adult one, and a source taken away since it was opened does too
+            audience = builtIns.of(source).let { if (sourceId == null) it.byIdAlone() else it }.pick(sourceId)?.audience ?: Audience.ADULT,
             readingLanguages = readingLanguagesFor(prefs.prefValue(ReadingLanguagesPref), appTag),
         )
         return HostedBuiltIn(rt, filter, onItems, onDetail, onSeries)

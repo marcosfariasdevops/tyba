@@ -1,12 +1,14 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.extension
 
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentRating
+import io.gitlab.marcosfariasdev.tyba.extensionapi.Creator
 import io.gitlab.marcosfariasdev.tyba.extensionapi.CreatorTab
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Detail
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Item
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Page
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Post
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Series
+import io.gitlab.marcosfariasdev.tyba.extensionapi.normalizedExternalIds
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.LOCAL_SOURCE
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
@@ -39,14 +41,19 @@ public interface BuiltInSources {
 
     /**
      * The sources there are now, again on each change; empty while the feature is off. It emits as soon as it is collected, since every gated
-     * list waits for it. An entry's `extensionId` is [id]; its audience is what the content gate goes by.
+     * list waits for it, and it never throws, since that would fail those lists. An entry's `extensionId` is [id].
      */
     public val sources: Flow<List<BrowseSource>>
 
     /**
      * Opens [sourceId], one of [sources], for a call or a batch, which closes it. It is null for a call that names only an item, a creator or
-     * a work (a feed refresh, a download), so [id] alone has to be enough to find one. It then counts as the first of [sources], and a stored row keeps only [id]: where
-     * their audiences differ, the items carry a rating of their own. A call must end by itself: no limit is set on it here.
+     * a work (a feed refresh, a download), so [id] alone has to be enough to find one. Such an id may be of a source that is not in [sources]
+     * any more, or come from sync, a backup or a watch together host: the provider itself refuses what the person has not picked.
+     *
+     * Every item carries a rating, whatever its source's audience: a stored row keeps only [id], also on a device where the feature is off and
+     * nothing else tells its audience. One without counts by the most adult audience among [sources] ([byIdAlone]).
+     *
+     * A call must end by itself: no limit is set on it here.
      */
     public suspend fun open(sourceId: String?): ExtensionRuntime?
 }
@@ -79,9 +86,13 @@ public class BuiltInSourceRegistry internal constructor(
 /** The source [sourceId] names; the first one without it, as an extension's default source is. */
 internal fun List<BrowseSource>.pick(sourceId: String?): BrowseSource? = firstOrNull { sourceId == null || it.sourceId == sourceId }
 
+/** One entry per built-in id, with the most adult audience among its sources: what counts where only the id is known, as in a stored row. */
+internal fun List<BrowseSource>.byIdAlone(): List<BrowseSource> = groupBy { it.extensionId }.values.map { own -> own.maxBy { it.audience }.copy(sourceId = null) }
+
 /**
  * [source] under the host rules a [QuickJsRuntime] applies to its own results: [filter] (the age limit and the reading languages) on every
  * list, then the text picking of [SourceCalls]. Every call that returns [Item], [Detail] or [Series] is overridden here.
+ * It picks no image size: a built-in source gives the one `thumbnail` to show.
  */
 internal class HostedBuiltIn(
     private val source: ExtensionRuntime,
@@ -97,7 +108,8 @@ internal class HostedBuiltIn(
     override suspend fun playlist(playlistId: String, cursor: String?): Page<Item> = hosted(source.playlist(playlistId, cursor))
     override suspend fun tagged(tagId: String, cursor: String?): Page<Item> = hosted(source.tagged(tagId, cursor))
     override suspend fun posts(creatorId: String, cursor: String?): Page<Post> = source.posts(creatorId, cursor).pickVideos(onItems)
-    override suspend fun series(id: String, languages: List<String>?): Series = onSeries(source.series(id, languages))
+    override suspend fun series(id: String, languages: List<String>?): Series = onSeries(source.series(id, languages).let { it.copy(externalIds = it.externalIds.normalizedExternalIds()) })
+    override suspend fun creator(id: String): Creator = source.creator(id).let { it.copy(externalIds = it.externalIds.normalizedExternalIds()) }
 
     override suspend fun section(seriesId: String, sectionId: String, cursor: String?, languages: List<String>?, seriesRating: ContentRating?): Page<Item> {
         val page = source.section(seriesId, sectionId, cursor, languages, seriesRating)
