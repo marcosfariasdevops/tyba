@@ -252,7 +252,7 @@ internal class SeriesViewModel(
     ) { statuses, covers, signedIn, linked, grouped -> SeriesItems(statuses, covers, signedIn, linked, grouped) }
         .combine(pending.onStart { emit(emptySet()) }) { items, ids -> items.copy(pending = ids) }
 
-    private val torrent: Flow<TorrentPage?> = if (isTorrent) combine(torrents.torrent(seriesId), prefs.pref(TorrentsOnPref), torrentLayer.access, ::TorrentPage) else flowOf(null)
+    private val torrent: Flow<TorrentPage?> = if (isTorrent) combine(torrents.torrent(seriesId), prefs.pref(TorrentsOnPref), torrentLayer.access, torrents.kept(seriesId), ::TorrentPage) else flowOf(null)
 
     val uiState: StateFlow<SeriesUiState> = combine(data, extras, dialogs, settings, items) { d, x, o, s, i ->
         SeriesUiState(d.info, d.subscription, d.tracked, d.allTracked, d.continuing, x.browsesTags, x.customCover, x.hasCopy, x.reload, x.refreshing, x.rating, o.dialogs, o.trackerLinking, s, i)
@@ -426,6 +426,12 @@ internal class SeriesViewModel(
     /** Asks again for the torrent's list of files. */
     fun lookAgain() {
         viewModelScope.launch { torrents.search(seriesId) }
+    }
+
+    /** Adds the torrent from the link that the history or the library keeps of it. */
+    fun addKept() {
+        val link = uiState.value.torrent?.kept ?: return
+        viewModelScope.launch { torrents.add(link) }
     }
 
     /** Forgets the torrent, then tells [done]. */

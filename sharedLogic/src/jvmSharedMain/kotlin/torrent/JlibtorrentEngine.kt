@@ -140,7 +140,7 @@ public class JlibtorrentEngine(
 
     override suspend fun details(file: TorrentSource.File): TorrentDetails = native {
         val info = TorrentInfo(file.bytes.toByteArray())
-        TorrentDetails(info.infoHashes().id(), info.name(), info.list())
+        TorrentDetails(info.infoHashes().id(), info.name(), info.list(), info.makeMagnetUri())
     }
 
     // why: not what the system could clear, since on Android that counts this very data

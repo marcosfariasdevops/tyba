@@ -60,8 +60,8 @@ public sealed interface TorrentSource {
     }
 }
 
-/** What a torrent says of itself: its [id] (see [Torrent.id]), the [name] a stranger gave it, not cleaned, and its [files] (see [Torrent.files]). */
-public data class TorrentDetails(val id: String, val name: String, val files: List<TorrentFile>) {
+/** What a torrent says of itself: its [id] (see [Torrent.id]), the [name] a stranger gave it, not cleaned, its [files] (see [Torrent.files]) and the magnet [link] that finds the same torrent. */
+public data class TorrentDetails(val id: String, val name: String, val files: List<TorrentFile>, val link: String) {
     // why: nothing of a torrent's content reaches a log or a crash report (ADR 0028)
     override fun toString(): String = "TorrentDetails"
 }

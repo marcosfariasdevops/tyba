@@ -409,7 +409,7 @@ internal class RoomSeriesRepository(
                 // why: what follows is not known, which is not the end
                 return SeriesContinue(last.toPlayItem(), resume = true, known = false)
             }
-            println("(tyba.series) continue after ${last.itemId} failed: ${e.errorText()}")
+            println("(tyba.series) continue after an entry of ${last.source} failed: ${e.errorText()}")
             null
         }
         return next?.let { SeriesContinue(it, resume = true) }

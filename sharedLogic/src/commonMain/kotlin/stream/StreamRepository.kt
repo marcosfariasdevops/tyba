@@ -224,7 +224,7 @@ public class RoomStreamRepository(
         val local = if (forDownload) null else localMedia(item.source, item.itemId)
         if (local != null) return ResolvedMedia(local.detail, Streams(listOf(Stream(local.path, StreamKind.PROGRESSIVE)), local.subtitles), null, local)
         if (item.source == RSS_SOURCE) return podcastMedia(item)
-        if (item.source == TORRENT_SOURCE && !forDownload) return torrents.open(item.itemId)
+        if (item.source == TORRENT_SOURCE && !forDownload) return torrents.open(item.itemId, item.url)
         // why: only a source's output is gated; finished downloads and transcripts are the app's own files and come from the branches above
         return sourceCalls.callSource(item.source, item.sourceId) {
             // why: user-triggered; the detail only adds chapters and metadata, so what the source throws for it is a missing detail, not a failed play; a cancellation is not caught

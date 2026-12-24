@@ -24,6 +24,7 @@
     <string name="torrents_failed_text">The link stays in Torrents, so you can try again.</string>
     <string name="torrents_gone">This torrent is not on this device</string>
     <string name="torrents_gone_text">To open it here, add its link or its .torrent file in Library, under Torrents.</string>
+    <string name="torrents_kept_text">Your history or your library keeps its link. Add it to look for its files.</string>
     <string name="torrents_waiting">Waiting for the network</string>
     <string name="torrents_off">Torrents are off</string>
     <string name="torrents_off_text">Turn them on in Library, under Torrents, to open this one.</string>

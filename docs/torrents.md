@@ -9,7 +9,7 @@ How Tyba opens, plays, downloads and shares a torrent the person brings as a mag
 - A magnet link submitted in the search of the Feed or of Browse opens *Add torrent*. No source sees it, and it is not kept among past searches.
 - A link or a file from another app opens *Add torrent* filled in, after the app lock ([ADR 0012](adr/0012-app-lock-gates-ui.md)). Adding it is the person's own tap. Android takes `magnet:` links and `application/x-bittorrent` files; the Flatpak registers both.
 - On desktop an app that is already open gets the link over the socket `open.sock` in its data directory, and the second one closes.
-- A torrent's page is the page of a work: seasons are its sections and files are its entries, in the order their names give. Other files are listed below them. It has no Follow, no download and no volumes. *Add to library* saves its name and id like any work, so they sync and go into backups; the list of torrents itself stays on the device, and another device says that the torrent is not there.
+- A torrent's page is the page of a work: seasons are its sections and files are its entries, in the order their names give. Other files are listed below them. It has no Follow, no download and no volumes. *Add to library* saves it like any work.
 - The page asks for the file list when it opens. After two minutes without anyone it says so and offers to try again; the torrent stays in the list.
 
 ## Playing while it arrives
@@ -20,6 +20,14 @@ How Tyba opens, plays, downloads and shares a torrent the person brings as a mag
 - Subtitles inside the torrent are tracks. They come before the video, for at most 10 seconds from the first bytes.
 - A paired device does not take up a torrent another one plays ([handoff](sync.md)): each fetches only what is picked on it.
 - A file that cannot be stored, or torrents turned off, stops the player with the reason.
+
+## History and other devices
+
+- An entry carries the torrent's magnet link as its address, also when it came as a file: the hashes, the name and the trackers that fit in 4 KB. So the link follows the entry into the history, the queue, playlists and the library, syncs and is backed up with it, and goes when the history is cleared. A work saved in the library keeps its own.
+- The list of torrents and their data stay on the device. On a paired one, the page offers to add the torrent from the link the history or the library keeps. Playing an entry adds it too. With torrents off, both say so and nothing is added.
+- Removing a torrent leaves what the history and the library say of it.
+- People in a [watch together](watch-together.md) session never get the link, and a torrent another person opens there is not added.
+- Nobody rates a torrent, so it counts as one from a mixed source ([library](library.md)).
 
 ## The layer and the engine
 

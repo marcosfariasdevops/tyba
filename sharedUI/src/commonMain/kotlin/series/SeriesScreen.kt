@@ -311,7 +311,7 @@ internal fun SeriesScreen(
                     )
                 }
             } else if (filesUnknown) {
-                item(key = "torrent-wait", span = { GridItemSpan(maxLineSpan) }, contentType = "empty") { state.torrent?.let { TorrentWait(it, viewModel::lookAgain) } }
+                item(key = "torrent-wait", span = { GridItemSpan(maxLineSpan) }, contentType = "empty") { state.torrent?.let { TorrentWait(it, viewModel::lookAgain, viewModel::addKept) } }
             } else if (isBook) {
                 bookContents(info?.contents, shelfState?.progress?.get(route.seriesId), body.first?.let { book -> { offset: Int -> onPlayFrom(book, offset.toLong()) } })
             } else {

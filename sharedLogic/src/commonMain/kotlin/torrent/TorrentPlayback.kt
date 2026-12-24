@@ -81,11 +81,16 @@ public class TorrentPlayback internal constructor(
     /** The sizes of the files watched of each open torrent: their data stays until it closes. */
     private val watched = mutableMapOf<String, MutableMap<String, Long>>()
 
-    /** Opens [itemId], an entry of [entries]. Throws [TorrentsOffException] while torrents are off and [TorrentSpaceException] for a file that does not fit. */
-    public suspend fun open(itemId: String): ResolvedMedia {
+    /**
+     * Opens [itemId], an entry of [entries]; [link] brings its torrent when it is not on this device ([AddedTorrents.bring]). Throws
+     * [TorrentsOffException] while torrents are off and [TorrentSpaceException] for a file that does not fit.
+     */
+    public suspend fun open(itemId: String, link: String? = null): ResolvedMedia {
+        // why: before anything is added or asked for
+        if (!torrents.available || !prefs.prefValue(TorrentsOnPref)) throw TorrentsOffException()
         val id = itemId.substringBefore('/')
         val path = itemId.substringAfter('/')
-        val entry = added.torrent(id).first()?.content?.entries?.firstOrNull { it.file.path == path }
+        val entry = added.bring(id, link)?.content?.entries?.firstOrNull { it.file.path == path }
         val source = added.source(id)
         if (server == null || entry == null || source == null) throw IOException("This torrent is not on this device")
         val session = lock.withLock {
