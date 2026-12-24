@@ -12,7 +12,7 @@ inputs:
     description: "'false' restores no Gradle home and only looks up whether this one is saved (the gradle-home job, which builds it from nothing)"
     default: 'true'
   fallback-job:
-    description: "A job whose build cache to restore when this job has none of its own: a job no push runs (ci.yml's compile) has none on dev"
+    description: "The job whose build cache to restore in place of this job's own: a job no push runs (ci.yml's compile) saves none on dev"
     default: ''
   encryption-key:
     description: The GRADLE_ENCRYPTION_KEY secret, so a configuration cache entry one run saves is readable by the next; empty keeps none
@@ -154,10 +154,9 @@ runs:
       uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
         path: ~/.gradle/caches/build-cache-1
-        key: gradle-build-${{ github.job }}-${{ github.sha }}
-        restore-keys: |
-          gradle-build-${{ github.job }}-
-          ${{ inputs.fallback-job != '' && format('gradle-build-{0}-', inputs.fallback-job) || '' }}
+        # why: a job with a fallback-job saves no entry on a push to dev, so one of its own there is left over and only older
+        key: gradle-build-${{ inputs.fallback-job || github.job }}-${{ github.sha }}
+        restore-keys: gradle-build-${{ inputs.fallback-job || github.job }}-
     - if: ${{ inputs.cache == 'true' && github.event_name == 'pull_request' }}
       shell: bash
       run: sh scripts/ci/build-cache.sh base

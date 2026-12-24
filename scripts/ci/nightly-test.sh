@@ -141,7 +141,10 @@ case "$*" in
         echo $((attempt + 1)) > attempt
         # the looks after a repeat: the old attempt still, a failed request, a running attempt
         printf 'stale\nerror\nrunning\n' >> looks ;;
-    "api repos/owner/repo/actions/runs/42/jobs?per_page=100 --jq "*) jq -r "$4" "jobs.$attempt" ;;
+    "api repos/owner/repo/actions/runs/42/jobs?per_page=100 --jq "*)
+        # the first look at an attempt's jobs fails
+        [ -e "asked.$attempt" ] || { touch "asked.$attempt"; exit 1; }
+        jq -r "$4" "jobs.$attempt" ;;
     "api repos/owner/repo/actions/runs/42 --jq "*)
         look=$(head -n 1 looks)
         sed -i 1d looks
