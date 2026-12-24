@@ -77,7 +77,7 @@ flowchart LR
     main --> uiModule
     sharedLogicModules --> coreModule["coreModule<br/>TybaDatabase and its DAOs, HttpClient, HttpFetcher,<br/>BackgroundScope, Clock, IoDispatcher, DefaultDispatcher,<br/>Pacers, ChatConnector, StoreWrites,<br/>DeviceState, NetworkPolicy"]
     sharedLogicModules --> repositoryModule["repositoryModule<br/>built from their dependencies: ArtworkRepository,<br/>TrackingRepository, BookmarkRepository,<br/>QueueRepository, LocalBookRepository,<br/>SeriesRepository, MediaLinkRepository, BackupRepository,<br/>ExtensionRepository, BrowseRepository, StreamRepository,<br/>HistoryRepository, Copies, SeriesFeed, WorkLanguages,<br/>ChannelRepository, SubscriptionRepository, FeedRepository,<br/>GroupRepository, PlaylistRepository, FeedWrites, FeedReads, RssFeeds, Refresh,<br/>SourceCalls, ContentGatekeeper, LinkResolver"]
-    sharedLogicModules --> services["syncModule, watchModule, networkModule,<br/>trackersModule, integrationsModule, titlesModule, readerModule<br/>SyncService, SourceRelay, WatchTogether, TunnelControl,<br/>Trackers, TrackerLogin, SponsorBlock, AniSkip, VoteProvider, BrandingCache, TitlesReload, WorkReaderSettings,<br/>ThisDevice, NetworkPreferences, TrackerPush"]
+    sharedLogicModules --> services["syncModule, watchModule, networkModule,<br/>trackersModule, integrationsModule, titlesModule, readerModule<br/>SyncService, SourceRelay, WatchTogether, TunnelControl,<br/>Trackers, TrackerLogin, TrackerSignIns, SponsorBlock, AniSkip, VoteProvider, BrandingCache, TitlesReload, WorkReaderSettings,<br/>ThisDevice, NetworkPreferences, TrackerPush"]
     sharedLogicModules --> startupModule["startupModule<br/>AppStartup"]
     sharedLogicModules --> lockModule["lockModule<br/>LockSecrets"]
     sharedLogicModules --> downloadModule["downloadModule<br/>DownloadManager"]
@@ -89,7 +89,7 @@ flowchart LR
     uiModule --> featureModules["one module per feature<br/>historyModule, feedModule, browseModule, subscriptionsModule,<br/>settingsModule, playerModule and the rest, each with its ViewModels"]
     repositoryModule --> featureModules
     featureModules --> screen["HistoryScreen takes HistoryViewModel with koinViewModel"]
-    androidModule --> platform["SyncHost, SyncSockets, Tunnel, PlayerEngine, PlayerPlatform,<br/>DownloadHost, TrackerConfig, LoopbackRedirects, AppScope"]
+    androidModule --> platform["SyncHost, SyncSockets, Tunnel, PlayerEngine, PlayerPlatform,<br/>DownloadHost, LoopbackRedirects, AppScope"]
     desktopModule --> platform
     androidModule --> paths["DatabaseFile and its Room builder, CacheDir, BooksDir"]
     desktopModule --> paths

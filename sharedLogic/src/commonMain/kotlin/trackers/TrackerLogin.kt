@@ -4,15 +4,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.concurrent.concurrentMap
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.runCatchingExceptions
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefStore
 import io.ktor.http.Url
-
-/** A service's OAuth client id and the redirect registered for it in this build. */
-public data class TrackerClient(val clientId: String, val redirect: String)
-
-/** The [clients] this build has (a service without one, or with a blank id, is not available) and whether the sign-in returns on a loopback port. */
-public data class TrackerConfig(val clients: Map<TrackerService, TrackerClient>, val loopback: Boolean) {
-    /** The client for [s], or null when the build has none. */
-    public fun of(s: TrackerService): TrackerClient? = clients[s]?.takeIf { it.clientId.isNotBlank() }
-}
+import okio.IOException
+import okio.use
 
 /** How a sign-in ended. */
 public sealed interface TrackerLoginResult {
@@ -22,35 +15,43 @@ public sealed interface TrackerLoginResult {
     public data class Failed(val service: TrackerService?, val reason: String) : TrackerLoginResult
 }
 
-/** Signs in to the trackers (ADR 0005): [begin] gives the page to open, [complete] takes the redirect back. */
+/** Signs in to the trackers with the client each person registered there (ADR 0005, [trackerClientIdPref]). */
 public class TrackerLogin internal constructor(
     private val trackers: Trackers,
     private val prefs: PrefStore,
-    /** The platform's receivers for a loopback client's redirect. */
+    /** The platform's receivers for the redirect. */
     private val redirects: LoopbackRedirects,
 ) {
     private val pending = concurrentMap<TrackerService, TrackerSignIn>()
 
+    /**
+     * Signs in to [service] with [clientId]: its page opens in the platform's sign-in window or else through [open], and the account is stored once
+     * the browser comes back. Cancelling the call gives the sign-in up.
+     */
+    public suspend fun signIn(service: TrackerService, clientId: String, open: (String) -> Unit): TrackerLoginResult = try {
+        // why: the receiver binds before the page opens, so the redirect cannot arrive early
+        redirects.open(TRACKER_REDIRECT_PORT).use { receiver ->
+            val page = begin(service, clientId)
+            try {
+                if (!receiver.show(page)) open(page)
+                receiver.await()?.let { complete(it) } ?: TrackerLoginResult.Failed(service, "no answer")
+            } finally {
+                pending.remove(service)
+            }
+        }
+    } catch (_: IOException) {
+        TrackerLoginResult.Failed(service, "the port is taken")
+    }
+
     /** Starts a sign-in to [service] (replacing one that waits) and returns the authorize URL to open. */
-    public fun begin(service: TrackerService, client: TrackerClient): String {
-        val signIn = trackers[service].signIn(client)
+    internal fun begin(service: TrackerService, clientId: String): String {
+        val signIn = trackers[service].signIn(clientId)
         pending[service] = signIn
         return signIn.page
     }
 
-    /**
-     * Starts the receiver a loopback client's sign-in comes back to ([TrackerConfig.loopback]), on [TrackerRedirects.LOOPBACK_PORT]; start it
-     * before the browser opens, so the redirect cannot arrive first. Throws [okio.IOException] when the port is taken.
-     */
-    public fun openRedirect(): LoopbackRedirect = redirects.open(TrackerRedirects.LOOPBACK_PORT)
-
-    /** Drops a waiting sign-in of [service]. */
-    public fun cancel(service: TrackerService) {
-        pending.remove(service)
-    }
-
     /** Finishes the sign-in the [redirectUrl] belongs to and stores the account. */
-    public suspend fun complete(redirectUrl: String): TrackerLoginResult {
+    internal suspend fun complete(redirectUrl: String): TrackerLoginResult {
         val url = runCatching { Url(redirectUrl) }.getOrNull() ?: return TrackerLoginResult.Failed(null, "bad redirect")
         for (service in TrackerService.entries) {
             when (val answer = pending[service]?.answer(redirectUrl)) {

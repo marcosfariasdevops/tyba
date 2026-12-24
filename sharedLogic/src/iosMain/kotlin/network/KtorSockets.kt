@@ -87,7 +87,10 @@ internal object KtorSockets : Sockets {
     // why: getaddrinfo blocks with no way to stop it, so it runs apart and a caller that is cancelled does not wait for it
     override suspend fun resolve(host: String): List<IpAddress> = scope.async { systemLookup(host) }.await()
 
-    override fun listen(): Listener = SocketListener(runBlocking { asIoFailure { aSocket(selector()).tcp().bind(LOOPBACK, 0) } })
+    override fun listen(port: Int): Listener = SocketListener(
+        // why: a fixed port asked for right after it closed must bind again
+        runBlocking { asIoFailure { aSocket(selector()).tcp().bind(LOOPBACK, port) { reuseAddress = true } } },
+    )
 }
 
 /** What `select`, which the selector waits with, can watch: descriptors below this number. */
