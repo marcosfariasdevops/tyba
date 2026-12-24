@@ -1,5 +1,5 @@
 <resources>
-    <string name="views_default">Default view</string>
+    <string name="views_default">Default</string>
     <string name="views_save_as">Save as new view</string>
     <string name="views_save_changes">Save changes to “%1$s”</string>
     <string name="views_manage">Manage views</string>
