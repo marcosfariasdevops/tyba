@@ -1,11 +1,13 @@
 package io.gitlab.marcosfariasdev.tyba.sharedui.telegram
 
+import androidx.compose.runtime.remember
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.waitUntilAtLeastOneExists
@@ -19,12 +21,15 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.SourceErrorKind
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.RefreshMode
 import io.gitlab.marcosfariasdev.tyba.sharedui.TestHost
 import io.gitlab.marcosfariasdev.tyba.sharedui.UiTest
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.ChannelRoute
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.NavState
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.TelegramAccountRoute
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.TelegramChannelsRoute
 import io.gitlab.marcosfariasdev.tyba.sharedui.feed.FeedScreen
 import io.gitlab.marcosfariasdev.tyba.sharedui.runComposeUiTest
+import io.gitlab.marcosfariasdev.tyba.sharedui.subscriptions.ChannelScreen
 import io.gitlab.marcosfariasdev.tyba.sharedui.subscriptions.FailedSubscriptionsScreen
+import io.gitlab.marcosfariasdev.tyba.sharedui.subscriptions.testChannelViewModel
 import io.gitlab.marcosfariasdev.tyba.sharedui.subscriptions.testFailedSubscriptionsViewModel
 import io.gitlab.marcosfariasdev.tyba.sharedui.testGraph
 import io.gitlab.marcosfariasdev.tyba.sharedui.testShell
@@ -36,6 +41,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 
 private const val SOURCE = "@absent"
+private val ROUTE = ChannelRoute(SOURCE, "1", "Harbor Clips")
 
 private class Absent(override val kind: SourceErrorKind) :
     IOException("not set up"),
@@ -44,7 +50,7 @@ private class Absent(override val kind: SourceErrorKind) :
     override val id: String = SOURCE
     override val sources: Flow<List<BrowseSource>> = flowOf(emptyList())
     override suspend fun open(sourceId: String?): ExtensionRuntime? = null
-    override suspend fun absence(): IOException = this
+    override val lacks: Flow<(creatorId: String?) -> IOException?> = flowOf { this }
 }
 
 /** #1635: channels followed on another device show what this one lacks, and where to set it up. */
@@ -76,13 +82,19 @@ class FollowedWithoutTelegramTest : UiTest() {
     }
 
     @Test
-    fun theFailedListOffersTheSetUpInsteadOfATry() = runComposeUiTest {
+    fun theChannelsPageShowsWhatIsStoredAndTheWayToTheSetUp() = runComposeUiTest {
         val graph = graphLacking(SourceErrorKind.NOT_CHOSEN)
         val stack = NavState()
-        setContent { TestHost(graph, shell = testShell(stack = stack)) { FailedSubscriptionsScreen({}, testFailedSubscriptionsViewModel(graph)) } }
-        waitUntil { onAllNodesWithTag("failed-row").fetchSemanticsNodes().size == 2 }
-        assertEquals(2, onAllNodes(hasText("You have not chosen this Telegram channel on this device.", substring = true), useUnmergedTree = true).fetchSemanticsNodes().size)
-        onNodeWithText("Retry").assertDoesNotExist()
+        setContent { TestHost(graph, shell = testShell(stack = stack)) { ChannelScreen(ROUTE, {}, onBack = {}, onOpenPlaylist = {}, viewModel = remember { testChannelViewModel(graph, ROUTE) }) } }
+        waitUntilAtLeastOneExists(hasText("Choose on this device the Telegram channels to see here."))
         opens(TelegramChannelsRoute, "Choose channels", stack)
+    }
+
+    @Test
+    fun itIsNotAmongTheFailedOnes() = runComposeUiTest {
+        val graph = graphLacking(SourceErrorKind.ACCOUNT)
+        setContent { TestHost(graph) { FailedSubscriptionsScreen({}, testFailedSubscriptionsViewModel(graph)) } }
+        waitUntilAtLeastOneExists(hasText("All subscriptions updated fine."))
+        onNodeWithTag("failed-row").assertDoesNotExist()
     }
 }

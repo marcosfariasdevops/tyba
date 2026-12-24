@@ -8,6 +8,7 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.Item
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.IoDispatcher
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.BuiltInSourceRegistry
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.MaxContentRatingPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.SourceErrorKind
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.files.systemFileSystem
 import io.gitlab.marcosfariasdev.tyba.testing.testGraph
 import kotlinx.coroutines.CoroutineDispatcher
@@ -170,7 +171,7 @@ class TelegramSourcesTest {
         assertNull(graph.channels.cachedInfo(TELEGRAM_SOURCE, id))
         assertNull(graph.channels.cachedTab(TELEGRAM_SOURCE, id, CreatorTab.VIDEOS))
         telegram.unpick(HARBOR)
-        assertNotNull(graph.channels.info(TELEGRAM_SOURCE, id).error)
+        assertEquals(SourceErrorKind.NOT_CHOSEN, graph.channels.info(TELEGRAM_SOURCE, id).lacks)
     }
 
     @Test fun theAudienceAndTelegramsOwnMarkRateEveryItem() = signedIn(harbor.copy(audience = Audience.GENERAL)) {

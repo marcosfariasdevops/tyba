@@ -5,8 +5,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.SubKey
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Subscription
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.SourceErrorKind
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.diagnoseSourceError
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.setupMissing
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.RefreshMode
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.RefreshResult
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.sourceLimitRetryAt
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.files.systemFileSystem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.updates.NewUploadsPref
@@ -15,6 +15,7 @@ import io.gitlab.marcosfariasdev.tyba.testing.testGraph
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.async
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.TestResult
 import kotlinx.coroutines.test.runTest
@@ -27,6 +28,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
 
@@ -73,8 +75,7 @@ class FollowTelegramTest {
     private suspend fun refresh() = graph.feed.refresh(RefreshMode.ALL)
     private suspend fun inFeed(message: Long): Boolean = graph.feed.item(TELEGRAM_SOURCE, telegramItemId(HARBOR, message)) != null
 
-    /** Waits until the subscription's stored state is as [wanted]. */
-    private suspend fun awaitSub(wanted: (Subscription) -> Boolean): Subscription = checkNotNull(graph.subscriptions.of(TELEGRAM_SOURCE, HARBOR.toString()).first { it != null && wanted(it) })
+    private suspend fun awaitInFeed(message: Long) = graph.db.feed().observeByCreator(TELEGRAM_SOURCE, HARBOR.toString()).first { all -> all.any { it.itemId == telegramItemId(HARBOR, message) } }
 
     @Test fun newMessagesReachTheFeedAndNotify() = onThreads {
         graph.prefs.set(NewUploadsPref, true)
@@ -118,29 +119,72 @@ class FollowTelegramTest {
         assertTrue(waits.single() - graph.clock() in 4.minutes.inWholeMilliseconds..5.minutes.inWholeMilliseconds)
     }
 
-    @Test fun withNoAccountTheSubscriptionSaysSoAndGoesOnOnceThereIsOne() = onThreads {
+    private suspend fun lacking(): SourceErrorKind? = graph.feed.failureCauses.first()[SubKey(TELEGRAM_SOURCE, HARBOR.toString())]?.let(::diagnoseSourceError)
+
+    private suspend fun awaitLacking(kind: SourceErrorKind) = graph.feed.failureCauses.first { all -> all.values.any { diagnoseSourceError(it) == kind } }
+
+    @Test fun withNoAccountTheFeedSaysSoAndNothingIsStored() = onThreads {
         server.media = listOf(video(1))
         followed()
+        val stored = sub()
         telegram.signOut()
-        assertEquals(SourceErrorKind.ACCOUNT, awaitSub { it.lastError != null }.lastError?.setupMissing())
+        awaitLacking(SourceErrorKind.ACCOUNT)
         val result = refresh()
-        assertEquals(0, result.noExtension)
-        val cause = graph.feed.failureCauses.first { it.isNotEmpty() }.getValue(SubKey(TELEGRAM_SOURCE, HARBOR.toString()))
-        assertEquals(SourceErrorKind.ACCOUNT, diagnoseSourceError(cause))
+        assertEquals(RefreshResult(0, emptyMap(), 0), result)
+        assertNotNull(graph.feed.refreshSubscription(TELEGRAM_SOURCE, HARBOR.toString()))
+        // why: the row syncs, and a paired device may have the account
+        assertEquals(stored, sub())
+        assertEquals(emptyList(), graph.subscriptions.failed().first())
         assertTrue(inFeed(1))
-        server.media += video(2)
-        signIn()
-        telegram.pick(TelegramPick(HARBOR, "Harbor Clips"))
-        awaitSub { it.lastError == null }
-        assertTrue(inFeed(2))
     }
 
-    @Test fun aChannelNotChosenHereSaysSo() = onThreads {
+    @Test fun theChannelsGoOnByThemselvesOnceTheAccountIsThere() = onThreads {
+        followed()
+        telegram.signOut()
+        awaitLacking(SourceErrorKind.ACCOUNT)
+        server.media = listOf(video(2))
+        signIn()
+        awaitInFeed(2)
+        assertNull(lacking())
+    }
+
+    @Test fun aFirstSignInAsksForTheChannelsNext() = onThreads {
+        // why: the channel was followed on another device, and this one has no account and no choice yet
+        graph.db.subscriptions().upsert(Subscription(TELEGRAM_SOURCE, HARBOR.toString(), "Harbor Clips"))
+        assertEquals(SourceErrorKind.ACCOUNT, lacking())
+        server.media = listOf(video(1))
+        signIn()
+        awaitLacking(SourceErrorKind.NOT_CHOSEN)
+        telegram.pick(TelegramPick(HARBOR, "Harbor Clips"))
+        awaitInFeed(1)
+        assertNull(lacking())
+    }
+
+    @Test fun aPauseTelegramAsksForStopsTheChannelsThatCameBack() = onThreads {
+        followed()
+        telegram.pick(TelegramPick(PRESS, "Paper Press"))
+        graph.subscriptions.subscribe(TELEGRAM_SOURCE, CreatorRef(PRESS.toString(), "Paper Press"), emptySet())
+        val picks = graph.prefs.prefValue(TelegramPicksPref)
+        graph.prefs.set(TelegramPicksPref, null)
+        awaitLacking(SourceErrorKind.NOT_CHOSEN)
+        server.refusal = TelegramRefusal.TooMany(5.minutes)
+        graph.prefs.set(TelegramPicksPref, picks)
+        graph.subscriptions.all().first { all -> all.any { it.sourceLimitRetryAt() != null } }
+        // why: nothing says that the other channel was left alone, so it gets the time to be asked for
+        delay(300.milliseconds)
+        assertEquals(1, listOf(sub(), sub(PRESS)).count { it.sourceLimitRetryAt() != null })
+        assertEquals(emptyList(), graph.subscriptions.failed().first())
+    }
+
+    @Test fun aChannelNotChosenHereSaysSoBesideTheChosenOnes() = onThreads {
         followed()
         telegram.pick(TelegramPick(PRESS, "Paper Press"))
         telegram.unpick(HARBOR)
-        refresh()
-        assertEquals(SourceErrorKind.NOT_CHOSEN, sub().lastError?.setupMissing())
+        val stored = sub()
+        assertEquals(RefreshResult(0, emptyMap(), 0), refresh())
+        assertEquals(stored, sub())
+        assertEquals(SourceErrorKind.NOT_CHOSEN, lacking())
+        assertEquals(SourceErrorKind.NOT_CHOSEN, graph.channels.info(TELEGRAM_SOURCE, HARBOR.toString()).lacks)
         telegram.unpick(PRESS)
         assertEquals(SourceErrorKind.NOT_CHOSEN, diagnoseSourceError(graph.sourceCalls.absence(TELEGRAM_SOURCE)))
     }
@@ -149,8 +193,7 @@ class FollowTelegramTest {
         followed()
         server.gone = setOf(HARBOR)
         assertEquals(1, refresh().failed.size)
-        val error = sub().lastError
-        assertNull(error?.setupMissing())
-        assertTrue("left" in error.orEmpty())
+        assertTrue("left" in sub().lastError.orEmpty())
+        assertNull(lacking())
     }
 }
