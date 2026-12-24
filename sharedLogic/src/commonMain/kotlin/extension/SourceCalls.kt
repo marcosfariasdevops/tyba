@@ -184,8 +184,9 @@ public class SourceCalls internal constructor(
         return Cached(value, isFresh(row.fetchedAtMillis, clock(), windowMillis(entry.window)) && !titles.stale(entry.source, row.fetchedAtMillis))
     }
 
-    /** Stores [value] for [entry], stamped with [clock]. */
+    /** Stores [value] for [entry], stamped with [clock], unless its source keeps none ([BuiltInSources.keepsPages]). */
     internal suspend fun <T> write(entry: CacheEntry<T>, value: T) {
+        if (!builtIns.keepsPages(entry.source)) return
         cache.put(ChannelCacheEntry(entry.source, entry.owner, entry.key, lenientJson.encodeToString(entry.serializer, value), clock()))
     }
 

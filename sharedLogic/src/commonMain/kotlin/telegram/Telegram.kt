@@ -188,7 +188,11 @@ public class Telegram(
     /** Every channel the account follows, for the picker. */
     public suspend fun channels(): List<TelegramChannel> = answered { use { it.channels() } }
 
-    public suspend fun channelDetails(id: Long): TelegramChannelDetails = use { it.channelDetails(id) }
+    /** What the picker shows of a channel. It waits for as long as the caller does. */
+    public suspend fun channelDetails(id: Long): TelegramChannelDetails = use { it.channelDetails(id, picture = true) }
+
+    /** What a channel's page shows of it, whose picture is asked for apart ([picture]). */
+    public suspend fun channelPage(id: Long): TelegramChannelDetails = answered { use { it.channelDetails(id, picture = false) } }
 
     /** See [TelegramClient.media]. */
     public suspend fun media(channel: Long, kind: TelegramMediaKind, query: String, before: Long?, limit: Int): List<TelegramMedia> = answered { use { it.media(channel, kind, query, before, limit) } }

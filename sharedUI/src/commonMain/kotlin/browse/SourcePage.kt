@@ -327,7 +327,7 @@ internal fun SectionGrid(
         written.value = true
         if (lastShape.value != majority) prefs.set(shapePref, majority)
     }
-    val gateHid = LocalContentGate.current.emptiedBy(st.items, { it.source }, { it.item.contentRating })
+    val gateHid = LocalContentGate.current.emptiedBy(st.items, { it.source }, { it.item.contentRating }, { it.item.creator?.id })
     when {
         st.loading && st.loaded == 0 -> MediaGrid(layout) { loadingSkeletons(layout, shape = shape) }
 

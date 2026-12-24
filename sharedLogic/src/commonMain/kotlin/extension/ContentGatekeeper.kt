@@ -2,6 +2,7 @@ package io.gitlab.marcosfariasdev.tyba.sharedlogic.extension
 
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TybaDatabase
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.FeedReads
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.inbox.creatorId
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.inbox.pendingParts
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.ItemRow
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefStore
@@ -44,7 +45,7 @@ public class ContentGatekeeper internal constructor(
 
             // why: the Inbox is read grouped, and a group part has one source and rating, so its events need no read of their own
             StoredList.Inbox -> return combine(db.pendingParts(prefs), contentGate()) { parts, gate ->
-                gate.emptiedBy(parts, { it.source }, { it.contentRating })
+                gate.emptiedBy(parts, { it.source }, { it.contentRating }, { it.creatorId })
             }.distinctUntilChanged()
 
             StoredList.Queue -> db.queue().observe()

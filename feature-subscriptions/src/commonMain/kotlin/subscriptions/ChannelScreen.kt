@@ -646,14 +646,14 @@ fun LazyGridScope.channelBody(
     } else if (state != null) {
         val raw = state.page ?: TabPage()
         val page = raw.copy(
-            items = raw.items.filter { b.gate.shows(b.source, it.contentRating) && b.search.finds(it.title) },
+            items = raw.items.filter { b.gate.shows(b.source, it.contentRating, b.creatorId) && b.search.finds(it.title) },
             playlists = raw.playlists.filter { b.search.finds(it.title) },
-            posts = raw.posts.filter { b.gate.shows(b.source, it.video?.contentRating) && b.search.finds(it.text, it.video?.title) },
+            posts = raw.posts.filter { b.gate.shows(b.source, it.video?.contentRating, b.creatorId) && b.search.finds(it.text, it.video?.title) },
         )
         // why: a page of items or posts that the gate hides every one of is not an empty tab; say what hides it instead of an empty grid
         val view = state.view(tab)
         val hiddenBy = if (view == TabView.ITEMS || view == TabView.POSTS) {
-            b.gate.emptiedBy(raw.items.map { it.contentRating } + raw.posts.map { it.video?.contentRating }, { b.source }, { it })
+            b.gate.emptiedBy(raw.items.map { it.contentRating } + raw.posts.map { it.video?.contentRating }, { b.source }, { it }, { b.creatorId })
         } else {
             null
         }

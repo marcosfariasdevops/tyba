@@ -82,7 +82,7 @@ public sealed interface TelegramRefusal {
 }
 
 /** Telegram refused a request. The message holds only its [code] and [name], never what was sent. */
-public class TelegramException(public val refusal: TelegramRefusal, code: Int = 0, name: String = "") : IOException("Telegram refused: $code $name".trimEnd())
+public class TelegramException(public val refusal: TelegramRefusal, code: Int = 0, name: String = "") : IOException(if (refusal == TelegramRefusal.NoAnswer) "Telegram did not answer" else "Telegram refused: $code $name".trimEnd())
 
 /** Nobody is signed in to Telegram on this device. */
 public class TelegramSignedOutException : IOException("No Telegram account is connected")
@@ -143,8 +143,8 @@ public interface TelegramClient {
     /** Every channel the account follows, its archive included, in Telegram's order. Groups and chats are left out here. */
     public suspend fun channels(): List<TelegramChannel>
 
-    /** Leaves no picture on the device, since the person may not pick the channel. */
-    public suspend fun channelDetails(id: Long): TelegramChannelDetails
+    /** With its [picture] only when asked, of which none stays on the device, since the person may not pick the channel. */
+    public suspend fun channelDetails(id: Long, picture: Boolean): TelegramChannelDetails
 
     /**
      * The newest messages of [channel] with media of [kind] that match [query], newest first and older than the message [before]. Fewer than

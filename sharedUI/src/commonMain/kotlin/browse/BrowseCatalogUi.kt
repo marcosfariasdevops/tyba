@@ -522,7 +522,7 @@ internal fun Shelf(
                 device = device,
             )
         }
-        val gateHid = LocalContentGate.current.emptiedBy(feed.items, { it.source }, { it.item.contentRating })
+        val gateHid = LocalContentGate.current.emptiedBy(feed.items, { it.source }, { it.item.contentRating }, { it.item.creator?.id })
         if (gateHid != null) {
             // why: a shelf is a row, not a screen: the reason is a line of text, and the way out is in Settings and the SFW switch
             Text(stringResource(if (gateHid == HiddenBy.SFW_MODE) CoreRes.string.gate_empty_sfw else CoreRes.string.gate_empty_age), Modifier.padding(horizontal = LocalGridMargin.current, vertical = Spacing.sm), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)

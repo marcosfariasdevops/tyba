@@ -24,6 +24,12 @@ import dev.g000sha256.tdl.dto.ChatListMain
 import dev.g000sha256.tdl.dto.ChatTypeSupergroup
 import dev.g000sha256.tdl.dto.ConnectionStateConnecting
 import dev.g000sha256.tdl.dto.File
+import dev.g000sha256.tdl.dto.FileTypeAudio
+import dev.g000sha256.tdl.dto.FileTypeDocument
+import dev.g000sha256.tdl.dto.FileTypeNone
+import dev.g000sha256.tdl.dto.FileTypeProfilePhoto
+import dev.g000sha256.tdl.dto.FileTypeThumbnail
+import dev.g000sha256.tdl.dto.FileTypeVideo
 import dev.g000sha256.tdl.dto.Message
 import dev.g000sha256.tdl.dto.MessageAudio
 import dev.g000sha256.tdl.dto.MessageContent
@@ -60,6 +66,7 @@ import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import okio.ByteString
 import okio.Path.Companion.toPath
+import kotlin.time.Duration.Companion.days
 import kotlin.time.Duration.Companion.seconds
 
 private val STOP_WAIT = 5.seconds
@@ -71,6 +78,11 @@ private const val UNAUTHORIZED = 401
 private const val NOT_FOUND = 404
 private const val FLOOD = 429
 private const val CACHE_BYTES = 1024L * 1024 * 1024
+
+// why: the option counts in kilobytes where the request counts in bytes (TDLib, FileGcParameters.cpp)
+private const val BYTES_IN_OPTION = 1024L
+private val CACHE_AGE = 7.days
+private val LISTS = listOf(ChatListMain(), ChatListArchive())
 private const val CHATS_AT_ONCE = 100
 private const val MESSAGES_AT_ONCE = 100
 
@@ -93,6 +105,7 @@ public class TdlTelegramClient private constructor(
     /** True once TDLib gives the session up, asked to or because Telegram ended it; it closes the same way when it only stops. */
     private var ending = false
     private val routing = Mutex()
+    private val looking = Mutex()
     private var behindProxy = false
 
     /** Whether TDLib has reached the proxy, or the network when there is none, and waits for Telegram behind it. */
@@ -132,10 +145,28 @@ public class TdlTelegramClient private constructor(
         // why: reading a channel here must not show the person as online
         client.setOption("online", OptionValueBoolean(false)).orThrow()
         // why: TDLib does not encrypt the media it caches, so it may keep only so much of it
-        client.setOption("storage_max_files_size", OptionValueInteger(CACHE_BYTES)).orThrow()
+        client.setOption("storage_max_files_size", OptionValueInteger(CACHE_BYTES / BYTES_IN_OPTION)).orThrow()
         client.setOption("use_storage_optimizer", OptionValueBoolean(true)).orThrow()
         changeRoute(route)
         scope.launch { stayBehindTheProxy() }
+        scope.launch { trimTheCache() }
+    }
+
+    // why: TDLib does this by itself only some minutes into a run and once a day, and most runs here are shorter. It also spares pictures unless they are named
+    private suspend fun trimTheCache() {
+        step.first { it == TelegramStep.SignedIn }
+        client.optimizeStorage(
+            size = CACHE_BYTES,
+            ttl = CACHE_AGE.inWholeSeconds.toInt(),
+            count = -1,
+            immunityDelay = 0,
+            // why: TDLib counts a file that is still in parts as of no type
+            fileTypes = arrayOf(FileTypeNone(), FileTypeVideo(), FileTypeAudio(), FileTypeDocument(), FileTypeThumbnail(), FileTypeProfilePhoto()),
+            chatIds = LongArray(0),
+            excludeChatIds = LongArray(0),
+            returnDeletedFileStatistics = false,
+            chatLimit = 0,
+        )
     }
 
     override suspend fun changeRoute(route: TelegramRoute): Unit = routing.withLock {
@@ -199,36 +230,42 @@ public class TdlTelegramClient private constructor(
 
     override suspend fun account(): TelegramAccount = client.getMe().orThrow().let { TelegramAccount(it.id, "${it.firstName} ${it.lastName}".trim()) }
 
-    override suspend fun channels(): List<TelegramChannel> = listOf(ChatListMain(), ChatListArchive()).flatMap { chatsOf(it) }.distinct()
+    override suspend fun channels(): List<TelegramChannel> = LISTS.flatMap { chatsOf(it) }.distinct()
         .mapNotNull { id -> client.getChat(id).orThrow().takeIf { it.channelId != null }?.let { TelegramChannel(it.id, it.title) } }
 
     private suspend fun chatsOf(list: ChatList): List<Long> {
         // why: TDLib hands out only the chats it has loaded, and answers 404 once there are no more
-        var more = true
-        while (more) {
-            val loaded = client.loadChats(list, CHATS_AT_ONCE)
-            if (loaded is TdlResult.Failure && loaded.code == NOT_FOUND) more = false else loaded.orThrow()
-        }
+        do {
+            val more = loadsMore(list)
+        } while (more)
         return client.getChats(list, Int.MAX_VALUE).orThrow().chatIds.toList()
     }
 
+    private suspend fun loadsMore(list: ChatList): Boolean {
+        val loaded = client.loadChats(list, CHATS_AT_ONCE)
+        if (loaded is TdlResult.Failure && loaded.code == NOT_FOUND) return false
+        loaded.orThrow()
+        return true
+    }
+
     private suspend fun chat(id: Long): Chat {
-        val known = client.getChat(id)
-        if (known is TdlResult.Success) return known.result
-        // why: TDLib knows no chat in a new run until its lists are loaded, since none stays on the device
-        channels()
-        return client.getChat(id).orThrow()
+        suspend fun known() = (client.getChat(id) as? TdlResult.Success)?.result
+        // why: TDLib knows no chat in a new run until its lists are loaded, since none stays on the device, and it opens none by its id alone.
+        // The requests of one page wait for the first one's load instead of each making its own
+        return known()
+            ?: looking.withLock { findWhileLoading(LISTS.map { list -> suspend { loadsMore(list) } }, ::known) }
+            ?: throw TelegramException(TelegramRefusal.Channel)
     }
 
     private val Chat.channelId: Long? get() = (type as? ChatTypeSupergroup)?.takeIf { it.isChannel }?.supergroupId
 
-    override suspend fun channelDetails(id: Long): TelegramChannelDetails {
+    override suspend fun channelDetails(id: Long, picture: Boolean): TelegramChannelDetails {
         val chat = chat(id)
         val channel = chat.channelId ?: throw TelegramException(TelegramRefusal.Other)
         // why: the count of the short form is 0 for a channel not opened in this run
         val full = client.getSupergroupFullInfo(channel).orThrow()
         val handle = client.getSupergroup(channel).orThrow().usernames?.activeUsernames?.firstOrNull()
-        return TelegramChannelDetails(full.memberCount.takeIf { it > 0 }, chat.photo?.small?.let { pictureOnce(it) }, full.description, handle)
+        return TelegramChannelDetails(full.memberCount.takeIf { it > 0 }, chat.photo?.small?.takeIf { picture }?.let { pictureOnce(it) }, full.description, handle)
     }
 
     override suspend fun media(channel: Long, kind: TelegramMediaKind, query: String, before: Long?, limit: Int): List<TelegramMedia> {
@@ -238,17 +275,10 @@ public class TdlTelegramClient private constructor(
             TelegramMediaKind.AUDIO -> SearchMessagesFilterAudio()
             TelegramMediaKind.DOCUMENT -> SearchMessagesFilterDocument()
         }
-        val found = mutableListOf<TelegramMedia>()
-        var from = before?.let { it shl SERVER_ID_SHIFT } ?: 0
-        do {
+        return newestMedia(before?.let { it shl SERVER_ID_SHIFT } ?: 0, before, limit) { from ->
             val page = client.searchChatMessages(channel, query = query, fromMessageId = from, offset = 0, limit = MESSAGES_AT_ONCE, filter = filter).orThrow()
-            // why: TDLib may start with the message asked from
-            found += page.messages.mapNotNull { mediaOf(it, sensitive) }.filter { before == null || it.message < before }
-            // why: a page may be short with more behind it
-            val next = page.nextFromMessageId.takeIf { it != from } ?: 0
-            from = next
-        } while (next != 0L && found.size < limit)
-        return found.distinctBy { it.message }.take(limit)
+            TelegramSearchPage(page.messages.mapNotNull { mediaOf(it, sensitive) }, page.nextFromMessageId)
+        }
     }
 
     private suspend fun isSensitive(chat: Chat): Boolean {

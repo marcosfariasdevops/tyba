@@ -53,6 +53,9 @@ public class TelegramSources(private val telegram: Telegram) : BuiltInSources {
         picks.map { BrowseSource(TELEGRAM_SOURCE, it.id.toString(), it.title, icon = null, CAPABILITIES, it.audience, it.content.types) }
     }
 
+    // why: stored pages would outlive a channel taken out, a changed content type and a sign-out, and travel to the paired devices (ADR 0029)
+    override val keepsPages: Boolean get() = false
+
     override suspend fun open(sourceId: String?): ExtensionRuntime = TelegramRuntime(telegram, telegram.picks.first(), sourceId)
 }
 
@@ -72,7 +75,7 @@ private class TelegramRuntime(private val telegram: Telegram, private val picks:
 
     override suspend fun creator(id: String): Creator {
         val pick = chosen(id)
-        val details = reading { telegram.channelDetails(pick.id) }
+        val details = reading { telegram.channelPage(pick.id) }
         return Creator(id, pick.title, details.handle?.let { "https://t.me/$it" } ?: link(pick.id), avatar = pictureUrl(pick.id, null), description = details.about.ifBlank { null }, subscribers = details.subscribers?.toLong())
     }
 
