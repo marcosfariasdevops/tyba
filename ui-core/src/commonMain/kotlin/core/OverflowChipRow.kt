@@ -132,7 +132,7 @@ fun OverflowChipRow(
         val behind = if (tooNarrow) emptyList() else hidden.sorted().map { flat[it].second.key }
         // why: its menu may still be on the way out when the last chip comes back into the row, and a popup taken away in the middle of a measure crashes the window;
         // so the chip stays composed, unplaced and without semantics, and the menu leaves by itself
-        val moreChip = if (collapsible.isEmpty()) {
+        val moreChip = if (segments.none { it.collapseRank != null }) {
             null
         } else {
             subcompose(Slot.More) { Box(if (behind.isEmpty()) Modifier.clearAndSetSemantics {} else Modifier) { trigger(behind) } }.single().measure(loose)
