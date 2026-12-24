@@ -296,6 +296,9 @@ public class SyncService(
     /** Whether the person has not let the app use the local network ([Discovery.refused]). */
     public val localNetworkRefused: StateFlow<Boolean> get() = discovery.refused
 
+    /** Looks for devices again where that ended or was refused ([Discovery.retry]). */
+    public fun searchAgain(): Unit = discovery.retry()
+
     private val _discovering = MutableStateFlow(false)
 
     /** Whether mDNS started; false while sync is off or when it failed to start. */
@@ -607,6 +610,7 @@ public class SyncService(
     /** The platform's network changed (docs/sync.md): every member is dialed again now. */
     public fun networkChanged() {
         backoff.resetAll()
+        discovery.retry()
         kick.trySend(Unit)
     }
 

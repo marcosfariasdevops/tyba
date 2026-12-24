@@ -20,6 +20,9 @@ public interface Discovery {
 
     public fun start(deviceId: String, name: String, port: Int)
     public fun stop()
+
+    /** Searches and announces again if the system ended that or refused it since [start]; the person may have allowed the local network meanwhile. */
+    public fun retry() {}
 }
 
 private val NEVER_REFUSED: StateFlow<Boolean> = MutableStateFlow(false)
