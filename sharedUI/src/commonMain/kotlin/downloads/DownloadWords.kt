@@ -7,6 +7,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.DownloadEntry
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.DownloadKind
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.DownloadStatus
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.DownloadAction
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.FORBIDDEN_ERROR
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.SeriesDownloads
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.UNAVAILABLE_ERROR
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.chapterRanges
@@ -35,6 +36,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.downloads_delete_seen_t
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.downloads_delete_seen_tracks_none
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.downloads_delete_seen_tracks_title
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.downloads_downloading
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.downloads_forbidden
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.downloads_missing
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.downloads_on_device
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.downloads_pages_done
@@ -155,8 +157,8 @@ internal fun rowState(rows: List<DownloadEntry>): RowState = rows.minOf { stateO
 
 /** How much of this download has arrived, 0..1; null while its size is unknown. */
 internal val DownloadEntry.fraction: Float?
-    // why: a chapter counts its pages and an audiobook its chapters (docs/library.md); anything else its bytes
-    get() = if (type.readable || type.downloadsChapters) pagesFraction(pagesDone, pageCount) else totalBytes?.takeIf { it > 0 }?.let { (downloadedBytes.toFloat() / it).coerceIn(0f, 1f) }
+    // why: a chapter counts its pages and an audiobook its chapters (docs/library.md); anything else, and either as one file, its bytes
+    get() = if ((type.readable || type.downloadsChapters) && pageCount != null) pagesFraction(pagesDone, pageCount) else totalBytes?.takeIf { it > 0 }?.let { (downloadedBytes.toFloat() / it).coerceIn(0f, 1f) }
 
 /** How much of this series has arrived, 0..1, with the part of each entry on its way; null once none is. */
 internal val SeriesDownloads.arrived: Float? get() = if (active == 0) {
@@ -200,7 +202,7 @@ internal fun seriesMeta(s: SeriesDownloads, state: RowState, labelled: Boolean):
 internal fun itemMeta(e: DownloadEntry, who: String?, labelled: Boolean): RowMeta {
     val state = rowState(listOf(e))
     val problem = when {
-        state == RowState.FAILED -> if (labelled && e.error != UNAVAILABLE_ERROR && !e.error.isNullOrBlank()) e.error else downloadStatus(e)
+        state == RowState.FAILED -> if (labelled && e.error != UNAVAILABLE_ERROR && e.error != FORBIDDEN_ERROR && !e.error.isNullOrBlank()) e.error else downloadStatus(e)
         state == RowState.MISSING && !labelled -> stringResource(state.label)
         else -> null
     }
@@ -241,10 +243,10 @@ internal fun downloadStatus(e: DownloadEntry): String {
         DownloadStatus.PAUSED -> stringResource(Res.string.downloads_paused)
 
         DownloadStatus.FAILED ->
-            if (e.error == UNAVAILABLE_ERROR) {
-                stringResource(Res.string.downloads_unavailable)
-            } else {
-                stringResource(CoreRes.string.common_failed, e.error.orEmpty())
+            when (e.error) {
+                UNAVAILABLE_ERROR -> stringResource(Res.string.downloads_unavailable)
+                FORBIDDEN_ERROR -> stringResource(Res.string.downloads_forbidden)
+                else -> stringResource(CoreRes.string.common_failed, e.error.orEmpty())
             }
 
         DownloadStatus.MISSING -> stringResource(Res.string.downloads_missing)
@@ -266,7 +268,7 @@ private fun arrivedText(e: DownloadEntry): String {
     return when {
         e.type.readable && count != null -> stringResource(Res.string.downloads_pages_progress, e.pagesDone, count)
         e.type.downloadsChapters && count != null -> stringResource(Res.string.downloads_chapters_progress, e.pagesDone, count)
-        !e.type.readable && !e.type.downloadsChapters && total != null -> stringResource(Res.string.downloads_progress, bytes(e.downloadedBytes), bytes(total))
+        total != null -> stringResource(Res.string.downloads_progress, bytes(e.downloadedBytes), bytes(total))
         else -> bytes(e.downloadedBytes)
     }
 }

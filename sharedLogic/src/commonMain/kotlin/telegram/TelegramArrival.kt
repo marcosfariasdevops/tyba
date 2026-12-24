@@ -96,6 +96,9 @@ internal class TelegramArrival(
     private val _progress = MutableStateFlow(TelegramProgress())
     val progress: StateFlow<TelegramProgress> = _progress
 
+    /** Whether it still arrives, or can. */
+    val isGoing: Boolean get() = progress.value.failure == null && !now.value.closed
+
     /** What is being fetched, and for which reader; the newest reader that waits decides. */
     private val aim = MutableStateFlow<Aim?>(null)
     private val lost = MutableStateFlow<Lost?>(null)
@@ -105,7 +108,7 @@ internal class TelegramArrival(
 
     override suspend fun open(range: LongRange): ArrivingReader {
         starting.withLock { if (keeping == null && !now.value.closed) keeping = scope.launch { keep() } }
-        return Reader()
+        return Reader(minOf(range.last + 1, size))
     }
 
     private fun wake() = now.update { it.copy(news = it.news + 1) }
@@ -186,14 +189,23 @@ internal class TelegramArrival(
     /** Asks for what [reader] needs at [position], of which [ready] bytes are here; [waited]: it asked before and still waits. */
     private suspend fun steer(reader: Reader, here: TelegramFile, position: Long, ready: Long, waited: Boolean) = steering.withLock {
         val next = position + ready
-        if (next >= size || ready >= rules.ahead / 2 || reader.done) return@withLock
+        if (next >= reader.end || ready >= rules.ahead / 2 || reader.done) return@withLock
         val other = aim.value
         if (other != null) {
             // why: a reader that has something to read, or that already had its turn, leaves the fetch to who asked last
             if (waited || ready > 0) return@withLock
             if (next in other.range && next - other.range.first - here.ready(other.range.first) <= rules.near) return@withLock
         }
-        aim.value = Aim(next until minOf(size, next + rules.ahead), reader)
+        aim.value = Aim(next until minOf(reader.end, next + rules.ahead), reader)
+    }
+
+    /** Deletes what is here of it, unless some of it is being fetched. */
+    suspend fun clear() = steering.withLock {
+        try {
+            if (aim.value == null) now.value.file?.delete()
+        } catch (_: IOException) {
+            // why: what stays is cut with the rest of the cache
+        }
     }
 
     override fun close() {
@@ -201,12 +213,12 @@ internal class TelegramArrival(
         keeping?.cancel()
     }
 
-    private inner class Reader : ArrivingReader {
+    private inner class Reader(val end: Long) : ArrivingReader {
         @Volatile var done = false
             private set
 
         override suspend fun read(position: Long, into: ByteArray): Int {
-            if (position >= size || into.isEmpty()) return if (into.isEmpty()) 0 else -1
+            if (position >= end || into.isEmpty()) return if (into.isEmpty()) 0 else -1
             var waited = false
             while (true) {
                 val seen = now.value
@@ -217,7 +229,7 @@ internal class TelegramArrival(
                     val read = try {
                         val ready = here.ready(position)
                         steer(this, here, position, ready, waited)
-                        if (ready > 0) here.read(position, minOf(ready, into.size.toLong()).toInt()) else null
+                        if (ready > 0) here.read(position, minOf(ready, into.size.toLong(), end - position).toInt()) else null
                     } catch (e: IOException) {
                         lost.value = Lost(here, e)
                         null

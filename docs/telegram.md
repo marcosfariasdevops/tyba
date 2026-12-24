@@ -93,6 +93,16 @@ A video or a sound plays while it arrives, without a copy in Downloads. `Telegra
 - A full disk, a deleted message, a channel that is gone, a session that ended and a pause Telegram asks for longer than a minute stop the item, and the player says which one it was.
 - The bytes stay in TDLib's cache, unencrypted, so a video watched to its end may be whole on this device. The cache is cut once nothing plays, too.
 
+## Downloading
+
+A video, a sound or a book downloads as one file through the same queue, rules and folder as any other item (`TelegramFiles.saving`).
+
+- It is copied in parts of 64 MB, and TDLib's copy of each goes once the part is in the downloads folder. A pause or a restart goes on from the last byte copied.
+- Whoever plays a file and whoever saves it read it through one `TelegramArrival`, since TDLib downloads one part of a file at a time. The player's needs go first.
+- A quality picked for downloads takes the version of that height or the one below it. Telegram gives no sound apart from its video, so an audio download keeps the smallest version.
+- A channel that forbids saving keeps its videos and books playable, but nothing of it is downloaded or archived, and the row says that its publisher does not allow copies.
+- A finished file stays after signing out. A book opened without a download is a copy that goes when the book closes.
+
 ## Network
 
 | The app's network | How the client connects |

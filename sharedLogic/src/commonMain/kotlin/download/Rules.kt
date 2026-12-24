@@ -10,12 +10,18 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Subscription
 /** Stored in DownloadEntry.error when nothing downloadable exists (live, or manifest-only without ffmpeg); the UI shows "Download unavailable". */
 public const val UNAVAILABLE_ERROR: String = "unavailable"
 
+/** Stored in DownloadEntry.error when who published the item forbids that a copy stays. */
+public const val FORBIDDEN_ERROR: String = "forbidden"
+
+/** Whether [error] says that trying again is no use. */
+internal fun isLasting(error: String?): Boolean = error == UNAVAILABLE_ERROR || error == FORBIDDEN_ERROR
+
 public const val MAX_RETRIES: Int = 3
 public const val MAX_PARALLEL_DOWNLOADS: Int = 2
 
 public enum class DownloadEvent { FAIL, PAUSE, RESUME, FILE_MISSING, RELAUNCH }
 
-/** The next status, or null when [event] does not apply to [status]. [attempts] = failed attempts including this one (FAIL only); [error] = the row's error (RESUME refuses an unavailable FAILED row). */
+/** The next status, or null when [event] does not apply to [status]. [attempts] = failed attempts including this one (FAIL only); [error] = the row's error (RESUME refuses a FAILED row whose error [isLasting]). */
 public fun nextStatus(status: DownloadStatus, event: DownloadEvent, attempts: Int = 0, error: String? = null): DownloadStatus? = when (event) {
     DownloadEvent.FAIL ->
         if (status != DownloadStatus.RUNNING) {
@@ -30,7 +36,7 @@ public fun nextStatus(status: DownloadStatus, event: DownloadEvent, attempts: In
         if (status == DownloadStatus.QUEUED || status == DownloadStatus.RUNNING) DownloadStatus.PAUSED else null
 
     DownloadEvent.RESUME ->
-        if (status == DownloadStatus.FAILED && error == UNAVAILABLE_ERROR) {
+        if (status == DownloadStatus.FAILED && isLasting(error)) {
             null
         } else if (status == DownloadStatus.PAUSED || status == DownloadStatus.FAILED || status == DownloadStatus.MISSING) {
             DownloadStatus.QUEUED

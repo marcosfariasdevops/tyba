@@ -26,8 +26,10 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.openSink
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.renameOver
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.size
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.totalFile
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.undoOnFailure
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.writeBytes
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.SourceCalls
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.SourceFile
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.medialink.Copies
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.stream.StreamRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SourceRelay
@@ -251,6 +253,7 @@ internal class RoomLocalBookRepository(
     }
 
     private suspend fun openFromSource(source: String, itemId: String, title: String?, dir: Path, key: String): OpenedBook {
+        sourceCalls.file(source, itemId)?.let { return openSavedOnce(it) }
         val content = sourceCalls.callSource(source) { rt -> if (!rt.hasBook()) throw BookUnsupported(source) else rt.book(itemId) }
         val epubUrl = content.epub
         if (epubUrl != null) {
@@ -267,6 +270,18 @@ internal class RoomLocalBookRepository(
         val html = content.html.orEmpty()
         writeHtmlBook(dir, key, html, content.baseUrl, content.headers)
         return htmlBook(html, content.baseUrl, content.headers, title, itemId)
+    }
+
+    /** Opens the book [from] from a copy that goes when it closes: nobody asked to keep it. One a crash left behind goes with [prune]. */
+    private suspend fun openSavedOnce(from: SourceFile): OpenedBook {
+        val format = BookFormat.entries.firstOrNull { it.extension == from.extension } ?: throw BookRejected(BookRejection.NOT_EPUB, "not a book")
+        if (from.size > MAX_EPUB_BYTES) throw BookRejected(BookRejection.TOO_LARGE, "the book is larger than $MAX_EPUB_BYTES bytes")
+        booksDir.mkdirs()
+        val file = booksDir / "$PART_PREFIX${Uuid.random()}$PART_SUFFIX"
+        return undoOnFailure({ file.deleteQuietly() }) {
+            from.save(file) {}
+            openBookFile(file, format).closing { file.deleteQuietly() }
+        }
     }
 
     // why: the file is renamed into place only when whole, so a half download never reads as a cached book; a cancelled fetch keeps its part for the retry

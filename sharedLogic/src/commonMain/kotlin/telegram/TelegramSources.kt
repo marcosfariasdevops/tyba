@@ -12,9 +12,11 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.Page
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.BrowseSource
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.BuiltInSources
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ExtensionRuntime
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.SourceFile
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.effectiveRating
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.FileServer
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.ResolvedMedia
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
@@ -45,6 +47,7 @@ private val PLAYED = setOf(ContentType.VIDEO, ContentType.MUSIC, ContentType.AUD
 private val VIDEO_FILES = setOf("mp4", "m4v", "mkv", "webm", "mov", "avi", "ts", "m2ts", "mpg", "mpeg", "wmv", "flv", "3gp", "ogv")
 private val AUDIO_FILES = setOf("mp3", "m4a", "flac", "ogg", "oga", "opus", "wav", "aac", "wma", "aiff", "ape", "mka")
 private val BOOK_FILES = setOf("epub", "fb2", "md", "txt")
+private val OPENED_FILES = VIDEO_FILES + AUDIO_FILES + BOOK_FILES + "m4b"
 
 /** A channel or a message is not there for this account any more, or was never chosen. */
 public class TelegramGoneException(message: String) : IOException(message)
@@ -56,8 +59,11 @@ public class TelegramSources(
     server: FileServer?,
     /** [BackgroundScope][io.gitlab.marcosfariasdev.tyba.sharedlogic.core.BackgroundScope]. */
     scope: CoroutineScope,
+    /** [IoDispatcher][io.gitlab.marcosfariasdev.tyba.sharedlogic.core.IoDispatcher]. */
+    ioDispatcher: CoroutineDispatcher,
 ) : BuiltInSources {
-    private val playback = server?.let { TelegramPlayback(telegram, it, scope) }
+    private val files = TelegramFiles(telegram, scope, ioDispatcher)
+    private val playback = server?.let { TelegramPlayback(files, it, scope) }
 
     override val id: String = TELEGRAM_SOURCE
 
@@ -70,6 +76,8 @@ public class TelegramSources(
 
     /** A video or a sound; a book is opened by its reader. */
     override suspend fun play(itemId: String): ResolvedMedia? = playback?.let { TelegramRuntime(telegram, telegram.picks.first(), null).play(itemId, it) }
+
+    override suspend fun file(itemId: String, height: Int?, audioOnly: Boolean): SourceFile? = TelegramRuntime(telegram, telegram.picks.first(), null).file(itemId, height, audioOnly, files)
 
     override suspend fun open(sourceId: String?): ExtensionRuntime = TelegramRuntime(telegram, telegram.picks.first(), sourceId)
 }
@@ -103,6 +111,20 @@ private class TelegramRuntime(private val telegram: Telegram, private val picks:
         val type = media.typeIn(pick.content)
         if (media.files.isEmpty() || type !in PLAYED) throw IOException("Nothing in this Telegram message can be played")
         return playback.open(media, media.detail(pick), sound = type != ContentType.VIDEO)
+    }
+
+    /** Null for what nothing in the app opens as one file. */
+    suspend fun file(id: String, height: Int?, audioOnly: Boolean, files: TelegramFiles): SourceFile? {
+        val (pick, media) = message(id)
+        val type = media.typeIn(pick.content)
+        if (type !in PLAYED && type != ContentType.BOOK) return null
+        val file = media.fileFor(height, audioOnly) ?: return null
+        val extension = media.extension.takeIf { file.id == TELEGRAM_SENT_FILE && it in OPENED_FILES } ?: when (type) {
+            ContentType.VIDEO -> "mp4"
+            ContentType.BOOK -> "epub"
+            else -> if (media.mimeType == "audio/ogg") "ogg" else "mp3"
+        }
+        return files.saving(media, file, media.detail(pick), extension)
     }
 
     private suspend fun message(id: String): Pair<TelegramPick, TelegramMedia> {
@@ -161,6 +183,13 @@ internal fun telegramPictureOf(url: String): Pair<Long, Long?>? {
 }
 
 private val TelegramMedia.extension: String get() = fileName.substringAfterLast('.', "").lowercase()
+
+/** As it was sent, or the tallest of at most [height]; the smallest where none is that low, and for its sound alone, which Telegram does not give apart. */
+private fun TelegramMedia.fileFor(height: Int?, audioOnly: Boolean): TelegramMediaFile? {
+    if (height == null && !audioOnly) return files.firstOrNull()
+    val fitting = files.filter { !audioOnly && height != null && (it.height ?: 0) <= height }
+    return fitting.maxByOrNull { it.height ?: 0 } ?: files.minByOrNull { it.size }
+}
 
 /** What it opens as, or null for a file no player or reader of the app takes. */
 private fun TelegramMedia.typeIn(content: TelegramContent): ContentType? {

@@ -23,13 +23,11 @@ private val SPEED_OVER = 1.seconds
 
 /** Plays the file of a message while it arrives (docs/telegram.md): each of its qualities gets an address of [server], until the item is closed. */
 internal class TelegramPlayback(
-    private val telegram: Telegram,
+    private val files: TelegramFiles,
     private val server: FileServer,
     /** [BackgroundScope][io.gitlab.marcosfariasdev.tyba.sharedlogic.core.BackgroundScope]. */
     private val scope: CoroutineScope,
 ) {
-    private val leftovers = TelegramLeftovers()
-
     /** What plays [media], a video or a sound with [TelegramMedia.files]; [detail] goes with it. */
     fun open(media: TelegramMedia, detail: Detail, sound: Boolean): ResolvedMedia {
         val session = Session(media)
@@ -41,7 +39,7 @@ internal class TelegramPlayback(
 
     private inner class Session(media: TelegramMedia) : ArrivingMedia {
         override val server: FileServer get() = this@TelegramPlayback.server
-        private val arrivals = media.files.map { TelegramArrival(telegram, media.channel, media.message, it.id, it.size, scope, leftovers) }
+        private val arrivals = media.files.map { files.take(media, it) }
         private val served: List<ServedFile> = arrivals.map(server::serve)
         private val _arrival = MutableStateFlow(Arrival(people = null))
         override val arrival: StateFlow<Arrival> = _arrival
@@ -69,7 +67,7 @@ internal class TelegramPlayback(
         override fun close() {
             following.cancel()
             served.forEach { it.close() }
-            arrivals.forEach { it.close() }
+            arrivals.forEach(files::release)
         }
     }
 }

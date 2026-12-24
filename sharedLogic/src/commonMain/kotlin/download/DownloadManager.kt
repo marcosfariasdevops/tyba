@@ -26,6 +26,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.HistoryEntry
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TybaDatabase
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ContentGatekeeper
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.SourceCalls
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.SourceFile
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.archivable
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.downloadable
@@ -251,6 +252,8 @@ public class DownloadManager(
         val key = downloadKey(item.source, item.itemId)
         if (prefs.prefValue(RemovedDownloadsPref).any { it.key == key }) return
         val plan = streamRepository.archivePlan(item, height, audioOnly) ?: return
+        // why: nobody asked for this copy, so one that may not stay leaves no failed row; a source that cannot say now is asked again by the download
+        if (runCatchingContained { sourceCalls.file(item.source, item.itemId)?.mayBeKept }.getOrNull() == false) return
         dao.upsert(item.toDownloadEntry(DownloadKind.ARCHIVE, plan.audioOnly, plan.height, clock()))
         kick()
     }
@@ -428,6 +431,7 @@ public class DownloadManager(
             val dir = currentLocation().path.toPath().also { it.mkdirs() }
             val base = fileBase(e)
             if (e.kind == DownloadKind.ARCHIVE) evictArchive()
+            sourceCalls.file(e.source, e.itemId, e.height, e.audioOnly)?.let { return processFile(e, it, dir, base) }
             if (e.type.paged) return processChapter(e, dir, base)
             if (e.type == ContentType.BOOK) return processBook(e, dir, base)
             if (e.type.downloadsChapters) return processAudiobook(e, dir, base)
@@ -444,16 +448,9 @@ public class DownloadManager(
                 dao.failIfRunning(e.source, e.itemId, MAX_RETRIES + 1, UNAVAILABLE_ERROR)
                 return
             }
-            var lastReport = 0L
-            fun report(done: Long, total: Long?) {
-                val now = clock()
-                if (now - lastReport < PROGRESS_EVERY_MILLIS) return
-                lastReport = now
-                scope.launch { dao.setProgress(e.source, e.itemId, done, total) }
-            }
             val relay = sourceRelay.proxyFor(e.source)
             // why: the manifest fetcher may dial outside the app's clients (ffmpeg), so it reads the relay from the context
-            val art = withContext(RelayContext(relay)) { fetcher.fetch(choice, streams, e.audioOnly, dir, base, systemLanguage(), relay?.http ?: http, ::report) }
+            val art = withContext(RelayContext(relay)) { fetcher.fetch(choice, streams, e.audioOnly, dir, base, systemLanguage(), relay?.http ?: http, reporter(e)) }
             val file = art.file
             // why: one conditional write, so a pause between a read and the write cannot be overwritten with DONE
             if (dao.completeIfRunning(e.source, e.itemId, file.toString(), file.size(), clock(), encodeDetail(detail), encodeSubtitles(art.subtitles)) == 0) {
@@ -472,6 +469,43 @@ public class DownloadManager(
             withContext(NonCancellable) { recordFailedAttempt(e, t) }
             if (t.isFatal()) throw t
         }
+    }
+
+    /** Writes how much of [e] has arrived, at most every [PROGRESS_EVERY_MILLIS]. */
+    private fun reporter(e: DownloadEntry): (done: Long, total: Long?) -> Unit {
+        var last = 0L
+        return { done, total ->
+            val now = clock()
+            if (now - last >= PROGRESS_EVERY_MILLIS) {
+                last = now
+                scope.launch { dao.setProgress(e.source, e.itemId, done, total) }
+            }
+        }
+    }
+
+    /** Saves [from], whatever its type, as one file. */
+    private suspend fun processFile(e: DownloadEntry, from: SourceFile, dir: Path, base: String) {
+        if (!from.mayBeKept) {
+            dao.failIfRunning(e.source, e.itemId, MAX_RETRIES + 1, FORBIDDEN_ERROR)
+            return
+        }
+        val part = dir / "$base.part"
+        val size = totalFile(part)
+        // why: another size is another file (a different quality, or one that took its place), so what is there is not its start
+        if (!size.isFile() || size.readText() != from.size.toString()) part.deleteQuietly()
+        size.writeText(from.size.toString())
+        val report = reporter(e)
+        from.save(part) { done -> report(done, from.size) }
+        size.deleteQuietly()
+        val file = dir / "$base.${from.extension}"
+        check(part.renameOver(file)) { "cannot move ${part.name} to ${file.name}" }
+        // why: a pause after the last byte still wins, and then the file is not a download
+        if (dao.completeIfRunning(e.source, e.itemId, file.toString(), file.size(), clock(), encodeDetail(from.detail), null) == 0) {
+            file.deleteQuietly()
+            return
+        }
+        store.deleteReplaced(e, file)
+        if (e.kind == DownloadKind.ARCHIVE) evictArchive(skip = e.key)
     }
 
     private suspend fun recordFailedAttempt(e: DownloadEntry, t: Throwable) {
