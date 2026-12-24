@@ -349,4 +349,14 @@ class DevicesSettingsTest {
         showWith(graph, TestReach(exempt = true))
         onNodeWithTag("sync-network-state").performScrollTo().assertExists()
     }
+
+    // why: iOS has no choice of networks, but a pause must still say why
+    @Test
+    fun aMeteredNetworkShowsPausedWhereThePolicyIsNotOffered() = runComposeUiTest {
+        val graph = testGraph()
+        graph.syncHost.network.value = SyncNetwork(unmetered = false)
+        showWith(graph, null)
+        onNodeWithTag("sync-network-state").performScrollTo().assertExists()
+        onNodeWithTag("sync-network").assertDoesNotExist()
+    }
 }

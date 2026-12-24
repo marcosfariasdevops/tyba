@@ -131,7 +131,7 @@ Any typed address can be tested too.
 - [Saved views](library.md#saved-views) travel with the settings, one row per view, so the last edit of each view wins and a peer from before them keeps and passes on the rows.
 - Pause sync stops every exchange on this device while it stays connected; unpausing continues from the stored cursors.
 - A type that is off is neither sent nor applied. Turning it back on re-pulls its tables in full from every member and re-sends this device's changes for those tables. A type off longer than the tombstone lifetime is re-pulled without trusting the local copy.
-- Changing a switch, or Sync now, restarts the connections, and they redial at once.
+- Changing a switch, or Sync now, restarts the connections, and they redial at once. A device whose sync stops says goodbye first, for at most two seconds, so the others show it as gone at once.
 - Settings > Devices, sync & backup shows, per peer: online or last seen, last successful sync, changes still to send and to receive, and progress while it catches up. It also shows this device's switches with the row count of each type, the size of the sync log, and Sync now.
 - Rows a long-off type cannot settle wait for review: one notice per type on the Devices page, with Restore all, Delete all (confirmed) and a per-row Review list. Restore sends the row as a local edit; delete removes it through the triggers, so the delete travels. A peer's later full pull still settles rows it wrote last and no longer has.
 
@@ -152,7 +152,7 @@ flowchart TD
 - Failed dials back off per member from 15 s, doubling to 15 min. The backoff resets on a network change, a new mDNS find of that member, a member-list change and Sync now. A dialed session that ends within 30 s in a `Bye` or an error counts as a failed dial; a restart (`Bye("restart")`) does not.
 - While idle (app off screen and nothing playing) pings go every 4 min instead of 30 s and local changes go out every 2 min, or at once when the app becomes active. The desktop never idles.
 - The Android keep-reachable service (see Android below) holds no Wi-Fi lock; the multicast lock is held for 60 s after start and after each network change.
-- Network policy (`device.sync.network`, Android UI): Automatic (default: unmetered networks; over a VPN only members with a manual address are dialed), Only these Wi-Fi networks (a list of names, "Also over VPN" on by default; reading the name needs the location permission, asked only when this choice is picked), or Always. Outside the policy, sync stops: no socket, no mDNS, no locks.
+- Network policy (`device.sync.network`, chosen on Android; iOS follows Automatic): Automatic (default: unmetered networks; over a VPN only members with a manual address are dialed), Only these Wi-Fi networks (a list of names, "Also over VPN" on by default; reading the name needs the location permission, asked only when this choice is picked), or Always. Outside the policy, sync stops: no socket, no mDNS, no locks.
 - Battery saver pauses sync unless the app is on screen.
 - Feed refresh is coordinated by a synced one-row `refresh_lease`: one device refreshes the feed for the group and the others skip their background round. The rule and its diagram are in [Library > Feed refresh](library.md#feed-refresh).
 
@@ -181,6 +181,11 @@ stateDiagram-v2
 - Sync runs while the app is on screen (and a minute after) and before each background new-upload check.
 - The service type is `connectedDevice`, not `dataSync`, which Android 15 limits to 6 hours a day.
 - "Keep this device reachable" (`device.sync.reachable`, off by default) runs a foreground service (`SyncKeepAliveService`, type `connectedDevice`) with a low-priority notification and a Stop action. Turning it on asks the system for the battery-optimisation exemption; settings shows whether it is granted and links to dontkillmyapp.com. The service restarts after a reboot while the switch is on. Outside the network policy it stays with a "Paused" notification.
+
+## iOS
+- Sync and watch together run while the app is on screen or plays, and 20 s after (`OffScreenSync`). Then both close with a goodbye, before iOS suspends the app: it is not reachable until it is opened again, when it listens and dials at once. A peer's dials fail meanwhile and back off.
+- There is no "Keep this device reachable" and no choice of networks: iOS lets no app stay up for it, and gives the Wi-Fi's name only with the location. Settings and their search leave out what only Android can honour (`Setting.androidOnly`).
+- Mobile data and a personal hotspot count as metered, and Low Power Mode as battery saver.
 
 ## Stream relay
 - A paired device can relay one source's traffic when a source blocks this device's address. The relaying device opts in with "Let my devices stream through this one" (`device.sync.relay`, off by default).
