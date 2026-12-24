@@ -16,6 +16,9 @@ public class FakeSecretVault(override val store: SecretBackend = SecretBackend.S
     /** When false, [seal] and [open] throw [SecretVaultException] as a locked or missing store does. */
     @Volatile public var available: Boolean = true
 
+    /** Why the store says it failed while it is not [available]. */
+    @Volatile public var failure: SecretFailure = SecretFailure.STORE_FAILED
+
     /** How many values were sealed. */
     @Volatile public var sealed: Int = 0
         private set
@@ -27,19 +30,19 @@ public class FakeSecretVault(override val store: SecretBackend = SecretBackend.S
     }
 
     override suspend fun seal(plain: ByteArray, aad: ByteArray): ByteArray = lock.withLock {
-        if (!available) throw SecretVaultException("store unavailable")
+        if (!available) throw SecretVaultException("store unavailable", reason = failure)
         val id = ++sealed
         values[id] = aad.copyOf() to plain.copyOf()
         "fake:$generation:$id".encodeToByteArray()
     }
 
     override suspend fun open(sealed: ByteArray, aad: ByteArray): ByteArray = lock.withLock {
-        if (!available) throw SecretVaultException("store unavailable")
+        if (!available) throw SecretVaultException("store unavailable", reason = failure)
         val parts = sealed.decodeToString().split(':')
         val id = parts.getOrNull(2)?.toIntOrNull()
-        if (parts.size != 3 || parts[0] != "fake" || parts[1] != generation.toString() || id == null) throw SecretVaultException("does not open")
-        val (boundTo, plain) = values[id] ?: throw SecretVaultException("does not open")
-        if (!boundTo.contentEquals(aad)) throw SecretVaultException("does not open")
+        if (parts.size != 3 || parts[0] != "fake" || parts[1] != generation.toString() || id == null) throw SecretVaultException("does not open", reason = SecretFailure.DOES_NOT_OPEN)
+        val (boundTo, plain) = values[id] ?: throw SecretVaultException("does not open", reason = SecretFailure.DOES_NOT_OPEN)
+        if (!boundTo.contentEquals(aad)) throw SecretVaultException("does not open", reason = SecretFailure.DOES_NOT_OPEN)
         plain.copyOf()
     }
 }

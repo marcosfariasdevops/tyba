@@ -22,6 +22,7 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.waitUntilAtLeastOneExists
 import androidx.compose.ui.test.waitUntilExactlyOneExists
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.secrets.FakeSecretVault
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.FakeSyncSockets
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.NetworkVerdict
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.PairLink
@@ -119,6 +120,17 @@ class DevicesSettingsTest {
         waitUntilExactlyOneExists(hasText("Device sync and pairing are not available on this device yet"), 5_000)
         onNodeWithTag("pair-check").assertDoesNotExist()
         onNodeWithText("Try again").assertDoesNotExist()
+    }
+
+    @Test
+    fun withoutTheSecretStoreTheCardAndPairingSayWhy() = runComposeUiTest {
+        val graph = testGraph(secretVault = FakeSecretVault().apply { available = false }, syncSockets = FakeSyncSockets())
+        runBlocking { graph.prefs.set(SyncOnPref, true) }
+        val message = "This device's secure store is not available, so it can't sync or pair. See Settings › Privacy & security › App lock."
+        show(graph)
+        waitUntilExactlyOneExists(hasText(message), 5_000)
+        onNodeWithTag("pair-device").performClick()
+        waitUntil(timeoutMillis = 5_000) { onAllNodesWithText(message).fetchSemanticsNodes().size == 2 }
     }
 
     @Test
