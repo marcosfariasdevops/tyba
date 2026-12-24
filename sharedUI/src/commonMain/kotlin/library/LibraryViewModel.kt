@@ -8,6 +8,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.LocalBookRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.MaxContentRatingPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.SfwModePref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.sfwModeOffered
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.FeedKind
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefStore
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ContentGateUseCase
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LibrarySection
@@ -38,7 +39,7 @@ internal data class LibraryUiState(
  * the rememberSaveable it replaces: the handle belongs to the Library back stack entry, so the state persists while the entry is on the back stack (leaving
  * and returning to the tab) and resets when the entry is popped.
  */
-internal class LibraryViewModel(private val handle: SavedStateHandle, private val prefs: PrefStore, gate: ContentGateUseCase, private val books: LocalBookRepository) : ViewModel() {
+internal class LibraryViewModel(private val handle: SavedStateHandle, private val prefs: PrefStore, gate: ContentGateUseCase, private val books: LocalBookRepository, media: KeptMediaUseCase) : ViewModel() {
     private val picked = handle.getMutableStateFlow<String?>(PICKED, null)
 
     // why: null until the user goes to a section or back to the list, so the start section says which of the two a phone opens on
@@ -65,6 +66,9 @@ internal class LibraryViewModel(private val handle: SavedStateHandle, private va
             SfwToggle(sfwModeOffered(maxRating.value), sfwMode.value),
         ),
     )
+
+    /** How many items the user keeps of each type whose page has more than the saved works. */
+    val kept: StateFlow<Map<FeedKind, Int>> = media.counts().stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_AFTER_MILLIS), emptyMap())
 
     /** Shows [section]'s page. */
     fun select(section: LibrarySection) {
