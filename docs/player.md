@@ -79,6 +79,7 @@ flowchart TB
 - Video scale: Fit, Fill/Crop, Stretch, from Options, the fullscreen bar or a pinch (`Gesture.PINCH_ZOOM`).
 - Hold on the video (`Gesture.HOLD_SPEED`) plays at 2x (3x if already at least 2x) with a top-centre pill and restores the speed on release without changing the saved one.
 - Lock: a top-bar button hides the overlay and ignores taps and drags; a tap shows a tonal Unlock button.
+- A series keeps its picks: the quality, subtitles (off included), audio language and speed picked in an episode are stored for its series (`player.series.<source>.<series>.<choice>`, synced) and every episode of it starts with them, a download with its audio language; when the audio tracks are inside the file or manifest, the engine is asked for that language. A pick of captions without a language, or a captions key pressed in an episode that has none, is not kept. They win over *Captions* and the last ones picked anywhere, which a series without its own follows; on a metered network the Data saver quality, when set, wins over the series'. An item whose parts are episodes is its own series. Code: `SeriesChoices.kt`.
 - Speed picker: a 0.05x slider from 0.25x to 3.0x, 0.05x steppers and preset chips.
 - A-B loop: set A, set B, clear, with markers and a highlighted range on the seek bar; reaching B seeks to A.
 - Volume boost 100% to 200% (`volume-max=200` in libmpv, `LoudnessEnhancer` in Media3).
