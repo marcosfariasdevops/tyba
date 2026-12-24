@@ -1,6 +1,7 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.player
 
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.readHead
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
@@ -164,7 +165,8 @@ class SocketFileServerTest {
         assertFailsWith<IOException> { URI(one.url).toURL().openStream() }
         two.close()
         assertNull(server.origin)
-        assertFailsWith<IOException> { Socket(InetAddress.getLoopbackAddress(), URI(two.url).port).close() }
+        // why: the system takes connections for the instant that the thread waiting for one needs to notice the end
+        soon { while (runCatching { Socket(InetAddress.getLoopbackAddress(), URI(two.url).port).close() }.isSuccess) delay(5) }
     }
 
     @Test fun anEmptyFileHasNoBody() {
