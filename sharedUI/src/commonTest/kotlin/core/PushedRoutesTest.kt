@@ -47,7 +47,7 @@ class PushedRoutesTest : UiTest() {
 
     @Test fun placePagesAreNamedByTheirPlace() {
         val named = placePages.map(::screenName)
-        assertEquals(listOf("feed", "feed", "feed", "library", "browse", "settings", "settings", "settings"), named)
+        assertEquals(listOf("feed", "feed", "feed", "library", "browse", "settings", "settings", "settings", "settings", "settings"), named)
     }
 
     @Test fun selectingADestinationPopsEveryPushedRoute() {
@@ -69,5 +69,5 @@ class PushedRoutesTest : UiTest() {
         assertEquals(stack.toList(), decodeFromSavedState(serializer, saved, navStackConfiguration).toList())
     }
 
-    private val placePages = listOf(FeedRoute, SubscriptionsRoute, GroupsRoute, LibraryRoute, BrowseRoute, SettingsRoute, FailedSubscriptionsRoute, TunnelInfoRoute)
+    private val placePages = listOf(FeedRoute, SubscriptionsRoute, GroupsRoute, LibraryRoute, BrowseRoute, SettingsRoute, FailedSubscriptionsRoute, TunnelInfoRoute, TelegramAccountRoute, TelegramChannelsRoute)
 }

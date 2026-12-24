@@ -59,6 +59,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.stream.StreamRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.subscriptions.SubscriptionRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.JsseSyncSockets
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncSockets
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.telegram.Telegram
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.TrackerConfig
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.TrackingRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.views.SavedViewRepository
@@ -120,6 +121,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.settings.SettingsViewModel
 import io.gitlab.marcosfariasdev.tyba.sharedui.settings.settingsModule
 import io.gitlab.marcosfariasdev.tyba.sharedui.subscriptions.subscriptionsModule
 import io.gitlab.marcosfariasdev.tyba.sharedui.tag.tagModule
+import io.gitlab.marcosfariasdev.tyba.sharedui.telegram.telegramScreensModule
 import io.gitlab.marcosfariasdev.tyba.sharedui.tracking.trackingModule
 import io.gitlab.marcosfariasdev.tyba.sharedui.watch.watchModule
 import io.gitlab.marcosfariasdev.tyba.testing.AppFixture
@@ -280,7 +282,7 @@ internal fun testPlayerUi(graph: TestGraph, levels: Levels = VideoDim()): Player
 
 /** What the entry points' Koin graph gives [App] (ADR 0002), over this test's [graph] and [player]; a build with no tracker clients. */
 internal fun testAppModule(graph: TestGraph, player: PlayerUi, defaultDispatcher: CoroutineDispatcher = Dispatchers.Unconfined): Module = module {
-    includes(appModule, coreUiModule, historyModule, devicesModule, watchModule, browseModule, extensionModule, bookmarksModule, downloadsModule, libraryModule, playlistsModule, queueModule, trackingModule, feedModule, mediaLinkModule, mihonModule, remotePlaylistModule, seriesModule, tagModule, settingsModule, subscriptionsModule, bookModule, comicReaderModule, playerModule, itemDialogsModule)
+    includes(appModule, coreUiModule, historyModule, devicesModule, watchModule, browseModule, extensionModule, bookmarksModule, downloadsModule, libraryModule, playlistsModule, queueModule, trackingModule, feedModule, mediaLinkModule, mihonModule, remotePlaylistModule, seriesModule, tagModule, telegramScreensModule, settingsModule, subscriptionsModule, bookModule, comicReaderModule, playerModule, itemDialogsModule)
     single<StreamRepository> { graph.streams }
     single<HistoryRepository> { graph.history }
     single<BrowseRepository> { graph.browse }
@@ -296,6 +298,7 @@ internal fun testAppModule(graph: TestGraph, player: PlayerUi, defaultDispatcher
     single { graph.trackerLogin }
     single { graph.device }
     single<() -> Long>(Clock) { graph.clock }
+    single<Telegram> { graph.get() }
     single<GroupRepository> { graph.groups }
     single<MediaLinkRepository> { graph.mediaLinkRepository }
     single<SavedViewRepository> { graph.get() }
