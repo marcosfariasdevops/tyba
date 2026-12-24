@@ -187,6 +187,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.themeColors
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.wholeAppActive
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.windowMargin
 import io.gitlab.marcosfariasdev.tyba.sharedui.devices.BackgroundReach
+import io.gitlab.marcosfariasdev.tyba.sharedui.devices.LocalBackgroundChecks
 import io.gitlab.marcosfariasdev.tyba.sharedui.devices.LocalBackgroundReach
 import io.gitlab.marcosfariasdev.tyba.sharedui.devices.PairDialog
 import io.gitlab.marcosfariasdev.tyba.sharedui.devices.PairingViewModel
@@ -285,7 +286,7 @@ private val Destination.label: StringResource get() = when (this) {
 @Composable
 // why: pairLink is the inbox the platform code pushes a scanned or opened link into; App collects it and clears it once shown
 @Suppress("MutableParams")
-fun App(modifier: Modifier = Modifier, desktop: DesktopUi? = null, lock: AppLock? = null, osAuth: OsAuth? = null, pairLink: MutableStateFlow<PairRequest?>? = null, qrScanner: QrScanner? = null, backgroundReach: BackgroundReach? = null, watchLink: MutableStateFlow<String?>? = null, watchEnd: MutableStateFlow<ActiveWatch.Hosting?>? = null) {
+fun App(modifier: Modifier = Modifier, desktop: DesktopUi? = null, lock: AppLock? = null, osAuth: OsAuth? = null, pairLink: MutableStateFlow<PairRequest?>? = null, qrScanner: QrScanner? = null, backgroundReach: BackgroundReach? = null, watchLink: MutableStateFlow<String?>? = null, watchEnd: MutableStateFlow<ActiveWatch.Hosting?>? = null, backgroundChecks: Boolean = true) {
     // why: ADR 0002, the entry points start Koin and App is the destination that takes the graph from it; the screens below get it as parameters
     val player = koinInject<PlayerUi>()
     val startup = koinInject<AppStartup>()
@@ -303,7 +304,7 @@ fun App(modifier: Modifier = Modifier, desktop: DesktopUi? = null, lock: AppLock
     val hasBookCopy: suspend (String) -> Boolean = remember(books, io) { { id -> withContext(io) { books.hasCopy(id) } } }
     val language by shell.language.collectAsStateWithLifecycle()
     val manifests by shell.manifests.collectAsStateWithLifecycle()
-    CompositionLocalProvider(LocalQrScanner provides qrScanner, LocalBackgroundReach provides backgroundReach) {
+    CompositionLocalProvider(LocalQrScanner provides qrScanner, LocalBackgroundReach provides backgroundReach, LocalBackgroundChecks provides backgroundChecks) {
         AppLanguage(language, manifests) {
             DataSaverImageLoader(network, cacheDir, background, player.downloads, appNetwork, extensions)
             val shellState by shell.uiState.collectAsStateWithLifecycle()

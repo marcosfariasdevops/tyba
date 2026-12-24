@@ -95,6 +95,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.sourceLabel
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.span
 import io.gitlab.marcosfariasdev.tyba.sharedui.devices.BackgroundLimit
 import io.gitlab.marcosfariasdev.tyba.sharedui.devices.BackgroundReach
+import io.gitlab.marcosfariasdev.tyba.sharedui.devices.LocalBackgroundChecks
 import io.gitlab.marcosfariasdev.tyba.sharedui.devices.LocalBackgroundReach
 import io.gitlab.marcosfariasdev.tyba.sharedui.extension.requestedExtensionPage
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
@@ -118,6 +119,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.notify_refresh_off
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.notify_system_allowed
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.notify_system_blocked
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.notify_system_open
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.notify_unavailable
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.refresh_background_unavailable
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.refresh_battery_delayed
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.refresh_battery_none
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.refresh_battery_stopped
@@ -178,9 +181,10 @@ private fun NotificationRows(model: SettingsModel) {
     val refreshes = rememberPref(model.prefs, BackgroundRefreshPref)
     val notifyFor = rememberPref(model.prefs, NotifyForPref)
     val frequent by remember { model.hasFrequentChannels() }.collectAsStateWithLifecycle(true)
-    SwitchRow(Setting.notifyUploads, model.prefs)
+    val checks = LocalBackgroundChecks.current
+    if (checks) SwitchRow(Setting.notifyUploads, model.prefs) else UnavailableSwitch(Setting.notifyUploads, Res.string.notify_unavailable)
     LocalBackgroundReach.current?.let { SystemNotificationsRow(it) }
-    if (on.value) {
+    if (checks && on.value) {
         if (LocalDesktop.current) DesktopNotificationsNote()
         if (!refreshes.value) SettingNote(stringResource(Res.string.notify_refresh_off))
         ChoiceRow(Setting.notifyFor, model.prefs, NotifyFor.entries.map { it to notifyForLabel(it) })
@@ -188,6 +192,10 @@ private fun NotificationRows(model: SettingsModel) {
     }
     SettingRow(Setting.notifyFollows, onClick = shell.nav::openSubscriptions) { Icon(Icons.AutoMirrored.Filled.OpenInNew, null) }
 }
+
+/** The switch of a [setting] this platform cannot carry out yet: off, whatever is stored, since the value syncs and still holds on the other devices. */
+@Composable
+private fun UnavailableSwitch(setting: Setting, why: StringResource) = SwitchRow(setting, checked = false, enabled = false, hint = stringResource(why)) {}
 
 /** Whether Android shows the notifications, and the way to its settings while it blocks them. */
 @Composable
@@ -208,9 +216,10 @@ private fun DesktopNotificationsNote() = when (LocalDesktopNotifications.current
 /** The checks that run on their own, and what the system does to them. */
 @Composable
 private fun BackgroundRefreshRows(model: SettingsModel) {
-    val on = rememberPref(model.prefs, BackgroundRefreshPref).value
+    val checks = LocalBackgroundChecks.current
+    val on = rememberPref(model.prefs, BackgroundRefreshPref).value && checks
     val minimizes = rememberPref(model.prefs, CloseMinimizesPref).value
-    SwitchRow(Setting.notifyBackgroundRefresh, model.prefs)
+    if (checks) SwitchRow(Setting.notifyBackgroundRefresh, model.prefs) else UnavailableSwitch(Setting.notifyBackgroundRefresh, Res.string.refresh_background_unavailable)
     ChoiceRow(Setting.notifyEvery, model.prefs, BackgroundCheck.entries.map { it to checkLabel(it) }, enabled = on)
     if (on) {
         LocalBackgroundReach.current?.let { BatteryRow(it) }
