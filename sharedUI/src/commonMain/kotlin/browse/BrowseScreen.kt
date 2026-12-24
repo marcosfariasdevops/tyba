@@ -278,8 +278,7 @@ internal fun BrowseScreen(session: BrowseViewModel, onPlay: (PlayItem) -> Unit) 
     val everything = searchable.map { it.key }
     val own = if (channelsOf == null) homeScope(type, searchable, view.state) else searchable.filter { it.extensionId == channelsOf }.map { it.key }
     val whole = own.isEmpty() || (type == null && channelsOf == null)
-    val jointName = channelsOf?.let { sourceLabel(it, emptyList()) }
-    val typeName = type?.let { browseTypeName(it).lowercase() } ?: jointName
+    val typeName = type?.let { browseTypeName(it).lowercase() }
     // why: channels that Browse leaves out are not searched either
     val chosen = own.size.takeIf { channelsOf != null && it > 0 }
     val hint = when {

@@ -23,6 +23,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -85,7 +86,7 @@ import org.jetbrains.compose.resources.stringResource
 
 /**
  * The channels chosen in the app's own sources as Browse shows them together (docs/ui.md): the [creators] of each source that has any, null until they load, and
- * the source [picked] in place of a type. [news] is what waits of every follow, read only while one is picked.
+ * the source [picked] in place of a type. [news] is what waits of every follow, read only while there is such a source.
  */
 @Immutable
 internal data class JointUi(val picked: String? = null, val creators: Map<String, List<CreatorRef>>? = null, val news: Map<SubKey, FollowNews>? = null) {
@@ -131,6 +132,8 @@ internal fun JointChannels(joint: JointUi, shelves: JointShelves, env: ShelfEnv,
     val media = ChannelMediaEvents(events.menu, events.links, events.onPlay, { picture = it }, {}, {}, events.onSfwOff)
     val videoView = rememberMediaView(source, null, shelves.videos, MediaLayout.GRID, gate, null, media)
     val pictureView = rememberMediaView(source, null, shelves.pictures, MediaLayout.GRID, gate, null, media)
+    val fillsVideos = fills(videoView)
+    val fillsPictures = fills(pictureView)
     val margin = LocalGridMargin.current
     val columns = ((env.width - margin * 2) / CARD_WIDTH).toInt().coerceIn(1, 3)
     val channels = joint.creators?.get(source).orEmpty().filter { gate.shows(source, gate.creatorRating(source, it.id)) }
@@ -152,18 +155,31 @@ internal fun JointChannels(joint: JointUi, shelves: JointShelves, env: ShelfEnv,
             if (shown.size < channels.size) {
                 item(key = "channels-all") { TextButton({ all = true }, Modifier.padding(horizontal = margin)) { Text(stringResource(Res.string.browse_channels_all, channels.size)) } }
             }
-            shelf("videos", Res.string.browse_channels_videos, videoView, { nav.openJointMedia(JointMediaRoute(source, MediaFilter.VIDEOS)) }) {
+            shelf("videos", Res.string.browse_channels_videos, videoView, fillsVideos, { nav.openJointMedia(JointMediaRoute(source, MediaFilter.VIDEOS)) }) {
                 val items = remember(videoView.days) { videoView.days.flatMap { it.second }.take(SHELF).flatMap { post -> post.pieces.mapNotNull { it.item } }.map { SourcedItem(source, it) } }
-                ShelfRow(FeedState(items, loading = videos.posts == null), ContentType.VIDEO, env)
+                ShelfRow(FeedState(items, loading = videos.posts == null || (items.isEmpty() && fillsVideos)), ContentType.VIDEO, env)
             }
-            shelf("pictures", Res.string.browse_channels_pictures, pictureView, { nav.openJointMedia(JointMediaRoute(source, MediaFilter.PICTURES)) }) { PictureRow(pictureView, env.width) }
+            shelf("pictures", Res.string.browse_channels_pictures, pictureView, fillsPictures, { nav.openJointMedia(JointMediaRoute(source, MediaFilter.PICTURES)) }) { PictureRow(pictureView, fillsPictures, env.width) }
         }
     }
     picture?.let { shownPicture -> PictureViewer(shownPicture, source) { picture = null } }
 }
 
-/** One shelf of what [view] shows, titled [title]; one with nothing in it is left out, and one that the gate emptied says so. */
-private fun LazyGridScope.shelf(key: String, title: StringResource, view: ChannelMediaView, onAll: () -> Unit, row: @Composable () -> Unit) {
+/**
+ * Asks for more of [view] while the gate leaves its shelf short, true until that is over: a page is cut before the gate, so one busy channel that it hides
+ * can take all of it. What it hides may have no end, so [FILL] posts are enough to look through.
+ */
+@Composable
+private fun fills(view: ChannelMediaView): Boolean {
+    val state = view.state
+    val loaded = state.posts?.size ?: return false
+    val short = view.days.sumOf { it.second.size } < SHELF && loaded < FILL && state.error == null && (view.more || state.loadingMore)
+    SideEffect(short, loaded, state.loading) { if (short && !state.loading) view.list.loadMore() }
+    return short
+}
+
+/** One shelf of what [view] shows, titled [title]; one with nothing in it is left out, and one that the gate emptied says so, once it no longer [fills]. */
+private fun LazyGridScope.shelf(key: String, title: StringResource, view: ChannelMediaView, fills: Boolean, onAll: () -> Unit, row: @Composable () -> Unit) {
     val state = view.state
     val error = state.error
     val hiddenBy = view.hiddenBy
@@ -173,7 +189,7 @@ private fun LazyGridScope.shelf(key: String, title: StringResource, view: Channe
             ShelfHeader(stringResource(title), null, null) { if (state.posts != null) TextButton(onAll) { Text(stringResource(Res.string.browse_see_all)) } }
             if (error != null) BrowseInlineError(error, onRetry = view.list::refresh)
             when {
-                hiddenBy != null -> GateHidNote(hiddenBy)
+                hiddenBy != null && !fills -> GateHidNote(hiddenBy)
                 state.posts != null || error == null -> row()
             }
         }
@@ -181,14 +197,14 @@ private fun LazyGridScope.shelf(key: String, title: StringResource, view: Channe
 }
 
 @Composable
-private fun PictureRow(view: ChannelMediaView, width: Dp) {
+private fun PictureRow(view: ChannelMediaView, fills: Boolean, width: Dp) {
     val margin = LocalGridMargin.current
     val tile = shelfCardWidth(CardShape.SQUARE, null, width - margin * 2, Spacing.sm, !LocalShell.current.window.atLeastMedium)
     val posts = view.days.flatMap { it.second }.take(SHELF)
     val row = rememberLazyListState()
     HorizontalScrollFrame(row) {
         LazyRow(state = row, contentPadding = PaddingValues(horizontal = margin), horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-            if (view.state.posts == null) {
+            if (view.state.posts == null || (posts.isEmpty() && fills)) {
                 items(TILES) { SkeletonBlock(Modifier.width(tile).aspectRatio(CardShape.SQUARE.aspect), MaterialTheme.shapes.medium) }
             } else {
                 items(posts, key = { it.id }) { MediaTile(view, it, Modifier.width(tile)) }
@@ -204,4 +220,7 @@ private const val FEW_ROWS = 4
 
 /** How many posts a shelf has before "See all". */
 private const val SHELF = 20
+
+/** How many posts a shelf looks through for the ones it shows. */
+private const val FILL = 600
 private const val TILES = 8
