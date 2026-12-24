@@ -9,7 +9,7 @@ Users want to keep someone holding their phone or sitting at their computer from
 - One optional lock over the whole UI; it hides the UI and does not encrypt.
 - Android and iOS use the device credential, never an app secret.
 - The desktop uses an in-app PIN or password, rate limited, with a one-time recovery code.
-- OS prompts sit behind one port; Windows Hello or Touch ID would be later adapters, and any helper or Flatpak permission they need takes its own ADR.
+- OS prompts sit behind one port; Windows Hello or Touch ID on the Mac would be later adapters, and any helper or Flatpak permission they need takes its own ADR.
 - Locking never stops playback, downloads or refreshes, and nothing new starts from outside while locked.
 - Lock settings are device-local, so backups neither carry nor restore a lock.
 - Details: [docs/ui.md](../ui.md).

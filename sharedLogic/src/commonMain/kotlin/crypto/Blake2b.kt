@@ -45,7 +45,7 @@ internal fun blake2b(input: ByteArray, size: Int): ByteArray {
         start += BLOCK_BYTES
         compress(state, words, start.toLong(), last = false)
     }
-    val rest = input.copyOfRange(start, input.size).copyOf(BLOCK_BYTES)
+    val rest = ByteArray(BLOCK_BYTES).also { input.copyInto(it, 0, start) }
     for (i in words.indices) words[i] = rest.longLe(i * Long.SIZE_BYTES)
     compress(state, words, input.size.toLong(), last = true)
     rest.fill(0)

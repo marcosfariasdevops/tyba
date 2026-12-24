@@ -15,8 +15,10 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.webViewScriptStateKe
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.goOnlyThrough
 import kotlinx.cinterop.ExperimentalForeignApi
 import kotlinx.cinterop.readValue
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
 import platform.CoreGraphics.CGRectZero
 import platform.Foundation.NSDate
@@ -40,18 +42,27 @@ private const val MILLIS = 1000L
 
 private val json = Json { ignoreUnknownKeys = true }
 
+private const val RULES_PREFIX = "tyba-"
+
 /**
  * One WKWebView of an extension, on a store of its own in memory, so nothing of it stays once it closes (ADR 0003). All its traffic goes through the
- * session's proxy, and a page loads only what [WebViewRules] lets through. For the main thread only.
+ * session's proxy: what would go past it (WebRTC, WebTransport, the system's video player, the check for known bad sites) is off. A page loads only
+ * what [WebViewRules] lets through. For the main thread only.
  */
-internal class WebPage private constructor(private val policy: WebViewPolicy, proxy: WebViewProxy, private val rules: WebViewRules, private val ruleList: String, configuration: WKWebViewConfiguration) {
+internal class WebPage private constructor(private val policy: WebViewPolicy, proxy: WebViewProxy, route: PageRoute, private val rules: WebViewRules, private val ruleList: String, configuration: WKWebViewConfiguration) {
     // why: WebKit keeps only a weak reference to it
-    private val delegate = PageDelegate(proxy, rules)
-    val view = WKWebView(CGRectZero.readValue(), configuration).apply { navigationDelegate = delegate }
+    private val delegate = PageDelegate(proxy, route, rules)
+    val view = WKWebView(CGRectZero.readValue(), configuration).apply {
+        navigationDelegate = delegate
+        UIDelegate = delegate
+        // why: a preview can leave for the browser
+        allowsLinkPreview = false
+    }
 
-    /** Follows the page: the address it was refused, null once another one shows, and that what it shows changed. */
-    fun watch(onBlocked: (String?) -> Unit, onChange: () -> Unit) {
-        view.UIDelegate = delegate
+    /** Follows the page: the address it was refused, null once another one shows, why one did not load, and that what it shows changed. */
+    fun watch(onBlocked: (String?) -> Unit, onFailed: (String) -> Unit, onChange: () -> Unit) {
+        delegate.opensLinks = true
+        delegate.onFailed = onFailed
         delegate.onBlocked = onBlocked
         delegate.onChange = onChange
     }
@@ -79,7 +90,7 @@ internal class WebPage private constructor(private val policy: WebViewPolicy, pr
             delay(POLL_MILLIS)
             raw = evaluate(extract)
         }
-        return raw?.let { runCatching { json.decodeFromString(WebViewPagePayload.serializer(), it) }.getOrNull() } ?: WebViewPagePayload()
+        return withContext(Dispatchers.Default) { raw?.let { runCatching { json.decodeFromString(WebViewPagePayload.serializer(), it) }.getOrNull() } } ?: WebViewPagePayload()
     }
 
     private suspend fun evaluate(script: String): String? = suspendCancellableCoroutine { answer ->
@@ -97,6 +108,7 @@ internal class WebPage private constructor(private val policy: WebViewPolicy, pr
     fun address(payload: WebViewPagePayload): String? = listOfNotNull(payload.url, view.URL?.absoluteString).firstOrNull(policy::isUrlAllowed)
 
     fun close() {
+        delegate.forget()
         view.stopLoading()
         view.navigationDelegate = null
         view.UIDelegate = null
@@ -109,20 +121,50 @@ internal class WebPage private constructor(private val policy: WebViewPolicy, pr
         suspend fun open(policy: WebViewPolicy, proxy: WebViewProxy, cookies: List<WebViewCookie>, startScript: String? = null): WebPage {
             val rules = WebViewRules(policy)
             val store = WKWebsiteDataStore.nonPersistentDataStore()
-            store.goOnlyThrough(proxy.port, proxy.user, proxy.password)
+            val route = PageRoute(store, proxy)
+            route.renew()
             val configuration = WKWebViewConfiguration()
             configuration.websiteDataStore = store
             configuration.preferences.javaScriptCanOpenWindowsAutomatically = false
-            configuration.allowsInlineMediaPlayback = true
-            startScript?.let { configuration.userContentController.addUserScript(WKUserScript(it, WKUserScriptInjectionTime.WKUserScriptInjectionTimeAtDocumentStart, forMainFrameOnly = false)) }
+            configuration.preferences.fraudulentWebsiteWarningEnabled = false
+            configuration.preferences.leaveOutWhatPassesTheProxy()
+            if (startScript != null) {
+                configuration.userContentController.addUserScript(WKUserScript(startScript, WKUserScriptInjectionTime.WKUserScriptInjectionTimeAtDocumentStart, forMainFrameOnly = false))
+            }
             for (cookie in cookies.filter(policy::isCookieAllowed).mapNotNull(::httpCookie)) {
                 suspendCancellableCoroutine { answer -> store.httpCookieStore.setCookie(cookie) { answer.resume(Unit) } }
             }
-            val name = "tyba-${NSUUID().UUIDString}"
+            removeLeftoverRules()
+            val name = "$RULES_PREFIX${NSUUID().UUIDString}"
             configuration.userContentController.addContentRuleList(compileRules(name, rules.contentRules()))
-            return WebPage(policy, proxy, rules, name, configuration)
+            return WebPage(policy, proxy, route, rules, name, configuration)
         }
     }
+}
+
+/** Hands a page's [store] the loopback [proxy], which changes: iOS takes its socket from a suspended app, and the one in its place has another port and password. */
+internal class PageRoute(private val store: WKWebsiteDataStore, private val proxy: WebViewProxy) {
+    private var given: Pair<Int, String>? = null
+
+    /** Gives the store the proxy as it is now, unless it has it; throws when there is none. */
+    fun renew() {
+        val now = proxy.port to proxy.password
+        if (now == given) return
+        store.goOnlyThrough(now.first, proxy.user, now.second)
+        given = now
+    }
+}
+
+private var sweptRules = false
+
+/** Drops the lists of an app that ended with a page open: WebKit keeps them on disk, and they name the extension's sites. */
+private suspend fun removeLeftoverRules() {
+    if (sweptRules) return
+    sweptRules = true
+    val names = suspendCancellableCoroutine { answer ->
+        WKContentRuleListStore.defaultStore()?.getAvailableContentRuleListIdentifiers { answer.resume(it.orEmpty()) } ?: answer.resume(emptyList<Any?>())
+    }
+    for (name in names) if (name is String && name.startsWith(RULES_PREFIX)) removeRules(name)
 }
 
 private suspend fun compileRules(name: String, rules: String): WKContentRuleList = suspendCancellableCoroutine { answer ->
