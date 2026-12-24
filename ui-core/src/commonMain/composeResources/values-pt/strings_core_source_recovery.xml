@@ -10,4 +10,8 @@
     <string name="source_recovery_browser_error">Não foi possível abrir o navegador.</string>
     <string name="source_recovery_webview_unavailable">Nenhum navegador está disponível neste aparelho.</string>
     <string name="source_recovery_other">A fonte não conseguiu concluir a requisição.</string>
+    <string name="source_recovery_account">O Telegram não está conectado neste aparelho.</string>
+    <string name="source_recovery_account_action">Conectar o Telegram</string>
+    <string name="source_recovery_not_chosen">Você não escolheu este canal do Telegram neste aparelho.</string>
+    <string name="source_recovery_not_chosen_action">Escolher canais</string>
 </resources>

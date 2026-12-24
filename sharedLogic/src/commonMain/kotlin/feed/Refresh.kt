@@ -25,6 +25,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.key
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.distractions.Surface
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.distractions.candidate
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.distractions.distractionsNow
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.BuiltInFailure
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.CALL_TIMEOUT_MILLIS
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.CallOutcome
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ContentGatekeeper
@@ -35,6 +36,10 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.SourceCalls
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.SourceErrorKind
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.diagnoseSourceError
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.errorText
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.isBuiltInSource
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.missingSetup
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.setupMissing
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.storedError
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.groups.GroupRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.inbox.InboxRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.medialink.Copies
@@ -66,6 +71,10 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collect
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
@@ -212,7 +221,22 @@ internal class Refresh(
         failureMap.update { before -> if (before.keys.all { it in keys }) before else before.filterKeys { it in keys } }
     }
 
+    // why: connecting an account or choosing a channel heals what lacked it, and a sign-out marks what needs it, without waiting for a round
+    private suspend fun recheckBuiltIns(there: Set<String>) {
+        for (sub in db.subscriptions().list()) if (isBuiltInSource(sub.source) && (sub.source !in there || sub.lastError?.setupMissing() != null)) one(sub.source, sub.creatorId)
+    }
+
     init {
+        scope.launch {
+            sourceCalls.builtInSources.map { all -> all.mapTo(HashSet()) { it.extensionId to it.sourceId } }.distinctUntilChanged().drop(1).collectLatest { now ->
+                runCatchingContained {
+                    recheckBuiltIns(now.mapTo(HashSet()) { it.first })
+                }.onFailure { e ->
+                    CrashReports.error("refresh", e)
+                    // why: the next round checks them too
+                }
+            }
+        }
         scope.launch {
             db.subscriptions().observe().collect { subs -> retainFailures(subs.filter { it.lastError != null }.mapTo(HashSet()) { it.key }) }
         }
@@ -331,15 +355,17 @@ internal class Refresh(
         rememberFailure(key, null, null)
         var items = emptyList<FeedItem>()
         var cause: Throwable? = null
+        var stored: String? = null
         val error = runCatchingExceptions {
             items = if (source == RSS_SOURCE) uploads.rss(sub) else sourceCalls.callSource(source) { rt -> uploads.of(rt, sub) }
             null
         }.getOrElse { e ->
             cause = e
+            stored = e.storedError()
             e.errorText()
         }
         RefreshWrites(this).run {
-            add(sub, items, error)
+            add(sub, items, stored)
             flush()
         }
         rememberFailure(key, error, cause)
@@ -427,10 +453,11 @@ private class Round(
     }
 
     private suspend fun fail(sub: Subscription, error: String, cause: Throwable? = null) {
-        writes.add(sub, emptyList(), error)
+        writes.add(sub, emptyList(), cause?.storedError() ?: error)
         refresh.rememberFailure(sub.key, error, cause)
         lock.withLock { failed[sub.key] = error }
-        advance(sub, 1, false)
+        // why: a device without the account is no sign that the source is overloaded
+        advance(sub, 1, false.takeIf { missingSetup(cause) == null })
     }
 
     suspend fun run(): RefreshResult {
@@ -474,8 +501,9 @@ private class Round(
                     CallOutcome.Ok -> ok(sub, fetched)
 
                     is CallOutcome.Failed -> {
-                        val wait = refresh.pacers.blockedFor(source)
-                        if (wait > CALL_TIMEOUT_MILLIS) {
+                        val pause = (outcome.cause as? BuiltInFailure)?.pause?.inWholeMilliseconds
+                        val wait = maxOf(refresh.pacers.blockedFor(source), pause ?: 0)
+                        if (pause != null || wait > CALL_TIMEOUT_MILLIS) {
                             val retryAt = refresh.clock() + wait
                             lock.withLock { tallies.getValue(source).retryAt = retryAt }
                             writes.add(sub, emptyList(), sourceLimitError(retryAt))

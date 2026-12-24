@@ -16,6 +16,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
+import okio.IOException
 
 // why: an extension's id starts with a letter or a digit (requireLoadable), so nothing installed, restored or synced can have an id with this mark
 private const val BUILT_IN_MARK = '@'
@@ -61,6 +62,9 @@ public interface BuiltInSources {
      */
     public suspend fun open(sourceId: String?): ExtensionRuntime?
 
+    /** Why there are no [sources], for the person to act on, as a [BuiltInFailure]. Null reads as an extension that is not installed. */
+    public suspend fun absence(): IOException? = null
+
     /**
      * What plays [itemId] when it reaches the players through the app rather than from an address of its own: the caller closes
      * [ResolvedMedia.arriving]. Null when it plays as a source's streams do, through [open]. It is never asked for a download.
@@ -103,6 +107,9 @@ public class BuiltInSourceRegistry internal constructor(
 
     /** Opens [sourceId] of [id]; null when it is not there now. */
     internal suspend fun open(id: String, sourceId: String?): ExtensionRuntime? = if (of(id).pick(sourceId) == null) null else byId.getValue(id).open(sourceId)
+
+    /** See [BuiltInSources.absence]. */
+    internal suspend fun absence(source: String): IOException? = byId[parseSourceKey(source).first]?.absence()
 
     // why: a provider speaks only for its own id
     private fun BuiltInSources.own(): Flow<List<BrowseSource>> = sources.map { all -> all.filter { it.extensionId == id } }

@@ -30,6 +30,7 @@ import io.gitlab.marcosfariasdev.tyba.featuresubscriptions.resources.failed_retr
 import io.gitlab.marcosfariasdev.tyba.featuresubscriptions.resources.subs_source_missing
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Subscription
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.key
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.setupMissing
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.AppBar
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Avatar
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ConfirmDialog
@@ -37,11 +38,13 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.ContextMenuBox
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.EmptyState
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalNotices
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalShell
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.SetUpSource
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SettingRow
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SettingsGroup
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SettingsPage
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Sizes
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Tip
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.diagnosticFor
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.show
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.sourceLabel
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.text
@@ -106,15 +109,17 @@ private fun FailedSubscriptionsContent(
                                 onAskUnsubscribe(sub)
                             })
                         }
+                        val setup = sub.lastError?.setupMissing()
+                        val why = setup?.let { stringResource(diagnosticFor(it)) } ?: sub.lastError.orEmpty().lineSequence().first()
                         ContextMenuBox(items) { right ->
                             SettingRow(
                                 sub.name,
-                                hint = "$source · ${sub.lastError.orEmpty().lineSequence().first()}",
+                                hint = "$source · $why",
                                 modifier = right.testTag("failed-row"),
                                 leading = { Avatar(sub.name, sub.avatar, source = sub.source) },
                             ) {
                                 if (busy) LoadingIndicator(Modifier.size(Sizes.avatar / 2))
-                                TextButton(enabled = !busy, onClick = { onRetry(sub) }) { Text(stringResource(SubscriptionsRes.string.failed_retry)) }
+                                if (setup != null) SetUpSource(setup) else TextButton(enabled = !busy, onClick = { onRetry(sub) }) { Text(stringResource(SubscriptionsRes.string.failed_retry)) }
                                 Box {
                                     Tip(stringResource(CoreRes.string.common_more)) { IconButton({ menu = true }) { Icon(Icons.Default.MoreVert, stringResource(CoreRes.string.common_more)) } }
                                     DropdownMenu(menu, { menu = false }) { items { menu = false } }

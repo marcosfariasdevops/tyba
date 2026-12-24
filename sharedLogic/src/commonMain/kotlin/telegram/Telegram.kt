@@ -267,6 +267,9 @@ public class Telegram(
         }
     }
 
+    /** Stops the library now when nothing uses it, for a background job whose process may be frozen before the wait of a run is over. */
+    public suspend fun rest(): Unit = lock.withLock { run?.let { if (it.holders == 0 && signing.value == null) end(it) } }
+
     private suspend fun hold(): Run = lock.withLock {
         val session = prefs.prefValue(TelegramSessionPref) ?: throw TelegramSignedOutException()
         val key = prefs.prefValue(TelegramKeyPref) ?: throw TelegramSignedOutException()

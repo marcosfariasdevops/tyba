@@ -10,8 +10,10 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.FeedSection
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Item
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Page
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.BrowseSource
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.BuiltInFailure
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.BuiltInSources
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ExtensionRuntime
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.SourceErrorKind
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.SourceFile
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.effectiveRating
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.FileServer
@@ -50,7 +52,14 @@ private val BOOK_FILES = setOf("epub", "fb2", "md", "txt")
 private val OPENED_FILES = VIDEO_FILES + AUDIO_FILES + BOOK_FILES + "m4b"
 
 /** A channel or a message is not there for this account any more, or was never chosen. */
-public class TelegramGoneException(message: String) : IOException(message)
+public open class TelegramGoneException(message: String) : IOException(message)
+
+/** The person did not choose this channel on this device: it may come from another device, or was taken out here. */
+public class TelegramNotChosenException :
+    TelegramGoneException("This Telegram channel is not among the chosen ones"),
+    BuiltInFailure {
+    override val kind: SourceErrorKind get() = SourceErrorKind.NOT_CHOSEN
+}
 
 /** The picked channels as sources of the app (ADR 0029): each is one source and one creator, and an item is one message with media. */
 public class TelegramSources(
@@ -74,6 +83,12 @@ public class TelegramSources(
     // why: stored pages would outlive a channel taken out, a changed content type and a sign-out, and travel to the paired devices (ADR 0029)
     override val keepsPages: Boolean get() = false
 
+    override suspend fun absence(): IOException? = when (telegram.state.first()) {
+        TelegramState.Unavailable -> null
+        is TelegramState.SignedIn -> TelegramNotChosenException()
+        else -> TelegramSignedOutException()
+    }
+
     /** A video or a sound; a book is opened by its reader. */
     override suspend fun play(itemId: String): ResolvedMedia? = playback?.let { TelegramRuntime(telegram, telegram.picks.first(), null).play(itemId, it) }
 
@@ -84,7 +99,7 @@ public class TelegramSources(
 
 private class TelegramRuntime(private val telegram: Telegram, private val picks: List<TelegramPick>, override val sourceId: String?) : ExtensionRuntime {
     // why: an id may come from sync, a backup or a watch together host, and only what the person chose is read (ADR 0029)
-    private fun chosen(channel: String?): TelegramPick = picks.firstOrNull { channel == null || it.id.toString() == channel } ?: throw TelegramGoneException("This Telegram channel is not among the chosen ones")
+    private fun chosen(channel: String?): TelegramPick = picks.firstOrNull { channel == null || it.id.toString() == channel } ?: throw TelegramNotChosenException()
 
     override suspend fun search(query: String, cursor: String?): Page<Item> = chosen(sourceId).let { mixed(it, TelegramMediaKind.entries, query.trim(), cursor) }
 

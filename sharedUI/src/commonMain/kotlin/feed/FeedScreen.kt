@@ -77,6 +77,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.InstalledExtension
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.SubKey
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Subscription
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.SubscriptionKind
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.BuiltInFailure
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ContentVisibility
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ExtensionRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.HiddenBy
@@ -984,7 +985,14 @@ private fun FeedRecoveryNotices(
             .padding(horizontal = Spacing.gutter, vertical = Spacing.xs),
         verticalArrangement = Arrangement.spacedBy(Spacing.sm),
     ) {
-        shown.forEach { (key, cause) ->
+        // why: one page sets up what is missing for every channel of the source, so it is said once
+        val (setup, failed) = shown.entries.partition { it.value is BuiltInFailure }
+        for ((key, cause) in setup.distinctBy { it.key.source to diagnoseSourceError(it.value) }) {
+            Surface(Modifier.fillMaxWidth().testTag("feed-setup-${key.source}"), shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.surfaceContainerHigh) {
+                SourceRecovery(cause, { onRetry(key.source, key.creatorId) }, extensions, device)
+            }
+        }
+        failed.forEach { (key, cause) ->
             val sub = subs.firstOrNull { it.source == key.source && it.creatorId == key.creatorId }
             Surface(
                 Modifier.fillMaxWidth().testTag("feed-recovery-${key.source}/${key.creatorId}"),

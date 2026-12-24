@@ -12,7 +12,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TybaDatabase
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.key
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ExtensionRuntime
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.SourceCalls
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.errorText
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.storedError
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.FeedRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.FeedWrites
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.RssFeeds
@@ -121,7 +121,7 @@ internal class RoomSubscriptionRepository(
             }
             null
         }.getOrElse { e ->
-            e.errorText()
+            e.storedError()
         }
         db.subscriptions().setRefreshed(source, creator.id, now, error)
         if (error == null) groupRepository.categorizeLater()

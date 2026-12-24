@@ -55,6 +55,13 @@ public class SourceCalls internal constructor(
     @PublishedApi
     internal suspend fun open(source: String, sourceId: String?): ExtensionRuntime? = if (isBuiltInSource(source)) builtIns.open(source, sourceId) else extensions.openRuntime(source, sourceId)
 
+    /** Why [open] found no [source]: what the app's own source says, else [notInstalled]. */
+    @PublishedApi
+    internal suspend fun absence(source: String): Throwable = builtIns.absence(source) ?: notInstalled(source)
+
+    /** Every built-in source there is now, again on each change. */
+    internal val builtInSources: Flow<List<BrowseSource>> get() = builtIns.sources
+
     /**
      * [rt], opened for [source] (under [sourceId]), with the host's text picking (ADR 0026): raw results are seeded into the variant cache and
      * then passed through [chooseText] before any caller sees or stores them. A built-in source gets the user's [ContentFilter] here too, which
@@ -91,14 +98,14 @@ public class SourceCalls internal constructor(
     }
 
     /**
-     * Runs [block] on [source]'s runtime, opened for this call and closed after (also on failure or cancellation). Not there: throws [notInstalled].
+     * Runs [block] on [source]'s runtime, opened for this call and closed after (also on failure or cancellation). Not there: throws its [absence].
      * A failure that looks like a block runs [block] once more through a paired device ([SourceRelay.reroute]).
      */
     public suspend inline fun <T> callSource(source: String, sourceId: String? = null, block: (ExtensionRuntime) -> T): T {
         val watch = relay.watch(source)
         while (true) {
             runCatchingExceptions {
-                (open(source, sourceId) ?: throw notInstalled(source)).use { rt -> block(prepare(rt, source, sourceId)) }.also { relay.succeeded(watch) }
+                (open(source, sourceId) ?: throw absence(source)).use { rt -> block(prepare(rt, source, sourceId)) }.also { relay.succeeded(watch) }
             }.fold(
                 onSuccess = { return it },
                 // why: the failure is reported, never fatal here; a cancellation is not caught
@@ -130,7 +137,7 @@ public class SourceCalls internal constructor(
 
     /**
      * Opens [source] once and runs [each] for every item in order; one item's failure does not stop the rest.
-     * Not installed: every item is [CallOutcome.NotInstalled]. Opening throws: every item is [CallOutcome.Failed] with that text and cause.
+     * Not installed: every item is [CallOutcome.NotInstalled], or [CallOutcome.Failed] when a built-in source says why it is absent. Opening throws: every item is [CallOutcome.Failed] with that text and cause.
      * [onOutcome] runs after each item. CancellationException always propagates, and so does a fatal Error ([isFatal]), after its item's outcome; the runtime is closed at the end.
      */
     public suspend fun <K> forEachOfSource(
@@ -149,7 +156,8 @@ public class SourceCalls internal constructor(
             return
         }
         if (opened == null) {
-            for (k in items) onOutcome(k, CallOutcome.NotInstalled)
+            val outcome = builtIns.absence(source)?.let { CallOutcome.Failed(it.errorText(), it) } ?: CallOutcome.NotInstalled
+            for (k in items) onOutcome(k, outcome)
             return
         }
         opened.use {
