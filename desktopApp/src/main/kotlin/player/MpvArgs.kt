@@ -1,6 +1,7 @@
 package io.gitlab.marcosfariasdev.tyba.desktop.player
 
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.isWebUrl
+import java.util.Locale
 
 // why: mpv's ytdl_hook joins separate YouTube video/audio streams the same way; %len% quoting keeps URLs with ';' or ',' intact.
 internal fun edlOf(vararg urls: String) = "edl://" + urls.joinToString(";") { "!new_stream;!no_clip;!no_chapters;%${it.toByteArray().size}%$it" }
@@ -22,6 +23,20 @@ internal data class MpvTrack(
     val bitsPerSecond: Long? = null,
 )
 
+// why: ISO 639-2 gives these languages a second, bibliographic code, which Matroska files use and Java does not list
+private val BIBLIOGRAPHIC = mapOf(
+    "alb" to "sq", "arm" to "hy", "baq" to "eu", "bur" to "my", "chi" to "zh", "cze" to "cs", "dut" to "nl", "fre" to "fr", "geo" to "ka", "ger" to "de",
+    "gre" to "el", "ice" to "is", "mac" to "mk", "may" to "ms", "per" to "fa", "rum" to "ro", "slo" to "sk", "tib" to "bo", "wel" to "cy",
+)
+
+private val TWO_LETTER: Map<String, String> = Locale.getISOLanguages().associateBy { Locale.of(it).isO3Language } + BIBLIOGRAPHIC
+
+/** [tag] with its three-letter language as the two-letter code the app compares languages by; as it came when the language has none. */
+private fun shortLanguage(tag: String): String {
+    val language = tag.takeWhile { it.isLetter() }
+    return TWO_LETTER[language.lowercase()]?.let { it + tag.drop(language.length) } ?: tag
+}
+
 internal fun parseTracks(get: (String) -> String?): List<MpvTrack> {
     val n = get("track-list/count")?.toIntOrNull() ?: return emptyList()
     return (0 until n).mapNotNull { i ->
@@ -30,7 +45,7 @@ internal fun parseTracks(get: (String) -> String?): List<MpvTrack> {
         MpvTrack(
             id,
             get(p + "type") ?: "",
-            get(p + "lang"),
+            get(p + "lang")?.let(::shortLanguage),
             get(p + "title"),
             get(p + "demux-h")?.toIntOrNull(),
             get(p + "external-filename"),
