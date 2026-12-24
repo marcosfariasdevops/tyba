@@ -144,7 +144,8 @@ class JointChannelsTest : UiTest() {
     }
 
     @Test fun whatTheGateHidesDoesNotTakeThePlaceOfWhatItShows() = runComposeUiTest(1280, 1000) {
-        posts = (1..30).map { video("n$it", buses) } + video("v1", harbor).copy(publishedAtMillis = 1_000) + picture("p2", buses)
+        // why: more than a page of the joint list, which is cut before the gate
+        posts = (1..130).map { video("n$it", buses) } + video("v1", harbor).copy(publishedAtMillis = 1_000) + picture("p2", buses)
         val adult = sourceKey(OWN, "buses")
         open(ContentGate(sfwMode = true, style = SfwStyle.HIDE, adultSources = setOf(adult), builtInSources = setOf(adult)))
         pick()
