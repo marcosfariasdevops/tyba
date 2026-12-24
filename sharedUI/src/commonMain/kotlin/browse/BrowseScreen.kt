@@ -172,7 +172,8 @@ internal fun BrowseFrame(
     }
     val view = st.view(false)
     // why: a search made for another page is that page's to show, also while this one slides away
-    val searching = view.searching && session.place == place
+    // why: with nothing left to ask, as when SFW mode hides the page's source, the page says why instead of keeping that source's results
+    val searching = view.searching && session.place == place && keys.isNotEmpty()
     DisposableEffect(Unit) { onDispose { session.closeSuggestions() } }
     val bar = rememberSearchBarState()
     if (place == BrowsePlace.Home) {
