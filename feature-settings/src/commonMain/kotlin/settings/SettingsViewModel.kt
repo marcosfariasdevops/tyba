@@ -35,6 +35,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.TunnelState
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefStore
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.stream.StreamRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.subscriptions.SubscriptionRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.torrent.TorrentAccess
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.torrent.Torrents
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.LoopbackRedirect
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.TrackerClient
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.TrackerConfig
@@ -79,6 +81,7 @@ class SettingsViewModel(
     private val downloads: DownloadManager,
     private val books: LocalBookRepository,
     private val platform: PlayerPlatform,
+    torrents: Torrents,
     // why: work a page starts that must outlive it (the downloads move, a restore from the removed list) runs here, not in viewModelScope
     private val background: CoroutineScope,
     private val clock: () -> Long,
@@ -91,6 +94,7 @@ class SettingsViewModel(
     override val metered: StateFlow<Boolean> = device.metered
     override val tunnelState: StateFlow<TunnelState> = tunnel.state
     override val updates: StateFlow<UpdatesState> = feed.updates
+    override val torrentAccess: Flow<TorrentAccess>? = if (torrents.available) torrents.access else null
     override val offersSystemLevels: Boolean get() = platform.levels.offersSystem
     override val offersAudioFilters: Boolean get() = platform.engine.audioFilters
 

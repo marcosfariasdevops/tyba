@@ -1,0 +1,13 @@
+package io.gitlab.marcosfariasdev.tyba.sharedlogic.torrent
+
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.BackgroundScope
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.CacheDir
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.files.systemFileSystem
+import org.koin.core.module.Module
+import org.koin.dsl.module
+
+/** The torrents of the app ([Torrents], ADR 0028) over the platform's [TorrentEngine] and [TorrentBridge], when its module binds them. */
+// why: a getter, so each graph gets its own module (see repositoryModule)
+public val torrentModule: Module get() = module {
+    single { Torrents(get(), get(), get(), get(BackgroundScope), get<okio.Path>(CacheDir) / "torrents", systemFileSystem(), getOrNull(), getOrNull()) }
+}

@@ -12,6 +12,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.androidDatabaseModule
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.androidSyncHost
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.androidTunnel
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.DownloadHost
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.AppNetwork
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.LoopbackProxies
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.NetworkEngine
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.OkHttpNetworkEngine
@@ -22,6 +23,10 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.secrets.SecretVault
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.JsseSyncSockets
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncHost
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncSockets
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.torrent.JlibtorrentEngine
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.torrent.SocksBridge
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.torrent.TorrentBridge
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.torrent.TorrentEngine
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.LoopbackRedirects
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.SocketLoopbackRedirects
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.TrackerClient
@@ -61,6 +66,8 @@ internal val androidModule: Module get() = module {
     single<NetworkEngine.Factory> { OkHttpNetworkEngine }
     single<LoopbackProxies> { SocketLoopbackProxies(get()) }
     single<Tunnel> { androidTunnel(androidContext(), get()) }
+    single<TorrentEngine> { JlibtorrentEngine() }
+    single<TorrentBridge> { SocksBridge(get<AppNetwork>()::dialLikeApp) }
     single {
         AndroidStart(
             context = androidContext(),

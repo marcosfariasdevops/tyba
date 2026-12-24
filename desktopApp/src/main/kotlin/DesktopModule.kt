@@ -1,6 +1,7 @@
 package io.gitlab.marcosfariasdev.tyba.desktop
 
 import androidx.compose.ui.window.WindowState
+import com.sun.jna.Platform
 import io.gitlab.marcosfariasdev.tyba.desktop.download.DesktopDownloadHost
 import io.gitlab.marcosfariasdev.tyba.desktop.player.DesktopPlayerPlatform
 import io.gitlab.marcosfariasdev.tyba.desktop.secrets.desktopSecretVault
@@ -27,6 +28,10 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.secrets.SecretVault
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.JsseSyncSockets
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncHost
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncSockets
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.torrent.JlibtorrentEngine
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.torrent.SocksBridge
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.torrent.TorrentBridge
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.torrent.TorrentEngine
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.LoopbackRedirects
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.SocketLoopbackRedirects
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.TrackerClient
@@ -62,6 +67,9 @@ internal fun desktopModule(scope: CoroutineScope, appVersion: suspend () -> Stri
     single<NetworkEngine.Factory> { OkHttpNetworkEngine }
     single<LoopbackProxies> { SocketLoopbackProxies(get()) }
     single<Tunnel> { desktopTunnel(get()) }
+    // why: jlibtorrent has no build for Windows on ARM; without an engine the app says torrents are unavailable
+    if (!Platform.isWindows() || !Platform.isARM()) single<TorrentEngine> { JlibtorrentEngine() }
+    single<TorrentBridge> { SocksBridge(get<AppNetwork>()::dialLikeApp) }
     single { ProxyBridge(get(), get()) }
     single { DesktopPlayerPlatform(scope, window = window, network = get(), proxy = get<ProxyBridge>()::url) } bind PlayerPlatform::class
     single<PlayerEngine> { get<DesktopPlayerPlatform>().engine }

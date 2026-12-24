@@ -59,6 +59,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.stream.StreamRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.subscriptions.SubscriptionRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.JsseSyncSockets
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncSockets
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.torrent.Torrents
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.TrackerConfig
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.TrackingRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.views.SavedViewRepository
@@ -204,6 +205,7 @@ internal fun testSettingsViewModel(graph: TestGraph, levels: Levels = VideoDim()
     downloads = fixtureOf(graph).downloads,
     books = graph.localBooks,
     platform = TestPlatform(fixtureOf(graph).engine, levels),
+    torrents = graph.get(),
     background = graph.scope,
     clock = graph.clock,
     ioDispatcher = graph.ioDispatcher,
@@ -294,6 +296,7 @@ internal fun testAppModule(graph: TestGraph, player: PlayerUi, defaultDispatcher
     single { graph.gatekeeper }
     single { graph.tunnelControl }
     single { graph.trackerLogin }
+    single { graph.get<Torrents>() }
     single { graph.device }
     single<() -> Long>(Clock) { graph.clock }
     single<GroupRepository> { graph.groups }

@@ -69,6 +69,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.subscriptions.RoomSubscription
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.subscriptions.SubscriptionRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.syncModule
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.titles.titlesModule
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.torrent.torrentModule
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.trackersModule
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.RoomTrackingRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.TrackingRepository
@@ -264,7 +265,7 @@ public val playerModule: Module get() = module {
 
 /**
  * The Koin modules of the graph below the UI (ADR 0002): [coreModule], the app's infrastructure, then one per domain, the services' in
- * their feature packages and [startupModule] for the app's start-up. The `SyncHost`, the WireGuard `Tunnel` where there is one, the
+ * their feature packages and [startupModule] for the app's start-up. The `SyncHost`, the WireGuard `Tunnel` and the `TorrentEngine` where there is one, the
  * `PlayerEngine`, the `DownloadHost`, [AppScope] and the paths [coreModule] names come from the entry point's platform module.
  */
 // why: a getter, so each graph that takes the list gets fresh modules (see repositoryModule)
@@ -274,6 +275,7 @@ public val sharedLogicModules: List<Module> get() = listOf(
     syncModule,
     watchModule,
     networkModule,
+    torrentModule,
     trackersModule,
     integrationsModule,
     titlesModule,

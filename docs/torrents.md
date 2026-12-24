@@ -26,8 +26,8 @@ flowchart LR
 
 | The app's network | How the engine connects | Off |
 |---|---|---|
-| Direct | By itself | Port mapping, local discovery |
-| SOCKS5 proxy or tunnel | Through its SOCKS5 address, names unresolved | Also the DHT, WebSocket trackers and incoming connections |
+| Direct | By itself | Port mapping, local discovery, WebSocket trackers |
+| SOCKS5 proxy or tunnel | Through its SOCKS5 address, names unresolved | Also the DHT and incoming connections |
 | HTTP proxy or DNS-over-HTTPS | Through a loopback SOCKS5 server that dials as `AppNetwork` does | As above, and all UDP |
 | Proxy or tunnel down | Not at all | Everything |
 

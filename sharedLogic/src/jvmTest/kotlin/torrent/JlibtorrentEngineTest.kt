@@ -1,0 +1,209 @@
+package io.gitlab.marcosfariasdev.tyba.sharedlogic.torrent
+
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.Upstream
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
+import okio.IOException
+import okio.Path.Companion.toOkioPath
+import org.junit.jupiter.api.Assumptions.assumeTrue
+import java.net.Inet4Address
+import java.net.InetAddress
+import java.net.NetworkInterface
+import java.net.ServerSocket
+import java.net.Socket
+import java.net.SocketTimeoutException
+import java.nio.file.Files
+import java.util.concurrent.ConcurrentLinkedQueue
+import kotlin.concurrent.thread
+import kotlin.test.AfterTest
+import kotlin.test.Test
+import kotlin.test.assertContentEquals
+import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
+import kotlin.time.Duration.Companion.seconds
+
+class JlibtorrentEngineTest {
+    private val swarm = Swarm()
+    private val folder = Files.createTempDirectory("tyba-jlibtorrent")
+    private val link get() = swarm.link
+    private val contents get() = swarm.contents
+
+    @AfterTest fun leaveTheSwarm() {
+        swarm.close()
+        folder.toFile().deleteRecursively()
+    }
+
+    private fun session(route: TorrentRoute, block: suspend (TorrentEngine) -> Unit) = runBlocking {
+        val engine = JlibtorrentEngine()
+        try {
+            engine.start(TorrentSetup(folder.toOkioPath() / "data", route))
+            withTimeout(60.seconds) { block(engine) }
+        } finally {
+            engine.stop()
+        }
+    }
+
+    @Test fun behindTheBridgeEveryConnectionIsDialedByTheApp(): Unit = runBlocking {
+        val dialed = ConcurrentLinkedQueue<String>()
+        val bridge = SocksBridge { host, port ->
+            dialed += host
+            Socket(host, port).let { Upstream(it, it.getInputStream()) }
+        }
+        session(bridge.open()) { engine ->
+            val target = folder.toOkioPath() / "one.bin"
+            engine.open(link).let { torrent -> torrent.download(torrent.files().first(), target) }
+            assertContentEquals(contents.values.first(), target.toFile().readBytes())
+        }
+        // why: the tracker and the person both came through it
+        assertTrue(dialed.size >= 2, "$dialed")
+        bridge.close()
+    }
+
+    @Test fun aTorrentOpenedDirectlyGoesThroughTheBridgeOnceTheRouteChanges(): Unit = runBlocking {
+        val dialed = ConcurrentLinkedQueue<Int>()
+        val from = ConcurrentLinkedQueue<Int>()
+        val bridge = SocksBridge { host, port ->
+            dialed += port
+            Socket(host, port).let {
+                from += it.localPort
+                Upstream(it, it.getInputStream())
+            }
+        }
+        session(TorrentRoute.Direct) { engine ->
+            val torrent = engine.open(link)
+            val (one, two) = torrent.files()
+            torrent.download(two, folder.toOkioPath() / "two.bin")
+            val direct = swarm.announces.size
+            engine.changeRoute(bridge.open())
+            torrent.download(one, folder.toOkioPath() / "one.bin")
+            assertContentEquals(contents.getValue(one.path), folder.resolve("one.bin").toFile().readBytes())
+            val after = swarm.announces.drop(direct)
+            assertTrue(after.isNotEmpty() && after.all { it.second in from }, "$after went around $from")
+        }
+        assertTrue(dialed.isNotEmpty())
+        // why: the goodbye would leave by the way that was just given up
+        assertTrue(swarm.announces.none { "event=stopped" in it.first })
+        assertTrue(swarm.webSocketTracker.localPort !in dialed)
+        bridge.close()
+    }
+
+    @Test fun aReaderGoesOnThroughAChangeOfRoute(): Unit = runBlocking {
+        val bridge = SocksBridge { host, port -> Socket(host, port).let { Upstream(it, it.getInputStream()) } }
+        session(TorrentRoute.Direct) { engine ->
+            val torrent = engine.open(link)
+            val file = torrent.files().first()
+            torrent.reader(file).use { reader ->
+                val part = ByteArray(1000)
+                for ((position, route) in listOf(0L to null, 1_000_000L to bridge.open(), 2_900_000L to TorrentRoute.Direct)) {
+                    route?.let { engine.changeRoute(it) }
+                    val read = reader.read(position, part)
+                    assertContentEquals(contents.getValue(file.path).copyOfRange(position.toInt(), position.toInt() + read), part.copyOf(read))
+                }
+            }
+        }
+        bridge.close()
+    }
+
+    // why: a socket tied to 127.0.0.1 reaches a proxy on this machine and none on another
+    @Test fun aProxyOnAnotherMachineIsReached(): Unit = runBlocking {
+        val here = NetworkInterface.networkInterfaces().flatMap { it.inetAddresses() }.filter { it is Inet4Address && !it.isLoopbackAddress }.findFirst().orElse(null)
+        assumeTrue(here != null)
+        ServerSocket(0, 50, here).use { proxy ->
+            val from = ConcurrentLinkedQueue<InetAddress>()
+            thread(isDaemon = true) { runCatching { while (true) proxy.accept().use { from += it.inetAddress } } }
+            session(TorrentRoute.Proxy(here.hostAddress, proxy.localPort)) { engine ->
+                engine.open(link)
+                while (from.isEmpty()) delay(50)
+                delay(1.seconds)
+            }
+            assertTrue(from.none { it.isLoopbackAddress }, "$from")
+        }
+    }
+
+    @Test fun aReaderTakesTheLeadBackOnceTheOtherCloses() = Swarm(20_000_000).use { large ->
+        session(TorrentRoute.Direct) { engine ->
+            large.slowDown(2_000_000)
+            val torrent = engine.open(large.link)
+            val file = torrent.files().first()
+            torrent.reader(file).use { first ->
+                first.read(0, ByteArray(1000))
+                torrent.reader(file).use { it.read(file.size - 1000, ByteArray(1000)) }
+                var position = 1000L
+                val part = ByteArray(16_000)
+                while (position < 1_000_000) position += first.read(position, part)
+                // why: without the lead its pieces come in any order, and nearly all of the file is there before the last of them
+                assertTrue(torrent.status.value.downloaded < file.size / 2, "${torrent.status.value}")
+            }
+        }
+    }
+
+    @Test fun aCancelledSwitchOfFilesLeavesTheTorrentUsable() = session(TorrentRoute.Direct) { engine ->
+        val torrent = engine.open(link)
+        val (one, two) = torrent.files()
+        repeat(10) { round ->
+            coroutineScope {
+                val switching = launch { torrent.download(one, folder.toOkioPath() / "dropped.bin") }
+                delay(round * 3L)
+                switching.cancel()
+            }
+        }
+        torrent.download(two, folder.toOkioPath() / "two.bin")
+        assertContentEquals(contents.getValue(two.path), folder.resolve("two.bin").toFile().readBytes())
+    }
+
+    // why: the system's own message would carry the path into a crash report (ADR 0028)
+    @Test fun aFailureNeverNamesTheFile() = session(TorrentRoute.Direct) { engine ->
+        val torrent = engine.open(link)
+        val file = torrent.files().last()
+        val taken = folder.resolve("two.bin").toFile().apply { mkdirs() }
+        val failure = assertFailsWith<IOException> { torrent.download(file, taken.toOkioPath()) }
+        assertFalse("two.bin" in failure.stackTraceToString())
+    }
+
+    // why: with only the file list wanted both sides hang up, and the engine alone never went back
+    @Test fun aFileChosenLongAfterTheListStillArrives() = session(TorrentRoute.Direct) { engine ->
+        val torrent = engine.open(link)
+        val file = torrent.files().last()
+        delay(4.seconds)
+        torrent.download(file, folder.toOkioPath() / "two.bin")
+        assertContentEquals(contents.getValue(file.path), folder.resolve("two.bin").toFile().readBytes())
+    }
+
+    @Test fun nothingGoesAroundAProxyThatIsDown() {
+        val closed = ServerSocket(0).use { it.localPort }
+        session(TorrentRoute.Proxy("127.0.0.1", closed)) { engine ->
+            val torrent = engine.open(link)
+            delay(3.seconds)
+            assertEquals(TorrentStatus(), torrent.status.value)
+        }
+    }
+
+    @Test fun aWebSocketTrackerIsNeverAsked() = session(TorrentRoute.Direct) { engine ->
+        val torrent = engine.open(swarm.file)
+        torrent.reader(torrent.files().first()).use { it.read(0, ByteArray(1)) }
+        swarm.webSocketTracker.soTimeout = 2000
+        assertFailsWith<SocketTimeoutException> { swarm.webSocketTracker.accept() }
+    }
+
+    @Test fun theStatusCountsWhatArrived() = session(TorrentRoute.Direct) { engine ->
+        val torrent = engine.open(link)
+        val file = torrent.files().last()
+        torrent.download(file, folder.toOkioPath() / "two.bin")
+        while (torrent.status.value.downloaded < file.size) delay(50)
+    }
+
+    @Test fun afterSharingStoppedAnotherFileStillArrives() = session(TorrentRoute.Direct) { engine ->
+        val torrent = engine.open(link)
+        val (one, two) = torrent.files()
+        torrent.download(two, folder.toOkioPath() / "two.bin")
+        torrent.stopSharing()
+        delay(2.seconds)
+        torrent.download(one, folder.toOkioPath() / "one.bin")
+        assertContentEquals(contents.getValue(one.path), folder.resolve("one.bin").toFile().readBytes())
+    }
+}

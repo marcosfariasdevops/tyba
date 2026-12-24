@@ -1,0 +1,97 @@
+package io.gitlab.marcosfariasdev.tyba.sharedlogic.torrent
+
+import kotlinx.coroutines.flow.StateFlow
+import okio.ByteString
+import okio.Path
+
+/**
+ * What the app knows of a program that fetches torrents (ADR 0028). Nothing here names one, or an idea only one of them has: an adapter
+ * speaks to it, and changing the program changes the adapter alone. Every failure is an okio [okio.IOException].
+ */
+public interface TorrentEngine {
+    /** Starts with [setup]. Until then, and after [stop], nothing runs and no port is open. */
+    public suspend fun start(setup: TorrentSetup)
+
+    /** Moves everything to [route], what is open included: nothing leaves by the old one after this is called, and what was open stays open. */
+    public suspend fun changeRoute(route: TorrentRoute)
+
+    /** Opens [source] without waiting for its details ([Torrent.files] does), and fetches nothing of its files. Opening what is open already returns the same [Torrent]. */
+    public suspend fun open(source: TorrentSource): Torrent
+
+    /** Ends every connection and closes every port; does nothing when it is not running. */
+    public suspend fun stop()
+}
+
+/** [temporaryData]: the folder for what is being watched; [route]: how the first connection may already leave. */
+public data class TorrentSetup(val temporaryData: Path, val route: TorrentRoute)
+
+/** How torrent traffic may leave the device. What cannot go through [Proxy] is not sent at all (ADR 0009). */
+public sealed interface TorrentRoute {
+    public data object Direct : TorrentRoute
+
+    /** A SOCKS5 server that also resolves the names; [carriesUdp]: it takes UDP too. */
+    public data class Proxy(val host: String, val port: Int, val user: String = "", val password: String = "", val carriesUdp: Boolean = false) : TorrentRoute {
+        // why: the login never reaches a log or a crash report
+        override fun toString(): String = "Proxy"
+    }
+
+    /** Nothing leaves. */
+    public data object Blocked : TorrentRoute
+}
+
+/** What the person brought. Its text never tells what it is, so it cannot reach a crash report. */
+public sealed interface TorrentSource {
+    public data class Link(val magnet: String) : TorrentSource {
+        override fun toString(): String = "Link"
+    }
+
+    public data class File(val bytes: ByteString) : TorrentSource {
+        override fun toString(): String = "File"
+    }
+}
+
+/** One open torrent. */
+public interface Torrent {
+    /** The torrent's v1 info hash in lowercase hexadecimal, or the start of the v2 one when it has no other: the same whatever fetches it, so history survives a change of engine. */
+    public val id: String
+    public val status: StateFlow<TorrentStatus>
+
+    /** The files, once their list has arrived from other people. Those that only pad the torrent are left out. */
+    public suspend fun files(): List<TorrentFile>
+
+    /** Reads [file] while it arrives. The reader that moved last says what to fetch first. */
+    public suspend fun reader(file: TorrentFile): TorrentReader
+
+    /** Fetches all of [file] and returns once it is whole at [target]. */
+    public suspend fun download(file: TorrentFile, target: Path)
+
+    /** Sends no more of it to anyone. */
+    public suspend fun stopSharing()
+
+    /** Leaves the torrent and deletes its temporary data. */
+    public suspend fun remove()
+}
+
+/** [path] inside the torrent names the file, since programs number files differently. */
+public data class TorrentFile(val path: String, val size: Long) {
+    override fun toString(): String = "TorrentFile"
+}
+
+/** [people] connected now, the speeds in bytes per second, and the bytes of files fetched and sent since the torrent was opened. */
+public data class TorrentStatus(
+    val people: Int = 0,
+    val downloadSpeed: Long = 0,
+    val uploadSpeed: Long = 0,
+    val downloaded: Long = 0,
+    val uploaded: Long = 0,
+)
+
+/** Reads a file that is still arriving. */
+public interface TorrentReader : AutoCloseable {
+    public val size: Long
+
+    /** Waits for the bytes at [position] and returns how many it put in [into], at least one; -1 at the end of the file. */
+    public suspend fun read(position: Long, into: ByteArray): Int
+
+    override fun close()
+}

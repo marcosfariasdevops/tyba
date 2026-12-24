@@ -52,7 +52,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
@@ -60,6 +59,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Outline
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.compositeOver
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.testTag
@@ -278,7 +278,8 @@ private fun RowTile(
     val base = if (inGroup) MaterialTheme.colorScheme.surfaceContainer else Color.Transparent
     val colors = ListItemDefaults.colors(containerColor = flashColor.copy(alpha = landing.tint).compositeOver(base))
     // why: Material draws disabled content at 38% of its colour; a row with no click of its own has no enabled state to do it, and a switch row is static to Material
-    val dim = if (enabled || onClick != null) Modifier else Modifier.alpha(0.38f)
+    // why: always the same layer, since a tile whose alpha layer goes away when its row is turned on is drawn without its background
+    val dim = Modifier.graphicsLayer { alpha = if (enabled || onClick != null) 1f else 0.38f }
     val headline: @Composable () -> Unit = {
         val help = setting?.help
         if (help == null) {

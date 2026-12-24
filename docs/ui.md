@@ -119,7 +119,7 @@ Thirteen categories, one per intent, in four groups (App experience: 1 to 3; Con
 6. **Notifications & refresh**: Notifications, Refresh (now, in the background, smart updates, what is reused, each source), Load more as you scroll.
 7. **Sources & extensions**: the Extensions entry page.
 8. **Integrations & trackers**: Trackers (AniList, MyAnimeList); pages SponsorBlock, DeArrow, Return YouTube Dislike and AniSkip under Third-party integrations.
-9. **Downloads & storage**: Archive (with its Removed page), manual downloads, chapters, location, images, on metered connections.
+9. **Downloads & storage**: Archive (with its Removed page), manual downloads, chapters, location, images, on metered connections; the Torrents page, whose tile says whether they are on.
 10. **Devices, sync & backup**: this device, paired devices, what syncs, connection; pages Backup and Import and export under Backup and files.
 11. **Network**: proxy and DNS-over-HTTPS; the WireGuard page, whose tile says whether the tunnel is on.
 12. **Privacy & security**: app lock and saved secrets, search privacy, and a link to the content rating in Content & languages.

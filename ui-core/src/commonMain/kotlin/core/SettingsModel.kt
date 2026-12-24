@@ -21,6 +21,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.TunnelImport
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.TunnelProviders
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.TunnelState
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefStore
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.torrent.TorrentAccess
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.LoopbackRedirect
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.TrackerClient
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.TrackerConfig
@@ -64,6 +65,9 @@ interface SettingsModel {
     val metered: StateFlow<Boolean>
     val tunnelState: StateFlow<TunnelState>
     val updates: StateFlow<UpdatesState>
+
+    /** What the network lets torrents do now (ADR 0028); null in a build without an engine for them. */
+    val torrentAccess: Flow<TorrentAccess>?
 
     /** The wall clock, in epoch milliseconds. */
     fun now(): Long

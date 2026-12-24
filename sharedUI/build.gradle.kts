@@ -168,6 +168,8 @@ val generatedLibrariesFile = layout.buildDirectory.file("generated/aboutLibrarie
 val generatedComposeResources = layout.buildDirectory.dir("generated/composeResources/commonMain")
 
 aboutLibraries {
+    // why: ADR 0028, the torrent engine comes from a GitHub release, so no POM says its licence
+    collect { configPath = layout.settingsDirectory.dir("config/aboutlibraries") }
     export {
         outputFile.set(generatedLibrariesFile)
         excludeFields.addAll("developers", "funding")

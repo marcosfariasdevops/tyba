@@ -343,6 +343,15 @@ class ArchitectureTest {
         assertNone("a Fake* class belongs in :testing", found)
     }
 
+    // why: ADR 0028, the app depends only on its own torrent layer, so another engine changes the adapter alone
+    @Test fun onlyItsAdapterKnowsTheTorrentEngine() {
+        val adapter = "/sharedLogic/src/jvmSharedMain/kotlin/torrent/JlibtorrentEngine.kt"
+        val library = "com.frostwire"
+        val users = project.files.filter { f -> mainSets.any { it in f.path } && "/spikes/" !in f.path && "$library." in f.text }.map { it.path }
+        assertTrue(users.any { it.endsWith(adapter) }, "the adapter is not where this test looks: $users")
+        assertNone("$library is used only in $adapter", users.filterNot { it.endsWith(adapter) })
+    }
+
     @Test fun noMockingLibraryIsImported() {
         val found = project.files.flatMap { f ->
             f.imports.filter { i -> listOf("io.mockk", "org.mockito", "org.easymock").any(i.name::startsWith) }.map { "${f.name}: ${it.name}" }
