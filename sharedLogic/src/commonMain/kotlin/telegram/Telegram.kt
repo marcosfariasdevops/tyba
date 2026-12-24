@@ -4,6 +4,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.crypto.secureRandom
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.files.systemFileSystem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.AppNetwork
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.LoopbackSocks
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.secrets.SecretVaultException
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.Pref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefStore
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
@@ -103,18 +105,19 @@ public class Telegram(
         picks?.takeIf { it.accountId == session?.account?.id }?.channels.orEmpty()
     }.distinctUntilChanged()
 
-    /** Stores the person's own API key, or removes it with null. Another key ends the sign-in made with the one before. */
-    public suspend fun setKey(key: TelegramKey?) {
-        if (key == prefs.prefValue(TelegramKeyPref)) return
-        signOut()
+    /** Stores the person's own API key, or removes it with null. Another key ends the sign-in made with the one before; returns what [signOut] did. */
+    public suspend fun setKey(key: TelegramKey?): Boolean {
+        if (key == prefs.prefValue(TelegramKeyPref)) return true
+        val told = signOut()
         withContext(NonCancellable) {
             lock.withLock {
                 run?.let { giveUp(it) }
                 // why: a sign-in may have finished since, and no session may outlive the key it was made with
                 if (prefs.prefValue(TelegramSessionPref) != null) forget(elsewhere = false)
-                prefs.set(TelegramKeyPref, key)
+                keep(TelegramKeyPref, key)
             }
         }
+        return told
     }
 
     /**
@@ -144,7 +147,7 @@ public class Telegram(
                     if (run !== started) throw TelegramSignedOutException()
                     // why: another account's channels mean nothing to this one, and are not this person's to see
                     picksLock.withLock { if (prefs.prefValue(TelegramPicksPref)?.accountId != account.id) prefs.set(TelegramPicksPref, null) }
-                    prefs.set(TelegramSessionPref, TelegramSession(account.id, account.name, Base64.encode(storageKey)))
+                    keep(TelegramSessionPref, TelegramSession(account.id, account.name, Base64.encode(storageKey)))
                     connected = true
                 }
                 account
@@ -356,6 +359,12 @@ public class Telegram(
         } finally {
             loopback?.close()
         }
+    }
+
+    private suspend fun <T> keep(secret: Pref<T>, value: T) = try {
+        prefs.set(secret, value)
+    } catch (_: SecretVaultException) {
+        throw TelegramException(TelegramRefusal.SecretStore)
     }
 
     private suspend fun forget(elsewhere: Boolean) {

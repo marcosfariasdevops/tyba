@@ -30,10 +30,12 @@ import dev.g000sha256.tdl.dto.OptionValueBoolean
 import dev.g000sha256.tdl.dto.Proxy
 import dev.g000sha256.tdl.dto.ProxyTypeSocks5
 import dev.g000sha256.tdl.dto.ResendCodeReasonUserRequest
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.files.systemFileSystem
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
 import kotlinx.coroutines.cancel
@@ -42,8 +44,9 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
-import okio.Path
+import okio.ByteString
 import okio.Path.Companion.toPath
 import kotlin.time.Duration.Companion.seconds
 
@@ -60,7 +63,11 @@ private val ERROR_NAME = Regex("[A-Z][A-Z0-9_]*")
 private val WAIT_SECONDS = Regex("""(?:retry after |FLOOD_WAIT_)(\d+)""")
 
 /** [TelegramClient] on TDLib, through tdl-coroutines: the only file that knows either (ADR 0029). */
-public class TdlTelegramClient private constructor(private val client: TdlClient, dispatcher: CoroutineDispatcher = Dispatchers.Default) : TelegramClient {
+public class TdlTelegramClient private constructor(
+    private val client: TdlClient,
+    dispatcher: CoroutineDispatcher = Dispatchers.Default,
+    private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
+) : TelegramClient {
     private val scope = CoroutineScope(SupervisorJob() + dispatcher)
     override val step: MutableStateFlow<TelegramStep> = MutableStateFlow(TelegramStep.Starting)
     private var opened = false
@@ -199,12 +206,18 @@ public class TdlTelegramClient private constructor(private val client: TdlClient
         val channel = chat.channelId ?: throw TelegramException(TelegramRefusal.Other)
         // why: the count of the short form is 0 for a channel not opened in this run
         val subscribers = client.getSupergroupFullInfo(channel).orThrow().memberCount.takeIf { it > 0 }
-        return TelegramChannelDetails(subscribers, chat.photo?.small?.let { onDevice(it) })
+        return TelegramChannelDetails(subscribers, chat.photo?.small?.let { picture(it) })
     }
 
-    private suspend fun onDevice(file: File): Path? {
-        val here = if (file.local.isDownloadingCompleted) file else client.downloadFile(file.id, priority = 1, offset = 0, limit = 0, synchronous = true).orThrow()
-        return here.local.takeIf { it.isDownloadingCompleted }?.path?.toPath()
+    /** The bytes of [file], which TDLib only downloads to its folder: it goes again at once, also when the row that asked is gone. */
+    private suspend fun picture(file: File): ByteString? = try {
+        val here = client.downloadFile(file.id, priority = 1, offset = 0, limit = 0, synchronous = true).orThrow().local
+        if (here.isDownloadingCompleted) withContext(ioDispatcher) { systemFileSystem().read(here.path.toPath()) { readByteString() } } else null
+    } finally {
+        withContext(NonCancellable) {
+            client.cancelDownloadFile(file.id, onlyIfPending = false)
+            client.deleteFile(file.id)
+        }
     }
 
     override suspend fun signOut() {

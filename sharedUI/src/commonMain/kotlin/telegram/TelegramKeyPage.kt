@@ -88,6 +88,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.telegram_key_trouble_vp
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.telegram_key_trouble_vpn_hint
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.telegram_refused_key
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.telegram_show
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.telegram_untold
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.common_close
 import org.jetbrains.compose.resources.StringResource
@@ -107,6 +108,7 @@ internal fun TelegramKeyPage(page: TelegramPage.Key, state: TelegramUiState, for
         },
         aside = { KeyGuide(wide) },
     ) {
+        if (state.untold) StepNote(stringResource(Res.string.telegram_untold), MaterialTheme.colorScheme.error)
         KeyFields(state, form, events)
         StepNotes(state, shownElsewhere = state.refusal == TelegramRefusal.Key)
         StepNote(stringResource(Res.string.telegram_key_about))

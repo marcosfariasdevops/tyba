@@ -28,6 +28,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 import okio.IOException
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
@@ -149,7 +150,7 @@ internal class TelegramViewModel(private val telegram: Telegram, private val pre
     val form: TelegramForm = TelegramForm()
 
     val uiState: StateFlow<TelegramUiState> = combine(telegram.state, telegram.picks, prefs.pref(TelegramKeyPref), asking, prefs.secretState) { state, picks, key, now, secrets ->
-        TelegramUiState(pageOf(state, picks.size, key, now.editingKey), now.way, now.busy, now.refusal, now.waitSeconds, now.untold, secrets.store != SecretStore.SEALED)
+        TelegramUiState(pageOf(state, picks.size, key, now.editingKey), now.way, now.busy, now.refusal, now.waitSeconds, now.untold, secrets.store == SecretStore.PLAIN)
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_AFTER_MILLIS), TelegramUiState())
 
     val events: TelegramEvents = TelegramEvents(::saveKey, ::removeKey, ::editKey, ::edited, ::begin, ::sendNumber, ::sendCodeAgain, ::checkCode, ::checkPassword, ::stepBack, ::signOut)
@@ -179,17 +180,17 @@ internal class TelegramViewModel(private val telegram: Telegram, private val pre
         }
         ask {
             giveUp()
-            telegram.setKey(key)
-            asking.update { it.copy(editingKey = false, way = null) }
+            val told = telegram.setKey(key)
+            asking.update { it.copy(editingKey = false, way = null, untold = !told) }
         }
     }
 
     private fun removeKey() = ask {
         giveUp()
-        telegram.setKey(null)
+        val told = telegram.setKey(null)
         form.forget()
         form.keyId = ""
-        asking.update { it.copy(editingKey = false, way = null) }
+        asking.update { it.copy(editingKey = false, way = null, untold = !told) }
     }
 
     private fun editKey() {
@@ -204,8 +205,16 @@ internal class TelegramViewModel(private val telegram: Telegram, private val pre
 
     private fun begin(way: SignInWay) {
         asking.update { it.copy(way = way, refusal = null) }
-        if (way == SignInWay.QR_CODE) ask(signingIn = true) { telegram.askQrCode() }
+        if (way != SignInWay.QR_CODE) return
+        ask(signingIn = true) {
+            // why: the code Telegram gave stays good while the person looks at the phone number's fields
+            if (telegram.state.first().step() !is TelegramStep.QrCode) telegram.askQrCode()
+            // why: the code comes a moment after the answer, and the page would offer to ask again meanwhile
+            withTimeoutOrNull(QR_CODE_WAIT) { telegram.state.first { it.step() != TelegramStep.PhoneOrQrCode } }
+        }
     }
+
+    private fun TelegramState.step(): TelegramStep? = (this as? TelegramState.SigningIn)?.step
 
     private fun sendNumber() {
         val number = form.number ?: return
@@ -311,5 +320,6 @@ internal class TelegramViewModel(private val telegram: Telegram, private val pre
     private companion object {
         // why: a rotation keeps the page's state, and nothing else reads it once the page is gone
         const val STOP_AFTER_MILLIS = 5_000L
+        val QR_CODE_WAIT = 5.seconds
     }
 }

@@ -71,6 +71,9 @@ public sealed interface TelegramRefusal {
     /** The library does not load on this system. */
     public data object NoLibrary : TelegramRefusal
 
+    /** This device's secret store did not take the key or the session, so neither is kept (ADR 0023). */
+    public data object SecretStore : TelegramRefusal
+
     public data object Other : TelegramRefusal
 }
 
@@ -136,6 +139,7 @@ public interface TelegramClient {
     /** Every channel the account follows, its archive included, in Telegram's order. Groups and chats are left out here. */
     public suspend fun channels(): List<TelegramChannel>
 
+    /** Leaves no picture on the device, since the person may not pick the channel. */
     public suspend fun channelDetails(id: Long): TelegramChannelDetails
 
     /** Ends the session at Telegram and returns once it has; the run is over then. */

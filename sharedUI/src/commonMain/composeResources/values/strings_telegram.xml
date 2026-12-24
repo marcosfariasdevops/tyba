@@ -86,6 +86,7 @@
     <string name="telegram_refused_password">That password is not right. Check it and try again.</string>
     <string name="telegram_refused_wait">Too many tries. Try again in %1$s.</string>
     <string name="telegram_refused_many">Too many tries. Try again later.</string>
+    <string name="telegram_refused_secret_store">This device\'s secret store did not answer, so nothing was kept. Unlock it and try again.</string>
     <string name="telegram_refused_storage">What Telegram kept on this device does not open. Sign in again.</string>
     <string name="telegram_refused_no_answer">Telegram did not answer. Check the connection and try again.</string>
     <string name="telegram_refused_library">Telegram does not open on this system.</string>

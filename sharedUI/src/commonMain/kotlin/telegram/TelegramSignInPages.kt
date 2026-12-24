@@ -105,7 +105,8 @@ import org.jetbrains.compose.resources.stringResource
 @Composable
 internal fun TelegramConnectPage(page: TelegramPage.Connect, state: TelegramUiState, form: TelegramForm, events: TelegramEvents, wide: Boolean) {
     SideEffect(state.way) {
-        if (state.way == null) events.onWay(if (wide) SignInWay.QR_CODE else SignInWay.PHONE)
+        // why: asking for a code takes away what the page says about the session before
+        if (state.way == null) events.onWay(if (wide && !page.endedElsewhere && !state.untold) SignInWay.QR_CODE else SignInWay.PHONE)
     }
     val byPhone = state.way != SignInWay.QR_CODE
     TelegramStepLayout(
@@ -132,7 +133,7 @@ private fun ScanCode(link: String?, state: TelegramUiState, events: TelegramEven
     Box(Modifier.size(CodeSize), Alignment.Center) {
         when {
             link != null -> QrCode(link, stringResource(Res.string.telegram_qr_code), Modifier.fillMaxSize().clip(MaterialTheme.shapes.large).testTag("telegram-qr"))
-            state.refusal == null -> CircularProgressIndicator()
+            state.busy -> CircularProgressIndicator()
             else -> OutlinedButton({ events.onWay(SignInWay.QR_CODE) }, Modifier.testTag("telegram-qr-again"), enabled = state.ready) { Text(stringResource(Res.string.telegram_qr_code_show)) }
         }
     }
@@ -164,7 +165,7 @@ private fun PhoneFields(state: TelegramUiState, form: TelegramForm, events: Tele
                 isError = refused,
                 singleLine = true,
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone, imeAction = ImeAction.Send),
-                keyboardActions = KeyboardActions(onSend = { events.onSendNumber() }),
+                keyboardActions = KeyboardActions(onSend = { if (state.ready) events.onSendNumber() }),
             )
         }
     }

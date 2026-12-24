@@ -86,6 +86,7 @@
     <string name="telegram_refused_password">密码不正确。请检查后重试。</string>
     <string name="telegram_refused_wait">尝试次数过多。请在 %1$s 后重试。</string>
     <string name="telegram_refused_many">尝试次数过多。请稍后重试。</string>
+    <string name="telegram_refused_secret_store">此设备的密钥存储没有响应，因此未保存任何内容。请将其解锁后重试。</string>
     <string name="telegram_refused_storage">无法打开此设备上的 Telegram 数据。请重新登录。</string>
     <string name="telegram_refused_no_answer">Telegram 没有响应。请检查网络后重试。</string>
     <string name="telegram_refused_library">Telegram 无法在此系统上运行。</string>

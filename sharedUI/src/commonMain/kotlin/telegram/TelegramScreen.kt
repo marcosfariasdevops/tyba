@@ -73,6 +73,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.telegram_refused_no_ans
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.telegram_refused_other
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.telegram_refused_password
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.telegram_refused_phone
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.telegram_refused_secret_store
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.telegram_refused_storage
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.telegram_refused_wait
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.telegram_title
@@ -196,6 +197,7 @@ internal val TelegramRefusal.text: StringResource get() = when (this) {
     TelegramRefusal.Storage -> Res.string.telegram_refused_storage
     TelegramRefusal.NoAnswer -> Res.string.telegram_refused_no_answer
     TelegramRefusal.NoLibrary -> Res.string.telegram_refused_library
+    TelegramRefusal.SecretStore -> Res.string.telegram_refused_secret_store
     TelegramRefusal.Other -> Res.string.telegram_refused_other
 }
 

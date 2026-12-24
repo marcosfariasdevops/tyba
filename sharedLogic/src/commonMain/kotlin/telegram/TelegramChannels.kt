@@ -5,7 +5,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.lenientJson
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.Pref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefScope
 import kotlinx.serialization.Serializable
-import okio.Path
+import okio.ByteString
 
 /** A channel the account follows. */
 public data class TelegramChannel(val id: Long, val title: String) {
@@ -13,8 +13,8 @@ public data class TelegramChannel(val id: Long, val title: String) {
     override fun toString(): String = "TelegramChannel"
 }
 
-/** What one row of the picker adds to a channel: its [subscribers] when Telegram says how many, and its small picture on this device. */
-public data class TelegramChannelDetails(val subscribers: Int?, val photo: Path?) {
+/** What one row of the picker adds to a channel: its [subscribers] when Telegram says how many, and its small picture, which stays in memory. */
+public data class TelegramChannelDetails(val subscribers: Int?, val photo: ByteString?) {
     override fun toString(): String = "TelegramChannelDetails"
 }
 

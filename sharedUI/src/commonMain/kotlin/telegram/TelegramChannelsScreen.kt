@@ -40,6 +40,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
@@ -58,10 +59,10 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.telegram.TelegramChannelDetail
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.telegram.TelegramContent
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.telegram.TelegramPick
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.AppBar
-import io.gitlab.marcosfariasdev.tyba.sharedui.core.Avatar
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.EmptyState
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalShell
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.NoListMatches
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.PictureAvatar
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Sizes
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Spacing
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.atLeastMedium
@@ -166,7 +167,7 @@ private fun ChannelCard(row: ChannelRowUi, inline: Boolean, events: TelegramChan
             ) { ChannelNames(row, events) }
             if (inline && row.pick != null) ChannelOptions(row.pick, events.onShow)
             // why: the row beside it is the switch a screen reader finds, so this one is only drawn
-            Switch(on, { events.onChoose(row, it) }, Modifier.padding(start = Spacing.sm).clearAndSetSemantics {})
+            Switch(on, { events.onChoose(row, it) }, Modifier.padding(start = Spacing.sm).focusProperties { canFocus = false }.clearAndSetSemantics {})
         }
         if (!inline && row.pick != null) Box(Modifier.padding(start = ChannelTextStart, end = Spacing.md, bottom = Spacing.sm)) { ChannelOptions(row.pick, events.onShow) }
     }
@@ -178,7 +179,8 @@ private val ChannelTextStart = ChannelPicture + Spacing.md * 2
 @Composable
 private fun ChannelNames(row: ChannelRowUi, events: TelegramChannelsEvents) {
     val details by produceState<TelegramChannelDetails?>(null, row.id) { value = events.detailsOf(row.id) }
-    Avatar(row.title, details?.photo?.toString(), ChannelPicture)
+    val picture = remember(details) { details?.photo?.toByteArray() }
+    PictureAvatar(row.title, picture, ChannelPicture)
     Column {
         Text(row.title, style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
         // why: the line is there before the count arrives, so the rows below do not move
