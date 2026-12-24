@@ -32,6 +32,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.JsseSyncSockets
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncHost
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncSockets
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.torrent.JlibtorrentEngine
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.torrent.TorrentDir
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.torrent.TorrentEngine
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.LoopbackRedirects
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.SocketLoopbackRedirects
@@ -53,7 +54,7 @@ import java.io.File
  * The desktop's platform module (ADR 0002): what the shared modules take from this platform, each built once per process.
  * [vault] is this OS's secret store; a [SecretVault] is bound only when it has one, and `PrefStore` seals secret settings with it.
  */
-internal fun desktopModule(scope: CoroutineScope, appVersion: suspend () -> String, vault: () -> SecretVault? = ::desktopSecretVault, window: () -> WindowState?): Module = module {
+internal fun desktopModule(scope: CoroutineScope, appVersion: suspend () -> String, vault: () -> SecretVault? = ::desktopSecretVault, torrents: () -> File = ::desktopCacheDir, window: () -> WindowState?): Module = module {
     includes(desktopDatabaseModule)
     single<CoroutineScope>(AppScope) { scope }
     vault()?.let { v -> single<SecretVault> { v } }
@@ -62,6 +63,7 @@ internal fun desktopModule(scope: CoroutineScope, appVersion: suspend () -> Stri
     // dir, since Room does not make a missing parent directory
     single<Path>(DatabaseFile) { File(desktopDataDir().apply { mkdirs() }, "tyba.db").toOkioPath() }
     single<Path>(CacheDir) { desktopCacheDir().toOkioPath() }
+    single<Path>(TorrentDir) { torrents().toOkioPath() }
     single<Path>(BooksDir) { File(desktopDataDir(), "books").toOkioPath() }
     single<SyncHost> { desktopSyncHost(appVersion) }
     single<SyncSockets> { JsseSyncSockets() }

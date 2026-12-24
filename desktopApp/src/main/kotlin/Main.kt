@@ -32,6 +32,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.CacheDir
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.Clock
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.DeviceState
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.IoDispatcher
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.desktopCacheDir
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.runCatchingContained
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.crash.CrashEnvironment
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.crash.CrashReports
@@ -118,6 +119,7 @@ fun main(args: Array<String>) {
     prepareDataDir(dataDir)
     // why: docs/torrents.md, the desktop starts the app again for each link or file it opens, and two apps on one library is not what the user asked for
     if (args.isNotEmpty() && OpenRequests.handOver(dataDir, args.map(::wholePath))) return
+    val beside = OpenRequests.isOpen(dataDir)
     val scope = MainScope()
     val appVersion = AtomicReference("unknown")
     // why: read in the background, so the start never waits on it; crash reports say "unknown" until it is read, and a peer's greeting waits for it
@@ -129,7 +131,7 @@ fun main(args: Array<String>) {
     openDiagnostics(dataDir, appVersion::get, scope)
     var windowState: WindowState? = null
     // why: ADR 0002, the graph is built by Koin from the platform module and the shared ones; main only starts what needs starting
-    val koin = startKoin { modules(listOf(desktopModule(scope, { version.await() }) { windowState }) + sharedLogicModules + uiModule) }.koin
+    val koin = startKoin { modules(listOf(desktopModule(scope, { version.await() }, torrents = { torrentDir(desktopCacheDir(), beside) }) { windowState }) + sharedLogicModules + uiModule) }.koin
     val ioDispatcher = koin.get<CoroutineDispatcher>(IoDispatcher)
     // why: a move records the old and new roots in the new data dir; rewrite the stored download paths before DownloadManager.start() checks them
     runBlocking(ioDispatcher) { remapMovedDownloads(koin.get<TybaDatabase>(), dataDir) }
