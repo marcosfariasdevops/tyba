@@ -60,7 +60,7 @@ Você também pode baixar o APK direto nas [GitHub Releases](https://github.com/
 
 ### iPhone e iPad (iOS 17+)
 
-Baixe `tyba-<versão>-ios.ipa` nas [GitHub Releases](https://github.com/marcosfariasdevops/tyba/releases) e instale pelo computador com uma ferramenta que assine o arquivo com a sua própria conta Apple, como o [iloader](https://github.com/nab138/iloader). O Tyba não está na App Store. Com uma conta Apple gratuita a assinatura dura 7 dias, e instalar de novo a renova.
+Baixe `tyba-<versão>-ios.ipa` nas [GitHub Releases](https://github.com/marcosfariasdevops/tyba/releases) e instale pelo computador. O arquivo não é assinado, então use uma ferramenta que o assine com a sua própria conta Apple, como o [iloader](https://github.com/nab138/iloader). O Tyba não está na App Store. Com uma conta Apple gratuita a assinatura dura 7 dias, e instalar de novo a renova.
 
 Alguns recursos ainda não existem no iOS, como a sincronização entre aparelhos e o túnel WireGuard: a lista está em [Plataformas](docs/platforms.md).
 
