@@ -19,7 +19,9 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.browse.CatalogSection
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.browse.CatalogSource
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.browse.CatalogState
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.browse.FeedState
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.browse.SectionFeed
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.browse.ShelfPin
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.ListEnd
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.SourcedItem
 import io.gitlab.marcosfariasdev.tyba.sharedui.TestHost
 import io.gitlab.marcosfariasdev.tyba.sharedui.UiTest
@@ -98,9 +100,19 @@ class BrowseViewShelvesTest : UiTest() {
         assertTrue(firstWidth("card-thumb") > auto)
     }
 
-    @Test fun theSourcePageFollowsTheViewChoice() = runComposeUiTest(400, 800) {
+    /** One loaded page of a section, with no more after it. */
+    private val feed = object : SectionFeed {
+        override val state = MutableStateFlow(FeedState((1..3).map { SourcedItem(tube.key, Item("i-$it", ContentType.VIDEO, "Card $it", "https://x/$it")) }, loading = false))
+        override val end = MutableStateFlow(ListEnd.AUTO)
+        override val loaded = MutableStateFlow(3)
+        override val more = MutableStateFlow(false)
+        override fun nearEnd() = Unit
+        override fun loadMore() = Unit
+    }
+
+    @Test fun aSectionsGridFollowsTheViewChoice() = runComposeUiTest(400, 800) {
         val lib = testGraph()
-        setContent { TestHost(lib) { SourcePageBody(view(ContentType.VIDEO), tube, rememberLazyGridState(), rememberTestShelfEnv(lib, 400.dp)) {} } }
+        setContent { TestHost(lib) { SectionGrid(feed, tube.key, "s1", ContentType.VIDEO, rememberTestShelfEnv(lib, 400.dp), lib.prefs, null, null) {} } }
         waitForIdle()
         assertTrue(count("card-thumb") > 0)
         set(lib, FeedDensity.LIST)

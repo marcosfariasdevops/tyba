@@ -28,11 +28,6 @@ class BrowseWhereTest {
         assertNull(pickedType(emptyList(), ContentType.VIDEO))
     }
 
-    @Test fun aTypeListsTheSourcesThatOfferIt() {
-        assertEquals(listOf("tube", "mixed"), typeSources(ContentType.VIDEO, listOf(tube, manga, mixed)).map { it.key })
-        assertEquals(emptyList(), typeSources(null, listOf(tube)))
-    }
-
     @Test fun shelvesOfATypeAreItsPinsWhoseTypeIsKnown() {
         val pins = listOf(ShelfPin("tube", "t1"), ShelfPin("manga", "m1"), ShelfPin("mixed", "x1"), ShelfPin("tube", "t2"))
         val s = state(pins)
@@ -58,13 +53,6 @@ class BrowseWhereTest {
     @Test fun oneSourceShowsAllItsRowsAndMoreShowThree() {
         assertEquals(Int.MAX_VALUE, rowsPerSource(1))
         assertEquals(3, rowsPerSource(2))
-    }
-
-    @Test fun aSourcePageWithOnePinnedSectionShowsItTwoRowsTall() {
-        assertEquals(1, shelfRows(0))
-        assertEquals(2, shelfRows(1))
-        assertEquals(1, shelfRows(2))
-        assertEquals(1, shelfRows(5))
     }
 
     @Test fun dragWithinATypeBecomesOneMoveOfTheGlobalOrder() {
@@ -123,5 +111,67 @@ class BrowseWhereTest {
         val stale = mapOf(ShelfPin("tube", "t2") to ShelfLabel(ShelfPin("tube", "t2"), "Gaming", ContentType.COMIC))
         assertEquals(emptyList(), listed.shelvesOf(ContentType.COMIC, stale))
         assertEquals(listOf(ShelfPin("tube", "t2")), listed.shelvesOf(ContentType.VIDEO, stale))
+    }
+
+    private val feeds = setOf(Capability.FEED)
+    private fun installed(key: String, capabilities: Set<Capability> = feeds + Capability.SEARCH, vararg types: ContentType) = BrowseSource(key, null, key, null, capabilities, types = types.toSet())
+    private val all = listOf(installed("tube"), installed("manga"), installed("mixed"))
+    private fun names(rows: List<SourceRow>) = rows.map { it.name }
+
+    @Test fun theListOfSourcesHasThePinnedOnesInTheUsersOrderThenTheRestByName() {
+        val called = mapOf("tube" to "tube", "manga" to "Zine", "mixed" to "Alpha", "blind" to "beta")
+        val rows = sourceRows(null, all + installed("blind"), state(emptyList()), called, listOf("tube", "gone", "manga"), open = null)
+        assertEquals(listOf("tube", "Zine"), names(rows.pinned))
+        assertEquals(listOf("Alpha", "beta"), names(rows.others))
+        assertEquals(4, rows.count)
+    }
+
+    @Test fun aPickedTypeListsItsSourcesAndTheOnesThatNeverSayWhatTheyOffer() {
+        val rows = sourceRows(ContentType.VIDEO, all + installed("blind", setOf(Capability.SEARCH)), state(emptyList()), emptyMap(), emptyList(), open = null)
+        assertEquals(listOf("blind", "mixed", "tube"), names(rows.others))
+        assertEquals(3, rows.count)
+    }
+
+    @Test fun aSourceStillLoadingWithNoTypeWaitsOutOfThePickedTypesList() {
+        val quiet = CatalogSource("quiet", emptySet(), null, null)
+        val loading = CatalogState(listOf(tube, quiet), listOf(ContentType.VIDEO), emptyList(), hidden = false, loading = true)
+        fun listed(s: CatalogState) = names(sourceRows(ContentType.VIDEO, listOf(installed("tube"), installed("quiet")), s, emptyMap(), emptyList(), null).others)
+        assertEquals(listOf("tube"), listed(loading))
+        assertEquals(listOf("quiet", "tube"), listed(loading.copy(loading = false)))
+    }
+
+    @Test fun theOpenSourceIsListedWhateverItOffersAndIsNotCounted() {
+        val rows = sourceRows(ContentType.VIDEO, all, state(emptyList()), emptyMap(), emptyList(), open = "manga")
+        assertEquals(listOf("manga", "mixed", "tube"), names(rows.others))
+        assertEquals(2, rows.count)
+    }
+
+    @Test fun aSourceWithNeitherFeedsNorSearchIsNotListed() {
+        assertEquals(0, sourceRows(null, listOf(installed("silent", emptySet())), state(emptyList()), emptyMap(), emptyList(), null).count)
+    }
+
+    @Test fun aRowSaysWhetherItsSourceNeedsSetupOrFailed() {
+        val sources = listOf(CatalogSource("setup", emptySet(), null, "not configured", needsSetup = true), CatalogSource("down", emptySet(), null, "HTTP 503"), tube)
+        val rows = sourceRows(null, sources.map { installed(it.key) }, CatalogState(sources, emptyList(), emptyList(), hidden = false), emptyMap(), emptyList(), null)
+        assertEquals(listOf("down" to SourceTrouble.FAILED, "setup" to SourceTrouble.SETUP, "tube" to null), rows.others.map { it.name to it.trouble })
+    }
+
+    private fun matches(query: String, vararg sources: String) = names(matchingSources(query, sources.map { SourceRow(it, it) }))
+
+    @Test fun aSourceMatchesByTheStartOfItsNameThenByALaterWord() {
+        assertEquals(listOf("Harbor Comics", "The Harbor"), matches("har", "The Harbor", "Charts", "Harbor Comics"))
+        assertEquals(listOf("MangaDex"), matches("dex", "MangaDex", "Index"))
+        assertEquals(listOf("Harbor Comics"), matches(" harbor c", "Harbor Comics", "Harbor"))
+        assertEquals(listOf("腾讯漫画"), matches("漫画", "腾讯漫画"))
+        assertEquals(emptyList(), matches(" ", "Alpha"))
+    }
+
+    @Test fun onlyTheFirstFourMatchesAreOffered() = assertEquals(listOf("A1", "A2", "A3", "A4"), matches("a", "A5", "A4", "A3", "A2", "A1"))
+
+    @Test fun theOpenAndThePinnedSourcesAreTheFirstToSearchIn() {
+        val rows = listOf("alpha", "beta", "gamma", "delta").map { SourceRow(it, it) }
+        assertEquals(listOf("gamma", "delta", "alpha"), names(searchPlaces("gamma", listOf("gone", "delta"), rows)))
+        assertEquals(listOf("alpha", "beta", "delta"), names(searchPlaces(null, emptyList(), rows)))
+        assertEquals(emptyList(), searchPlaces(null, emptyList(), rows.take(1)))
     }
 }

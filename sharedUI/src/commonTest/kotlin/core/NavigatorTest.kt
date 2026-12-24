@@ -260,4 +260,30 @@ class NavigatorTest {
         assertEquals(BrowseRoute, stack.top)
         assertEquals(emptyList(), heard)
     }
+
+    @Test fun searchingLeavesThePageOfASource() {
+        nav.showBrowseSource("a")
+        nav.select(Destination.Feed)
+        nav.showSearch()
+        assertEquals(BrowseRoute, stack.top)
+    }
+
+    @Test fun aSourcePickedFromTheListTakesThePlaceOfTheOneThatShows() {
+        nav.showBrowseSource("a")
+        nav.openBrowseSection(BrowseSectionRoute("a", "s1"))
+        nav.showBrowseSource("b")
+        assertEquals(listOf<NavKey>(BrowseRoute, BrowseSourceRoute("b")), stack.stack(BrowseRoute))
+        assertTrue(nav.highlighted(Destination.Browse))
+        nav.back()
+        assertEquals(BrowseRoute, stack.top)
+    }
+
+    @Test fun theSourceThatShowsStaysWhenItIsPickedAgain() {
+        nav.showBrowseSource("a")
+        val moves = stack.moves
+        nav.showBrowseSource("a")
+        assertEquals(moves, stack.moves)
+        nav.showBrowseSource(null)
+        assertEquals(listOf<NavKey>(BrowseRoute), stack.stack(BrowseRoute))
+    }
 }

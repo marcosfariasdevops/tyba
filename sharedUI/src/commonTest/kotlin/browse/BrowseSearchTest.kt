@@ -5,7 +5,6 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.rememberSearchBarState
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
@@ -22,7 +21,6 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.Capability
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.BrowseSource
 import io.gitlab.marcosfariasdev.tyba.sharedui.TestHost
 import io.gitlab.marcosfariasdev.tyba.sharedui.UiTest
-import io.gitlab.marcosfariasdev.tyba.sharedui.core.SearchField
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Shell
 import io.gitlab.marcosfariasdev.tyba.sharedui.runComposeUiTest
 import io.gitlab.marcosfariasdev.tyba.sharedui.testBrowseViewModel
@@ -38,6 +36,8 @@ class BrowseSearchTest : UiTest() {
     private val a = BrowseSource("a", null, "Alpha", null, setOf(Capability.SEARCH))
     private val b = BrowseSource("b", null, "Beta", null, setOf(Capability.SEARCH))
     private val submitted = mutableStateListOf<String>()
+    private val went = mutableStateListOf<String>()
+    private val asked = mutableStateListOf<Pair<String?, String>>()
 
     private fun ComposeUiTest.browse(shell: Shell): SearchField {
         val graph = testGraph()
@@ -47,17 +47,22 @@ class BrowseSearchTest : UiTest() {
             TestHost(graph, shell = shell) {
                 session = remember { testBrowseViewModel(graph).field }
                 val keys = listOf("a", "b")
+                val rows = listOf(a, b).map { SourceRow(it.key, it.name) }
                 Column {
                     BrowseSearchBar(
                         session,
                         rememberSearchBarState(),
                         "Search all sources",
                         keys,
-                        onQuery = { session.onType(it, "!", mapOf("a" to "al", "b" to "be"), keys, keys) },
+                        onQuery = {
+                            session.onType(it, "!", mapOf("a" to "al", "b" to "be"), keys, keys)
+                            if (matchingSources(it, rows).isNotEmpty()) session.highlighted = 0
+                        },
                         onSubmit = {
                             submitted += it
                             session.submit(it)
                         },
+                        places = SearchPlaces(matchingSources(session.query, rows), searchPlaces(null, emptyList(), rows), emptyMap(), { went += it }) { source, q -> asked += source to q },
                     )
                 }
             }
@@ -114,6 +119,77 @@ class BrowseSearchTest : UiTest() {
         onAllSetText().performKeyInput { pressKey(Key.Escape) }
         waitForIdle()
         assertEquals("", session.query)
+    }
+
+    @Test fun enterGoesToTheSourceWhoseNameIsTyped() = runComposeUiTest(1000, 800) {
+        val session = browse(testShell(rail = true))
+        openSearch()
+        onAllSetText().performTextInput("al")
+        waitForIdle()
+        onNodeWithText("Go to source").assertExists()
+        onAllSetText().performKeyInput { pressKey(Key.Enter) }
+        waitForIdle()
+        assertEquals(listOf("a"), went.toList())
+        assertEquals(emptyList(), submitted.toList())
+        assertEquals("", session.query)
+    }
+
+    @Test fun enterSearchesTheTextThatNamesNoSource() = runComposeUiTest(1000, 800) {
+        browse(testShell(rail = true))
+        openSearch()
+        onAllSetText().performTextInput("dogs")
+        waitForIdle()
+        assertEquals(false, showing(hasText("Go to source")))
+        onAllSetText().performKeyInput { pressKey(Key.Enter) }
+        waitForIdle()
+        assertEquals(listOf("dogs"), submitted.toList())
+        assertEquals(emptyList(), went.toList())
+    }
+
+    @Test fun theArrowsLeaveTheMatchedSourceToSearchTheTextInstead() = runComposeUiTest(1000, 800) {
+        browse(testShell(rail = true))
+        openSearch()
+        onAllSetText().performTextInput("al")
+        waitForIdle()
+        onAllSetText().performKeyInput {
+            pressKey(Key.DirectionDown)
+            pressKey(Key.DirectionDown)
+            pressKey(Key.Enter)
+        }
+        waitForIdle()
+        // why: the match, then all sources, then the first source
+        assertEquals(listOf<Pair<String?, String>>("a" to "al"), asked.toList())
+    }
+
+    @Test fun upFromTheMatchedSourceLeavesEnterToTheSearch() = runComposeUiTest(1000, 800) {
+        browse(testShell(rail = true))
+        openSearch()
+        onAllSetText().performTextInput("al")
+        waitForIdle()
+        onAllSetText().performKeyInput {
+            pressKey(Key.DirectionUp)
+            pressKey(Key.Enter)
+        }
+        waitForIdle()
+        assertEquals(listOf("al"), submitted.toList())
+    }
+
+    @Test fun theTextIsSearchedInEverySourceOrInOne() = runComposeUiTest(400, 800) {
+        browse(testShell())
+        openSearch()
+        assertEquals(false, showing(hasText("All sources")))
+        onAllSetText().performTextInput("dogs")
+        waitForIdle()
+        onNodeWithText("Search “dogs” in").assertExists()
+        onNodeWithText("All sources").performClick()
+        waitForIdle()
+        assertEquals(listOf<Pair<String?, String>>(null to "dogs"), asked.toList())
+        openSearch()
+        onAllSetText().performTextInput("dogs")
+        waitForIdle()
+        onNodeWithText("Beta").performClick()
+        waitForIdle()
+        assertEquals("b" to "dogs", asked.last())
     }
 
     @Test fun theFieldSaysWhereItSearches() = runComposeUiTest(1000, 800) {

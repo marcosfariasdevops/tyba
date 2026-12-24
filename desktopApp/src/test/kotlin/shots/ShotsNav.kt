@@ -126,7 +126,7 @@ internal fun ComposeUiTest.search(query: String = "cats") {
     type(query, submit = true)
 }
 
-/** Browse, a source's tile, then one of its sections: a chip on the source page while it is not pinned. */
+/** Browse, a source, then one of its sections, a chip on the source's page. */
 @OptIn(ExperimentalTestApi::class)
 internal fun ComposeUiTest.browseSection(source: String, section: String) {
     click("Browse")

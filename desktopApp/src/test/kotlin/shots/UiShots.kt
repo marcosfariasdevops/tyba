@@ -14,6 +14,7 @@ import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isRoot
 import androidx.compose.ui.test.onFirst
@@ -451,32 +452,33 @@ abstract class UiShots(private val sizeName: String, private val w: Int, private
             click("Download…")
             expectText("Download chapters")
         }
-        // docs/library.md: a type's home (a card per source, pinned shelves), another type, a source's page, a section's page and Manage shelves
+        // docs/library.md: a type's home (pinned shelves beside the list of sources), another type, a source's page, a section's page and Manage shelves
         shot("browse") { click("Browse") }
         shot("browse-type-comics") {
             click("Browse")
+            // why: a phone picks the type in the menu of a chip
+            if (sizeName == "phone") onNode(hasTestTag("browse-type-chip")).performClick()
             click("Comics")
         }
         shot("browse-source-page") {
             click("Browse")
             click("Fake Channel")
         }
-        shot("browse-section-page") { browseSection("Fake Channel", "Recent") }
+        shot("browse-section-page") {
+            click("Browse")
+            click("See all")
+        }
         shot("browse-manage-shelves") {
             click("Browse")
-            // why: a phone's bar keeps it in the overflow
-            if (sizeName == "phone") {
-                clickDesc("More options")
-                click("Manage shelves")
-            } else {
-                clickDesc("Manage shelves")
-            }
+            clickDesc("More options")
+            click("Manage shelves")
             expectText("Done")
         }
         shot("browse-pin-from-section") {
-            browseSection("Fake Channel", "Recent")
+            click("Browse")
+            click("See all")
+            clickDesc("Unpin shelf")
             clickDesc("Pin shelf")
-            expectText("Recent")
         }
         // the fake-channel series card (kind "series") and season 2's episodes
         shot("browse-section-episodes") {
@@ -700,8 +702,13 @@ abstract class UiShots(private val sizeName: String, private val w: Int, private
             expectCard("cats 1")
         }
         shot("browse-back-from-playlist") {
-            search("Fake")
-            click("Fake Channel")
+            click("Browse")
+            type("Fake")
+            // why: Enter goes to the source the text names, so the search is the "Search in" row, over the list's own
+            onAllNodes(hasText("All sources")).onLast().performClick()
+            settle()
+            // why: the list of sources beside the results names it too
+            tap(hasText("Fake Channel") and hasClickAction(), false, if (sizeName == "phone") 0 else onAllNodes(hasTestTag("browse-sources")).fetchSemanticsNodes().size)
             click("Playlists")
             card("Starters")
             clickDesc("Back")
