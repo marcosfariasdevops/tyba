@@ -249,7 +249,7 @@ class CollectionScreenTest : UiTest() {
         assertTrue(filters.top >= onNodeWithTag("collection-more").getUnclippedBoundsInRoot().bottom, "$filters is under the bar")
     }
 
-    @Test fun aNarrowPaneBesideTheRailHasTheChipsUnderItsBar() = runComposeUiTest(700, 1000) {
+    @Test fun aNarrowPaneBesideTheRailHasTheChipsUnderItsBar() = runComposeUiTest(590, 1000) {
         setContent { TestHost(library(), shell = testShell(rail = true)) { LibraryScreen(onPlay = {}, onPlayFrom = { _, _ -> }, onShowPlayer = {}) } }
         openAll()
         waitUntilAtLeastOneExists(card("Alpha"), 10_000)
