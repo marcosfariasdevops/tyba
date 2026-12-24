@@ -39,6 +39,7 @@ jobs:
           sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
           sudo apt-get install -y -q tcpdump > /dev/null
           bin=$ANDROID_HOME/cmdline-tools/latest/bin
+          export ANDROID_AVD_HOME="$RUNNER_TEMP/avd"; mkdir -p "$ANDROID_AVD_HOME"
           yes | "$bin/sdkmanager" --install emulator platform-tools "$IMAGE" > /dev/null
           echo no | "$bin/avdmanager" create avd -n spike -k "$IMAGE" --force
           nohup "$ANDROID_HOME/emulator/emulator" -avd spike -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -memory 2048 \
