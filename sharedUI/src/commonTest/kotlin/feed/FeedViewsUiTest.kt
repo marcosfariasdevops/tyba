@@ -11,7 +11,6 @@ import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasAnyAncestor
-import androidx.compose.ui.test.hasAnyDescendant
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasScrollAction
@@ -105,7 +104,7 @@ class FeedViewsUiTest : UiTest() {
     }
 
     /** The chip under the bar that names the view the Feed shows. */
-    private fun shown(name: String) = hasTestTag("feed-active-view") and hasAnyDescendant(hasText(name))
+    private fun shown(name: String) = hasTestTag("feed-active-view") and hasText(name)
 
     private fun ComposeUiTest.pickInMenu(label: String) {
         openPanel()
