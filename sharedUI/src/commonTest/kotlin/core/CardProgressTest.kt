@@ -10,6 +10,7 @@ import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.width
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
@@ -83,17 +84,18 @@ class CardProgressTest : UiTest() {
     }
 
     @Test fun aNarrowGroupsCountLineIsNeverCutByItsBar() {
-        val widths = listOf(null, 0.5f).map { progress ->
-            var width = 0.dp
-            runComposeUiTest {
-                val primary = MediaItemUi(PlayItem("s", "c1", ContentType.COMIC, "Chapter 1", "u"))
-                val group = WorkGroupUi("k", "Work", ContentType.COMIC, primary, "3 chapters", "", "Show entries", "Hide entries", progress = progress)
-                val cell = JustifiedCell(83.dp, 124.dp, 0.dp, 0f, 1f)
-                setContent { TestHost(testGraph()) { Box(Modifier.width(cell.width)) { WorkGroupCard(group, NoMenu, GridLayout(FeedDensity.AUTO, 200.dp), {}, expanded = false, onToggleExpanded = {}, cell = cell) } } }
-                width = onNodeWithText("3 chapters", useUnmergedTree = true).getBoundsInRoot().width
-            }
-            width
+        for (cover in listOf(83, 121)) assertEquals(countLineWidth(cover, null), countLineWidth(cover, 0.5f), "the count line without and with a bar on $cover dp")
+    }
+
+    private fun countLineWidth(cover: Int, progress: Float?): Dp {
+        var width = 0.dp
+        runComposeUiTest {
+            val primary = MediaItemUi(PlayItem("s", "c1", ContentType.COMIC, "Chapter 1", "u"))
+            val group = WorkGroupUi("k", "Work", ContentType.COMIC, primary, "3 chapters", "", "Show entries", "Hide entries", progress = progress)
+            val cell = JustifiedCell(cover.dp, 124.dp, 0.dp, 0f, 1f)
+            setContent { TestHost(testGraph()) { Box(Modifier.width(cell.width)) { WorkGroupCard(group, NoMenu, GridLayout(FeedDensity.AUTO, 200.dp), {}, expanded = false, onToggleExpanded = {}, cell = cell) } } }
+            width = onNodeWithText("3 chapters", useUnmergedTree = true).getBoundsInRoot().width
         }
-        assertEquals(widths.first(), widths.last(), "the count line without and with a bar")
+        return width
     }
 }
