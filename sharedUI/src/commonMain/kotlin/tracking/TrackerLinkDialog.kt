@@ -64,10 +64,6 @@ import io.gitlab.marcosfariasdev.tyba.uicore.resources.common_cancel
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
 
-internal fun trackerName(service: TrackerService): String = if (service == TrackerService.ANILIST) "AniList" else "MyAnimeList"
-
-private const val MAL_MIN_QUERY = 3
-
 /** What the tracker link dialog does, handed down from a ViewModel: `TrackingRepository`'s `searchTracker`, `link` and `unlink`. */
 @Stable
 internal class TrackerLinkEvents(
@@ -86,15 +82,14 @@ internal fun TrackerLinkDialog(work: TrackedWork, service: TrackerService, linke
 @Composable
 private fun LinkBody(work: TrackedWork, service: TrackerService, current: String?, events: TrackerLinkEvents, onDismiss: () -> Unit, modifier: Modifier) {
     val scope = rememberCoroutineScope()
-    val name = trackerName(service)
     var query by remember { mutableStateOf(work.title) }
     var results by remember { mutableStateOf<List<TrackerMatch>?>(null) }
     var selected by remember { mutableStateOf<TrackerMatch?>(null) }
     var searching by remember { mutableStateOf(false) }
     var failed by remember { mutableStateOf(false) }
-    val tooShort = service == TrackerService.MAL && query.trim().length < MAL_MIN_QUERY
+    val tooShort = query.trim().length < service.minQuery
     Column(modifier) {
-        Text(stringResource(Res.string.tracker_link_title, name), style = MaterialTheme.typography.titleLarge, modifier = Modifier.semantics { heading() })
+        Text(stringResource(Res.string.tracker_link_title, service.title), style = MaterialTheme.typography.titleLarge, modifier = Modifier.semantics { heading() })
         if (current != null) {
             Row(Modifier.fillMaxWidth().padding(top = Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
                 Text(stringResource(Res.string.tracker_link_current, current), Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
@@ -107,7 +102,7 @@ private fun LinkBody(work: TrackedWork, service: TrackerService, current: String
                 { query = it },
                 Modifier.weight(1f).testTag("tracker-query"),
                 label = { Text(stringResource(Res.string.tracker_link_query)) },
-                supportingText = { Text(stringResource(if (tooShort) Res.string.tracker_link_min else Res.string.tracker_link_privacy)) },
+                supportingText = { Text(if (tooShort) stringResource(Res.string.tracker_link_min, service.minQuery) else stringResource(Res.string.tracker_link_privacy)) },
                 singleLine = true,
             )
             OutlinedButton(

@@ -5,8 +5,11 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TrackedWork
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TrackerRecord
 import kotlin.math.max
 
-/** A tracker tyba pushes to (ADR 0005); [scheme] is its external id scheme. */
-public enum class TrackerService(public val scheme: String) { ANILIST("anilist"), MAL("mal") }
+/** A tracker tyba pushes to (ADR 0005): its external id [scheme], its [title], the same in every language, and the fewest characters it searches for (0: no limit). */
+public enum class TrackerService(public val scheme: String, public val title: String, public val minQuery: Int = 0) {
+    ANILIST("anilist", "AniList"),
+    MAL("mal", "MyAnimeList", minQuery = 3),
+}
 
 /** What one tracker list entry holds, as tyba sends it. Null fields are left as the tracker has them. */
 public data class TrackerEntry(

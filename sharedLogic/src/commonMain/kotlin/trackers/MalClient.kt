@@ -30,17 +30,17 @@ import kotlinx.serialization.json.longOrNull
 import kotlin.math.roundToInt
 
 /** A MyAnimeList login: [expiresAtMillis] is when [access] stops working. */
-public data class MalTokens(val access: String, val refresh: String, val expiresAtMillis: Long)
+internal data class MalTokens(val access: String, val refresh: String, val expiresAtMillis: Long)
 
 /** MyAnimeList's API v2 (ADR 0005): OAuth token calls, the signed-in name, title search and writing one list entry. Never reads the user's list. [http] is the app's client. */
-public class MalClient(
+internal class MalClient(
     private val http: HttpClient,
     private val clientId: String,
     private val api: String = "https://api.myanimelist.net/v2",
     private val auth: String = "https://myanimelist.net/v1/oauth2",
 ) {
     /** Trades the redirect's [code] and the PKCE [verifier] for tokens; [now] is epoch millis. */
-    public suspend fun exchange(code: String, verifier: String, redirect: String, now: Long): MalTokens = token(
+    suspend fun exchange(code: String, verifier: String, redirect: String, now: Long): MalTokens = token(
         now,
         Parameters.build {
             append("client_id", clientId)
@@ -52,7 +52,7 @@ public class MalClient(
     )
 
     /** New tokens from a [refresh] token; [now] is epoch millis. */
-    public suspend fun refresh(refresh: String, now: Long): MalTokens = token(
+    suspend fun refresh(refresh: String, now: Long): MalTokens = token(
         now,
         Parameters.build {
             append("client_id", clientId)
@@ -62,14 +62,14 @@ public class MalClient(
     )
 
     /** The name of the user [token] belongs to. */
-    public suspend fun userName(token: String): String {
+    suspend fun userName(token: String): String {
         val text = authed { http.get("$api/users/@me") { header(HttpHeaders.Authorization, "Bearer $token") }.bodyAsText() }
         return Json.parseToJsonElement(text).jsonObject.getValue("name").jsonPrimitive.content
     }
 
-    /** Up to 10 titles matching [query] (empty below 3 characters, which MAL refuses), anime or (for [comic]) manga. Without a [token] the client id identifies the app. */
-    public suspend fun search(query: String, comic: Boolean, token: String?): List<TrackerMatch> {
-        if (query.trim().length < 3) return emptyList()
+    /** Up to 10 titles matching [query] (empty below [TrackerService.minQuery], which MAL refuses), anime or (for [comic]) manga. Without a [token] the client id identifies the app. */
+    suspend fun search(query: String, comic: Boolean, token: String?): List<TrackerMatch> {
+        if (query.trim().length < TrackerService.MAL.minQuery) return emptyList()
         val text = authed {
             http.get("$api/${kind(comic)}") {
                 parameter("q", query.trim())
@@ -96,7 +96,7 @@ public class MalClient(
     }
 
     /** Writes [entry] to the list entry of title [id] (a number as text). */
-    public suspend fun save(token: String, id: String, comic: Boolean, entry: TrackerEntry) {
+    suspend fun save(token: String, id: String, comic: Boolean, entry: TrackerEntry) {
         val form = Parameters.build {
             append("status", malStatus(entry.status, comic))
             append(if (comic) "is_rereading" else "is_rewatching", (entry.status == TrackStatus.REPEATING).toString())

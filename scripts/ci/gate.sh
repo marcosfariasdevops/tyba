@@ -35,8 +35,10 @@ echo "checks: $r"
 job configure spotless static check lint compile
 case ${BASE_REF:-} in
     milestone/*)
-        job compile compile spotless
-        for j in static tests android-tests goldens lint; do idle "$j"; done
+        job compile compile
+        job static static spotless
+        job lint lint
+        for j in tests android-tests goldens; do idle "$j"; done
         ;;
     *)
         job static static spotless

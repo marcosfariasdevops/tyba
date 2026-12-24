@@ -274,8 +274,18 @@ class ArchitectureTest {
         val main = project.files.filter { f -> mainSets.any { it in f.path } }
         val classes = main.filter { it.packagee?.name == "$base.sharedlogic.integrations" }.flatMap { f -> f.classes().map { "$base.sharedlogic.integrations.${it.name}" } }
         assertNone("a service this rule names is gone: update its list", services - classes.toSet())
-        val found = main.filter { "/sharedLogic/src/commonMain/kotlin/di/" !in it.path }.flatMap { f -> f.imports.filter { it.name in services }.map { "${f.name}: ${it.name}" } }
-        assertNone("ask for a SegmentProvider or the VoteProvider, not for the service behind it (ADR 0005)", found)
+        val found = main.filter { "/sharedLogic/src/commonMain/kotlin/di/" !in it.path }.flatMap { f -> f.imports.filter { i -> i.name in services || i.name.startsWith("$base.sharedlogic.integrations.parse") }.map { "${f.name}: ${it.name}" } }
+        assertNone("ask for a SegmentProvider or the VoteProvider, not for the service behind it or its response parser (ADR 0005)", found)
+    }
+
+    // why: #1700, a tracker is reached through Tracker; AniSkip alone asks AniList's client, for the MyAnimeList id only AniList knows
+    @Test fun onlyTheTrackersPackageCallsATrackersClient() {
+        val clients = listOf("AniListClient", "MalClient").map { "$base.sharedlogic.trackers.$it" }
+        val main = project.files.filter { f -> mainSets.any { it in f.path } }
+        val classes = main.filter { it.packagee?.name == "$base.sharedlogic.trackers" }.flatMap { f -> f.classes().map { "$base.sharedlogic.trackers.${it.name}" } }
+        assertNone("a client this rule names is gone: update its list", clients - classes.toSet())
+        val found = main.filter { !it.path.endsWith("/integrations/AniSkip.kt") }.flatMap { f -> f.imports.filter { it.name in clients }.map { "${f.name}: ${it.name}" } }
+        assertNone("ask Trackers for the service's Tracker, not its client (ADR 0005)", found)
     }
 
     /**
