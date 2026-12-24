@@ -72,6 +72,8 @@ internal class BrowserScreen(private val page: WebPage, private val title: Strin
         content.navigationItem.leftBarButtonItem = null
         content.navigationItem.rightBarButtonItem = null
         content.setToolbarItems(null)
+        back.primaryAction = null
+        forward.primaryAction = null
         content.view = UIView()
     }
 
