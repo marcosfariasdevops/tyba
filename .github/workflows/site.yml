@@ -1,7 +1,7 @@
 name: site
 
 # The home page in site/ (docs/site.md): a pull request builds and tests it, a push to dev also publishes it to GitHub Pages, and
-# release.yml starts it after a release, since the page reads the version and the download links at build time.
+# release.yml and ios.yml start it after a release, since the page reads the version and the download links at build time.
 on:
   pull_request:
     paths: ['site/**', .github/workflows/site.yml]
