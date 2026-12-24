@@ -73,6 +73,10 @@ public fun ExtensionProofViewController(ids: String, refused: String): UIViewCon
     return lock.let { extensionProofScreen(KoinPlatform.getKoin(), traffic, ids.split(','), refused.split(',')) }
 }
 
+/** Proves device sync against the ports [silent] and [java] of this machine, for a debug build (`TybaApp.swift`). */
+@Suppress("FunctionName", "ktlint:standard:function-naming")
+public fun SyncProofViewController(silent: String, java: String): UIViewController = lock.let { syncProofScreen(KoinPlatform.getKoin(), SyncProofPeers(silent.toInt(), java.toInt())) }
+
 @Volatile private var knownVersion = "unknown"
 
 /** Starts the app's graph and what runs beside the screen, as the desktop's `main` does; returns the app lock. */

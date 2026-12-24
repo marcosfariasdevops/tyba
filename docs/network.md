@@ -119,7 +119,7 @@ flowchart LR
 
 ## Peer connections
 
-[Device sync](sync.md) and Watch together share `SyncSockets`, the `SyncTls` listeners and sockets of a device identity, the probe and the relay's splice, which the platform module binds in Koin. The Android and desktop implementation, `JsseSyncSockets` in `jvmSharedMain`, uses JSSE. Both peers present a certificate over TLS 1.3. The transport checks its validity and self-signature. Common code checks the public key fingerprint against the paired device or invitation and handles new admissions ([ADR 0007](adr/0007-device-sync.md)).
+[Device sync](sync.md) and Watch together share `SyncSockets`, the `SyncTls` listeners and sockets of a device identity, the probe and the relay's splice, which the platform module binds in Koin. The Android and desktop implementation, `JsseSyncSockets` in `jvmSharedMain`, uses JSSE; the iOS one, `IosSyncSockets`, uses Network.framework, which connects and shakes hands in one step and leaves the check of the certificate to common code (`requireSelfSigned`). Both peers present a certificate over TLS 1.3. The transport checks its validity and self-signature. Common code checks the public key fingerprint against the paired device or invitation and handles new admissions ([ADR 0007](adr/0007-device-sync.md)).
 
 Sync and watch frames use a four-byte big-endian length followed by UTF-8 JSON. The reader checks the size before reading the payload. When a peer accepts a relay request, the relay continues reading from the same buffered source so it keeps any tunnel bytes received with the final frame.
 

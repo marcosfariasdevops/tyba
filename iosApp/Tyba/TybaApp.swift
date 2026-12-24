@@ -24,6 +24,10 @@ private struct ComposeScreen: UIViewControllerRepresentable {
         if let flag = arguments.firstIndex(of: "-proof-extension"), flag + 3 < arguments.count, arguments[flag + 2] == "-proof-refused" {
             return MainViewControllerKt.ExtensionProofViewController(ids: arguments[flag + 1], refused: arguments[flag + 3])
         }
+        // why: and for device sync: -proof-sync <port that says nothing> <port of Java's TLS>
+        if let flag = arguments.firstIndex(of: "-proof-sync"), flag + 2 < arguments.count {
+            return MainViewControllerKt.SyncProofViewController(silent: arguments[flag + 1], java: arguments[flag + 2])
+        }
         #endif
         return MainViewControllerKt.MainViewController()
     }
