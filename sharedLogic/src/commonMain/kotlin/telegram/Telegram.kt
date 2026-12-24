@@ -1,0 +1,314 @@
+package io.gitlab.marcosfariasdev.tyba.sharedlogic.telegram
+
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.crypto.secureRandom
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.files.systemFileSystem
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.AppNetwork
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.LoopbackSocks
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefStore
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.onEach
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
+import okio.FileSystem
+import okio.IOException
+import kotlin.io.encoding.Base64
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.seconds
+
+/** The Telegram account of this device, for the screens. */
+public sealed interface TelegramState {
+    /** This build has no client. */
+    public data object Unavailable : TelegramState
+
+    /** The person has to enter their own API key first. */
+    public data object NeedsKey : TelegramState
+
+    /** [endedElsewhere]: there was an account until the session was ended from another device, or its files were gone. */
+    public data class SignedOut(val endedElsewhere: Boolean) : TelegramState
+
+    /** [Telegram.signIn] runs and waits at [step]. */
+    public data class SigningIn(val step: TelegramStep) : TelegramState
+
+    public data class SignedIn(val account: TelegramAccount) : TelegramState
+}
+
+private const val STORAGE_KEY_BYTES = 32
+
+// why: a screen closes and the next one opens, or one track ends and the next one starts, without a new connection
+private val TELEGRAM_LINGER = 30.seconds
+private val TELEGRAM_SIGN_OUT_WAIT = 10.seconds
+
+/**
+ * The one Telegram account of this device (ADR 0029). The library runs only during a sign-in and while something [use]s it, and follows the
+ * app's network: it starts by the route the network has and moves with it, or stops.
+ */
+public class Telegram(
+    private val prefs: PrefStore,
+    private val network: AppNetwork,
+    /** [BackgroundScope][io.gitlab.marcosfariasdev.tyba.sharedlogic.core.BackgroundScope]. */
+    private val scope: CoroutineScope,
+    private val ioDispatcher: CoroutineDispatcher,
+    /** Null where the platform has none. */
+    private val host: TelegramHost?,
+    private val loopback: LoopbackSocks?,
+    private val linger: Duration = TELEGRAM_LINGER,
+    private val signOutWait: Duration = TELEGRAM_SIGN_OUT_WAIT,
+    private val fileSystem: FileSystem = systemFileSystem(),
+) {
+    /** One run of the library. */
+    private class Run(val client: TelegramClient, var way: TelegramWay) {
+        var holders = 0
+
+        /** True once this device ends the session itself. */
+        var leaving = false
+        var following: Job? = null
+        var lingering: Job? = null
+    }
+
+    private val lock = Mutex()
+    private var run: Run? = null
+    private val signInLock = Mutex()
+    private val signing = MutableStateFlow<TelegramStep?>(null)
+    private val endedElsewhere = MutableStateFlow(false)
+
+    public val state: Flow<TelegramState> = combine(prefs.pref(TelegramKeyPref), prefs.pref(TelegramSessionPref), signing, endedElsewhere) { key, session, step, ended ->
+        when {
+            host == null -> TelegramState.Unavailable
+            session != null -> TelegramState.SignedIn(session.account)
+            step != null -> TelegramState.SigningIn(step)
+            key == null -> TelegramState.NeedsKey
+            else -> TelegramState.SignedOut(ended)
+        }
+    }.distinctUntilChanged()
+
+    /** Stores the person's own API key, or removes it with null. Another key ends the sign-in made with the one before. */
+    public suspend fun setKey(key: TelegramKey?) {
+        if (key == prefs.prefValue(TelegramKeyPref)) return
+        signOut()
+        withContext(NonCancellable) {
+            lock.withLock { run?.let { end(it) } }
+            prefs.set(TelegramKeyPref, key)
+        }
+    }
+
+    /**
+     * Signs in, and returns once the account is connected. Meanwhile [state] says what Telegram waits for, and the functions below answer it.
+     * Cancelling gives up and leaves nothing on the device.
+     */
+    public suspend fun signIn(): TelegramAccount = signInLock.withLock {
+        prefs.prefValue(TelegramSessionPref)?.let { return@withLock it.account }
+        val key = prefs.prefValue(TelegramKeyPref) ?: throw TelegramException(TelegramRefusal.Key)
+        val storageKey = secureRandom().nextBytes(STORAGE_KEY_BYTES)
+        var now: Run? = null
+        var connected = false
+        try {
+            signing.value = TelegramStep.Starting
+            val started = lock.withLock {
+                run?.let { end(it) }
+                // why: a sign-in that a crash cut short leaves files whose key is gone
+                clear()
+                start(key, storageKey).also { now = it }
+            }
+            val last = started.client.step.onEach { signing.value = it }.first { it == TelegramStep.SignedIn || it == TelegramStep.Over }
+            if (last == TelegramStep.Over) throw TelegramSignedOutException()
+            withContext(NonCancellable) {
+                val account = started.client.account()
+                prefs.set(TelegramSessionPref, TelegramSession(account.id, account.name, Base64.encode(storageKey)))
+                connected = true
+                account
+            }
+        } finally {
+            withContext(NonCancellable) {
+                lock.withLock { now?.takeIf { run === it }?.let { if (connected) lingerOn(it) else giveUp(it) } }
+                endedElsewhere.value = false
+                signing.value = null
+            }
+        }
+    }
+
+    /** Asks for the QR code another device of the person opens. */
+    public suspend fun askQrCode(): Unit = signingClient().askQrCode()
+
+    /** Sends the code to [number], written with its country code. */
+    public suspend fun sendPhoneNumber(number: String): Unit = signingClient().sendPhoneNumber(number)
+
+    /** See [TelegramClient.sendCodeAgain]. */
+    public suspend fun sendCodeAgain(): Unit = signingClient().sendCodeAgain()
+
+    public suspend fun checkCode(code: String): Unit = signingClient().checkCode(code)
+
+    public suspend fun checkPassword(password: String): Unit = signingClient().checkPassword(password)
+
+    private suspend fun signingClient(): TelegramClient = lock.withLock { run }?.client ?: throw TelegramSignedOutException()
+
+    /**
+     * Ends the session and deletes what this device keeps of it. False when Telegram could not be told in time: the session is then still
+     * listed among the person's devices, where they can end it.
+     */
+    public suspend fun signOut(): Boolean = withContext(NonCancellable) {
+        if (prefs.prefValue(TelegramSessionPref) == null) return@withContext true
+        val told = try {
+            withTimeoutOrNull(signOutWait) {
+                val now = hold()
+                now.leaving = true
+                if (now.client.step.first { it != TelegramStep.Starting } == TelegramStep.SignedIn) now.client.signOut()
+                true
+            }
+        } catch (_: IOException) {
+            false
+        }
+        lock.withLock {
+            run?.let { end(it) }
+            forget(elsewhere = false)
+        }
+        told == true
+    }
+
+    /** Runs [block] on the client, which starts for the first caller and stops some seconds after the last. Throws [TelegramSignedOutException] with no account. */
+    internal suspend fun <T> use(block: suspend (TelegramClient) -> T): T {
+        val now = hold()
+        try {
+            if (now.client.step.first { it != TelegramStep.Starting } != TelegramStep.SignedIn) {
+                lose(now)
+                throw TelegramSignedOutException()
+            }
+            return block(now.client)
+        } finally {
+            withContext(NonCancellable) {
+                lock.withLock {
+                    now.holders--
+                    if (run === now && now.holders == 0) lingerOn(now)
+                }
+            }
+        }
+    }
+
+    private suspend fun hold(): Run = lock.withLock {
+        val session = prefs.prefValue(TelegramSessionPref) ?: throw TelegramSignedOutException()
+        val key = prefs.prefValue(TelegramKeyPref) ?: throw TelegramSignedOutException()
+        val now = run ?: try {
+            start(key, Base64.decode(session.storageKey))
+        } catch (e: TelegramException) {
+            if (e.refusal == TelegramRefusal.Storage) forget(elsewhere = true)
+            throw e
+        }
+        now.lingering?.cancel()
+        now.holders++
+        now
+    }
+
+    private suspend fun start(key: TelegramKey, storageKey: ByteArray): Run {
+        val here = host ?: throw TelegramSignedOutException()
+        // why: the stored proxy or tunnel applies in a start-up coroutine, and the first connection must not leave before it (ADR 0009)
+        network.awaitStored()
+        val way = telegramWay(network.settings)
+        withContext(ioDispatcher) { fileSystem.createDirectories(here.folder) }
+        val next = Run(here.clients.create(), way)
+        var started = false
+        try {
+            next.client.start(TelegramSetup(key, here.folder, storageKey, here.device()), route(way))
+            started = true
+        } finally {
+            if (!started) end(next)
+        }
+        run = next
+        next.following = scope.launch {
+            launch { network.changes.collect { move(next, telegramWay(it)) } }
+            next.client.step.first { it == TelegramStep.Over }
+            lose(next)
+        }
+        return next
+    }
+
+    private suspend fun route(way: TelegramWay): TelegramRoute = when (way) {
+        is TelegramWay.By -> way.route
+        is TelegramWay.Loopback -> loopback?.open()?.let { TelegramRoute.Socks(it.host, it.port, it.user, it.password) } ?: TelegramRoute.Blocked
+    }
+
+    private suspend fun move(now: Run, way: TelegramWay) = lock.withLock {
+        if (run !== now || way == now.way) return@withLock
+        var moved = false
+        try {
+            if (now.way is TelegramWay.Loopback) {
+                // why: what the server already dialed stays on the old proxy or resolver, so it closes with its connections before the next way opens (ADR 0009)
+                now.client.changeRoute(TelegramRoute.Blocked)
+                loopback?.close()
+            }
+            now.client.changeRoute(route(way))
+            now.way = way
+            moved = true
+        } catch (_: IOException) {
+            // why: a client that did not move may still use the old way, so it stops below instead
+        } finally {
+            if (!moved) end(now)
+        }
+    }
+
+    /** The session is gone without this device having ended it, or right after it did. */
+    private suspend fun lose(now: Run) = withContext(NonCancellable) {
+        lock.withLock {
+            if (run !== now) return@withLock
+            end(now)
+            if (prefs.prefValue(TelegramSessionPref) == null) return@withLock
+            forget(elsewhere = !now.leaving)
+        }
+    }
+
+    private fun lingerOn(now: Run) {
+        now.lingering = scope.launch {
+            delay(linger)
+            lock.withLock { if (run === now && now.holders == 0) end(now) }
+        }
+    }
+
+    /** Ends a sign-in that did not finish, and the session when Telegram had already opened it. */
+    private suspend fun giveUp(now: Run) {
+        try {
+            if (now.client.step.value == TelegramStep.SignedIn) withTimeoutOrNull(signOutWait) { now.client.signOut() }
+        } catch (_: IOException) {
+            // why: nobody is left to tell, and the files go either way
+        } finally {
+            end(now)
+            clear()
+        }
+    }
+
+    private suspend fun end(now: Run) = withContext(NonCancellable) {
+        if (run === now) run = null
+        now.following?.cancel()
+        now.lingering?.cancel()
+        try {
+            now.client.stop()
+        } catch (_: IOException) {
+            // why: the run is over even when the library complains while it stops
+        } finally {
+            loopback?.close()
+        }
+    }
+
+    private suspend fun forget(elsewhere: Boolean) {
+        clear()
+        endedElsewhere.value = elsewhere
+        prefs.set(TelegramSessionPref, null)
+    }
+
+    private suspend fun clear() = withContext(ioDispatcher) {
+        try {
+            host?.let { fileSystem.deleteRecursively(it.folder) }
+        } catch (_: IOException) {
+            // why: a file still open on Windows; the next sign-in tries again, and what is left does not open without its key
+        }
+    }
+}

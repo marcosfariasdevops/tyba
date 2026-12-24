@@ -49,6 +49,7 @@ kotlin {
             implementation(libs.okhttp)
             implementation(libs.okhttp.doh)
             implementation(libs.ktor.client.okhttp)
+            implementation(libs.tdl.coroutines)
         }
         if (ios) {
             iosMain.dependencies {
@@ -75,6 +76,8 @@ kotlin {
             implementation(libs.jazzer.junit)
             implementation(libs.junit.jupiter)
             runtimeOnly(libs.junit.platform.launcher)
+            // why: the contracts in :testing carry JUnit 4's @Test, which Jupiter skips without a word
+            runtimeOnly(libs.junit.vintage.engine)
         }
         matching { it.name == "androidHostTest" }.configureEach {
             dependencies {

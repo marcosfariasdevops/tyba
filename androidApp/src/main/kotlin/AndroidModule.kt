@@ -10,6 +10,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.DatabaseFile
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.IoDispatcher
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.androidDatabaseModule
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.androidSyncHost
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.androidTelegramHost
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.androidTunnel
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.DownloadHost
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.AppNetwork
@@ -25,6 +26,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.secrets.SecretVault
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.JsseSyncSockets
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncHost
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncSockets
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.telegram.TelegramHost
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.LoopbackRedirects
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.SocketLoopbackRedirects
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.TrackerClient
@@ -60,6 +62,7 @@ internal val androidModule: Module get() = module {
     // why: ADR 0023, the vault seals the secret settings at rest; it reaches the Keystore only on the first seal or open
     single<SecretVault> { KeystoreVault() }
     single<SyncHost> { androidSyncHost(androidContext()) }
+    single<TelegramHost> { androidTelegramHost(androidContext()) }
     single<SyncSockets> { JsseSyncSockets() }
     single<LoopbackRedirects> { SocketLoopbackRedirects(get(IoDispatcher)) }
     single<NetworkEngine.Factory> { OkHttpNetworkEngine }

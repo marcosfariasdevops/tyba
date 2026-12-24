@@ -1,0 +1,199 @@
+package io.gitlab.marcosfariasdev.tyba.sharedlogic.telegram
+
+import dev.g000sha256.tdl.TdlClient
+import dev.g000sha256.tdl.TdlResult
+import dev.g000sha256.tdl.dto.AuthenticationCodeInfo
+import dev.g000sha256.tdl.dto.AuthenticationCodeType
+import dev.g000sha256.tdl.dto.AuthenticationCodeTypeCall
+import dev.g000sha256.tdl.dto.AuthenticationCodeTypeSms
+import dev.g000sha256.tdl.dto.AuthenticationCodeTypeTelegramMessage
+import dev.g000sha256.tdl.dto.AuthorizationState
+import dev.g000sha256.tdl.dto.AuthorizationStateClosed
+import dev.g000sha256.tdl.dto.AuthorizationStateClosing
+import dev.g000sha256.tdl.dto.AuthorizationStateLoggingOut
+import dev.g000sha256.tdl.dto.AuthorizationStateReady
+import dev.g000sha256.tdl.dto.AuthorizationStateWaitCode
+import dev.g000sha256.tdl.dto.AuthorizationStateWaitOtherDeviceConfirmation
+import dev.g000sha256.tdl.dto.AuthorizationStateWaitPassword
+import dev.g000sha256.tdl.dto.AuthorizationStateWaitPhoneNumber
+import dev.g000sha256.tdl.dto.AuthorizationStateWaitTdlibParameters
+import dev.g000sha256.tdl.dto.NetworkTypeNone
+import dev.g000sha256.tdl.dto.NetworkTypeOther
+import dev.g000sha256.tdl.dto.OptionValueBoolean
+import dev.g000sha256.tdl.dto.Proxy
+import dev.g000sha256.tdl.dto.ProxyTypeSocks5
+import dev.g000sha256.tdl.dto.ResendCodeReasonUserRequest
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.async
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
+import kotlin.time.Duration.Companion.seconds
+
+private val STOP_WAIT = 5.seconds
+private const val UNAUTHORIZED = 401
+private const val FLOOD = 429
+private val ERROR_NAME = Regex("[A-Z][A-Z0-9_]*")
+private val WAIT_SECONDS = Regex("""(?:retry after |FLOOD_WAIT_)(\d+)""")
+
+/** [TelegramClient] on TDLib, through tdl-coroutines: the only file that knows either (ADR 0029). */
+public class TdlTelegramClient private constructor(private val client: TdlClient, dispatcher: CoroutineDispatcher = Dispatchers.Default) : TelegramClient {
+    private val scope = CoroutineScope(SupervisorJob() + dispatcher)
+    override val step: MutableStateFlow<TelegramStep> = MutableStateFlow(TelegramStep.Starting)
+    private var opened = false
+
+    override suspend fun start(setup: TelegramSetup, route: TelegramRoute) {
+        scope.launch(start = CoroutineStart.UNDISPATCHED) {
+            client.authorizationStateUpdates.collect { step.value = stepOf(it.authorizationState) }
+        }
+        // why: TDLib takes a proxy only once it has its parameters, and connects as soon as it has them. It holds this request until then and
+        // answers it first, so it goes before them and is not waited for: waiting never ends
+        val offline = scope.async(start = CoroutineStart.UNDISPATCHED) { client.setNetworkType(NetworkTypeNone()) }
+        opened = true
+        client.setTdlibParameters(
+            useTestDc = false,
+            databaseDirectory = (setup.folder / "database").toString(),
+            filesDirectory = (setup.folder / "files").toString(),
+            databaseEncryptionKey = setup.storageKey,
+            useFileDatabase = true,
+            useChatInfoDatabase = true,
+            useMessageDatabase = false,
+            useSecretChats = false,
+            apiId = setup.key.id,
+            apiHash = setup.key.hash,
+            systemLanguageCode = "en",
+            deviceModel = setup.device.model,
+            systemVersion = setup.device.system,
+            applicationVersion = setup.device.appVersion,
+        ).let { if (it is TdlResult.Failure && it.code == UNAUTHORIZED) throw TelegramException(TelegramRefusal.Storage, it.code) else it.orThrow() }
+        offline.await().orThrow()
+        // why: reading a channel here must not show the person as online
+        client.setOption("online", OptionValueBoolean(false)).orThrow()
+        changeRoute(route)
+    }
+
+    override suspend fun changeRoute(route: TelegramRoute) {
+        client.setNetworkType(NetworkTypeNone()).orThrow()
+        // why: TDLib keeps every proxy it was given in its files, and the login of a loopback server is new each time
+        client.disableProxy().orThrow()
+        client.getProxies().orThrow().proxies.forEach { client.removeProxy(it.id).orThrow() }
+        when (route) {
+            TelegramRoute.Blocked -> return
+            TelegramRoute.Direct -> Unit
+            is TelegramRoute.Socks -> client.addProxy(Proxy(route.host, route.port, ProxyTypeSocks5(route.user, route.password)), enable = true, comment = "").orThrow()
+        }
+        client.setNetworkType(NetworkTypeOther()).orThrow()
+    }
+
+    override suspend fun askQrCode() {
+        client.requestQrCodeAuthentication(LongArray(0)).orThrow()
+    }
+
+    override suspend fun sendPhoneNumber(number: String) {
+        client.setAuthenticationPhoneNumber(number).orThrow()
+    }
+
+    override suspend fun sendCodeAgain() {
+        client.resendAuthenticationCode(ResendCodeReasonUserRequest()).orThrow()
+    }
+
+    override suspend fun checkCode(code: String) {
+        client.checkAuthenticationCode(code).orThrow()
+    }
+
+    override suspend fun checkPassword(password: String) {
+        client.checkAuthenticationPassword(password).orThrow()
+    }
+
+    override suspend fun account(): TelegramAccount = client.getMe().orThrow().let { TelegramAccount(it.id, "${it.firstName} ${it.lastName}".trim()) }
+
+    override suspend fun signOut() {
+        client.logOut().orThrow()
+        step.first { it == TelegramStep.Over }
+    }
+
+    override suspend fun stop() {
+        // why: TDLib answers a close with its last state, and only then are its files free. Before its parameters it has none open
+        if (opened && step.value != TelegramStep.Over) {
+            client.close()
+            withTimeoutOrNull(STOP_WAIT) { step.first { it == TelegramStep.Over } }
+        }
+        step.value = TelegramStep.Over
+        scope.cancel()
+    }
+
+    private fun stepOf(state: AuthorizationState): TelegramStep = when (state) {
+        is AuthorizationStateWaitTdlibParameters -> TelegramStep.Starting
+
+        is AuthorizationStateWaitPhoneNumber -> TelegramStep.PhoneOrQrCode
+
+        is AuthorizationStateWaitOtherDeviceConfirmation -> TelegramStep.QrCode(state.link)
+
+        is AuthorizationStateWaitCode -> codeStep(state.codeInfo)
+
+        is AuthorizationStateWaitPassword -> TelegramStep.Password(state.passwordHint)
+
+        is AuthorizationStateReady -> TelegramStep.SignedIn
+
+        // why: the files are still in use until the closed state
+        is AuthorizationStateLoggingOut, is AuthorizationStateClosing -> step.value
+
+        is AuthorizationStateClosed -> TelegramStep.Over
+
+        else -> TelegramStep.Unsupported
+    }
+
+    private fun codeStep(info: AuthenticationCodeInfo): TelegramStep = TelegramStep.Code(way(info.type), digits(info.type), info.nextType?.let(::way))
+
+    private fun way(type: AuthenticationCodeType): TelegramCodeWay = when (type) {
+        is AuthenticationCodeTypeTelegramMessage -> TelegramCodeWay.TELEGRAM_APP
+        is AuthenticationCodeTypeSms -> TelegramCodeWay.SMS
+        is AuthenticationCodeTypeCall -> TelegramCodeWay.CALL
+        else -> TelegramCodeWay.OTHER
+    }
+
+    private fun digits(type: AuthenticationCodeType): Int = when (type) {
+        is AuthenticationCodeTypeTelegramMessage -> type.length
+        is AuthenticationCodeTypeSms -> type.length
+        is AuthenticationCodeTypeCall -> type.length
+        else -> 0
+    }
+
+    public companion object Factory : TelegramClient.Factory {
+        override fun create(): TelegramClient = try {
+            TdlTelegramClient(TdlClient.create())
+        } catch (e: LinkageError) {
+            // why: a Linux without OpenSSL 3 or with an older glibc, or a system the library has no build for, must not take the app down
+            throw TelegramException(TelegramRefusal.NoLibrary, name = e::class.simpleName.orEmpty())
+        } catch (_: IllegalStateException) {
+            throw TelegramException(TelegramRefusal.NoLibrary)
+        }
+    }
+}
+
+private fun <T> TdlResult<T>.orThrow(): T = when (this) {
+    is TdlResult.Success -> result
+    is TdlResult.Failure -> throw telegramRefusal(code, message)
+}
+
+/** TDLib's [code] and [text] in the app's words. Only an error's name goes on: a sentence of TDLib could quote what was sent. */
+internal fun telegramRefusal(code: Int, text: String): TelegramException {
+    val name = ERROR_NAME.matchEntire(text)?.value.orEmpty()
+    val wait = WAIT_SECONDS.find(text)?.groupValues?.get(1)?.toLongOrNull()?.seconds
+    val refusal = when {
+        wait != null || code == FLOOD || name == "PHONE_NUMBER_FLOOD" || name == "PHONE_PASSWORD_FLOOD" -> TelegramRefusal.TooMany(wait)
+        name.startsWith("API_ID_") -> TelegramRefusal.Key
+        name.startsWith("PHONE_NUMBER_") -> TelegramRefusal.PhoneNumber
+        name == "PHONE_CODE_EXPIRED" -> TelegramRefusal.CodeExpired
+        name.startsWith("PHONE_CODE_") -> TelegramRefusal.Code
+        name == "PASSWORD_HASH_INVALID" -> TelegramRefusal.Password
+        else -> TelegramRefusal.Other
+    }
+    return TelegramException(refusal, code, name)
+}

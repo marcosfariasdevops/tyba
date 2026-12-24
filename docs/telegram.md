@@ -19,7 +19,9 @@ flowchart LR
 ```
 
 - A channel is a source of its own, and an item's id is its chat and message id, the same on every device.
-- The library runs only while something needs it.
+- The library runs during a sign-in and while something uses it, and stops 30 seconds after the last use.
+- `Telegram` (`sharedLogic`, `telegram/`) is the account of this device: its state, the sign-in and its runs. `TelegramClient` is one run of a library, `TdlTelegramClient` the adapter over TDLib, `FakeTelegram` the fake. The platform module binds a `TelegramHost`; without one Telegram is unavailable, as on iOS.
+- The packages carry only their own system's TDLib. On Linux it needs OpenSSL 3 and glibc 2.34; where it does not load, the sign-in says so (`TelegramRefusal.NoLibrary`).
 
 ## Key and session
 
@@ -31,6 +33,21 @@ flowchart LR
 | Backup | Encrypted backups only | Never |
 | Sign out | Stays | Ended at Telegram and deleted |
 
+```mermaid
+stateDiagram-v2
+    [*] --> NeedsKey
+    NeedsKey --> SignedOut: key stored
+    SignedOut --> SigningIn: sign in
+    SigningIn --> SigningIn: number, QR code, code, password
+    SigningIn --> SignedOut: given up, files deleted
+    SigningIn --> SignedIn: account connected
+    SignedIn --> SignedOut: signed out here or from another device
+    SignedOut --> NeedsKey: key removed
+```
+
+- The account and the key of TDLib's files are one setting (`device.telegram.session`), written once Telegram has opened the session. The files are in the app's data folder, on Android in the part no system backup copies.
+- Signing out waits 10 seconds for Telegram. With no answer the device forgets the session all the same, and the app says that it is still listed among the person's devices.
+- A session ended from another device, or files that no longer open, sign out here and delete what is left.
 - Removing the key signs out. Changing it asks for a new sign-in.
 - Neither enters a log, a crash report or diagnostics, and nor do phone numbers, codes, channel names or messages.
 - On a device with no secret store both keys are plain text, and the app says so before sign-in ([ADR 0023](adr/0023-secrets-sealed-at-rest.md)).
@@ -45,7 +62,7 @@ flowchart LR
 | HTTP proxy or DNS-over-HTTPS | Through a loopback SOCKS5 server that dials as `AppNetwork` does |
 | Proxy or tunnel down, or an invalid resolver | Not at all |
 
-- TDLib takes a proxy only after it has started, and connects at once by itself. So it starts with no network, gets the route, and only then goes online. A change of route goes offline first too.
+- TDLib takes a proxy only after it has started, and connects at once by itself. So it starts with no network, gets the route, and only then goes online. A change of route goes offline first too, and drops the proxies TDLib had stored. A client that cannot change its route stops.
 - With no proxy it asks the system's DNS, which is why DNS-over-HTTPS needs the loopback server.
 
 ## Telegram's terms
