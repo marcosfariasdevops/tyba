@@ -40,6 +40,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.browse.CatalogSource
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.browse.SectionFeed
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.DeviceState
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ExtensionRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.HiddenBy
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.browseSources
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.parseSourceKey
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.cardShape
@@ -49,6 +51,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.BrowseSourceRoute
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ChipSegment
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.EmptyState
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.GateOrEmpty
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.InstalledSources
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LoadingBar
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalContentGate
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalExtensionTexts
@@ -57,6 +60,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalShell
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.MediaGrid
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.OverflowChipRow
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.RowChip
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.SfwAction
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SkeletonBlock
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Spacing
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.atLeastMedium
@@ -64,6 +68,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.gridLayout
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.lastCardShapePref
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.loadingSkeletons
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.majorityCardShape
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.masked
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.nativeLanguageName
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.pagedTail
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberPref
@@ -97,7 +102,9 @@ internal fun BrowseSourceScreen(session: BrowseViewModel, route: BrowseSourceRou
     val source = browse.firstOrNull { it.key == route.source }
     val view = rememberCatalogView(session, browse.feedable())
     val texts = LocalExtensionTexts.current
-    val name = source?.let { texts.of(it.extensionId, it.name) } ?: route.source
+    val hiddenBy = remember(ui.sources, route.source, ui.sfw.offered) { ui.sources.hiddenBy(route.source, ui.sfw.offered) }
+    // why: what hides the source hides its name too
+    val name = source?.let { texts.of(it.extensionId, it.name) } ?: if (hiddenBy != null) (ui.sources.names[parseSourceKey(route.source).first] ?: route.source).masked() else route.source
     val cat = view.state.sources.firstOrNull { it.key == route.source }
     val searchable = source != null && Capability.SEARCH in source.capabilities
     val beside = LocalSourcesPane.current
@@ -119,7 +126,8 @@ internal fun BrowseSourceScreen(session: BrowseViewModel, route: BrowseSourceRou
         actions = { width ->
             val pinned = route.source in ui.sourcePins
             PinButton(pinned, stringResource(if (pinned) Res.string.browse_source_unpin else Res.string.browse_source_pin)) { session.toggleSourcePin(route.source) }
-            BrowseActions(ui.density, width, { managing = true }.takeIf { view.shelvesCanChange }) { session.setDensity(LayoutScreen.BROWSE, it) }
+            SfwAction(ui.sfw, session::setSfw)
+            BrowseActions(ui.density, width, { managing = true }.takeIf { view.shelvesCanChange }, ui.sfw, session::setSfw) { session.setDensity(LayoutScreen.BROWSE, it) }
         },
         header = {
             val about = sourceAbout(cat?.types ?: source?.types.orEmpty(), source?.languages.orEmpty(), cat?.sections?.size)
@@ -130,6 +138,9 @@ internal fun BrowseSourceScreen(session: BrowseViewModel, route: BrowseSourceRou
         prefs = prefs,
     ) { env ->
         when {
+            // why: the catalog can still hold a source that was just hidden or removed
+            source == null -> GateOrEmpty(hiddenBy, session::turnSfwOff) { EmptyState(Icons.Default.Explore, stringResource(Res.string.explore_empty)) }
+
             cat != null -> {
                 LoadingBar(view.provisional || (cat.sections == null && cat.error == null))
                 SourcePageBody(view, cat, env, extensions, device) { section ->
@@ -137,12 +148,19 @@ internal fun BrowseSourceScreen(session: BrowseViewModel, route: BrowseSourceRou
                 }
             }
 
-            source != null && Capability.FEED !in source.capabilities -> EmptyState(Icons.Default.Explore, stringResource(Res.string.browse_source_no_sections))
+            Capability.FEED !in source.capabilities -> EmptyState(Icons.Default.Explore, stringResource(Res.string.browse_source_no_sections))
 
             else -> LoadingBar(true)
         }
     }
     if (managing) ManageShelves(ui, view, cat?.types.orEmpty().minByOrNull { it.ordinal }) { managing = false }
+}
+
+/** Why the installed source [key] is not among the listed ones: SFW mode where it is offered ([sfwOffered]), as the age limit then lets adult sources through, else the age limit; null while it is listed, or is not installed. */
+internal fun InstalledSources.hiddenBy(key: String, sfwOffered: Boolean): HiddenBy? = when {
+    browseSources.orEmpty().any { it.key == key } || installed.orEmpty().none { ext -> ext.browseSources().any { it.key == key } } -> null
+    sfwOffered -> HiddenBy.SFW_MODE
+    else -> HiddenBy.AGE_LIMIT
 }
 
 /** What the page says of a source under its name: the [types] it has and the [languages] it publishes in, or how many [sections] it has while it does not say which languages; null while none is known. */

@@ -3,8 +3,9 @@ name: desktop
 # Builds the Windows MSI and the macOS DMGs with Compose's nativeDistributions (jpackage), and the Linux AppImages around the app folder
 # jpackage makes (scripts/package/appimage.sh), each on a runner of its own OS, since jpackage packages only for the OS it runs on
 # (ADR 0001). release.yml calls it with upload, which attaches the packages to the tag's GitHub
-# release; a pull request or a push to dev that changes desktop package inputs builds them too, so a broken package shows before a release, and
-# keeps them as a short-lived Actions artifact.
+# release. A pull request or a push to dev builds them only when it changes how they are packaged, and every night builds them from dev,
+# which is where a Kotlin change that breaks a package shows (docs/testing.md, Desktop packages). Those runs keep the packages as a
+# short-lived Actions artifact.
 on:
   workflow_call:
     inputs:
@@ -12,105 +13,69 @@ on:
         description: Attach the packages to the GitHub release of the tag that runs the caller
         type: boolean
         default: false
+  # why: dev is the default branch, so the schedule builds dev. In this workflow, not a job of nightly.yml, so a failure
+  # has its own run and issue (nightly-report.yml) and is not lost among the fuzzing findings. Off the full hour, when GitHub delays schedules most
+  schedule:
+    - cron: '23 3 * * *'
+  # why: builds the packages of a branch on request, for a Kotlin change that could break one (gh workflow run desktop.yml --ref <branch>)
+  workflow_dispatch:
   # why: a pull request into a milestone branch runs the light gate (ADR 0024); the milestone's pull request into dev builds the packages
+  # when the milestone changed the packaging
   pull_request:
     branches-ignore: ['milestone/**']
+    # why: ready_for_review builds what the draft of a milestone left out (the package job's condition)
+    types: [opened, synchronize, reopened, ready_for_review]
+    # why: only what decides how a package is made. macOS runners are scarce, none of the first 32 red runs came from a Kotlin change, and
+    # the nightly run builds the rest (#1549). The AppImages take the Flatpak's launcher, icon, desktop file and metainfo, not its manifest
     paths:
-      - 'desktopApp/**'
-      - 'ui-core/**'
-      - 'feature-reader/**'
-      - 'feature-player/**'
-      - 'feature-subscriptions/**'
-      - 'feature-settings/**'
-      - 'sharedUI/**'
-      - 'sharedLogic/**'
-      - 'extension-api/**'
-      - 'build-logic/**'
-      - 'config/compose/**'
+      - 'desktopApp/build.gradle.kts'
+      - 'desktopApp/proguard-rules.pro'
       - 'packaging/**'
+      - 'build-logic/**'
+      - 'gradle/**'
+      - 'build.gradle.kts'
+      - 'settings.gradle.kts'
+      - 'gradle.properties'
       - 'scripts/ci/jdk.sh'
       - 'scripts/release/**'
       - 'scripts/package/VerifyJars.java'
       - 'scripts/package/appimage*.sh'
       - 'scripts/package/libmpv.sh'
-      - 'build.gradle.kts'
-      - 'gradle.properties'
-      - 'gradle/**'
-      - 'CHANGELOG.md'
-      - 'LICENSE'
-      - 'settings.gradle.kts'
-      - '.github/actions/gradle/**'
+      - 'scripts/package/metainfo.sh'
       - '.github/workflows/desktop.yml'
-      - '.github/workflows/release.yml'
-      - '!desktopApp/src/test/**'
-      - '!ui-core/src/androidMain/**'
-      - '!ui-core/src/*Test/**'
-      - '!feature-reader/src/androidMain/**'
-      - '!feature-reader/src/*Test/**'
-      - '!feature-player/src/androidMain/**'
-      - '!feature-player/src/*Test/**'
-      - '!feature-subscriptions/src/androidMain/**'
-      - '!feature-settings/src/androidMain/**'
-      - '!feature-subscriptions/src/*Test/**'
-      - '!feature-settings/src/*Test/**'
-      - '!sharedUI/src/androidMain/**'
-      - '!sharedUI/src/*Test/**'
-      - '!sharedLogic/src/androidMain/**'
-      - '!sharedLogic/src/*Test/**'
-      - '!extension-api/src/*Test/**'
+      - '!packaging/flatpak/*.yml'
+      - '!build-logic/convention/src/test/**'
       - '!**/AGENTS.md'
   push:
     branches: [dev]
     # why: the same list as pull_request
     paths:
-      - 'desktopApp/**'
-      - 'ui-core/**'
-      - 'feature-reader/**'
-      - 'feature-player/**'
-      - 'feature-subscriptions/**'
-      - 'feature-settings/**'
-      - 'sharedUI/**'
-      - 'sharedLogic/**'
-      - 'extension-api/**'
-      - 'build-logic/**'
-      - 'config/compose/**'
+      - 'desktopApp/build.gradle.kts'
+      - 'desktopApp/proguard-rules.pro'
       - 'packaging/**'
+      - 'build-logic/**'
+      - 'gradle/**'
+      - 'build.gradle.kts'
+      - 'settings.gradle.kts'
+      - 'gradle.properties'
       - 'scripts/ci/jdk.sh'
       - 'scripts/release/**'
       - 'scripts/package/VerifyJars.java'
       - 'scripts/package/appimage*.sh'
       - 'scripts/package/libmpv.sh'
-      - 'build.gradle.kts'
-      - 'gradle.properties'
-      - 'gradle/**'
-      - 'CHANGELOG.md'
-      - 'LICENSE'
-      - 'settings.gradle.kts'
-      - '.github/actions/gradle/**'
+      - 'scripts/package/metainfo.sh'
       - '.github/workflows/desktop.yml'
-      - '.github/workflows/release.yml'
-      - '!desktopApp/src/test/**'
-      - '!ui-core/src/androidMain/**'
-      - '!ui-core/src/*Test/**'
-      - '!feature-reader/src/androidMain/**'
-      - '!feature-reader/src/*Test/**'
-      - '!feature-player/src/androidMain/**'
-      - '!feature-player/src/*Test/**'
-      - '!feature-subscriptions/src/androidMain/**'
-      - '!feature-settings/src/androidMain/**'
-      - '!feature-subscriptions/src/*Test/**'
-      - '!feature-settings/src/*Test/**'
-      - '!sharedUI/src/androidMain/**'
-      - '!sharedUI/src/*Test/**'
-      - '!sharedLogic/src/androidMain/**'
-      - '!sharedLogic/src/*Test/**'
-      - '!extension-api/src/*Test/**'
+      - '!packaging/flatpak/*.yml'
+      - '!build-logic/convention/src/test/**'
       - '!**/AGENTS.md'
 
-# why: a newer push to a pull request makes the older packages moot; a release run (workflow_call) is never cancelled
+# why: a newer push to a pull request makes the older packages moot; marking it ready changes no commit, and a release run
+# (workflow_call) is never cancelled
 concurrency:
-  group: desktop-${{ github.ref }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+  # why: GitHub keeps one waiting run per group and cancels the one before it. So a night, a run by hand or a release has a group of
+  # its own; pushes to dev keep replacing each other, since macOS runners are scarce; and marking a pull request ready, which builds nothing but on a milestone's, does not take the place of its last push
+  group: desktop-${{ contains(fromJSON('["pull_request", "push"]'), github.event_name) && github.ref || github.run_id }}${{ github.event.action == 'ready_for_review' && !startsWith(github.head_ref, 'milestone/') && '-ready' || '' }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' && github.event.action != 'ready_for_review' }}
 
 permissions:
   contents: read
@@ -122,6 +87,9 @@ env:
 jobs:
   package:
     name: package-${{ matrix.target }}
+    # why: a milestone's pull request into dev is a draft until its last issue is closed, and every merge into its branch pushes to it; its
+    # packages are built once it is marked ready (#1546). Any other pull request has them from its last push, so marking it ready builds none
+    if: ${{ startsWith(github.head_ref, 'milestone/') && !github.event.pull_request.draft || !startsWith(github.head_ref, 'milestone/') && github.event.action != 'ready_for_review' }}
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 60
     strategy:
@@ -193,7 +161,8 @@ jobs:
   # why: only this job writes, and only when release.yml asks; the package jobs keep the read-only token
   upload:
     needs: package
-    # why: a package that fails must not keep the others off the release; its own job stays red, and a rerun adds it
+    # why: a macOS job GitHub finds no runner for must not hold back the packages that built (#1549, release 0.14.0). The run stays red, and
+    # rerunning its failed jobs builds the missing package and runs this again, which replaces the files
     if: ${{ !cancelled() && inputs.upload }}
     runs-on: ubuntu-24.04
     timeout-minutes: 15
