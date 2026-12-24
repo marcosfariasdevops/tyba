@@ -256,9 +256,9 @@ private fun worksCount(family: FeedKind?, count: Int): String = pluralStringReso
 // why: the row is a shortcut to what was open last, not a second list of every work in progress
 private const val CONTINUE_ROW_MAX = 20
 
-/** The first [items] to continue as a row (docs/library.md), over what [state] knows of them; an entry goes to [onPlay]. The row reaches over a padding of [inset] on each side. */
+/** The first [items] to continue as a row (docs/library.md), over what [state] knows of them; an entry goes to [onPlay], and [next] finds the one of a work. The row reaches over a padding of [inset] on each side. */
 @Composable
-internal fun CollectionContinue(items: List<ContinueItem>, state: TrackingUiState, inset: Dp, onPlay: (PlayItem) -> Unit, viewModel: TrackingViewModel) {
+internal fun CollectionContinue(items: List<ContinueItem>, state: TrackingUiState, inset: Dp, onPlay: (PlayItem) -> Unit, next: suspend (TrackedWork) -> PlayItem?) {
     val gate = LocalContentGate.current
     val nav = LocalShell.current.nav
     val runner = rememberActionRunner()
@@ -269,7 +269,7 @@ internal fun CollectionContinue(items: List<ContinueItem>, state: TrackingUiStat
             onPlay(c.last.toPlayItem())
         } else {
             val run = runner.runIfIdle {
-                val item = viewModel.next(work)
+                val item = next(work)
                 // why: a source that is offline or names no next entry still has the work's page to pick from
                 if (item != null) onPlay(item) else nav.openSeries(work.route())
             }
@@ -314,7 +314,7 @@ internal fun TrackingScreen(list: CollectionList, width: Dp, bar: SectionBar, on
     val sort = state.sort
     val shown = remember(all, filter, sort) { all.collection(filter, sort) }
     val continuing = remember(state.continuing, shown, filter) { state.continuing.continuing(filter, shown) }
-    val continueRow: @Composable () -> Unit = { CollectionContinue(continuing, state, margin, onPlay, viewModel) }
+    val continueRow: @Composable () -> Unit = { CollectionContinue(continuing, state, margin, onPlay, viewModel::next) }
     val family = list.family
     val type = if (family != null) family.types.firstOrNull() ?: ContentType.VIDEO else remember(all, filter.facets) { all.collection(CollectionFilter(facets = filter.facets.only(FacetKind.MEDIA))).oneType() }
     val title = list.title(type)
@@ -338,22 +338,10 @@ internal fun TrackingScreen(list: CollectionList, width: Dp, bar: SectionBar, on
     val statuses = offers[FacetKind.STATUS].orEmpty().mapNotNull { value -> TrackStatus.entries.firstOrNull { it.name == value.id } }
     // why: a phone's bar keeps its room for the title, and the chips have a line of their own under it
     val underBar = statuses.isNotEmpty() && !paneSizeClass(width).atLeastMedium
-    val filters: (@Composable () -> Unit)? = if (offers.isEmpty()) {
-        null
-    } else {
-        {
-            CollectionFilterBar(
-                statuses,
-                filter.facets,
-                type,
-                state.installed,
-                onPickStatus = { viewModel.pickStatus(list, it) },
-                onRemove = { viewModel.removeFilter(list, it) },
-                onClear = { viewModel.clearApplied(list) },
-                views = views,
-                action = action.takeIf { underBar },
-            )
-        }
+    val chips: @Composable () -> Unit = { CollectionStatusChips(statuses, filter.facets, type, { viewModel.pickStatus(list, it) }, action.takeIf { underBar }) }
+    val under: @Composable () -> Unit = {
+        if (underBar) chips()
+        if (offers.isNotEmpty()) CollectionAppliedFilters(filter.facets, type, state.installed, { viewModel.removeFilter(list, it) }, { viewModel.clearApplied(list) }, views)
     }
     val viewPanel: (@Composable ColumnScope.() -> Unit)? = views?.let {
         {
@@ -366,7 +354,7 @@ internal fun TrackingScreen(list: CollectionList, width: Dp, bar: SectionBar, on
     var tap by rememberFilterTap(draft != null)
     val editor: @Composable () -> Unit = { CollectionFilterPanel(offers, draft ?: filter.facets, tap, type, state.installed, viewModel::edit) }
     Column(Modifier.fillMaxSize()) {
-        AppBar(title, bar.onBack, filters = filters, search = search.spec(stringResource(Res.string.tracking_search, searched), toggle = searching), scroll = scroll) {
+        AppBar(title, bar.onBack, filters = chips.takeIf { statuses.isNotEmpty() && !underBar }, search = search.spec(stringResource(Res.string.tracking_search, searched), toggle = searching), scroll = scroll, under = under) {
             CollectionActions(sort, viewModel::sortBy, action.takeUnless { underBar }, { viewModel.showStats(true) }, statsEnabled = !blocked, onRename = { viewModel.renaming(true) }.takeIf { tag != null }, onDelete = { viewModel.deleting(true) }.takeIf { tag != null })
         }
         val grid = rememberLazyGridState()
