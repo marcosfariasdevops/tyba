@@ -39,9 +39,9 @@ import io.ktor.client.engine.mock.respond
 import io.ktor.http.HttpHeaders
 import io.ktor.http.Url
 import io.ktor.http.headersOf
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
@@ -64,9 +64,17 @@ class TrackerKeyScreenTest : UiTest() {
         coreTestGraph(
             db = d,
             clock = clock,
-            defaultDispatcher = Dispatchers.Unconfined,
+            defaultDispatcher = UnconfinedTestDispatcher(),
             http = HttpClient(MockEngine { respond("""{"data":{"Viewer":{"name":"Ann"}}}""", headers = headersOf(HttpHeaders.ContentType, "application/json")) }),
-            loopbackRedirects = FakeLoopbackRedirects { if (waits) awaitCancellation() else if (answers) "http://localhost:47615/callback#access_token=t&expires_in=5&state=${Url(opened.last()).parameters["state"]}" else null },
+            loopbackRedirects = FakeLoopbackRedirects {
+                if (waits) {
+                    awaitCancellation()
+                } else if (answers) {
+                    "http://localhost:47615/callback#access_token=t&expires_in=5&state=${Url(opened.last()).parameters["state"]}"
+                } else {
+                    null
+                }
+            },
         )
     }.graph
 

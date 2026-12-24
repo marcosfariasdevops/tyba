@@ -32,9 +32,9 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.testSettingsViewModel
 import io.gitlab.marcosfariasdev.tyba.sharedui.testShell
 import io.gitlab.marcosfariasdev.tyba.testing.TestGraph
 import io.ktor.http.Url
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
@@ -58,7 +58,7 @@ class TrackerSettingsTest : UiTest() {
     }
 
     private fun graph(redirects: LoopbackRedirects): TestGraph = testFixture { d, clock ->
-        coreTestGraph(db = d, clock = clock, defaultDispatcher = Dispatchers.Unconfined, loopbackRedirects = redirects)
+        coreTestGraph(db = d, clock = clock, defaultDispatcher = UnconfinedTestDispatcher(), loopbackRedirects = redirects)
     }.graph
 
     @Test fun withoutAClientIdConnectAsksForOne() = runComposeUiTest {

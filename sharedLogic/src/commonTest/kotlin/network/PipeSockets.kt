@@ -83,11 +83,13 @@ internal class PipeSockets(private val names: Map<String, List<List<String>>> = 
         open++
         return object : Listener {
             override val port = if (port == 0) 4321 else port
+            private var closed = false
 
             override suspend fun accept(): Connection = clients.receiveCatching().getOrNull() ?: throw IOException("the socket is gone")
 
             override fun close() {
-                open--
+                if (!closed) open--
+                closed = true
                 listenerClosed = open == 0
             }
         }
