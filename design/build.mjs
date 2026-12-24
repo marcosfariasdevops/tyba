@@ -14,6 +14,7 @@ import { more } from "./screens/more.mjs";
 import { proposals } from "./screens/proposals.mjs";
 import { access } from "./screens/access.mjs";
 import { sections } from "./screens/sections.mjs";
+import { player } from "./screens/player.mjs";
 
 process.chdir(fileURLToPath(new URL(".", import.meta.url)));
 const pages = [
@@ -25,6 +26,7 @@ const pages = [
   ["Proposals", proposals],
   ["Access to media", access],
   ["Sections", sections],
+  ["New player", player],
 ];
 const tokens = JSON.parse(fs.readFileSync("tokens.json"));
 const colors = Object.fromEntries(Object.entries(tokens["color/dark"].color).map(([k, t]) => [k, t.$value.toUpperCase()]));

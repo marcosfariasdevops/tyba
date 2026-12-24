@@ -2,7 +2,7 @@ package io.gitlab.marcosfariasdev.tyba.sharedui.core
 
 import androidx.compose.runtime.staticCompositionLocalOf
 
-/** A camera scanner for pairing QR codes, where the platform has one (Android, docs/sync.md); the desktop has none. */
+/** A camera scanner for pairing QR codes, where the platform has one (Android and iOS, docs/sync.md); the desktop has none. */
 interface QrScanner {
     /** Opens the camera, asking for its permission now. A pairing link it reads goes where an opened tyba://pair link goes (the `pairLink` flow of the app shell's `App`). */
     fun scan()
