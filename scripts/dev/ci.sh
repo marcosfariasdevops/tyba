@@ -3,10 +3,10 @@
 # Exits 0 when every check passed (or was skipped), 1 when one failed or was cancelled; for each failed job it prints the job's
 # name and link, then a bounded summary of its failed steps' log. Run it in the background (in Claude Code, under a Monitor) on a long run.
 # Usage: sh scripts/dev/ci.sh [--full-log] [<pr>]   (default: the current branch's pull request)
-#   CI_INTERVAL   seconds between polls (default 30)
+#   CI_INTERVAL   seconds between polls (default 60: the GitHub API quota is shared by every agent, #1550)
 #   CI_LOG_LINES  print the last N lines per job instead of a summary
 set -eu
-interval=${CI_INTERVAL:-30}
+interval=${CI_INTERVAL:-60}
 full_log=
 if [ "${1:-}" = --full-log ]; then
     full_log=1
@@ -26,7 +26,9 @@ while :; do
     # review and review-gate run in parallel with CI and stay failing until a reviewer posts a verdict, so exclude them here
     raw=$(gh pr checks "$pr" --json name,bucket,link 2> /dev/null || true)
     checks=$(printf '%s' "$raw" | jq -c '[.[] | select(.name != "review" and .name != "review-gate")]' 2> /dev/null || true)
-    if printf '%s' "$checks" | jq -e 'length > 0 and all(.[]; .bucket != "pending")' > /dev/null 2>&1; then
+    # why: a gate waiting behind the one that runs on a milestone's branch reports no job, while CodeQL's checks already passed (#1546),
+    # so only the required check job, which ends last, says that the gate ran
+    if printf '%s' "$checks" | jq -e 'any(.[]; .name == "check") and all(.[]; .bucket != "pending")' > /dev/null 2>&1; then
         break
     fi
     [ -n "$said" ] || { echo "ci.sh: waiting for the checks of #$pr"; said=1; }

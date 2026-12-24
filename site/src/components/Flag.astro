@@ -1,0 +1,15 @@
+---
+// why: drawn as SVG, since Windows shows flag emoji as two letters
+// Adapted from country-flag-icons (MIT), https://github.com/catamphetamine/country-flag-icons
+import BR from "../flags/BR.svg";
+import CN from "../flags/CN.svg";
+import US from "../flags/US.svg";
+
+const flags = { BR, CN, US };
+interface Props {
+  code: keyof typeof flags;
+}
+const Picture = flags[Astro.props.code];
+---
+
+<Picture class="flag" width={24} height={16} aria-hidden="true" />
