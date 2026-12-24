@@ -78,14 +78,17 @@ public interface Torrent {
     /** Reads [file] while it arrives. The reader that moved last says what to fetch first. Fails with [TorrentDiskException] when the device cannot store it, as a read does. */
     public suspend fun reader(file: TorrentFile): TorrentReader
 
-    /** Fetches all of [file] and returns once it is whole at [target]. */
-    public suspend fun download(file: TorrentFile, target: Path)
+    /**
+     * Fetches all of [file] and returns once it is whole at [target], a path of its own that changes nothing here when it is moved or deleted.
+     * [onProgress] hears how many of its bytes are here, what was there before included. Fails with [TorrentDiskException] when the device cannot store it.
+     */
+    public suspend fun download(file: TorrentFile, target: Path, onProgress: (Long) -> Unit = {})
 
     /** Sends no more of it to anyone. */
     public suspend fun stopSharing()
 
-    /** Leaves the torrent and deletes its temporary data. */
-    public suspend fun remove()
+    /** Leaves the torrent and deletes its temporary data, unless [keepData]: opened again in the same folder, it goes on from what is there and is intact. */
+    public suspend fun remove(keepData: Boolean = false)
 }
 
 /** [path] inside the torrent names the file, since programs number files differently. */
@@ -93,13 +96,14 @@ public data class TorrentFile(val path: String, val size: Long) {
     override fun toString(): String = "TorrentFile"
 }
 
-/** [people] connected now, the speeds in bytes per second, and the bytes of files fetched and sent since the torrent was opened. */
+/** [people] connected now, the speeds in bytes per second, the bytes of files fetched and sent since the torrent was opened, and whether it is [checking] what was kept of it, before it fetches the rest. */
 public data class TorrentStatus(
     val people: Int = 0,
     val downloadSpeed: Long = 0,
     val uploadSpeed: Long = 0,
     val downloaded: Long = 0,
     val uploaded: Long = 0,
+    val checking: Boolean = false,
 )
 
 /** Reads a file that is still arriving. */

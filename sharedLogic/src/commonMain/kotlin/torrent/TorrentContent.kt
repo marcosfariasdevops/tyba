@@ -1,5 +1,8 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.torrent
 
+import io.gitlab.marcosfariasdev.tyba.extensionapi.Subtitle
+import okio.Path
+
 private const val MAX_NAME = 200
 private const val MAX_YEAR_DIGITS = 4
 
@@ -14,6 +17,16 @@ public data class TorrentSubtitle(val file: TorrentFile, val language: String?) 
 public data class TorrentEntry(val file: TorrentFile, val kind: TorrentKind, val title: String?, val season: Int?, val number: Int?, val subtitles: List<TorrentSubtitle>) {
     override fun toString(): String = "TorrentEntry"
 }
+
+internal const val UNKNOWN_LANGUAGE: String = "und"
+private const val MAX_SUBTITLES = 20
+private const val MAX_SUBTITLE_BYTES = 5_000_000L
+
+/** The subtitles kept with the file: a stranger can put any number of any size there. */
+internal fun TorrentEntry.keptSubtitles(): List<TorrentSubtitle> = subtitles.filter { it.file.size <= MAX_SUBTITLE_BYTES }.take(MAX_SUBTITLES)
+
+/** This subtitle as a track, written at [path]. */
+internal fun TorrentSubtitle.at(path: Path): Subtitle = Subtitle(path.toString(), language ?: UNKNOWN_LANGUAGE, cleanTorrentName(file.path.substringAfterLast('/').substringBeforeLast('.')), format = file.extension())
 
 /** What a torrent's page shows: its [title], the [entries] in order, video first, and the [others], which nothing here plays. */
 public data class TorrentContent(val title: String?, val entries: List<TorrentEntry>, val others: List<TorrentFile>) {
@@ -52,7 +65,9 @@ public fun cleanTorrentName(raw: String): String? {
 }
 
 private fun TorrentFile.name() = path.substringAfterLast('/')
-private fun TorrentFile.extension() = name().substringAfterLast('.', "").trim { it.isHidden() || it == ' ' }.lowercase()
+
+/** The end of the file's name, one the app knows for an entry and its subtitles. */
+internal fun TorrentFile.extension() = name().substringAfterLast('.', "").trim { it.isHidden() || it == ' ' }.lowercase()
 private fun TorrentFile.stem() = name().substringBeforeLast('.')
 
 /** [raw] with the dots and underscores of a file name as spaces. */

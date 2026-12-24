@@ -237,6 +237,7 @@ public val downloadModule: Module get() = module {
             seriesRepository = get(),
             thisDevice = get(),
             workReader = get(),
+            torrents = get(),
             clock = get(Clock),
             host = get(),
             scope = get(BackgroundScope),

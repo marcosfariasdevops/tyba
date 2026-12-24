@@ -166,7 +166,8 @@ internal fun seriesDetail(
             follow = follow.takeIf { !isLocal && !isTorrent && (state.followed || state.canFollow) },
             secondary = when {
                 isLocal -> emptyList()
-                !isTorrent && (body.shelved || series?.type == ContentType.PODCAST) -> listOf(DetailAction(stringResource(Res.string.series_download_pick), Icons.Default.Download, enabled = series != null) { events.show(SeriesDialog.DOWNLOAD) })
+                isTorrent && state.torrent?.torrent?.content == null -> emptyList()
+                isTorrent || body.shelved || series?.type == ContentType.PODCAST -> listOf(DetailAction(stringResource(Res.string.series_download_pick), Icons.Default.Download, enabled = series != null) { events.show(SeriesDialog.DOWNLOAD) })
                 series?.type == ContentType.MUSIC -> listOf(shuffle(body, events.playAll))
                 else -> emptyList()
             },

@@ -1,6 +1,8 @@
 <resources>
     <string name="app_name" translatable="false">Tyba</string>
     <string name="download_channel">Downloads</string>
+    <string name="sharing_notification">Sharing torrents</string>
+    <string name="sharing_notification_stop">Stop sharing</string>
     <string name="download_notification_one">Downloading %1$s</string>
     <string name="uploads_channel">New uploads</string>
     <string name="scan_hint">Point the camera at the pairing QR code</string>

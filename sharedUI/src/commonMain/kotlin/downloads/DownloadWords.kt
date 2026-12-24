@@ -7,6 +7,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.DownloadEntry
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.DownloadKind
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.DownloadStatus
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.DownloadAction
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.NOBODY_ERROR
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.SeriesDownloads
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.UNAVAILABLE_ERROR
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.chapterRanges
@@ -47,6 +48,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.downloads_series_failed
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.downloads_series_left
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.downloads_status_failed
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.downloads_unavailable
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.torrents_nobody
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.common_failed
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.downloads_section_archive
@@ -200,7 +202,7 @@ internal fun seriesMeta(s: SeriesDownloads, state: RowState, labelled: Boolean):
 internal fun itemMeta(e: DownloadEntry, who: String?, labelled: Boolean): RowMeta {
     val state = rowState(listOf(e))
     val problem = when {
-        state == RowState.FAILED -> if (labelled && e.error != UNAVAILABLE_ERROR && !e.error.isNullOrBlank()) e.error else downloadStatus(e)
+        state == RowState.FAILED -> if (labelled && e.error != UNAVAILABLE_ERROR && e.error != NOBODY_ERROR && !e.error.isNullOrBlank()) e.error else downloadStatus(e)
         state == RowState.MISSING && !labelled -> stringResource(state.label)
         else -> null
     }
@@ -241,10 +243,10 @@ internal fun downloadStatus(e: DownloadEntry): String {
         DownloadStatus.PAUSED -> stringResource(Res.string.downloads_paused)
 
         DownloadStatus.FAILED ->
-            if (e.error == UNAVAILABLE_ERROR) {
-                stringResource(Res.string.downloads_unavailable)
-            } else {
-                stringResource(CoreRes.string.common_failed, e.error.orEmpty())
+            when (e.error) {
+                UNAVAILABLE_ERROR -> stringResource(Res.string.downloads_unavailable)
+                NOBODY_ERROR -> stringResource(Res.string.torrents_nobody)
+                else -> stringResource(CoreRes.string.common_failed, e.error.orEmpty())
             }
 
         DownloadStatus.MISSING -> stringResource(Res.string.downloads_missing)

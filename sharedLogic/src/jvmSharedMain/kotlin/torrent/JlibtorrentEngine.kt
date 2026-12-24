@@ -44,6 +44,7 @@ import okio.IOException
 import okio.Path
 import java.io.File
 import java.io.RandomAccessFile
+import java.nio.file.Files
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
 
@@ -270,6 +271,7 @@ public class JlibtorrentEngine(
             uploadSpeed = now.uploadPayloadRate().toLong(),
             downloaded = now.allTimeDownload(),
             uploaded = now.allTimeUpload(),
+            checking = now.state() == com.frostwire.jlibtorrent.TorrentStatus.State.CHECKING_FILES || now.state() == com.frostwire.jlibtorrent.TorrentStatus.State.CHECKING_RESUME_DATA,
         )
 
         // why: the details live in the library's memory, which goes with the torrent, so they are read inside the turn and never handed out
@@ -330,27 +332,43 @@ public class JlibtorrentEngine(
             if (left == 0) handle.filePriority(place.index, Priority.IGNORE)
         }
 
+        // why: a file not begun yet; how much of one that was is on the disk is not known
+        private suspend fun findRoom(place: Place) = files { if (!place.file.exists() && usableBytes(folder.toFile()) < place.size) throw TorrentDiskException() }
+
         override suspend fun reader(file: TorrentFile): TorrentReader = place(file).let { place ->
-            // why: a file not begun yet; how much of one that was is on the disk is not known
-            files { if (!place.file.exists() && usableBytes(folder.toFile()) < place.size) throw TorrentDiskException() }
+            findRoom(place)
             want(place)
             Reader(place)
         }
 
-        override suspend fun download(file: TorrentFile, target: Path) {
+        override suspend fun download(file: TorrentFile, target: Path, onProgress: (Long) -> Unit) {
             val place = place(file)
+            findRoom(place)
             want(place)
             try {
-                session.await { true.takeIf { place.pieces.all(open()::havePiece) } }
-                files { copy(place, target.toFile()) }
+                session.await {
+                    onProgress(open().fileProgress()[place.index])
+                    true.takeIf { place.pieces.all(handle::havePiece) }
+                }
+                onProgress(place.size)
+                files { give(place, target.toFile()) }
             } finally {
                 session.scope.launch { leave(place) }
             }
         }
 
+        /** Puts the whole file at [target]: as a second name of the same data where the system lets it, which takes no room, else as a copy. */
+        private suspend fun give(place: Place, target: File) {
+            target.absoluteFile.parentFile?.mkdirs()
+            if (target.isFile) target.delete()
+            val linked = place.size > 0 && runCatching { Files.createLink(target.toPath(), place.file.toPath()) }.isSuccess
+            if (linked) return
+            if (usableBytes(target.absoluteFile.parentFile) < place.size) throw TorrentDiskException()
+            copy(place, target)
+        }
+
         // why: outside the turn, since a large file takes minutes, and a change of route or a stop must not wait for it
         private suspend fun copy(place: Place, target: File) {
-            target.absoluteFile.parentFile?.mkdirs()
             var whole = false
             try {
                 target.outputStream().use { out ->
@@ -379,7 +397,7 @@ public class JlibtorrentEngine(
             if (open().status().isFinished) handle.setFlags(TorrentFlags.PAUSED) else handle.uploadLimit = 1
         }
 
-        override suspend fun remove(): Unit = withContext(NonCancellable) {
+        override suspend fun remove(keepData: Boolean): Unit = withContext(NonCancellable) {
             native {
                 removed = true
                 watching.cancel()
@@ -388,7 +406,7 @@ public class JlibtorrentEngine(
                 if (handle.isValid) session.manager.remove(handle)
                 while (handle.isValid && handle.inSession()) delay(5)
                 session.news.update { it + 1 }
-                folder.toFile().deleteRecursively()
+                if (!keepData) folder.toFile().deleteRecursively()
             }
         }
 

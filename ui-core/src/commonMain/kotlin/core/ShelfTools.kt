@@ -112,7 +112,8 @@ private fun GroupActions(b: SeriesBody, st: ShelfState, v: ShelfVolume, actions:
     // why: until every chapter is walked the volumes are provisional, and an action on one would act on the wrong volume
     if (actions == null || st.walk == ShelfWalk.WALKING) return
     Row(verticalAlignment = Alignment.CenterVertically) {
-        if (st.groupsKnown) GroupAction(Icons.Outlined.Folder, stringResource(CoreRes.string.series_organize), "group-organize") { actions.show(VolumeDialog.Organize) }
+        val show = actions.show
+        if (st.groupsKnown && show != null) GroupAction(Icons.Outlined.Folder, stringResource(CoreRes.string.series_organize), "group-organize") { show(VolumeDialog.Organize) }
         GroupAction(Icons.Default.Download, stringResource(b.words.download), "group-download") { actions.download(v.volume) }
     }
 }

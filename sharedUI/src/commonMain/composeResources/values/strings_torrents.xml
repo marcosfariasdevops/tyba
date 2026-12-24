@@ -40,4 +40,6 @@
     <string name="torrents_other_files">Other files</string>
     <string name="torrents_remove">Remove torrent</string>
     <string name="torrents_remove_text">Remove “%1$s” from Torrents? To open it again you need the link or the file.</string>
+    <string name="torrents_sharing">On this device · sharing %1$s of %2$s</string>
+    <string name="torrents_stop_sharing">Stop sharing</string>
 </resources>

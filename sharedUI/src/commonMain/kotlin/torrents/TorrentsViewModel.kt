@@ -7,8 +7,10 @@ import androidx.lifecycle.viewModelScope
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefStore
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.torrent.AddedTorrent
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.torrent.AddedTorrents
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.torrent.TorrentDownloads
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.torrent.TorrentKind
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.torrent.TorrentLink
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.torrent.TorrentSharing
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.torrent.Torrents
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.torrent.TorrentsOnPref
 import kotlinx.coroutines.flow.SharingStarted
@@ -42,6 +44,8 @@ internal data class TorrentsUiState(
     val any: Boolean = false,
     val shelves: List<TorrentShelf> = emptyList(),
     val picked: TorrentShelf? = null,
+    /** How far the sharing of what was downloaded is, by torrent id. */
+    val sharing: Map<String, TorrentSharing> = emptyMap(),
 )
 
 /** What the section and its dialogs ask for, as plain functions (docs/ui.md). [settings]: what the switches of the introduction are stored in. */
@@ -58,10 +62,12 @@ internal class TorrentsEvents(
     /** Looks again for the list of files of a torrent. */
     val lookAgain: (String) -> Unit,
     val remove: (String) -> Unit,
+    /** Ends the sharing of a torrent; what was downloaded stays. */
+    val stopSharing: (String) -> Unit,
 )
 
 /** Library › Torrents (docs/torrents.md): the torrents the user added, narrowed by a search and by what they hold. The search and the pick are kept in [handle]. */
-internal class TorrentsViewModel(private val torrents: AddedTorrents, layer: Torrents, private val prefs: PrefStore, private val handle: SavedStateHandle) : ViewModel() {
+internal class TorrentsViewModel(private val torrents: AddedTorrents, layer: Torrents, private val downloads: TorrentDownloads, private val prefs: PrefStore, private val handle: SavedStateHandle) : ViewModel() {
     private val available = layer.available
 
     private val pick = handle.getMutableStateFlow<String?>(PICK, null)
@@ -70,12 +76,12 @@ internal class TorrentsViewModel(private val torrents: AddedTorrents, layer: Tor
 
     private val onState = prefs.prefState(TorrentsOnPref)
 
-    val uiState: StateFlow<TorrentsUiState> = combine(onState, torrents.all, query, pick) { on, all, q, name ->
+    val uiState: StateFlow<TorrentsUiState> = combine(onState, torrents.all, query, pick, downloads.sharing) { on, all, q, name, sharing ->
         val shelves = TorrentShelf.entries.filter { shelf -> all.any { it.shelf == shelf } }
         // why: the pick goes with the last torrent it matched, or nothing could take it off
         val picked = shelves.firstOrNull { it.name == name }
         val shown = all.filter { (picked == null || it.shelf == picked) && it.title.orEmpty().contains(q.trim(), ignoreCase = true) }
-        TorrentsUiState(available, on, shown, all.isNotEmpty(), shelves, picked)
+        TorrentsUiState(available, on, shown, all.isNotEmpty(), shelves, picked, sharing)
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_AFTER_MILLIS), TorrentsUiState(available, onState.value))
 
     val events = TorrentsEvents(
@@ -87,6 +93,7 @@ internal class TorrentsViewModel(private val torrents: AddedTorrents, layer: Tor
         addFile = torrents::add,
         lookAgain = { id -> viewModelScope.launch { torrents.search(id) } },
         remove = { id -> viewModelScope.launch { torrents.remove(id) } },
+        stopSharing = { viewModelScope.launch { downloads.stopSharing(it) } },
     )
 
     private companion object {
