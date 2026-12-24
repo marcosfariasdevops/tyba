@@ -105,6 +105,9 @@ public class Torrents(
         return engine.details(file)
     }
 
+    /** See [TorrentEngine.freeBytes], for the temporary data. */
+    internal suspend fun freeBytes(): Long? = engine?.freeBytes(folder)
+
     private suspend fun hold(source: TorrentSource): OpenTorrent = lock.withLock {
         val now = run ?: start()
         // why: a caller cancelled after the engine opened the torrent would leave it running with nobody to close it

@@ -72,8 +72,6 @@ public class TorrentPlayback internal constructor(
     private val waits: TorrentWaits,
     /** [IoDispatcher][io.gitlab.marcosfariasdev.tyba.sharedlogic.core.IoDispatcher]. */
     private val ioDispatcher: CoroutineDispatcher,
-    /** The bytes free where torrents keep their data; null when that is not known. */
-    private val freeBytes: suspend () -> Long?,
 ) {
     private val lock = Mutex()
 
@@ -115,7 +113,7 @@ public class TorrentPlayback internal constructor(
         if (file.size > allowed) throw TorrentSpaceException(file.size, allowed)
         val others = watched.flatMap { (torrent, files) -> files.filterKeys { torrent != id || it != file.path }.values }.sum()
         // why: what is there of a file that was already watched is not known, so only a new one is held against the disk
-        val short = watched[id]?.contains(file.path) != true && freeBytes()?.let { it < file.size } == true
+        val short = watched[id]?.contains(file.path) != true && torrents.freeBytes()?.let { it < file.size } == true
         if (others + file.size > allowed || short) sessions.filter { it.closed }.forEach { release(it) }
     }
 

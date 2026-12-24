@@ -143,6 +143,9 @@ public class JlibtorrentEngine(
         TorrentDetails(info.infoHashes().id(), info.name(), info.list())
     }
 
+    // why: not what the system could clear, since on Android that counts this very data
+    override suspend fun freeBytes(folder: Path): Long? = files { generateSequence(folder.toFile().absoluteFile) { it.parentFile }.firstOrNull { it.exists() }?.usableSpace }
+
     override suspend fun stop(): Unit = native { endSession() }
 
     private fun endSession() {

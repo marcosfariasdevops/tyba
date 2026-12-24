@@ -22,6 +22,9 @@ public interface TorrentEngine {
     /** Reads what a `.torrent` file holds; it needs no connection, so it works before [start] too. */
     public suspend fun details(file: TorrentSource.File): TorrentDetails
 
+    /** The bytes it can still write in [folder], or where that will be made, counted as it does before it refuses a file ([TorrentDiskException]); null when that is not known. It needs no [start]. */
+    public suspend fun freeBytes(folder: Path): Long?
+
     /** Ends every connection and closes every port; does nothing when it is not running. */
     public suspend fun stop()
 }
