@@ -152,6 +152,26 @@ class SyncServiceTest {
         assertNull(a.sync.boundPort.value)
     }
 
+    @Test fun aRefusedSearchIsTriedAgainWhenTheNetworkOrThePersonSaysSo() = runBlocking<Unit> {
+        var tries = 0
+        val discovery = object : Discovery {
+            override val found: StateFlow<List<Found>> = MutableStateFlow(emptyList())
+            override val refused = MutableStateFlow(true)
+            override fun start(deviceId: String, name: String, port: Int) {}
+            override fun stop() {}
+            override fun retry() {
+                tries++
+                refused.value = false
+            }
+        }
+        val a = node("Phone", host = SyncHost(discovery = discovery, deviceName = "Phone"))
+        assertTrue(a.sync.localNetworkRefused.value)
+        a.sync.networkChanged()
+        assertFalse(a.sync.localNetworkRefused.value)
+        a.sync.searchAgain()
+        assertEquals(2, tries)
+    }
+
     @Test fun idleConnectionsDoNotHoldOffPairing() = runBlocking<Unit> {
         val a = node("Desktop")
         val b = node("Phone", greetingTimeoutMillis = 300)

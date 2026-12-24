@@ -53,9 +53,6 @@ private const val UNLISTEN_TIMEOUT_MILLIS = 1_000L
 /** Connections that wait to be accepted; one more is refused. */
 private const val BACKLOG = 50
 
-/** `kDNSServiceErr_PolicyDenied`: the person has not let the app use the local network. */
-private const val LOCAL_NETWORK_DENIED = -65_570
-
 /** The TLS sockets of device sync and watch together, on Network.framework. */
 public class IosSyncSockets : SyncSockets {
     override fun tls(identity: DeviceIdentity): SyncTls = NetworkSyncTls(syncParameters(identity))

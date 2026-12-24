@@ -6,7 +6,7 @@ For sessions with other people, see [Watch together](watch-together.md).
 
 ## Trust
 - Each device has an EC P-256 key and a self-signed certificate; its id is the SHA-256 fingerprint of the public key.
-- On iOS common code writes the identity's certificate (`selfSignedCertificate`) and CryptoKit signs it. The system gets the identity in memory, so its key is in no Keychain item. iOS finds no device by itself yet: a pairing there takes a typed address, a pasted link or the other device's side.
+- On iOS common code writes the identity's certificate (`selfSignedCertificate`) and CryptoKit signs it. The system gets the identity in memory, so its key is in no Keychain item. iOS finds and announces devices through the system's Bonjour daemon (`BonjourDiscovery`), since a multicast socket of its own needs an entitlement Apple grants. `Info.plist` names the service, and iOS asks the person at the first search; after a no, the connection check says so, and opening it or coming back to the app searches again.
 - While the secret store fails ([network.md](network.md#secrets-at-rest)), `OwnIdentity` keeps an identity in memory for the run: its key is never stored in the open, and a sealed identity the store withholds is not replaced. Sync does not start and pairing fails as `PairingFailure.SECRET_STORE`, since a peer would keep a key that is gone after the run; the device card says why. Each use asks the store again, and sync starts once the identity is stored. History, handoff and the refresh lease go on under `device.sync.id`, the public id, which stays in plain text. An identity whose key is lost is replaced.
 - Pairing runs a commit-then-reveal nonce exchange bound to both certificates, and both users confirm the same 6-digit code, so a man in the middle cannot match a code it learns after committing.
 - Pairing with one member joins the whole group: the member list is the `sync_devices` table, and removals are recorded in `sync_removed`.
@@ -121,7 +121,7 @@ flowchart TD
 Settings > Devices, sync & backup > Check the connection lists, each marked working, warning or failing:
 - whether this device listens, and on which port;
 - its LAN and VPN addresses (a VPN gets a warning that discovery rarely crosses it);
-- whether mDNS runs and how many devices it found;
+- whether mDNS runs, how many devices it found, and on iOS whether the person refused the local network;
 - for each paired device, every address it is dialed at (manual, found, last) with a TLS test: reachable (with ms), refused, timed out, no route, leads back here, another device, or not tyba.
 
 Any typed address can be tested too.
