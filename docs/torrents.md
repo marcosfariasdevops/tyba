@@ -18,7 +18,7 @@ How Tyba opens, plays, downloads and shares a torrent the person brings as a mag
 - `TorrentPlayback` gives the players the address of a file from the app's `FileServer` ([player](player.md)). The place being watched comes first, and a seek moves it.
 - While it waits, the player says for what: people who share it, Wi-Fi, a proxy or the tunnel; then how many people send it and how fast.
 - Two minutes without a byte while the player is out of data end in "Nobody is sharing this now", not counting the time without a network that torrents may use. Retry starts at the same place.
-- Subtitles inside the torrent are tracks. They come before the video, for at most 10 seconds from the first bytes.
+- Subtitles inside the torrent are tracks. They come before the video, for at most 10 seconds from the first bytes. One whose name gives no language tag is shown by its name, and picking it says nothing about the next episode.
 - A paired device does not take up a torrent another one plays ([handoff](sync.md)): each fetches only what is picked on it.
 - A file that cannot be stored, or torrents turned off, stops the player with the reason.
 
@@ -27,7 +27,7 @@ How Tyba opens, plays, downloads and shares a torrent the person brings as a mag
 - Download takes a file, a season or the picked files into the download queue ([downloads](downloads.md)), with its pause, retries and progress. There is no audio-only choice, and no archive rule picks a torrent.
 - `TorrentDownloads` fetches the file into the torrent's data, so what was fetched to watch and is still there is not fetched again. That data stays while the download is paused, failed or waiting, also through a restart of the app. The engine checks it when it opens the torrent again and fetches what is damaged anew.
 - With torrents off, or no network they may use for 30 seconds, the download goes back to the queue without a failed attempt and starts by itself later. Two minutes without a byte are a failed attempt; after the last one it says that nobody is sharing it.
-- The finished file goes to the downloads folder with its subtitles, at most 20 of up to 5 MB each. A subtitle whose name gives no language tag is shown by its name, and picking it says nothing about the next episode. It is a second name of the same data where the system allows that, and else a copy (always on Android), which takes the room twice while it is shared. Moving or deleting the file leaves the sharing alone, but editing it in place changes what is shared too.
+- The finished file goes to the downloads folder with its subtitles, at most 20 of up to 5 MB each. It is a second name of the same data where the system allows that, and else a copy (always on Android), which takes the room twice while it is shared. Moving or deleting the file leaves the sharing alone, but editing it in place changes what is shared too.
 - Deleting a download ends its sharing and deletes its data, unless it is being watched. The other downloads of the torrent go on.
 
 ## History and other devices

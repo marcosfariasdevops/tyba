@@ -747,7 +747,10 @@ fun PlayerScreen(player: PlayerUi, onCollapse: () -> Unit, modifier: Modifier = 
 private fun PlayerWait(n: NowPlaying, started: Boolean) {
     val arriving = n.arriving ?: return PlayerLoading()
     val arrival by arriving.arrival.collectAsStateWithLifecycle()
-    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { ArrivalStatus(arrival, started) }
+    // why: over the picture it is dark in every theme, as the controls are
+    MaterialTheme(colorScheme = hudDarkColorScheme()) {
+        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { ArrivalStatus(arrival, started) }
+    }
 }
 
 /** What went wrong with [n]: how to recover its source, or the failure itself in [ink]. */
