@@ -431,12 +431,17 @@ internal class SeriesViewModel(
         viewModelScope.launch { if (size == null) seriesRepository.clearGrouping(source, seriesId) else seriesRepository.setGrouping(source, seriesId, size, overSource) }
     }
 
+    /** Deletes the own volumes for groups of [size], or for the source's own sections when null. */
+    fun replaceVolumes(size: Int?, overSource: Boolean) {
+        viewModelScope.launch { seriesRepository.replaceCustomVolumes(source, seriesId, size, overSource) }
+    }
+
     fun restoreVolumes() {
         viewModelScope.launch { seriesRepository.clearCustomVolumes(source, seriesId) }
     }
 
     /** The volume dialogs' changes. */
-    val volumeEvents: VolumeEvents = VolumeEvents(::addVolume, ::updateVolume, ::moveToVolume, ::group, ::restoreVolumes)
+    val volumeEvents: VolumeEvents = VolumeEvents(::addVolume, ::updateVolume, ::moveToVolume, ::group, ::replaceVolumes, ::restoreVolumes)
 
     private data class Data(val info: SeriesInfo?, val subscription: Subscription?, val tracked: TrackedWork?, val allTracked: List<TrackedWork>, val continuing: SeriesContinue?)
 

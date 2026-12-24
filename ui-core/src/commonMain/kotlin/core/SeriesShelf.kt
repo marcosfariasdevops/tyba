@@ -263,8 +263,8 @@ private val CHAPTER_CELL = 400.dp
 fun chapterColumns(room: Dp, fontScale: Float): Int = (room / (CHAPTER_CELL * fontScale.coerceAtLeast(1f))).toInt().coerceIn(1, 2)
 
 /**
- * The grid the entries of a shelf, or of a work to listen to, list in: rows across the whole width, two columns of a comic's [chapters] where they fit
- * ([chapterColumns]), and from a medium column a grid of a video series' [episodes].
+ * The grid a work's entries list in: a shelf's across the whole width, with two columns of a comic's [chapters] where they fit ([chapterColumns]) and, from a
+ * medium column, a grid of a video series' [episodes]; else, for a work to listen to, one column of rows no wider than a list reads.
  */
 @Composable
 @ReadOnlyComposable
@@ -274,7 +274,7 @@ fun shelfLayout(width: Dp, episodes: Boolean = false, chapters: Boolean = false)
     val room = width - (margin - Spacing.sm) * 2
     if (episodes && paneSizeClass(width).atLeastMedium) return GridLayout(FeedDensity.AUTO, width, margin = margin, fixedColumns = (room / EPISODE_CELL).toInt().coerceAtLeast(2))
     val columns = if (chapters) chapterColumns(room, LocalDensity.current.fontScale) else 1
-    return GridLayout(FeedDensity.LIST, width, margin = margin, fixedColumns = columns, fills = true)
+    return GridLayout(FeedDensity.LIST, width, margin = margin, fixedColumns = columns, fills = chapters || episodes)
 }
 
 /** The dialogs of a comic's volumes. */
@@ -286,7 +286,7 @@ sealed interface VolumeDialog {
     data object Move : VolumeDialog
     data object Organize : VolumeDialog
 
-    /** Asks before the own volumes are deleted for groups of [size] ([VolumeEvents.onGroup]). */
+    /** Asks before the own volumes are deleted for groups of [size] ([VolumeEvents.onReplace]). */
     data class Replace(val size: Int?, val overSource: Boolean) : VolumeDialog
     data object Restore : VolumeDialog
 }
@@ -389,7 +389,7 @@ private fun VolumeShelf(b: SeriesBody, st: ShelfState, layout: GridLayout, actio
         ) {
             items(st.volumes, key = { it.id }, contentType = { "volume" }) { VolumeBook(b, st, it, cover, actions) }
             // why: a volume of the user's takes the place of the source's own, so the menus alone offer it there
-            if (actions != null && st.sourceGroups == null) item(key = "volume-new", contentType = "volume") { NewVolumeTile(b.words, cover, st.selected.isEmpty()) { actions.show(VolumeDialog.Create()) } }
+            if (actions != null && st.groupsKnown && st.sourceGroups == null) item(key = "volume-new", contentType = "volume") { NewVolumeTile(b.words, cover, st.selected.isEmpty()) { actions.show(VolumeDialog.Create()) } }
         }
     }
 }
@@ -575,20 +575,15 @@ internal fun volumeCoverPicker(b: SeriesBody, v: ShelfVolume): () -> Unit {
 /**
  * The menu of volume [v], the same from its three-dots button, a right click on its cover or name and a long press on its cover: View cover (null
  * [viewCover] leaves it out, on a page the content gate blurs), then, with [actions] and once the volumes are walked, its download, an own volume's Rename,
- * Change chapters (neither on a blurred page, since their form opens on the name), Change cover and Delete, Organize and New volume.
+ * Change chapters (neither on a blurred page, since their form opens on the name), Change cover and Delete, Organize (disabled until the source's groups are known) and New volume.
  */
 @Composable
 internal fun VolumeMenuItems(b: SeriesBody, st: ShelfState, v: ShelfVolume, actions: VolumeActions?, dismiss: () -> Unit, viewCover: (() -> Unit)?, pickCover: () -> Unit) {
     val item = @Composable { label: String, icon: ImageVector, tag: String, onClick: () -> Unit ->
-        DropdownMenuItem(
-            { Text(label) },
-            {
-                dismiss()
-                onClick()
-            },
-            Modifier.testTag(tag),
-            leadingIcon = { Icon(icon, null) },
-        )
+        VolumeMenuItem(label, icon, tag) {
+            dismiss()
+            onClick()
+        }
     }
     if (viewCover != null) item(stringResource(CoreRes.string.series_cover_view), Icons.Default.Image, "volume-view-cover", viewCover)
     // why: until every chapter is walked the volumes are provisional, and an action on one would act on the wrong volume
@@ -603,9 +598,15 @@ internal fun VolumeMenuItems(b: SeriesBody, st: ShelfState, v: ShelfVolume, acti
         item(stringResource(CoreRes.string.series_volume_change_cover), Icons.Default.Image, "volume-change-cover", pickCover)
         item(stringResource(b.words.delete), Icons.Default.Delete, "volume-delete") { actions.delete(custom) }
     }
-    item(stringResource(CoreRes.string.series_organize), Icons.Outlined.Folder, "volume-organize") { actions.show(VolumeDialog.Organize) }
+    VolumeMenuItem(stringResource(CoreRes.string.series_organize), Icons.Outlined.Folder, "volume-organize", st.groupsKnown) {
+        dismiss()
+        actions.show(VolumeDialog.Organize)
+    }
     item(stringResource(b.words.new), Icons.Default.Add, "volume-menu-new") { actions.show(VolumeDialog.Create()) }
 }
+
+@Composable
+private fun VolumeMenuItem(label: String, icon: ImageVector, tag: String, enabled: Boolean = true, onClick: () -> Unit) = DropdownMenuItem({ Text(label) }, onClick, Modifier.testTag(tag), enabled = enabled, leadingIcon = { Icon(icon, null) })
 
 /** What an entry's row draws ([ui]) and offers ([menu]), and whether it waits in the Inbox ([new]). */
 internal class EntryRow(val ui: MediaItemUi, val menu: ItemMenuEvents, val new: Boolean)
@@ -675,6 +676,8 @@ class VolumeEvents(
     val onUpdate: (CustomVolume) -> Unit,
     val onMove: (volumeId: String, itemIds: List<String>) -> Unit,
     val onGroup: (size: Int?, overSource: Boolean) -> Unit,
+    /** Deletes the own volumes for what [onGroup] would set, as one change. */
+    val onReplace: (size: Int?, overSource: Boolean) -> Unit,
     val onRestore: () -> Unit,
 )
 
@@ -754,10 +757,7 @@ fun VolumeDialogs(events: VolumeEvents, body: SeriesBody, dialog: VolumeDialog?,
             text = stringResource(CoreRes.string.series_organize_replace_body),
             confirmLabel = stringResource(CoreRes.string.common_delete),
             destructive = true,
-            onConfirm = {
-                events.onRestore()
-                events.onGroup(dialog.size, dialog.overSource)
-            },
+            onConfirm = { events.onReplace(dialog.size, dialog.overSource) },
             onDismiss = close,
         )
 

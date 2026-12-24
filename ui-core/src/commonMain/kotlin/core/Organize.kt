@@ -73,6 +73,7 @@ private class SizeChoice(private val presets: List<Int>, start: Int) {
 /**
  * The Organize dialog of a work: the groups of its source ([sourceGroups]) or, when it sets none, automatic ones of [globalSize]; groups of one size, picked
  * from [presets] or typed; or the user's own. [onSave] gets a null size for the first choice, and overSource where the size replaces the source's groups.
+ * What is stored ([grouping]) and [sourceGroups] are taken as they are when it opens, and a save that changes nothing stores nothing.
  * The user's own with none yet leads to [onNewVolume]; with some it offers that and [onRestore] (docs/library.md). Sizes count in the work's [entry] term.
  */
 @OptIn(ExperimentalLayoutApi::class)
@@ -91,27 +92,31 @@ fun OrganizeDialog(
     onDismiss: () -> Unit,
 ) {
     val names = words.organize
-    var choice by remember { mutableStateOf(choiceOf(grouping, sourceGroups, ownVolumes)) }
-    val sizes = remember { SizeChoice(presets, grouping?.blockSize ?: globalSize) }
+    // why: a refresh behind the dialog may forget the source's groups, and a save must mean what the dialog showed
+    val source = remember { sourceGroups }
+    val stored = remember { grouping }
+    val first = remember { choiceOf(stored, source, ownVolumes) }
+    var choice by remember { mutableStateOf(first) }
+    val sizes = remember { SizeChoice(presets, stored?.blockSize ?: globalSize) }
     val starts = choice == GroupChoice.OWN && !ownVolumes
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(names.title), Modifier.semantics { heading() }) },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState())) {
-                Text(stringResource(if (sourceGroups == null) names.noneOfSource else CoreRes.string.series_organize_only))
+                Text(stringResource(if (source == null) names.noneOfSource else CoreRes.string.series_organize_only))
                 Column(Modifier.padding(top = Spacing.sm).selectableGroup()) {
                     GroupSizeOption(
-                        stringResource(if (sourceGroups == null) CoreRes.string.series_organize_automatic else names.ofSource),
+                        stringResource(if (source == null) CoreRes.string.series_organize_automatic else names.ofSource),
                         choice == GroupChoice.DEFAULT,
                         Modifier.testTag("organize-default"),
-                        stringResource(CoreRes.string.series_organize_default, defaultGroups(names, entry, sourceGroups, globalSize)),
+                        stringResource(CoreRes.string.series_organize_default, defaultGroups(names, entry, source, globalSize)),
                     ) { choice = GroupChoice.DEFAULT }
                     GroupSizeOption(
                         stringResource(CoreRes.string.series_organize_same),
                         choice == GroupChoice.SAME_SIZE,
                         Modifier.testTag("organize-same"),
-                        stringResource(if (sourceGroups == null) CoreRes.string.series_organize_same_hint else names.ignoresSource),
+                        stringResource(if (source == null) CoreRes.string.series_organize_same_hint else names.ignoresSource),
                     ) { choice = GroupChoice.SAME_SIZE }
                     if (choice == GroupChoice.SAME_SIZE) SizeChips(sizes, presets, Modifier.padding(start = OPTION_TEXT))
                     GroupSizeOption(stringResource(names.own), choice == GroupChoice.OWN, Modifier.testTag("organize-own"), stringResource(CoreRes.string.series_organize_own_hint)) { choice = GroupChoice.OWN }
@@ -128,10 +133,14 @@ fun OrganizeDialog(
         confirmButton = {
             TextButton(
                 {
-                    when (choice) {
-                        GroupChoice.DEFAULT -> onSave(null, false)
-                        GroupChoice.SAME_SIZE -> onSave(sizes.size, sourceGroups != null)
-                        GroupChoice.OWN -> if (starts) onNewVolume() else onDismiss()
+                    val size = sizes.size.takeIf { choice == GroupChoice.SAME_SIZE }
+                    when {
+                        starts -> onNewVolume()
+
+                        choice == first && (size == null || size == stored?.blockSize) -> onDismiss()
+
+                        // why: a size that was to replace the source's groups still is, also while the source sets none
+                        else -> onSave(size, size != null && (source != null || stored?.overSource == true))
                     }
                 },
                 Modifier.testTag("organize-save"),

@@ -29,7 +29,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.frequency
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.cardShape
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.progress
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.series.ShelfWalk
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.TrackerService
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.updates.NotifyMode
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ChannelRoute
@@ -330,14 +329,14 @@ private fun overflow(state: SeriesUiState, body: SeriesBody, isLocal: Boolean, e
     val loaded = state.info != null
     // why: a book on this device is one entry, so there is nothing in it to group
     val volumes = body.shelved && !isLocal
-    // why: until every entry is walked it is not known whether the source sets groups, which the dialog starts from
-    val walking = body.shelfState?.walk == ShelfWalk.WALKING
+    // why: the dialog starts from the groups the source sets, and a size chosen without knowing them may be one they override
+    val groupsKnown = body.shelfState?.groupsKnown == true
     return listOfNotNull(
         events.moreLanguages?.let { DetailAction(stringResource(CoreRes.string.title_language_more), Icons.Default.Translate, onClick = it) },
         if (isLocal && state.hasCopy) DetailAction(stringResource(Res.string.local_remove), Icons.Default.Delete, loaded) { events.show(SeriesDialog.REMOVE_COPY) } else null,
         if (isLocal && state.hasCopy) body.first?.let { markBook(it, body, events.mark) } else null,
         if (volumes) DetailAction(stringResource(body.words.new), Icons.Default.Add, loaded) { events.volume(VolumeDialog.Create()) } else null,
-        if (volumes) DetailAction(stringResource(CoreRes.string.series_organize), Icons.Outlined.Folder, loaded && !walking) { events.volume(VolumeDialog.Organize) } else null,
+        if (volumes) DetailAction(stringResource(CoreRes.string.series_organize), Icons.Outlined.Folder, loaded && groupsKnown) { events.volume(VolumeDialog.Organize) } else null,
         if (volumes && body.shelfState?.custom?.isNotEmpty() == true) DetailAction(stringResource(body.words.restore), Icons.Default.Restore) { events.volume(VolumeDialog.Restore) } else null,
         DetailAction(stringResource(CoreRes.string.series_cover_change), Icons.Default.Image, onClick = events.pickCover),
     )

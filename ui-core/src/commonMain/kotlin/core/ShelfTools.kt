@@ -106,13 +106,13 @@ private fun GroupMenuAction(b: SeriesBody, st: ShelfState, v: ShelfVolume, actio
     if (picking) VolumePicker(b, st) { picking = false }
 }
 
-/** What the heading of group [v] offers on a page wide enough for it: how the work is grouped, and the group's download. Its menu has both everywhere. */
+/** What the heading of group [v] offers on a page wide enough for it: how the work is grouped, once the source's groups are known, and the group's download. Its menu has both everywhere. */
 @Composable
 private fun GroupActions(b: SeriesBody, st: ShelfState, v: ShelfVolume, actions: VolumeActions?) {
     // why: until every chapter is walked the volumes are provisional, and an action on one would act on the wrong volume
     if (actions == null || st.walk == ShelfWalk.WALKING) return
     Row(verticalAlignment = Alignment.CenterVertically) {
-        GroupAction(Icons.Outlined.Folder, stringResource(CoreRes.string.series_organize), "group-organize") { actions.show(VolumeDialog.Organize) }
+        if (st.groupsKnown) GroupAction(Icons.Outlined.Folder, stringResource(CoreRes.string.series_organize), "group-organize") { actions.show(VolumeDialog.Organize) }
         GroupAction(Icons.Default.Download, stringResource(b.words.download), "group-download") { actions.download(v.volume) }
     }
 }

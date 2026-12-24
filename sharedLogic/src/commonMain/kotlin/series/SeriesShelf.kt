@@ -107,8 +107,10 @@ public data class ShelfState(
     val progress: Map<String, HistoryEntry> = emptyMap(),
     /** The work's own grouping (ADR 0019); null when it follows the global setting. */
     val grouping: SeriesGrouping? = null,
-    /** The groups the source sets, also while blocks or own volumes show in their place; null when it sets none, and until the walk of a single section tells. */
+    /** The groups the source sets, also while blocks or own volumes show in their place; null when it sets none, or while that is not known ([groupsKnown]). */
     val sourceGroups: SourceGroups? = null,
+    /** [sourceGroups] is the whole answer: false during a walk and, for a source of one section, whose entries alone say its groups, after a failed one. */
+    val groupsKnown: Boolean = false,
     /** The global per-group size pref's value, which the Organize dialog names. */
     val blockSize: Int = VolumeBlockPref.default,
     /** Typed cause of [walkError] while in memory; cleared on success and retry. */
@@ -468,7 +470,7 @@ public class SeriesShelf internal constructor(
         val firstEntries = { items: List<Item> -> items.byEntry(r.languages).firstNotNullOfOrNull { e -> e.translations.firstOrNull { it.openable } } }
         val first = sections.firstOrNull()?.let { r.pages[it.id]?.walk?.items }.orEmpty().let(firstEntries) ?: walked.orEmpty().let(firstEntries)
         return ShelfState(
-            shelf, open, r.chosen, walk, r.walkError.takeIf { walk == ShelfWalk.FAILED }, first, r.custom, if (selectable) r.selected else emptyList(), r.progress, r.grouping, sourceGroupsOf(sections, walked.orEmpty()), r.blockSize, r.walkErrorCause.takeIf { walk == ShelfWalk.FAILED }, resume?.itemId,
+            shelf, open, r.chosen, walk, r.walkError.takeIf { walk == ShelfWalk.FAILED }, first, r.custom, if (selectable) r.selected else emptyList(), r.progress, r.grouping, sourceGroupsOf(sections, walked.orEmpty()), walk != ShelfWalk.WALKING && (sections.size > 1 || walk == ShelfWalk.DONE), r.blockSize, r.walkErrorCause.takeIf { walk == ShelfWalk.FAILED }, resume?.itemId,
         )
     }
 
