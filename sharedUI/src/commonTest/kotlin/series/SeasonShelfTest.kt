@@ -65,6 +65,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.VolumeEvents
 import io.gitlab.marcosfariasdev.tyba.sharedui.runComposeUiTest
 import io.gitlab.marcosfariasdev.tyba.sharedui.testGraph
 import io.gitlab.marcosfariasdev.tyba.sharedui.testShell
+import io.gitlab.marcosfariasdev.tyba.sharedui.textDialogWidth
 import io.gitlab.marcosfariasdev.tyba.testing.TestGraph
 import kotlinx.coroutines.runBlocking
 import kotlin.math.abs
@@ -217,7 +218,13 @@ globalThis.extension = {
         show(seededGraph(seasonlessCode))
         waitUntilAtLeastOneExists(hasTestTag("volume-block:1") and hasText("Season 1") and hasText("3 episodes"), 5_000)
         waitUntilAtLeastOneExists(hasText("E1–3 · 3 episodes"), 5_000)
-        onNodeWithTag("volume-new").assertExists().performClick()
+        onNodeWithTag("volume-new").assertExists()
+    }
+
+    @Test fun theLastTileOfAShowWithoutSeasonsOpensTheFormOfANewOne() = runComposeUiTest(textDialogWidth, 2000) {
+        show(seededGraph(seasonlessCode))
+        waitUntilAtLeastOneExists(hasTestTag("volume-new"), 5_000)
+        onNodeWithTag("volume-new").performClick()
         waitUntilAtLeastOneExists(hasTestTag("volume-title"), 5_000)
     }
 
