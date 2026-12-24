@@ -28,6 +28,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.LoopbackProxies
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.LoopbackSocks
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.NetworkEngine
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.TunnelControl
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.FileServer
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.PlayerController
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.PlayerEngine
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.playlists.PlaylistRepository
@@ -98,7 +99,7 @@ class KoinModulesTest {
             // why: the HttpClient's engine is the one AppNetwork.httpClient picks, not a definition of the graph; uiParameterTypes are what the destinations
             // pass to Koin; a Path is a directory the platform module names (CacheDir, BooksDir); TrackerConfig holds the build's tracker clients,
             // which each platform module declares, like the sync sockets, the loopback redirects, the network engine, the loopback proxies and,
-            // where the platform has them, the loopback SOCKS5 server and the Telegram host
+            // where the platform has them, the loopback SOCKS5 server, the file server and the Telegram host
             extraTypes = listOf(
                 SyncHost::class,
                 SyncSockets::class,
@@ -106,6 +107,7 @@ class KoinModulesTest {
                 NetworkEngine.Factory::class,
                 LoopbackProxies::class,
                 LoopbackSocks::class,
+                FileServer::class,
                 TelegramHost::class,
                 PlayerEngine::class,
                 DownloadHost::class,
