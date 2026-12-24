@@ -20,6 +20,7 @@ import java.net.Socket
 import java.net.SocketTimeoutException
 import java.nio.ByteBuffer
 import java.nio.file.Files
+import java.nio.file.Paths
 import java.nio.file.StandardOpenOption
 import java.util.concurrent.ConcurrentLinkedQueue
 import kotlin.concurrent.thread
@@ -188,6 +189,24 @@ class JlibtorrentEngineTest {
         folder.resolve("data/${torrent.id}/${file.path}").toFile().deleteRecursively()
         torrent.download(file, folder.toOkioPath() / "one.bin")
         assertContentEquals(contents.getValue(file.path), folder.resolve("one.bin").toFile().readBytes())
+    }
+
+    // why: libtorrent reports a full disk another way than other failures, and stays in that state by itself
+    @Test fun aTorrentThatFilledTheDiskGoesOnOnceThereIsRoom() = session(TorrentRoute.Direct) { engine ->
+        val full = Paths.get("/dev/full")
+        if (!Files.exists(full)) return@session
+        val torrent = engine.open(link)
+        val (one, two) = torrent.files()
+        val place = folder.resolve("data/${torrent.id}/${one.path}")
+        Files.createDirectories(place.parent)
+        Files.createSymbolicLink(place, full)
+        val target = folder.toOkioPath() / "one.bin"
+        assertFailsWith<TorrentDiskException> { torrent.download(one, target) }
+        Files.delete(place)
+        for (file in listOf(one, two)) {
+            torrent.download(file, target)
+            assertContentEquals(contents.getValue(file.path), target.toFile().readBytes())
+        }
     }
 
     // why: the system's own message would carry the path into a crash report (ADR 0028)

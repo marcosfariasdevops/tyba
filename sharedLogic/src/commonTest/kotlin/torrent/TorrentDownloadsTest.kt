@@ -17,7 +17,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.NetworkSettings
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.TunnelRoute
 import io.gitlab.marcosfariasdev.tyba.testing.testGraph
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.delay
@@ -93,7 +92,7 @@ class TorrentDownloadsTest {
     private suspend fun CoroutineScope.half(): Job {
         engine.arrived.value = 50
         manager.download(item())
-        val running = launch(Dispatchers.Default) { manager.runNext() }
+        val running = launch { manager.runNext() }
         eventually { row()?.status == DownloadStatus.RUNNING && engine.isRunning && files.exists(data) }
         return running
     }
@@ -193,8 +192,8 @@ class TorrentDownloadsTest {
         engine.arrived.value = 0
         manager.download(item())
         val seen = mutableListOf<Boolean>()
-        val collecting = launch(Dispatchers.Default) { manager.pending().collect { seen += it } }
-        val running = launch(Dispatchers.Default) { manager.runNext() }
+        val collecting = launch { manager.pending().collect { seen += it } }
+        val running = launch { manager.runNext() }
         eventually { row()?.status == DownloadStatus.RUNNING && seen.isNotEmpty() }
         engine.arrived.value = Long.MAX_VALUE
         running.join()
