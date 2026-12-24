@@ -45,7 +45,7 @@ class MediaPageViewModelTest : UiTest() {
         sectionItemStatus(graph),
         sectionDensity(graph),
         sectionItemActions(graph),
-        Dispatchers.Unconfined,
+        UnconfinedTestDispatcher(),
     ).also { made += it }
 
     private suspend fun like(vararg titles: String) = titles.forEach { graph.playlistRepository.toggleBuiltin(BuiltinPlaylist.LIKED, PlayItem("x", it, ContentType.MUSIC, it, "https://x.test/$it")) }

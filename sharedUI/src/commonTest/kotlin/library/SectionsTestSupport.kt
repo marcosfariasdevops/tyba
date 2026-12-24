@@ -50,7 +50,7 @@ internal fun sectionItemStatus(graph: TestGraph, history: HistoryRepository = gr
 internal fun sectionContentGate(graph: TestGraph) = ContentGateUseCase(graph.prefs, graph.gatekeeper)
 
 /** What the user keeps of each type of media in [graph], with the downloads of its own database. */
-internal fun sectionKeptMedia(graph: TestGraph, downloads: DownloadsRepository = ManagerDownloads(fixtureOf(graph).downloads)) = KeptMediaUseCase(graph.playlistRepository, downloads, graph.history, graph.subscriptions, Dispatchers.Unconfined)
+internal fun sectionKeptMedia(graph: TestGraph, downloads: DownloadsRepository = ManagerDownloads(fixtureOf(graph).downloads), default: CoroutineDispatcher = Dispatchers.Unconfined) = KeptMediaUseCase(graph.playlistRepository, downloads, graph.history, graph.subscriptions, default)
 
 internal fun sectionDensity(graph: TestGraph) = LayoutDensityUseCase(graph.prefs)
 
