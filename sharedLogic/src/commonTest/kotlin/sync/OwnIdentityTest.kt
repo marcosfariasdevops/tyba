@@ -9,6 +9,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.SecretStore
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.secretState
 import io.gitlab.marcosfariasdev.tyba.testing.TestGraph
 import io.gitlab.marcosfariasdev.tyba.testing.testGraph
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
@@ -141,6 +142,33 @@ class OwnIdentityTest {
                 vault.available = true
                 sync.identity()
                 assertEquals(SYNC_PORT, sync.boundPort.first { it != null })
+            }
+        } finally {
+            job.cancel()
+            sync.stop()
+            lib.stop()
+            lib.db.close()
+        }
+    }
+
+    // why: pairing starts the server itself while sync is off, and storing the identity then must not stop it under the open dialog
+    @Test fun storingTheIdentityLeavesPairingOpenWhileSyncIsOff() = runBlocking {
+        val vault = FakeSecretVault().apply { available = false }
+        val lib = testGraph(secretVault = vault, syncSockets = FakeSyncSockets())
+        val sync = lib.deviceSync
+        val job = launch { lib.startup.runDeviceSync() }
+        try {
+            withTimeout(10_000) {
+                sync.identity()
+                assertTrue(sync.temporaryIdentity.value)
+                // why: the start-up's collector first stops sync because it is off, which must be over before pairing starts it
+                delay(500)
+                vault.available = true
+                sync.openPairing()
+                assertEquals(SYNC_PORT, sync.boundPort.first { it != null })
+                // why: long enough for the start-up's collector to see the identity
+                delay(500)
+                assertTrue(sync.isRunning)
             }
         } finally {
             job.cancel()
