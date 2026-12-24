@@ -4,7 +4,7 @@ Tyba's screens are planned in one file on [penpot.app](https://design.penpot.app
 
 ## Change the frames
 
-- **A new screen or a big change** goes in `design/screens`, drawn with the pieces of `design/kit.mjs`. `cd design && npm ci && node build.mjs` writes the images and the `.penpot` file (not committed) in seconds; `CHROMIUM` names the browser when Playwright finds none. The owner imports that file from the project's menu in Penpot, where it arrives as a new file: the last one imported is the current one.
+- **A new screen or a big change** goes in `design/screens`, drawn with the pieces of `design/kit.mjs`. `cd design && npm ci && node build.mjs` writes the images and the `.penpot` file (not committed) in seconds; `CHROMIUM` names the browser when Playwright finds none. `node publish.mjs "<project>"` then imports it over Penpot's API, with an access token of the account in `PENPOT_ACCESS_TOKEN` and no tab open (a cloud session with the token as a network secret runs it with `NODE_USE_ENV_PROXY=1` instead); the owner can also import it from the project's menu. It arrives as a new file: the last one imported is the current one.
 - **Reading or a small edit** of the open file can go through the MCP server, below. Do not draw whole frames through it: a frame is hundreds of calls, and the tab stops answering while Penpot works through them.
 - An approved change made by hand in Penpot goes back into `design/screens`, or the next build loses it.
 
