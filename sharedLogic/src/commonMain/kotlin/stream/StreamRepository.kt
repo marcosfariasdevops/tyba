@@ -88,7 +88,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.SegmentAction
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.Surface
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.SurfaceOff
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.TimedCommentsTrack
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.fromExtension
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.fromSource
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.podcastStreams
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.segmentActionPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.segmentColorPref
@@ -220,19 +220,19 @@ public class RoomStreamRepository(
         val local = if (forDownload) null else localMedia(item.source, item.itemId)
         if (local != null) return ResolvedMedia(local.detail, Streams(listOf(Stream(local.path, StreamKind.PROGRESSIVE)), local.subtitles), null, local)
         if (item.source == RSS_SOURCE) return podcastMedia(item)
-        // why: only extension output is gated; finished downloads and transcripts are the app's own files and come from the branches above
+        // why: only a source's output is gated; finished downloads and transcripts are the app's own files and come from the branches above
         return sourceCalls.callSource(item.source, item.sourceId) {
             // why: user-triggered; the detail only adds chapters and metadata, so what the source throws for it is a missing detail, not a failed play; a cancellation is not caught
             val d = reuse ?: runCatchingContained { it.detail(item.itemId) }.getOrNull()
             val parts = d?.parts.orEmpty()
             if (forDownload || parts.isEmpty()) {
-                val streams = it.streams(item.itemId).fromExtension()
+                val streams = it.streams(item.itemId).fromSource(item.source)
                 ResolvedMedia(d, sourceCalls.streamsWithWebViewHeaders(item.source, streams), null, null)
             } else {
                 // why: docs/library.md, an audiobook opened without a chapter picked resumes from the source's place when that is newer than this device's
                 if (part == null) pullProgress(it, item, parts)
                 val i = part ?: parts.map { p -> p.id }.let { ids -> history.resumePart(item, ids)?.let(ids::indexOf) } ?: 0
-                val streams = it.streams(parts[i].id).fromExtension()
+                val streams = it.streams(parts[i].id).fromSource(item.source)
                 ResolvedMedia(d, sourceCalls.streamsWithWebViewHeaders(item.source, streams), i, null)
             }
         }
@@ -332,7 +332,7 @@ public class RoomStreamRepository(
         )
     }
 
-    override suspend fun hasTimedComments(source: String, sourceId: String?): Boolean = extensionDao.installed(source)?.manifestOrNull()?.capabilitiesOf(sourceId)?.contains(Capability.TIMED_COMMENTS) == true
+    override suspend fun hasTimedComments(source: String, sourceId: String?): Boolean = Capability.TIMED_COMMENTS in sourceCalls.capabilitiesOf(source, sourceId)
 
     override fun timedComments(source: String, playId: String, sourceId: String?): TimedCommentsTrack = TimedCommentsTrack(
         fetch = { from ->

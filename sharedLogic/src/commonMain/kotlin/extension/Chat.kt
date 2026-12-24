@@ -116,7 +116,7 @@ public sealed interface ChatEvent {
  * The failure count resets only when a connection stayed open at least [stableMillis] by the clock [now], so a server that sends one frame and closes does not loop forever.
  */
 public fun chatSession(
-    rt: ExtensionRuntime,
+    rt: QuickJsRuntime,
     itemId: String,
     connector: ChatConnector,
     backoffMillis: List<Long> = CHAT_BACKOFF_MILLIS,

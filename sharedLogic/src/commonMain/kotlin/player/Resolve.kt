@@ -4,6 +4,7 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.Detail
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Streams
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.LocalMedia
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ExtensionRejected
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.isBuiltInSource
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.stream.TranscriptCue
 
 /** What an item plays. [streams] subtitles are not prepared yet. */
@@ -13,6 +14,9 @@ private val WEB_URL = Regex("^(?i)https?://[^/?#\\s]+")
 
 /** Whether [url] is an http(s) address with a host: the only kind an extension, a peer or a backup may hand to a player or the system. */
 public fun isWebUrl(url: String): Boolean = WEB_URL.containsMatchIn(url)
+
+/** What [source] hands the players: a built-in source is the app's own code, so what it gives stands, an address on this device too; anything else goes through [fromExtension]. */
+internal fun Streams.fromSource(source: String): Streams = if (isBuiltInSource(source)) this else fromExtension()
 
 /** What an extension may hand the players (ADR 0004): only web addresses. A stream that is not one throws [ExtensionRejected]; a subtitle that is not one is dropped and a translate URL that is not one is cleared. */
 internal fun Streams.fromExtension(): Streams {
