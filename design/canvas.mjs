@@ -78,6 +78,8 @@ export function makeCanvas() {
     createRectangle: () => add(new Shape("rect")),
     createEllipse: () => add(new Shape("circle")),
     createText: (characters) => add(Object.assign(new Shape("text"), { characters })),
+    // filled paths in one view box, in Material icons, flags and pictures; not part of Penpot's plugin API
+    createVector: (layers, viewWidth, viewHeight) => add(Object.assign(new Shape("vector"), { layers, viewWidth, viewHeight })),
     createShapeFromSvg: (svg) => {
       const size = Number(svg.match(/width="([\d.]+)"/)[1]);
       return add(Object.assign(new Shape("icon"), { svg, width: size, height: size }));
