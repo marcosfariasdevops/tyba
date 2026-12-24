@@ -540,7 +540,7 @@ internal fun Shelf(
         val gateHid = LocalContentGate.current.emptiedBy(feed.items, { it.source }, { it.item.contentRating }, { it.item.creator?.id })
         if (gateHid != null) {
             // why: a shelf is a row, not a screen: the reason is a line of text, and the way out is in Settings and the SFW switch
-            Text(stringResource(if (gateHid == HiddenBy.SFW_MODE) CoreRes.string.gate_empty_sfw else CoreRes.string.gate_empty_age), Modifier.padding(horizontal = LocalGridMargin.current, vertical = Spacing.sm), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            GateHidNote(gateHid)
         } else if (!feed.loading && feed.error == null && feed.items.isEmpty()) {
             Text(stringResource(Res.string.explore_empty), Modifier.padding(horizontal = LocalGridMargin.current, vertical = Spacing.sm), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         } else {
@@ -778,3 +778,7 @@ private fun ShelfRowItem(
         if (reorder != null) DragGrip(reorder)
     }
 }
+
+/** Why a shelf has a title and nothing under it. */
+@Composable
+internal fun GateHidNote(by: HiddenBy) = Text(stringResource(if (by == HiddenBy.SFW_MODE) CoreRes.string.gate_empty_sfw else CoreRes.string.gate_empty_age), Modifier.padding(horizontal = LocalGridMargin.current, vertical = Spacing.sm), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)

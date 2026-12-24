@@ -258,7 +258,7 @@ internal fun BrowseScreen(session: BrowseViewModel, onPlay: (PlayItem) -> Unit) 
     val feedable = browse.feedable()
     val searchable = browse.filter { Capability.SEARCH in it.capabilities }
     val view = rememberCatalogView(session, feedable)
-    // why: with no other source to browse, the channels are all there is
+    // why: with nothing of a type to browse, which is so when the sources pane leaves out every channel chosen, they are all there is
     val channelsOf = joint.open ?: joint.creators?.keys?.firstOrNull()?.takeIf { view.state.types.isEmpty() && !view.state.loading && !view.provisional }
     val type = if (channelsOf == null) pickedType(view.state.types, state.type) else null
     val homeGrid = rememberLazyGridState()
@@ -280,7 +280,8 @@ internal fun BrowseScreen(session: BrowseViewModel, onPlay: (PlayItem) -> Unit) 
     val whole = own.isEmpty() || (type == null && channelsOf == null)
     val jointName = channelsOf?.let { sourceLabel(it, emptyList()) }
     val typeName = type?.let { browseTypeName(it).lowercase() } ?: jointName
-    val chosen = joint.creators?.get(channelsOf)?.size
+    // why: channels that Browse leaves out are not searched either
+    val chosen = own.size.takeIf { channelsOf != null && it > 0 }
     val hint = when {
         chosen != null -> pluralStringResource(Res.plurals.browse_channels_hint, chosen, chosen)
 

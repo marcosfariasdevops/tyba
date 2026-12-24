@@ -43,7 +43,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.channels.ChannelRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.channels.MediaFilter
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.channels.MediaLayout
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.channels.MediaPiece
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.channels.MediaState
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.SubKey
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.inbox.FollowNews
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.CardShape
@@ -128,8 +127,10 @@ internal fun JointChannels(joint: JointUi, shelves: JointShelves, env: ShelfEnv,
     val pictures by shelves.pictures.state.collectAsStateWithLifecycle()
     var picture by remember { mutableStateOf<MediaPiece?>(null) }
     var all by rememberSaveable(source) { mutableStateOf(false) }
-    val media = rememberMediaView(source, null, shelves.pictures, MediaLayout.GRID, LocalContentGate.current, null, ChannelMediaEvents(events.menu, events.links, events.onPlay, { picture = it }, {}, {}, events.onSfwOff))
     val gate = LocalContentGate.current
+    val media = ChannelMediaEvents(events.menu, events.links, events.onPlay, { picture = it }, {}, {}, events.onSfwOff)
+    val videoView = rememberMediaView(source, null, shelves.videos, MediaLayout.GRID, gate, null, media)
+    val pictureView = rememberMediaView(source, null, shelves.pictures, MediaLayout.GRID, gate, null, media)
     val margin = LocalGridMargin.current
     val columns = ((env.width - margin * 2) / CARD_WIDTH).toInt().coerceIn(1, 3)
     val channels = joint.creators?.get(source).orEmpty().filter { gate.shows(source, gate.creatorRating(source, it.id)) }
@@ -151,25 +152,30 @@ internal fun JointChannels(joint: JointUi, shelves: JointShelves, env: ShelfEnv,
             if (shown.size < channels.size) {
                 item(key = "channels-all") { TextButton({ all = true }, Modifier.padding(horizontal = margin)) { Text(stringResource(Res.string.browse_channels_all, channels.size)) } }
             }
-            shelf("videos", Res.string.browse_channels_videos, videos, shelves.videos, { nav.openJointMedia(JointMediaRoute(source, MediaFilter.VIDEOS)) }) {
-                val items = remember(videos.posts) { videos.posts.orEmpty().take(SHELF).flatMap { post -> post.pieces.mapNotNull { it.item } }.map { SourcedItem(source, it) } }
+            shelf("videos", Res.string.browse_channels_videos, videoView, { nav.openJointMedia(JointMediaRoute(source, MediaFilter.VIDEOS)) }) {
+                val items = remember(videoView.days) { videoView.days.flatMap { it.second }.take(SHELF).flatMap { post -> post.pieces.mapNotNull { it.item } }.map { SourcedItem(source, it) } }
                 ShelfRow(FeedState(items, loading = videos.posts == null), ContentType.VIDEO, env)
             }
-            shelf("pictures", Res.string.browse_channels_pictures, pictures, shelves.pictures, { nav.openJointMedia(JointMediaRoute(source, MediaFilter.PICTURES)) }) { PictureRow(media, env.width) }
+            shelf("pictures", Res.string.browse_channels_pictures, pictureView, { nav.openJointMedia(JointMediaRoute(source, MediaFilter.PICTURES)) }) { PictureRow(pictureView, env.width) }
         }
     }
     picture?.let { shownPicture -> PictureViewer(shownPicture, source) { picture = null } }
 }
 
-/** One shelf of [list], titled [title]; one with nothing in it is left out. */
-private fun LazyGridScope.shelf(key: String, title: StringResource, state: MediaState, list: ChannelMedia, onAll: () -> Unit, row: @Composable () -> Unit) {
+/** One shelf of what [view] shows, titled [title]; one with nothing in it is left out, and one that the gate emptied says so. */
+private fun LazyGridScope.shelf(key: String, title: StringResource, view: ChannelMediaView, onAll: () -> Unit, row: @Composable () -> Unit) {
+    val state = view.state
     val error = state.error
+    val hiddenBy = view.hiddenBy
     if (error == null && state.posts?.isEmpty() == true) return
     item(key = key, contentType = "shelf") {
         Column(Modifier.fillMaxWidth()) {
             ShelfHeader(stringResource(title), null, null) { if (state.posts != null) TextButton(onAll) { Text(stringResource(Res.string.browse_see_all)) } }
-            if (error != null) BrowseInlineError(error, onRetry = list::refresh)
-            if (state.posts != null || error == null) row()
+            if (error != null) BrowseInlineError(error, onRetry = view.list::refresh)
+            when {
+                hiddenBy != null -> GateHidNote(hiddenBy)
+                state.posts != null || error == null -> row()
+            }
         }
     }
 }
