@@ -1,7 +1,5 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.integrations
 
-import io.gitlab.marcosfariasdev.tyba.extensionapi.Segment
-import io.gitlab.marcosfariasdev.tyba.extensionapi.SegmentCategory
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.runCatchingExceptions
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.sha256
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
@@ -76,21 +74,6 @@ public fun youtubeVideoId(url: String): String? {
 internal fun hashPrefix(videoId: String): String = sha256(videoId.encodeToByteArray()).take(2).toByteArray().toHexString()
 
 private val json = Json { ignoreUnknownKeys = true }
-
-@Serializable private class SbVideo(val videoID: String, val segments: List<SbSegment> = emptyList())
-
-@Serializable private class SbSegment(val category: String, val segment: List<Double>, val actionType: String = "skip")
-
-/** Skip segments for [videoId] out of a hash-prefix response, which also holds other videos. */
-internal fun parseSponsorBlock(body: String, videoId: String): List<Segment> {
-    val byName = SegmentCategory.entries.associateBy { it.name.lowercase() }
-    return json.decodeFromString<List<SbVideo>>(body).filter { it.videoID == videoId }.flatMap { v ->
-        v.segments.mapNotNull { s ->
-            val c = byName[s.category] ?: return@mapNotNull null
-            if (s.actionType != "skip" || s.segment.size != 2) null else Segment(s.segment[0], s.segment[1], c)
-        }
-    }
-}
 
 /** What DeArrow replaces; a null field keeps the original. */
 public data class Branding(val title: String?, val thumbnail: String?)
@@ -172,14 +155,3 @@ public class BrandingCache(
         } ?: Branding(null, null)
     }.getOrElse { Branding(null, null) }
 }
-
-/** Return YouTube Dislike counts; null fields are counts the server did not give. */
-public data class Votes(val likes: Long?, val dislikes: Long?)
-
-@Serializable private class RydVotes(val likes: Long? = null, val dislikes: Long? = null)
-
-/** The counts in a `/votes` response, or null when it has neither. */
-internal fun parseVotes(body: String): Votes? = json.decodeFromString<RydVotes>(body).let { if (it.likes == null && it.dislikes == null) null else Votes(it.likes, it.dislikes) }
-
-/** The segment categories SponsorBlock knows: every category but RECAP, which only AniSkip fills (ADR 0005). */
-public val SponsorBlockCategories: List<SegmentCategory> = SegmentCategory.entries - SegmentCategory.RECAP

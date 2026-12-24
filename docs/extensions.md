@@ -182,7 +182,7 @@ flowchart TD
 
 ## Opt-in integrations
 
-Settings has a **Third-party integrations** page. Every integration is off by default, sends nothing while off, and has its own server URL, so a mirror or self-hosted instance works. The settings text states what each one sends. They are built-in clients (two HTTP calls each), not extensions; a server API change is an app release. An item counts as a YouTube video when its `url` is a YouTube watch, shorts, live, embed or `youtu.be` URL; core never reads a source or extension id for this. Turning one on tells its server what the user browses or watches.
+Settings has a **Third-party integrations** page. Every integration is off by default, sends nothing while off, and has its own server URL, so a mirror or self-hosted instance works. The settings text states what each one sends. They are built-in clients (two HTTP calls each), not extensions; a server API change is an app release. Each one is a class in `sharedLogic`'s `integrations` package behind an interface of ours: SponsorBlock and AniSkip are `SegmentProvider`s, Return YouTube Dislike is the `VoteProvider`, and `StreamRepository` knows only those two. An item counts as a YouTube video when its `url` is a YouTube watch, shorts, live, embed or `youtu.be` URL; core never reads a source or extension id for this. Turning one on tells its server what the user browses or watches.
 
 - **SponsorBlock and DeArrow** use the hash-prefix endpoints: only the first 4 hex characters of `sha256(videoId)` leave the device. SponsorBlock segments merge with those from extensions declaring `segments`; the per-category action (skip, ask, ignore) and colour apply to both. DeArrow replaces titles and thumbnails in lists and the player only for locked submissions or those with votes >= 0.
 - **Return YouTube Dislike** calls `GET <server>/votes?videoId=<id>` (default `https://returnyoutubedislikeapi.com`) only for the item open in the player. It has no hash-prefix endpoint, so it is the one integration that sends the full id, and the page says so. It is read-only, shows an estimate next to Dislike, and any failure means no count.
@@ -195,9 +195,9 @@ How the two YouTube-keyed integrations are reached. Both are built-in clients on
 ```mermaid
 sequenceDiagram
     participant P as fetchSegments
-    participant L as StreamRepository
+    participant L as SponsorBlock (a SegmentProvider)
     participant S as SponsorBlock server
-    P->>L: sponsorBlockSegments with the PlayItem
+    P->>L: segments with the PlayItem
     L->>L: IntegrationSwitch.SPONSORBLOCK off returns an empty list with no request
     L->>L: youtubeVideoId of item.url, null returns an empty list
     L->>S: GET skipSegments with hashPrefix, the first 4 hex characters of the id hash
@@ -211,14 +211,17 @@ Return YouTube Dislike runs from `PlayerViewModel` (sharedUI) for the open item:
 ```mermaid
 sequenceDiagram
     participant U as PlayerViewModel
-    participant L as StreamRepository
+    participant R as StreamRepository
+    participant L as ReturnYouTubeDislike (the VoteProvider)
     participant S as RYD server
-    U->>L: dislikeVotes with the PlayItem
+    U->>R: dislikeVotes with the PlayItem
+    R->>L: votes with the PlayItem
     L->>L: IntegrationSwitch.RYD off returns null with no request
     L->>L: youtubeVideoId of item.url, null returns null
     L->>S: GET votes with the full videoId
     S-->>L: likes and dislikes
-    L-->>U: Votes, null on any failure
+    L-->>R: Votes, null on any failure
+    R-->>U: the same Votes
 ```
 
 ## Decisions
