@@ -5,6 +5,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TybaDatabase
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.testDatabase
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.toPlayItem
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.SeriesKey
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.seriesSpeedPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.stream.StreamRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncStore
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.toWire
@@ -108,6 +110,21 @@ class TorrentHistoryTest {
         assertNotNull(here.get<AddedTorrents>().kept(id).first())
         here.history.clear()
         assertNull(here.get<AddedTorrents>().kept(id).first())
+    }
+
+    @Test fun clearingTheHistoryClearsWhatWasPickedForATorrent() = test {
+        val here = device()
+        val torrent = seriesSpeedPref(SeriesKey(TORRENT_SOURCE, id))
+        val other = seriesSpeedPref(SeriesKey("yt", "a series"))
+        listOf<suspend () -> Unit>({ here.history.clear() }, { here.history.clear(TORRENT_SOURCE) }).forEach { clear ->
+            here.prefs.set(torrent, 2f)
+            here.prefs.set(other, 2f)
+            here.history.clear("yt")
+            assertEquals(2f, here.prefs.prefValue(torrent))
+            clear()
+            assertNull(here.prefs.prefValue(torrent))
+            assertEquals(2f, here.prefs.prefValue(other))
+        }
     }
 
     @Test fun aLinkThatNamesAnotherTorrentBringsNothing() = test {
