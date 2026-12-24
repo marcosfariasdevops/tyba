@@ -50,6 +50,7 @@ class TelegramSettingsTest {
             TelegramChannel(7, "Ana"),
             TelegramChannelDetails(7, "Ana".encodeUtf8()),
             TelegramPick(7, "Ana"),
+            TelegramMedia(7, 7, TelegramMediaKind.VIDEO, "Ana", "Ana"),
             TelegramPicks(7, listOf(TelegramPick(7, "Ana"))),
             TelegramRoute.Socks("proxy.example", 1, "Ana", "12345"),
         ).map { it.toString() }

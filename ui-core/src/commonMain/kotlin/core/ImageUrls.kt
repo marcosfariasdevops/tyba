@@ -2,6 +2,7 @@ package io.gitlab.marcosfariasdev.tyba.sharedui.core
 
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.files.systemFileSystem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.fileUriPath
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.telegram.isTelegramPicture
 import okio.Path
 import okio.Path.Companion.toPath
 
@@ -9,7 +10,8 @@ import okio.Path.Companion.toPath
 class BlockedImageUrl(data: String) : IllegalStateException("image URL not allowed: $data")
 
 /**
- * Whether the image loader may load [data]: http(s) URLs, and local files only under one of [roots].
+ * Whether the image loader may load [data]: http(s) URLs, the pictures of the chosen Telegram channels ([TelegramPictures]), and local files only
+ * under one of [roots].
  * Data the app made itself (bytes, null, resources, bitmaps) is not a URL and passes.
  */
 fun imageAllowed(data: Any?, roots: List<Path>): Boolean = when (data) {
@@ -24,7 +26,7 @@ private fun urlAllowed(s: String, roots: List<Path>): Boolean {
     // why: a Windows drive path ("C:\x", "C:/x") looks like the scheme "c"
     val drive = scheme?.length == 1 && s.getOrNull(2).let { it == '\\' || it == '/' }
     return when {
-        scheme == "http" || scheme == "https" -> true
+        scheme == "http" || scheme == "https" || isTelegramPicture(s) -> true
         scheme == "file" -> runCatching { fileUriPath(s).toPath() }.getOrNull()?.let { under(it, roots) } ?: false
         scheme == null || drive -> (s.startsWith("/") || drive) && under(s.toPath(), roots)
         else -> false

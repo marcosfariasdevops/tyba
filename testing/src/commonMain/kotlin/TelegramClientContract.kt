@@ -89,7 +89,10 @@ public abstract class TelegramClientContract {
         val c = started()
         c.step.first { it == TelegramStep.PhoneOrQrCode }
         assertFailsWith<TelegramException> { c.channels() }
-        assertFailsWith<TelegramException> { c.channelDetails(1) }
+        assertFailsWith<TelegramException> { c.channelDetails(1, picture = true) }
+        assertFailsWith<TelegramException> { c.media(1, TelegramMediaKind.VIDEO, "", null, 1) }
+        assertFailsWith<TelegramException> { c.media(1, 1) }
+        assertFailsWith<TelegramException> { c.picture(1, null) }
         c.stop()
     }
 

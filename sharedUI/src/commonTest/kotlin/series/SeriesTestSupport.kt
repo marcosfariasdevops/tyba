@@ -35,7 +35,7 @@ internal fun testSeriesViewModel(
     seriesItemStatus(graph),
     seriesItemActions(graph, history),
     LayoutDensityUseCase(graph.prefs),
-    InstalledSourcesUseCase(graph.extensions, graph.prefs),
+    InstalledSourcesUseCase(graph.extensions, graph.prefs, graph.get()),
     TitlesChangesUseCase(graph.titles),
     LinkTrustUseCase(graph.linkResolver, graph.gatekeeper),
     TitleLanguagesUseCase(graph.sourceCalls),

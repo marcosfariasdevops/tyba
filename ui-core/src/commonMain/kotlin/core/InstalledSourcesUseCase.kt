@@ -4,6 +4,7 @@ import androidx.compose.runtime.Immutable
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentRating
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.InstalledExtension
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.BrowseSource
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.BuiltInSourceRegistry
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ExtensionRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.MaxContentRatingPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.SfwModePref
@@ -17,7 +18,8 @@ import kotlinx.coroutines.flow.combine
 
 /**
  * What lists, pickers and settings show about the installed extensions (docs/ui.md): the extensions ([installed], null until loaded), the
- * Browse entries the age limit lets through ([browseSources], null until loaded), and the icons by extension id and by source key.
+ * Browse entries the age limit lets through ([browseSources], null until loaded), the app's own sources among them, and the icons by extension
+ * id and by source key.
  */
 @Immutable
 class InstalledSources(
@@ -27,6 +29,8 @@ class InstalledSources(
     val extensionIcons: Map<String, ByteArray> = emptyMap(),
     /** Icon bytes by source key: each source's, and the extension's own under its plain id (items listed without a source id). */
     val sourceIcons: Map<String, ByteArray> = emptyMap(),
+    /** Every source there is, also those the age limit or SFW mode hides. */
+    val everySource: List<BrowseSource> = emptyList(),
 ) {
     /** Each extension's name by id. */
     val names: Map<String, String> get() = installed.orEmpty().associate { it.id to it.name }
@@ -41,14 +45,15 @@ fun browseSources(all: List<BrowseSource>, max: ContentRating, sfw: Boolean): Li
 /** Icon bytes by source key: [extensionIcons] under each extension id, and each of [sources]' own icon under its key. */
 fun sourceIcons(extensionIcons: Map<String, ByteArray>, sources: List<BrowseSource>): Map<String, ByteArray> = extensionIcons + sources.mapNotNull { s -> pngDataUriBytes(s.icon)?.let { s.key to it } }
 
-/** [InstalledSources] of [installed] under the age limit [max] and SFW mode [sfw]. */
-fun installedSources(installed: List<InstalledExtension>, max: ContentRating, sfw: Boolean): InstalledSources {
+/** [InstalledSources] of [installed] and the app's own [builtIn] ones under the age limit [max] and SFW mode [sfw]. */
+fun installedSources(installed: List<InstalledExtension>, builtIn: List<BrowseSource>, max: ContentRating, sfw: Boolean): InstalledSources {
     val icons = extensionIcons(installed)
-    val sources = browseSources(installed.flatMap { it.browseSources() }, max, sfw)
-    return InstalledSources(installed, sources, icons, sourceIcons(icons, sources))
+    val all = installed.flatMap { it.browseSources() } + builtIn
+    val sources = browseSources(all, max, sfw)
+    return InstalledSources(installed, sources, icons, sourceIcons(icons, sources), all)
 }
 
-/** The installed extensions with their Browse entries and icons, kept current as extensions come and go and as the age limit changes. */
-class InstalledSourcesUseCase(private val extensions: ExtensionRepository, private val prefs: PrefStore) {
-    fun sources(): Flow<InstalledSources> = combine(extensions.installed(), prefs.pref(MaxContentRatingPref), prefs.pref(SfwModePref), ::installedSources)
+/** The installed extensions with their Browse entries and icons and the app's own sources, kept current as they come and go and as the age limit changes. */
+class InstalledSourcesUseCase(private val extensions: ExtensionRepository, private val prefs: PrefStore, private val builtIns: BuiltInSourceRegistry) {
+    fun sources(): Flow<InstalledSources> = combine(extensions.installed(), builtIns.sources, prefs.pref(MaxContentRatingPref), prefs.pref(SfwModePref), ::installedSources)
 }

@@ -13,8 +13,10 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Subscription
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.isCategory
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.key
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.tagList
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.parseSourceKey
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.includes
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.medialink.MediaLinks
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.telegram.TELEGRAM_SOURCE
 import kotlinx.coroutines.flow.Flow
 
 /** What the groups screens, the group editor and the feed filter all combine. [channelCategories]: each channel's item categories, for rules on Categories. */
@@ -137,6 +139,8 @@ public fun sourceName(source: String, extensions: List<InstalledExtension>, rssL
     rssLabel
 } else if (source == LOCAL_SOURCE) {
     localLabel
+} else if (parseSourceKey(source).first == TELEGRAM_SOURCE) {
+    "Telegram"
 } else {
     extensions.firstOrNull { it.id == source }?.name ?: missing
 }

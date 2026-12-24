@@ -1,0 +1,181 @@
+package io.gitlab.marcosfariasdev.tyba.sharedlogic.telegram
+
+import io.gitlab.marcosfariasdev.tyba.extensionapi.Audience
+import io.gitlab.marcosfariasdev.tyba.extensionapi.Capability
+import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
+import io.gitlab.marcosfariasdev.tyba.extensionapi.Creator
+import io.gitlab.marcosfariasdev.tyba.extensionapi.CreatorRef
+import io.gitlab.marcosfariasdev.tyba.extensionapi.Detail
+import io.gitlab.marcosfariasdev.tyba.extensionapi.FeedSection
+import io.gitlab.marcosfariasdev.tyba.extensionapi.Item
+import io.gitlab.marcosfariasdev.tyba.extensionapi.Page
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.BrowseSource
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.BuiltInSources
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ExtensionRuntime
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.effectiveRating
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
+import okio.IOException
+
+/** The id every Telegram channel is stored under; the channel is the source's or the creator's id. */
+public const val TELEGRAM_SOURCE: String = "@telegram"
+
+/** The sections of a channel; the interface shows [title] in the app's language. */
+public enum class TelegramSection(internal val id: String, public val title: String, internal val type: ContentType?, internal val kinds: List<TelegramMediaKind>) {
+    NEWEST("newest", "Newest", null, TelegramMediaKind.entries),
+    VIDEOS("video", "Videos", ContentType.VIDEO, listOf(TelegramMediaKind.VIDEO)),
+    AUDIO("audio", "Audio", ContentType.MUSIC, listOf(TelegramMediaKind.AUDIO)),
+    FILES("document", "Files", null, listOf(TelegramMediaKind.DOCUMENT)),
+}
+
+private const val PAGE = 30
+private const val CHANNEL_LINK_OFFSET = 1_000_000_000_000L
+private const val PICTURE_SCHEME = "tyba-telegram://"
+private const val LONG_CAPTION = 120
+
+private val CAPABILITIES = setOf(Capability.SEARCH, Capability.FEED, Capability.CREATOR, Capability.DETAIL)
+private val VIDEO_FILES = setOf("mp4", "m4v", "mkv", "webm", "mov", "avi", "ts", "m2ts", "mpg", "mpeg", "wmv", "flv", "3gp", "ogv")
+private val AUDIO_FILES = setOf("mp3", "m4a", "flac", "ogg", "oga", "opus", "wav", "aac", "wma", "aiff", "ape", "mka")
+private val BOOK_FILES = setOf("epub", "fb2", "md", "txt")
+
+/** A channel or a message is not there for this account any more, or was never chosen. */
+public class TelegramGoneException(message: String) : IOException(message)
+
+/** The picked channels as sources of the app (ADR 0029): each is one source and one creator, and an item is one message with media. */
+public class TelegramSources(private val telegram: Telegram) : BuiltInSources {
+    override val id: String = TELEGRAM_SOURCE
+
+    override val sources: Flow<List<BrowseSource>> = telegram.picks.map { picks ->
+        picks.map { BrowseSource(TELEGRAM_SOURCE, it.id.toString(), it.title, icon = null, CAPABILITIES, it.audience, it.content.types) }
+    }
+
+    // why: stored pages would outlive a channel taken out, a changed content type and a sign-out, and travel to the paired devices (ADR 0029)
+    override val keepsPages: Boolean get() = false
+
+    override suspend fun open(sourceId: String?): ExtensionRuntime = TelegramRuntime(telegram, telegram.picks.first(), sourceId)
+}
+
+private class TelegramRuntime(private val telegram: Telegram, private val picks: List<TelegramPick>, override val sourceId: String?) : ExtensionRuntime {
+    // why: an id may come from sync, a backup or a watch together host, and only what the person chose is read (ADR 0029)
+    private fun chosen(channel: String?): TelegramPick = picks.firstOrNull { channel == null || it.id.toString() == channel } ?: throw TelegramGoneException("This Telegram channel is not among the chosen ones")
+
+    override suspend fun search(query: String, cursor: String?): Page<Item> = chosen(sourceId).let { mixed(it, TelegramMediaKind.entries, query.trim(), cursor) }
+
+    /** One section per kind while the person did not say what the channel holds; else its one list. */
+    override suspend fun feeds(): List<FeedSection> = if (chosen(sourceId).content != TelegramContent.AUTOMATIC) emptyList() else TelegramSection.entries.map { FeedSection(it.id, it.title, it.type) }
+
+    override suspend fun feed(cursor: String?, section: String?): Page<Item> {
+        val kinds = TelegramSection.entries.firstOrNull { it.id == section }?.kinds ?: TelegramMediaKind.entries
+        return mixed(chosen(sourceId), kinds, "", cursor)
+    }
+
+    override suspend fun creator(id: String): Creator {
+        val pick = chosen(id)
+        val details = reading { telegram.channelPage(pick.id) }
+        return Creator(id, pick.title, details.handle?.let { "https://t.me/$it" } ?: link(pick.id), avatar = pictureUrl(pick.id, null), description = details.about.ifBlank { null }, subscribers = details.subscribers?.toLong())
+    }
+
+    override suspend fun uploads(creatorId: String, cursor: String?): Page<Item> = mixed(chosen(creatorId), TelegramMediaKind.entries, "", cursor)
+
+    override suspend fun detail(id: String): Detail {
+        val (channel, message) = messageOf(id) ?: throw TelegramGoneException("Not a Telegram message")
+        val pick = chosen(channel.toString())
+        val media = reading { telegram.media(channel, message) } ?: throw TelegramGoneException("This message was deleted from its Telegram channel")
+        return Detail(media.toItem(pick), description = media.caption.ifBlank { null })
+    }
+
+    /** The newest messages of [kinds] before [cursor], in one list. Telegram lists one kind at a time, so each is asked from the same place. */
+    private suspend fun mixed(pick: TelegramPick, kinds: List<TelegramMediaKind>, query: String, cursor: String?): Page<Item> {
+        val before = cursor?.let { it.toLongOrNull() ?: return Page(emptyList()) }
+        val lists = reading { coroutineScope { kinds.map { kind -> async { telegram.media(pick.id, kind, query, before, PAGE) } }.awaitAll() } }
+        val all = lists.flatten().distinctBy { it.message }.sortedByDescending { it.message }
+        val page = all.take(PAGE)
+        val more = all.size > page.size || lists.any { it.size >= PAGE }
+        return Page(page.map { it.toItem(pick) }, page.lastOrNull()?.message?.toString()?.takeIf { more })
+    }
+
+    private suspend fun <T> reading(ask: suspend () -> T): T = try {
+        ask()
+    } catch (e: TelegramException) {
+        throw if (e.refusal == TelegramRefusal.Channel) TelegramGoneException("This Telegram channel is private now, or the account left it") else e
+    }
+}
+
+private val TelegramContent.types: Set<ContentType> get() = when (this) {
+    TelegramContent.AUTOMATIC -> setOf(ContentType.VIDEO, ContentType.MUSIC, ContentType.AUDIOBOOK, ContentType.BOOK, ContentType.COMIC)
+    TelegramContent.VIDEO -> setOf(ContentType.VIDEO)
+    TelegramContent.MUSIC -> setOf(ContentType.MUSIC)
+    TelegramContent.AUDIOBOOK -> setOf(ContentType.AUDIOBOOK)
+    TelegramContent.BOOK -> setOf(ContentType.BOOK)
+    TelegramContent.COMICS -> setOf(ContentType.COMIC)
+}
+
+/** The item id of a message: its channel and its number, on every device. */
+internal fun telegramItemId(channel: Long, message: Long): String = "$channel:$message"
+
+private fun messageOf(itemId: String): Pair<Long, Long>? {
+    val parts = itemId.split(':').map { it.toLongOrNull() ?: return null }
+    return if (parts.size == 2) parts[0] to parts[1] else null
+}
+
+private fun link(channel: Long) = "https://t.me/c/${-channel - CHANNEL_LINK_OFFSET}"
+
+/** What stands for the picture of [message], or of [channel] without one, in an item: the image loader asks [Telegram.picture] for it. */
+private fun pictureUrl(channel: Long, message: Long?): String = PICTURE_SCHEME + channel + message?.let { "/$it" }.orEmpty()
+
+/** Whether [url] is the picture of a Telegram channel or message, which only [Telegram.picture] can load. */
+public fun isTelegramPicture(url: String): Boolean = telegramPictureOf(url) != null
+
+/** The channel and the message [url] stands for, or null when it is no [pictureUrl]. */
+internal fun telegramPictureOf(url: String): Pair<Long, Long?>? {
+    if (!url.startsWith(PICTURE_SCHEME)) return null
+    val parts = url.removePrefix(PICTURE_SCHEME).split('/').map { it.toLongOrNull() ?: return null }
+    return if (parts.size in 1..2) parts[0] to parts.getOrNull(1) else null
+}
+
+private val TelegramMedia.extension: String get() = fileName.substringAfterLast('.', "").lowercase()
+
+/** What it opens as, or null for a file no player or reader of the app takes. */
+private fun TelegramMedia.typeIn(content: TelegramContent): ContentType? {
+    val sound = if (content == TelegramContent.AUDIOBOOK || extension == "m4b") ContentType.AUDIOBOOK else ContentType.MUSIC
+    return when {
+        kind == TelegramMediaKind.VIDEO -> ContentType.VIDEO
+        kind == TelegramMediaKind.AUDIO || extension == "m4b" || extension in AUDIO_FILES -> sound
+        extension in VIDEO_FILES -> ContentType.VIDEO
+        extension in BOOK_FILES || mimeType == "application/epub+zip" -> ContentType.BOOK
+        extension == "cbz" || (extension == "zip" && content == TelegramContent.COMICS) -> ContentType.COMIC
+        mimeType.startsWith("video/") -> ContentType.VIDEO
+        mimeType.startsWith("audio/") -> sound
+        else -> null
+    }
+}
+
+private fun TelegramMedia.toItem(pick: TelegramPick): Item {
+    val type = typeIn(pick.content)
+    val rating = effectiveRating(null, pick.audience)
+    val picture = if (hasPicture) pictureUrl(channel, message) else null
+    return Item(
+        telegramItemId(channel, message),
+        type ?: ContentType.BOOK,
+        shownTitle(pick),
+        "${link(channel)}/$message",
+        CreatorRef(channel.toString(), pick.title, pictureUrl(channel, null)),
+        thumbnail = picture,
+        durationSeconds = durationSeconds?.toLong(),
+        publishedAtMillis = publishedAtMillis,
+        contentRating = if (sensitive) maxOf(rating, effectiveRating(null, Audience.ADULT)) else rating,
+        // why: with no words of its own the app says that it is unavailable, in the person's language
+        unavailable = if (type == null) "" else null,
+    )
+}
+
+private fun TelegramMedia.shownTitle(pick: TelegramPick): String {
+    val said = caption.lineSequence().map { it.trim() }.firstOrNull { line -> line.any { it.isLetterOrDigit() } }?.let { if (it.length > LONG_CAPTION) it.take(LONG_CAPTION).trimEnd() + "…" else it }
+    val tagged = listOf(performer, title).filter { it.isNotBlank() }.joinToString(" - ").takeIf { title.isNotBlank() }
+    // why: a sound's own tags name it better than what the channel wrote under it
+    return (if (kind == TelegramMediaKind.AUDIO) tagged ?: said else said) ?: fileName.ifBlank { "${pick.title} #$message" }
+}

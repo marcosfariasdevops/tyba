@@ -34,6 +34,8 @@ class TdlTelegramClientTest : TelegramClientContract() {
             (429 to "Too Many Requests: retry after 37") to TelegramRefusal.TooMany(37.seconds),
             (420 to "FLOOD_WAIT_12") to TelegramRefusal.TooMany(12.seconds),
             (429 to "Too Many Requests") to TelegramRefusal.TooMany(null),
+            (400 to "CHANNEL_PRIVATE") to TelegramRefusal.Channel,
+            (400 to "Chat not found") to TelegramRefusal.Channel,
             (500 to "Request aborted") to TelegramRefusal.Other,
         ).forEach { (said, refusal) -> assertEquals(refusal, telegramRefusal(said.first, said.second).refusal, said.second) }
     }

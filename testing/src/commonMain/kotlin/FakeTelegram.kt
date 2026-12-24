@@ -4,6 +4,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.concurrent.copyOnWriteList
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.files.systemFileSystem
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.flow.MutableStateFlow
+import okio.ByteString
+import okio.ByteString.Companion.encodeUtf8
 import okio.ByteString.Companion.toByteString
 import kotlin.concurrent.Volatile
 
@@ -30,6 +32,15 @@ public class FakeTelegram(public val account: TelegramAccount = TelegramAccount(
 
     /** The channels the account follows, and what their rows add. */
     @Volatile public var channels: Map<TelegramChannel, TelegramChannelDetails> = emptyMap()
+
+    /** The messages with media of every channel, in any order. */
+    @Volatile public var media: List<TelegramMedia> = emptyList()
+
+    /** The picture of every channel and message that has one. */
+    @Volatile public var picture: ByteString = "picture".encodeUtf8()
+
+    /** Channels that are private now, or that the account left. */
+    @Volatile public var gone: Set<Long> = emptySet()
 
     /** Whether the session of the account is still open at Telegram. */
     @Volatile public var sessionOpen: Boolean = false
@@ -112,9 +123,25 @@ public class FakeTelegramClient(private val telegram: FakeTelegram) : TelegramCl
         return telegram.channels.keys.toList()
     }
 
-    override suspend fun channelDetails(id: Long): TelegramChannelDetails {
+    override suspend fun channelDetails(id: Long, picture: Boolean): TelegramChannelDetails {
         askSignedIn()
-        return telegram.channels.entries.firstOrNull { it.key.id == id }?.value ?: throw TelegramException(TelegramRefusal.Other)
+        val details = telegram.channels.entries.firstOrNull { it.key.id == id && id !in telegram.gone }?.value
+        return details?.let { if (picture) it else it.copy(photo = null) } ?: throw TelegramException(TelegramRefusal.Channel)
+    }
+
+    override suspend fun media(channel: Long, kind: TelegramMediaKind, query: String, before: Long?, limit: Int): List<TelegramMedia> = inside(channel)
+        .filter { it.kind == kind && (before == null || it.message < before) && (query in it.caption || query in it.fileName || query in it.title) }
+        .sortedByDescending { it.message }
+        .take(limit)
+
+    override suspend fun media(channel: Long, message: Long): TelegramMedia? = inside(channel).firstOrNull { it.message == message }
+
+    override suspend fun picture(channel: Long, message: Long?): ByteString? = inside(channel).let { all -> telegram.picture.takeIf { message == null || all.any { it.message == message && it.hasPicture } } }
+
+    private suspend fun inside(channel: Long): List<TelegramMedia> {
+        askSignedIn()
+        if (channel in telegram.gone || telegram.channels.keys.none { it.id == channel }) throw TelegramException(TelegramRefusal.Channel)
+        return telegram.media.filter { it.channel == channel }
     }
 
     override suspend fun signOut() {

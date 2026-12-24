@@ -1,6 +1,7 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.telegram
 
 import kotlinx.coroutines.flow.StateFlow
+import okio.ByteString
 import okio.IOException
 import okio.Path
 import kotlin.time.Duration
@@ -62,6 +63,9 @@ public sealed interface TelegramRefusal {
     /** Too many tries: the next one after [wait], or null when Telegram does not say. */
     public data class TooMany(val wait: Duration?) : TelegramRefusal
 
+    /** The channel is private now, or the account is not in it. */
+    public data object Channel : TelegramRefusal
+
     /** What is stored does not open with the key it was given. */
     public data object Storage : TelegramRefusal
 
@@ -78,7 +82,7 @@ public sealed interface TelegramRefusal {
 }
 
 /** Telegram refused a request. The message holds only its [code] and [name], never what was sent. */
-public class TelegramException(public val refusal: TelegramRefusal, code: Int = 0, name: String = "") : IOException("Telegram refused: $code $name".trimEnd())
+public class TelegramException(public val refusal: TelegramRefusal, code: Int = 0, name: String = "") : IOException(if (refusal == TelegramRefusal.NoAnswer) "Telegram did not answer" else "Telegram refused: $code $name".trimEnd())
 
 /** Nobody is signed in to Telegram on this device. */
 public class TelegramSignedOutException : IOException("No Telegram account is connected")
@@ -139,8 +143,20 @@ public interface TelegramClient {
     /** Every channel the account follows, its archive included, in Telegram's order. Groups and chats are left out here. */
     public suspend fun channels(): List<TelegramChannel>
 
-    /** Leaves no picture on the device, since the person may not pick the channel. */
-    public suspend fun channelDetails(id: Long): TelegramChannelDetails
+    /** With its [picture] only when asked, of which none stays on the device, since the person may not pick the channel. */
+    public suspend fun channelDetails(id: Long, picture: Boolean): TelegramChannelDetails
+
+    /**
+     * The newest messages of [channel] with media of [kind] that match [query], newest first and older than the message [before]. Fewer than
+     * [limit] means that there are no more. A channel that is not there for the account throws [TelegramRefusal.Channel], here and below.
+     */
+    public suspend fun media(channel: Long, kind: TelegramMediaKind, query: String, before: Long?, limit: Int): List<TelegramMedia>
+
+    /** One message, or null when it is gone or carries no media. */
+    public suspend fun media(channel: Long, message: Long): TelegramMedia?
+
+    /** The small picture of a message, or the channel's own without one; null when there is none. It may stay on the device. */
+    public suspend fun picture(channel: Long, message: Long?): ByteString?
 
     /** Ends the session at Telegram and returns once it has; the run is over then. */
     public suspend fun signOut()

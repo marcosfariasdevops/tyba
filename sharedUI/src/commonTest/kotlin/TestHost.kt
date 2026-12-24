@@ -37,6 +37,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.IoDispatcher
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TybaDatabase
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.testDatabase
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.DownloadManager
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.BuiltInSourceRegistry
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.BuiltInSources
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ExtensionRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.FeedHighlights
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.FeedRepository
@@ -156,12 +158,13 @@ internal fun testFixture(
     db: TybaDatabase = testDatabase(),
     secretVault: SecretVault? = null,
     syncSockets: SyncSockets = JsseSyncSockets(),
+    builtInSources: List<BuiltInSources> = emptyList(),
     // why: the in-memory database has one connection, so a read on another thread makes the screen's own queries end there too, where waitForIdle does not see them (#1513)
-    newGraph: (TybaDatabase, () -> Long) -> TestGraph = { d, clock -> coreTestGraph(db = d, clock = clock, defaultDispatcher = Dispatchers.Unconfined, secretVault = secretVault, syncSockets = syncSockets) },
+    newGraph: (TybaDatabase, () -> Long) -> TestGraph = { d, clock -> coreTestGraph(db = d, clock = clock, defaultDispatcher = Dispatchers.Unconfined, secretVault = secretVault, syncSockets = syncSockets, builtInSources = builtInSources) },
 ): AppFixture = AppFixture(db, newGraph = newGraph).also { it.graph.koin.declare(it) }
 
 /** The graph of a new [testFixture] over [db], which [fixtureOf] finds again. */
-internal fun testGraph(db: TybaDatabase = testDatabase(), secretVault: SecretVault? = null, syncSockets: SyncSockets = JsseSyncSockets()): TestGraph = testFixture(db, secretVault, syncSockets).graph
+internal fun testGraph(db: TybaDatabase = testDatabase(), secretVault: SecretVault? = null, syncSockets: SyncSockets = JsseSyncSockets(), builtInSources: List<BuiltInSources> = emptyList()): TestGraph = testFixture(db, secretVault, syncSockets, builtInSources).graph
 
 /** History's ViewModel over [graph], as Koin builds it at the destination (docs/ui.md), with [handle] as its saved state. */
 internal fun testHistoryViewModel(graph: TestGraph, handle: SavedStateHandle = SavedStateHandle()): HistoryViewModel = sectionHistoryViewModel(graph, handle)
@@ -294,6 +297,7 @@ internal fun testAppModule(graph: TestGraph, player: PlayerUi, defaultDispatcher
     single<SubscriptionRepository> { graph.subscriptions }
     single<BackupRepository> { graph.backup }
     single { graph.gatekeeper }
+    single<BuiltInSourceRegistry> { graph.get() }
     single { graph.tunnelControl }
     single { graph.trackerLogin }
     single { graph.device }

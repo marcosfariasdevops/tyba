@@ -257,7 +257,9 @@ fun ChannelScreen(route: ChannelRoute, onPlay: (PlayItem) -> Unit, onBack: () ->
     val avatar = info?.avatar ?: sub?.avatar ?: route.avatar
     val density = state.density
     // why: DetailPage masks the page itself; a dialog opened over it has to mask the name too
-    val blurred = LocalContentGate.current.visibility(route.source, null) == ContentVisibility.BLUR
+    val gate = LocalContentGate.current
+    val rating = gate.creatorRating(route.source, route.creatorId)
+    val blurred = gate.visibility(route.source, rating) == ContentVisibility.BLUR
     val nav = LocalShell.current.nav
     val uri = LocalUriHandler.current
     val prefs = koinInject<PrefStore>()
@@ -311,6 +313,7 @@ fun ChannelScreen(route: ChannelRoute, onPlay: (PlayItem) -> Unit, onBack: () ->
             DetailArt.Portrait(avatar, banner = DetailBanner(info?.banner)),
             sourceName = sourceLabel(route.source, state.sources.installed.orEmpty()),
             summary = info?.subscribers?.let { stringResource(SubscriptionsRes.string.channel_subscribers, compactCount(it)) },
+            rating = rating,
         ),
         DetailActions(
             follow = DetailFollow(
@@ -643,14 +646,14 @@ fun LazyGridScope.channelBody(
     } else if (state != null) {
         val raw = state.page ?: TabPage()
         val page = raw.copy(
-            items = raw.items.filter { b.gate.shows(b.source, it.contentRating) && b.search.finds(it.title) },
+            items = raw.items.filter { b.gate.shows(b.source, it.contentRating, b.creatorId) && b.search.finds(it.title) },
             playlists = raw.playlists.filter { b.search.finds(it.title) },
-            posts = raw.posts.filter { b.gate.shows(b.source, it.video?.contentRating) && b.search.finds(it.text, it.video?.title) },
+            posts = raw.posts.filter { b.gate.shows(b.source, it.video?.contentRating, b.creatorId) && b.search.finds(it.text, it.video?.title) },
         )
         // why: a page of items or posts that the gate hides every one of is not an empty tab; say what hides it instead of an empty grid
         val view = state.view(tab)
         val hiddenBy = if (view == TabView.ITEMS || view == TabView.POSTS) {
-            b.gate.emptiedBy(raw.items.map { it.contentRating } + raw.posts.map { it.video?.contentRating }, { b.source }, { it })
+            b.gate.emptiedBy(raw.items.map { it.contentRating } + raw.posts.map { it.video?.contentRating }, { b.source }, { it }, { b.creatorId })
         } else {
             null
         }

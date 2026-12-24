@@ -198,7 +198,7 @@ internal val TelegramRefusal.text: StringResource get() = when (this) {
     TelegramRefusal.NoAnswer -> Res.string.telegram_refused_no_answer
     TelegramRefusal.NoLibrary -> Res.string.telegram_refused_library
     TelegramRefusal.SecretStore -> Res.string.telegram_refused_secret_store
-    TelegramRefusal.Other -> Res.string.telegram_refused_other
+    TelegramRefusal.Channel, TelegramRefusal.Other -> Res.string.telegram_refused_other
 }
 
 /** What connecting an account means (ADR 0029). */

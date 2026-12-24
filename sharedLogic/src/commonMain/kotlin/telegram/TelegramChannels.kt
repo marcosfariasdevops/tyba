@@ -13,8 +13,11 @@ public data class TelegramChannel(val id: Long, val title: String) {
     override fun toString(): String = "TelegramChannel"
 }
 
-/** What one row of the picker adds to a channel: its [subscribers] when Telegram says how many, and its small picture, which stays in memory. */
-public data class TelegramChannelDetails(val subscribers: Int?, val photo: ByteString?) {
+/**
+ * What a row of the picker and the channel's page add to a channel: its [subscribers] when Telegram says how many, its small picture, which
+ * stays in memory, what it says [about] itself, and the [handle] of its public link when it has one.
+ */
+public data class TelegramChannelDetails(val subscribers: Int?, val photo: ByteString?, val about: String = "", val handle: String? = null) {
     override fun toString(): String = "TelegramChannelDetails"
 }
 

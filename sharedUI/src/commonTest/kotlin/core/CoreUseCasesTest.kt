@@ -8,9 +8,12 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.pref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.browse.SearchTriggerPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.browse.searchKeyPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.BrowseSource
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.FakeBuiltInSources
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.HiddenBy
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.MaxContentRatingPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.SfwModePref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.StoredList
+import io.gitlab.marcosfariasdev.tyba.sharedui.browse.hiddenBy
 import io.gitlab.marcosfariasdev.tyba.sharedui.testGraph
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
@@ -71,10 +74,23 @@ class CoreUseCasesTest {
         assertEquals(listOf("general", "adult"), browseSources(all, ContentRating.PORNOGRAPHIC, sfw = false).map { it.key })
     }
 
+    @Test fun theAppsOwnSourcesAreListedAndAnAdultOneHidesInSfwMode() = runTest {
+        val own = FakeBuiltInSources("@own").apply { sources.value = listOf(listed("calm"), listed("night", Audience.ADULT)) }
+        val graph = testGraph(builtInSources = listOf(own))
+        graph.prefs.set(MaxContentRatingPref, ContentRating.PORNOGRAPHIC)
+        val sources = InstalledSourcesUseCase(graph.extensions, graph.prefs, graph.get())
+        assertEquals(listOf("@own#calm", "@own#night"), sources.sources().first().browseSources.orEmpty().map { it.key })
+        graph.prefs.set(SfwModePref, true)
+        val safe = sources.sources().first { it.browseSources.orEmpty().size == 1 }
+        assertEquals("@own#calm", safe.browseSources.orEmpty().single().key)
+        assertEquals(HiddenBy.SFW_MODE, safe.hiddenBy("@own#night", sfwOffered = true))
+        assertNull(safe.hiddenBy("@own#calm", sfwOffered = true))
+    }
+
     @Test fun sourceIconsKeepTheExtensionIconsAndAddNoneForASourceWithout() {
         val icon = byteArrayOf(1)
         assertEquals(setOf("ext"), sourceIcons(mapOf("ext" to icon), listOf(source("ext#a"))).keys)
-        val none = installedSources(emptyList(), ContentRating.SAFE, sfw = false)
+        val none = installedSources(emptyList(), emptyList(), ContentRating.SAFE, sfw = false)
         assertEquals(emptyList(), none.browseSources)
         assertTrue(none.names.isEmpty())
     }

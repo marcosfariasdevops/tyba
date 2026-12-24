@@ -23,6 +23,7 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
+import okio.ByteString
 import okio.FileSystem
 import okio.IOException
 import kotlin.io.encoding.Base64
@@ -187,7 +188,25 @@ public class Telegram(
     /** Every channel the account follows, for the picker. */
     public suspend fun channels(): List<TelegramChannel> = answered { use { it.channels() } }
 
-    public suspend fun channelDetails(id: Long): TelegramChannelDetails = use { it.channelDetails(id) }
+    /** What the picker shows of a channel. It waits for as long as the caller does. */
+    public suspend fun channelDetails(id: Long): TelegramChannelDetails = use { it.channelDetails(id, picture = true) }
+
+    /** What a channel's page shows of it, whose picture is asked for apart ([picture]). */
+    public suspend fun channelPage(id: Long): TelegramChannelDetails = answered { use { it.channelDetails(id, picture = false) } }
+
+    /** See [TelegramClient.media]. */
+    public suspend fun media(channel: Long, kind: TelegramMediaKind, query: String, before: Long?, limit: Int): List<TelegramMedia> = answered { use { it.media(channel, kind, query, before, limit) } }
+
+    /** See [TelegramClient.media]. */
+    public suspend fun media(channel: Long, message: Long): TelegramMedia? = answered { listOf(use { it.media(channel, message) }) }.single()
+
+    /** The picture an item of a picked channel names by [url], or null for another address or a channel not picked. */
+    public suspend fun picture(url: String): ByteString? {
+        val (channel, message) = telegramPictureOf(url) ?: return null
+        // why: the address may come from sync or a backup, and only what the person chose is read (ADR 0029)
+        if (picks.first().none { it.id == channel }) return null
+        return answered { listOf(use { it.picture(channel, message) }) }.single()
+    }
 
     /** Picks a channel, or changes how a picked one is shown. */
     public suspend fun pick(channel: TelegramPick): Unit = changePicks { picks -> if (picks.any { it.id == channel.id }) picks.map { if (it.id == channel.id) channel else it } else picks + channel }

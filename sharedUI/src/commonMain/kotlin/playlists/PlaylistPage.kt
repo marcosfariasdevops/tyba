@@ -197,7 +197,7 @@ private fun playlistIdentity(summary: PlaylistSummary, sources: InstalledSources
     val nav = LocalShell.current.nav
     val gate = LocalContentGate.current
     // why: the page is not masked for one of its items, so a cover the gate blurs or hides on its row is left out here
-    val previews = summary.previews.filter { gate.visibility(it.source, it.contentRating) == ContentVisibility.SHOW }
+    val previews = summary.previews.filter { gate.visibility(it) == ContentVisibility.SHOW }
     val remote = playlist.remoteSource
     val creatorId = playlist.remoteCreatorId
     return DetailIdentity(

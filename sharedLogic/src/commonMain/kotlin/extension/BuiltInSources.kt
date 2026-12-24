@@ -45,6 +45,9 @@ public interface BuiltInSources {
      */
     public val sources: Flow<List<BrowseSource>>
 
+    /** Whether the pages and headers it answers may be stored, which also sends them to the paired devices (docs/network.md). */
+    public val keepsPages: Boolean get() = true
+
     /**
      * Opens [sourceId], one of [sources], for a call or a batch, which closes it. It is null for a call that names only an item, a creator or
      * a work (a feed refresh, a download), so [id] alone has to be enough to find one. Such an id may be of a source that is not in [sources]
@@ -75,6 +78,9 @@ public class BuiltInSourceRegistry internal constructor(
 
     /** The sources of [id] now; empty when it is not registered. */
     internal suspend fun of(id: String): List<BrowseSource> = byId[id]?.own()?.first().orEmpty()
+
+    /** Whether the pages of [source], an id or a [sourceKey], may be stored; an extension's always. */
+    internal fun keepsPages(source: String): Boolean = byId[parseSourceKey(source).first]?.keepsPages != false
 
     /** Opens [sourceId] of [id]; null when it is not there now. */
     internal suspend fun open(id: String, sourceId: String?): ExtensionRuntime? = if (of(id).pick(sourceId) == null) null else byId.getValue(id).open(sourceId)

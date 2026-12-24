@@ -109,6 +109,7 @@ class ReadModelsTest {
         val ext = InstalledExtension("ext", "repo", "Ext Name", "1", "", "", "")
         assertEquals("RSS", sourceName(RSS_SOURCE, listOf(ext), "RSS"))
         assertEquals("Ext Name", sourceName("ext", listOf(ext), "RSS"))
+        assertEquals("Telegram", sourceName("@telegram", listOf(ext), "RSS", missing = ""))
         assertEquals("gone", sourceName("gone", listOf(ext), "RSS"))
         assertEquals("missing gone", sourceName("gone", listOf(ext), "RSS", "missing gone"))
     }
