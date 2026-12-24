@@ -237,7 +237,7 @@ private fun ScrollingChips(chips: List<RowChip>) {
 
 /** The media families the quick row has no room for, in a menu. */
 @Composable
-private fun MoreMediaChip(hidden: List<FeedKind>, tag: String, onPick: (FeedKind?) -> Unit) = MoreMediaMenu("$tag-media-more") { close ->
+private fun MoreMediaChip(hidden: List<FeedKind>, tag: String, onPick: (FeedKind?) -> Unit) = MoreMediaMenu("$tag-media-more", hidden.isNotEmpty()) { close ->
     hidden.forEach { family ->
         DropdownMenuItem(
             { Text(stringResource(family.label)) },
@@ -251,10 +251,11 @@ private fun MoreMediaChip(hidden: List<FeedKind>, tag: String, onPick: (FeedKind
     }
 }
 
-/** The More chip of a row of media types and the menu of the [items] the row has no room for; an icon alone on compact windows, like the Filters button. [tag] is the chip's test tag. */
+/** The More chip of a row of media types and the menu of the [items] the row has no room for; an icon alone on compact windows, like the Filters button. [tag] is the chip's test tag, and the menu closes once the row has room for every type and no chip is [needed]. */
 @Composable
-fun MoreMediaMenu(tag: String, items: @Composable ColumnScope.(close: () -> Unit) -> Unit) {
+fun MoreMediaMenu(tag: String, needed: Boolean, items: @Composable ColumnScope.(close: () -> Unit) -> Unit) {
     var open by remember { mutableStateOf(false) }
+    SideEffect(needed) { if (!needed) open = false }
     val description = stringResource(CoreRes.string.filter_media_more)
     val expansion = stringResource(if (open) CoreRes.string.common_expanded else CoreRes.string.common_collapsed)
     val labelled = LocalShell.current.window.atLeastMedium
