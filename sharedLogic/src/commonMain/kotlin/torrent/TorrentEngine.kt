@@ -18,6 +18,9 @@ public interface TorrentEngine {
     /** Opens [source] without waiting for its details ([Torrent.files] does), and fetches nothing of its files. Opening what is open already returns the same [Torrent]. */
     public suspend fun open(source: TorrentSource): Torrent
 
+    /** Reads what a `.torrent` file holds; it needs no connection, so it works before [start] too. */
+    public suspend fun details(file: TorrentSource.File): TorrentDetails
+
     /** Ends every connection and closes every port; does nothing when it is not running. */
     public suspend fun stop()
 }
@@ -48,6 +51,12 @@ public sealed interface TorrentSource {
     public data class File(val bytes: ByteString) : TorrentSource {
         override fun toString(): String = "File"
     }
+}
+
+/** What a torrent says of itself: its [id] (see [Torrent.id]), the [name] a stranger gave it, not cleaned, and its [files] (see [Torrent.files]). */
+public data class TorrentDetails(val id: String, val name: String, val files: List<TorrentFile>) {
+    // why: nothing of a torrent's content reaches a log or a crash report (ADR 0028)
+    override fun toString(): String = "TorrentDetails"
 }
 
 /** One open torrent. */

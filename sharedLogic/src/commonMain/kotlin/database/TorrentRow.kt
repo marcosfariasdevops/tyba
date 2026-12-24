@@ -1,0 +1,46 @@
+package io.gitlab.marcosfariasdev.tyba.sharedlogic.database
+
+import androidx.room.Dao
+import androidx.room.Entity
+import androidx.room.Insert
+import androidx.room.OnConflictStrategy
+import androidx.room.PrimaryKey
+import androidx.room.Query
+import kotlinx.coroutines.flow.Flow
+
+/** A torrent the person added (docs/torrents.md), by its info hash: the [magnet] link or the `.torrent` [file] it came as, and the list of its [files] as JSON once known. */
+// why: not a data class, so nothing of it is printed into a log or a crash report (ADR 0028)
+@Entity(tableName = "torrents")
+public class TorrentRow(
+    @PrimaryKey public val id: String,
+    public val magnet: String?,
+    public val file: ByteArray?,
+    public val name: String?,
+    public val files: String?,
+    public val addedAtMillis: Long,
+)
+
+/** A [TorrentRow] without its `.torrent` file, which can be megabytes long. */
+public class TorrentListed(public val id: String, public val name: String?, public val files: String?, public val addedAtMillis: Long)
+
+@Dao
+public interface TorrentDao {
+    @Query("SELECT id, name, files, addedAtMillis FROM torrents ORDER BY addedAtMillis DESC, id")
+    public fun observeAll(): Flow<List<TorrentListed>>
+
+    @Query("SELECT id, name, files, addedAtMillis FROM torrents WHERE id = :id")
+    public fun observe(id: String): Flow<TorrentListed?>
+
+    @Query("SELECT * FROM torrents WHERE id = :id")
+    public suspend fun get(id: String): TorrentRow?
+
+    /** Adds [row] unless its torrent is there already. */
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    public suspend fun add(row: TorrentRow)
+
+    @Query("UPDATE torrents SET files = :files WHERE id = :id")
+    public suspend fun setFiles(id: String, files: String)
+
+    @Query("DELETE FROM torrents WHERE id = :id")
+    public suspend fun delete(id: String)
+}
