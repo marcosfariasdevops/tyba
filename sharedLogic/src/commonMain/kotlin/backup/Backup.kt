@@ -68,7 +68,6 @@ import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.okio.decodeFromBufferedSource
 import kotlinx.serialization.json.okio.encodeToBufferedSink
 import okio.Buffer
-import okio.ForwardingSink
 import okio.ForwardingSource
 import okio.GzipSink
 import okio.GzipSource
@@ -76,6 +75,7 @@ import okio.IOException
 import okio.Sink
 import okio.Source
 import okio.buffer
+import okio.use
 import kotlin.time.Instant
 
 /** ... 4: sections (ADR 0008), and Secrets in an encrypted file (ADR 0008). 5: one entry per Backup table (ADR 0008); older files are not read. */
@@ -640,13 +640,13 @@ internal fun encodeBackup(backup: Backup, maxBytes: Int = MAX_BACKUP_BYTES): Byt
 }
 
 // why: the JSON streams into gzip, so a big library never sits in memory as one string; the cap still refuses what a restore would
-private class LimitedSink(delegate: Sink, private val maxBytes: Int) : ForwardingSink(delegate) {
+private class LimitedSink(private val delegate: Sink, private val maxBytes: Int) : Sink by delegate {
     private var written = 0L
 
     override fun write(source: Buffer, byteCount: Long) {
         written += byteCount
         if (written > maxBytes) throw BackupRejected("Backup is too large")
-        super.write(source, byteCount)
+        delegate.write(source, byteCount)
     }
 }
 

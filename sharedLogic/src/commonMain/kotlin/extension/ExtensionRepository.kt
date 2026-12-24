@@ -468,20 +468,20 @@ public class RoomExtensionRepository(
  * Installs again every backed-up extension that is not installed, from its repo when that repo is pinned here (trusted in the preview), with the
  * domains approved on the device that made the backup. [repository] previews the repos and installs.
  */
-internal suspend fun TybaDatabase.reinstallExtensions(repository: ExtensionRepository, backed: List<BExtension>): List<ExtensionRestore> {
+internal suspend fun reinstallExtensions(db: TybaDatabase, repository: ExtensionRepository, backed: List<BExtension>): List<ExtensionRestore> {
     val outcomes = mutableListOf<ExtensionRestore>()
     for (e in backed.distinctBy { it.id }) {
-        if (extensions().installed(e.id) != null) continue
+        if (db.extensions().installed(e.id) != null) continue
         // why: a cancelled restore stops here instead of recording every remaining extension as failed
-        outcomes += runCatchingExceptions { restoreExtension(repository, e) }.getOrElse { t ->
+        outcomes += runCatchingExceptions { restoreExtension(db, repository, e) }.getOrElse { t ->
             ExtensionRestore(e.id, e.name, false, t.message ?: t::class.simpleName)
         }
     }
     return outcomes
 }
 
-private suspend fun TybaDatabase.restoreExtension(repository: ExtensionRepository, e: BExtension): ExtensionRestore {
-    if (extensions().repo(e.repoUrl) == null) return ExtensionRestore(e.id, e.name, false, "repo not trusted")
+private suspend fun restoreExtension(db: TybaDatabase, repository: ExtensionRepository, e: BExtension): ExtensionRestore {
+    if (db.extensions().repo(e.repoUrl) == null) return ExtensionRestore(e.id, e.name, false, "repo not trusted")
     val repo = repository.previewRepo(e.repoUrl)
     if (repo.key != KeyCheck.Trusted) return ExtensionRestore(e.id, e.name, false, "repo key changed")
     val entry = repo.index.extensions.filter { it.id == e.id }.maxWithOrNull(compareBy({ semver(it.version).first }, { semver(it.version).second }, { semver(it.version).third }))
@@ -493,15 +493,15 @@ private suspend fun TybaDatabase.restoreExtension(repository: ExtensionRepositor
 }
 
 /** The stored values of installed extensions from a backup's Secrets section (ADR 0008): on a merge only the keys this device lacks. */
-internal suspend fun TybaDatabase.restoreStore(values: List<BStored>, replace: Boolean) {
+internal suspend fun restoreStore(db: TybaDatabase, values: List<BStored>, replace: Boolean) {
     val store = values.groupBy { it.extensionId }
-    useWriterConnection { tx ->
+    db.useWriterConnection { tx ->
         tx.immediateTransaction {
             for ((id, values) in store) {
-                if (extensions().installed(id) == null) continue
-                if (replace) extensions().deleteStoreOf(id)
-                val have = extensions().storeOf(id).map { it.key }.toSet()
-                values.filter { it.key !in have }.forEach { extensions().putStore(StoredValue(id, it.key, it.value)) }
+                if (db.extensions().installed(id) == null) continue
+                if (replace) db.extensions().deleteStoreOf(id)
+                val have = db.extensions().storeOf(id).map { it.key }.toSet()
+                values.filter { it.key !in have }.forEach { db.extensions().putStore(StoredValue(id, it.key, it.value)) }
             }
         }
     }

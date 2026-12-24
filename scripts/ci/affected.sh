@@ -32,6 +32,8 @@ touches() {
         harness/fixtures/*) echo harness desktopApp ;;
         # why: a directory's AGENTS.md holds agent rules for work there; no Gradle task reads it (#983)
         */AGENTS.md) echo none ;;
+        # why: only a build with -Pios includes it (#1625), so all the gate reads of it is its Kotlin, in :architecture's Konsist rules
+        iosApp/*) echo architecture ;;
         # why: the CI job's own scripts decide what runs, so a change to them runs everything
         scripts/ci/*) echo all ;;
         # why: build-logic is its own build, so the module tasks never reach it. Its tests also read the root build script (the copy of
@@ -42,7 +44,7 @@ touches() {
         # why: only coverageRatchet reads the floors, and only detekt (build-logic's too, #756) reads its config (#545)
         config/coverage/floors.properties) echo ratchet ;;
         config/detekt/*) echo detekt ;;
-        scripts/* | docs/* | packaging/* | .agents/* | .claude/* | .codex/* | .github/workflows/nightly.yml | .github/workflows/release.yml | .github/workflows/pr-agent.yml | .github/workflows/review.yml | .github/workflows/record-screenshots.yml) echo none ;;
+        scripts/* | docs/* | packaging/* | .agents/* | .claude/* | .codex/* | .github/workflows/nightly.yml | .github/workflows/ios.yml | .github/workflows/release.yml | .github/workflows/pr-agent.yml | .github/workflows/review.yml | .github/workflows/record-screenshots.yml) echo none ;;
         # why: GitHub's own files: the issue templates and any Markdown under .github (pull request template, an action's README); no
         # workflow reads them (#545)
         .github/ISSUE_TEMPLATE/* | .github/*.md) echo none ;;

@@ -12,11 +12,13 @@ import io.ktor.http.isSuccess
 import io.ktor.utils.io.readAvailable
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.IO
 import kotlinx.coroutines.withContext
 import okio.IOException
 import okio.Path
 import okio.Path.Companion.toPath
 import okio.buffer
+import okio.use
 
 /** Sidecar of [part] holding the full size (decimal text) of the file being fetched into it. */
 internal fun totalFile(part: Path): Path = (part.toString() + ".total").toPath()

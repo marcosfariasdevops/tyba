@@ -71,7 +71,7 @@ internal suspend fun List<InboxCopyRow>.standing(filter: InboxFilter, rules: Dis
 }
 
 /** The pending copies as they are now, for [standing] under the same [rules]. */
-internal suspend fun TybaDatabase.pendingCopiesNow(rules: Distractions): List<InboxCopyRow> = inbox().pendingCopies(!rules.hideShorts, !rules.hideLives, !rules.hideMembersOnly)
+internal suspend fun pendingCopiesNow(db: TybaDatabase, rules: Distractions): List<InboxCopyRow> = db.inbox().pendingCopies(!rules.hideShorts, !rules.hideLives, !rules.hideMembersOnly)
 
 /** One read of the pending copies: the [rows], and the distraction [rules] they were read under. */
 internal class PendingCopies(val rules: Distractions, val rows: List<InboxCopyRow>)

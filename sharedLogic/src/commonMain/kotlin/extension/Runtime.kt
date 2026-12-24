@@ -52,6 +52,7 @@ import kotlinx.serialization.json.encodeToJsonElement
 import okio.FileSystem
 import okio.Path
 import kotlin.concurrent.Volatile
+import kotlin.time.Clock
 
 public interface ExtensionStore {
     public fun get(key: String): String?
@@ -447,7 +448,7 @@ public class ExtensionRuntime private constructor(
             webView: WebViewBackend? = null,
             webViewSession: WebViewSessionStore? = null,
             webViewStorageDir: Path? = null,
-            clock: () -> Long = System::currentTimeMillis,
+            clock: () -> Long = { Clock.System.now().toEpochMilliseconds() },
             keptLanguages: List<String> = emptyList(),
             webViewProxies: WebViewProxies? = null,
             pacers: Pacers = Pacers(),

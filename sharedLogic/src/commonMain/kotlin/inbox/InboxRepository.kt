@@ -178,7 +178,7 @@ internal class RoomInboxRepository(
     /** [Clock][io.gitlab.marcosfariasdev.tyba.sharedlogic.core.Clock]. */
     private val clock: () -> Long,
     /** Reads every pending copy; a test counts the reads here. */
-    private val readCopies: suspend (Distractions) -> List<InboxCopyRow> = db::pendingCopiesNow,
+    private val readCopies: suspend (Distractions) -> List<InboxCopyRow> = { pendingCopiesNow(db, it) },
 ) : InboxRepository {
     /** Everything pending, in both ways it is listed: by group and by follow. */
     private data class Unfiltered(val groups: List<InboxGroup>, val follows: Map<SubKey, FollowPending>)

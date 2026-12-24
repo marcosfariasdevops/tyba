@@ -21,6 +21,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.ProxyPasswordPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.ProxyUserPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.secrets.FakeSecretVault
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.secrets.SecretBackend
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.secrets.SecretFailure
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.secrets.SecretVaultException
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.IdentityPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.tempFile
@@ -152,6 +153,21 @@ class SecretSettingsTest {
         vault.available = true
         lib.prefs.set(ProxyPasswordPref, "hunter2")
         assertEquals(SecretStore.SEALED, lib.prefs.secretState.first().store)
+    }
+
+    @Test fun aStoreThatFailsToOpenIsUnavailableAndSaysWhy() = runTest {
+        val vault = FakeSecretVault()
+        val db = testDatabase()
+        testGraph(db = db, secretVault = vault).prefs.set(ProxyPasswordPref, "hunter2")
+        vault.available = false
+        vault.failure = SecretFailure.LOCKED
+        val lib = testGraph(db = db, secretVault = vault)
+        assertEquals(SecretState(SecretStore.UNAVAILABLE, setOf(ProxyPasswordPref.key), SecretFailure.LOCKED), lib.prefs.secretState.first())
+        vault.failure = SecretFailure.NOT_ENTITLED
+        assertFailsWith<SecretVaultException> { lib.prefs.set(ProxyUserPref, "alice") }
+        assertEquals(SecretFailure.NOT_ENTITLED, lib.prefs.secretState.first().failure)
+        vault.available = true
+        assertEquals(SecretState(SecretStore.SEALED), lib.prefs.secretState.first())
     }
 
     @Test fun aVaultSealsThePlainRowsItFinds() = runTest {

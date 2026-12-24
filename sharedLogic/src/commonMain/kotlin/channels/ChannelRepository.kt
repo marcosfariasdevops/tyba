@@ -167,9 +167,9 @@ internal class RoomChannelRepository(
             val c = sourceCalls.callSourceOrNull(source) { it.creator(creatorId) } ?: return local
             sourceCalls.write(entry, c)
             if (sub != null) {
-                db.storeDetails(clock, source, creatorId, c)
+                storeDetails(db, clock, source, creatorId, c)
             } else if (db.mediaLinks().membersFor(source, creatorId).any { it.kind == SubscriptionKind.CHANNEL }) {
-                db.rememberCreatorIds(clock, source, c, creatorId)
+                rememberCreatorIds(db, clock, source, c, creatorId)
             }
             c.toInfo(source, local.avatar).copy(creatorId = creatorId)
         }.getOrElse { e ->

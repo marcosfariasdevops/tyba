@@ -10,6 +10,7 @@ import coil3.decode.ImageSource
 import coil3.fetch.SourceFetchResult
 import coil3.getExtra
 import coil3.request.Options
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.concurrent.newLock
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -21,7 +22,7 @@ import org.jetbrains.skia.ColorType
 import org.jetbrains.skia.Data
 import org.jetbrains.skia.Rect
 import org.jetbrains.skia.SamplingMode
-import java.util.concurrent.atomic.AtomicBoolean
+import kotlin.concurrent.Volatile
 import kotlin.time.TimeSource
 import org.jetbrains.skia.Image as SkImage
 
@@ -61,14 +62,14 @@ class AnimatedSkiaImage(private val codec: Codec, private val scope: CoroutineSc
 
     // why: frames decode in turn into this bitmap, each over the one before it as the format composes them
     private val composed = Bitmap().apply { allocPixels(codec.imageInfo.withColorType(ColorType.N32).withColorAlphaType(ColorAlphaType.PREMUL)) }
-    private val lock = Any()
+    private val lock = newLock()
     private var shown: SkImage
     private var next: SkImage? = null
     private var decoded = 0
     private var passes = 0
 
     @Volatile private var done = false
-    private val stepping = AtomicBoolean(false)
+    private var stepping = false
     private val tick = mutableIntStateOf(0)
 
     init {
@@ -92,7 +93,7 @@ class AnimatedSkiaImage(private val codec: Codec, private val scope: CoroutineSc
         // why: read in the draw phase, so a new frame redraws only this image
         tick.intValue
         val bounds = Rect.makeWH(width.toFloat(), height.toFloat())
-        synchronized(lock) {
+        lock.withLock {
             next?.let {
                 shown.close()
                 shown = it
@@ -100,7 +101,8 @@ class AnimatedSkiaImage(private val codec: Codec, private val scope: CoroutineSc
             }
             canvas.drawImageRect(shown, bounds, bounds, SamplingMode.LINEAR, null, true)
         }
-        if (!done && stepping.compareAndSet(false, true)) scope.launch { step() }
+        val step = lock.withLock { (!done && !stepping).also { if (it) stepping = true } }
+        if (step) scope.launch { step() }
     }
 
     private suspend fun step() {
@@ -120,12 +122,12 @@ class AnimatedSkiaImage(private val codec: Codec, private val scope: CoroutineSc
             return
         }
         delay(frameMillis(frames[from].duration) - started.elapsedNow().inWholeMilliseconds)
-        synchronized(lock) {
+        lock.withLock {
             next?.close()
             next = image
         }
         decoded = to
-        stepping.set(false)
+        lock.withLock { stepping = false }
         tick.intValue++
     }
 

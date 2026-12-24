@@ -129,7 +129,7 @@ internal class RoomSubscriptionRepository(
 
     // why: user-triggered (a subscribe); the description and tags only feed group rules; failing to get them must not fail the subscribe, and the avatar sweep retries
     private suspend fun fetchDetails(rt: ExtensionRuntime, source: String, creatorId: String) {
-        runCatchingExceptions { db.storeDetails(clock, source, creatorId, rt.creator(creatorId)) }
+        runCatchingExceptions { storeDetails(db, clock, source, creatorId, rt.creator(creatorId)) }
     }
 
     override suspend fun remove(source: String, creatorId: String) {
@@ -151,7 +151,7 @@ internal class RoomSubscriptionRepository(
             // why: one millisecond apart, so the refresh round (oldest added first among equals) follows the import file's order
             val inserted = db.subscriptions().insertIgnore(unique.mapIndexed { i, s -> s.copy(addedAtMillis = now + i) })
             unique.zip(inserted).filter { it.second != -1L }.forEach { (s, _) ->
-                db.rememberUrlId(clock, s.memberKey, s.url)
+                rememberUrlId(db, clock, s.memberKey, s.url)
                 inbox.followed(s.source, s.creatorId)
             }
             val added = inserted.count { it != -1L }
@@ -160,7 +160,7 @@ internal class RoomSubscriptionRepository(
             for ((name, keys) in groups) {
                 val members = keys.filter { it in subscribed }.distinct()
                 if (members.isEmpty()) continue
-                if (db.addToGroupNamed(name, members)) touched++
+                if (addToGroupNamed(db, name, members)) touched++
             }
             ImportResult(added, unique.size - added, touched, skipped)
         }
@@ -188,7 +188,7 @@ internal class RoomSubscriptionRepository(
             showInInbox = existing?.showInInbox ?: true,
         )
         db.subscriptions().upsert(sub)
-        db.rememberUrlId(clock, sub.memberKey, sub.url)
+        rememberUrlId(db, clock, sub.memberKey, sub.url)
         if (existing == null) inbox.followed(sub.source, sub.creatorId)
         feedWrites.store(feed.items, at = now, checked = setOf(sub.key))
         return sub
