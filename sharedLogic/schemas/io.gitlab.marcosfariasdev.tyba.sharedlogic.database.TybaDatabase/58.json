@@ -2,7 +2,7 @@
   "formatVersion": 1,
   "database": {
     "version": 58,
-    "identityHash": "2024f43f3fc4fb806e43a44aa9c46f06",
+    "identityHash": "a7fd76fb0c9908156efefa552ae32441",
     "entities": [
       {
         "tableName": "subscriptions",
@@ -3416,7 +3416,7 @@
       },
       {
         "tableName": "torrents",
-        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` TEXT NOT NULL, `magnet` TEXT, `file` BLOB, `name` TEXT, `files` TEXT, `addedAtMillis` INTEGER NOT NULL, PRIMARY KEY(`id`))",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` TEXT NOT NULL, `magnet` TEXT, `file` BLOB, `name` TEXT, `files` TEXT, `addedAtMillis` INTEGER NOT NULL, `frame` TEXT, PRIMARY KEY(`id`))",
         "fields": [
           {
             "fieldPath": "id",
@@ -3449,6 +3449,11 @@
             "columnName": "addedAtMillis",
             "affinity": "INTEGER",
             "notNull": true
+          },
+          {
+            "fieldPath": "frame",
+            "columnName": "frame",
+            "affinity": "TEXT"
           }
         ],
         "primaryKey": {
@@ -3461,7 +3466,7 @@
     ],
     "setupQueries": [
       "CREATE TABLE IF NOT EXISTS room_master_table (id INTEGER PRIMARY KEY,identity_hash TEXT)",
-      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '2024f43f3fc4fb806e43a44aa9c46f06')"
+      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, 'a7fd76fb0c9908156efefa552ae32441')"
     ]
   }
 }

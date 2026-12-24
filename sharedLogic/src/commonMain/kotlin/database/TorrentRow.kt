@@ -8,7 +8,10 @@ import androidx.room.PrimaryKey
 import androidx.room.Query
 import kotlinx.coroutines.flow.Flow
 
-/** A torrent the person added (docs/torrents.md), by its info hash: the [magnet] link that finds it, the `.torrent` [file] it came as, if any, and the list of its [files] as JSON once known. */
+/**
+ * A torrent the person added (docs/torrents.md), by its info hash: the [magnet] link that finds it, the `.torrent` [file] it came as, if any, and the list of its [files] as JSON once known. [frame] is
+ * the hash of the frame of its video that became its cover, null until one did.
+ */
 // why: not a data class, so nothing of it is printed into a log or a crash report (ADR 0028)
 @Entity(tableName = "torrents")
 public class TorrentRow(
@@ -18,6 +21,7 @@ public class TorrentRow(
     public val name: String?,
     public val files: String?,
     public val addedAtMillis: Long,
+    public val frame: String? = null,
 )
 
 /** A [TorrentRow] without its `.torrent` file, which can be megabytes long. */
@@ -42,6 +46,9 @@ public interface TorrentDao {
 
     @Query("UPDATE torrents SET files = :files WHERE id = :id")
     public suspend fun setFiles(id: String, files: String)
+
+    @Query("UPDATE torrents SET frame = :frame WHERE id = :id")
+    public suspend fun setFrame(id: String, frame: String)
 
     @Query("DELETE FROM torrents WHERE id = :id")
     public suspend fun delete(id: String)

@@ -146,10 +146,14 @@ public class AddedTorrents(
     // why: a link from another device is checked like one the person pastes
     private fun linkOf(id: String, link: String) = torrentLink(link)?.takeIf { it.id == id }
 
-    /** Forgets [id]. The history and the library keep its link. */
+    /** Forgets [id] and the frame of its video that is its cover. The history and the library keep its link. */
     public suspend fun remove(id: String) {
         lock.withLock { running.remove(id) }?.cancel()
         searches.update { it - id }
+        val frame = db.torrents().get(id)?.frame
+        val cover = db.customCovers().observe(TORRENT_SOURCE, id).first()?.image
+        // why: a cover the person chose stays, as for any work of the history or the library
+        if (frame != null && frame == cover?.toByteString()?.sha256()?.hex()) db.customCovers().delete(TORRENT_SOURCE, id)
         db.torrents().delete(id)
     }
 

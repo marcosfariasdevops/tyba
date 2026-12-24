@@ -228,6 +228,7 @@ fun PlayerScreen(player: PlayerUi, onCollapse: () -> Unit, modifier: Modifier = 
     val keptStored by viewModel.keptLanguages.collectAsStateWithLifecycle()
     val kept = keptLanguagesFor(keptStored, Locale.current.toLanguageTag())
     SideEffect { viewModel.show(np) }
+    LaunchedEffect(viewModel, platform) { viewModel.keepCovers(engine.state, platform.screenshots) }
     val settings = state.settings
     val gestures = settings.gestures
     val levels = platform.levels
