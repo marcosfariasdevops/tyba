@@ -455,6 +455,17 @@ class SyncStoreTest {
         assertNull(b.library.db.extensions().installed("victim"))
     }
 
+    @Test fun aRowUnderABuiltInIdIsRejected() = runBlocking<Unit> {
+        val keys = Keys()
+        val a = device("a")
+        val b = device("b")
+        a.library.db.extensions().insertRepos(listOf(Repo("https://repo", Base64.encode(keys.public))))
+        a.library.db.extensions().upsertInstalled(signedExtension(keys, "https://repo", "@fake", "1.0.0"))
+        val r = pull(b, a)
+        assertEquals(1, r.rejected)
+        assertNull(b.library.db.extensions().installed("@fake"))
+    }
+
     @Test fun aRowWhoseVersionIsNotTheSignedManifestsIsRejected() = runBlocking<Unit> {
         val keys = Keys()
         val a = device("a")

@@ -23,6 +23,8 @@ public data class ControlState(
     /** Two or more audio choices. */
     val audioMenu: Boolean,
     val translations: List<String>,
+    /** The engine's subtitle tracks, those in the languages the user reads first. */
+    val subtitles: List<Track>,
     /** Subtitle tracks or translations exist. */
     val subtitlesMenu: Boolean,
     /** The loop toggle applies (not live). */
@@ -51,7 +53,14 @@ public fun speedLabel(speed: Float): String {
 /** The volume the controls show: 0 while muted. */
 public fun shownVolume(s: EngineState): Float = if (s.muted) 0f else s.volume
 
-public fun controlState(np: NowPlaying, s: EngineState): ControlState {
+/** [items] with those in [languages] first, in the order of [languages], and the others after them as they came; a language matches by its primary subtag (docs/library.md). */
+internal fun <T> languagesFirst(items: List<T>, languages: List<String>, language: (T) -> String?): List<T> {
+    val order = languages.map(::primary)
+    return items.sortedBy { item -> order.indexOf(primary(language(item))).let { if (it < 0) order.size else it } }
+}
+
+/** [languages]: the ones the user reads, in their order, which come first among the audio and the subtitles. */
+public fun controlState(np: NowPlaying, s: EngineState, languages: List<String> = emptyList()): ControlState {
     val live = np.live || s.live
     val streams = np.streams
     val original = streams?.let(::originalAudioOf)
@@ -72,9 +81,10 @@ public fun controlState(np: NowPlaying, s: EngineState): ControlState {
         qualityMenu = !np.audioOnly,
         qualityHeights = heights,
         qualityHeight = (np.quality as? Quality.Max)?.let { q -> heights.filter { it <= q.height }.maxOrNull() ?: q.height },
-        audio = audio,
+        audio = languagesFirst(audio, languages) { it.language },
         audioMenu = audio.size >= 2,
         translations = translations,
+        subtitles = languagesFirst(s.subtitleTracks, languages) { it.language },
         subtitlesMenu = s.subtitleTracks.isNotEmpty() || translations.isNotEmpty(),
         loopMenu = !live,
         volume = shown,

@@ -2,7 +2,10 @@ package io.gitlab.marcosfariasdev.tyba.sharedlogic.player
 
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Detail
+import io.gitlab.marcosfariasdev.tyba.extensionapi.EntryRef
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Item
+import io.gitlab.marcosfariasdev.tyba.extensionapi.Part
+import io.gitlab.marcosfariasdev.tyba.extensionapi.PartsKind
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Stream
 import io.gitlab.marcosfariasdev.tyba.extensionapi.StreamKind
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Streams
@@ -54,6 +57,23 @@ class PlanTest {
         assertEquals(true, go(prefs(), r = resolved(Streams(listOf(Stream("/f.m4a", StreamKind.PROGRESSIVE))), local)).audioOnly)
     }
 
+    @Test fun anItemsSeriesIsItsEntrysOrItselfWhenItsPartsAreEpisodes() {
+        val episode = item.copy(entry = EntryRef("sr", "Show"))
+        assertEquals(SeriesKey("s", "sr"), seriesKey(episode, null))
+        assertNull(seriesKey(item, null))
+        val parts = Detail(Item("v", ContentType.VIDEO, "T", "u"), parts = listOf(Part("p1", "A"), Part("p2", "B")), partsKind = PartsKind.EPISODES)
+        assertEquals(SeriesKey("s", "v"), seriesKey(item, parts))
+        assertNull(seriesKey(item, parts.copy(partsKind = PartsKind.PARTS)))
+        val named = Detail(Item("v", ContentType.VIDEO, "T", "u", entry = EntryRef("sr2", "Show")))
+        assertEquals(SeriesKey("s", "sr2"), seriesKey(item, named))
+    }
+
+    @Test fun theSeriesCaptionsWinOverTheCaptionsSetting() {
+        val own = prefs(captions = "pt", last = "fr").copy(seriesSubtitles = "ja")
+        assertEquals("ja", go(own).subtitleLanguage)
+        assertEquals("", go(own.copy(seriesSubtitles = "")).subtitleLanguage)
+    }
+
     @Test fun savedAudio() {
         assertEquals("en", go(prefs(saved = ORIGINAL_AUDIO), sys = "pt").audioLanguage)
         assertEquals("en", go(prefs(saved = "en"), sys = "pt").audioLanguage)
@@ -64,6 +84,16 @@ class PlanTest {
     @Test fun captionsUnsetCarriesLast() {
         assertEquals("fr", go(prefs(last = "fr")).subtitleLanguage)
         assertEquals("", go(prefs()).subtitleLanguage)
+    }
+
+    @Test fun theSeriesAudioIsAskedForWhenTheTracksAreInsideTheFile() {
+        val file = Streams(listOf(Stream("https://e/v.m3u8", StreamKind.HLS)))
+        assertEquals("ja", go(prefs(saved = "ja").copy(seriesAudio = "ja"), s = file).source.audioLanguage)
+        // the original and a pick made outside the series name no track of this file
+        assertNull(go(prefs(saved = ORIGINAL_AUDIO).copy(seriesAudio = ORIGINAL_AUDIO), s = file).source.audioLanguage)
+        assertNull(go(prefs(saved = "ja"), s = file).source.audioLanguage)
+        // listed tracks tell what there is
+        assertEquals("pt", go(prefs(saved = "ja").copy(seriesAudio = "ja")).source.audioLanguage)
     }
 
     @Test fun captionsAppLanguage() {

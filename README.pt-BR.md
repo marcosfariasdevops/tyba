@@ -24,14 +24,14 @@
 </div>
 
 <p align="center">
-  <img src="docs/screenshots/feed-desktop.png" alt="O feed cronológico no desktop" width="100%" />
+  <img src="https://marcosfariasdevops.github.io/tyba/captures/feed-pt.png" alt="O feed cronológico no desktop" width="100%" />
 </p>
 <p align="center">
-  <img src="docs/screenshots/queue-desktop.png" alt="A fila de reprodução" height="220" />
-  <img src="docs/screenshots/playlists-desktop.png" alt="Playlists" height="220" />
-  <img src="docs/screenshots/feed-phone.png" alt="O feed no celular" height="220" />
+  <img src="https://marcosfariasdevops.github.io/tyba/captures/work-pt.png" alt="Um quadrinho com volumes e capítulos no desktop" height="220" />
+  <img src="https://marcosfariasdevops.github.io/tyba/captures/feed-phone-pt.png" alt="O feed no celular" height="220" />
+  <img src="https://marcosfariasdevops.github.io/tyba/captures/phone-pt.png" alt="Uma série com suas temporadas no celular" height="220" />
 </p>
-<p align="center"><sub>Prints da biblioteca de demonstração; nomes de canais e miniaturas são fictícios.</sub></p>
+<p align="center"><sub>Telas da versão mais recente. Todas as obras são de domínio público; as capas foram desenhadas para este projeto.</sub></p>
 
 <a id="install"></a>
 

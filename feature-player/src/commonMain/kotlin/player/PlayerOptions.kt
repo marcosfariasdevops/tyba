@@ -88,6 +88,7 @@ import io.gitlab.marcosfariasdev.tyba.featureplayer.resources.player_subtitle_de
 import io.gitlab.marcosfariasdev.tyba.featureplayer.resources.player_subtitle_size
 import io.gitlab.marcosfariasdev.tyba.featureplayer.resources.player_volume_boost_value
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.AbLoop
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.AudioChoice
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.OptionId
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.PlayerCommand
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.Quality
@@ -114,7 +115,8 @@ sealed interface OptRow {
         val value: String
     }
 
-    class Choice(val label: String, val selected: Boolean, val pick: () -> Unit)
+    /** [audio]: the choice is an audio track, drawn after its language's flag. */
+    class Choice(val label: String, val selected: Boolean, val audio: AudioChoice? = null, val pick: () -> Unit)
     class Sub(
         override val icon: ImageVector,
         override val label: String,
@@ -186,7 +188,7 @@ fun PlayerOptionsBody(rows: List<OptRow>, onDismiss: () -> Unit, sub: OptRow.Dri
             Column(Modifier.selectableGroup()) {
                 sub.choices.forEach { c ->
                     ListItem(
-                        headlineContent = { Text(c.label) },
+                        headlineContent = { if (c.audio == null) Text(c.label) else LanguageText(c.audio.language, c.label) },
                         leadingContent = { RadioButton(c.selected, null) },
                         colors = ListItemDefaults.colors(containerColor = Color.Transparent),
                         modifier = Modifier.selectable(c.selected, role = Role.RadioButton) {
