@@ -68,6 +68,8 @@ private class EngineException(message: String) : IOException(message)
 public class JlibtorrentEngine(
     /** [IoDispatcher][io.gitlab.marcosfariasdev.tyba.sharedlogic.core.IoDispatcher]. */
     private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
+    /** The bytes that can be written now to the disk of a folder that exists, without what the system could clear: on Android that counts this very data. */
+    private val usableBytes: (File) -> Long,
 ) : TorrentEngine {
     private class Session(val setup: TorrentSetup, ioDispatcher: CoroutineDispatcher) {
         val manager = SessionManager(false)
@@ -143,8 +145,7 @@ public class JlibtorrentEngine(
         TorrentDetails(info.infoHashes().id(), info.name(), info.list())
     }
 
-    // why: not what the system could clear, since on Android that counts this very data
-    override suspend fun freeBytes(folder: Path): Long? = files { generateSequence(folder.toFile().absoluteFile) { it.parentFile }.firstOrNull { it.exists() }?.usableSpace }
+    override suspend fun freeBytes(folder: Path): Long? = files { generateSequence(folder.toFile().absoluteFile) { it.parentFile }.firstOrNull { it.exists() }?.let(usableBytes) }
 
     override suspend fun stop(): Unit = native { endSession() }
 

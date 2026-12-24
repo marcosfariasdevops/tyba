@@ -11,7 +11,7 @@ class JlibtorrentEngineContractTest : TorrentEngineContract() {
     override val contents get() = swarm.contents
     override val quiet = 2.seconds
 
-    override fun engine(): TorrentEngine = JlibtorrentEngine()
+    override fun engine(): TorrentEngine = JlibtorrentEngine { it.usableSpace }
 
     override fun cleanUp() = swarm.close()
 }
