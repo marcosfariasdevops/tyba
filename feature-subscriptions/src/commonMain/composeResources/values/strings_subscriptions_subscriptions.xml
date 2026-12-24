@@ -29,6 +29,7 @@
     <string name="subs_transfer">Import and export</string>
     <string name="subs_bell">Notifications of %1$s: %2$s</string>
     <string name="subs_bell_off">off in Settings</string>
+    <string name="subs_bell_unavailable">not available on this device yet</string>
     <string name="subs_bell_default_off">Default, off</string>
     <string name="subs_bell_settings">Turn on New uploads in Settings</string>
     <string name="subs_more">More options for %1$s</string>

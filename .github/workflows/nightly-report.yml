@@ -3,10 +3,10 @@ name: nightly-report
 # why: a red night has to reach a person (#1549). This keeps one issue per scheduled workflow: opened when it fails, closed when it is green
 # (scripts/ci/nightly.sh report). It is a workflow of its own because release.yml calls desktop.yml with contents: write alone, and GitHub
 # refuses to start a called workflow that has a job asking for more
-# It also repeats a job that got no runner, in those runs and in a release's, before anybody is told (scripts/ci/nightly.sh repeat, #1711)
+# It also repeats a job that got no runner, in those runs and in a release's two (release, and ios on its tag), before anybody is told (scripts/ci/nightly.sh repeat, #1711)
 on:
   workflow_run:
-    workflows: [nightly, desktop, release]
+    workflows: [nightly, desktop, ios, release]
     types: [completed]
 
 permissions:
@@ -16,9 +16,9 @@ jobs:
   # why: a lost job leaves its run red ("failure"); a run somebody cancelled stays cancelled. Not a pull request, nor the packages of a push
   # to dev: the next push replaces those (a release tag is a push too). Only the first attempt: the script waits for the ones it starts
   repeat:
-    if: ${{ github.event.workflow_run.run_attempt == 1 && github.event.workflow_run.conclusion == 'failure' && (github.event.workflow_run.event == 'schedule' || github.event.workflow_run.name == 'release' && contains(fromJSON('["push", "workflow_dispatch"]'), github.event.workflow_run.event)) }}
+    if: ${{ github.event.workflow_run.run_attempt == 1 && github.event.workflow_run.conclusion == 'failure' && (github.event.workflow_run.event == 'schedule' || github.event.workflow_run.name == 'release' && contains(fromJSON('["push", "workflow_dispatch"]'), github.event.workflow_run.event) || github.event.workflow_run.name == 'ios' && github.event.workflow_run.event == 'workflow_dispatch' && startsWith(github.event.workflow_run.head_branch, 'v')) }}
     runs-on: ubuntu-24.04
-    # why: three more attempts, each up to the 60 min of a package and the wait for its runner
+    # why: three more attempts, each with the wait for its runner and its job, 60 min at most for a package and about 85 for the iOS app
     timeout-minutes: 350
     outputs:
       conclusion: ${{ steps.repeat.outputs.conclusion }}

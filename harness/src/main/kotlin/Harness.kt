@@ -19,6 +19,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.HttpResponse
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.IndexEntry
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.MemoryStore
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.MemoryWebViewSessionStore
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.QuickJsRuntime
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.RepoIndex
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.VerifiedExtension
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.WebViewBackend
@@ -91,7 +92,7 @@ class ExtensionDir(val dir: File) {
     }
 }
 
-suspend fun ExtensionRuntime.invoke(call: String, args: List<String?>): JsonElement {
+suspend fun QuickJsRuntime.invoke(call: String, args: List<String?>): JsonElement {
     fun arg(i: Int) = requireNotNull(args.getOrNull(i)) { "$call: argument ${i + 1} is required" }
     return when (call) {
         "search" -> json.encodeToJsonElement(search(arg(0), args.getOrNull(1)))
@@ -278,7 +279,7 @@ private suspend fun recordChat(
     live: HttpFetcher,
     grants: List<String>,
     sourceId: String?,
-    feed: suspend (ExtensionRuntime, endpoint: ChatEndpoint, add: suspend (List<String>) -> Unit) -> Unit,
+    feed: suspend (QuickJsRuntime, endpoint: ChatEndpoint, add: suspend (List<String>) -> Unit) -> Unit,
 ): Recording {
     val exchanges = mutableListOf<Exchange>()
     val tap = HttpFetcher { req -> live.fetchWithoutRedirects(req).also { synchronized(exchanges) { exchanges += Exchange(req, it) } } }

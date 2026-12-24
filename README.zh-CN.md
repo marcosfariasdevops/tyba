@@ -4,11 +4,11 @@
   <p>
     集视频、直播、播客、漫画、图书与有声书于一体的开源应用。<br />
     内容源来自签名扩展，官方仓库提供公有领域资源库，以及你自己的媒体服务器。<br />
-    无推荐算法、无需账号、无需服务器——使用 Kotlin 和 Compose Multiplatform 构建，支持 Android、Linux、Windows 与 macOS。
+    无推荐算法、无需账号、无需服务器——使用 Kotlin 和 Compose Multiplatform 构建，支持 Android、iOS、Linux、Windows 与 macOS。
   </p>
   <p>
     <a href="https://github.com/marcosfariasdevops/tyba/releases"><img src="https://img.shields.io/github/v/release/marcosfariasdevops/tyba?label=release" alt="Release" /></a>
-    <img src="https://img.shields.io/badge/platforms-Android%20%7C%20Linux%20%7C%20Windows%20%7C%20macOS-7B2FF7" alt="支持平台" />
+    <img src="https://img.shields.io/badge/platforms-Android%20%7C%20iOS%20%7C%20Linux%20%7C%20Windows%20%7C%20macOS-7B2FF7" alt="支持平台" />
     <a href="LICENSE"><img src="https://img.shields.io/badge/license-GPL--3.0%20%2F%20API%20Apache--2.0-blue" alt="许可证" /></a>
   </p>
   <p>
@@ -42,6 +42,7 @@
 | 平台 | 要求 | 架构 | 界面 |
 |---|---|---|---|
 | Android | 10 或更高 | arm64-v8a、armeabi-v7a、x86_64、x86 | Material 3 |
+| iOS | 17 或更高 | iPhone、iPad（arm64） | Material 3 |
 | Linux | Flatpak | x64, arm64 | Material 3 |
 | Linux（无 Flatpak） | glibc 2.39 或更高（Ubuntu 24.04、Fedora 40、Debian 13） | x64、arm64 | Material 3 |
 | Windows | 10 或更高 | x64 | Material 3 |
@@ -56,6 +57,12 @@
 </a>
 
 你也可以直接从 [GitHub Releases](https://github.com/marcosfariasdevops/tyba/releases) 下载通用版 `tyba-<版本>-android.apk`，或体积更小的设备对应 ABI 版本（`arm64-v8a`、`armeabi-v7a`、`x86_64` 或 `x86`）。
+
+### iPhone 与 iPad（iOS 17+）
+
+从 [GitHub Releases](https://github.com/marcosfariasdevops/tyba/releases) 下载 `tyba-<版本>-ios.ipa`，在电脑上安装。该文件未签名，请使用能以你自己的 Apple 账户签名的工具，例如 [iloader](https://github.com/nab138/iloader)。Tyba 不在 App Store 上架。使用免费 Apple 账户时，签名有效期为 7 天，重新安装即可续期。
+
+部分功能在 iOS 上尚不可用，例如设备同步和 WireGuard 隧道：详见[平台](docs/platforms.md)。
 
 ### 桌面端
 

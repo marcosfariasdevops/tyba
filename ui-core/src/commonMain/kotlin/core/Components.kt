@@ -205,6 +205,9 @@ fun NoticesHost(state: SnackbarHostState, modifier: Modifier = Modifier) {
 /** True when the app runs with a mouse and keyboard (the desktop build). */
 val LocalDesktop = staticCompositionLocalOf { false }
 
+/** Whether this platform checks for new releases in the background and posts them; without it (iOS, #1695) their switches and bells say so instead. */
+val LocalBackgroundChecks = staticCompositionLocalOf { true }
+
 /** The desktop has a system tray the app can stay in. */
 val LocalTray = staticCompositionLocalOf { false }
 
