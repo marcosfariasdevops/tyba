@@ -87,8 +87,8 @@ class ItemMenuTest : UiTest() {
         waitForIdle()
     }
 
-    /** The menu of [video] offered [offers], opened with a click, or in keyboard mode with [byKey]; what it does goes to [done], and picking or dismissing closes it. */
-    private fun ComposeUiTest.menuOf(offers: List<ItemAction>, done: MutableList<ItemAction>, sheet: Boolean = false, direction: LayoutDirection = LayoutDirection.Ltr, byKey: Boolean = false) {
+    /** The menu of [item] offered [offers], opened with a click, or in keyboard mode with [byKey]; what it does goes to [done], and picking or dismissing closes it. */
+    private fun ComposeUiTest.menuOf(offers: List<ItemAction>, done: MutableList<ItemAction>, sheet: Boolean = false, direction: LayoutDirection = LayoutDirection.Ltr, byKey: Boolean = false, item: PlayItem = video) {
         val graph = testGraph()
         val keyboard = KeyboardMode()
         val events = ItemMenuEvents({ _, _ -> flowOf(offers) }, { _, _ -> offers }, { _, a -> null.also { done += a } }, { _, _ -> })
@@ -99,7 +99,7 @@ class ItemMenuTest : UiTest() {
                 CompositionLocalProvider(LocalLayoutDirection provides direction) {
                     Box {
                         Button({ open = true }) { Text("Opener") }
-                        ItemMenu(open, { open = false }, video, events)
+                        ItemMenu(open, { open = false }, item, events)
                     }
                 }
             }
@@ -185,6 +185,16 @@ class ItemMenuTest : UiTest() {
         waitUntil(timeoutMillis = 5_000) { onAllNodesWithText(s(CoreRes.string.playlists_unlike)).fetchSemanticsNodes().isNotEmpty() }
         // why: the first level says how the video is rated, as its rating is a step away
         onNodeWithText(s(CoreRes.string.playlists_liked), useUnmergedTree = true).assertExists()
+    }
+
+    @Test
+    fun aSongsWholeDownloadIsNotCalledAVideo() = runComposeUiTest {
+        menuOf(formats, mutableListOf(), item = video.copy(type = ContentType.MUSIC))
+        row(CoreRes.string.dlmenu_download).performClick()
+        waitForIdle()
+        shows(CoreRes.string.type_video, 0)
+        onNodeWithText("Original file").assertExists()
+        row(CoreRes.string.item_menu_audio_only).assertExists()
     }
 
     @Test

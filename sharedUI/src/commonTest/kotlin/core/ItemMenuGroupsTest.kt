@@ -64,10 +64,10 @@ class ItemMenuGroupsTest {
     @Test fun aPodcastKeepsItsRatingBehindASubmenu() = assertEquals(
         listOf(
             offers(PlayNext, queue, later),
-            offers(download, watched, SaveToPlaylist) + MenuLine.Rate(listOf(like, dislike)),
+            listOf(MenuLine.Downloads(download, sound)) + offers(watched, SaveToPlaylist) + MenuLine.Rate(listOf(like, dislike)),
             offers(OpenInBrowser),
         ),
-        itemMenuGroups(ContentType.PODCAST, played - sound, MenuExtras()),
+        itemMenuGroups(ContentType.PODCAST, played, MenuExtras()),
     )
 
     @Test fun onlyAVideoHasAThumbnailToView() = ContentType.entries.forEach { type ->
