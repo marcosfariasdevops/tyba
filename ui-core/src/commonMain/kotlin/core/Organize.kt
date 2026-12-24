@@ -137,6 +137,9 @@ fun OrganizeDialog(
                     when {
                         starts -> onNewVolume()
 
+                        // why: own groups that a sync brings while the dialog is open are what was picked, not something to replace
+                        choice == GroupChoice.OWN -> onDismiss()
+
                         choice == first && (size == null || size == stored?.blockSize) -> onDismiss()
 
                         // why: a size that was to replace the source's groups still is, also while the source sets none
