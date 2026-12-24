@@ -11,6 +11,7 @@ Sources live outside the app, so the app ships no scraping code. Classloaded APK
 - The API is semver: the app refuses an extension that needs a newer API, and changes within a major version are additive.
 - The host, not the extension, claims URLs, holds settings and secrets (extensions read, never write) and owns sign-in through the OS web engine.
 - Podcasts over RSS/OPML and Telegram channels ([ADR 0029](0029-telegram-channels-built-in.md)) are native, not extensions.
+- A source only the app can run (a library or an engine of its own) is Kotlin behind the calls an extension answers. Its id has a mark no extension's can have, and it has no signature, allowlist or relay, since it ships with the app.
 
 The specification is in [docs/extensions.md](../extensions.md).
 

@@ -62,7 +62,7 @@ public interface ChannelRepository {
     /** One page of a source playlist (opened from the Playlists tab); not cached. */
     public suspend fun remotePlaylist(source: String, playlistId: String, cursor: String? = null): Page<Item>
 
-    /** Whether [source] is an installed extension that can open a creator page. */
+    /** Whether [source] is an installed extension or a built-in source that can open a creator page. */
     public suspend fun supportsCreator(source: String): Boolean
 
     /** The channel's header: from the source when it can open a creator page (cached for the day), else from the subscription, else [fallbackName]. */
@@ -148,12 +148,7 @@ internal class RoomChannelRepository(
 
     override suspend fun remotePlaylist(source: String, playlistId: String, cursor: String?): Page<Item> = sourceCalls.callSource(source) { it.playlist(playlistId, cursor) }
 
-    override suspend fun supportsCreator(source: String): Boolean {
-        if (source == RSS_SOURCE) return false
-        val ext = db.extensions().installed(source) ?: return false
-        // why: a stored manifest that no longer decodes offers nothing
-        return ext.manifestOrNull()?.let { Capability.CREATOR in it.capabilities } == true
-    }
+    override suspend fun supportsCreator(source: String): Boolean = source != RSS_SOURCE && Capability.CREATOR in sourceCalls.capabilitiesOf(source)
 
     override suspend fun info(source: String, creatorId: String, fallbackName: String?): ChannelInfo {
         val sub = db.subscriptions().get(source, creatorId)

@@ -97,10 +97,10 @@ tier_of() {
         */schemas/*.json | *Migration*.kt) echo "3 deep a Room schema or migration" ;;
         .github/workflows/* | .github/actions/* | scripts/ci/* | scripts/check/* | scripts/hooks/* | config/* | .gitleaks.toml) echo "3 deep the gate" ;;
         # why: the release workflow runs these with the signing secrets and a token that writes the release
-        scripts/release/* | scripts/package/*) echo "3 deep the release and packaging scripts" ;;
+        scripts/release/* | scripts/package/* | scripts/ios/libmpv.sh) echo "3 deep the release and packaging scripts" ;;
         scripts/dev/finish.sh | scripts/dev/pr.sh | scripts/dev/review-tier.sh) echo "3 deep the review and merge scripts" ;;
         .claude/hooks/* | .claude/settings.json | .codex/hooks.json | .agents/roles/*) echo "3 deep the agent guards and roles" ;;
-        packaging/* | */AndroidManifest.xml) echo "3 deep the sandbox and permissions" ;;
+        packaging/* | */AndroidManifest.xml | iosApp/*.plist | iosApp/*.entitlements) echo "3 deep the sandbox and permissions" ;;
         */values*/strings*.xml)
             # why: the same match as the awk above, so only a file whose placeholders it checked can skip
             if printf '%s' "$1" | grep -Eq '/values[^/]*/strings[^/]*\.xml$'; then echo "0 skip a string resource"; else echo "2 standard code"; fi ;;

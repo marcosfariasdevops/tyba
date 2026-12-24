@@ -43,6 +43,24 @@ NIGHTLY_TEST_JOB=flatpak-arm64 expect "" 539abeaf true desktopApp
 NIGHTLY_TEST_JOB=flatpak-arm64 NIGHTLY_FORCE=1 expect 539abeaf 539abeaf true desktopApp
 expect 539abeaf^ 539abeaf false desktopApp
 
+# The iOS workflow follows the ios= line of affected.sh, not check=, whose tasks never name iosApp (#1690)
+NIGHTLY_TEST_JOB=ios expect 629680ae^ 629680ae true
+NIGHTLY_TEST_JOB=ios expect fea53d28^ fea53d28 false
+NIGHTLY_TEST_JOB=ios expect 539abeaf^ 539abeaf false
+NIGHTLY_TEST_JOB=ios expect "" fea53d28 true
+# changing <path>: a commit no branch holds, which changes that file alone on top of fea53d28
+changing() {
+    export GIT_INDEX_FILE="$NIGHTLY_STATE/index"
+    git read-tree fea53d28
+    git update-index --add --cacheinfo "100644,$(echo 'build: {}' | git hash-object -w --stdin),$1"
+    tree=$(git write-tree)
+    unset GIT_INDEX_FILE
+    git -c user.name=test -c user.email=test@example.invalid commit-tree "$tree" -p fea53d28 -m "$1"
+}
+NIGHTLY_TEST_JOB=ios expect fea53d28 "$(changing config/detekt/detekt.yml)" false
+NIGHTLY_TEST_JOB=ios expect fea53d28 "$(changing scripts/ios/proof.sh)" true
+NIGHTLY_TEST_JOB=ios expect fea53d28 "$(changing .github/workflows/ios.yml)" true
+
 # Capture what the nightly passes to Gradle without running the mutation tests.
 fixture="$NIGHTLY_STATE/fixture"
 mkdir -p "$fixture/scripts/ci"
