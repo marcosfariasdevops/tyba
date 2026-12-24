@@ -36,7 +36,6 @@ click Save
 expect Watched
 click Library
 tag library-tile-WORKS
-click Completed
 expect-card Fixture Show
 shot library-watched
 tag collection-more
