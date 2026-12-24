@@ -123,6 +123,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.tracking.TrackingViewModel
 import io.gitlab.marcosfariasdev.tyba.sharedui.tracking.WorkGrid
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.feed_kind_all
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.feed_kind_videos
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.playlists_liked
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.playlists_title
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.playlists_watch_later
@@ -140,7 +141,7 @@ internal fun mediaPageParameters(family: FeedKind): ParametersDefinition = { par
 private fun MediaPart.label(family: FeedKind): String = stringResource(
     when (this) {
         MediaPart.ALL -> CoreRes.string.feed_kind_all
-        MediaPart.ITEMS -> Res.string.library_part_songs
+        MediaPart.ITEMS -> if (family == FeedKind.MUSIC) Res.string.library_part_songs else CoreRes.string.feed_kind_videos
         MediaPart.WATCH_LATER -> CoreRes.string.playlists_watch_later
         MediaPart.LIKED -> CoreRes.string.playlists_liked
         MediaPart.ALBUMS -> Res.string.library_part_albums
@@ -179,6 +180,20 @@ private class MediaPageBody(val family: FeedKind, val state: MediaPageUiState, v
         val found = rows.filter { words.allIn(it.title) }
         if (state.sort == MediaSort.RECENT) found else found.sortedBy { it.title.lowercase() }
     }
+
+    /** Whether [part] has nothing to draw. */
+    fun isEmpty(part: MediaPart): Boolean = when (part) {
+        // why: a search leaves out the quick cards, so what was only played has nowhere to show
+        MediaPart.ALL -> albums.isEmpty() && if (state.query.isBlank()) shown.isEmpty else shown.all.isEmpty() && shown.creators.isEmpty() && shown.playlists.isEmpty()
+
+        MediaPart.ALBUMS -> albums.isEmpty()
+
+        MediaPart.CREATORS -> shown.creators.isEmpty()
+
+        MediaPart.PLAYLISTS -> shown.playlists.isEmpty()
+
+        else -> shown.of(part).isEmpty()
+    }
 }
 
 /**
@@ -203,7 +218,7 @@ internal fun MediaPage(
     if (open.open != null || open.smart != null) return PlaylistsScreen(onPlay, width, SectionBar(title, onBack), playlists)
     val gate = LocalContentGate.current
     val collection = remember(stored, gate) { stored.shown(gate) }
-    val body = remember(state, collection, width) {
+    val body = remember(state, collection, width, gate) {
         val shown = state.shown.copy(creators = state.shown.creators.filter { gate.visibility(it.source, null) != ContentVisibility.HIDE })
         MediaPageBody(family, state.copy(shown = shown), collection, works, viewModel, width, onPlay, playlists::open)
     }
@@ -247,10 +262,13 @@ private fun MediaPageChips(body: MediaPageBody, title: String) {
     val family = body.family
     val picked = body.state.part
     // why: a quick card can open a part that has no chip of its own, which then shows one while it is open
-    val parts = family.chipParts.let { if (picked in it) it else it + picked }
+    val quick = paneSizeClass(body.width).atLeastMedium || body.shown.of(MediaPart.RECENT).isEmpty()
+    // why: a phone has room for two quick cards, so what was played last is reached by a chip there
+    val offered = if (quick) family.chipParts else family.chipParts + MediaPart.RECENT
+    val parts = if (picked in offered) offered else offered + picked
     val play = rememberPlayAll(body)
     // why: Shuffle plays what is listed, and everything where the part lists no songs
-    val songs = body.shown.of(picked).ifEmpty { body.shown.all }
+    val songs = if (body.isEmpty(picked)) emptyList() else body.shown.items[picked] ?: body.shown.all
     PartChips(
         parts.map { p -> PartChip(p.name, p.label(family), p == picked) { body.pages.pick(p) } },
         "media",
@@ -306,15 +324,8 @@ private fun NothingKept(body: MediaPageBody, hiddenBy: HiddenBy?) {
 private fun MediaPartContent(body: MediaPageBody) {
     val part = body.state.part
     val shown = body.shown
-    val empty = when (part) {
-        MediaPart.ALL -> shown.isEmpty && body.albums.isEmpty()
-        MediaPart.ALBUMS -> body.albums.isEmpty()
-        MediaPart.CREATORS -> shown.creators.isEmpty()
-        MediaPart.PLAYLISTS -> shown.playlists.isEmpty()
-        else -> shown.of(part).isEmpty()
-    }
     when {
-        empty -> if (body.state.query.isBlank()) EmptyState(part.icon, stringResource(Res.string.library_part_empty)) else NoListMatches { body.pages.search("") }
+        body.isEmpty(part) -> if (body.state.query.isBlank()) EmptyState(part.icon, stringResource(Res.string.library_part_empty)) else NoListMatches { body.pages.search("") }
         part == MediaPart.ALL -> MediaShelves(body)
         part == MediaPart.ALBUMS -> WorkGrid(rememberLazyGridState()) { items(body.albums, key = { "${it.source}/${it.seriesId}" }) { AlbumCard(body, it) } }
         part == MediaPart.CREATORS -> PartGrid(CREATOR_CELL) { items(shown.creators, key = { "${it.source}/${it.creatorId}" }) { CreatorCard(it) } }
@@ -354,6 +365,9 @@ private fun MediaShelves(body: MediaPageBody) {
             }
             if (shown.creators.isNotEmpty()) shelf(body, MediaPart.CREATORS) { items(shown.creators.take(SHELF_MAX), key = { "${it.source}/${it.creatorId}" }) { CreatorCard(it) } }
             if (shown.playlists.isNotEmpty()) shelf(body, MediaPart.PLAYLISTS) { items(shown.playlists.take(SHELF_MAX), key = { it.playlist.id }) { PlaylistCover(it, body, Modifier.width(ShelfCover)) } }
+            if (body.family == FeedKind.VIDEOS && songs.isNotEmpty()) {
+                shelf(body, MediaPart.ITEMS) { items(shown.all.take(SHELF_MAX), key = { it.rowKey }) { VideoCard(body, it, gridLayout(FeedDensity.AUTO, SHELF_VIDEO), Modifier.width(SHELF_VIDEO)) } }
+            }
             if (body.family == FeedKind.MUSIC && songs.isNotEmpty()) {
                 item("songs") { ShelfHeader(MediaPart.ITEMS.label(body.family), MediaPart.ITEMS.name) { body.pages.pick(MediaPart.ITEMS) } }
                 items(songs, key = { "song/${it.rowKey}" }) { Song(body, it, it.rowKey in liked) }

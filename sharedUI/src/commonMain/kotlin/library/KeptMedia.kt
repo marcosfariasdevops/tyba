@@ -20,9 +20,12 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.toPlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.playlists.PlaylistRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.playlists.PlaylistSummary
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.subscriptions.SubscriptionRepository
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flowOn
+
 /** A part of a type of media's page in Library (docs/library.md): [ALL] is the page it opens on, and each of the others a chip, a shelf or a quick card there. */
 internal enum class MediaPart { ALL, ITEMS, WATCH_LATER, LIKED, ALBUMS, CREATORS, PLAYLISTS, DOWNLOADED, RECENT }
 
@@ -104,8 +107,9 @@ internal fun keptMedia(
 ): KeptMedia {
     val builtin = playlists.associate { it.playlist.id to it.playlist.builtin }
     // why: a disliked item is kept in a list so that it stays out of the way, not to be found again
-    val kept = entries.filter { it.isOf(family) && builtin[it.playlistId] != BuiltinPlaylist.DISLIKED }.sortedByDescending { it.addedAtMillis }
-    val done = downloads.filter { it.status == DownloadStatus.DONE && it.isOf(family) }.sortedByDescending { it.completedAtMillis ?: it.createdAtMillis }
+    val disliked = entries.filter { builtin[it.playlistId] == BuiltinPlaylist.DISLIKED }.mapTo(HashSet()) { it.source to it.itemId }
+    val kept = entries.filter { it.isOf(family) && (it.source to it.itemId) !in disliked }.sortedByDescending { it.addedAtMillis }
+    val done = downloads.filter { it.status == DownloadStatus.DONE && it.isOf(family) && (it.source to it.itemId) !in disliked }.sortedByDescending { it.completedAtMillis ?: it.createdAtMillis }
     val everything = kept.map { it.addedAtMillis to it.toPlayItem() } + done.map { (it.completedAtMillis ?: it.createdAtMillis) to it.toPlayItem() }
     val sizes = entries.groupingBy { it.playlistId }.eachCount()
     val ofFamily = entries.filter { it.isOf(family) }.groupingBy { it.playlistId }.eachCount()
@@ -115,7 +119,8 @@ internal fun keptMedia(
             MediaPart.WATCH_LATER to kept.filter { builtin[it.playlistId] == BuiltinPlaylist.WATCH_LATER }.map { it.toPlayItem() },
             MediaPart.LIKED to kept.filter { builtin[it.playlistId] == BuiltinPlaylist.LIKED }.map { it.toPlayItem() },
             MediaPart.DOWNLOADED to done.map { it.toPlayItem() },
-            MediaPart.RECENT to history.filter { it.isOf(family) }.take(RECENT_MAX).map { it.toPlayItem() },
+            // why: only a page that shows it holds it, else a page with nothing to draw would not read as empty
+            MediaPart.RECENT to history.filter { MediaPart.RECENT in family.quickParts && it.isOf(family) }.take(RECENT_MAX).map { it.toPlayItem() },
         ),
         creators = subscriptions.filter { family in it.families(held = null) }.sortedByDescending { it.addedAtMillis },
         // why: a mixed playlist is on the page of what most of it is, and a built-in one is a part of its own
@@ -130,13 +135,15 @@ internal class KeptMediaUseCase(
     private val downloads: DownloadsRepository,
     private val history: HistoryRepository,
     private val subscriptions: SubscriptionRepository,
+    /** [DefaultDispatcher][io.gitlab.marcosfariasdev.tyba.sharedlogic.core.DefaultDispatcher], for sorting through the lists in memory. */
+    private val defaultDispatcher: CoroutineDispatcher,
 ) {
     /** What is kept of [family]. */
-    fun of(family: FeedKind): Flow<KeptMedia> = combine(playlists.playlists(), playlists.entries(), downloads.downloads(), history.entries(), subscriptions.all()) { p, e, d, h, s -> keptMedia(family, p, e, d, h, s) }.distinctUntilChanged()
+    fun of(family: FeedKind): Flow<KeptMedia> = combine(playlists.playlists(), playlists.entries(), downloads.downloads(), history.entries(), subscriptions.all()) { p, e, d, h, s -> keptMedia(family, p, e, d, h, s) }.distinctUntilChanged().flowOn(defaultDispatcher)
 
     /** How many items are kept of each of [KeptFamilies]. */
     // why: a count needs neither the history nor the follows, which change with every second played
     fun counts(): Flow<Map<FeedKind, Int>> = combine(playlists.playlists(), playlists.entries(), downloads.downloads()) { p, e, d ->
         KeptFamilies.associateWith { keptMedia(it, p, e, d, emptyList(), emptyList()).all.size }
-    }.distinctUntilChanged()
+    }.distinctUntilChanged().flowOn(defaultDispatcher)
 }
