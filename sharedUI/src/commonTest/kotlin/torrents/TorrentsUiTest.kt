@@ -1,5 +1,6 @@
 package io.gitlab.marcosfariasdev.tyba.sharedui.torrents
 
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
@@ -19,6 +20,7 @@ import androidx.compose.ui.test.waitUntilAtLeastOneExists
 import androidx.compose.ui.test.waitUntilDoesNotExist
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.SavedStateHandle
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.torrent.AddedTorrents
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.torrent.FakeTorrentContent
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.torrent.FakeTorrentEngine
@@ -68,7 +70,11 @@ class TorrentsUiTest : UiTest() {
     }
 
     private fun ComposeUiTest.dialog(lib: TestGraph, request: TorrentRequest) = setContent {
-        TestHost(lib, shell = testShell()) { OpenedTorrentDialog(request, remember { model(lib) }, { id, title -> opened += id to title }) {} }
+        TestHost(lib, shell = testShell()) {
+            val model = remember { model(lib) }
+            val state by model.uiState.collectAsStateWithLifecycle()
+            AddTorrentDialog(state, model.events, request, { id, title -> opened += id to title }) {}
+        }
     }
 
     private fun ComposeUiTest.page(lib: TestGraph) = setContent {
