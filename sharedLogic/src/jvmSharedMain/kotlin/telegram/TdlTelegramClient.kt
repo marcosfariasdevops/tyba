@@ -17,7 +17,13 @@ import dev.g000sha256.tdl.dto.AuthorizationStateWaitOtherDeviceConfirmation
 import dev.g000sha256.tdl.dto.AuthorizationStateWaitPassword
 import dev.g000sha256.tdl.dto.AuthorizationStateWaitPhoneNumber
 import dev.g000sha256.tdl.dto.AuthorizationStateWaitTdlibParameters
+import dev.g000sha256.tdl.dto.Chat
+import dev.g000sha256.tdl.dto.ChatList
+import dev.g000sha256.tdl.dto.ChatListArchive
+import dev.g000sha256.tdl.dto.ChatListMain
+import dev.g000sha256.tdl.dto.ChatTypeSupergroup
 import dev.g000sha256.tdl.dto.ConnectionStateConnecting
+import dev.g000sha256.tdl.dto.File
 import dev.g000sha256.tdl.dto.NetworkTypeNone
 import dev.g000sha256.tdl.dto.NetworkTypeOther
 import dev.g000sha256.tdl.dto.OptionValueBoolean
@@ -37,6 +43,8 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withTimeoutOrNull
+import okio.Path
+import okio.Path.Companion.toPath
 import kotlin.time.Duration.Companion.seconds
 
 private val STOP_WAIT = 5.seconds
@@ -45,7 +53,9 @@ private val STOP_WAIT = 5.seconds
 private val PROXY_PATIENCE = 4.seconds
 private val OFFLINE_WAIT = 5.seconds
 private const val UNAUTHORIZED = 401
+private const val NOT_FOUND = 404
 private const val FLOOD = 429
+private const val CHATS_AT_ONCE = 100
 private val ERROR_NAME = Regex("[A-Z][A-Z0-9_]*")
 private val WAIT_SECONDS = Regex("""(?:retry after |FLOOD_WAIT_)(\d+)""")
 
@@ -160,6 +170,42 @@ public class TdlTelegramClient private constructor(private val client: TdlClient
     }
 
     override suspend fun account(): TelegramAccount = client.getMe().orThrow().let { TelegramAccount(it.id, "${it.firstName} ${it.lastName}".trim()) }
+
+    override suspend fun channels(): List<TelegramChannel> = listOf(ChatListMain(), ChatListArchive()).flatMap { chatsOf(it) }.distinct()
+        .mapNotNull { id -> client.getChat(id).orThrow().takeIf { it.channelId != null }?.let { TelegramChannel(it.id, it.title) } }
+
+    private suspend fun chatsOf(list: ChatList): List<Long> {
+        // why: TDLib hands out only the chats it has loaded, and answers 404 once there are no more
+        var more = true
+        while (more) {
+            val loaded = client.loadChats(list, CHATS_AT_ONCE)
+            if (loaded is TdlResult.Failure && loaded.code == NOT_FOUND) more = false else loaded.orThrow()
+        }
+        return client.getChats(list, Int.MAX_VALUE).orThrow().chatIds.toList()
+    }
+
+    private suspend fun chat(id: Long): Chat {
+        val known = client.getChat(id)
+        if (known is TdlResult.Success) return known.result
+        // why: TDLib knows no chat in a new run until its lists are loaded, since none stays on the device
+        channels()
+        return client.getChat(id).orThrow()
+    }
+
+    private val Chat.channelId: Long? get() = (type as? ChatTypeSupergroup)?.takeIf { it.isChannel }?.supergroupId
+
+    override suspend fun channelDetails(id: Long): TelegramChannelDetails {
+        val chat = chat(id)
+        val channel = chat.channelId ?: throw TelegramException(TelegramRefusal.Other)
+        // why: the count of the short form is 0 for a channel not opened in this run
+        val subscribers = client.getSupergroupFullInfo(channel).orThrow().memberCount.takeIf { it > 0 }
+        return TelegramChannelDetails(subscribers, chat.photo?.small?.let { onDevice(it) })
+    }
+
+    private suspend fun onDevice(file: File): Path? {
+        val here = if (file.local.isDownloadingCompleted) file else client.downloadFile(file.id, priority = 1, offset = 0, limit = 0, synchronous = true).orThrow()
+        return here.local.takeIf { it.isDownloadingCompleted }?.path?.toPath()
+    }
 
     override suspend fun signOut() {
         client.logOut().orThrow()

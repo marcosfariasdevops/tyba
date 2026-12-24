@@ -91,6 +91,8 @@ class Navigator(
     }
     fun openFailedSubscriptions() = open(FailedSubscriptionsRoute, singleTop = true)
     fun openTunnelInfo() = open(TunnelInfoRoute, singleTop = true)
+    fun openTelegram() = open(TelegramAccountRoute, singleTop = true)
+    fun openTelegramChannels() = open(TelegramChannelsRoute, singleTop = true)
     fun openChannel(r: ChannelRoute) = open(r)
     fun openSeries(r: SeriesRoute) = open(r)
 
