@@ -25,6 +25,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.encodeSubtitles
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.writeText
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.HttpFetcher
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.HttpResponse
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.KeptLanguagesPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.Keys
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.lenientJson
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.manifest
@@ -880,6 +881,16 @@ class ControllerTest {
         assertEquals("2", e.state.value.selectedSubtitle)
         c.toggleSubtitles()
         assertNull(e.state.value.selectedSubtitle)
+    }
+
+    @Test fun subtitlesFollowTheLanguagesReadAsTheyChange() = runTest {
+        val (l, e, c) = setup()
+        l.prefs.set(KeptLanguagesPref, "pt,de")
+        c.play(rss("a"))
+        e.state.value = EngineState(loaded = true, subtitleTracks = listOf(Track("1", null, "en"), Track("2", null, "de-DE"), Track("3", null, "pt-BR")))
+        c.controls.await { it?.subtitles?.map { t -> t.id } == listOf("3", "2", "1") }
+        l.prefs.set(KeptLanguagesPref, "de")
+        c.controls.await { it?.subtitles?.map { t -> t.id } == listOf("2", "1", "3") }
     }
 
     private suspend fun TestGraph.insertDownload(file: Path, sub: Path) = db.downloads().upsert(

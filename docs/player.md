@@ -174,6 +174,7 @@ flowchart LR
 ## Subtitles
 
 - A track's format is `Subtitle.format` (API 1.14.0), else the URL suffix, else sniffing. mpv reads vtt, srt and ass (ass untouched); Media3 reads vtt, srt and ttml. Anything else (bcc, ttml on desktop, ass on Android) is downloaded and converted to WebVTT; a failed conversion is passed through. Downloads keep vtt, srt and ass as they are.
+- Subtitles and audio languages are listed with the [flag](library.md#languages-and-titles) of their language, those in *Languages I read* first, in the user's order (by primary subtag), then the others in the source's order. The order changes neither the track that plays nor its label. Code: `controlState` in `Controls.kt`.
 
 ## Seek bar frames
 

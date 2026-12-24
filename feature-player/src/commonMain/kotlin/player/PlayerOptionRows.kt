@@ -21,6 +21,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.CommentsMode
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.ControlState
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.EngineState
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.OptionRow
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.PlayerCommand
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.PlayerController
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.SleepState
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.formatTime
@@ -52,7 +53,7 @@ fun speedOption(row: OptionRow.Menu, c: ControlState, es: EngineState, controlle
 /** The row of a menu that is a list of choices, which shows [value], or the choice picked without one. */
 @Composable
 fun choicesOption(row: OptionRow.Menu, audiobook: Boolean, controller: PlayerController, value: String? = null): OptRow.Sub {
-    val choices = row.choices.map { ch -> OptRow.Choice(choiceLabel(ch.command, audiobook), ch.checked) { controller.perform(ch.command) } }
+    val choices = row.choices.map { ch -> OptRow.Choice(choiceLabel(ch.command, audiobook), ch.checked, (ch.command as? PlayerCommand.SetAudio)?.choice) { controller.perform(ch.command) } }
     return OptRow.Sub(optionIcon(row.id), optionTitle(row.id), value ?: choices.firstOrNull { it.selected }?.label.orEmpty(), choices)
 }
 
