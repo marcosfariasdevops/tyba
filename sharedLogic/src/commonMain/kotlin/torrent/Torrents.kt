@@ -1,0 +1,211 @@
+package io.gitlab.marcosfariasdev.tyba.sharedlogic.torrent
+
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.DeviceState
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.AppNetwork
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.NetworkSettings
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefStore
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
+import okio.FileSystem
+import okio.IOException
+import okio.Path
+
+/** Torrents are off, or this build has no engine for them. */
+public class TorrentsOffException : IOException("Torrents are off")
+
+/** A file of [size] bytes does not fit in the [allowed] space for temporary data. */
+public class TorrentSpaceException(public val size: Long, public val allowed: Long) : IOException("The file does not fit in the space for torrents")
+
+/**
+ * The torrents open now (ADR 0028): the first one starts the [engine] and the last one to close stops it, so nothing runs and no port is
+ * open in between. While it runs, it follows the app's network and settings; turning torrents off closes all of them.
+ */
+public class Torrents(
+    private val prefs: PrefStore,
+    private val network: AppNetwork,
+    private val device: DeviceState,
+    /** [BackgroundScope][io.gitlab.marcosfariasdev.tyba.sharedlogic.core.BackgroundScope]. */
+    private val scope: CoroutineScope,
+    /** Holds what is being watched and nothing else: it is emptied before each start. */
+    private val folder: Path,
+    private val fileSystem: FileSystem,
+    /** Null where the platform has none; [bridge] comes with it. */
+    private val engine: TorrentEngine?,
+    private val bridge: TorrentBridge?,
+) {
+    private data class Plan(val on: Boolean, val access: TorrentAccess, val way: TorrentWay)
+
+    private class Held(val torrent: Torrent, var holders: Int = 0)
+
+    /** One run of the engine, from the first torrent to the last. */
+    private class Run(val engine: TorrentEngine, var way: TorrentWay) {
+        val held = mutableMapOf<String, Held>()
+        var following: Job? = null
+    }
+
+    private val lock = Mutex()
+    private var run: Run? = null
+
+    /** Whether this build can open torrents. */
+    public val available: Boolean get() = engine != null
+
+    /** What the network lets torrents do, now and on every change, whether or not one is open. */
+    public val access: Flow<TorrentAccess> = plans().map { it.access }.distinctUntilChanged()
+
+    private fun plans(): Flow<Plan> = combine(
+        prefs.pref(TorrentsOnPref),
+        network.changes,
+        device.metered,
+        prefs.pref(TorrentsWifiOnlyPref),
+        prefs.pref(TorrentsRoutedOnlyPref),
+        ::plan,
+    ).distinctUntilChanged()
+
+    private fun plan(on: Boolean, settings: NetworkSettings, metered: Boolean, wifiOnly: Boolean, routedOnly: Boolean): Plan {
+        val access = torrentAccess(settings, metered, wifiOnly, routedOnly)
+        return Plan(on, access, torrentWay(access, settings))
+    }
+
+    /** Opens [source], starting the engine for the first one; the caller closes it. Throws [TorrentsOffException] while torrents are off. */
+    public suspend fun open(source: TorrentSource): OpenTorrent = lock.withLock {
+        val now = run ?: start()
+        var opened = false
+        try {
+            val torrent = now.engine.open(source)
+            val held = now.held.getOrPut(torrent.id) { Held(torrent) }
+            held.holders++
+            opened = true
+            OpenTorrent(torrent, prefs) { release(now, held) }
+        } finally {
+            if (!opened && now.held.isEmpty()) end(now)
+        }
+    }
+
+    private suspend fun start(): Run {
+        // why: the stored proxy or tunnel applies in a start-up coroutine, and the first connection must not leave before it (ADR 0009)
+        network.awaitStored()
+        val plan = plans().first()
+        if (engine == null || !plan.on) throw TorrentsOffException()
+        // why: a crash leaves what was being watched behind
+        fileSystem.deleteRecursively(folder)
+        fileSystem.createDirectories(folder)
+        val next = Run(engine, plan.way)
+        var started = false
+        try {
+            engine.start(TorrentSetup(folder, route(plan.way)))
+            started = true
+        } finally {
+            if (!started) end(next)
+        }
+        run = next
+        next.following = scope.launch { plans().collect { follow(next, it) } }
+        return next
+    }
+
+    private suspend fun route(way: TorrentWay): TorrentRoute = when (way) {
+        is TorrentWay.By -> way.route
+        TorrentWay.Bridge -> bridge?.open() ?: TorrentRoute.Blocked
+    }
+
+    private suspend fun follow(now: Run, plan: Plan) = lock.withLock {
+        when {
+            run !== now -> Unit
+            !plan.on -> end(now)
+            plan.way != now.way -> move(now, plan.way)
+        }
+    }
+
+    private suspend fun move(now: Run, way: TorrentWay) {
+        var moved = false
+        try {
+            now.engine.changeRoute(route(way))
+            if (way != TorrentWay.Bridge) bridge?.close()
+            now.way = way
+            moved = true
+        } catch (_: IOException) {
+            // why: an engine that did not move may still use the old way, so it stops below instead
+        } finally {
+            if (!moved) end(now)
+        }
+    }
+
+    // why: a player or a download that is cancelled still has to stop the traffic
+    private suspend fun release(now: Run, held: Held) = withContext(NonCancellable) {
+        lock.withLock {
+            if (run !== now) return@withLock
+            held.holders--
+            if (held.holders > 0) return@withLock
+            now.held -= held.torrent.id
+            try {
+                held.torrent.remove()
+            } finally {
+                if (now.held.isEmpty()) end(now)
+            }
+        }
+    }
+
+    private suspend fun end(now: Run) = withContext(NonCancellable) {
+        run = null
+        try {
+            now.engine.stop()
+        } finally {
+            bridge?.close()
+            fileSystem.deleteRecursively(folder)
+            now.following?.cancel()
+        }
+    }
+}
+
+/** A torrent one part of the app holds open; others may hold the same one. Turning torrents off ends it, and what it was doing then fails. */
+public class OpenTorrent internal constructor(private val torrent: Torrent, private val prefs: PrefStore, private val release: suspend () -> Unit) {
+    private val closing = Mutex()
+    private var closed = false
+
+    /** See [Torrent.id]. */
+    public val id: String get() = torrent.id
+    public val status: StateFlow<TorrentStatus> get() = torrent.status
+
+    /** See [Torrent.files]. */
+    public suspend fun files(): List<TorrentFile> = torrent.files()
+
+    /** See [Torrent.reader]; throws [TorrentSpaceException] for a file larger than the space for temporary data. */
+    public suspend fun reader(file: TorrentFile): TorrentReader {
+        val allowed = prefs.prefValue(TorrentSpacePref)
+        if (file.size > allowed) throw TorrentSpaceException(file.size, allowed)
+        return torrent.reader(file)
+    }
+
+    /** See [Torrent.download]. */
+    public suspend fun download(file: TorrentFile, target: Path): Unit = torrent.download(file, target)
+
+    /** Goes on sharing until the ratio of the settings for [size] fetched bytes is reached, then stops sending. */
+    public suspend fun share(size: Long): Unit = torrent.shareUntil(prefs.pref(TorrentRatioPref), size)
+
+    /** Lets go of it: the last one to close leaves the torrent and deletes its temporary data. */
+    public suspend fun close() {
+        closing.withLock {
+            if (closed) return
+            closed = true
+        }
+        release()
+    }
+}
+
+// why: counted here and not by the engine, so every engine shares the same amount
+
+/** Returns once [size] times [ratio] bytes were sent, following a change of [ratio], and stops sharing. */
+internal suspend fun Torrent.shareUntil(ratio: Flow<Double>, size: Long) {
+    combine(status, ratio) { now, wanted -> now.uploaded >= size * wanted }.first { it }
+    stopSharing()
+}

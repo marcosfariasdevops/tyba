@@ -1,0 +1,68 @@
+package io.gitlab.marcosfariasdev.tyba.sharedlogic.torrent
+
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.DohProvider
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.NetworkSettings
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.ProxyType
+
+/** What the network lets torrents do now, as a screen says it. */
+public enum class TorrentAccess {
+    OPEN,
+
+    /** They work, but a proxy or the tunnel leaves fewer people to connect to. */
+    FEWER_PEOPLE,
+
+    /** The connection is mobile data or metered, and torrents wait for Wi-Fi. */
+    NEEDS_WIFI,
+
+    /** Neither a proxy nor the tunnel is on, and torrents wait for one. */
+    NEEDS_ROUTE,
+
+    /** The tunnel is on but not up. */
+    ROUTE_DOWN,
+    ;
+
+    /** True while nothing leaves. */
+    public val blocked: Boolean get() = this >= NEEDS_WIFI
+}
+
+/** Where the traffic goes under a [TorrentAccess]. */
+internal sealed interface TorrentWay {
+    data class By(val route: TorrentRoute) : TorrentWay
+
+    /** Through a loopback server of the app that dials as every request does, for what the engine cannot do itself ([TorrentBridge]). */
+    data object Bridge : TorrentWay
+}
+
+private const val LOOPBACK = "127.0.0.1"
+
+/** What torrents may do under [network], with the settings and whether the connection is [metered]. */
+internal fun torrentAccess(network: NetworkSettings, metered: Boolean, wifiOnly: Boolean, routedOnly: Boolean): TorrentAccess = when {
+    wifiOnly && metered -> TorrentAccess.NEEDS_WIFI
+    network.tunnel != null -> if (network.tunnel.port == null) TorrentAccess.ROUTE_DOWN else TorrentAccess.FEWER_PEOPLE
+    network.proxy != null -> TorrentAccess.FEWER_PEOPLE
+    routedOnly -> TorrentAccess.NEEDS_ROUTE
+    network.routed -> TorrentAccess.FEWER_PEOPLE
+    else -> TorrentAccess.OPEN
+}
+
+/** The way [access] leaves under [network]: a SOCKS5 server is given to the engine, an HTTP proxy or a resolver goes through the bridge. */
+internal fun torrentWay(access: TorrentAccess, network: NetworkSettings): TorrentWay {
+    val tunnel = network.tunnel
+    val proxy = network.proxy
+    return when {
+        access.blocked -> TorrentWay.By(TorrentRoute.Blocked)
+        tunnel != null -> TorrentWay.By(tunnel.port?.let { TorrentRoute.Proxy(LOOPBACK, it, tunnel.user, tunnel.password, carriesUdp = true) } ?: TorrentRoute.Blocked)
+        proxy?.type == ProxyType.SOCKS -> TorrentWay.By(TorrentRoute.Proxy(proxy.host, proxy.port, proxy.user, proxy.password))
+        proxy != null || network.doh != DohProvider.OFF -> TorrentWay.Bridge
+        else -> TorrentWay.By(TorrentRoute.Direct)
+    }
+}
+
+/** The app's own SOCKS5 server on 127.0.0.1, whose connections are dialed as the app dials ([io.gitlab.marcosfariasdev.tyba.sharedlogic.network.AppNetwork.dialLikeApp]). */
+public interface TorrentBridge {
+    /** Starts it if it is not running and returns the way in. */
+    public suspend fun open(): TorrentRoute.Proxy
+
+    /** Stops it with every connection it carries; does nothing when it is not running. */
+    public suspend fun close()
+}
