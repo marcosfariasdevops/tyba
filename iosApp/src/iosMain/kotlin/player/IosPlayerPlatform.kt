@@ -28,15 +28,12 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
-import platform.Foundation.NSBundle
 import platform.Foundation.NSProcessInfo
 
-/** What libmpv starts with on iOS: the shared rules, the app's own certificate list, and iOS's sound and picture. */
+/** What libmpv starts with on iOS: the shared rules, and iOS's sound and picture. */
 private fun iosOptions(): Map<String, String> {
-    // why: libmpv cannot read the certificates of iOS, so the app carries Mozilla's list; without one no host could be checked
-    val certificates = checkNotNull(NSBundle.mainBundle.pathForResource("cacert", "pem")) { "The certificate list is missing from this app" }
     val simulator = "SIMULATOR_UDID" in NSProcessInfo.processInfo.environment
-    return mpvOptions(certificates) + mapOf(
+    return mpvOptions() + mapOf(
         "vo" to "libmpv",
         // why: the simulator has no video decoder of its own
         "hwdec" to if (simulator) "no" else "videotoolbox",

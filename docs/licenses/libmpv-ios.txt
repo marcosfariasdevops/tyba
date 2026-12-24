@@ -1,5 +1,5 @@
 The iOS app of Tyba (GPL-3.0-or-later) contains these libraries, unchanged, as scripts/ios/libmpv.sh fetches them. The build scripts and the
-patches of all but the last are at https://github.com/mpvkit/MPVKit (tag 1.1.1, LGPL-3.0) and the *-build repositories beside it.
+patches are at https://github.com/mpvkit/MPVKit (tag 1.1.1, LGPL-3.0) and the *-build repositories beside it.
 
 mpv 0.42.0, built without GPL parts      LGPL-2.1-or-later                  https://github.com/mpv-player/mpv
 FFmpeg n9.1, built without GPL parts     LGPL-3.0-or-later                  https://github.com/FFmpeg/FFmpeg
@@ -21,4 +21,3 @@ libdovi 3.3.2                            MIT                                http
 Little CMS 2.17                          MIT                                https://github.com/mm2/Little-CMS
 shaderc 2025.5                           Apache-2.0                         https://github.com/google/shaderc
 MoltenVK 1.4.2                           Apache-2.0                         https://github.com/KhronosGroup/MoltenVK
-Mozilla's certificates, by certifi       MPL-2.0                            https://github.com/certifi/python-certifi

@@ -10,6 +10,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.Track
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.VideoScaleMode
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
@@ -55,7 +56,7 @@ class RoutedMpvEngineTest {
         val e = engine()
         e.load(file(headers = mapOf("user-agent" to "UA", "Referer" to "https://r/")))
         val load = mpv.loads.single()
-        assertEquals("https://h/v.mp4", load.path)
+        assertEquals("http://h:443/v.mp4", load.path)
         assertEquals("http://tyba:one@127.0.0.1:1", load["http-proxy"])
         assertEquals("UA", load["user-agent"])
         assertEquals(listOf("change-list http-header-fields clr \"\"", "change-list http-header-fields append \"Referer: https://r/\""), mpv.commands.filter { "http-header" in it })
@@ -128,7 +129,7 @@ class RoutedMpvEngineTest {
     @Test fun separateAudioIsJoined() {
         val e = engine()
         e.load(file().copy(audioUrl = "https://h/a.webm", startMillis = 1_500))
-        assertEquals(edlOf("https://h/v.mp4", "https://h/a.webm"), mpv.loads.single().path)
+        assertEquals(edlOf("http://h:443/v.mp4", "http://h:443/a.webm"), mpv.loads.single().path)
         assertEquals("+1.5", mpv.loads.single()["start"])
         mpv.playing(2.0)
         e.poll()
@@ -183,19 +184,29 @@ class RoutedMpvEngineTest {
         e.load(MediaSource(hls, StreamKind.HLS, title = "v"))
         e.load(file())
         page.complete(master)
-        assertEquals(listOf("https://h/v.mp4"), mpv.loads.map { it.path })
+        assertEquals(listOf("http://h:443/v.mp4"), mpv.loads.map { it.path })
+    }
+
+    @Test fun theLastFileIsGoneWhileAPlaylistIsFetched() {
+        val e = engine(FakeMpvRoute { awaitCancellation() })
+        e.load(file())
+        assertNotNull(mpv.props["path"])
+        e.load(MediaSource(hls, StreamKind.HLS, title = "v"))
+        assertNull(mpv.props["path"])
+        e.poll()
+        assertNull(e.state.value.error)
     }
 
     @Test fun hlsOpensTheVariantUnderTheCapAndOffersEverySize() {
         val e = engine(FakeMpvRoute { master })
         e.load(MediaSource(hls, StreamKind.HLS, maxHeight = 1080, title = "v"))
-        assertEquals("https://h/v1080.m3u8", mpv.loads.single().path)
+        assertEquals("http://h:443/v1080.m3u8", mpv.loads.single().path)
         assertEquals("4000000", mpv.loads.single()["hls-bitrate"])
         mpv.playing(42.0)
         e.poll()
         assertEquals(listOf(1440, 1080, 720), e.state.value.videoHeights)
         e.setMaxHeight(720)
-        assertEquals("https://h/v720.m3u8", mpv.loads.last().path)
+        assertEquals("http://h:443/v720.m3u8", mpv.loads.last().path)
         assertEquals("+42.0", mpv.loads.last()["start"])
         e.setMaxHeight(720)
         assertEquals(2, mpv.loads.size)
@@ -203,7 +214,7 @@ class RoutedMpvEngineTest {
 
     @Test fun aLiveStreamOpensItsMaster() {
         engine(FakeMpvRoute { master }).load(MediaSource(hls, StreamKind.HLS, live = true, maxHeight = 1080, title = "v"))
-        assertEquals(hls, mpv.loads.single().path)
+        assertEquals("http://h:443/master.m3u8", mpv.loads.single().path)
     }
 
     @Test fun anUnreadableMasterFallsBackToTheTracks() {

@@ -175,6 +175,8 @@ public class RoutedMpvEngine(
             val url = playable(source.url)
             val path = source.audioUrl?.let { edlOf(url, playable(it)) } ?: url
             if (source.kind == StreamKind.HLS && source.audioUrl == null) {
+                // why: a file at its end pauses mpv again when play() comes, and this one would then open paused
+                port.stop()
                 scope.launch { openHls(l, path) }
             } else {
                 open(l, path)
@@ -209,7 +211,7 @@ public class RoutedMpvEngine(
 
     private suspend fun playlistOf(url: String, source: MediaSource): String? = runCatchingExceptions { route.playlist(url, source) }.getOrNull()
 
-    private fun variantPath(l: Loaded): String? = l.vodMaster?.let { hlsOpenPath(it, l.source.url, l.hlsRate, l.source.audioLanguage, l.source.audioOnly) }
+    private fun variantPath(l: Loaded): String? = l.vodMaster?.let { hlsOpenPath(manifestWithoutTls(it), playable(l.source.url), l.hlsRate, l.source.audioLanguage, l.source.audioOnly) }
 
     // why: an empty http-proxy sends mpv out directly, so nothing plays without one
     private fun proxyFor(source: MediaSource): String? = runCatchingExceptions { route.proxy(source) }.getOrNull()?.ifBlank { null }

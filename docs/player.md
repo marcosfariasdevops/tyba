@@ -53,6 +53,7 @@ flowchart TB
     PE --> Mpv["MpvEngine<br/>(desktopApp, libmpv)"]
     PE --> Routed["RoutedMpvEngine<br/>(sharedLogic, player/mpv)"]
     Routed --> Lib["LibMpv<br/>(iosApp, libmpv)"]
+    Lib -->|"http, on this device"| Bridge["TlsBridge<br/>(sharedLogic, AppNetwork's client)"]
     PE --> Fake["FakeEngine<br/>(testing)"]
     Contract["EngineContract<br/>(testing)"] -.-> Mpv
     Contract -.-> Routed
@@ -189,8 +190,8 @@ flowchart LR
 
 The prototype (#1625) plays with libmpv inside the app: the static LGPL libraries of MPVKit, which `scripts/ios/libmpv.sh` fetches by hash, called from Kotlin through the C bindings of mpv_kmp.
 
-- `RoutedMpvEngine` (common, tested on the JVM) holds the desktop engine's rules over `MpvPort`; `LibMpv` is that port, and starts with the first load. Every connection goes through a loopback proxy and TLS is always checked ([network.md](network.md#one-network-for-the-app)); what cannot be played that way ends in `EngineState.error`.
-- Refused: plain `http`, other schemes, and media of an extension's signed-in session, since there is no `SessionMediaBridge`. Through a relay an HLS stream plays without its list of sizes and without rewind.
+- `RoutedMpvEngine` (common, tested on the JVM) holds the desktop engine's rules over `MpvPort`; `LibMpv` is that port, and starts with the first load. Every request goes through a loopback proxy to the app's own client, which checks TLS ([network.md](network.md#one-network-for-the-app)); what cannot be played that way ends in `EngineState.error`.
+- Refused: plain `http`, other schemes, media of an extension's signed-in session, since there is no `SessionMediaBridge`, media through a relay, and a file over 256 MiB from a server that sends it only whole, which Ktor would hold in memory.
 - FFmpeg there has no `silenceremove` and `dynaudnorm`, so `PlayerEngine.audioFilters` is false and Skip silence and Normalize volume are not offered. There are no seek bar frames, picture-in-picture or saved screenshots, and the media colour correction does not reach the picture.
 - Picture: `VideoScreen` draws with OpenGL ES through mpv's render API, on its own queue, into one `PictureView` that moves between the places that show the player. VideoToolbox decodes, 10-bit video as 8-bit; dav1d and FFmpeg decode the rest.
 - Background: the picture stops before the app leaves the screen (`BackgroundVideo` turns `vid` off, as iOS ends an app that draws there) and the sound goes on. A call or unplugged headphones pause; the lock screen shows the title, the position and the controls (`PlaybackSession`).

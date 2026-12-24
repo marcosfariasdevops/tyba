@@ -1,7 +1,7 @@
 #!/bin/sh
 # Fetches the libmpv the iOS app links (docs/player.md): the static libraries of MPVKit 1.1.1 in their LGPL build (mpv 0.42.0, FFmpeg n9.1)
-# for one Apple SDK, and Mozilla's certificate list, which libmpv checks servers against. The first build phase of iosApp/Tyba.xcodeproj
-# runs it. Every file is pinned by its sha256: the archives as MPVKit's Package.swift names them, the list as certifi's commit holds it.
+# for one Apple SDK. The first build phase of iosApp/Tyba.xcodeproj runs it. Every archive is pinned by its sha256, as MPVKit's Package.swift
+# names it.
 # Downloads are only unpacked, never run. Does nothing when <out dir> already holds this version. Needs curl, unzip and shasum or sha256sum.
 # Usage: sh scripts/ios/libmpv.sh iphoneos|iphonesimulator <out dir>
 set -eu
@@ -24,10 +24,6 @@ fetch() { # <sha256> <url> <file>
     curl -fsSL --proto '=https' --retry 3 --retry-all-errors --connect-timeout 20 -o "$3" "$2"
     [ "$(sha "$3" | cut -d' ' -f1)" = "$1" ] || { echo "libmpv.sh: $2 is not the file that was pinned" >&2; exit 1; }
 }
-
-certifi=bf6a4859116b0cba96673893e394298bbe529b1f
-fetch bb92c6ac31c92f4f553bffd6bf093db02c858c23e111b0b4df9bafa3fdbe00d1 \
-    "https://raw.githubusercontent.com/certifi/python-certifi/$certifi/certifi/cacert.pem" "$out/cacert.pem"
 
 archive=$out/download.zip
 while read -r sha256 path; do

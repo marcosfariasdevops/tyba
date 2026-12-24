@@ -9,12 +9,23 @@ import io.ktor.client.plugins.HttpTimeout
 private const val MAX_PLAYLIST_BYTES = 1_000_000L
 private const val PLAYLIST_TIMEOUT_MILLIS = 10_000L
 
+/** How long a server may send nothing in the middle of an answer. */
+private const val STALL_MILLIS = 30_000L
+
 /**
- * mpv on the app's route: a loopback proxy that dials as [network] does (through its proxy, its tunnel or its resolver, and not before the
- * stored settings apply), or the relay of the source. [obstacle] names what keeps the player from working at all, or is null.
+ * mpv on the app's route: a loopback proxy whose requests the app's own client makes (through its proxy, its tunnel or its resolver, and not
+ * before the stored settings apply). [obstacle] names what keeps the player from working at all, or is null.
  */
 public class AppMpvRoute(private val network: AppNetwork, proxies: LoopbackProxies, private val obstacle: () -> String? = { null }) : MpvRoute {
-    private val proxy = proxies.open(network::dialLikeApp)
+    private val bridge by lazy {
+        TlsBridge(
+            network.httpClient {
+                followRedirects = false
+                install(HttpTimeout) { socketTimeoutMillis = STALL_MILLIS }
+            },
+        )
+    }
+    private val proxy = proxies.open(dial = { host, port -> bridge.dial(host, port) })
     private val http by lazy {
         network.httpClient {
             followRedirects = false
@@ -24,9 +35,7 @@ public class AppMpvRoute(private val network: AppNetwork, proxies: LoopbackProxi
 
     override fun refusal(source: MediaSource): String? = routedRefusal(source) ?: obstacle()
 
-    override fun proxy(source: MediaSource): String = source.relay?.url ?: proxy.address()
+    override fun proxy(source: MediaSource): String = proxy.address()
 
-    // why: the app has no client of its own through a relay here, and asking directly would show this device to the server; mpv reads the
-    // playlist through the relay by itself, only without the sizes and the rewind
-    override suspend fun playlist(url: String, source: MediaSource): String? = if (source.relay == null) http.getCapped(url, MAX_PLAYLIST_BYTES, source.headers)?.decodeToString() else null
+    override suspend fun playlist(url: String, source: MediaSource): String? = http.getCapped(url, MAX_PLAYLIST_BYTES, source.headers)?.decodeToString()
 }
