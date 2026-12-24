@@ -93,7 +93,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
 
-/** The OS's own check of the user (ADR 0012). Android asks for the device credential; the desktop has none yet and uses the app's PIN or password. */
+/** The OS's own check of the user (ADR 0012). Android and iOS ask for the device credential; the desktop has none yet and uses the app's PIN or password. */
 interface OsAuth {
     /** False when the OS cannot check the user, e.g. no screen lock is set. */
     fun available(): Boolean
