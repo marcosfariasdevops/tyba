@@ -139,7 +139,7 @@ class OffScreenSyncTest {
             phone.leaves()
             sockets.unplugged = true
             phone.needed.value = true
-            withTimeout(10_000) { sockets.refusals.first { it > 0 } }
+            withTimeout(10_000) { sockets.refusals.first { it > 1 } }
             sockets.unplugged = false
             phone.leaves()
             assertFalse(phone.library.syncHost.deviceSyncAllowed.value)
