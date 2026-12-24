@@ -8,6 +8,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
@@ -17,6 +18,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.pressKey
+import androidx.compose.ui.unit.width
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Capability
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.BrowseSource
 import io.gitlab.marcosfariasdev.tyba.sharedui.TestHost
@@ -108,6 +110,15 @@ class BrowseSearchTest : UiTest() {
         waitForIdle()
         assertEquals(listOf("cats"), submitted.toList())
         assertEquals(false, showing(hasContentDescription("Remove cats from search history")))
+    }
+
+    @Test fun theDockedDropdownIsAsWideAsTheBarItCovers() = runComposeUiTest(1000, 800) {
+        browse(testShell(rail = true))
+        val bar = onNode(hasSetTextAction()).getBoundsInRoot()
+        openSearch()
+        val fields = onAllNodes(hasSetTextAction())
+        val widths = fields.fetchSemanticsNodes().indices.map { fields[it].getBoundsInRoot().width }
+        assertEquals(List(2) { bar.width }, widths)
     }
 
     @Test fun closingWithoutSearchingPutsTheFieldBackToTheLastSearch() = runComposeUiTest(1000, 800) {

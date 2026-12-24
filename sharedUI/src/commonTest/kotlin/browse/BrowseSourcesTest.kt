@@ -37,6 +37,7 @@ import androidx.navigation3.runtime.NavEntry
 import androidx.navigation3.runtime.NavKey
 import androidx.navigation3.ui.NavDisplay
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.browse.CatalogSection
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.browse.movePin
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.InstalledExtension
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Repo
@@ -233,5 +234,20 @@ class BrowseSourcesTest : UiTest() {
         waitForIdle()
         onNode(hasContentDescription("Back") and hasClickAction()).assertExists()
         onNodeWithTag("browse-sources-chip").assertExists()
+    }
+
+    @Test fun aSectionPickedFromTheMoreMenuShowsAndClosesTheMenu() = runComposeUiTest(400, 900) {
+        val sections = (1..7).map { CatalogSection("$it", "Section $it", null) }
+        var shown by mutableStateOf(sections.first())
+        setContent { TestHost(testGraph()) { SectionChips(sections, shown, { it.title }) { shown = it } } }
+        onNodeWithText("Section 7").assertDoesNotExist()
+        onNode(hasContentDescription("More sections") and hasTestTag("chips-more")).performClick()
+        waitForIdle()
+        onNodeWithText("Section 7").performClick()
+        waitForIdle()
+        assertEquals("7", shown.id)
+        // why: the picked one comes into the row, and the ones still waiting show only while the menu is open
+        onNodeWithText("Section 7").assertIsSelected()
+        onNodeWithText("Section 6").assertDoesNotExist()
     }
 }
