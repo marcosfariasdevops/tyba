@@ -6,6 +6,7 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.Item
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.SourcedItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.Pref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefScope
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.optionalStringPref
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.builtins.serializer
@@ -93,6 +94,9 @@ public val BrowseTypePref: Pref<ContentType?> = Pref(
     { it?.name.orEmpty() },
     { s -> ContentType.entries.firstOrNull { it.name == s } },
 )
+
+/** The source whose chosen channels Browse was last on together, in place of a type ([BrowseTypePref]). */
+public val BrowseChannelsPref: Pref<String?> = optionalStringPref("device.browse.channels", PrefScope.DEVICE)
 
 /** What a shelf showed last time: its pin, the section's title as the source gave it, and its type when known. */
 @Serializable

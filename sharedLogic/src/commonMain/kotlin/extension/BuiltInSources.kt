@@ -2,6 +2,7 @@ package io.gitlab.marcosfariasdev.tyba.sharedlogic.extension
 
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentRating
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Creator
+import io.gitlab.marcosfariasdev.tyba.extensionapi.CreatorRef
 import io.gitlab.marcosfariasdev.tyba.extensionapi.CreatorTab
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Detail
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Item
@@ -112,6 +113,10 @@ public class BuiltInSourceRegistry internal constructor(
 
     /** See [BuiltInSources.media]. */
     internal fun media(source: String): MediaSource? = byId[parseSourceKey(source).first]?.media
+
+    /** The creators chosen in each source that has any ([MediaSource.creators]), by its id. */
+    internal val mediaCreators: Flow<Map<String, List<CreatorRef>>>
+        get() = byId.values.mapNotNull { p -> p.media?.let { m -> m.creators.map { p.id to it } } }.let { all -> if (all.isEmpty()) flowOf(emptyMap()) else combine(all) { each -> each.filter { it.second.isNotEmpty() }.toMap() } }
 
     /** Whether the pages of [source], an id or a [sourceKey], may be stored; an extension's always. */
     internal fun keepsPages(source: String): Boolean = byId[parseSourceKey(source).first]?.keepsPages != false

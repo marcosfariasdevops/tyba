@@ -126,6 +126,7 @@ class Navigator(
         moved()
     }
 
+    fun openJointMedia(r: JointMediaRoute) = open(r)
     fun openBrowseResults(r: BrowseResultsRoute) = open(r)
 
     /** Back on the stack: system back through `NavDisplay`, and the ← of a page. */

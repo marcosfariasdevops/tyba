@@ -76,12 +76,16 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.compose.LocalPlatformContext
+import io.gitlab.marcosfariasdev.tyba.extensionapi.Audience
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.CreatorRef
 import io.gitlab.marcosfariasdev.tyba.extensionapi.CreatorTab
 import io.gitlab.marcosfariasdev.tyba.extensionapi.PlaylistRef
 import io.gitlab.marcosfariasdev.tyba.featuresubscriptions.resources.SubscriptionsRes
 import io.gitlab.marcosfariasdev.tyba.featuresubscriptions.resources.a11y_sr_playlist_open
+import io.gitlab.marcosfariasdev.tyba.featuresubscriptions.resources.channel_audience_adult
+import io.gitlab.marcosfariasdev.tyba.featuresubscriptions.resources.channel_audience_general
+import io.gitlab.marcosfariasdev.tyba.featuresubscriptions.resources.channel_audience_mixed
 import io.gitlab.marcosfariasdev.tyba.featuresubscriptions.resources.channel_empty
 import io.gitlab.marcosfariasdev.tyba.featuresubscriptions.resources.channel_local_note
 import io.gitlab.marcosfariasdev.tyba.featuresubscriptions.resources.channel_media
@@ -225,6 +229,7 @@ import io.gitlab.marcosfariasdev.tyba.uicore.resources.subs_unsub_title
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.subs_unsubscribe
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
+import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.koinInject
 import org.koin.compose.viewmodel.koinViewModel
@@ -317,12 +322,13 @@ fun ChannelScreen(route: ChannelRoute, onPlay: (PlayItem) -> Unit, onBack: () ->
     val url = if (info?.hasUploads == true) info.url?.takeIf { it.isNotBlank() } else null
     val openSource: (() -> Unit)? = if (url == null) null else ({ uri.openWeb(url) })
     // why: About waits for the header, as the uploads' tabs beside it do, so the tab row arrives once and whole
-    val about = if (info == null || (text == null && url == null && info.tags.isEmpty() && state.memberOf.isEmpty())) {
+    val about = if (info == null || (text == null && url == null && info.tags.isEmpty() && state.memberOf.isEmpty() && info.media == null)) {
         null
     } else {
         DetailAbout(
             text?.let { DetailSynopsis(it, LinkContext(route.source), viewModel.links, viewModel.menu, onPlay = onPlay) },
-            facts = listOf(DetailFact(DetailFactKind.GROUPS, state.memberOf.map { g -> DetailTag(g.name) { nav.openGroups(GroupsFocus.UserGroup(g.id)) } })),
+            facts = chosenFacts(info, gate.creatorAudience(route.source, route.creatorId), nav::openTelegramChannels) +
+                DetailFact(DetailFactKind.GROUPS, state.memberOf.map { g -> DetailTag(g.name) { nav.openGroups(GroupsFocus.UserGroup(g.id)) } }),
             tags = info.tags.map { DetailTag(it) },
             onOpenSource = openSource,
         )
@@ -360,13 +366,14 @@ fun ChannelScreen(route: ChannelRoute, onPlay: (PlayItem) -> Unit, onBack: () ->
     var viewing by remember { mutableStateOf(false) }
     var focusing by remember { mutableStateOf(false) }
     val searchLabel = stringResource(SubscriptionsRes.string.channel_search)
-    val mediaEnd by viewModel.media.end.collectAsStateWithLifecycle()
-    val mediaMore by viewModel.media.more.collectAsStateWithLifecycle()
-    val mediaView = ChannelMediaView(
-        route.source, route.creatorId, name, avatar, blurred, viewModel.media, media, mediaEnd, mediaMore, mediaLayout.value, gate, find,
-        rememberMediaDays(media.posts, route.source, route.creatorId, gate, find),
-        remember(media.posts, gate) { gate.emptiedBy(media.posts.orEmpty().flatMap { it.pieces }, { route.source }, { it.contentRating }, { route.creatorId }) },
-        ChannelMediaEvents(viewModel.menu, viewModel.links, onPlay, { picture = it }, mediaLayout::set, nav::openDownloads) { viewModel.setSfw(false) },
+    val mediaView = rememberMediaView(
+        route.source,
+        MediaChannel(route.creatorId, name, avatar, blurred),
+        viewModel.media,
+        mediaLayout.value,
+        gate,
+        find,
+        ChannelMediaEvents(viewModel.menu, viewModel.links, onPlay, { picture = it }, mediaLayout::set, nav::openDownloads, { viewModel.setSfw(false) }),
     )
     val uploads = DetailContents(
         stringResource(SubscriptionsRes.string.channel_uploads),
@@ -418,9 +425,7 @@ fun ChannelScreen(route: ChannelRoute, onPlay: (PlayItem) -> Unit, onBack: () ->
         )
     }
 
-    picture?.let { shown ->
-        CoverViewer((shown.picture ?: shown.thumbnail)?.let { sourceImageModel(LocalPlatformContext.current, it, route.source) }, shown.title, null, null, { picture = null })
-    }
+    picture?.let { shown -> PictureViewer(shown, route.source) { picture = null } }
     if (state.linking && !blurred) AddToMediaLinkScreen(sub?.asMember() ?: ChannelRoute(route.source, route.creatorId, info?.name ?: route.name, avatar).asMember()) { viewModel.showLinking(false) }
     if (state.subscribing) {
         val creator = CreatorRef(route.creatorId, info?.name ?: route.name.orEmpty(), info?.avatar ?: route.avatar)
@@ -436,6 +441,20 @@ fun ChannelScreen(route: ChannelRoute, onPlay: (PlayItem) -> Unit, onBack: () ->
             onDismiss = { viewModel.askUnsubscribe(false) },
         )
     }
+}
+
+/** What the person set for a channel chosen in the app itself, which has a media list: what its page opens on and who it is for, each leading to where that is changed ([onChange]). */
+@Composable
+private fun chosenFacts(info: ChannelInfo, audience: Audience?, onChange: () -> Unit): List<DetailFact> {
+    val place = info.media ?: return emptyList()
+    val opensOn = stringResource(if (place == MediaPlace.FIRST) SubscriptionsRes.string.channel_media else SubscriptionsRes.string.channel_uploads)
+    return listOfNotNull(DetailFact(DetailFactKind.OPENS_ON, opensOn, onChange), audience?.let { DetailFact(DetailFactKind.AUDIENCE, stringResource(it.label), onChange) })
+}
+
+private val Audience.label: StringResource get() = when (this) {
+    Audience.GENERAL -> SubscriptionsRes.string.channel_audience_general
+    Audience.MIXED -> SubscriptionsRes.string.channel_audience_mixed
+    Audience.ADULT -> SubscriptionsRes.string.channel_audience_adult
 }
 
 /** The grid of [b]'s open tab, [width] wide. */

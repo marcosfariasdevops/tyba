@@ -50,6 +50,15 @@
     <string name="browse_where_all">todas as fontes</string>
     <string name="browse_type_audiobook">Audiolivros</string>
     <string name="browse_source_no_search">Esta fonte não tem busca</string>
+    <string name="browse_channels">Seus canais</string>
+    <string name="browse_channels_choose">Escolher canais</string>
+    <string name="browse_channels_videos">Vídeos novos</string>
+    <string name="browse_channels_pictures">Fotos novas</string>
+    <string name="browse_channels_all">Mostrar todos os %1$d canais</string>
+    <plurals name="browse_channels_hint">
+        <item quantity="one">Buscar no seu %1$d canal</item>
+        <item quantity="other">Buscar nos seus %1$d canais</item>
+    </plurals>
     <plurals name="browse_results_loaded">
         <item quantity="one">Mostrando %1$d de %2$d resultado carregado</item>
         <item quantity="other">Mostrando %1$d de %2$d resultados carregados</item>

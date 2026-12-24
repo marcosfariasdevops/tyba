@@ -118,6 +118,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.FailedSubscriptionsRoute
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.FeedRoute
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.FloatingPlayer
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.GroupsRoute
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.JointMediaRoute
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.KeyRecording
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LibraryRoute
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalBackgroundChecks
@@ -229,6 +230,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.shell.systemTheme
 import io.gitlab.marcosfariasdev.tyba.sharedui.subscriptions.ChannelScreen
 import io.gitlab.marcosfariasdev.tyba.sharedui.subscriptions.FailedSubscriptionsScreen
 import io.gitlab.marcosfariasdev.tyba.sharedui.subscriptions.GroupsScreen
+import io.gitlab.marcosfariasdev.tyba.sharedui.subscriptions.JointMediaScreen
 import io.gitlab.marcosfariasdev.tyba.sharedui.subscriptions.SubscriptionsScreen
 import io.gitlab.marcosfariasdev.tyba.sharedui.tag.TagScreen
 import io.gitlab.marcosfariasdev.tyba.sharedui.telegram.TelegramChannelsScreen
@@ -559,6 +561,7 @@ fun App(modifier: Modifier = Modifier, desktop: DesktopUi? = null, lock: AppLock
                         entry<TagRoute> { route -> TagScreen(route, onPlay = player::open, onBack = back) }
                         entry<BrowseSourceRoute>(metadata = { browsePage(it.source) }) { route -> BrowseSourceScreen(search, route, onPlay = player::open, onBack = back) }
                         entry<BrowseSectionRoute>(metadata = { browsePage(it.source) }) { route -> BrowseSectionScreen(search, route, onPlay = player::open, onBack = back) }
+                        entry<JointMediaRoute> { route -> JointMediaScreen(route, onPlay = player::open, onBack = back) }
                         entry<BrowseResultsRoute>(metadata = { browsePage(it.source) }) { route -> BrowseResultsScreen(search, route, onPlay = player::open, onBack = back) }
                         entry<FailedSubscriptionsRoute> { FailedSubscriptionsScreen(onBack = back) }
                         entry<TunnelInfoRoute> { TunnelInfoScreen(onBack = back) }

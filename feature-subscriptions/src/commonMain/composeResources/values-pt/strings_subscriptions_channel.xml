@@ -16,6 +16,9 @@
     <string name="channel_search">Pesquisar neste canal</string>
     <string name="channel_search_loaded">A pesquisa cobre só o que já foi carregado</string>
     <string name="channel_media">Mídia</string>
+    <string name="channel_audience_general">Livre</string>
+    <string name="channel_audience_mixed">Misto</string>
+    <string name="channel_audience_adult">Adulto</string>
     <string name="channel_media_all">Tudo</string>
     <string name="channel_media_pictures">Fotos</string>
     <string name="channel_media_videos">Vídeos</string>

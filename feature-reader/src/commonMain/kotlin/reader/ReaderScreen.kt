@@ -443,6 +443,8 @@ private fun Pages(
     val snack = remember { SnackbarHostState() }
     var menu by remember { mutableStateOf<PageMenuTarget?>(null) }
     val pageActions = remember(actions, ready.mayKeep) { if (ready.mayKeep) actions.available() else emptyList() }
+    // why: the pages' gestures keep the lambda they started with, which may be from before the source answered
+    val actionsNow by rememberUpdatedState(pageActions)
     val runAction = { action: PageAction, p: Int ->
         scope.launch {
             val png = pagePng(loader, context, pages.images[p], pages.headers, chapter.source)
@@ -564,7 +566,7 @@ private fun Pages(
         }
         val shown = if (axes == null) known else known.mapIndexed { i, size -> cropped[i] ?: size }
         val drawing = remember(axes, grayscale, invert, watch) { PageDrawing(axes, pageColorFilter(grayscale, invert), watch, scanned) }
-        val onMenu = { target: PageMenuTarget -> if (pageActions.isNotEmpty()) menu = target }
+        val onMenu = { target: PageMenuTarget -> if (actionsNow.isNotEmpty()) menu = target }
         val colPx = columnPx(maxWidth)
         val column = remember(known, colPx) { columnLayout(known, colPx) }
         val end: @Composable () -> Unit = { TransitionPage(true, chapterLabel, ends.end, { around.next?.let { onOpen(it, null) } }, onClose, events.lookNext) }

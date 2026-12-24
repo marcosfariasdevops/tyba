@@ -1,6 +1,7 @@
 package io.gitlab.marcosfariasdev.tyba.sharedui.subscriptions
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -67,8 +68,10 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentRating
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
+import io.gitlab.marcosfariasdev.tyba.extensionapi.CreatorRef
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Item
 import io.gitlab.marcosfariasdev.tyba.featuresubscriptions.resources.SubscriptionsRes
 import io.gitlab.marcosfariasdev.tyba.featuresubscriptions.resources.channel_media_album
@@ -148,6 +151,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.shows
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.channel_failed
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.channel_load_more
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.channel_open
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.channel_tab_empty
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.common_more
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.common_more_options
@@ -181,17 +185,23 @@ class ChannelMediaEvents(
     val onLayout: (MediaLayout) -> Unit,
     val onDownloads: () -> Unit,
     val onSfwOff: () -> Unit,
+    /** Opens a post's channel from a list of several; null on the page of the one that has them all. */
+    val onChannel: ((MediaChannel) -> Unit)? = null,
 )
 
-/** The *Media* section of a channel's page (docs/ui.md): the posts of [list] that the gate and [search] leave, by day. */
+/** Whose a post is; [blurred] where the gate blurs the channel itself, so that nothing names it. */
+@Immutable
+class MediaChannel(val id: String, val name: String, val avatar: String?, val blurred: Boolean)
+
+/** [creator] of [source] as this gate shows it. */
+fun ContentGate.mediaChannel(source: String, creator: CreatorRef): MediaChannel = MediaChannel(creator.id, creator.name, creator.avatar, creatorRating(source, creator.id)?.let { visibility(source, it) } == ContentVisibility.BLUR)
+
+/** The *Media* section of a channel's page (docs/ui.md), or that of several together: the posts of [list] that the gate and [search] leave, by day. */
 @Immutable
 class ChannelMediaView(
     val source: String,
-    val creatorId: String,
-    val name: String,
-    val avatar: String?,
-    /** Whether the page blurs the channel itself, so that nothing here names it. */
-    val nameBlurred: Boolean,
+    /** The channel whose page it is; null for a list of several, whose posts say whose they are. */
+    val channel: MediaChannel?,
     val list: ChannelMedia,
     val state: MediaState,
     val end: ListEnd,
@@ -204,28 +214,46 @@ class ChannelMediaView(
     val hiddenBy: HiddenBy?,
     val events: ChannelMediaEvents,
 ) {
-    fun blurs(piece: MediaPiece): Boolean = blurs(piece.contentRating)
+    fun channelOf(post: MediaPost): MediaChannel = channel ?: gate.mediaChannel(source, post.creator ?: CreatorRef("", ""))
+
+    fun blurs(post: MediaPost, piece: MediaPiece): Boolean = blurs(post, piece.contentRating)
 
     /** Whether what is written with [post] is blurred, as is all that it names. */
-    fun blurs(post: MediaPost): Boolean = post.pieces.any(::blurs) || post.chapter?.contentRating?.let(::blurs) == true
+    fun blurs(post: MediaPost): Boolean = post.pieces.any { blurs(post, it) } || post.chapter?.contentRating?.let { blurs(post, it) } == true
 
-    private fun blurs(rating: ContentRating) = gate.visibility(source, rating, creatorId) == ContentVisibility.BLUR
+    private fun blurs(post: MediaPost, rating: ContentRating) = gate.visibility(source, rating, post.by(channel?.id)) == ContentVisibility.BLUR
 }
+
+/** Who published this post: the one channel of the page, else its own. */
+private fun MediaPost.by(creatorId: String?): String? = creatorId ?: creator?.id
 
 /** What a tap on [piece] of this post plays or reads: a picture of a chapter opens the chapter. */
 private fun MediaPost.itemOf(piece: MediaPiece): Item? = chapter?.takeIf { piece.kind == MediaKind.PICTURE } ?: piece.item
 
+/** The view of [list], which holds the media of [channel], or with null of several channels of [source]. */
+@Composable
+fun rememberMediaView(source: String, channel: MediaChannel?, list: ChannelMedia, layout: MediaLayout, gate: ContentGate, search: ChannelSearch?, events: ChannelMediaEvents): ChannelMediaView {
+    val state by list.state.collectAsStateWithLifecycle()
+    val end by list.end.collectAsStateWithLifecycle()
+    val more by list.more.collectAsStateWithLifecycle()
+    val creatorId = channel?.id
+    val hiddenBy = remember(state.posts, source, creatorId, gate) {
+        gate.emptiedBy(state.posts.orEmpty().flatMap { post -> post.pieces.map { post to it } }, { source }, { it.second.contentRating }, { it.first.by(creatorId) })
+    }
+    return ChannelMediaView(source, channel, list, state, end, more, layout, gate, search, rememberMediaDays(state.posts, source, creatorId, gate, search), hiddenBy, events)
+}
+
 /** The days of [posts] with what [gate] and [search] leave of them; a post none of whose pieces shows is not there. */
 @Composable
-fun rememberMediaDays(posts: List<MediaPost>?, source: String, creatorId: String, gate: ContentGate, search: ChannelSearch?): List<Pair<HistoryDay, List<MediaPost>>> {
+private fun rememberMediaDays(posts: List<MediaPost>?, source: String, creatorId: String?, gate: ContentGate, search: ChannelSearch?): List<Pair<HistoryDay, List<MediaPost>>> {
     val zone = remember { TimeZone.currentSystemDefault() }
     val today = remember(posts) { Clock.System.todayIn(zone) }
     return remember(posts, source, creatorId, gate, search, today) {
         val shown = posts.orEmpty().mapNotNull { post ->
-            val pieces = post.pieces.filter { gate.shows(source, it.contentRating, creatorId) }
+            val pieces = post.pieces.filter { gate.shows(source, it.contentRating, post.by(creatorId)) }
             val whole = pieces.size == post.pieces.size
             // why: the text may be that of a piece the gate hides, and a chapter has all of its pages
-            val left = post.copy(pieces = pieces, text = if (whole) post.text else "", chapter = post.chapter?.takeIf { whole && gate.shows(source, it.contentRating, creatorId) })
+            val left = post.copy(pieces = pieces, text = if (whole) post.text else "", chapter = post.chapter?.takeIf { whole && gate.shows(source, it.contentRating, post.by(creatorId)) })
             left.takeIf { pieces.isNotEmpty() && (search == null || search.finds(left.text, pieces.joinToString(" ") { it.title })) }
         }
         groupByDay(shown, today, zone) { it.publishedAtMillis }
@@ -458,7 +486,7 @@ private fun openerOf(view: ChannelMediaView, post: MediaPost, piece: MediaPiece)
         item != null -> ({ view.events.onPlay(item.toPlayItem(view.source)) })
 
         // why: the viewer shows it as it is, so one that is blurred here does not open
-        piece.kind == MediaKind.PICTURE -> if (view.blurs(piece)) null else ({ view.events.onPicture(piece) })
+        piece.kind == MediaKind.PICTURE -> if (view.blurs(post, piece)) null else ({ view.events.onPicture(piece) })
 
         url != null -> ({ uri.openWeb(url) })
 
@@ -471,7 +499,7 @@ private fun openerOf(view: ChannelMediaView, post: MediaPost, piece: MediaPiece)
 private fun Opens(view: ChannelMediaView, post: MediaPost, piece: MediaPiece, count: Int, shape: Shape, modifier: Modifier = Modifier, content: @Composable BoxScope.() -> Unit) {
     val item = post.itemOf(piece)
     val open = openerOf(view, post, piece)
-    val description = described(piece, view.blurs(piece), count)
+    val description = described(piece, view.blurs(post, piece), count)
     var menu by remember(post.id, piece.id) { mutableStateOf(false) }
     Box(
         modifier.testTag("media-piece").clip(shape)
@@ -486,17 +514,17 @@ private fun Opens(view: ChannelMediaView, post: MediaPost, piece: MediaPiece, co
             .semantics { contentDescription = description },
     ) {
         Box(Modifier.clearAndSetSemantics {}) { content() }
-        if (item != null) ItemMenu(menu, { menu = false }, item.toPlayItem(view.source), view.events.menu, creatorLink = false, blurred = if (item == post.chapter) view.blurs(post) else view.blurs(piece))
+        if (item != null) ItemMenu(menu, { menu = false }, item.toPlayItem(view.source), view.events.menu, creatorLink = view.channel == null, blurred = if (item == post.chapter) view.blurs(post) else view.blurs(post, piece))
     }
 }
 
 /** One post as a square: its first picture with how many it has or how long it is, or the name of a sound or a file. */
 @Composable
-private fun MediaTile(view: ChannelMediaView, post: MediaPost, modifier: Modifier) {
+fun MediaTile(view: ChannelMediaView, post: MediaPost, modifier: Modifier = Modifier) {
     val piece = post.pieces.firstOrNull { it.pictured } ?: post.pieces.first()
     val count = post.pieces.size
     Opens(view, post, piece, count, MaterialTheme.shapes.medium, modifier) {
-        if (piece.pictured) Picture(view, piece, 1f, MaterialTheme.shapes.medium, length = count == 1) else NamedTile(piece, view.blurs(piece))
+        if (piece.pictured) Picture(view, post, piece, 1f, MaterialTheme.shapes.medium, length = count == 1) else NamedTile(piece, view.blurs(post, piece))
         if (count > 1) {
             BadgeBox(Modifier.align(Alignment.TopEnd).padding(6.dp)) {
                 Row(horizontalArrangement = Arrangement.spacedBy(Spacing.xs), verticalAlignment = Alignment.CenterVertically) {
@@ -509,7 +537,7 @@ private fun MediaTile(view: ChannelMediaView, post: MediaPost, modifier: Modifie
 }
 
 @Composable
-private fun Picture(view: ChannelMediaView, piece: MediaPiece, aspect: Float, shape: Shape, length: Boolean = true) = Thumbnail(
+private fun Picture(view: ChannelMediaView, post: MediaPost, piece: MediaPiece, aspect: Float, shape: Shape, length: Boolean = true) = Thumbnail(
     listOfNotNull(piece.thumbnail ?: piece.picture),
     ContentType.VIDEO,
     Modifier.fillMaxWidth(),
@@ -518,7 +546,7 @@ private fun Picture(view: ChannelMediaView, piece: MediaPiece, aspect: Float, sh
     aspect = aspect,
     itemSource = view.source,
     decorative = true,
-    blurred = view.blurs(piece),
+    blurred = view.blurs(post, piece),
     typeBadge = false,
 )
 
@@ -540,10 +568,17 @@ private fun MediaPostCard(view: ChannelMediaView, post: MediaPost, modifier: Mod
 ) {
     Column(Modifier.padding(start = Spacing.lg, end = Spacing.lg, top = Spacing.sm, bottom = Spacing.lg), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
+            val channel = view.channelOf(post)
+            val name = if (channel.blurred) channel.name.masked() else channel.name
+            val open = view.events.onChannel
             // why: the gate that blurs the channel's own page blurs its name here too
-            val masked = view.nameBlurred
-            Avatar(if (masked) view.name.masked() else view.name, view.avatar.takeIf { !masked }, 32.dp, source = view.source)
-            Text(if (masked) view.name.masked() else view.name, Modifier.weight(1f).padding(horizontal = Spacing.md), style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Row(
+                Modifier.weight(1f).clip(MaterialTheme.shapes.small).then(if (open == null) Modifier else Modifier.clickable(onClickLabel = stringResource(CoreRes.string.channel_open), role = Role.Button) { open(channel) }).heightIn(min = 48.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Avatar(name, channel.avatar.takeIf { !channel.blurred }, 32.dp, source = view.source)
+                Text(name, Modifier.weight(1f).padding(horizontal = Spacing.md), style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
             Text(clockTime(post.publishedAtMillis), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             PostMenu(view, post)
         }
@@ -563,7 +598,7 @@ private fun PostMenu(view: ChannelMediaView, post: MediaPost) {
         var open by remember(post.id) { mutableStateOf(false) }
         Box {
             IconAction(Icons.Default.MoreVert, stringResource(CoreRes.string.common_more_options), { open = true })
-            ItemMenu(open, { open = false }, item.toPlayItem(view.source), view.events.menu, creatorLink = false, blurred = view.blurs(post))
+            ItemMenu(open, { open = false }, item.toPlayItem(view.source), view.events.menu, creatorLink = view.channel == null, blurred = view.blurs(post))
         }
     } else if (url != null) {
         val uri = LocalUriHandler.current
@@ -591,7 +626,7 @@ private fun Collage(view: ChannelMediaView, post: MediaPost, pictures: List<Medi
                 row.forEach { piece ->
                     val shape = MaterialTheme.shapes.extraSmall
                     Opens(view, post, piece, 1, shape, Modifier.weight(1f)) {
-                        Picture(view, piece, if (row.size == 1) WHOLE_ASPECT else PART_ASPECT, shape)
+                        Picture(view, post, piece, if (row.size == 1) WHOLE_ASPECT else PART_ASPECT, shape)
                         if (left > 0 && piece == shown.last()) {
                             Box(Modifier.matchParentSize().background(Scrim), contentAlignment = Alignment.Center) { Text(localized("+%d", left), color = OnScrim, style = MaterialTheme.typography.titleMedium) }
                         }
@@ -607,7 +642,7 @@ private fun NamedRow(view: ChannelMediaView, post: MediaPost, piece: MediaPiece)
     Row(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surfaceContainerHigh).padding(Spacing.md), verticalAlignment = Alignment.CenterVertically) {
         Icon(piece.icon, null, Modifier.size(24.dp), tint = MaterialTheme.colorScheme.primary)
         Column(Modifier.weight(1f).padding(start = Spacing.md)) {
-            val blurred = view.blurs(piece)
+            val blurred = view.blurs(post, piece)
             Text(if (blurred) piece.title.masked() else piece.title, Modifier.sfwBlur(blurred), style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
             piece.measure()?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
         }
