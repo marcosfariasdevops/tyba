@@ -70,8 +70,6 @@ internal actual fun aesGcmOpen(key: ByteArray, nonce: ByteArray, tagBits: Int, a
     }
 }
 
-internal actual val argon2idAvailable: Boolean get() = true
-
 internal actual fun argon2idKey(password: String, salt: ByteArray, iterations: Int, memoryKiB: Int, parallelism: Int, keyBytes: Int): ByteArray {
     val params = Argon2Parameters.Builder(Argon2Parameters.ARGON2_id).withVersion(Argon2Parameters.ARGON2_VERSION_13)
         .withIterations(iterations).withMemoryAsKB(memoryKiB).withParallelism(parallelism).withSalt(salt).build()
