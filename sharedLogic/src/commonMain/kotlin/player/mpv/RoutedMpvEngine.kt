@@ -175,6 +175,8 @@ public class RoutedMpvEngine(
             val url = playable(source.url)
             val path = source.audioUrl?.let { edlOf(url, playable(it)) } ?: url
             if (source.kind == StreamKind.HLS && source.audioUrl == null) {
+                // why: a file at its end pauses mpv again when play() comes, and this one would then open paused
+                port.stop()
                 scope.launch { openHls(l, path) }
             } else {
                 open(l, path)
