@@ -64,6 +64,16 @@ internal const val CONNECTION_ESTABLISHED = "HTTP/1.1 200 Connection established
 private const val AUTH_REQUIRED = "HTTP/1.1 407 Proxy Authentication Required\r\nProxy-Authenticate: Basic realm=\"tyba\"\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"
 private const val FORBIDDEN = "HTTP/1.1 403 Forbidden\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"
 
+private const val UNESCAPED = "\"<>[\\]^`{|}"
+private const val HEX = 16
+private val BARE_PERCENT = Regex("%(?![0-9A-Fa-f]{2})")
+
+/** The absolute URI [target] with what [parseUri] does not take after its host escaped: a player asks for an address of a playlist as it is written there. */
+private fun escaped(target: String): String {
+    val path = target.indexOf('/', target.indexOf("://") + "://".length).let { if (it < 0) target.length else it }
+    return target.take(path) + target.drop(path).replace(BARE_PERCENT, "%25").map { if (it in UNESCAPED) "%" + it.code.toString(HEX).uppercase() else it.toString() }.joinToString("")
+}
+
 private fun String.name() = substringBefore(':').trim().lowercase()
 
 /** Reads [head] (without its blank line) as a proxy request that must carry [authorization]; [allowHost] gates its target. */
@@ -73,7 +83,7 @@ internal fun proxyStep(head: String, authorization: String, allowHost: (String) 
     val headers = lines.drop(1).filter { it.isNotEmpty() }
     if (headers.none { it.name() == "proxy-authorization" && it.substringAfter(':').trim() == authorization }) return ProxyStep.Refuse(AUTH_REQUIRED)
     val connect = method == "CONNECT"
-    val uri = if (connect) null else parseUri(target)?.takeIf { it.scheme.equals("http", ignoreCase = true) && !it.host.isNullOrEmpty() }
+    val uri = if (connect) null else (parseUri(target) ?: parseUri(escaped(target)))?.takeIf { it.scheme.equals("http", ignoreCase = true) && !it.host.isNullOrEmpty() }
     val endpoint = when {
         connect -> hostPort(target, 443)
         uri != null -> uri.host.orEmpty().removeSurrounding("[", "]") to (if (uri.port > 0) uri.port else 80)
