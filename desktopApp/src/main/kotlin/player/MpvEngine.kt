@@ -36,10 +36,10 @@ import java.io.File
 import java.net.Proxy
 import kotlin.math.roundToInt
 
-/** libmpv engine. mpv_kmp keeps a process-wide singleton: create one per process. */
 // why: the file is no longer served, and an empty http-proxy would send mpv out directly
 private const val NOBODY = "http://127.0.0.1:1"
 
+/** libmpv engine. mpv_kmp keeps a process-wide singleton: create one per process. */
 class MpvEngine internal constructor(
     private val scope: CoroutineScope,
     private val port: MpvPort,
