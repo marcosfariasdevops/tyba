@@ -250,13 +250,17 @@ public class JlibtorrentEngine(
         /** The engine gave up on the torrent, which happens when it cannot write to the disk. */
         @Volatile private var broken = false
 
+        /** Nothing more is sent until a file is wanted again. */
+        private var silenced = false
+
         private val watching = session.scope.launch {
             while (true) {
                 native {
                     if (session.ended || !handle.isValid) return@native
                     val now = handle.status()
                     status.value = read(now)
-                    if (now.errorCode().isError && !broken) {
+                    // why: a full disk is no error to libtorrent, which then only stops asking for more
+                    if ((now.errorCode().isError || handle.hasFlag(TorrentFlags.UPLOAD_MODE)) && !broken) {
                         broken = true
                         session.news.update { it + 1 }
                     }
@@ -295,6 +299,9 @@ public class JlibtorrentEngine(
         private fun recover() {
             if (!broken || !handle.isValid) return
             handle.swig().clear_error()
+            handle.unsetFlags(TorrentFlags.UPLOAD_MODE)
+            // why: some errors pause it as well
+            if (!silenced) handle.unsetFlags(TorrentFlags.PAUSED)
             broken = false
         }
 
@@ -302,6 +309,7 @@ public class JlibtorrentEngine(
         suspend fun renew(paused: Boolean = false, dropped: List<Place> = emptyList()) {
             if (!handle.isValid) return
             val state = session.stateOf(handle)
+            state.flags(state.flags().and_(TorrentFlags.UPLOAD_MODE.inv()))
             if (paused) state.flags(state.flags().or_(TorrentFlags.PAUSED))
             state.forget(dropped.flatMap { it.pieces })
             // why: a caller cancelled in between would leave every other holder without the torrent
@@ -359,6 +367,7 @@ public class JlibtorrentEngine(
             wanted[place.index] = (wanted[place.index] ?: 0) + 1
             handle.filePriority(place.index, Priority.NORMAL)
             handle.uploadLimit = 0
+            silenced = false
             handle.unsetFlags(TorrentFlags.PAUSED)
         }
 
@@ -436,7 +445,12 @@ public class JlibtorrentEngine(
 
         override suspend fun stopSharing(): Unit = native {
             // why: libtorrent cannot fetch without also offering, so while a file still arrives the rate goes to its lowest instead
-            if (open().status().isFinished) handle.setFlags(TorrentFlags.PAUSED) else handle.uploadLimit = 1
+            if (open().status().isFinished) {
+                silenced = true
+                handle.setFlags(TorrentFlags.PAUSED)
+            } else {
+                handle.uploadLimit = 1
+            }
         }
 
         override suspend fun remove(keepData: Boolean): Unit = withContext(NonCancellable) {

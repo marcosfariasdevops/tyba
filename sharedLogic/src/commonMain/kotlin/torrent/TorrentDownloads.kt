@@ -121,8 +121,10 @@ public class TorrentDownloads internal constructor(
                 count(id, -1)
             }
             return true
+        } catch (e: TorrentNotNowException) {
+            throw e
         } catch (e: IOException) {
-            throw if (e is TorrentNotNowException || ready.first()) e else TorrentNotNowException()
+            throw if (ready.first()) e else TorrentNotNowException()
         }
     }
 
@@ -144,15 +146,17 @@ public class TorrentDownloads internal constructor(
                     written += target
                     withContext(ioDispatcher) { fileSystem.write(target) { writeUtf8(decodeText(fileSystem.read(part) { readByteArray() })) } }
                     subtitle.at(target)
-                } catch (e: IOException) {
-                    // why: the video plays without them; without a network the whole download waits, and goes on from what is here
-                    if (e is TorrentNotNowException) throw e
+                } catch (e: TorrentNotNowException) {
+                    // why: without a network the whole download waits, and goes on from what is here
+                    throw e
+                } catch (_: IOException) {
+                    // why: the video plays without them
                     null
                 } finally {
                     withContext(NonCancellable) { delete(part) }
                 }
             }
-            // why: last, so an app that is closed while the subtitles arrive leaves nothing by a name that no download knows
+            // why: last, so an app that is closed while the subtitles arrive leaves no video by a name that no download knows
             written += video
             move(arrived, video)
             whole = true
