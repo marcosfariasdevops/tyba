@@ -26,7 +26,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.queue.QueueRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.series.SeriesRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.stream.StreamRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.subscriptions.SubscriptionRepository
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.TrackerConfig
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.TrackingRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.views.SavedViewRepository
 import io.gitlab.marcosfariasdev.tyba.sharedui.App
@@ -63,7 +62,7 @@ internal fun desktopTestAppModule(graph: TestGraph, player: PlayerUi, default: C
             single<BackupRepository> { graph.backup }
             single { graph.gatekeeper }
             single { graph.tunnelControl }
-            single { graph.trackerLogin }
+            single { graph.trackerSignIns }
             single { graph.device }
             single<() -> Long>(Clock) { graph.clock }
             single<GroupRepository> { graph.groups }
@@ -102,7 +101,6 @@ internal fun desktopTestAppModule(graph: TestGraph, player: PlayerUi, default: C
             single { graph.startup }
             single { graph.linkResolver }
             single { graph.titles }
-            single { TrackerConfig(emptyMap(), loopback = false) }
         },
     )
 }

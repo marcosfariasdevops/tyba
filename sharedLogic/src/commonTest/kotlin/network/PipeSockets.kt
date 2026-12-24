@@ -66,10 +66,10 @@ internal class PipeSockets(private val names: Map<String, List<List<String>>> = 
         return answers[minOf(turn, answers.size - 1)].map(::resolveLiteral)
     }
 
-    override fun listen(): Listener {
+    override fun listen(port: Int): Listener {
         listening++
         return object : Listener {
-            override val port = 4321
+            override val port = if (port == 0) 4321 else port
 
             override suspend fun accept(): Connection = clients.receiveCatching().getOrNull() ?: throw IOException("the socket is gone")
 
