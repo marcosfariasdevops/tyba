@@ -29,10 +29,12 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.trackTags
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LibrarySection
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ListScrollbar
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalGridMargin
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.SectionButton
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SectionGroup
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SectionItem
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SectionListHeading
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SectionTile
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.SectionTone
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Spacing
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.library_lists
@@ -64,7 +66,7 @@ internal fun LibrarySideList(rows: List<TrackedWork>, selected: LibrarySection, 
     val open = if (selected == LibrarySection.TRACKING && tag == null) LibrarySection.WORKS else selected
     LibraryColumn(Modifier.padding(padding).selectableGroup()) {
         SectionListHeading(stringResource(Res.string.library_media))
-        SectionGroup { mediaSections.forEach { s -> SectionItem(s.name(), s.icon, s == open, { onSelect(s) }, s.count(rows)) } }
+        SectionGroup(SectionTone.PRIMARY) { mediaSections.forEach { s -> SectionItem(s.name(), s.icon, s == open, { onSelect(s) }, count = s.count(rows)) } }
         ListsAndTags(rows, open, tag, onSelect, onTag)
     }
 }
@@ -89,7 +91,7 @@ internal fun LibraryHome(rows: List<TrackedWork>, onSelect: (LibrarySection) -> 
             }
         }
         Box(Modifier.fillMaxWidth().padding(start = margin, end = margin, top = Spacing.md)) { continueRow() }
-        Column(Modifier.padding(horizontal = Spacing.sm)) { ListsAndTags(rows, null, null, onSelect, onTag) }
+        Column(Modifier.padding(horizontal = margin)) { ListsAndTags(rows, null, null, onSelect, onTag) }
     }
 }
 
@@ -105,14 +107,21 @@ private fun LibraryColumn(modifier: Modifier, content: @Composable ColumnScope.(
     }
 }
 
+/** The lists and the user's tags, under the types of media; [open] is the section beside them, null where the list has the window to itself. */
 @Composable
 private fun ListsAndTags(rows: List<TrackedWork>, open: LibrarySection?, tag: String?, onSelect: (LibrarySection) -> Unit, onTag: (String) -> Unit) {
-    SectionListHeading(stringResource(Res.string.library_lists), Modifier.padding(top = Spacing.md))
-    SectionGroup { listSections.forEach { s -> SectionItem(s.name(), s.icon, s == open, { onSelect(s) }) } }
+    SectionListHeading(stringResource(Res.string.library_lists), Modifier.padding(top = Spacing.lg))
+    SectionGroup(SectionTone.TERTIARY) {
+        listSections.forEach { s -> if (open == null) SectionButton(s.name(), s.icon, { onSelect(s) }) else SectionItem(s.name(), s.icon, s == open, { onSelect(s) }) }
+    }
     val tags = trackTags(rows)
     if (tags.isEmpty()) return
-    SectionListHeading(stringResource(Res.string.tracking_tags), Modifier.padding(top = Spacing.md))
-    SectionGroup {
-        tags.forEach { t -> SectionItem(t, Icons.AutoMirrored.Outlined.Label, open == LibrarySection.TRACKING && t == tag, { onTag(t) }, rows.count { t in it.tagList }) }
+    SectionListHeading(stringResource(Res.string.tracking_tags), Modifier.padding(top = Spacing.lg))
+    SectionGroup(SectionTone.SECONDARY) {
+        tags.forEach { t ->
+            val count = rows.count { t in it.tagList }
+            val icon = Icons.AutoMirrored.Outlined.Label
+            if (open == null) SectionButton(t, icon, { onTag(t) }, count = count) else SectionItem(t, icon, open == LibrarySection.TRACKING && t == tag, { onTag(t) }, count = count)
+        }
     }
 }

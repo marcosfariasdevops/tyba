@@ -285,6 +285,7 @@ fun <K : Any> ListDetail(
     info: WindowAdaptiveInfo = currentWindowAdaptiveInfoV2(),
     backOnTwoPanes: Boolean = false,
     cardGap: Dp? = null,
+    listOnChrome: Boolean = false,
     list: @Composable (ListDetailPane) -> Unit,
     detail: @Composable (key: K?, pane: ListDetailPane) -> Unit,
 ) {
@@ -327,7 +328,8 @@ fun <K : Any> ListDetail(
         scaffoldState = navigator.scaffoldState,
         listPane = {
             AnimatedPane(Modifier.testTag("$tag-list-pane").then(if (twoPane) Modifier.preferredWidth(listWidth) else Modifier)) {
-                paneCard { BoxWithConstraints(Modifier.fillMaxSize()) { list(ListDetailPane(maxWidth, twoPane, null, reach)) } }
+                val listCard: @Composable (@Composable () -> Unit) -> Unit = if (listOnChrome && twoPane) ({ content -> Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surfaceContainer, content = content) }) else paneCard
+                listCard { BoxWithConstraints(Modifier.fillMaxSize()) { list(ListDetailPane(maxWidth, twoPane, null, reach)) } }
             }
         },
         detailPane = {

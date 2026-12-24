@@ -64,6 +64,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.SfwItem
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Sizes
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Spacing
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SwipeToRemove
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.barColour
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberActionRunner
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.removeWithUndo
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.show
@@ -140,6 +141,7 @@ internal fun LibraryScreen(
             listWidth = Sizes.sideNav,
             anchors = LibraryPaneAnchors,
             cardGap = Spacing.sm,
+            listOnChrome = true,
             list = { pane ->
                 val padding = PaddingValues(start = Spacing.sm, end = maxOf(Spacing.sm, pane.handleReach), bottom = Spacing.xs)
                 Column(Modifier.fillMaxSize()) {
@@ -147,7 +149,7 @@ internal fun LibraryScreen(
                     val openBookFile = rememberBookFilePicker(viewModel::importBook) { hash, title -> nav.openSeries(SeriesRoute(LOCAL_SOURCE, hash, title)) }
                     // why: a card's title starts where the icons and headings under it do; a phone's tiles start at the window's margin, as its title does
                     CompositionLocalProvider(LocalGridMargin provides if (pane.twoPane) Spacing.xl else margin) {
-                        AppBar(stringResource(Res.string.nav_library)) {
+                        AppBar(stringResource(Res.string.nav_library), container = if (pane.twoPane) MaterialTheme.colorScheme.surfaceContainer else barColour()) {
                             if (!pane.twoPane) {
                                 val all = stringResource(LibrarySection.WORKS.label).replaceFirstChar { it.lowercase() }
                                 SearchAction(stringResource(Res.string.tracking_search, all), Modifier.testTag("library-search")) {
@@ -198,10 +200,10 @@ internal fun LibraryScreen(
     }
 }
 
-// why: the list pane's width snaps to the side list's width or a wider one
+// why: the list pane's width snaps to the side list's width or a narrower one
 private val LibraryPaneAnchors = listOf(
+    PaneExpansionAnchor.Offset.fromStart(Sizes.sideNav - 56.dp),
     PaneExpansionAnchor.Offset.fromStart(Sizes.sideNav),
-    PaneExpansionAnchor.Offset.fromStart(320.dp),
 )
 
 private val BOOK_FILE_EXTENSIONS = setOf("epub", "fb2", "md", "markdown", "txt")
