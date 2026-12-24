@@ -63,8 +63,8 @@ stateDiagram-v2
 | HTTP proxy or DNS-over-HTTPS | Through a loopback SOCKS5 server that dials as `AppNetwork` does |
 | Proxy or tunnel down, or an invalid resolver | Not at all |
 
-- TDLib takes a proxy only after it has started, and connects at once by itself. So it starts with no network, gets the route, and only then goes online. A change of route goes offline first too, and drops the proxies TDLib had stored. A client that cannot change its route stops.
-- Once TDLib has been connecting for 5 seconds behind a proxy that answers, it looks for Telegram's addresses at Google and other hosts, past the proxy. No option stops this, so the adapter takes it offline and online again after 4 seconds. A proxy too slow for Telegram to answer in that time does not connect.
+- TDLib takes a proxy only after it has started, and connects at once by itself. So it starts with no network, gets the route, and only then goes online. A change of route goes offline first too, and drops the proxies TDLib had stored. A client that cannot change its route or go offline stops, with the account still connected.
+- Once TDLib has been connecting for 5 seconds behind a proxy that answers, it looks for Telegram's addresses at Google and other hosts, past the proxy. No option stops this, so the adapter takes it offline and online again after 4 seconds. A proxy too slow for Telegram to answer in that time does not connect. The adapter's 4 seconds stop while the device sleeps and TDLib's 5 do not, so a device that sleeps in the middle may ask Google once.
 - With no proxy it asks the system's DNS, which is why DNS-over-HTTPS needs the loopback server. When it cannot connect it also asks Google for Telegram's addresses.
 
 ## Telegram's terms

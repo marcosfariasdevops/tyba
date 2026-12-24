@@ -32,8 +32,14 @@ public sealed interface TelegramStep {
 
     public data object SignedIn : TelegramStep
 
-    /** The run is over: it was stopped, or the session was ended, here or from another device. */
+    /** The session was ended, here or from another device, and the run with it. */
     public data object Over : TelegramStep
+
+    /** The run is over and the session, if there is one, is not: this device stopped it, or it could not go on. */
+    public data object Stopped : TelegramStep
+
+    /** Whether the run is over, so nothing can be asked of it. */
+    public val isLast: Boolean get() = this == Over || this == Stopped
 }
 
 /** How a sign-in code travels. */

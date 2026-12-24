@@ -54,6 +54,9 @@ public class TdlTelegramClient private constructor(private val client: TdlClient
     private val scope = CoroutineScope(SupervisorJob() + dispatcher)
     override val step: MutableStateFlow<TelegramStep> = MutableStateFlow(TelegramStep.Starting)
     private var opened = false
+
+    /** True once TDLib gives the session up, asked to or because Telegram ended it; it closes the same way when it only stops. */
+    private var ending = false
     private val routing = Mutex()
     private var behindProxy = false
 
@@ -125,7 +128,7 @@ public class TdlTelegramClient private constructor(private val client: TdlClient
                 if (withTimeoutOrNull(PROXY_PATIENCE) { connecting.first { !it } } == null) startOver()
             }
         } catch (_: TelegramException) {
-            // why: a client that cannot be taken offline must not go on
+            // why: a client that cannot be taken offline must not go on. The account stays connected, and the next use starts another
             client.close()
         }
     }
@@ -165,11 +168,11 @@ public class TdlTelegramClient private constructor(private val client: TdlClient
 
     override suspend fun stop() {
         // why: TDLib answers a close with its last state, and only then are its files free. Before its parameters it has none open
-        if (opened && step.value != TelegramStep.Over) {
+        if (opened && !step.value.isLast) {
             client.close()
-            withTimeoutOrNull(STOP_WAIT) { step.first { it == TelegramStep.Over } }
+            withTimeoutOrNull(STOP_WAIT) { step.first { it.isLast } }
         }
-        step.value = TelegramStep.Over
+        if (!step.value.isLast) step.value = TelegramStep.Stopped
         scope.cancel()
     }
 
@@ -187,9 +190,11 @@ public class TdlTelegramClient private constructor(private val client: TdlClient
         is AuthorizationStateReady -> TelegramStep.SignedIn
 
         // why: the files are still in use until the closed state
-        is AuthorizationStateLoggingOut, is AuthorizationStateClosing -> step.value
+        is AuthorizationStateLoggingOut -> step.value.also { ending = true }
 
-        is AuthorizationStateClosed -> TelegramStep.Over
+        is AuthorizationStateClosing -> step.value
+
+        is AuthorizationStateClosed -> if (ending) TelegramStep.Over else TelegramStep.Stopped
 
         else -> TelegramStep.Unsupported
     }

@@ -98,8 +98,12 @@ public class Telegram(
         if (key == prefs.prefValue(TelegramKeyPref)) return
         signOut()
         withContext(NonCancellable) {
-            lock.withLock { run?.let { end(it) } }
-            prefs.set(TelegramKeyPref, key)
+            lock.withLock {
+                run?.let { end(it) }
+                // why: a sign-in may have finished since, and no session may outlive the key it was made with
+                if (prefs.prefValue(TelegramSessionPref) != null) forget(elsewhere = false)
+                prefs.set(TelegramKeyPref, key)
+            }
         }
     }
 
@@ -121,8 +125,8 @@ public class Telegram(
                 clear()
                 start(key, storageKey).also { now = it }
             }
-            val last = started.client.step.onEach { signing.value = it }.first { it == TelegramStep.SignedIn || it == TelegramStep.Over }
-            if (last == TelegramStep.Over) throw TelegramSignedOutException()
+            val last = started.client.step.onEach { signing.value = it }.first { it == TelegramStep.SignedIn || it.isLast }
+            if (last.isLast) throw TelegramSignedOutException()
             withContext(NonCancellable) {
                 val account = started.client.account()
                 lock.withLock {
@@ -196,7 +200,7 @@ public class Telegram(
         try {
             if (now.client.step.first { it != TelegramStep.Starting } != TelegramStep.SignedIn) {
                 lose(now)
-                // why: a run can also stop because it could not change its route, and the account is still connected then
+                // why: a run can also stop by itself, and the account is still connected then
                 throw if (prefs.prefValue(TelegramSessionPref) == null) TelegramSignedOutException() else TelegramException(TelegramRefusal.Other)
             }
             return block(now.client)
@@ -213,6 +217,8 @@ public class Telegram(
     private suspend fun hold(): Run = lock.withLock {
         val session = prefs.prefValue(TelegramSessionPref) ?: throw TelegramSignedOutException()
         val key = prefs.prefValue(TelegramKeyPref) ?: throw TelegramSignedOutException()
+        // why: nobody noticed yet that this one stopped by itself
+        run?.let { if (it.client.step.value == TelegramStep.Stopped) end(it) }
         val now = run ?: try {
             start(key, Base64.decode(session.storageKey))
         } catch (e: TelegramException) {
@@ -247,7 +253,7 @@ public class Telegram(
         run = next
         next.following = scope.launch {
             launch { network.changes.collect { move(next, telegramWay(it)) } }
-            next.client.step.first { it == TelegramStep.Over }
+            next.client.step.first { it.isLast }
             lose(next)
         }
         return next
@@ -277,12 +283,14 @@ public class Telegram(
         }
     }
 
-    /** The session is gone without this device having ended it, or right after it did. */
+    /** The run ended by itself, and with it the session unless the client only stopped. */
     private suspend fun lose(now: Run) = withContext(NonCancellable) {
         lock.withLock {
             if (run !== now) return@withLock
+            // why: a client that only stopped leaves the account connected, and the next use starts another
+            val stopped = now.client.step.value == TelegramStep.Stopped
             end(now)
-            if (prefs.prefValue(TelegramSessionPref) == null) return@withLock
+            if (stopped || prefs.prefValue(TelegramSessionPref) == null) return@withLock
             forget(elsewhere = !now.leaving)
         }
     }
