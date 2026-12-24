@@ -163,10 +163,46 @@ jobs:
           GH_REPO: ${{ github.repository }}
         run: sh scripts/release/github.sh "$CI_COMMIT_TAG" dist/*
 
-  # why: the home page reads its version and download links when it is built, and a release published with GITHUB_TOKEN starts no other
-  # workflow, so this one asks for a new build once every file is attached (#1715)
+  # The app's screens for the home page and the README, recorded from the tagged code in each of the page's languages (docs/site.md)
+  captures:
+    needs: gate
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      # why: a checkout of a tag can leave it lightweight; the annotated tag holds the release notes (github.sh)
+      - name: tags
+        run: git fetch -q --force --tags origin
+      - uses: ./.github/actions/gradle
+        with:
+          cache: 'false'
+      # why: Skia needs the X11 and OpenGL libraries (as in ci.yml's goldens job), and the Chinese captures a font with its characters
+      - name: libraries
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq --no-install-recommends libgl1 libx11-6 libxext6 libxrender1 libxtst6 libxi6 fonts-noto-cjk >/dev/null
+      - name: record
+        run: |
+          ./gradlew -q :sharedUI:recordCaptures
+          mkdir -p dist
+          zip -q -j "dist/tyba-${CI_COMMIT_TAG#v}-captures.zip" sharedUI/build/captures/*/*.png
+      - name: upload
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: sh scripts/release/github.sh "$CI_COMMIT_TAG" dist/*
+
+  # why: the home page reads its version, download links and captures when it is built, and a release published with GITHUB_TOKEN starts no
+  # other workflow, so this one asks for a new build once every file is attached (#1715)
   site:
-    needs: [packages, desktop, flatpak]
+    needs: [packages, desktop, flatpak, captures]
+    # why: without new captures the page falls back to the ones in site/src/assets, which is no reason to keep offering the older version
+    if: ${{ !cancelled() && needs.packages.result == 'success' && needs.desktop.result == 'success' && needs.flatpak.result == 'success' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:

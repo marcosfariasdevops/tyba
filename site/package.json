@@ -8,6 +8,7 @@
   },
   "scripts": {
     "dev": "astro dev",
+    "captures": "node src/captures.ts",
     "build": "astro build",
     "test": "node --test"
   },
