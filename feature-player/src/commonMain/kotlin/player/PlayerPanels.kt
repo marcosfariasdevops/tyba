@@ -210,13 +210,13 @@ fun BoxScope.HudPanel(tab: PlayerDrawerTab?, panels: HudPanels, sheet: Boolean, 
     val lists = panels.tracks.c.audioMenu && panels.tracks.c.subtitlesMenu && room >= TWO_LISTS
     AnimatedVisibility(
         shown != null,
-        Modifier.align(Alignment.BottomEnd).padding(end = inset, bottom = if (over < PANEL_LEAST) HUD_INSET else inset + bar + Spacing.sm),
+        modifier.align(Alignment.BottomEnd).padding(end = inset, bottom = if (over < PANEL_LEAST) HUD_INSET else inset + bar + Spacing.sm),
         enter = if (reduce) EnterTransition.None else fadeIn() + slideInHorizontally { it / 8 },
         exit = if (reduce) ExitTransition.None else slideOutHorizontally { it / 8 } + fadeOut(),
     ) {
         val wide = last == PlayerDrawerTab.TRACKS && lists
         Surface(
-            modifier.width(minOf(room, if (wide) PANEL_WIDE else PANEL)).heightIn(max = height).testTag("player-hud-drawer").pointerHoverIcon(PointerIcon.Default).pointerInput(Unit) { detectTapGestures {} },
+            Modifier.width(minOf(room, if (wide) PANEL_WIDE else PANEL)).heightIn(max = height).testTag("player-hud-drawer").pointerHoverIcon(PointerIcon.Default).pointerInput(Unit) { detectTapGestures {} },
             shape = MaterialTheme.shapes.extraLarge,
             color = MaterialTheme.colorScheme.surfaceContainer,
             contentColor = MaterialTheme.colorScheme.onSurface,

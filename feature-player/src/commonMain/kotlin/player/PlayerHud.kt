@@ -389,8 +389,10 @@ private fun HudSeekBar(n: NowPlaying, es: EngineState, live: Boolean, marks: Hud
 
 /** The sleep timer's time left and the A-B loop, while they are on. */
 @Composable
-private fun HudRunning(timer: HudTimer, loop: AbLoop, onClearLoop: () -> Unit, ground: Modifier = Modifier) {
+private fun HudRunning(timer: HudTimer, loop: AbLoop, onClearLoop: () -> Unit, onPicture: Boolean = false) {
     if (timer.state != SleepState.Off) {
+        // why: a phone's upright controls have no bar behind them
+        val ground = if (onPicture) Modifier.background(hudGround(), CircleShape).padding(horizontal = Spacing.sm, vertical = Spacing.xs) else Modifier
         Text(timer.label, Modifier.padding(start = Spacing.sm).then(ground).semantics { contentDescription = timer.description }, maxLines = 1, style = MaterialTheme.typography.labelMedium)
     }
     AbLoopChip(loop, onClearLoop, Modifier.padding(start = Spacing.xs))
@@ -484,7 +486,7 @@ fun HudUprightBar(
         Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
             // why: on the page the chapters are a tap away under the video, in fullscreen nothing else leads to them
             if (fullscreen) HudChapter(es, marks.chapters, on.onChapters)
-            HudRunning(timer, marks.abLoop, controller::clearAbLoop, Modifier.background(hudGround(), CircleShape).padding(horizontal = Spacing.sm, vertical = Spacing.xs))
+            HudRunning(timer, marks.abLoop, controller::clearAbLoop, onPicture = true)
         }
         Box(Modifier.floats(CircleShape)) { PanelButton(panelOpen, on.onPanel) }
         Box(Modifier.floats(CircleShape)) { FullscreenButton(fullscreen, on.onFullscreen) }

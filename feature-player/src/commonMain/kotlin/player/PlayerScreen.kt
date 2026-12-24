@@ -382,7 +382,7 @@ fun PlayerScreen(player: PlayerUi, onCollapse: () -> Unit, modifier: Modifier = 
 
     var focusInPanel by remember { mutableStateOf(false) }
     // why: the control that had the focus goes with its panel, and without one the player's keys would reach nothing
-    LaunchedEffect(s.drawerTab) { if (s.drawerTab == null && focusInPanel) focus.requestFocus() }
+    SideEffect(s.drawerTab) { if (s.drawerTab == null && focusInPanel) focus.requestFocus() }
     val keys = modifier
         .onFocusChanged { focusInPage = it.hasFocus }
         .focusRequester(focus)
