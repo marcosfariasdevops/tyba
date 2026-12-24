@@ -33,6 +33,7 @@ import io.gitlab.marcosfariasdev.tyba.uicore.resources.notify_channel_mode
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.notify_mode_always
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.notify_mode_default
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.notify_mode_never
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.notify_unavailable
 import org.jetbrains.compose.resources.stringResource
 
 val NotifyMode.icon: ImageVector
@@ -51,9 +52,16 @@ fun NotifyMode.label(): String = stringResource(
     },
 )
 
-/** The three states of a channel's bell as menu rows, [current] checked; a row closes the menu with [dismiss] and hands its mode to [onPick]. */
+/**
+ * The three states of a channel's bell as menu rows, [current] checked; a row closes the menu with [dismiss] and hands its mode to [onPick].
+ * Where nothing can notify ([LocalBackgroundChecks]), one disabled row says so in their place.
+ */
 @Composable
 fun NotifyMenuItems(current: NotifyMode, onPick: (NotifyMode) -> Unit, dismiss: () -> Unit) {
+    if (!LocalBackgroundChecks.current) {
+        DropdownMenuItem({ Text(stringResource(CoreRes.string.notify_unavailable)) }, {}, leadingIcon = { Icon(Icons.Default.NotificationsOff, null) }, enabled = false)
+        return
+    }
     listOf(NotifyMode.DEFAULT, NotifyMode.ALWAYS, NotifyMode.NEVER).forEach { mode ->
         DropdownMenuItem(
             { Text(stringResource(CoreRes.string.notify_channel_mode, mode.label())) },
