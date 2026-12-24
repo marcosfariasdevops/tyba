@@ -118,11 +118,16 @@ internal class TelegramArrival(
     /** Reads that failed since one last worked: what they lose arrives again, which must not count as going on. */
     @Volatile private var failedReads = 0
 
-    override suspend fun open(range: LongRange): ArrivingReader {
+    override suspend fun open(range: LongRange): ArrivingReader = open(range, behind = false)
+
+    /** Like [open], for a reader that goes on only with what those who play leave. */
+    suspend fun openBehind(range: LongRange): ArrivingReader = open(range, behind = true)
+
+    private suspend fun open(range: LongRange, behind: Boolean): ArrivingReader {
         starting.withLock { if (keeping == null && !now.value.closed) keeping = scope.launch { keep() } }
         // why: it may have closed in between, with nothing to cancel yet
         if (now.value.closed) keeping?.cancel()
-        return Reader(minOf(range.last + 1, size))
+        return Reader(minOf(range.last + 1, size), behind)
     }
 
     private fun wake() = now.update { it.copy(news = it.news + 1) }
@@ -218,11 +223,21 @@ internal class TelegramArrival(
         if (next >= reader.end || ready >= rules.ahead / 2 || reader.done) return@withLock
         val other = aim.value
         if (other != null) {
-            // why: a reader that has something to read, or that already had its turn, leaves the fetch to who asked last
-            if (waited || ready > 0) return@withLock
+            // why: who plays takes the fetch from who saves, also after a wait, and never the other way round; among equals, a reader that has
+            // something to read, or that already had its turn, leaves it to who asked last
+            if (reader.behind && !other.by.behind) return@withLock
+            if ((waited || ready > 0) && other.by.behind == reader.behind) return@withLock
             if (next in other.range && next - other.range.first - here.ready(other.range.first) <= rules.near) return@withLock
         }
         aim.value = Aim(next until minOf(reader.end, next + rules.ahead), reader)
+    }
+
+    // why: a player and a download may both hit the same loss, which counts once
+    private suspend fun lose(here: TelegramFile, error: IOException) = steering.withLock {
+        if (lost.value?.file !== here) {
+            failedReads++
+            lost.value = Lost(here, error)
+        }
     }
 
     /** Deletes what is here of it, unless some of it is being fetched. */
@@ -239,7 +254,7 @@ internal class TelegramArrival(
         keeping?.cancel()
     }
 
-    private inner class Reader(val end: Long) : ArrivingReader {
+    private inner class Reader(val end: Long, val behind: Boolean) : ArrivingReader {
         @Volatile var done = false
             private set
 
@@ -257,8 +272,7 @@ internal class TelegramArrival(
                         steer(this, here, position, ready, waited)
                         if (ready > 0) here.read(position, minOf(ready, into.size.toLong(), end - position).toInt()) else null
                     } catch (e: IOException) {
-                        failedReads++
-                        lost.value = Lost(here, e)
+                        lose(here, e)
                         null
                     }
                     if (read != null && read.isNotEmpty()) {

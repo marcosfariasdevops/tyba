@@ -18,7 +18,9 @@ import kotlin.time.measureTimedValue
 
 /** The real library, offline; a sign-in needs a person's account. */
 class TdlTelegramClientTest : TelegramClientContract() {
-    override fun client(): TelegramClient = TdlTelegramClient.create()
+    private val clients = TdlTelegramClient.Factory { it.toFile().usableSpace }
+
+    override fun client(): TelegramClient = clients.create()
 
     @Test fun whatTelegramRefusesIsSaidInTheAppsWords() {
         mapOf(
@@ -72,7 +74,7 @@ class TdlTelegramClientTest : TelegramClientContract() {
     // why: past 5 seconds TDLib asks Google for Telegram's addresses, outside the proxy. The connections it makes there cannot be seen from here, but the restart that stops them can
     @Test fun aProxyBehindWhichTelegramIsSilentIsTriedAgainBeforeTheLibraryLooksElsewhere() {
         val folder = Files.createTempDirectory("tyba-telegram")
-        val client = TdlTelegramClient.create()
+        val client = clients.create()
         ServerSocket(0, 1, InetAddress.getLoopbackAddress()).use { server ->
             server.soTimeout = 20_000
             var kept: Result<Duration>? = null
