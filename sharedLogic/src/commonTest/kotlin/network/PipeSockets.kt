@@ -45,6 +45,15 @@ internal class PipeSockets(private val names: Map<String, List<List<String>>> = 
     var listening = 0
     var listenerClosed = false
 
+    /** Each address listened on, in order, as `address:port`. */
+    val listenedOn = mutableListOf<String>()
+
+    /** The addresses nobody can listen on, as `address:port`: another program has the port, or the device lacks the address. */
+    val taken = mutableSetOf<String>()
+
+    /** How many listeners are open. */
+    var open = 0
+
     override suspend fun connect(address: IpAddress, port: Int): Connection {
         tried += "${address.hostAddress}:$port"
         when (peers[address.hostAddress] ?: Peer.ACCEPTS) {
@@ -66,15 +75,20 @@ internal class PipeSockets(private val names: Map<String, List<List<String>>> = 
         return answers[minOf(turn, answers.size - 1)].map(::resolveLiteral)
     }
 
-    override fun listen(port: Int): Listener {
+    override fun listen(port: Int, address: String): Listener {
+        val at = "$address:$port"
+        if (at in taken) throw IOException("cannot listen on $at")
         listening++
+        listenedOn += at
+        open++
         return object : Listener {
             override val port = if (port == 0) 4321 else port
 
             override suspend fun accept(): Connection = clients.receiveCatching().getOrNull() ?: throw IOException("the socket is gone")
 
             override fun close() {
-                listenerClosed = true
+                open--
+                listenerClosed = open == 0
             }
         }
     }

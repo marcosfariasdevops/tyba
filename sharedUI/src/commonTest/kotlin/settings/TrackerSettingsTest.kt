@@ -112,6 +112,17 @@ class TrackerSettingsTest : UiTest() {
         onNodeWithTag("tracker-disconnect-anilist").assertDoesNotExist()
     }
 
+    @Test fun aSignedOutAccountThatFailsToSignInSaysSo() = runComposeUiTest {
+        val graph = graph(FakeLoopbackRedirects { null })
+        runBlocking {
+            graph.prefs.set(trackerClientIdPref(TrackerService.ANILIST), "31482")
+            graph.prefs.set(trackerAccountPref(TrackerService.ANILIST), TrackerAccount("t", null, 9, "Ann", "31482", needsLogin = true))
+        }
+        screen(graph)
+        onNodeWithTag("tracker-connect-anilist").performScrollTo().performClick()
+        waitUntil { onAllNodesWithText("Sign-in did not finish. Try again.").fetchSemanticsNodes().size == 1 }
+    }
+
     @Test fun aSignedInAccountCanBeDisconnected() = runComposeUiTest {
         val graph = testGraph()
         val pref = trackerAccountPref(TrackerService.ANILIST)
