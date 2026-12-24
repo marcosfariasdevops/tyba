@@ -8,6 +8,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
@@ -35,6 +36,7 @@ import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.test.waitUntilAtLeastOneExists
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.navigationevent.DirectNavigationEventInput
 import androidx.navigationevent.compose.LocalNavigationEventDispatcherOwner
@@ -331,6 +333,34 @@ class FeedShellUiTest : UiTest() {
         }
         assertEquals(chip, bounds("feed-views-action"))
         assertTrue(chip.right < bounds("feed-media-AUDIOBOOKS").left)
+    }
+
+    @Test fun aRightToLeftRowStartsWithTheViewsAtTheRight() = runComposeUiTest(1300, 900) {
+        setContent {
+            TestHost(everyFamily(), shell = testShell(rail = true)) {
+                CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) { FeedScreen({}, onOpenSubscriptions = {}) }
+            }
+        }
+        waitUntilAtLeastOneExists(hasTestTag("feed-media-VIDEOS"))
+        val view = onNodeWithContentDescription("View").getUnclippedBoundsInRoot()
+        assertTrue(bounds("feed-media-all").right < bounds("feed-views-action").left)
+        assertTrue(bounds("feed-media-VIDEOS").right < bounds("feed-media-all").left)
+        assertTrue(bounds("feed-filter-action").right <= view.left && view.right < bounds("feed-media-VIDEOS").left)
+    }
+
+    @Test fun largeTextOnAPhoneKeepsTheViewsAndTheButtonsWhileTheMediaScroll() = runComposeUiTest(411, 891) {
+        setContent {
+            TestHost(everyFamily()) {
+                CompositionLocalProvider(LocalDensity provides Density(LocalDensity.current.density, fontScale = 2f)) { FeedScreen({}, onOpenSubscriptions = {}) }
+            }
+        }
+        waitUntilAtLeastOneExists(hasTestTag("feed-media-VIDEOS"))
+        val chip = bounds("feed-views-action")
+        val view = onNodeWithContentDescription("View").getUnclippedBoundsInRoot()
+        assertTrue(chip.left >= 0.dp && chip.right < view.left)
+        assertTrue(view.right <= bounds("feed-filter-action").left && bounds("feed-filter-action").right <= 411.dp)
+        onNodeWithTag("feed-media-VIDEOS").performScrollTo().performClick()
+        waitUntil { onAllNodes(hasTestTag("feed-media-VIDEOS") and SemanticsMatcher.expectValue(SemanticsProperties.Selected, true)).fetchSemanticsNodes().isNotEmpty() }
     }
 
     @Test fun aWideRowHasTheViewsFirstAndViewBesideFilters() = runComposeUiTest(1300, 900) {
