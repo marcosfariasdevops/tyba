@@ -2,15 +2,10 @@ name: ios
 
 # Builds the iOS prototype (#1625): the Kotlin framework of :iosApp, which only links on macOS, the Swift app around it for the simulator and
 # for a device, and a start on a simulator with a screenshot. The .ipa is not signed, so it installs only through a tool that signs it with the
-# user's own certificate and profile; the simulator's app is signed ad hoc, which takes no certificate. No gate waits for it: it runs by hand, and on a pull request that changes the shell or this file.
+# user's own certificate and profile; the simulator's app is signed ad hoc, which takes no certificate. No gate waits for it: it runs by hand only (`gh workflow run ios.yml --ref <branch>`), since macOS
+# runners are few.
 on:
   workflow_dispatch:
-  pull_request:
-    paths:
-      - 'iosApp/**'
-      - 'scripts/ios/**'
-      - '.github/workflows/ios.yml'
-      - '!**/AGENTS.md'
 
 # why: macOS runners are few, and a newer push makes the older app moot
 concurrency:
