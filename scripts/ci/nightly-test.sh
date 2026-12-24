@@ -70,5 +70,110 @@ if [ "$got" != "$want" ]; then
     failed=1
 fi
 
+# report <open issues as JSON> <conclusion> <the gh calls that write, one per line>
+report() {
+    : > "$NIGHTLY_STATE/gh-calls"
+    PATH="$NIGHTLY_STATE/bin:$PATH" GH_REPO=owner/repo OPEN_ISSUES=$1 GH_CALLS="$NIGHTLY_STATE/gh-calls" \
+        sh scripts/ci/nightly.sh report desktop "$2" 42 > /dev/null 2>&1 && code=0 || code=$?
+    got=$(cat "$NIGHTLY_STATE/gh-calls")
+    # why: an issue list gh cannot read (no JSON here) must stop the report, not open a second issue
+    [ "$1" = unreadable ] && want_code=1 || want_code=0
+    if [ "$got" != "$3" ] || [ $((code != 0)) != $want_code ]; then
+        printf 'FAIL report %s with open issues %s (exit %s)\n  want: %s\n  got:  %s\n' "$2" "$1" "$code" "$3" "$got"
+        failed=1
+    fi
+}
+mkdir -p "$NIGHTLY_STATE/bin"
+cat > "$NIGHTLY_STATE/bin/gh" <<'EOF'
+#!/bin/sh
+case "$1 $2" in
+    "issue list")
+        while [ "$1" != --jq ]; do shift; done
+        printf '%s' "$OPEN_ISSUES" | jq -r "$2"
+        ;;
+    "api "*) echo "- package-macos-x64: failure" ;;
+    "issue create") echo "issue create $4 $8" >> "$GH_CALLS" ;;
+    *) echo "$1 $2 $3" >> "$GH_CALLS" ;;
+esac
+EOF
+chmod +x "$NIGHTLY_STATE/bin/gh"
+other='{"number":6,"title":"The nightly run of nightly fails"}'
+own='{"number":7,"title":"The nightly run of desktop fails"}'
+create="label create nightly
+issue create The nightly run of desktop fails owner"
+report "[]" success ""
+report "[$other]" success ""
+report "[$other,$own]" success "issue close 7"
+report "[]" failure "$create"
+report "[$other]" failure "$create"
+for conclusion in failure cancelled timed_out; do report "[$other,$own]" "$conclusion" "issue comment 7"; done
+report unreadable failure ""
+
+# repeat <the output> <how many times the failed jobs start again> <attempt>=<conclusion>:<its jobs as JSON>...
+# Each attempt after the first shows only once the one before it was started again, after looks that do not find it ended yet
+repeat() {
+    want=$1 want_calls=$2
+    shift 2
+    run=$(mktemp -d "$NIGHTLY_STATE/run.XXXXXX")
+    echo "${1%%=*}" > "$run/attempt"
+    for a; do
+        b=${a#*=}
+        echo "${b%%:*}" > "$run/conclusion.${a%%=*}"
+        echo "{\"jobs\":[${b#*:}]}" > "$run/jobs.${a%%=*}"
+    done
+    touch "$run/calls" "$run/looks"
+    got=$(PATH="$NIGHTLY_STATE/repeat:$PATH" GH_REPO=owner/repo GH_RUN="$run" REPEAT_INTERVAL=0 \
+        timeout 20 sh scripts/ci/nightly.sh repeat 42 2> /dev/null) || got="exit $?"
+    calls=$(wc -l < "$run/calls")
+    if [ "$got" != "$want" ] || [ "$calls" -ne "$want_calls" ]; then
+        printf 'FAIL repeat %s\n  want: %s, %s repeats\n  got:  %s, %s repeats\n' "$*" "$want" "$want_calls" "$got" "$calls"
+        failed=1
+    fi
+}
+mkdir -p "$NIGHTLY_STATE/repeat"
+cat > "$NIGHTLY_STATE/repeat/gh" <<'EOF'
+#!/bin/sh
+cd "$GH_RUN" || exit 1
+attempt=$(cat attempt)
+case "$*" in
+    "api -X POST repos/owner/repo/actions/runs/42/rerun-failed-jobs")
+        # the first request to repeat an attempt fails
+        [ -e "refused.$attempt" ] || { touch "refused.$attempt"; exit 1; }
+        echo again >> calls
+        echo $((attempt + 1)) > attempt
+        # the looks after a repeat: the old attempt still, a failed request, a running attempt
+        printf 'stale\nerror\nrunning\n' >> looks ;;
+    "api repos/owner/repo/actions/runs/42/jobs?per_page=100 --jq "*)
+        # the first look at an attempt's jobs fails
+        [ -e "asked.$attempt" ] || { touch "asked.$attempt"; exit 1; }
+        jq -r "$4" "jobs.$attempt" ;;
+    "api repos/owner/repo/actions/runs/42 --jq "*)
+        look=$(head -n 1 looks)
+        sed -i 1d looks
+        case $look in
+            error) exit 1 ;;
+            running) run="{\"run_attempt\":$attempt,\"status\":\"in_progress\",\"conclusion\":null}" ;;
+            stale) run="{\"run_attempt\":$((attempt - 1)),\"status\":\"completed\",\"conclusion\":\"failure\"}" ;;
+            *) run="{\"run_attempt\":$attempt,\"status\":\"completed\",\"conclusion\":\"$(cat "conclusion.$attempt")\"}" ;;
+        esac
+        echo "$run" | jq -r "$4" ;;
+    *) exit 99 ;;
+esac
+EOF
+chmod +x "$NIGHTLY_STATE/repeat/gh"
+lost='{"conclusion":"cancelled","runner_id":0,"steps":[]}'
+green='{"conclusion":"success","runner_id":7,"steps":[{}]}'
+red='{"conclusion":"failure","runner_id":7,"steps":[{}]}'
+stopped='{"conclusion":"cancelled","runner_id":7,"steps":[{}]}'
+left_out='{"conclusion":"skipped","runner_id":0,"steps":[]}'
+repeat conclusion=success 1 "1=failure:$green,$lost" "2=success:$green"
+repeat conclusion=success 2 "1=failure:$lost,$red" "2=failure:$lost" "3=success:$green"
+repeat conclusion=failure 3 "1=failure:$lost" "2=failure:$lost" "3=failure:$lost" "4=failure:$lost"
+repeat conclusion=failure 1 "1=failure:$lost" "2=failure:$red"
+repeat conclusion=cancelled 1 "1=failure:$lost" "2=cancelled:$lost"
+repeat conclusion=failure 0 "1=failure:$green,$red"
+repeat conclusion=failure 0 "1=failure:$stopped,$left_out"
+repeat conclusion=failure 0 "4=failure:$green,$lost"
+
 [ $failed = 0 ] && echo "nightly.sh: all cases pass"
 exit $failed

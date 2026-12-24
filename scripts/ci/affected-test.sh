@@ -29,15 +29,18 @@ build-logic/AGENTS.md
 .codex/hooks.json
 docs/adr/0001-stack-and-platforms.md" ""
 expect "scripts/check/docs.sh
+design/README.md
 scripts/release/tag.sh
 packaging/flatpak/x.yml
 .github/workflows/nightly.yml
+.github/workflows/nightly-report.yml
 .github/workflows/ios.yml
 .github/workflows/release.yml
 .github/workflows/tag-release.yml
 .github/workflows/pr-agent.yml
 .github/workflows/review.yml
 .github/workflows/record-screenshots.yml
+.github/workflows/benchmark.yml
 .pr_agent.toml
 .antigravityignore
 .agents/skills/a/SKILL.md
