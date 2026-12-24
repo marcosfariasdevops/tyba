@@ -208,16 +208,21 @@ internal class LinkConnection(private val link: NetworkLink, head: ByteArray) : 
     }
 
     override fun close() {
-        receiving.cancel()
-        input.cancel(null)
         scope.launch {
-            withTimeoutOrNull(LINGER_SECONDS.seconds) {
-                runCatching { output.flushAndClose() }
-                sending.join()
-            }
-            sending.cancel()
+            finish()
             link.close()
         }
+    }
+
+    /** Stops reading and returns once what was written is sent, or the time for it is over; the link stays open. */
+    suspend fun finish() {
+        receiving.cancel()
+        input.cancel(null)
+        withTimeoutOrNull(LINGER_SECONDS.seconds) {
+            runCatching { output.flushAndClose() }
+            sending.join()
+        }
+        sending.cancel()
     }
 }
 

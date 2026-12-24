@@ -4,6 +4,7 @@ package io.gitlab.marcosfariasdev.tyba.sharedlogic.sync
 
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.ConnectionUpstream
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.Upstream
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.asIoFailure
 import kotlinx.cinterop.ExperimentalForeignApi
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.channels.Channel
@@ -45,6 +46,9 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.splice as spliceConnec
 /** How long the system may take to open a listener. */
 private const val LISTEN_TIMEOUT_MILLIS = 5_000
 
+/** How long closing a listener waits for the system to free its port. */
+private const val UNLISTEN_TIMEOUT_MILLIS = 1_000L
+
 /** Connections that wait to be accepted; one more is refused. */
 private const val BACKLOG = 50
 
@@ -82,7 +86,16 @@ public class IosSyncSockets : SyncSockets {
 
     override fun splice(peer: Upstream, destination: Upstream) {
         require(peer is ConnectionUpstream && destination is ConnectionUpstream)
-        runBlocking { spliceConnections(peer.connection, destination.connection) }
+        runBlocking {
+            try {
+                asIoFailure { spliceConnections(peer.connection, destination.connection) }
+            } catch (ignored: IOException) {
+                // why: one of the two sides went away, which is how a tunnel may end
+            } finally {
+                // why: whoever asked closes the socket next, and with it goes what was not sent yet
+                (peer.connection as? LinkConnection)?.finish()
+            }
+        }
     }
 }
 
@@ -129,6 +142,7 @@ private class NetworkSyncTls(private val parameters: NSObject) : SyncTls {
 private class NetworkTlsListener(port: Int, parameters: NSObject) : TlsListener {
     private val listener = nw_listener_create_with_port(port.toString(), parameters) ?: throw IOException("no listener on port $port")
     private val waiting = Channel<NetworkLink>(BACKLOG)
+    private val freed = CompletableDeferred<Unit>()
 
     @Volatile override var isClosed: Boolean = false
         private set
@@ -144,11 +158,18 @@ private class NetworkTlsListener(port: Int, parameters: NSObject) : TlsListener 
             when (state) {
                 nw_listener_state_ready -> opened.complete(Unit)
 
-                // why: iOS also ends the listener of an app it suspended, and whoever accepts has to hear of it
-                nw_listener_state_waiting, nw_listener_state_failed, nw_listener_state_cancelled -> {
-                    opened.completeExceptionally(IOException("the listener on port $port failed: ${error?.toString() ?: "closed"}"))
-                    close()
+                // why: with no network yet; one that is open already listens again by itself once the network is back
+                nw_listener_state_waiting -> opened.completeExceptionally(IOException("the listener on port $port cannot open: $error"))
+
+                // why: iOS also ends the listener of an app it suspended, and whoever accepts has to hear of it as a failure, not as a close of their own
+                nw_listener_state_failed -> {
+                    val failure = IOException("the listener on port $port failed: $error")
+                    opened.completeExceptionally(failure)
+                    waiting.close(failure)
+                    nw_listener_cancel(listener)
                 }
+
+                nw_listener_state_cancelled -> freed.complete(Unit)
             }
         }
         nw_listener_start(listener)
@@ -168,11 +189,13 @@ private class NetworkTlsListener(port: Int, parameters: NSObject) : TlsListener 
         nw_listener_cancel(listener)
         waiting.close()
         while (true) (waiting.tryReceive().getOrNull() ?: break).close()
+        // why: the system stops listening a moment after it is told, and until then the port still answers and cannot be opened again
+        runBlocking { withTimeoutOrNull(UNLISTEN_TIMEOUT_MILLIS) { freed.await() } }
     }
 }
 
 /** A socket over a [NetworkLink]: [parameters] for one to dial, or [link] for one that was accepted. */
-private class NetworkTlsSocket(private val parameters: NSObject?, private var link: NetworkLink?) : TlsSocket {
+private class NetworkTlsSocket(private val parameters: NSObject?, @Volatile private var link: NetworkLink?) : TlsSocket {
     constructor(parameters: NSObject) : this(parameters, null)
 
     constructor(accepted: NetworkLink) : this(null, accepted)
