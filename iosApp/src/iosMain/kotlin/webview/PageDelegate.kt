@@ -2,6 +2,7 @@
 
 package io.gitlab.marcosfariasdev.tyba.ios.webview
 
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.runCatchingExceptions
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ExtensionRejected
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.WebViewProxy
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.WebViewRules
@@ -36,8 +37,8 @@ import platform.darwin.NSObject
 private const val WEBKIT_ERRORS = "WebKitErrorDomain"
 private const val LOAD_INTERRUPTED = 102L
 
-/** Keeps a page to [rules] as it goes from one address to the next, and answers [proxy]'s login. */
-internal class PageDelegate(private val proxy: WebViewProxy, private val rules: WebViewRules) :
+/** Keeps a page to [rules] and its [route] as it goes from one address to the next, and answers [proxy]'s login. */
+internal class PageDelegate(private val proxy: WebViewProxy, private val route: PageRoute, private val rules: WebViewRules) :
     NSObject(),
     WKNavigationDelegateProtocol,
     WKUIDelegateProtocol {
@@ -64,6 +65,7 @@ internal class PageDelegate(private val proxy: WebViewProxy, private val rules: 
         val url = decidePolicyForNavigationAction.request.URL?.absoluteString.orEmpty()
         // why: a page fills its own empty frames, which hold no address of their own
         val allowed = url.startsWith("about:") || rules.allows(url)
+        if (allowed && decidePolicyForNavigationAction.targetFrame?.mainFrame == true) renewRoute()
         if (!allowed && decidePolicyForNavigationAction.targetFrame?.mainFrame != false) onBlocked(url)
         decisionHandler(if (allowed) WKNavigationActionPolicy.WKNavigationActionPolicyAllow else WKNavigationActionPolicy.WKNavigationActionPolicyCancel)
     }
@@ -116,7 +118,13 @@ internal class PageDelegate(private val proxy: WebViewProxy, private val rules: 
         onChange()
     }
 
+    // why: with no proxy to give, the page keeps the dead one and its load fails; an error that left a call of WebKit's would end the app
+    private fun renewRoute() {
+        runCatchingExceptions { route.renew() }
+    }
+
     private fun failed(error: NSError) {
+        renewRoute()
         onChange()
         // why: a page that moves on before it finished ends the first load this way, and the next one tells how it went
         if (error.domain == NSURLErrorDomain && error.code == NSURLErrorCancelled) return

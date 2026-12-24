@@ -54,13 +54,15 @@ internal class BrowserScreen(private val page: WebPage, private val title: Strin
         )
         refresh()
         val notes = launch { for (notice in notices) content.navigationItem.prompt = notice() }
+        var closed = false
         try {
             // why: UIKit ignores the dismissal of a screen that is still coming in, which would leave this one with nobody to close it
             withContext(NonCancellable) { suspendCancellableCoroutine { shown -> presenter.presentViewController(screen, animated = true) { shown.resume(Unit) } } }
-            answer.await()
+            answer.await().also { closed = true }
         } finally {
             notes.cancel()
-            withContext(NonCancellable) { suspendCancellableCoroutine { gone -> presenter.dismissViewControllerAnimated(true) { gone.resume(Unit) } } }
+            // why: the app lock closes the window too, and the page may not show over it on its way out
+            withContext(NonCancellable) { suspendCancellableCoroutine { gone -> presenter.dismissViewControllerAnimated(closed) { gone.resume(Unit) } } }
             letGo()
         }
     }

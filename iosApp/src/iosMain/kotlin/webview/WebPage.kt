@@ -24,14 +24,10 @@ import platform.CoreGraphics.CGRectZero
 import platform.Foundation.NSDate
 import platform.Foundation.NSHTTPCookie
 import platform.Foundation.NSMutableURLRequest
-import platform.Foundation.NSNotificationCenter
-import platform.Foundation.NSOperationQueue
-import platform.Foundation.NSSelectorFromString
 import platform.Foundation.NSURL
 import platform.Foundation.NSUUID
 import platform.Foundation.setValue
 import platform.Foundation.timeIntervalSince1970
-import platform.UIKit.UIApplicationWillEnterForegroundNotification
 import platform.WebKit.WKContentRuleList
 import platform.WebKit.WKContentRuleListStore
 import platform.WebKit.WKUserScript
@@ -48,31 +44,19 @@ private val json = Json { ignoreUnknownKeys = true }
 
 private const val RULES_PREFIX = "tyba-"
 
-// why: both send over sockets of their own, which neither the proxy nor the rules see
-private const val NO_OWN_SOCKETS = "for (const name of ['RTCPeerConnection', 'webkitRTCPeerConnection', 'WebTransport']) delete window[name];"
-
-// why: a script does not reach the empty frame a page makes and uses at once, so WebKit itself has to leave WebRTC out; the preference has no public name
-private const val PEER_CONNECTIONS = "peerConnectionEnabled"
-private const val SET_PEER_CONNECTIONS = "_setPeerConnectionEnabled:"
-
 /**
  * One WKWebView of an extension, on a store of its own in memory, so nothing of it stays once it closes (ADR 0003). All its traffic goes through the
  * session's proxy: what would go past it (WebRTC, WebTransport, the system's video player, the check for known bad sites) is off. A page loads only
  * what [WebViewRules] lets through. For the main thread only.
  */
-internal class WebPage private constructor(private val policy: WebViewPolicy, private val proxy: WebViewProxy, private val rules: WebViewRules, private val ruleList: String, configuration: WKWebViewConfiguration) {
+internal class WebPage private constructor(private val policy: WebViewPolicy, proxy: WebViewProxy, route: PageRoute, private val rules: WebViewRules, private val ruleList: String, configuration: WKWebViewConfiguration) {
     // why: WebKit keeps only a weak reference to it
-    private val delegate = PageDelegate(proxy, rules)
+    private val delegate = PageDelegate(proxy, route, rules)
     val view = WKWebView(CGRectZero.readValue(), configuration).apply {
         navigationDelegate = delegate
         UIDelegate = delegate
         // why: a preview can leave for the browser
         allowsLinkPreview = false
-    }
-
-    // why: iOS takes the proxy's socket from a suspended app, and the one that opens in its place has another port and password
-    private val returns = NSNotificationCenter.defaultCenter.addObserverForName(UIApplicationWillEnterForegroundNotification, null, NSOperationQueue.mainQueue) { _ ->
-        view.configuration.websiteDataStore.goOnlyThrough(proxy.port, proxy.user, proxy.password)
     }
 
     /** Follows the page: the address it was refused, null once another one shows, why one did not load, and that what it shows changed. */
@@ -124,7 +108,6 @@ internal class WebPage private constructor(private val policy: WebViewPolicy, pr
     fun address(payload: WebViewPagePayload): String? = listOfNotNull(payload.url, view.URL?.absoluteString).firstOrNull(policy::isUrlAllowed)
 
     fun close() {
-        NSNotificationCenter.defaultCenter.removeObserver(returns)
         delegate.forget()
         view.stopLoading()
         view.navigationDelegate = null
@@ -138,14 +121,15 @@ internal class WebPage private constructor(private val policy: WebViewPolicy, pr
         suspend fun open(policy: WebViewPolicy, proxy: WebViewProxy, cookies: List<WebViewCookie>, startScript: String? = null): WebPage {
             val rules = WebViewRules(policy)
             val store = WKWebsiteDataStore.nonPersistentDataStore()
-            store.goOnlyThrough(proxy.port, proxy.user, proxy.password)
+            val route = PageRoute(store, proxy)
+            route.renew()
             val configuration = WKWebViewConfiguration()
             configuration.websiteDataStore = store
             configuration.preferences.javaScriptCanOpenWindowsAutomatically = false
             configuration.preferences.fraudulentWebsiteWarningEnabled = false
-            configuration.leaveOutPeerConnections()
-            for (script in listOfNotNull(NO_OWN_SOCKETS, startScript)) {
-                configuration.userContentController.addUserScript(WKUserScript(script, WKUserScriptInjectionTime.WKUserScriptInjectionTimeAtDocumentStart, forMainFrameOnly = false))
+            configuration.preferences.leaveOutWhatPassesTheProxy()
+            if (startScript != null) {
+                configuration.userContentController.addUserScript(WKUserScript(startScript, WKUserScriptInjectionTime.WKUserScriptInjectionTimeAtDocumentStart, forMainFrameOnly = false))
             }
             for (cookie in cookies.filter(policy::isCookieAllowed).mapNotNull(::httpCookie)) {
                 suspendCancellableCoroutine { answer -> store.httpCookieStore.setCookie(cookie) { answer.resume(Unit) } }
@@ -153,17 +137,21 @@ internal class WebPage private constructor(private val policy: WebViewPolicy, pr
             removeLeftoverRules()
             val name = "$RULES_PREFIX${NSUUID().UUIDString}"
             configuration.userContentController.addContentRuleList(compileRules(name, rules.contentRules()))
-            return WebPage(policy, proxy, rules, name, configuration)
+            return WebPage(policy, proxy, route, rules, name, configuration)
         }
     }
 }
 
-/** Turns WebRTC off, or every risky feature of WebKit (Lockdown Mode) on a system that does not know the preference. */
-private fun WKWebViewConfiguration.leaveOutPeerConnections() {
-    if (preferences.respondsToSelector(NSSelectorFromString(SET_PEER_CONNECTIONS))) {
-        preferences.setValue(false, forKey = PEER_CONNECTIONS)
-    } else {
-        defaultWebpagePreferences.lockdownModeEnabled = true
+/** Hands a page's [store] the loopback [proxy], which changes: iOS takes its socket from a suspended app, and the one in its place has another port and password. */
+internal class PageRoute(private val store: WKWebsiteDataStore, private val proxy: WebViewProxy) {
+    private var given: Pair<Int, String>? = null
+
+    /** Gives the store the proxy as it is now, unless it has it; throws when there is none. */
+    fun renew() {
+        val now = proxy.port to proxy.password
+        if (now == given) return
+        store.goOnlyThrough(now.first, proxy.user, now.second)
+        given = now
     }
 }
 

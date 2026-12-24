@@ -1,8 +1,11 @@
+@file:OptIn(ExperimentalNativeApi::class, NativeRuntimeApi::class)
+
 package io.gitlab.marcosfariasdev.tyba.ios
 
 import io.gitlab.marcosfariasdev.tyba.extensionapi.WebViewCookie
 import io.gitlab.marcosfariasdev.tyba.extensionapi.WebViewRequest
 import io.gitlab.marcosfariasdev.tyba.ios.webview.IosWebViewBackend
+import io.gitlab.marcosfariasdev.tyba.ios.webview.WebPage
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.concurrent.concurrentSet
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.WebViewLoadOutcome
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.WebViewPolicy
@@ -15,7 +18,14 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeout
+import kotlinx.coroutines.withTimeoutOrNull
 import okio.use
+import platform.UIKit.UINavigationController
+import platform.WebKit.WKWebView
+import kotlin.experimental.ExperimentalNativeApi
+import kotlin.native.ref.WeakReference
+import kotlin.native.runtime.GC
+import kotlin.native.runtime.NativeRuntimeApi
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
 
@@ -26,8 +36,16 @@ private val ARRIVING = 50.milliseconds
 private val SHOWN = 2.seconds
 private val WINDOW = 20.seconds
 
-/** Sets a cookie, then says of each address whether a request for it left the page: a refused one fails at once, whatever is at the address. */
-private fun script(addresses: List<String>) = """
+private val GONE = 20.seconds
+private val COLLECTING = 250.milliseconds
+private const val OWN_SOCKETS = """["RTCPeerConnection", "webkitRTCPeerConnection", "WebTransport"]"""
+
+/**
+ * Sets a cookie, then says of each of [addresses] whether a request for it left the page: a refused one fails at once, whatever is at the address.
+ * It then looks for what opens sockets of its own in the page, in an empty frame and in a worker, and plays a sound that needs no network and a
+ * playlist written in the page for each of [hosts]: the system's player would fetch what that one names by itself.
+ */
+private fun script(addresses: List<String>, hosts: List<String>) = """
     (async () => {
       const before = document.cookie;
       document.cookie = "proof=1; Secure; Path=/; Max-Age=600";
@@ -37,16 +55,33 @@ private fun script(addresses: List<String>) = """
       }
       const frame = document.body.appendChild(document.createElement("iframe"));
       for (const page of [window, frame.contentWindow]) {
-        for (const name of ["RTCPeerConnection", "webkitRTCPeerConnection", "WebTransport"]) if (page[name]) answers.push(name);
+        for (const name of $OWN_SOCKETS) if (page[name]) answers.push(name);
       }
-      const video = document.body.appendChild(document.createElement("video"));
-      answers.push(await new Promise((played) => {
-        video.onerror = () => played("silent");
-        video.onloadedmetadata = () => played("played");
-        setTimeout(() => played("waited"), 5000);
-        video.src = "https://$SITE/a.m3u8";
-        video.load();
+      const code = 'postMessage($OWN_SOCKETS.filter((name) => self[name]).join())';
+      answers.push(await new Promise((told) => {
+        const worker = new Worker(URL.createObjectURL(new Blob([code])));
+        worker.onmessage = (message) => told("worker:" + message.data);
+        worker.onerror = () => told("no worker");
+        setTimeout(() => told("no answer"), 5000);
       }));
+      const number = (value, size) => String.fromCharCode(...Array.from({ length: size }, (_, i) => (value >> (8 * i)) & 255));
+      const sound = "RIFF" + number(1036, 4) + "WAVEfmt " + number(16, 4) + number(1, 2) + number(1, 2) + number(8000, 4) + number(8000, 4) +
+        number(1, 2) + number(8, 2) + "data" + number(1000, 4) + String.fromCharCode(128).repeat(1000);
+      const playlist = (host) => ["#EXTM3U", "#EXT-X-TARGETDURATION:10", "#EXTINF:10,", host + "a.ts", "#EXT-X-ENDLIST", ""].join(String.fromCharCode(10));
+      const media = ["data:audio/wav;base64," + btoa(sound)];
+      for (const host of [${hosts.joinToString { "\"$it\"" }}]) media.push("data:application/vnd.apple.mpegurl;base64," + btoa(playlist(host)));
+      for (const address of media) {
+        for (const player of [new Audio(), document.body.appendChild(document.createElement("video"))]) {
+          answers.push(await new Promise((played) => {
+            player.onerror = () => played("silent");
+            player.onloadedmetadata = () => played("played");
+            setTimeout(() => played("waited"), 5000);
+            player.src = address;
+            player.load();
+          }));
+        }
+      }
+      // a simulator has no camera, so this only proves that nothing asks the person for one
       const camera = navigator.mediaDevices ? await Promise.race([
         navigator.mediaDevices.getUserMedia({ video: true }).then(() => "camera", () => "refused"),
         new Promise((asked) => setTimeout(() => asked("asked"), 5000)),
@@ -71,11 +106,11 @@ internal suspend fun proveWebView(network: AppNetwork, proxies: LoopbackProxies,
     }.use { proxy -> IosWebViewBackend.loadHeadless(policy, proxy, WebViewRequest(url, script = script), cookies, dataDir() / "proof-webview") }
 
     val blocked = refused + local + OTHER_SITE
-    val first = load("https://$SITE/", script = script(blocked))
+    val first = load("https://$SITE/", script = script(blocked, refused))
     println("proof: web view url=${first.result.url} script=${first.result.scriptResult} cookies=${first.cookies.map { it.name }} dialed=$dialed agent=${first.userAgent}")
     check("Example Domain" in first.result.html) { "the page did not load: ${first.result.html.take(200)}" }
     check(SITE in dialed) { "the page went around the proxy" }
-    check(first.result.scriptResult == "|" + (blocked.map { "refused" } + "silent" + "refused").joinToString(",")) { "the page reached an address it may not: ${first.result.scriptResult}" }
+    check(first.result.scriptResult == "|" + (blocked.map { "refused" } + "worker:" + List(2 * (1 + refused.size)) { "silent" } + "refused").joinToString(",")) { "the page reached an address it may not: ${first.result.scriptResult}" }
     val cookie = first.cookies.single { it.name == "proof" }
     check(cookie.domain == SITE && cookie.secure && cookie.expiresAtMillis != null) { "the cookie came back as $cookie" }
 
@@ -87,15 +122,43 @@ internal suspend fun proveWebView(network: AppNetwork, proxies: LoopbackProxies,
     val empty = load("https://$SITE/", script = "document.cookie").result.scriptResult
     check(empty == "") { "a cookie stayed from another load: $empty" }
 
+    proveGone(openAndClose(policy, proxies, network))
     proveWindowCloses(policy, proxies, network)
     for (url in refused + local + OTHER_SITE) checkNotNull(refusalOf { load(url) }) { "$url opened" }
 }
+
+/** Loads a page, closes it and returns what is left of it. */
+private suspend fun openAndClose(policy: WebViewPolicy, proxies: LoopbackProxies, network: AppNetwork): WeakReference<WKWebView> = WebViewProxy(policy, proxies) { host, port -> network.dialWebViewUpstream(host, port) }.use { proxy ->
+    val page = WebPage.open(policy, proxy, emptyList())
+    try {
+        page.start("https://$SITE/")
+        page.loaded()
+        WeakReference(page.view)
+    } finally {
+        page.close()
+    }
+}
+
+/** A page that stays would keep its process and its cookies until the app ends. */
+private suspend fun proveGone(page: WeakReference<WKWebView>) {
+    val gone = withTimeoutOrNull(GONE) {
+        while (page.value != null) {
+            GC.collect()
+            delay(COLLECTING)
+        }
+        true
+    }
+    check(gone == true) { "a closed page stayed in memory" }
+}
+
+/** The page of the sign-in window on the screen. */
+private fun shownPage(): WeakReference<WKWebView> = WeakReference(checkNotNull((topController() as? UINavigationController)?.topViewController?.view as? WKWebView) { "the window shows no page" })
 
 /** A sign-in window goes away with whoever asked for it, also while it is still coming in. */
 private suspend fun proveWindowCloses(policy: WebViewPolicy, proxies: LoopbackProxies, network: AppNetwork) {
     val under = checkNotNull(topController()) { "the app has no screen" }
     for (wait in listOf(ARRIVING, SHOWN)) {
-        coroutineScope {
+        val page = coroutineScope {
             val window = launch {
                 WebViewProxy(policy, proxies) { host, port -> network.dialWebViewUpstream(host, port) }.use { proxy ->
                     IosWebViewBackend.openInteractive(policy, proxy, "https://$SITE/", "Proof", emptyList(), dataDir() / "proof-webview")
@@ -103,8 +166,9 @@ private suspend fun proveWindowCloses(policy: WebViewPolicy, proxies: LoopbackPr
             }
             withTimeout(WINDOW) { while (topController() == under) delay(POLL) }
             delay(wait)
-            window.cancelAndJoin()
+            shownPage().also { window.cancelAndJoin() }
         }
         check(topController() == under) { "the sign-in window stayed" }
+        proveGone(page)
     }
 }
