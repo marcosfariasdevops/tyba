@@ -97,7 +97,7 @@ class SettingsInventoryTest : UiTest() {
         SettingsSection.REPOS to listOf("ext_repos_title"),
         SettingsSection.AVAILABLE to listOf("ext_add_title", "ext_available_title"),
         SettingsSection.MANUAL_INSTALL to listOf("ext_manual_title"),
-        SettingsSection.TRACKERS to listOf("trackers_anilist", "trackers_mal"),
+        SettingsSection.TRACKERS to listOf("trackers_anilist", "trackers_anilist_id", "trackers_mal", "trackers_mal_id"),
         SettingsSection.SPONSORBLOCK to listOf("sponsorblock_enable"),
         SettingsSection.DEARROW to listOf("dearrow_enable", "dearrow_titles", "dearrow_thumbnails", "dearrow_random_frame", "dearrow_thumbnail_server"),
         SettingsSection.RYD to listOf("ryd_enable"),
