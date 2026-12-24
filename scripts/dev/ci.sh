@@ -26,7 +26,9 @@ while :; do
     # review and review-gate run in parallel with CI and stay failing until a reviewer posts a verdict, so exclude them here
     raw=$(gh pr checks "$pr" --json name,bucket,link 2> /dev/null || true)
     checks=$(printf '%s' "$raw" | jq -c '[.[] | select(.name != "review" and .name != "review-gate")]' 2> /dev/null || true)
-    if printf '%s' "$checks" | jq -e 'length > 0 and all(.[]; .bucket != "pending")' > /dev/null 2>&1; then
+    # why: a gate waiting behind the one that runs on a milestone's branch reports no job, while CodeQL's checks already passed (#1546),
+    # so only the required check job, which ends last, says that the gate ran
+    if printf '%s' "$checks" | jq -e 'any(.[]; .name == "check") and all(.[]; .bucket != "pending")' > /dev/null 2>&1; then
         break
     fi
     [ -n "$said" ] || { echo "ci.sh: waiting for the checks of #$pr"; said=1; }

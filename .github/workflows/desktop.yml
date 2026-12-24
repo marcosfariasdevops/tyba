@@ -23,6 +23,8 @@ on:
   # when the milestone changed the packaging
   pull_request:
     branches-ignore: ['milestone/**']
+    # why: ready_for_review builds what the draft of a milestone left out (the package job's condition)
+    types: [opened, synchronize, reopened, ready_for_review]
     # why: only what decides how a package is made. macOS runners are scarce, none of the first 32 red runs came from a Kotlin change, and
     # the nightly run builds the rest (#1549). The AppImages take the Flatpak's launcher, icon, desktop file and metainfo, not its manifest
     paths:
@@ -67,10 +69,11 @@ on:
       - '!build-logic/convention/src/test/**'
       - '!**/AGENTS.md'
 
-# why: a newer push to a pull request makes the older packages moot; a release run (workflow_call) is never cancelled
+# why: a newer push to a pull request makes the older packages moot; marking it ready changes no commit, and a release run
+# (workflow_call) is never cancelled
 concurrency:
   group: desktop-${{ github.ref }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' && github.event.action != 'ready_for_review' }}
 
 permissions:
   contents: read
@@ -82,6 +85,9 @@ env:
 jobs:
   package:
     name: package-${{ matrix.target }}
+    # why: a milestone's pull request into dev is a draft until its last issue is closed, and every merge into its branch pushes to it; its
+    # packages are built once it is marked ready (#1546). Any other pull request has them from its last push, so marking it ready builds none
+    if: ${{ startsWith(github.head_ref, 'milestone/') && !github.event.pull_request.draft || !startsWith(github.head_ref, 'milestone/') && github.event.action != 'ready_for_review' }}
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 60
     strategy:
