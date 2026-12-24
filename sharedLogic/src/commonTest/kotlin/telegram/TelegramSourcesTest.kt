@@ -3,7 +3,9 @@ package io.gitlab.marcosfariasdev.tyba.sharedlogic.telegram
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Audience
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentRating
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
+import io.gitlab.marcosfariasdev.tyba.extensionapi.CreatorTab
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Item
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.IoDispatcher
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.BuiltInSourceRegistry
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.MaxContentRatingPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.files.systemFileSystem
@@ -27,6 +29,7 @@ import kotlin.test.assertFailsWith
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
 
 private const val HARBOR = -1_001_234L - 1_000_000_000_000L
@@ -151,6 +154,23 @@ class TelegramSourcesTest {
         assertNull(page.error)
         assertEquals("Harbor Clips", page.name)
         assertEquals("Boats, mostly", page.description)
+    }
+
+    @Test fun aChannelPageWithNoAnswerFailsInsteadOfWaitingForever() = signedIn {
+        server.answers = false
+        val short = Telegram(graph.prefs, graph.network, graph.scope, graph.get(IoDispatcher), TelegramHost(server, folder) { TelegramDevice("Test", "Test", "1") }, null, answerWait = 50.milliseconds)
+        assertEquals(TelegramRefusal.NoAnswer, assertFailsWith<TelegramException> { TelegramSources(short).open(null).creator(HARBOR.toString()) }.refusal)
+    }
+
+    @Test fun nothingAChannelListsIsStoredForLaterOrForAnotherDevice() = signedIn(harbor, TelegramPick(PRESS, "Paper Press")) {
+        server.media = listOf(video(1, caption = "Low tide"))
+        val id = HARBOR.toString()
+        assertEquals("Boats, mostly", graph.channels.info(TELEGRAM_SOURCE, id).description)
+        assertEquals("Low tide", graph.channels.tab(TELEGRAM_SOURCE, id, CreatorTab.VIDEOS, null).items.single().title)
+        assertNull(graph.channels.cachedInfo(TELEGRAM_SOURCE, id))
+        assertNull(graph.channels.cachedTab(TELEGRAM_SOURCE, id, CreatorTab.VIDEOS))
+        telegram.unpick(HARBOR)
+        assertNotNull(graph.channels.info(TELEGRAM_SOURCE, id).error)
     }
 
     @Test fun theAudienceAndTelegramsOwnMarkRateEveryItem() = signedIn(harbor.copy(audience = Audience.GENERAL)) {

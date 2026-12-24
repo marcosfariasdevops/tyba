@@ -123,9 +123,10 @@ public class FakeTelegramClient(private val telegram: FakeTelegram) : TelegramCl
         return telegram.channels.keys.toList()
     }
 
-    override suspend fun channelDetails(id: Long): TelegramChannelDetails {
+    override suspend fun channelDetails(id: Long, picture: Boolean): TelegramChannelDetails {
         askSignedIn()
-        return telegram.channels.entries.firstOrNull { it.key.id == id && id !in telegram.gone }?.value ?: throw TelegramException(TelegramRefusal.Channel)
+        val details = telegram.channels.entries.firstOrNull { it.key.id == id && id !in telegram.gone }?.value
+        return details?.let { if (picture) it else it.copy(photo = null) } ?: throw TelegramException(TelegramRefusal.Channel)
     }
 
     override suspend fun media(channel: Long, kind: TelegramMediaKind, query: String, before: Long?, limit: Int): List<TelegramMedia> = inside(channel)

@@ -4,6 +4,7 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.Audience
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentRating
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.FeedItem
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefScope
 import kotlinx.serialization.json.Json
 import kotlin.test.Test
@@ -186,6 +187,17 @@ class ContentFilterTest {
         assertEquals(ContentRating.EROTICA, gate.creatorRating("@own", "night"))
         assertEquals(null, gate.creatorRating("@own", "gone"))
         assertEquals(null, gate.creatorRating("ext", "calm"))
+    }
+
+    @Test fun aStoredRowGoesByWhatItsChannelIsNow() {
+        val night = BrowseSource("@own", "night", "night", null, emptySet(), Audience.ADULT)
+        val gate = contentGateOf(ContentRating.PORNOGRAPHIC, sfwMode = true, SfwStyle.HIDE, listOf(night))
+        fun stored(source: String, rating: ContentRating) = PlayItem(source, "1", ContentType.VIDEO, "x", "https://e.org/1", creatorId = "night", contentRating = rating)
+        assertEquals(ContentVisibility.HIDE, gate.visibility(stored("@own", ContentRating.SUGGESTIVE)))
+        assertEquals(HiddenBy.SFW_MODE, gate.emptiedBy(listOf(stored("@own", ContentRating.SUGGESTIVE))))
+        assertEquals(ContentVisibility.SHOW, gate.visibility(stored("ext", ContentRating.SUGGESTIVE)))
+        // why: a message Telegram marks as sensitive stays so in a channel for everyone
+        assertEquals(ContentVisibility.HIDE, gate.copy(adultSources = emptySet()).visibility(stored("@own", ContentRating.EROTICA)))
     }
 
     @Test fun theGenericOverloadReadsTheSourceAndRatingOfEachItem() {
