@@ -1,9 +1,17 @@
 package io.gitlab.marcosfariasdev.tyba.desktop.download
 
 // why: ffmpeg opens what a manifest names by itself, so it may open only http, which goes to the DownloadBridge in http_proxy. tcp is what http
-// runs on, and HLS and DASH refuse it as an address; https and httpproxy would dial the host they name past the bridge (#1668). The stall
-// timeout is 30 s in microseconds
-private val NETWORK_INPUT = listOf("-protocol_whitelist", "http,tcp,crypto", "-rw_timeout", "30000000")
+// runs on; https and httpproxy would dial the host they name past the bridge (#1668). HLS and DASH refuse tcp as an address, but other formats
+// (IMF, concat, RTSP, SDP) open it or a socket of their own, so only HLS, DASH and what their segments and subtitles are in may be read.
+// The stall timeout, in microseconds, is longer than the bridge takes to try an address again
+private val NETWORK_INPUT = listOf(
+    "-protocol_whitelist",
+    "http,tcp,crypto",
+    "-format_whitelist",
+    "aac,ac3,dash,eac3,flac,hls,matroska,mov,mp3,mpegts,webvtt",
+    "-rw_timeout",
+    "90000000",
+)
 private val LOCAL_INPUT = listOf("-protocol_whitelist", "file")
 
 /** ffmpeg args that join [video] and [audio] (local files only) into [out] (Matroska, stream copy). */

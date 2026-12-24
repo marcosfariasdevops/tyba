@@ -58,7 +58,14 @@ class DesktopDownloadHost(
             val streams = parseProbe(run(ffprobe, probeArgs(input), bridge.address))
             val indexes = pickManifestStreams(streams, maxHeight, audioOnly)
             if (indexes.isEmpty()) throw IOException("no streams in manifest")
-            run(ffmpeg, manifestArgs(input, indexes, out.toString()), bridge.address) { line -> progressBytes(line)?.let(onProgress) }
+            bridge.startSaving()
+            try {
+                run(ffmpeg, manifestArgs(input, indexes, out.toString()), bridge.address) { line -> progressBytes(line)?.let(onProgress) }
+            } catch (e: IOException) {
+                throw bridge.lost ?: e
+            }
+            // why: ffmpeg skips a segment it could not get and exits with 0, and a damaged file is worse than a failed download
+            bridge.lost?.let { throw it }
         }
     }
 
