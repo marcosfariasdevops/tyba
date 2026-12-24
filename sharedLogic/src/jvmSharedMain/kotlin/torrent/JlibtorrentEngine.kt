@@ -23,6 +23,7 @@ import com.frostwire.jlibtorrent.swig.settings_pack.bool_types
 import com.frostwire.jlibtorrent.swig.settings_pack.int_types
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
@@ -64,10 +65,13 @@ private val NOWHERE = TorrentRoute.Proxy("127.0.0.1", 1)
 private class EngineException(message: String) : IOException(message)
 
 /** The [TorrentEngine] over jlibtorrent (libtorrent inside the app's own process), the only code that knows it (ADR 0028). */
-public class JlibtorrentEngine : TorrentEngine {
-    private class Session(val setup: TorrentSetup) {
+public class JlibtorrentEngine(
+    /** [IoDispatcher][io.gitlab.marcosfariasdev.tyba.sharedlogic.core.IoDispatcher]. */
+    private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
+) : TorrentEngine {
+    private class Session(val setup: TorrentSetup, ioDispatcher: CoroutineDispatcher) {
         val manager = SessionManager(false)
-        val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+        val scope = CoroutineScope(SupervisorJob() + ioDispatcher)
         val open = mutableMapOf<String, JlibtorrentTorrent>()
 
         /** Moves whenever something arrived, or the session ended: what waits looks again. */
@@ -82,7 +86,7 @@ public class JlibtorrentEngine : TorrentEngine {
 
     override suspend fun start(setup: TorrentSetup): Unit = native {
         endSession()
-        val next = Session(setup)
+        val next = Session(setup, ioDispatcher)
         session = next
         val params = SessionParams(pack(setup.route))
         // why: the default maps files into memory, and a full disk then kills the process instead of failing a write
@@ -168,7 +172,7 @@ public class JlibtorrentEngine : TorrentEngine {
     private suspend fun <T> native(block: suspend () -> T): T = files { turn.withLock { block() } }
 
     /** Runs [block] on a thread that may block. */
-    private suspend fun <T> files(block: suspend () -> T): T = withContext(Dispatchers.IO) {
+    private suspend fun <T> files(block: suspend () -> T): T = withContext(ioDispatcher) {
         // why: the library's and the system's messages can hold a file's name, which stays out of crash reports, so only the kind of failure is kept
         runCatching { block() }.getOrElse { throw if (it is EngineException || it is CancellationException || it is Error) it else EngineException("The torrent engine failed: ${it::class.simpleName}") }
     }
