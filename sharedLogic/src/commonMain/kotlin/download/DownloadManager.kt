@@ -147,8 +147,9 @@ public class DownloadManager(
      * True while a row runs or is queued, also waiting for its retry, but not one waiting for its network ([held]; it starts on a
      * network change, which makes it RUNNING), and while a finished torrent is shared; keeps the Android worker, and its notification, alive.
      */
-    public fun pending(): Flow<Boolean> = combine(dao.observeActive().distinctUntilChanged(), prefs.pref(ArchiveWifiOnlyPref), torrents.ready, torrents.sharing.map { it.isNotEmpty() }.distinctUntilChanged()) { rows, wifiOnly, torrentsReady, sharing ->
-        sharing || rows.any { it.status == DownloadStatus.RUNNING || !held(it.source, it.kind, wifiOnly, torrentsReady) }
+    public fun pending(): Flow<Boolean> = combine(dao.observeActive().distinctUntilChanged(), prefs.pref(ArchiveWifiOnlyPref), torrents.ready, torrents.busy) { rows, wifiOnly, torrentsReady, _ ->
+        // why: read now, since a download that is done and its sharing are told of apart, and the worker ends at the first false
+        torrents.isBusy || rows.any { it.status == DownloadStatus.RUNNING || !held(it.source, it.kind, wifiOnly, torrentsReady) }
     }.distinctUntilChanged()
 
     /** Whether a queued row waits for the network: an archive for Wi-Fi, a torrent for one it may use, or to be turned on. */

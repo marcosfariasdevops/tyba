@@ -126,7 +126,7 @@ public class TorrentPlayback internal constructor(
 
     /** Closes what lingers when [file] of torrent [id] does not fit beside it, and fails when it does not fit at all. */
     private suspend fun makeRoom(id: String, file: TorrentFile) {
-        // why: the engine does not take up again a torrent it could not store
+        // why: what it stored of a file that did not fit is the first to go
         sessions.filter { it.closed && it.arrival.value.failure is TorrentDiskException }.forEach { release(it) }
         val allowed = prefs.prefValue(TorrentSpacePref)
         if (file.size > allowed) throw TorrentSpaceException(file.size, allowed)
@@ -152,7 +152,8 @@ public class TorrentPlayback internal constructor(
     // why: the caller holds the lock; a torrent that was let go of must close even when its caller is cancelled
     private suspend fun release(session: Session) = withContext(NonCancellable) {
         if (!sessions.remove(session)) return@withContext
-        if (sessions.none { it.id == session.id }) watched -= session.id
+        // why: letting go of a file hangs up on everyone for a moment, so what was watched before goes with the last one of its torrent
+        sessions.firstOrNull { it.id == session.id }?.takeOver(session) ?: watched.remove(session.id)
         session.end()
     }
 
@@ -298,6 +299,8 @@ public class TorrentPlayback internal constructor(
                 lock.withLock { release(this@Session) }
             }
         }
+
+        suspend fun takeOver(other: Session) = torrent.hold(other.torrent.held.value)
 
         suspend fun end() {
             // why: a retry of the same video writes the same files while this one lingers

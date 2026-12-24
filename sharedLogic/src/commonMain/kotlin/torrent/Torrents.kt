@@ -18,6 +18,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -48,16 +49,21 @@ public class Torrents(
     /** Null where the platform has none; [bridge] comes with it. */
     private val engine: TorrentEngine?,
     private val bridge: LoopbackSocks?,
-    /** The ids of the torrents whose data stays while nobody holds them: those of unfinished downloads. */
+    /** The files, each as its torrent's id, `/` and its path, whose data stays while nobody holds them: those of unfinished downloads. */
     private val kept: suspend () -> Set<String> = { emptySet() },
 ) {
     private data class Plan(val on: Boolean, val access: TorrentAccess, val way: TorrentWay)
 
     private class Held(val torrent: Torrent) {
-        var holders = 0
+        val holders = mutableListOf<Holder>()
 
         /** True once the torrent is gone, by its last holder or because the run ended. */
         val gone = MutableStateFlow(false)
+    }
+
+    /** One [OpenTorrent], with the paths of the [files] it asked for. */
+    private class Holder {
+        val files = mutableSetOf<String>()
     }
 
     /** One run of the engine, from the first torrent to the last. */
@@ -118,9 +124,10 @@ public class Torrents(
             try {
                 val torrent = now.engine.open(source)
                 val held = now.held.getOrPut(torrent.id) { Held(torrent) }
-                held.holders++
+                val holder = Holder()
+                held.holders += holder
                 opened = true
-                OpenTorrent(torrent, prefs, held.gone) { release(now, held) }
+                OpenTorrent(torrent, prefs, held.gone, { lock.withLock { holder.files += it } }, { letGo(now, held, holder, it) }) { release(now, held, holder) }
             } finally {
                 if (!opened && now.held.isEmpty()) end(now)
             }
@@ -184,18 +191,43 @@ public class Torrents(
     }
 
     // why: a player or a download that is cancelled still has to stop the traffic
-    private suspend fun release(now: Run, held: Held) = withContext(NonCancellable) {
+    private suspend fun release(now: Run, held: Held, holder: Holder) = withContext(NonCancellable) {
         lock.withLock {
             if (run !== now) return@withLock
-            held.holders--
-            if (held.holders > 0) return@withLock
+            held.holders -= holder
+            if (held.holders.isNotEmpty()) {
+                drop(held, holder.files)
+                return@withLock
+            }
             now.held -= held.torrent.id
             held.gone.value = true
             try {
-                held.torrent.remove(keepData = held.torrent.id in kept())
+                held.torrent.remove(keepData = kept().any { it.substringBefore('/') == held.torrent.id })
             } finally {
-                if (now.held.isEmpty()) end(now)
+                if (now.held.isEmpty()) end(now) else clear(now.held.keys)
             }
+        }
+    }
+
+    private suspend fun letGo(now: Run, held: Held, holder: Holder, paths: Set<String>) = withContext(NonCancellable) {
+        lock.withLock {
+            holder.files -= paths
+            if (run === now && !held.gone.value) drop(held, paths)
+        }
+    }
+
+    /** Deletes what is here of the files at [paths] of an open torrent, but those somebody holds or that are [kept]. */
+    private suspend fun drop(held: Held, paths: Set<String>) {
+        val kept = kept()
+        val over = paths.filterTo(mutableSetOf()) { path -> held.holders.none { path in it.files } && "${held.torrent.id}/$path" !in kept }
+        if (over.isNotEmpty()) held.torrent.drop(over)
+    }
+
+    /** The download of [path] of torrent [id] is wanted no more: what is here of it goes, unless somebody holds it, and with it all that [tidy] deletes. */
+    internal suspend fun forget(id: String, path: String): Unit = withContext(NonCancellable) {
+        lock.withLock {
+            run?.held?.get(id)?.let { drop(it, setOf(path)) }
+            clear(run?.held?.keys.orEmpty())
         }
     }
 
@@ -211,19 +243,29 @@ public class Torrents(
         }
     }
 
-    /** Deletes the data of every torrent that is neither open nor [kept], such as what an app that was closed while something played left behind. */
+    /** Deletes the data of every torrent that is not open, but the files [kept], such as what an app that was closed while something played left behind. */
     public suspend fun tidy(): Unit = lock.withLock { clear(run?.held?.keys.orEmpty()) }
 
     /** Deletes what it can: Windows keeps a file a reader still has open, and the next start tries again. */
     private suspend fun clear(open: Set<String> = emptySet()) {
-        val stays = open + kept()
+        val kept = kept()
+        val ids = kept.mapTo(mutableSetOf()) { it.substringBefore('/') }
+        val stays = open + ids
         val lefts = if (stays.isEmpty()) listOf(folder) else fileSystem.listOrNull(folder).orEmpty().filterNot { it.name in stays }
-        for (left in lefts) {
-            try {
-                fileSystem.deleteRecursively(left)
-            } catch (_: IOException) {
-                // why: its message names the file, which stays out of crash reports (ADR 0028)
+        for (left in lefts) quietly { fileSystem.deleteRecursively(left) }
+        // why: what was watched of a torrent that is also downloaded goes too, or it would be shared once the download goes on
+        for (id in ids - open) {
+            quietly {
+                fileSystem.listRecursively(folder / id).filter { fileSystem.metadataOrNull(it)?.isRegularFile == true && "$id/${it.relativeTo(folder / id).segments.joinToString("/")}" !in kept }.toList().forEach(fileSystem::delete)
             }
+        }
+    }
+
+    private inline fun quietly(delete: () -> Unit) {
+        try {
+            delete()
+        } catch (_: IOException) {
+            // why: its message names the file, which stays out of crash reports (ADR 0028)
         }
     }
 }
@@ -233,12 +275,18 @@ public class OpenTorrent internal constructor(
     private val torrent: Torrent,
     private val prefs: PrefStore,
     private val gone: Flow<Boolean>,
+    private val take: suspend (Set<String>) -> Unit,
+    private val drop: suspend (Set<String>) -> Unit,
     private val release: suspend () -> Unit,
 ) {
     private val closed = MutableStateFlow(false)
 
     /** See [Torrent.id]. */
     public val id: String get() = torrent.id
+
+    /** The paths of the files it was asked for: what is here of them stays until it lets go of them or closes. */
+    internal val held: StateFlow<Set<String>> get() = asked
+    private val asked = MutableStateFlow(emptySet<String>())
 
     /** True once it can do nothing more: torrents were turned off, or the engine stopped. */
     public val ended: Flow<Boolean> get() = gone
@@ -251,16 +299,32 @@ public class OpenTorrent internal constructor(
     public suspend fun reader(file: TorrentFile): TorrentReader {
         val allowed = prefs.prefValue(TorrentSpacePref)
         if (file.size > allowed) throw TorrentSpaceException(file.size, allowed)
+        hold(setOf(file.path))
         return torrent.reader(file)
     }
 
     /** See [Torrent.download]. */
-    public suspend fun download(file: TorrentFile, target: Path, onProgress: (Long) -> Unit = {}): Unit = torrent.download(file, target, onProgress)
+    public suspend fun download(file: TorrentFile, target: Path, onProgress: (Long) -> Unit = {}) {
+        hold(setOf(file.path))
+        torrent.download(file, target, onProgress)
+    }
+
+    /** What is here of the files at [paths] stays for this one too. */
+    internal suspend fun hold(paths: Set<String>) {
+        asked.update { it + paths }
+        take(paths)
+    }
+
+    /** Lets go of the files at [paths]: what is here of them goes, unless another part of the app needs it. */
+    internal suspend fun letGo(paths: Set<String>) {
+        asked.update { it - paths }
+        drop(paths)
+    }
 
     /** Goes on sharing until the ratio of the settings for [size] fetched bytes is reached, then stops sending; while [size] is null it goes on. Fails once the torrent is closed. */
     public suspend fun share(size: Flow<Long?>): Unit = torrent.shareUntil(prefs.pref(TorrentRatioPref), size, combine(gone, closed, Boolean::or))
 
-    /** Lets go of it: the last one to close leaves the torrent and deletes its temporary data, unless a download needs it. */
+    /** Lets go of it and its files: what nobody else holds of them is deleted, unless a download needs it, and the last one to close leaves the torrent. */
     public suspend fun close() {
         if (closed.compareAndSet(expect = false, update = true)) release()
     }

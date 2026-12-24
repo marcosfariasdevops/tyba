@@ -29,7 +29,7 @@ public interface TorrentEngine {
     public suspend fun stop()
 }
 
-/** [temporaryData]: the folder for what is being watched; [route]: how the first connection may already leave. */
+/** [temporaryData]: the folder for what arrives, each file at its [TorrentFile.path] in one named by [Torrent.id]; [route]: how the first connection may already leave. */
 public data class TorrentSetup(val temporaryData: Path, val route: TorrentRoute)
 
 /** The device has no room for what arrives, or cannot write it. */
@@ -75,7 +75,7 @@ public interface Torrent {
     /** The files, once their list has arrived from other people. Those that only pad the torrent are left out. */
     public suspend fun files(): List<TorrentFile>
 
-    /** Reads [file] while it arrives. The reader that moved last says what to fetch first. Fails with [TorrentDiskException] when the device cannot store it, as a read does. */
+    /** Reads [file] while it arrives. The reader that moved last says what to fetch first. Fails with [TorrentDiskException] when the device cannot store it, as a read does; asked for again, it is tried again. */
     public suspend fun reader(file: TorrentFile): TorrentReader
 
     /**
@@ -83,6 +83,9 @@ public interface Torrent {
      * [onProgress] hears how many of its bytes are here, what was there before included. Fails with [TorrentDiskException] when the device cannot store it.
      */
     public suspend fun download(file: TorrentFile, target: Path, onProgress: (Long) -> Unit = {})
+
+    /** Deletes what is here of the files at [paths] and neither fetches nor sends more of them; the others go on, even one that shares a piece with them. */
+    public suspend fun drop(paths: Set<String>)
 
     /** Sends no more of it to anyone. */
     public suspend fun stopSharing()

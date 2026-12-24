@@ -15,7 +15,7 @@ import org.koin.dsl.module
 public val torrentModule: Module get() = module {
     single {
         val downloads = get<TybaDatabase>().downloads()
-        Torrents(get(), get(), get(), get(BackgroundScope), get<okio.Path>(CacheDir) / "torrents", systemFileSystem(), getOrNull(), getOrNull()) { downloads.unfinished(TORRENT_SOURCE).mapTo(hashSetOf()) { it.substringBefore('/') } }
+        Torrents(get(), get(), get(), get(BackgroundScope), get<okio.Path>(CacheDir) / "torrents", systemFileSystem(), getOrNull(), getOrNull()) { downloads.unfinished(TORRENT_SOURCE).toSet() }
     }
     single { TorrentPlayback(get(), get(), get(), getOrNull(), get(BackgroundScope), get<okio.Path>(CacheDir) / "torrent-subtitles", systemFileSystem(), TorrentWaits(), get(IoDispatcher)) }
     single { TorrentDownloads(get(), get(), get(), get(BackgroundScope), systemFileSystem(), TorrentWaits(), get(IoDispatcher)) }

@@ -56,9 +56,12 @@ public class TorrentDownloads internal constructor(
     /** [IoDispatcher][io.gitlab.marcosfariasdev.tyba.sharedlogic.core.IoDispatcher]. */
     private val ioDispatcher: CoroutineDispatcher,
 ) {
-    /** One torrent being shared, for all its downloaded [files] by their item ids and sizes. */
+    /** A download that is shared: its [size] and the [paths] of its files in the torrent. */
+    private class Part(val size: Long, val paths: Set<String>)
+
+    /** One torrent being shared, for all its downloaded [parts] by their item ids. */
     private class Share(val torrent: OpenTorrent) {
-        val files = MutableStateFlow(emptyMap<String, Long>())
+        val parts = MutableStateFlow(emptyMap<String, Part>())
         var job: Job? = null
     }
 
@@ -71,15 +74,24 @@ public class TorrentDownloads internal constructor(
     /** Whether a download can go on: torrents are on and the network lets them. */
     public val ready: Flow<Boolean> = combine(prefs.pref(TorrentsOnPref), torrents.access) { on, access -> torrents.available && on && !access.blocked }.distinctUntilChanged()
 
+    /** Whether anything is fetched or shared; no gap between the two of a download. */
+    // why: read in this order, since a download is shared before it is counted as fetched
+    internal val isBusy: Boolean get() = fetching.value.isNotEmpty() || shares.value.isNotEmpty()
+
+    /** [isBusy], as it changes. */
+    internal val busy: Flow<Boolean> = combine(fetching, shares) { _, _ -> isBusy }
+
     /** The torrents being shared, by id. */
     @OptIn(ExperimentalCoroutinesApi::class)
     public val sharing: Flow<Map<String, TorrentSharing>> = shares.flatMapLatest { now ->
         if (now.isEmpty()) {
             flowOf(emptyMap())
         } else {
-            combine(now.map { (id, share) -> combine(share.torrent.status, share.files, prefs.pref(TorrentRatioPref)) { status, files, goal -> id to sharing(status.uploaded, files.values.sum(), goal) } }) { it.toMap() }
+            combine(now.map { (id, share) -> combine(share.torrent.status, share.parts, prefs.pref(TorrentRatioPref)) { status, parts, goal -> id to sharing(status.uploaded, parts.size(), goal) } }) { it.toMap() }
         }
     }.distinctUntilChanged()
+
+    private fun Map<String, Part>.size() = values.sumOf { it.size }
 
     // why: in tenths, as it is shown, so not every byte sent is a change
     private fun sharing(uploaded: Long, size: Long, goal: Double) = TorrentSharing(if (size == 0L) goal else minOf(uploaded * TENTHS / size / TENTHS.toDouble(), goal), goal)
@@ -121,9 +133,9 @@ public class TorrentDownloads internal constructor(
         var whole = false
         try {
             val video = folder / "$base.${entry.file.extension()}"
-            arrive(entry.file, folder / "$base.part") { report(it, entry.file.size) }
-            written += video
-            move(folder / "$base.part", video)
+            val arrived = folder / "$base.part"
+            arrive(entry.file, arrived) { report(it, entry.file.size) }
+            written += arrived
             val subtitles = entry.keptSubtitles().mapIndexedNotNull { i, subtitle ->
                 val target = folder / "$base.$i.${subtitle.language ?: UNKNOWN_LANGUAGE}.${subtitle.file.extension()}"
                 val part = folder / "$base.sub.part"
@@ -140,6 +152,9 @@ public class TorrentDownloads internal constructor(
                     withContext(NonCancellable) { delete(part) }
                 }
             }
+            // why: last, so an app that is closed while the subtitles arrive leaves nothing by a name that no download knows
+            written += video
+            move(arrived, video)
             whole = true
             return TorrentFetched(video, entry.file.size, subtitles)
         } finally {
@@ -187,6 +202,14 @@ public class TorrentDownloads internal constructor(
         }
     }
 
+    private suspend fun letGo(torrent: OpenTorrent, paths: Set<String>) {
+        try {
+            torrent.letGo(paths)
+        } catch (_: IOException) {
+            // why: the download is deleted all the same, and its data goes with the torrent at the latest
+        }
+    }
+
     private suspend fun close(torrent: OpenTorrent) = withContext(NonCancellable) {
         try {
             torrent.close()
@@ -201,7 +224,9 @@ public class TorrentDownloads internal constructor(
         val spare = lock.withLock {
             val running = shares.value[torrent.id]
             val share = running ?: Share(torrent)
-            share.files.update { it + (itemId to size) }
+            val part = Part(size, torrent.held.value)
+            if (running != null) share.torrent.hold(part.paths)
+            share.parts.update { it + (itemId to part) }
             if (running == null) {
                 shares.update { it + (torrent.id to share) }
                 share.job = scope.launch(start = CoroutineStart.ATOMIC) { run(share) }
@@ -221,7 +246,7 @@ public class TorrentDownloads internal constructor(
                     throw IOException("The torrent was removed")
                 }
                 // why: not while another file of it is fetched, since who sends nothing is sent little
-                share.torrent.share(combine(share.files, fetching) { files, busy -> files.values.sum().takeIf { id !in busy } })
+                share.torrent.share(combine(share.parts, fetching) { parts, busy -> parts.size().takeIf { id !in busy } })
                 watching.cancel()
             }
         } catch (_: IOException) {
@@ -242,12 +267,19 @@ public class TorrentDownloads internal constructor(
         val id = itemId.substringBefore('/')
         val over = lock.withLock {
             shares.value[id]?.let { share ->
-                share.files.update { it - itemId }
-                share.job.takeIf { share.files.value.isEmpty() }
+                val part = share.parts.value[itemId]
+                share.parts.update { it - itemId }
+                val left = share.parts.value.values
+                if (part != null && left.isNotEmpty()) letGo(share.torrent, part.paths - left.flatMap { it.paths }.toSet())
+                share.job.takeIf { left.isEmpty() }
             }
         }
         over?.cancelAndJoin()
-        withContext(ioDispatcher) { torrents.tidy() }
+        try {
+            withContext(ioDispatcher) { torrents.forget(id, itemId.substringAfter('/')) }
+        } catch (_: IOException) {
+            // why: as in letGo
+        }
     }
 
     private companion object {
