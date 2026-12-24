@@ -43,7 +43,7 @@ class LibraryViewModelTest : UiTest() {
 
     private val graph = testGraph()
 
-    private fun libraryViewModel(handle: SavedStateHandle = SavedStateHandle()) = LibraryViewModel(handle, graph.prefs, sectionContentGate(graph), graph.localBooks).also { made += it }
+    private fun libraryViewModel(handle: SavedStateHandle = SavedStateHandle()) = LibraryViewModel(handle, graph.prefs, sectionContentGate(graph), graph.localBooks, graph.get()).also { made += it }
 
     @Test fun startsOnTheStartSectionWithTheDetailShown() {
         val s = libraryViewModel().uiState.value

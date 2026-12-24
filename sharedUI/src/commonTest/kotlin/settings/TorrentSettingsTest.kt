@@ -31,15 +31,8 @@ import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.unit.dp
 import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.SettingsRes
 import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.net_off
-import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.torrents_needs_route
-import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.torrents_needs_wifi
 import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.torrents_off_note
 import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.torrents_ratio_double
-import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.torrents_route_down
-import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.torrents_through_doh
-import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.torrents_through_proxy
-import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.torrents_through_tunnel
-import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.torrents_unavailable
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.TunnelOnPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.torrent.TorrentAccess
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.torrent.TorrentRatioPref
@@ -60,9 +53,16 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.testSettingsModel
 import io.gitlab.marcosfariasdev.tyba.sharedui.testShell
 import io.gitlab.marcosfariasdev.tyba.testing.TestGraph
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.torrents_needs_route
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.torrents_needs_wifi
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.torrents_ratio
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.torrents_route_down
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.torrents_space
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.torrents_through_doh
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.torrents_through_proxy
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.torrents_through_tunnel
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.torrents_title
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.torrents_unavailable
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
@@ -139,19 +139,19 @@ class TorrentSettingsTest : UiTest() {
             waitForIdle()
             onNodeWithTag("torrents-note").assertTextEquals(str(r))
         }
-        says(SettingsRes.string.torrents_needs_wifi)
+        says(CoreRes.string.torrents_needs_wifi)
         access.value = TorrentAccess.NEEDS_ROUTE
-        says(SettingsRes.string.torrents_needs_route)
+        says(CoreRes.string.torrents_needs_route)
         access.value = TorrentAccess.ROUTE_DOWN
-        says(SettingsRes.string.torrents_route_down)
+        says(CoreRes.string.torrents_route_down)
         access.value = TorrentAccess.THROUGH_PROXY
-        says(SettingsRes.string.torrents_through_proxy)
+        says(CoreRes.string.torrents_through_proxy)
         access.value = TorrentAccess.THROUGH_TUNNEL
-        says(SettingsRes.string.torrents_through_tunnel)
+        says(CoreRes.string.torrents_through_tunnel)
         // why: the tunnel's switch can be on with no server to use, and the page must not say that the address is hidden then
         runBlocking { graph.prefs.set(TunnelOnPref, true) }
         access.value = TorrentAccess.THROUGH_RESOLVER
-        says(SettingsRes.string.torrents_through_doh)
+        says(CoreRes.string.torrents_through_doh)
     }
 
     @Test fun aBuildWithoutAnEngineSaysSo() = runComposeUiTest {
@@ -161,7 +161,7 @@ class TorrentSettingsTest : UiTest() {
             override val torrentAccess = null
         }
         setContent { TestHost(graph) { TorrentRows(model) } }
-        onNodeWithTag("torrents-note").assertTextEquals(str(SettingsRes.string.torrents_unavailable))
+        onNodeWithTag("torrents-note").assertTextEquals(str(CoreRes.string.torrents_unavailable))
         onNodeWithText(str(CoreRes.string.torrents_ratio)).assertIsNotEnabled()
     }
 

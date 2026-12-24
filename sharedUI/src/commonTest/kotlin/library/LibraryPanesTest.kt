@@ -90,7 +90,7 @@ class LibraryPanesTest : UiTest() {
         setContent { TestHost(testGraph(), shell = testShell(rail = true, large = true), desktop = true) { LibraryScreen(onPlay = {}, onPlayFrom = { _, _ -> }, onShowPlayer = {}) } }
         waitForIdle()
         val rows = rows()
-        assertEquals(12, rows.size)
+        assertEquals(13, rows.size)
         assertTrue(rows.all { it.height >= 44f }, "$rows")
         assertTrue(rows.last().bottom <= 784f, "$rows")
         val handle = onNodeWithTag("library-pane-handle").fetchSemanticsNode().boundsInRoot
