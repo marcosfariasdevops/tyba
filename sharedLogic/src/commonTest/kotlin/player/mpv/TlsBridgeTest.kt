@@ -2,6 +2,7 @@ package io.gitlab.marcosfariasdev.tyba.sharedlogic.player.mpv
 
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.ConnectionUpstream
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.writeHead
+import io.gitlab.marcosfariasdev.tyba.testing.breakBodiesOff
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.MockRequestHandleScope
@@ -35,14 +36,16 @@ class TlsBridgeTest {
         fun header(name: String) = head.filter { it.startsWith("$name: ", ignoreCase = true) }.map { it.substringAfter(": ") }
     }
 
-    private fun bridge(answer: suspend MockRequestHandleScope.(HttpRequestData) -> HttpResponseData) = TlsBridge(
-        HttpClient(
-            MockEngine {
-                asked += it
-                answer(it)
-            },
-        ) { followRedirects = false },
-    )
+    private fun client(answer: suspend MockRequestHandleScope.(HttpRequestData) -> HttpResponseData) = HttpClient(
+        MockEngine {
+            asked += it
+            answer(it)
+        },
+    ) { followRedirects = false }
+
+    private fun bridge(answer: suspend MockRequestHandleScope.(HttpRequestData) -> HttpResponseData) = TlsBridge(client(answer))
+
+    private fun breakingBridge(body: ByteArray) = TlsBridge(client { respond(body) }.config { breakBodiesOff() })
 
     /** What [this] answers mpv's proxy, which hands over a request in origin form. */
     private suspend fun TlsBridge.ask(vararg headers: String, path: String = "/v", host: String = "h", port: Int = 443, method: String = "GET"): Answer {
@@ -142,6 +145,23 @@ class TlsBridgeTest {
         val text = connection.use { it.input.readBuffer().readByteArray() }.decodeToString()
         assertTrue(text.startsWith("HTTP/1.1 200 OK\r\n"))
         assertTrue(!text.endsWith("0\r\n\r\n"))
+    }
+
+    @Test fun aBodyThatBrokeOffBetweenReadsHasNoLastChunk() = runTest {
+        val answer = breakingBridge(ByteArray(5000)).ask()
+        assertEquals("HTTP/1.1 200 OK", answer.head.first())
+        assertTrue(!answer.text.endsWith("0\r\n\r\n"))
+    }
+
+    @Test fun aBodyThatBrokeOffAtItsStartIsABadGateway() = runTest {
+        assertEquals("HTTP/1.1 502 Bad Gateway", breakingBridge(ByteArray(100)).ask().head.first())
+    }
+
+    @Test fun aManifestThatBrokeOffIsABadGateway() = runTest {
+        for (lines in listOf(1, 1000)) {
+            val playlist = "#EXTM3U\n" + "https://h/1.ts\n".repeat(lines)
+            assertEquals("HTTP/1.1 502 Bad Gateway", breakingBridge(playlist.encodeToByteArray()).ask().head.first())
+        }
     }
 
     @Test fun aServerThatCannotBeReachedIsABadGateway() = runTest {
