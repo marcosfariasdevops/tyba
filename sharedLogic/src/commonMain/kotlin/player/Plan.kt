@@ -51,8 +51,9 @@ public fun plan(
         null -> prefs.lastSubtitles
 
         else -> {
+            // why: the language asked for inside a file is a wish, which the file may not have
             val target = if (want == APP_LANGUAGE) sysLang else want
-            val spoken = spokenLanguage(streams, language)
+            val spoken = spokenLanguage(streams, language.takeIf { inside == null })
             // why: an unknown spoken language is more often the user's own than not; captions stay off
             if (spoken != null && primary(spoken) != primary(target)) target else ""
         }

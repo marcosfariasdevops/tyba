@@ -36,7 +36,12 @@ public data class ControlState(
     val videoScaleMode: VideoScaleMode = VideoScaleMode.FIT,
     val volumeBoost: Float = 1f,
     val subtitleDelayMillis: Long = 0L,
-)
+    /** The languages the user reads, in their order. */
+    val languages: List<String> = emptyList(),
+) {
+    /** Whether the user reads the [language] of a track; one without a language is not known to be read. */
+    public fun reads(language: String?): Boolean = primary(language).let { it != null && it in languages.map(::primary) }
+}
 
 public fun speedLabel(speed: Float): String {
     val hundredths = (speed * 100f).roundToInt()
@@ -92,5 +97,6 @@ public fun controlState(np: NowPlaying, s: EngineState, languages: List<String> 
         videoScaleMode = s.videoScaleMode,
         volumeBoost = s.volumeBoost,
         subtitleDelayMillis = s.subtitleDelayMillis,
+        languages = languages,
     )
 }

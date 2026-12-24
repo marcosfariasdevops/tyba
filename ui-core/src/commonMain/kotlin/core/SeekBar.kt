@@ -31,9 +31,11 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.ClipOp
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.input.pointer.PointerEventType
@@ -104,7 +106,11 @@ private val FRAME_LIFT = 28.dp
 /** The track, and the span of it under the pointer. */
 private val TRACK_HEIGHT = 6.dp
 private val TRACK_HEIGHT_HOVERED = 10.dp
-private val HANDLE = DpSize(4.dp, 18.dp)
+private val HANDLE = DpSize(4.dp, 28.dp)
+
+/** The chapter playing, or the whole track without chapters, and the space the track leaves around the handle. */
+private val TRACK_HEIGHT_PLAYING = 12.dp
+private val HANDLE_GAP = 4.dp
 
 /** The same on a [SeekBar] that is large. */
 private val TRACK_HEIGHT_LARGE = 8.dp
@@ -377,40 +383,51 @@ fun SeekBar(
                 drawPath(curve, inactive.copy(alpha = inactive.alpha * rise))
                 clipRect(0f, -HEAT_HEIGHT.toPx() - 2.dp.toPx(), shown * w, size.height) { drawPath(curve, played.copy(alpha = HEAT_PLAYED_ALPHA * rise)) }
             }
-            spans.forEachIndexed { i, (a, b) ->
-                // why: the hovered chapter grows, so the span a click lands in is plain before it is clicked
-                val h = (
-                    if (compact) {
-                        2.dp
-                    } else if (hover != null && hover >= a && hover <= b) {
-                        TRACK_HEIGHT_HOVERED
-                    } else {
-                        trackHeight
-                    }
-                    ).toPx()
-                val y = (size.height - h) / 2
-                val x0 = a * w + if (i > 0) gapPx / 2 else 0f
-                val x1 = b * w - if (i < spans.lastIndex) gapPx / 2 else 0f
-                if (x1 <= x0) return@forEachIndexed
-                val track = Path().apply { addRoundRect(RoundRect(x0, y, x1, y + h, CornerRadius(h / 2))) }
-                clipPath(track) {
-                    fun bar(from: Float, to: Float, c: Color) {
-                        val l = maxOf(from * w, x0)
-                        val r = minOf(to * w, x1)
-                        if (r > l) drawRect(c, Offset(l, y), Size(r - l, h))
-                    }
-                    bar(0f, 1f, inactive)
-                    if (enabled) {
-                        bar(0f, frac(bufferedMillis), buffered)
-                        bar(0f, shown, played)
-                        // why: a segment that crosses a chapter boundary is drawn in each span it covers, so its colour, not a gap, marks it
-                        if (durationMillis != null) {
-                            segments.forEach {
-                                bar(frac((it.startSeconds * 1000).toLong()), frac((it.endSeconds * 1000).toLong()), segmentColors[it.category]?.let(::Color) ?: accessibility.correct(segmentColor(it.category)))
+            val drawTrack: DrawScope.() -> Unit = {
+                spans.forEachIndexed { i, (a, b) ->
+                    // why: the chapter playing stands out from the others, and the hovered one grows, so the span a click lands in is plain before it is clicked
+                    val h = (
+                        if (compact) {
+                            2.dp
+                        } else if (!large && shown >= a && (shown < b || i == spans.lastIndex)) {
+                            TRACK_HEIGHT_PLAYING
+                        } else if (hover != null && hover >= a && hover <= b) {
+                            TRACK_HEIGHT_HOVERED
+                        } else {
+                            trackHeight
+                        }
+                        ).toPx()
+                    val y = (size.height - h) / 2
+                    val x0 = a * w + if (i > 0) gapPx / 2 else 0f
+                    val x1 = b * w - if (i < spans.lastIndex) gapPx / 2 else 0f
+                    if (x1 <= x0) return@forEachIndexed
+                    val track = Path().apply { addRoundRect(RoundRect(x0, y, x1, y + h, CornerRadius(h / 2))) }
+                    clipPath(track) {
+                        fun bar(from: Float, to: Float, c: Color) {
+                            val l = maxOf(from * w, x0)
+                            val r = minOf(to * w, x1)
+                            if (r > l) drawRect(c, Offset(l, y), Size(r - l, h))
+                        }
+                        bar(0f, 1f, inactive)
+                        if (enabled) {
+                            bar(0f, frac(bufferedMillis), buffered)
+                            bar(0f, shown, played)
+                            // why: a segment that crosses a chapter boundary is drawn in each span it covers, so its colour, not a gap, marks it
+                            if (durationMillis != null) {
+                                segments.forEach {
+                                    bar(frac((it.startSeconds * 1000).toLong()), frac((it.endSeconds * 1000).toLong()), segmentColors[it.category]?.let(::Color) ?: accessibility.correct(segmentColor(it.category)))
+                                }
                             }
                         }
                     }
                 }
+            }
+            if (compact || large || !enabled) {
+                drawTrack()
+            } else {
+                // why: Material's slider keeps its track clear of the handle, so the handle reads on the played colour too
+                val clear = (HANDLE.width / 2 + HANDLE_GAP).toPx()
+                clipRect(shown * w - clear, 0f, shown * w + clear, size.height, ClipOp.Difference) { drawTrack() }
             }
             // why: a bookmark is a thin tick taller than the track, so it reads on any chapter span and under the played colour
             if (enabled && !compact) {

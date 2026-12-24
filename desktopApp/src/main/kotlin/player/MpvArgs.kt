@@ -50,7 +50,7 @@ internal fun pickVideoTrack(tracks: List<MpvTrack>, maxHeight: Int?): String? {
 // why: mpv picks the first track of the wanted language whatever its size; null keeps that pick (one size, or sizes unknown)
 internal fun pickAudioTrack(tracks: List<MpvTrack>, language: String?, maxBitsPerSecond: Long?): String? {
     val audio = tracks.filter { it.type == "audio" }
-    val p = language?.substringBefore('-')?.lowercase()
+    val p = language?.let(::shortLanguage)?.substringBefore('-')?.lowercase()
     val pool = audio.filter { p != null && it.lang?.substringBefore('-')?.lowercase() == p }.ifEmpty { audio }
         .mapNotNull { track -> track.bitsPerSecond?.let { track to it } }
     if (pool.map { it.second }.distinct().size < 2) return null
