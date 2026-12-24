@@ -94,7 +94,7 @@ expect "a full case is the full gate, warm" gh_called '*-f base=954d62996e9f3f33
 expect "it says which run it started" has "$out" "started 101: small cold 1"
 expect "a cold run has no misses to count" has "$out" "| small | cold | 2 | 1 (1 to 1) | 1 (1 to 1) | - | - |"
 expect "the table covers both" has "$out" "| full | warm | 2 |"
-# why: small takes 2 of the 6 jobs and full takes 6, so full must wait for small to end
+# why: small takes 4 of the 6 jobs and full takes 6, so full must wait for small to end
 expect "it waits before going over the limit" [ "$(sed -n '/^workflow run/=' "$FAKE_GH/calls" | sed -n 2p)" -gt "$(sed -n '/^run list/=' "$FAKE_GH/calls" | head -1)" ]
 
 # A dispatch GitHub refuses costs its own run, not the table of the others

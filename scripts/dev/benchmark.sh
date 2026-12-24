@@ -26,7 +26,7 @@ fixed() {
 }
 
 # weight <gate>: the most jobs of it that run at once
-weight() { if [ "$1" = full ]; then echo 6; else echo 2; fi; }
+weight() { if [ "$1" = full ]; then echo 6; else echo 4; fi; }
 
 # reap: drops the finished runs from $active ("<id>:<weight> ...") and sets $used to the jobs of the rest
 # why: one request for all runs. Every agent and script of a user shares 5,000 an hour

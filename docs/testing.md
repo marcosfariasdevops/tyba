@@ -33,7 +33,7 @@ flowchart TD
     checks --> android["android-tests<br/>Android unit tests"]
     checks --> goldens["goldens<br/>verifyScreenshots"]
     checks --> lint["lint<br/>Android Lint"]
-    checks --> compile["compile, into milestone/* only<br/>spotlessCheck, compile tasks, JVM tests"]
+    checks --> compile["compile, into milestone/* only<br/>compile tasks, JVM tests"]
     checks -->|"Gradle tasks selected"| configure["configure<br/>Isolated Projects dry run"]
     static --> check{{"check (required)"}}
     tests --> check

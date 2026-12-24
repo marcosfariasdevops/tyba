@@ -69,10 +69,11 @@ on:
       - '!build-logic/convention/src/test/**'
       - '!**/AGENTS.md'
 
-# why: a newer push to a pull request makes the older packages moot; a release run (workflow_call) is never cancelled
+# why: a newer push to a pull request makes the older packages moot; marking it ready changes no commit, and a release run
+# (workflow_call) is never cancelled
 concurrency:
   group: desktop-${{ github.ref }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' && github.event.action != 'ready_for_review' }}
 
 permissions:
   contents: read
@@ -85,8 +86,8 @@ jobs:
   package:
     name: package-${{ matrix.target }}
     # why: a milestone's pull request into dev is a draft until its last issue is closed, and every merge into its branch pushes to it; its
-    # packages are built once it is marked ready (#1546)
-    if: ${{ !(github.event.pull_request.draft && startsWith(github.head_ref, 'milestone/')) }}
+    # packages are built once it is marked ready (#1546). Any other pull request has them from its last push, so marking it ready builds none
+    if: ${{ startsWith(github.head_ref, 'milestone/') && !github.event.pull_request.draft || !startsWith(github.head_ref, 'milestone/') && github.event.action != 'ready_for_review' }}
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 60
     strategy:
