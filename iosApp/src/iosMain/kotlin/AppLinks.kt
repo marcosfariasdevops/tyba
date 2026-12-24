@@ -17,7 +17,6 @@ internal class AppLinks {
     fun open(link: String, scanned: Boolean) {
         when {
             isWatchLink(link) -> watch.value = link
-
             link.startsWith(SCHEME) -> pair.value = PairRequest(link, scanned)
         }
     }
