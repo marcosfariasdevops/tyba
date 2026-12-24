@@ -6,13 +6,14 @@ import java.io.DataInputStream
 import java.net.InetAddress
 import java.net.ServerSocket
 import java.net.Socket
+import java.net.SocketTimeoutException
 import java.util.concurrent.ConcurrentLinkedQueue
 import kotlin.concurrent.thread
 import kotlin.test.AfterTest
 import kotlin.test.Test
-import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
 import kotlin.test.assertFails
+import kotlin.test.assertFalse
 import kotlin.test.assertNotEquals
 
 class SocketLoopbackSocksTest {
@@ -101,12 +102,22 @@ class SocketLoopbackSocksTest {
         assertEquals(1, c.read(10)[1])
     }
 
+    @Test fun aNameWithALineBreakIsNotDialed() = client { c ->
+        c.login()
+        c.send(5, 1, 0, 3, 3, 'h'.code, 13, 10, 0, 80)
+        assertEquals(1, c.read(10)[1])
+        assertEquals(emptyList(), dialed.toList())
+    }
+
     @Test fun closingEndsWhatItCarriesAndTheNextRunHasAnotherLogin() = client { c ->
         c.login()
         c.send(5, 1, 0, 1, 192, 0, 2, 1, 0, 80)
         c.read(10)
         runBlocking { socks.close() }
-        assertContentEquals(ByteArray(0), runCatching { c.input.readBytes() }.getOrDefault(ByteArray(0)))
+        // why: an end or a reset is a cut; a timeout, which is an IOException too, means the connection is still open
+        val end = runCatching { c.input.read() }
+        assertFalse(end.exceptionOrNull() is SocketTimeoutException, "still open")
+        assertEquals(-1, end.getOrDefault(-1))
         assertFails { Socket(c.route.host, c.route.port).close() }
         assertNotEquals(c.route.password, runBlocking { socks.open() }.password)
     }
