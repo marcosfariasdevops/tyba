@@ -1,5 +1,5 @@
 // Draws the covers the app captures show (docs/site.md): works in the public domain, with art made for the page, in each of its languages.
-// Only a new or changed cover needs it: node site/covers.mjs, with Playwright and its Chromium at hand (no dependency of the site).
+// Only a new or changed cover needs it: node site/covers.mjs, with Playwright, its Chromium and Noto Sans CJK at hand (no dependencies of the site).
 import fs from "node:fs";
 import { createRequire } from "node:module";
 import sharp from "sharp";

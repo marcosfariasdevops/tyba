@@ -167,6 +167,8 @@ val captures = mapOf("en" to "US", "pt" to "BR", "zh" to "CN").mapValues { (lang
         classpath = files(compilation.output.allOutputs, compilation.runtimeDependencyFiles)
         testClassesDirs = compilation.output.classesDirs
         filter.includeTestsMatching("*.captures.*")
+        // why: one more test JVM beside the goldens' would slow them towards their limit for a screen to settle
+        mustRunAfter(tasks.named("jvmTest"), (screenshotParts.keys + "Rest").map { tasks.named("verifyScreenshots$it") })
         val dir = layout.projectDirectory.dir("src/jvmTest/captures")
         inputs.dir(dir)
         val recorded = layout.buildDirectory.dir("captures/$language")

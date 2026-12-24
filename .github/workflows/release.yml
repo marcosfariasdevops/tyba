@@ -191,7 +191,7 @@ jobs:
   # other workflow, so this one asks for a new build once every file is attached (#1715)
   site:
     needs: [packages, desktop, flatpak, captures]
-    # why: without new captures the page keeps older ones, which is no reason to keep offering the older version
+    # why: without new captures the page falls back to the ones in site/src/assets, which is no reason to keep offering the older version
     if: ${{ !cancelled() && needs.packages.result == 'success' && needs.desktop.result == 'success' && needs.flatpak.result == 'success' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 5
