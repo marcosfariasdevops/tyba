@@ -146,6 +146,9 @@ public interface SeriesRepository {
      */
     public suspend fun chapterPages(source: String, itemId: String, forDownload: Boolean = false): Pages
 
+    /** Whether the pages of a chapter may be saved, shared or copied: not where who published it forbids that a copy stays. A source that cannot say now says yes. */
+    public suspend fun mayKeepPages(source: String, itemId: String): Boolean
+
     /** The user's volumes of a series, by position. */
     public fun customVolumes(source: String, seriesId: String): Flow<List<CustomVolume>>
 
@@ -501,6 +504,8 @@ internal class RoomSeriesRepository(
         val headers = sourceCalls.webViewHeaders(source, pages.headers, pages.images.map { it.url })
         return if (headers === pages.headers) pages else pages.copy(headers = headers)
     }
+
+    override suspend fun mayKeepPages(source: String, itemId: String): Boolean = runCatchingExceptions { sourceCalls.file(source, itemId)?.mayBeKept }.getOrNull() != false
 
     override fun customVolumes(source: String, seriesId: String): Flow<List<CustomVolume>> = db.customVolumes().observe(source, seriesId)
 

@@ -72,6 +72,16 @@ class LibraryPanesTest : UiTest() {
         onNodeWithTag("library-detail-pane").assertExists()
     }
 
+    @Test fun aPageThatOpensDownloadsLandsOnThemWhateverTheLibraryWasLeftOn() = runComposeUiTest(400, 800) {
+        val shell = testShell()
+        setContent { TestHost(testGraph(), shell = shell) { LibraryScreen(onPlay = {}, onPlayFrom = { _, _ -> }, onShowPlayer = {}) } }
+        waitForIdle()
+        onNode(hasText("Nothing downloaded yet.")).assertDoesNotExist()
+        runOnIdle { shell.nav.openDownloads() }
+        waitUntil(timeoutMillis = 10_000) { onAllNodes(hasText("Nothing downloaded yet.")).fetchSemanticsNodes().isNotEmpty() }
+        assertEquals(null, shell.nav.libraryFocus)
+    }
+
     /** Each section's row in the list, from the top. */
     private fun androidx.compose.ui.test.ComposeUiTest.rows() = onAllNodes(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.RadioButton) and hasAnyAncestor(hasTestTag("library-list-pane")))
         .fetchSemanticsNodes().map { it.boundsInRoot }

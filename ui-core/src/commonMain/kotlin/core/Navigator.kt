@@ -32,6 +32,9 @@ class Navigator(
     var settingsSection by mutableStateOf(settingsSection)
     var groupsFocus by mutableStateOf<GroupsFocus?>(null)
 
+    /** The section that the Library shows next, whatever it was left on; the Library takes it. */
+    var libraryFocus by mutableStateOf<LibrarySection?>(null)
+
     private val reselectedRoots = MutableSharedFlow<PlaceRoot>(extraBufferCapacity = 1)
 
     /** The place of a destination selected again while at its own page, for its screen to scroll to the top. */
@@ -82,6 +85,12 @@ class Navigator(
     /** The Settings entry of the bar or rail: opens Settings where it was left. */
     fun selectSettings() {
         if (!inSettings) openSettings(settingsSection?.category)
+    }
+
+    /** Shows the Library on its Downloads. */
+    fun openDownloads() {
+        libraryFocus = LibrarySection.DOWNLOADS
+        collapsing { select(Destination.Library) }
     }
 
     fun openSubscriptions() = open(SubscriptionsRoute, singleTop = true)

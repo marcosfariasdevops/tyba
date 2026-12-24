@@ -295,4 +295,4 @@ internal class TelegramArrival(
 }
 
 /** This failure as the app says it: a channel that is not there takes its files with it. */
-private fun IOException.told(): IOException = if (this is TelegramException && refusal == TelegramRefusal.Channel) TelegramGoneException("This Telegram channel is private now, or the account left it") else this
+private fun IOException.told(): IOException = if (this is TelegramException && refusal == TelegramRefusal.Channel) TelegramClosedException() else this

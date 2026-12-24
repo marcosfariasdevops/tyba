@@ -197,15 +197,21 @@ public class Telegram(
     /** See [TelegramClient.media]. */
     public suspend fun media(channel: Long, kind: TelegramMediaKind, query: String, before: Long?, limit: Int): List<TelegramMedia> = answered { use { it.media(channel, kind, query, before, limit) } }
 
+    /** See [TelegramClient.mediaAfter]. */
+    public suspend fun mediaAfter(channel: Long, kind: TelegramMediaKind, after: Long, limit: Int): List<TelegramMedia> = answered { use { it.mediaAfter(channel, kind, after, limit) } }
+
+    /** See [TelegramClient.album]. */
+    public suspend fun album(channel: Long, message: Long): List<TelegramMedia> = answered { use { it.album(channel, message) } }
+
     /** See [TelegramClient.media]. */
     public suspend fun media(channel: Long, message: Long): TelegramMedia? = answered { listOf(use { it.media(channel, message) }) }.single()
 
     /** The picture an item of a picked channel names by [url], or null for another address or a channel not picked. */
     public suspend fun picture(url: String): ByteString? {
-        val (channel, message) = telegramPictureOf(url) ?: return null
+        val asked = telegramPictureOf(url) ?: return null
         // why: the address may come from sync or a backup, and only what the person chose is read (ADR 0029)
-        if (picks.first().none { it.id == channel }) return null
-        return answered { listOf(use { it.picture(channel, message) }) }.single()
+        if (picks.first().none { it.id == asked.channel }) return null
+        return answered { listOf(use { it.picture(asked.channel, asked.message, asked.whole) }) }.single()
     }
 
     /** Picks a channel, or changes how a picked one is shown. */

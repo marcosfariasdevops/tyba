@@ -12,6 +12,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.FeedDensity
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.LayoutScreen
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.pref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.channels.ChannelInfo
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.channels.ChannelMedia
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.channels.ChannelRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.channels.ChannelTabs
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.channels.ChannelUploads
@@ -168,6 +169,9 @@ class ChannelViewModel(
     /** The uploads tabs' holder (`ChannelRepository.tabs`), living as long as this page's state. */
     val holder: ChannelTabs = channels.tabs(viewModelScope, source, creatorId)
 
+    /** The channel's pictures, videos, sounds and files, where [ChannelInfo.media] says that its source lists them. */
+    val media: ChannelMedia = channels.media(viewModelScope, source, creatorId)
+
     private val queryFlow = handle.getMutableStateFlow<String?>(QUERY, null)
 
     /** What the open tab's loaded rows are searched for; null while there is no search. */
@@ -187,7 +191,13 @@ class ChannelViewModel(
     init {
         reload()
         // why: the page goes on by itself once the account and the choice are there, and says so when they go
-        viewModelScope.launch { channels.lacks(source, creatorId).drop(1).collect { reload() } }
+        viewModelScope.launch {
+            channels.lacks(source, creatorId).drop(1).collect {
+                reload()
+                val shown = media.state.value
+                if (shown.posts != null || shown.error != null) media.refresh()
+            }
+        }
         // why: the open channel loads again in a new titles language at once; the old text stays until the new arrives (docs/library.md)
         viewModelScope.launch {
             titles.changes(source).collect { changed ->

@@ -201,6 +201,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.filter.NoMatchState
 import io.gitlab.marcosfariasdev.tyba.sharedui.filter.facetName
 import io.gitlab.marcosfariasdev.tyba.sharedui.filter.familyFacet
 import io.gitlab.marcosfariasdev.tyba.sharedui.subscriptions.ChannelItemsUi
+import io.gitlab.marcosfariasdev.tyba.sharedui.subscriptions.EmptyRoom
 import io.gitlab.marcosfariasdev.tyba.sharedui.subscriptions.PlaylistArt
 import io.gitlab.marcosfariasdev.tyba.sharedui.subscriptions.channelBody
 import io.gitlab.marcosfariasdev.tyba.sharedui.subscriptions.rememberChannelBody
@@ -723,8 +724,10 @@ private fun LazyGridScope.recentItems(
         loadingSkeletons(layout)
     } else if (shown.isEmpty()) {
         item(key = "recent-empty", span = { GridItemSpan(maxLineSpan) }) {
-            GateOrEmpty(gate.emptiedBy(recent.map { it.item }), events.onSfwOff) {
-                EmptyState(Icons.Outlined.VideoLibrary, stringResource(SubscriptionsRes.string.media_link_recent_empty), Modifier.heightIn(max = 320.dp))
+            EmptyRoom {
+                GateOrEmpty(gate.emptiedBy(recent.map { it.item }), events.onSfwOff) {
+                    EmptyState(Icons.Outlined.VideoLibrary, stringResource(SubscriptionsRes.string.media_link_recent_empty), Modifier.heightIn(max = 320.dp))
+                }
             }
         }
     } else {

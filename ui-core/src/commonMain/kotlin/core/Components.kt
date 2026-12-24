@@ -440,6 +440,8 @@ fun EmptyState(
     actionLabel: String? = null,
     onAction: () -> Unit = {},
     actionIcon: ImageVector? = null,
+    /** What it means or what to expect, under the [message], which is then its heading. */
+    detail: String? = null,
 ) {
     // why: scrollable so pull-to-refresh still works over an empty screen
     Column(
@@ -454,10 +456,13 @@ fun EmptyState(
         Text(
             message,
             Modifier.padding(top = Spacing.xl).widthIn(max = Sizes.textMax).semantics { liveRegion = LiveRegionMode.Polite },
-            style = MaterialTheme.typography.bodyLarge,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            style = if (detail == null) MaterialTheme.typography.bodyLarge else MaterialTheme.typography.titleMedium,
+            color = if (detail == null) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface,
             textAlign = TextAlign.Center,
         )
+        if (detail != null) {
+            Text(detail, Modifier.padding(top = Spacing.sm).widthIn(max = Sizes.textMax), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
+        }
         if (actionLabel != null) {
             FilledTonalButton(onAction, Modifier.padding(top = Spacing.lg)) {
                 if (actionIcon != null) {

@@ -539,7 +539,7 @@ public class DownloadManager(
         val have = pages.images.indices.count { (temp / pageFileName(it, count, pages.images[it].url)).exists() }
         dao.setPages(e.source, e.itemId, have, count)
         val relay = sourceRelay.proxyFor(e.source)
-        val names = fetchChapter(relay?.http ?: http, pages, temp) { done -> dao.setPages(e.source, e.itemId, done, count) }
+        val names = fetchChapter(relay?.http ?: http, pages, temp, { sourceCalls.picture(e.source, it) }) { done -> dao.setPages(e.source, e.itemId, done, count) }
         writeChapterIndex(temp, pages.images, names)
         if (dao.get(e.source, e.itemId)?.status != DownloadStatus.RUNNING) {
             temp.deleteTree()

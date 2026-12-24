@@ -85,6 +85,9 @@ public interface ChannelRepository {
     /** The paged tabs of a channel's page, held in [scope]. */
     public fun tabs(scope: CoroutineScope, source: String, creatorId: String): ChannelTabs
 
+    /** The channel's media in pages, held in [scope], where [ChannelInfo.media] says that there is such a list. */
+    public fun media(scope: CoroutineScope, source: String, creatorId: String): ChannelMedia
+
     /** The Distractions switches, hidden words and hidden channels (a subscription overrides a hidden channel), updated on every change. */
     public fun distractions(): Flow<Distractions>
 
@@ -173,11 +176,11 @@ internal class RoomChannelRepository(
             } else if (db.mediaLinks().membersFor(source, creatorId).any { it.kind == SubscriptionKind.CHANNEL }) {
                 rememberCreatorIds(db, clock, source, c, creatorId)
             }
-            c.toInfo(source, local.avatar).copy(creatorId = creatorId)
+            c.toInfo(source, local.avatar).copy(creatorId = creatorId, media = sourceCalls.media(source)?.place(creatorId))
         }.getOrElse { e ->
             val msg = e.errorText()
             cached?.value?.copy(error = msg)
-                ?: local.copy(hasUploads = true, tabs = listOf(CreatorTab.VIDEOS), error = msg)
+                ?: local.copy(hasUploads = true, tabs = listOf(CreatorTab.VIDEOS), error = msg, media = sourceCalls.media(source)?.place(creatorId))
         }
     }
 
@@ -194,6 +197,13 @@ internal class RoomChannelRepository(
         { sourceCalls.read(CacheEntry.channelTab(source, creatorId, it)) },
         { t, c -> tab(source, creatorId, t, c) },
         distractions(),
+        autoload(AutoloadList.CHANNEL),
+        { sourceBusy(source) },
+    )
+
+    override fun media(scope: CoroutineScope, source: String, creatorId: String): ChannelMedia = ChannelMedia(
+        scope,
+        { filter, oldestFirst, cursor -> sourceCalls.media(source)?.page(creatorId, filter, oldestFirst, cursor) ?: MediaPage(emptyList(), null) },
         autoload(AutoloadList.CHANNEL),
         { sourceBusy(source) },
     )

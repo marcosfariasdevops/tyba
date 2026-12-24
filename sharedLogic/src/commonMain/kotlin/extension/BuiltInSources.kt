@@ -10,12 +10,14 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.Post
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Series
 import io.gitlab.marcosfariasdev.tyba.extensionapi.normalizedExternalIds
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.LOCAL_SOURCE
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.channels.MediaSource
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.ResolvedMedia
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
+import okio.ByteString
 import okio.IOException
 
 // why: an extension's id starts with a letter or a digit (requireLoadable), so nothing installed, restored or synced can have an id with this mark
@@ -79,6 +81,12 @@ public interface BuiltInSources {
      * its sound only when [audioOnly] and it can. Null when it downloads as a source's streams, pages or books do, through [open].
      */
     public suspend fun file(itemId: String, height: Int?, audioOnly: Boolean): SourceFile? = null
+
+    /** The picture of an item or a page named by [url] when it is an address of the provider's own; null for one on the web. */
+    public suspend fun picture(url: String): ByteString? = null
+
+    /** The pictures, videos, sounds and files its creators publish, in one list; null when it has no such list. */
+    public val media: MediaSource? get() = null
 }
 
 /** The registered [BuiltInSources], by id. */
@@ -98,6 +106,12 @@ public class BuiltInSourceRegistry internal constructor(
 
     /** The sources of [id] now; empty when it is not registered. */
     internal suspend fun of(id: String): List<BrowseSource> = byId[id]?.own()?.first().orEmpty()
+
+    /** See [BuiltInSources.picture]. */
+    internal suspend fun picture(source: String, url: String): ByteString? = byId[parseSourceKey(source).first]?.picture(url)
+
+    /** See [BuiltInSources.media]. */
+    internal fun media(source: String): MediaSource? = byId[parseSourceKey(source).first]?.media
 
     /** Whether the pages of [source], an id or a [sourceKey], may be stored; an extension's always. */
     internal fun keepsPages(source: String): Boolean = byId[parseSourceKey(source).first]?.keepsPages != false

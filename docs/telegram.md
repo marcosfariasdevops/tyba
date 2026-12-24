@@ -74,7 +74,7 @@ Settings › Integrations & trackers › Telegram, in `sharedUI`'s `telegram/`. 
 
 `TelegramSources` is a [built-in source](extensions.md#built-in-sources): `@telegram#<chat id>` is one picked channel, beside the extensions' sources in Browse and search, and its channel page is the same channel as a creator.
 
-- An item is one message with a video, a sound or a file. Its title is the caption's first line, else the file's name; a sound's own tags come before its caption. Text alone is left out, and so are pictures.
+- An item is one message with a video, a sound or a file. Its title is the caption's first line, else the file's name; a sound's own tags come before its caption. Text alone is left out, and so are pictures, except in a channel of comics, where the pictures sent together are one chapter.
 - The message and the file's extension say what an item opens as; the content type the person chose decides the unclear ones, such as a ZIP of a comic. A file that nothing in the app opens is listed as unavailable.
 - Telegram lists one kind of media at a time, so the newest list asks for each kind and merges them by message number. A search asks within that channel only.
 - Every item is rated by the channel's audience, and at least as adult where Telegram marks the message as sensitive. A channel's own page goes by its own audience (`ContentGate.creatorRating`), not by the most adult channel's. A stored item counts at least as its channel does now, so a channel set to adult later hides what was saved from it too, on this device and while the channel is picked and the account signed in.
@@ -82,6 +82,16 @@ Settings › Integrations & trackers › Telegram, in `sharedUI`'s `telegram/`. 
 - Telegram opens no channel by its id alone. A new run reads the account's chat list in parts of 100 until it meets the channel, and keeps none of it.
 - A picture has a `tyba-telegram:` URL, which the image loader asks `Telegram` for (`TelegramPictures`), so the data saver holds for it. It loads only for a picked channel.
 - A channel that was left, made private or taken out of the choice, and a deleted message, say that they are gone.
+
+## The media of a channel
+
+A picked channel is a stream of pictures, videos, sounds and files, so its page has a *Media* section with all of them by date ([UI](ui.md#destinations-and-navigation)). `TelegramChannelMedia` answers it through `MediaSource`, which names nothing of Telegram.
+
+- The page opens on it when the channel's content type is Automatic, and keeps it as a tab when the person chose a type.
+- The messages sent together are one post. An album that would be split between two pages comes whole with the second (`Telegram.albums`), and its text is that of any of its messages.
+- A tile loads the small picture, about 240 pixels on its short side, and a tap the whole one, both into TDLib's cache with its limit.
+- In a channel of comics the pictures of an album are a chapter, as sensitive as any of them: the comic reader opens it and a download saves its pages, both with the whole pictures. A search that finds one of its messages finds the chapter.
+- A channel that is private now, or that the account left, says so with the way to Downloads.
 
 ## Following
 
@@ -109,7 +119,7 @@ A video, a sound or a book downloads as one file through the same queue, rules a
 - It is copied in parts of 64 MB, and TDLib's copy of each goes once the part is in the downloads folder. A pause or a restart goes on from the last byte copied.
 - Whoever plays a file and whoever saves it read it through one `TelegramArrival`, since TDLib downloads one part of a file at a time. The player's needs go first, and a download goes on with what they leave. While a player has the file open, TDLib's copy stays, until the cache is cut.
 - A quality picked for downloads takes the version of that height or the one below it. Telegram gives no sound apart from its video, so an audio download keeps the smallest version.
-- A channel that forbids saving keeps its videos and books playable, but nothing of it is downloaded or archived, and the row says that its publisher does not allow copies.
+- A channel that forbids saving keeps its videos, books and chapters open to play and read, but nothing of it is downloaded or archived, the comic reader does not save, share or copy its pages, and the row says that its publisher does not allow copies.
 - A finished file stays after signing out. A book opened without a download is a copy that goes when the book closes.
 
 ## Network

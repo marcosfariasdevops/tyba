@@ -9,6 +9,7 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.Item
 import io.gitlab.marcosfariasdev.tyba.extensionapi.LocalizedText
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Series
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Streams
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.channels.MediaSource
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.CacheEntry
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.CacheWindow
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.Cached
@@ -33,6 +34,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefStore
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SourceRelay
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.titles.TitlesReload
 import kotlinx.coroutines.flow.Flow
+import okio.ByteString
 import okio.IOException
 
 /**
@@ -64,6 +66,12 @@ public class SourceCalls internal constructor(
     internal val lacks: Flow<(source: String, creatorId: String?) -> IOException?> get() = builtIns.lacks
 
     internal suspend fun lacks(source: String, creatorId: String?): IOException? = if (isBuiltInSource(source)) builtIns.lacks(source, creatorId) else null
+
+    /** See [BuiltInSources.picture]; null for an extension. */
+    internal suspend fun picture(source: String, url: String): ByteString? = if (isBuiltInSource(source)) builtIns.picture(source, url) else null
+
+    /** See [BuiltInSources.media]; null for an extension. */
+    internal fun media(source: String): MediaSource? = if (isBuiltInSource(source)) builtIns.media(source) else null
 
     /**
      * [rt], opened for [source] (under [sourceId]), with the host's text picking (ADR 0026): raw results are seeded into the variant cache and
