@@ -31,6 +31,7 @@ body:
       label: Platform
       options:
         - Android
+        - iOS
         - Linux (Flatpak)
         - Windows
         - macOS
