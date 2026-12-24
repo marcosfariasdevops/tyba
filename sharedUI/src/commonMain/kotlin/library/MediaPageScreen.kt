@@ -82,12 +82,16 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.Tip
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.atLeastMedium
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.barScroll
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.gridLayout
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.masked
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.paneSizeClass
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.playAll
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.playlistLabel
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberBarScroll
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberBarSearch
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberBranded
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberCardTitle
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberSearchToggle
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberVisibility
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.sectionHeader
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.watchTime
 import io.gitlab.marcosfariasdev.tyba.sharedui.downloads.bytes
@@ -394,13 +398,20 @@ private fun MediaQuickPicks(body: MediaPageBody) {
     val picks = family.quickParts.mapNotNull { part ->
         val items = body.shown.of(part).ifEmpty { return@mapNotNull null }
         val line = when (part) {
-            MediaPart.RECENT -> items.take(2).joinToString { it.title }
+            MediaPart.RECENT -> items.take(2).map { shownTitle(it) }.joinToString()
             MediaPart.DOWNLOADED -> listOfNotNull(itemCount(family, items.size), bytes(body.shown.downloadedBytes).takeIf { body.shown.downloadedBytes > 0 }).joinToString(" · ")
             else -> itemCount(family, items.size)
         }
         QuickPick(part.name, part.icon, part.label(family), line, { body.onPick(part) }) { play(items) }
     }
     QuickPicks(picks)
+}
+
+/** The title [item] has in a list: in the language the user reads titles in, and dots where the gate blurs it. */
+@Composable
+private fun shownTitle(item: PlayItem): String {
+    val title = rememberCardTitle(item, rememberBranded(item).title)
+    return if (rememberVisibility(item) == ContentVisibility.BLUR) title.masked() else title
 }
 
 /** The songs of a part, under how many they are and how long. */
