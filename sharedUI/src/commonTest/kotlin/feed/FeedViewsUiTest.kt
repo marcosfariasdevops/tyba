@@ -117,8 +117,8 @@ class FeedViewsUiTest : UiTest() {
         waitUntilAtLeastOneExists(chip("Listen (changed)"), 10_000)
         waitUntilAtLeastOneExists(item(ContentType.VIDEO), 10_000)
 
-        pickInMenu("Default view")
-        waitUntilAtLeastOneExists(chip("Default view") and isNotSelected(), 10_000)
+        pickInMenu("Default")
+        waitUntilAtLeastOneExists(chip("Default") and isNotSelected(), 10_000)
         pickInMenu("Listen")
         waitUntilAtLeastOneExists(chip("Listen"), 10_000)
         waitUntilDoesNotExist(item(ContentType.VIDEO), 10_000)
@@ -137,7 +137,7 @@ class FeedViewsUiTest : UiTest() {
         onNode(item(ContentType.VIDEO)).assertDoesNotExist()
         onNode(hasText("Open the default") and hasClickAction()).performClick()
         waitUntilAtLeastOneExists(item(ContentType.VIDEO), 10_000)
-        onNode(chip("Default view")).assertExists()
+        onNode(chip("Default")).assertExists()
     }
 
     @Test fun viewsAreRenamedPinnedAndDeletedInTheirDialog() = runComposeUiTest(1300, 900) {
@@ -172,7 +172,7 @@ class FeedViewsUiTest : UiTest() {
     @Test fun withNothingSavedTheChipOffersToSaveOneAtEveryWidth() = listOf(411 to true, 1300 to false).forEach { (width, compact) ->
         runComposeUiTest(width, 900) {
             open(seeded(), compact)
-            onNode(chip("Default view")).assertIsNotSelected().assert(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.DropdownList)).performClick()
+            onNode(chip("Default")).assertIsNotSelected().assert(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.DropdownList)).performClick()
             waitUntilAtLeastOneExists(hasText("Save as new view"), 10_000)
             onNode(hasTestTag("feed-view-default")).assertIsSelected()
             onNodeWithText("Manage views").assertDoesNotExist()

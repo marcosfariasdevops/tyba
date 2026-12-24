@@ -188,7 +188,7 @@ class CollectionScreenTest : UiTest() {
         waitForIdle()
         onNode(hasText("Open the default") and hasClickAction()).performClick()
         waitUntilAtLeastOneExists(card("Beta"), 10_000)
-        onNode(hasTestTag("collection-views-action") and hasContentDescription("Saved view: Default view")).assertExists()
+        onNode(hasTestTag("collection-views-action") and hasContentDescription("Saved view: Default")).assertExists()
     }
 
     @Test fun theSavedViewsAreTheFirstChipAndNotInTheOverflow() = runComposeUiTest(1300, 900) {
