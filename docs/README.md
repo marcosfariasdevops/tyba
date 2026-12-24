@@ -27,6 +27,7 @@ How Tyba works today, one doc per area. What it is for: [PRD](PRD.md). Why it is
 - [Reader](reader.md): comics and books
 - [Extensions](extensions.md): the sandbox, the API and signed repos
 - [Downloads and archive](downloads.md): downloading streams and chapters, archiving what was watched
+- [Telegram](telegram.md): the channels a person picks, their key and session, and Telegram's terms
 - [Device sync](sync.md): peer-to-peer sync between a user's own devices
 - [Backup and restore](backup.md): the backup format, restore and the Mihon import
 - [Network and cache](network.md): proxy, DNS-over-HTTPS, the WireGuard tunnel and the cache

@@ -10,7 +10,7 @@ Sources live outside the app, so the app ships no scraping code. Classloaded APK
 - Bundles run in an embedded JS engine and reach only what the host exposes; the network is limited to an allowlist of hosts.
 - The API is semver: the app refuses an extension that needs a newer API, and changes within a major version are additive.
 - The host, not the extension, claims URLs, holds settings and secrets (extensions read, never write) and owns sign-in through the OS web engine.
-- Podcasts over RSS/OPML are native, not an extension.
+- Podcasts over RSS/OPML and Telegram channels ([ADR 0029](0029-telegram-channels-built-in.md)) are native, not extensions.
 
 The specification is in [docs/extensions.md](../extensions.md).
 
