@@ -25,8 +25,6 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 import okio.IOException
-import platform.Network._nw_content_context_default_message
-import platform.Network._nw_content_context_final_send
 import platform.Network.nw_connection_cancel
 import platform.Network.nw_connection_copy_current_path
 import platform.Network.nw_connection_copy_endpoint
@@ -41,6 +39,8 @@ import platform.Network.nw_connection_state_cancelled
 import platform.Network.nw_connection_state_failed
 import platform.Network.nw_connection_state_ready
 import platform.Network.nw_connection_state_waiting
+import platform.Network.nw_content_context_create
+import platform.Network.nw_content_context_set_is_final
 import platform.Network.nw_endpoint_copy_address_string
 import platform.Network.nw_error_get_error_code
 import platform.Network.nw_error_get_error_domain
@@ -141,7 +141,7 @@ internal class NetworkLink(private val connection: NSObject) {
     private suspend fun send(content: dispatch_data_t, last: Boolean) {
         val sent = CompletableDeferred<Unit>()
         writing = sent
-        nw_connection_send(connection, content, if (last) _nw_content_context_final_send else _nw_content_context_default_message, true) { error ->
+        nw_connection_send(connection, content, messageContext(last), true) { error ->
             if (error == null) sent.complete(Unit) else sent.completeExceptionally(failureOf(error))
         }
         if (isClosed) sent.completeExceptionally(IOException("closed"))
@@ -220,6 +220,9 @@ internal class LinkConnection(private val link: NetworkLink, head: ByteArray) : 
         }
     }
 }
+
+// why: reading the framework's own contexts (`_nw_content_context_default_message`) ends the app, since Kotlin takes them for blocks it cannot convert
+private fun messageContext(last: Boolean) = nw_content_context_create("tyba").also { nw_content_context_set_is_final(it, last) }
 
 // why: with no destructor named, the call copies the bytes
 private fun ByteArray.toDispatchData(): dispatch_data_t = if (isEmpty()) null else usePinned { dispatch_data_create(it.addressOf(0), size.convert(), null, null) }
