@@ -22,6 +22,9 @@ public class FakeTelegramFile(public val size: Long) {
     /** What the next fetches are refused with, in order. */
     public val refusals: MutableList<TelegramRefusal> = copyOnWriteList()
 
+    /** After how many bytes the next fetches break off, in order. */
+    public val breaks: MutableList<Long> = copyOnWriteList()
+
     /** What was asked for, in order. */
     public val fetches: MutableList<LongRange> = copyOnWriteList()
 
@@ -33,7 +36,13 @@ public class FakeTelegramFile(public val size: Long) {
     /** The next request is refused, as when what names the file expired; a new lookup helps. */
     public fun expire(): Unit = expired.update { it + 1 }
 
+    /** What is here goes from the device unnoticed, as when a cut takes a file in parts: it still counts as ready until a read fails. */
+    public fun lose() {
+        lost.value = true
+    }
+
     private val expired = MutableStateFlow(0)
+    private val lost = MutableStateFlow(false)
 
     internal fun inRun(): TelegramFile {
         lookups.update { it + 1 }
@@ -55,6 +64,10 @@ public class FakeTelegramFile(public val size: Long) {
 
         override suspend fun read(position: Long, count: Int): ByteArray {
             check(ready(position) >= count) { "not ready" }
+            if (lost.compareAndSet(expect = true, update = false)) {
+                parts.value = emptyList()
+                throw TelegramException(TelegramRefusal.Other, 400)
+            }
             return ByteArray(count) { byteAt(position + it) }
         }
 
@@ -62,7 +75,11 @@ public class FakeTelegramFile(public val size: Long) {
             ask()
             fetches += range
             refusals.removeFirstOrNull()?.let { throw TelegramException(it) }
-            for (from in range step STEP) {
+            // why: what is here is not fetched again
+            val missing = range.first + ready(range.first)..range.last
+            val end = breaks.removeFirstOrNull()?.let { missing.first + it }
+            for (from in missing step STEP) {
+                if (end != null && from >= end) throw TelegramException(TelegramRefusal.Other, 400)
                 online.first { it }
                 arrive(from..minOf(from + STEP - 1, range.last))
                 // why: another fetch or a stop may take its place in the middle

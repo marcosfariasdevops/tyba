@@ -158,6 +158,7 @@ class TelegramPlaybackTest {
         sent.expire()
         reader.check(100 * MB, 1000)
         assertEquals(2, sent.lookups.value)
+        assertEquals(0, telegramServer.trims.value)
     }
 
     @Test fun aFullDiskEndsItAtOnce() = signedIn {
@@ -174,14 +175,39 @@ class TelegramPlaybackTest {
         repeat(2) { sent.refusals += TelegramRefusal.Other }
         served(resolve()).open(0 until sent.size).check(0, 1000)
         assertEquals(3, sent.lookups.value)
+        assertEquals(0, telegramServer.trims.value)
+    }
+
+    @Test fun aPartThatWentFromTheDeviceIsFetchedAgain() = signedIn {
+        served(resolve()).open(0 until sent.size).check(0, 1000)
+        sent.lose()
+        served(resolve()).open(0 until sent.size).check(0, 1000)
+        assertEquals(2, sent.fetches.count { it.first == 0L })
+    }
+
+    @Test fun aSlowLineIsNoReasonToGiveUp() = signedIn {
+        val reader = served(resolve()).open(0 until sent.size)
+        repeat(5) { sent.breaks += 1 * MB }
+        reader.check(0, 7 * MB.toInt())
+        assertEquals(6, sent.lookups.value)
+    }
+
+    @Test fun anItemThatFailedForGoodCutsTheCache() = signedIn {
+        sent.refusals += TelegramRefusal.Full
+        assertFailsWith<TelegramException> { served(resolve()).open(0 until sent.size).read(0, ByteArray(10)) }
+        telegramServer.trims.first { it == 1 }
     }
 
     @Test fun theRunEndsUnderneathAndTheReaderGoesOn() = signedIn {
         val reader = served(resolve()).open(0 until sent.size)
         reader.check(0, 1000)
+        sent.online.value = false
+        val reading = async { reader.check(50 * MB, 1000) }
+        while (sent.fetches.none { it.first == 50 * MB }) yield()
         telegramServer.clients.last().stop()
-        sent.expire()
-        reader.check(50 * MB, 1000)
+        while (sent.lookups.value < 2) yield()
+        sent.online.value = true
+        reading.await()
         assertTrue(telegramServer.clients.size >= 2)
     }
 
