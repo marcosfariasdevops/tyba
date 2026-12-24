@@ -94,7 +94,9 @@ private const val MESSAGES_AT_ONCE = 100
 
 // why: TDLib keeps the number a message has at Telegram above 20 bits of its own
 private const val SERVER_ID_SHIFT = 20
-private val NO_ROOM = listOf("No space left on device", "not enough space on the disk")
+
+// why: TDLib counts the parts of a file that its own cleanup deleted until it is told to forget them (TDLib, FileManager.cpp)
+private const val PARTS_GONE = "Failed to read the file"
 private const val H264 = "h264"
 
 // why: TDLib's highest, so what plays comes before the pictures of a list
@@ -112,6 +114,9 @@ public class TdlTelegramClient private constructor(
     private val scope = CoroutineScope(SupervisorJob() + dispatcher)
     override val step: MutableStateFlow<TelegramStep> = MutableStateFlow(TelegramStep.Starting)
     private var opened = false
+
+    /** Where TDLib keeps the media. */
+    @Volatile private var files = "".toPath()
 
     /** True once TDLib gives the session up, asked to or because Telegram ended it; it closes the same way when it only stops. */
     private var ending = false
@@ -135,10 +140,11 @@ public class TdlTelegramClient private constructor(
         // answers it first, so it goes before them and is not waited for: waiting never ends
         val offline = scope.async(start = CoroutineStart.UNDISPATCHED) { client.setNetworkType(NetworkTypeNone()) }
         opened = true
+        files = setup.folder / "files"
         client.setTdlibParameters(
             useTestDc = false,
             databaseDirectory = (setup.folder / "database").toString(),
-            filesDirectory = (setup.folder / "files").toString(),
+            filesDirectory = files.toString(),
             databaseEncryptionKey = setup.storageKey,
             useFileDatabase = true,
             // why: it would keep every chat of the account on this device, and only the picked channels may stay (ADR 0029)
@@ -359,10 +365,15 @@ public class TdlTelegramClient private constructor(
 
         override suspend fun ready(position: Long): Long = client.getFileDownloadedPrefixSize(found.id, position).orThrow().size
 
-        override suspend fun read(position: Long, count: Int): ByteArray = client.readFilePart(found.id, position, count.toLong()).orThrow().data
+        override suspend fun read(position: Long, count: Int): ByteArray = client.readFilePart(found.id, position, count.toLong()).let {
+            if (it is TdlResult.Failure && it.message == PARTS_GONE) forget(found)
+            it.orThrow().data
+        }
 
         override suspend fun fetch(range: LongRange) {
-            client.downloadFile(found.id, priority = PLAYING, offset = range.first, limit = range.last - range.first + 1, synchronous = true).orThrow()
+            val count = range.last - range.first + 1
+            val answer = client.downloadFile(found.id, priority = PLAYING, offset = range.first, limit = count, synchronous = true)
+            if (answer is TdlResult.Failure) throw downloadRefusal(answer.code, answer.message, withContext(ioDispatcher) { files.toFile().usableSpace }, count)
         }
 
         override suspend fun stop() {
@@ -395,10 +406,14 @@ public class TdlTelegramClient private constructor(
         withContext(NonCancellable) {
             // why: a library that closes meanwhile may never answer, and its files go with a sign-out
             withTimeoutOrNull(STOP_WAIT) {
-                client.cancelDownloadFile(file.id, onlyIfPending = false)
-                client.deleteFile(file.id)
+                forget(file)
             }
         }
+    }
+
+    private suspend fun forget(file: File) {
+        client.cancelDownloadFile(file.id, onlyIfPending = false)
+        client.deleteFile(file.id)
     }
 
     override suspend fun signOut() {
@@ -472,13 +487,18 @@ private fun <T> TdlResult<T>.orThrow(): T = when (this) {
     is TdlResult.Failure -> throw telegramRefusal(code, message)
 }
 
+/** Why a download of [needed] bytes failed with [room] bytes left on the device: TDLib says the same whatever the cause. */
+internal fun downloadRefusal(code: Int, text: String, room: Long, needed: Long): TelegramException {
+    val said = telegramRefusal(code, text)
+    return if (said.refusal == TelegramRefusal.Other && room < needed) TelegramException(TelegramRefusal.Full, code) else said
+}
+
 /** TDLib's [code] and [text] in the app's words. Only an error's name goes on: a sentence of TDLib could quote what was sent. */
 internal fun telegramRefusal(code: Int, text: String): TelegramException {
     val name = ERROR_NAME.matchEntire(text)?.value.orEmpty()
     val wait = WAIT_SECONDS.find(text)?.groupValues?.get(1)?.toLongOrNull()?.seconds
     val refusal = when {
         wait != null || code == FLOOD || name == "PHONE_NUMBER_FLOOD" || name == "PHONE_PASSWORD_FLOOD" -> TelegramRefusal.TooMany(wait)
-        NO_ROOM.any { it in text } -> TelegramRefusal.Full
         name.startsWith("CHANNEL_") || text in NO_CHANNEL -> TelegramRefusal.Channel
         name.startsWith("API_ID_") -> TelegramRefusal.Key
         name.startsWith("PHONE_NUMBER_") -> TelegramRefusal.PhoneNumber

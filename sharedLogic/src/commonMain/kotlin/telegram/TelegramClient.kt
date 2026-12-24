@@ -193,10 +193,10 @@ public interface TelegramFile {
     /** How many bytes are here from [position] on without a gap. */
     public suspend fun ready(position: Long): Long
 
-    /** [count] bytes that are [ready] at [position]. */
+    /** [count] bytes that are [ready] at [position]. When they are gone from the device after all, it throws and none count as [ready] any more. */
     public suspend fun read(position: Long, count: Int): ByteArray
 
-    /** Downloads [range] in order and returns once it is here, or once another call or [stop] took its place. It waits for a lost connection. */
+    /** Downloads [range] in order and returns once it is here. It ends early, or throws, when another call or [stop] takes its place. It waits for a lost connection. */
     public suspend fun fetch(range: LongRange)
 
     /** Stops downloading; what is here stays. */

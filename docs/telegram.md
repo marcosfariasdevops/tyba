@@ -19,7 +19,7 @@ flowchart LR
 ```
 
 - A channel is a source of its own, and an item's id is its chat and message id, the same on every device.
-- The library runs during a sign-in and while something uses it, and stops 30 seconds after the last use.
+- The library runs during a sign-in and while something uses it, and stops 30 seconds after the last use. A paused item counts as use.
 - `Telegram` (`sharedLogic`, `telegram/`) is the account of this device: its state, the sign-in and its runs. `TelegramClient` is one run of a library, `TdlTelegramClient` the adapter over TDLib, `FakeTelegram` the fake. The platform module binds a `TelegramHost`; without one Telegram is unavailable, as on iOS.
 - The packages carry only their own system's TDLib. On Linux it needs OpenSSL 3 and glibc 2.34; where it does not load, the sign-in says so (`TelegramRefusal.NoLibrary`).
 
@@ -91,7 +91,7 @@ A video or a sound plays while it arrives, without a copy in Downloads. `Telegra
 - The qualities are the file as it was sent and the smaller versions Telegram made, H.264 first, one for each height. They are single files to the player, so its quality menu works as for any source.
 - What names a file to Telegram expires. A refusal looks the message up again and goes on from the same byte, three times in a row at most. A lost connection is waited for, and the player says so.
 - A full disk, a deleted message, a channel that is gone, a session that ended and a pause Telegram asks for longer than a minute stop the item, and the player says which one it was.
-- The bytes stay in TDLib's cache, unencrypted, so a video watched to its end may be whole on this device. The cache is cut once nothing plays, too.
+- The bytes stay in TDLib's cache, unencrypted, so a video watched to its end may be whole on this device. The cache is cut once nothing plays, too, never while an item tries again after a failure. A part that a cut took is fetched again.
 
 ## Network
 
