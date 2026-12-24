@@ -7,6 +7,8 @@
 #   sh scripts/ci/nightly.sh passed <job>               records HEAD as the commit <job> last passed
 #   sh scripts/ci/nightly.sh pitest                     runs the PIT groups that changed, the longest waiting first, within the budget
 #   sh scripts/ci/nightly.sh report <workflow> <conclusion> <run id>  opens, comments on or closes the workflow's issue (needs gh and GH_REPO)
+#   sh scripts/ci/nightly.sh repeat <run id> <attempt>  starts the failed jobs of a red run again when one of them got no runner, and
+#                                                       prints repeated=true|false (needs gh and GH_REPO)
 # NIGHTLY_STATE (default $RUNNER_TEMP/tyba-nightly) holds the state; NIGHTLY_FORCE=1 runs every job and group whatever changed;
 # PIT_BUDGET_MINUTES (default 20) bounds the pitest command and PIT_GROUPS (names separated by spaces, default all) limits it; NIGHTLY_HEAD (default HEAD) is the commit changed compares, for the tests.
 set -eu
@@ -126,6 +128,18 @@ A job that is cancelled with no steps got no runner from GitHub: \`gh run rerun 
     fi
 }
 
+# why: GitHub cancels a job it finds no runner for after about 15 min, which says nothing about the code: the only fault in 25 of 26 red
+# package runs, and in the releases of 0.15.0 and 0.16.0 (#1711). Such a job has no runner and no step; a job that ran and failed is
+# never a reason to repeat. Four attempts in all: 0.15.0 needed them
+repeat() {
+    if [ "$2" -ge 4 ]; then echo repeated=false; return; fi
+    lost=$(gh api "repos/$GH_REPO/actions/runs/$1/jobs?per_page=100" \
+        --jq '[.jobs[] | select(.conclusion == "cancelled" and .runner_id == 0 and (.steps | length) == 0)] | length')
+    if [ "$lost" -eq 0 ]; then echo repeated=false; return; fi
+    gh api -X POST "repos/$GH_REPO/actions/runs/$1/rerun-failed-jobs" > /dev/null
+    echo repeated=true
+}
+
 case ${1:-} in
     changed)
         shift
@@ -134,5 +148,6 @@ case ${1:-} in
     passed) passed "$2" ;;
     pitest) pitest ;;
     report) report "$2" "$3" "$4" ;;
-    *) echo "usage: $0 changed <job> <module>... | passed <job> | pitest | report <workflow> <conclusion> <run id>" >&2; exit 2 ;;
+    repeat) repeat "$2" "$3" ;;
+    *) echo "usage: $0 changed <job> <module>... | passed <job> | pitest | report <workflow> <conclusion> <run id> | repeat <run id> <attempt>" >&2; exit 2 ;;
 esac

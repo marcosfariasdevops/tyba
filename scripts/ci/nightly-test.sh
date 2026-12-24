@@ -109,5 +109,37 @@ report "[$other]" failure "$create"
 for conclusion in failure cancelled timed_out; do report "[$other,$own]" "$conclusion" "issue comment 7"; done
 report unreadable failure ""
 
+# repeat <attempt> <the run's jobs as JSON> <the output> <the gh calls that write>
+repeat() {
+    : > "$NIGHTLY_STATE/gh-calls"
+    got=$(PATH="$NIGHTLY_STATE/repeat:$PATH" GH_REPO=owner/repo JOBS="{\"jobs\":[$2]}" GH_CALLS="$NIGHTLY_STATE/gh-calls" \
+        sh scripts/ci/nightly.sh repeat 42 "$1" 2>&1) || got="exit $?"
+    calls=$(cat "$NIGHTLY_STATE/gh-calls")
+    if [ "$got" != "$3" ] || [ "$calls" != "$4" ]; then
+        printf 'FAIL repeat attempt %s of %s\n  want: %s, %s\n  got:  %s, %s\n' "$1" "$2" "$3" "$4" "$got" "$calls"
+        failed=1
+    fi
+}
+mkdir -p "$NIGHTLY_STATE/repeat"
+cat > "$NIGHTLY_STATE/repeat/gh" <<'EOF'
+#!/bin/sh
+case "$*" in
+    *"-X POST"*) echo "$4" >> "$GH_CALLS" ;;
+    *) while [ "$1" != --jq ]; do shift; done; printf '%s' "$JOBS" | jq -r "$2" ;;
+esac
+EOF
+chmod +x "$NIGHTLY_STATE/repeat/gh"
+lost='{"conclusion":"cancelled","runner_id":0,"steps":[]}'
+green='{"conclusion":"success","runner_id":7,"steps":[{}]}'
+red='{"conclusion":"failure","runner_id":7,"steps":[{}]}'
+stopped='{"conclusion":"cancelled","runner_id":7,"steps":[{}]}'
+left_out='{"conclusion":"skipped","runner_id":0,"steps":[]}'
+again=repos/owner/repo/actions/runs/42/rerun-failed-jobs
+repeat 1 "$green,$lost" repeated=true "$again"
+repeat 3 "$lost,$red" repeated=true "$again"
+repeat 4 "$green,$lost" repeated=false ""
+repeat 1 "$green,$red" repeated=false ""
+repeat 1 "$stopped,$left_out" repeated=false ""
+
 [ $failed = 0 ] && echo "nightly.sh: all cases pass"
 exit $failed
