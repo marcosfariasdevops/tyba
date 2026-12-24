@@ -47,21 +47,8 @@ jobs:
       - name: ci
         env:
           GH_TOKEN: ${{ github.token }}
-        run: |
-          # why: the commit, whichever object an annotated tag's GITHUB_SHA names
-          sha=$(git rev-parse "HEAD^{commit}")
-          for _ in $(seq 1 120); do
-            runs=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs?head_sha=$sha&event=push" --jq '.workflow_runs[] | "\(.status) \(.conclusion)"')
-            printf '%s\n' "$runs" | grep -q '^completed success$' && { echo "ci.yml passed on $sha"; exit 0; }
-            if [ -n "$runs" ] && ! printf '%s\n' "$runs" | grep -qv '^completed '; then
-              echo "ci.yml did not pass on $sha: fix master and tag again" >&2
-              exit 1
-            fi
-            echo "waiting for ci.yml on $sha"
-            sleep 30
-          done
-          echo "no finished ci.yml run on $sha after an hour" >&2
-          exit 1
+        # why: the commit, whichever object an annotated tag's GITHUB_SHA names
+        run: sh scripts/release/ci-passed.sh "$(git rev-parse "HEAD^{commit}")"
 
   packages:
     needs: gate
