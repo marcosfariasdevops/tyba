@@ -34,6 +34,7 @@ packaging/flatpak/x.yml
 .github/workflows/nightly.yml
 .github/workflows/ios.yml
 .github/workflows/release.yml
+.github/workflows/tag-release.yml
 .github/workflows/pr-agent.yml
 .github/workflows/review.yml
 .github/workflows/record-screenshots.yml
