@@ -195,9 +195,25 @@ class CollectionScreenTest : UiTest() {
         open(library())
         val chip = onNodeWithTag("collection-views-action").getUnclippedBoundsInRoot()
         assertTrue(chip.right < onNodeWithTag("collection-media-all").getUnclippedBoundsInRoot().left)
+        onNodeWithTag("views-divider").assertExists()
         onNodeWithTag("collection-more").performClick()
         onNode(hasText("Statistics") and hasClickAction()).assertExists()
         onNode(hasText("Saved views") and hasClickAction()).assertDoesNotExist()
+    }
+
+    @Test fun worksOfOneMediaTypeHaveNoDividerAfterTheViewsChip() = runComposeUiTest(1300, 900) {
+        val graph = testGraph().also { graph ->
+            runBlocking {
+                graph.tracking.save(work("a", "Alpha", TrackStatus.CURRENT))
+                graph.tracking.save(work("b", "Beta", TrackStatus.PLANNED))
+            }
+        }
+        open(graph)
+        waitUntilAtLeastOneExists(hasTestTag("collection-views-action"), 5_000)
+        onNodeWithTag("collection-media-all").assertDoesNotExist()
+        onNodeWithTag("views-divider").assertDoesNotExist()
+        // why: Filters stays at the end of the row, away from the chip
+        assertTrue(onNodeWithTag("collection-filter-action").getUnclippedBoundsInRoot().left - onNodeWithTag("collection-views-action").getUnclippedBoundsInRoot().right > 200.dp)
     }
 
     @Test fun onlyAllWorksHasSavedViews() = runComposeUiTest(400, 900) {

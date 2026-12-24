@@ -221,6 +221,19 @@ class FeedHighlightsTest : UiTest() {
         assertEquals(true, runBlocking { lib.prefs.prefValue(AlsoNewPref) })
     }
 
+    @Test fun theOverflowTurnsSfwModeOn() = runComposeUiTest(1300, 900) {
+        val lib = seeded(drowned = false)
+        runBlocking { lib.prefs.set(MaxContentRatingPref, ContentRating.EROTICA) }
+        setContent { TestHost(lib, shell = testShell(rail = true)) { FeedScreen({}, onOpenSubscriptions = {}) } }
+        onNodeWithTag("sfw-toggle").assertDoesNotExist()
+        // why: a card has a menu of its own, under the bar's
+        onAllNodes(hasContentDescription("More options")).onFirst().performClick()
+        waitUntilAtLeastOneExists(hasTestTag("sfw-item"))
+        onNodeWithTag("sfw-item").performClick()
+        waitUntilAtLeastOneExists(hasTestTag("sfw-toggle"))
+        assertEquals(true, runBlocking { lib.prefs.prefValue(SfwModePref) })
+    }
+
     @Test fun theInboxOffersNoAlsoNewInTheOverflow() = runComposeUiTest(1300, 900) {
         val lib = seeded(drowned = true)
         setContent { TestHost(lib, shell = testShell(rail = true)) { FeedScreen({}, onOpenSubscriptions = {}) } }
