@@ -119,6 +119,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.FloatingPlayer
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.GroupsRoute
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.KeyRecording
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LibraryRoute
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalBackgroundChecks
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalBranding
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalCompactWindow
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalContentGate
@@ -187,7 +188,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.themeColors
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.wholeAppActive
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.windowMargin
 import io.gitlab.marcosfariasdev.tyba.sharedui.devices.BackgroundReach
-import io.gitlab.marcosfariasdev.tyba.sharedui.devices.LocalBackgroundChecks
 import io.gitlab.marcosfariasdev.tyba.sharedui.devices.LocalBackgroundReach
 import io.gitlab.marcosfariasdev.tyba.sharedui.devices.PairDialog
 import io.gitlab.marcosfariasdev.tyba.sharedui.devices.PairingViewModel

@@ -43,7 +43,6 @@
     <string name="notify_desktop_tray">在此系统上，只有窗口隐藏到托盘时 Tyba 才能通知你。开启“关闭时最小化”（外观 › 布局）后，关闭窗口会将其隐藏到托盘。</string>
     <string name="notify_desktop_none">此系统没有显示通知的服务，因此 Tyba 无法通知你。新内容仍会出现在“最近”和“待看”中。</string>
     <string name="notify_refresh_off">后台刷新（通知与刷新 › 刷新）已关闭，因此只有当刷新在你离开 Tyba 期间完成时，你才会收到通知。</string>
-    <string name="notify_unavailable">此设备暂不支持新内容通知</string>
     <string name="refresh_background_unavailable">此设备暂不支持后台刷新</string>
     <string name="refresh_battery_none">Android 未设限制</string>
     <string name="refresh_battery_delayed">Android 可能为省电而推迟检查，因此新内容可能晚于此处设置的间隔出现</string>

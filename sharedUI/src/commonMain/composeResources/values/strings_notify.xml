@@ -50,7 +50,6 @@
     <string name="notify_desktop_tray">On this system Tyba can notify you only while its window is hidden in the tray. With Minimize when closed (Appearance › Layout) on, closing the window hides it there.</string>
     <string name="notify_desktop_none">This system has no service that shows notifications, so Tyba cannot notify you. New releases still reach Recent and the Inbox.</string>
     <string name="notify_refresh_off">Background refresh (Notifications &amp; refresh › Refresh) is off, so you get a notification only if a refresh finishes while you are away from Tyba.</string>
-    <string name="notify_unavailable">Notifications of new releases are not available on this device yet</string>
     <string name="refresh_background_unavailable">Checks in the background are not available on this device yet</string>
     <string name="refresh_battery_none">Android sets no limit</string>
     <string name="refresh_battery_delayed">Android can delay the checks to save battery, so a release can arrive later than you set here</string>

@@ -68,6 +68,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.DesktopNotifications
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ExtensionIcon
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.GroupInset
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.HoldLanding
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalBackgroundChecks
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalDesktop
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalDesktopNotifications
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalShell
@@ -95,7 +96,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.sourceLabel
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.span
 import io.gitlab.marcosfariasdev.tyba.sharedui.devices.BackgroundLimit
 import io.gitlab.marcosfariasdev.tyba.sharedui.devices.BackgroundReach
-import io.gitlab.marcosfariasdev.tyba.sharedui.devices.LocalBackgroundChecks
 import io.gitlab.marcosfariasdev.tyba.sharedui.devices.LocalBackgroundReach
 import io.gitlab.marcosfariasdev.tyba.sharedui.extension.requestedExtensionPage
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
@@ -119,7 +119,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.notify_refresh_off
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.notify_system_allowed
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.notify_system_blocked
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.notify_system_open
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.notify_unavailable
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.refresh_background_unavailable
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.refresh_battery_delayed
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.refresh_battery_none
@@ -155,6 +154,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.updates_tier_rare
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.autoload_hint
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.common_done
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.notify_unavailable
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.updates_refresh_now_hint
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.updates_retry
 import kotlinx.datetime.DayOfWeek
@@ -182,7 +182,7 @@ private fun NotificationRows(model: SettingsModel) {
     val notifyFor = rememberPref(model.prefs, NotifyForPref)
     val frequent by remember { model.hasFrequentChannels() }.collectAsStateWithLifecycle(true)
     val checks = LocalBackgroundChecks.current
-    if (checks) SwitchRow(Setting.notifyUploads, model.prefs) else UnavailableSwitch(Setting.notifyUploads, Res.string.notify_unavailable)
+    if (checks) SwitchRow(Setting.notifyUploads, model.prefs) else UnavailableSwitch(Setting.notifyUploads, CoreRes.string.notify_unavailable)
     LocalBackgroundReach.current?.let { SystemNotificationsRow(it) }
     if (checks && on.value) {
         if (LocalDesktop.current) DesktopNotificationsNote()

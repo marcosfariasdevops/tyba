@@ -41,6 +41,3 @@ interface BackgroundReach {
 }
 
 internal val LocalBackgroundReach = staticCompositionLocalOf<BackgroundReach?> { null }
-
-/** Whether this platform checks for new releases in the background and posts them; without it (iOS, #1695) their switches are off and say so. */
-internal val LocalBackgroundChecks = staticCompositionLocalOf { true }
