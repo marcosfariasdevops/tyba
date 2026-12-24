@@ -47,6 +47,7 @@ import io.gitlab.marcosfariasdev.tyba.uicore.resources.settings_words_source_ord
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.settings_words_sponsorblock
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.settings_words_subscriptions
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.settings_words_sync_data
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.settings_words_telegram
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.settings_words_theme
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.settings_words_this_device
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.settings_words_titles
@@ -93,6 +94,7 @@ val SettingsSection.words: StringResource
         SettingsSection.AVAILABLE -> CoreRes.string.settings_words_available
         SettingsSection.MANUAL_INSTALL -> CoreRes.string.settings_words_manual_install
         SettingsSection.TRACKERS -> CoreRes.string.settings_words_trackers
+        SettingsSection.TELEGRAM -> CoreRes.string.settings_words_telegram
         SettingsSection.SPONSORBLOCK -> CoreRes.string.settings_words_sponsorblock
         SettingsSection.DEARROW -> CoreRes.string.settings_words_dearrow
         SettingsSection.RYD -> CoreRes.string.settings_words_ryd

@@ -80,9 +80,10 @@ class ImageUrlRuleTest {
 
     @Test fun theLoaderRefusesFilesOutsideTheRoots() {
         val loader = ImageLoader.Builder(PlatformContext.INSTANCE).components { add(OnlyAllowedImages { roots }) }.build()
-        fun run(f: File) = runBlocking { loader.execute(ImageRequest.Builder(PlatformContext.INSTANCE).data(f.toURI().toString()).build()) }
-        assertIs<SuccessResult>(run(png(root)))
-        val blocked = run(png(outside))
+        fun run(data: Any) = runBlocking { loader.execute(ImageRequest.Builder(PlatformContext.INSTANCE).data(data).build()) }
+        assertIs<SuccessResult>(run(png(root).toURI().toString()))
+        assertIs<SuccessResult>(run(png(outside).readBytes()), "a picture held in memory, such as a Telegram channel's")
+        val blocked = run(png(outside).toURI().toString())
         assertIs<ErrorResult>(blocked)
         assertIs<BlockedImageUrl>(blocked.throwable)
     }

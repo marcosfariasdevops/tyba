@@ -1,3 +1,6 @@
 # One fingerprint per finding that is no secret, each with its reason.
 # The public key of RFC 8032's first Ed25519 test vector (7.1, TEST 1), named KEY in that commit.
 2d87b81933455214382a76cdc278a0d39e2245bc:sharedLogic/src/commonTest/kotlin/crypto/Ed25519EncodingTest.kt:generic-api-key:15
+# A made-up api_hash of the Telegram tests, 0123456789abcdef twice.
+fca71644db292d5d488a1385197d44c7fdde2b49:sharedUI/src/commonTest/kotlin/telegram/TelegramGraph.kt:generic-api-key:18
+fca71644db292d5d488a1385197d44c7fdde2b49:sharedUI/src/jvmTest/kotlin/screenshots/ScreenshotTest.kt:generic-api-key:985

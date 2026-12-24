@@ -1,5 +1,6 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.telegram
 
+import io.gitlab.marcosfariasdev.tyba.extensionapi.Audience
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.files.systemFileSystem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.DohProvider
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.FakeLoopbackSocks
@@ -49,7 +50,7 @@ class TelegramTest {
     private val telegram = telegram()
 
     // why: a parameter with the default, because detekt's InjectDispatcher flags Dispatchers.IO used in a body
-    private fun telegram(linger: Duration = 10.minutes, host: TelegramHost? = this.host, io: CoroutineDispatcher = Dispatchers.IO) = Telegram(graph.prefs, graph.network, graph.scope, io, host, socks, linger, signOutWait = 300.milliseconds)
+    private fun telegram(linger: Duration = 10.minutes, host: TelegramHost? = this.host, answerWait: Duration = 30.seconds, io: CoroutineDispatcher = Dispatchers.IO) = Telegram(graph.prefs, graph.network, graph.scope, io, host, socks, linger, signOutWait = 300.milliseconds, answerWait = answerWait)
 
     @AfterTest fun clean() = systemFileSystem().deleteRecursively(folder)
 
@@ -284,5 +285,55 @@ class TelegramTest {
         while (server.clients.size < 2) delay(5.milliseconds)
         use.cancelAndJoin()
         server.clients.last().step.first { it == TelegramStep.Stopped }
+    }
+
+    private val harbor = TelegramPick(-100, "Harbor Clips")
+    private val press = TelegramPick(-200, "Paper Press", TelegramContent.COMICS, Audience.GENERAL)
+
+    @Test fun listsTheChannelsOfTheAccountAndTheirDetails() = onRealTime {
+        assertFailsWith<TelegramSignedOutException> { telegram.channels() }
+        val channel = TelegramChannel(-100, "Harbor Clips")
+        server.channels = mapOf(channel to TelegramChannelDetails(48_000, null))
+        signedIn()
+        assertEquals(listOf(channel), telegram.channels())
+        assertEquals(48_000, telegram.channelDetails(-100).subscribers)
+        assertFailsWith<TelegramException> { telegram.channelDetails(-300) }
+    }
+
+    @Test fun aRequestWithNoAnswerFailsInsteadOfWaitingForever() = onRealTime {
+        signedIn()
+        server.answers = false
+        assertEquals(TelegramRefusal.NoAnswer, assertFailsWith<TelegramException> { telegram(answerWait = 50.milliseconds).channels() }.refusal)
+    }
+
+    @Test fun picksChangeAndGoOneByOne() = onRealTime {
+        assertFailsWith<TelegramSignedOutException> { telegram.pick(harbor) }
+        signedIn()
+        assertEquals(emptyList(), telegram.picks.first())
+        telegram.pick(harbor)
+        telegram.pick(press)
+        assertEquals(listOf(harbor, press), telegram.picks.first { it.size == 2 })
+        telegram.pick(harbor.copy(content = TelegramContent.VIDEO))
+        assertEquals(listOf(harbor.copy(content = TelegramContent.VIDEO), press), telegram.picks.first { it.first().content == TelegramContent.VIDEO })
+        telegram.unpick(harbor.id)
+        assertEquals(listOf(press), telegram.picks.first { it.size == 1 })
+    }
+
+    @Test fun theSameAccountFindsItsPicksAgain() = onRealTime {
+        signedIn()
+        telegram.pick(harbor)
+        telegram.signOut()
+        assertEquals(emptyList(), telegram.picks.first { it.isEmpty() })
+        signedIn()
+        assertEquals(listOf(harbor), telegram.picks.first { it.isNotEmpty() })
+    }
+
+    @Test fun anotherAccountStartsWithNoPick() = onRealTime {
+        signedIn()
+        graph.prefs.set(TelegramPicksPref, TelegramPicks(server.account.id + 1, listOf(harbor)))
+        assertEquals(emptyList(), telegram.picks.first())
+        telegram.signOut()
+        signedIn()
+        assertNull(graph.prefs.prefValue(TelegramPicksPref))
     }
 }

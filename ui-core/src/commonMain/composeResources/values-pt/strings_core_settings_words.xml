@@ -34,6 +34,7 @@
     <string name="settings_words_available">Fontes, instalar, extensões, plugins, complementos, catálogo</string>
     <string name="settings_words_manual_install">Fontes, instalar de arquivo, sideload, extensões, plugins, complementos</string>
     <string name="settings_words_trackers">Biblioteca e feed, contas, entrar, login, acompanhamento, AniList, MyAnimeList</string>
+    <string name="settings_words_telegram">Telegram, canais, conta, entrar, login, código QR, api_id, api_hash, integrações</string>
     <string name="settings_words_sponsorblock">Assistir e ouvir, anúncios, patrocínio, pular, segmentos, introdução, YouTube</string>
     <string name="settings_words_dearrow">Assistir e ouvir, clickbait, caça-cliques, títulos, miniaturas, YouTube</string>
     <string name="settings_words_ryd">Assistir e ouvir, Return YouTube Dislike, não gostei, dislikes, curtidas, votos, YouTube</string>
