@@ -2,11 +2,6 @@
 
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.sync
 
-import dev.whyoleg.cryptography.CryptographyProvider
-import dev.whyoleg.cryptography.algorithms.EC
-import dev.whyoleg.cryptography.algorithms.ECDSA
-import dev.whyoleg.cryptography.algorithms.SHA256
-import dev.whyoleg.cryptography.providers.cryptokit.CryptoKit
 import kotlinx.cinterop.CPointer
 import kotlinx.cinterop.ExperimentalForeignApi
 import kotlinx.cinterop.addressOf
@@ -57,7 +52,6 @@ import kotlin.time.Clock
 /** An uncompressed P-256 point: a byte that says so and the two coordinates, the end of its SubjectPublicKeyInfo. */
 private const val POINT_SIZE = 65
 
-private val ecdsa = CryptographyProvider.CryptoKit.get(ECDSA)
 private val verifying = dispatch_queue_create("tyba.sync.verify", null)
 
 /**
@@ -106,15 +100,12 @@ internal fun peerCertificates(metadata: NSObject?): List<ByteArray> = buildList 
 }
 
 private fun isSelfSigned(metadata: NSObject?): Boolean = runCatching {
-    requireSelfSigned(peerCertificates(metadata).single(), Clock.System.now()) { key, signed, signature ->
-        ecdsa.publicKeyDecoder(EC.Curve.P256).decodeFromByteArrayBlocking(EC.PublicKey.Format.DER, key)
-            .signatureVerifier(SHA256, ECDSA.SignatureFormat.DER).tryVerifySignatureBlocking(signed, signature)
-    }
+    requireSelfSigned(peerCertificates(metadata).single(), Clock.System.now(), ::isSignedBy)
 }.isSuccess
 
 // why: made in memory, so the key is in no Keychain item of its own: the settings store already seals it (docs/network.md)
 private fun secIdentity(identity: DeviceIdentity): NSObject {
-    val secret = ecdsa.privateKeyDecoder(EC.Curve.P256).decodeFromByteArrayBlocking(EC.PrivateKey.Format.DER, identity.keyPkcs8).encodeToByteArrayBlocking(EC.PrivateKey.Format.RAW)
+    val secret = ecPrivateNumber(identity.keyPkcs8)
     val spki = identity.certificate.publicKey
     // why: the form SecKeyCreateWithData takes: the point, then the private number
     val key = (spki.copyOfRange(spki.size - POINT_SIZE, spki.size) + secret).toCfData()
