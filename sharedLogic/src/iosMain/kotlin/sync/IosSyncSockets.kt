@@ -8,6 +8,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.asIoFailure
 import kotlinx.cinterop.ExperimentalForeignApi
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.channels.getOrElse
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeoutOrNull
 import okio.Buffer
@@ -181,7 +182,7 @@ private class NetworkTlsListener(port: Int, parameters: NSObject) : TlsListener 
 
     override val localPort: Int = nw_listener_get_port(listener).toInt()
 
-    override fun accept(): TlsSocket = NetworkTlsSocket(runBlocking { waiting.receiveCatching() }.getOrNull() ?: throw IOException("the listener is closed"))
+    override fun accept(): TlsSocket = NetworkTlsSocket(runBlocking { waiting.receiveCatching() }.getOrElse { throw it ?: IOException("the listener is closed") })
 
     override fun close() {
         if (isClosed) return
