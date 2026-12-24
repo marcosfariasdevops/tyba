@@ -65,7 +65,7 @@ private fun LibrarySection.count(rows: List<TrackedWork>, kept: Map<FeedKind, In
 internal fun LibrarySideList(rows: List<TrackedWork>, kept: Map<FeedKind, Int>, selected: LibrarySection, tag: String?, padding: PaddingValues, onSelect: (LibrarySection) -> Unit, onTag: (String) -> Unit) {
     // why: the works in progress are a part of all of them, and have no row of their own
     val open = if (selected == LibrarySection.TRACKING && tag == null) LibrarySection.WORKS else selected
-    LibraryColumn(Modifier.padding(padding).selectableGroup()) {
+    LibraryColumn(padding, selectable = true) {
         SectionListHeading(stringResource(Res.string.library_media))
         SectionGroup(SectionTone.PRIMARY) { mediaSections.forEach { s -> SectionItem(s.name(), s.icon, s == open, { onSelect(s) }, count = s.count(rows, kept)) } }
         ListsAndTags(rows, open, tag, onSelect, onTag)
@@ -79,7 +79,7 @@ internal fun LibrarySideList(rows: List<TrackedWork>, kept: Map<FeedKind, Int>, 
 @Composable
 internal fun LibraryHome(rows: List<TrackedWork>, kept: Map<FeedKind, Int>, onSelect: (LibrarySection) -> Unit, onTag: (String) -> Unit, continueRow: @Composable () -> Unit) {
     val margin = LocalGridMargin.current
-    LibraryColumn(Modifier.padding(vertical = Spacing.xs)) {
+    LibraryColumn(PaddingValues(vertical = Spacing.xs), selectable = false) {
         BoxWithConstraints(Modifier.fillMaxWidth().padding(horizontal = margin)) {
             val columns = (maxWidth / (TileMin * fontGrowth())).toInt().coerceIn(1, 4)
             Column(verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
@@ -100,10 +100,11 @@ internal fun LibraryHome(rows: List<TrackedWork>, kept: Map<FeedKind, Int>, onSe
 private val TileMin = 150.dp
 
 @Composable
-private fun LibraryColumn(contentModifier: Modifier, content: @Composable ColumnScope.() -> Unit) {
+private fun LibraryColumn(padding: PaddingValues, selectable: Boolean, content: @Composable ColumnScope.() -> Unit) {
     val scroll = rememberScrollState()
     Box(Modifier.fillMaxSize()) {
-        Column(Modifier.fillMaxSize().verticalScroll(scroll).then(contentModifier), content = content)
+        val column = Modifier.fillMaxSize().verticalScroll(scroll).padding(padding)
+        Column(if (selectable) column.selectableGroup() else column, content = content)
         ListScrollbar(scroll, Modifier.align(Alignment.CenterEnd).fillMaxHeight())
     }
 }
