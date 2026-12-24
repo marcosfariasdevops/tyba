@@ -3,12 +3,15 @@ package io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers
 import okio.Closeable
 
 /**
- * The desktop's redirect target (ADR 0005): a one-shot HTTP server on the loopback addresses (IPv4, and IPv6 when it binds)
+ * The redirect target of a sign-in (ADR 0005): a one-shot HTTP server on the loopback addresses (IPv4, and IPv6 when it binds)
  * that the browser reaches after the sign-in. Throws [okio.IOException] from [LoopbackRedirects.open] when the port is taken.
  */
 public interface LoopbackRedirect : Closeable {
     /** The port the sockets are bound to. */
     public val port: Int
+
+    /** Opens [page] in the platform's own sign-in window, which closes with this receiver; false where there is none and the browser has to open it. */
+    public fun show(page: String): Boolean = false
 
     /** The redirect URL the browser reached (a `/callback` URL on [port]), or null after [timeoutMillis] or when closed. Closes the sockets either way. */
     public suspend fun await(timeoutMillis: Long = 5 * 60_000): String?

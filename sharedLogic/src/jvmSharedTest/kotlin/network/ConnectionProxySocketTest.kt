@@ -87,7 +87,7 @@ class ConnectionProxySocketTest {
 
         override suspend fun resolve(host: String): List<IpAddress> = listOf(resolveLiteral("127.0.0.1"))
 
-        override fun listen(): Listener {
+        override fun listen(port: Int): Listener {
             val listening = ServerSocket(0, 50, InetAddress.getLoopbackAddress())
             return object : Listener {
                 override val port: Int = listening.localPort

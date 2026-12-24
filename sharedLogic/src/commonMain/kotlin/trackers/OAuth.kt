@@ -5,13 +5,10 @@ import io.ktor.http.URLBuilder
 import io.ktor.http.Url
 import io.ktor.http.parseQueryString
 
-/** Fixed redirects (ADR 0005): both services want the exact URI registered. */
-public object TrackerRedirects {
-    public const val DESKTOP: String = "http://localhost:47615/callback"
-    public const val ANILIST_ANDROID: String = "tyba://anilist-auth"
-    public const val MAL_ANDROID: String = "tyba://mal-auth"
-    public const val LOOPBACK_PORT: Int = 47615
-}
+internal const val TRACKER_REDIRECT_PORT = 47615
+
+/** Where both services send the browser back (ADR 0005): the address the person registers with their own client, the same on every platform. */
+public const val TRACKER_REDIRECT: String = "http://localhost:$TRACKER_REDIRECT_PORT/callback"
 
 private const val VERIFIER_ALPHABET = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-._~"
 private val random = secureRandom()
@@ -30,10 +27,10 @@ internal fun aniListAuthorizeUrl(clientId: String, state: String): String = URLB
 internal fun aniListStateFrom(redirectUrl: String): String? = parseQueryString(Url(redirectUrl).fragment)["state"]
 
 /** MyAnimeList's authorization code page with PKCE plain, where the challenge is [verifier] itself. */
-internal fun malAuthorizeUrl(clientId: String, redirect: String, verifier: String, state: String): String = URLBuilder("https://myanimelist.net/v1/oauth2/authorize").apply {
+internal fun malAuthorizeUrl(clientId: String, verifier: String, state: String): String = URLBuilder("https://myanimelist.net/v1/oauth2/authorize").apply {
     parameters.append("response_type", "code")
     parameters.append("client_id", clientId)
-    parameters.append("redirect_uri", redirect)
+    parameters.append("redirect_uri", TRACKER_REDIRECT)
     parameters.append("code_challenge", verifier)
     parameters.append("code_challenge_method", "plain")
     parameters.append("state", state)

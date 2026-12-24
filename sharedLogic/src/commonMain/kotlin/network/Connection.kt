@@ -36,8 +36,8 @@ internal interface Sockets {
     /** What the system's resolver answers for [host]. */
     suspend fun resolve(host: String): List<IpAddress>
 
-    /** Listens on 127.0.0.1, on a port the system picks. */
-    fun listen(): Listener
+    /** Listens on 127.0.0.1, on [port] or, for 0, on one the system picks. */
+    fun listen(port: Int = 0): Listener
 }
 
 /** An [Upstream] over [connection]. */
