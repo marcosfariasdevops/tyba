@@ -57,8 +57,8 @@ public val ContentType.seeksByTime: Boolean get() = resumes && measure == Measur
 /** Whether an item of this type can be saved for offline use. A comic chapter downloads as a folder of pages (ADR 0010), an audiobook as a folder of chapters (docs/library.md). */
 public val ContentType.downloadable: Boolean get() = traits().downloadable
 
-/** Whether this item can be saved for offline use: its type can, and it is no file of a torrent (docs/torrents.md). */
-public val PlayItem.downloadable: Boolean get() = type.downloadable && source != TORRENT_SOURCE
+/** Whether a download of this item comes in one form, with no audio alone to pick: pages, text, audio already, or the file of a torrent as it is (docs/torrents.md). */
+public val PlayItem.oneFormat: Boolean get() = type.readable || type.downloadsChapters || source == TORRENT_SOURCE
 
 /** Whether a download of this type is a folder of every part's stream rather than the item's own stream: audiobooks (docs/library.md). */
 public val ContentType.downloadsChapters: Boolean get() = this == ContentType.AUDIOBOOK

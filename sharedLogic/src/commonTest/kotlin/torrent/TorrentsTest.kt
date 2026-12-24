@@ -17,6 +17,8 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
@@ -71,7 +73,7 @@ class TorrentsTest {
     private val device = DeviceState()
     private val bridge = Bridge()
 
-    private fun torrents(engine: TorrentEngine? = this.engine, files: FileSystem = systemFileSystem()) = Torrents(prefs, network, device, graph.scope, folder, files, engine, bridge)
+    private fun torrents(engine: TorrentEngine? = this.engine, files: FileSystem = systemFileSystem(), kept: suspend () -> Set<String> = { emptySet() }) = Torrents(prefs, network, device, graph.scope, folder, files, engine, bridge, kept)
 
     @AfterTest fun clean() = systemFileSystem().deleteRecursively(folder)
 
@@ -258,12 +260,59 @@ class TorrentsTest {
         open.close()
     }
 
+    @Test fun onlyTheDataOfAnUnfinishedDownloadOutlivesItsTorrent() = test {
+        val kept = mutableSetOf("aa/part")
+        val torrents = torrents(kept = { kept })
+        val (one, two) = listOf(link, other).map { torrents.open(it) }
+        for (id in listOf("aa", "bb")) systemFileSystem().write(folder / id / "part") { writeUtf8("x") }
+        two.close()
+        one.close()
+        fun left() = systemFileSystem().listOrNull(folder).orEmpty().map { it.name }
+        assertEquals(listOf("aa"), left())
+        // Watched beside the download before a crash
+        systemFileSystem().write(folder / "aa" / "watched") { writeUtf8("x") }
+        torrents.tidy()
+        assertEquals(listOf("part"), systemFileSystem().list(folder / "aa").map { it.name })
+        val again = torrents.open(other)
+        kept.clear()
+        torrents.tidy()
+        assertEquals(listOf("bb"), left())
+        again.close()
+        assertEquals(emptyList(), left())
+    }
+
+    @Test fun aFileGoesWithTheLastOneThatHoldsIt() = test {
+        val torrents = torrents(kept = { setOf("aa/wanted") })
+        val (one, two) = List(2) { torrents.open(link) }
+        val data = folder / "aa" / video.path
+        one.download(video, folder / "one")
+        two.reader(video).use { it.read(0, ByteArray(1)) }
+        one.letGo(setOf(video.path))
+        assertTrue(systemFileSystem().exists(data))
+        two.close()
+        assertFalse(systemFileSystem().exists(data))
+        assertEquals(listOf("aa"), engine.openIds)
+        one.close()
+    }
+
+    @Test fun nothingEndsTheSharingWhileItsSizeIsNotKnown() = test {
+        val open = torrents().open(link)
+        val size = MutableStateFlow<Long?>(null)
+        val sharing = launch { open.share(size) }
+        engine.report("aa", TorrentStatus(uploaded = video.size * 9))
+        yield()
+        assertTrue(sharing.isActive)
+        size.value = video.size
+        sharing.join()
+        open.close()
+    }
+
     @Test fun sharingFailsOnceTheTorrentIsGone() = test {
         val torrents = torrents()
         val open = torrents.open(link)
         val kept = torrents.open(link)
-        val closed = async { runCatching { open.share(video.size) } }
-        val ended = async { runCatching { kept.share(video.size) } }
+        val closed = async { runCatching { open.share(flowOf(video.size)) } }
+        val ended = async { runCatching { kept.share(flowOf(video.size)) } }
         yield()
         open.close()
         assertTrue(closed.await().exceptionOrNull() is IOException)
@@ -303,7 +352,7 @@ class TorrentsTest {
     @Test fun sharingEndsAtTheRatioAndFollowsItsChange() = test {
         val open = torrents().open(link)
         open.download(video, folder / "out.mkv")
-        val sharing = launch { open.share(video.size) }
+        val sharing = launch { open.share(flowOf(video.size)) }
         engine.report("aa", TorrentStatus(uploaded = video.size - 1))
         yield()
         assertTrue(engine.shares("aa"))

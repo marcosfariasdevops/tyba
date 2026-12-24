@@ -9,7 +9,7 @@ How Tyba opens, plays, downloads and shares a torrent the person brings as a mag
 - A magnet link submitted in the search of the Feed or of Browse opens *Add torrent*. No source sees it, and it is not kept among past searches.
 - A link or a file from another app opens *Add torrent* filled in, after the app lock ([ADR 0012](adr/0012-app-lock-gates-ui.md)). Adding it is the person's own tap. Android takes `magnet:` links and `application/x-bittorrent` files; the Flatpak registers both.
 - On desktop an app that is already open gets the link over the socket `open.sock` in its data directory, and the second one closes.
-- A torrent's page is the page of a work: seasons are its sections and files are its entries, in the order their names give. Other files are listed below them. It has no Follow, no download and no volumes. *Add to library* saves it like any work.
+- A torrent's page is the page of a work: seasons are its sections and files are its entries, in the order their names give. Other files are listed below them. It has no Follow, and its seasons cannot be rearranged. *Add to library* saves it like any work.
 - A torrent brings no cover, so the first of its videos to play past a tenth of its length, or five minutes, gives a frame (`TorrentCovers`), taken from the screen and kept on the device as its cover. It never replaces a cover the person chose, does not come back once reset, and goes when the torrent is removed.
 - The page asks for the file list when it opens. After two minutes without anyone it says so and offers to try again; the torrent stays in the list.
 
@@ -21,6 +21,14 @@ How Tyba opens, plays, downloads and shares a torrent the person brings as a mag
 - Subtitles inside the torrent are tracks. They come before the video, for at most 10 seconds from the first bytes.
 - A paired device does not take up a torrent another one plays ([handoff](sync.md)): each fetches only what is picked on it.
 - A file that cannot be stored, or torrents turned off, stops the player with the reason.
+
+## Downloading to keep
+
+- Download takes a file, a season or the picked files into the download queue ([downloads](downloads.md)), with its pause, retries and progress. There is no audio-only choice, and no archive rule picks a torrent.
+- `TorrentDownloads` fetches the file into the torrent's data, so what was fetched to watch and is still there is not fetched again. That data stays while the download is paused, failed or waiting, also through a restart of the app. The engine checks it when it opens the torrent again and fetches what is damaged anew.
+- With torrents off, or no network they may use for 30 seconds, the download goes back to the queue without a failed attempt and starts by itself later. Two minutes without a byte are a failed attempt; after the last one it says that nobody is sharing it.
+- The finished file goes to the downloads folder with its subtitles, at most 20 of up to 5 MB each. It is a second name of the same data where the system allows that, and else a copy (always on Android), which takes the room twice while it is shared. Moving or deleting the file leaves the sharing alone, but editing it in place changes what is shared too.
+- Deleting a download ends its sharing and deletes its data, unless it is being watched. The other downloads of the torrent go on.
 
 ## History and other devices
 
@@ -66,8 +74,8 @@ flowchart LR
 
 ## Sharing and temporary data
 
-- Sharing follows the ratio of a downloaded file, 1.0 at first. On Android a notification shows it and stops it.
-- A watched file goes, with its upload, ten seconds after playback leaves the torrent, so the next episode finds the people still there. The episodes watched before go sooner when the next one needs their space, by the limit or on the disk. What an app that was closed while playing left behind goes at its next start. The link stays in History.
+- What was downloaded is shared until the ratio is reached, 1.0 at first, counted over all the files downloaded of the torrent. Library › Torrents shows how far it is and has *Stop sharing*; on Android the downloads notification has it too. Sharing ends when the torrent is removed or the app closes, and does not start again.
+- A watched file goes, with its upload, ten seconds after playback leaves the torrent, so the next episode finds the people still there, also when another file of the torrent is downloaded or shared. The episodes watched before go sooner when the next one needs their space, by the limit or on the disk. What an app that was closed while playing left behind goes at its next start. The link stays in History.
 - *Wi-Fi only* is on at first.
 - A file that does not fit in the space for temporary data, or on the disk, does not start, and the player says so.
 

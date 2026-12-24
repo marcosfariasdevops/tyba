@@ -44,17 +44,16 @@ import kotlin.time.Duration.Companion.seconds
 /** Nobody sent anything of the file for a while. */
 public class TorrentNobodyException : IOException("Nobody is sharing this now")
 
-private const val MAX_SUBTITLES = 20
-private const val MAX_SUBTITLE_BYTES = 5_000_000L
-
-/** How long, and with what, [TorrentPlayback] waits. */
+/** How long [TorrentPlayback] and [TorrentDownloads] wait. */
 internal class TorrentWaits(
-    /** Without a byte while the player waits for one; the time without a network that torrents may use does not count. */
+    /** Without a byte while the player or a download waits for one; the time without a network that torrents may use does not count. */
     val patience: Duration = 2.minutes,
     /** For the subtitles, from the first bytes of the torrent on. */
     val subtitles: Duration = 10.seconds,
     /** Before a torrent the player let go of closes, so the next episode or a retry finds the people still there. */
     val linger: Duration = 10.seconds,
+    /** Before a download gives up its turn for want of a network that torrents may use: a tunnel that comes right back costs nothing. */
+    val network: Duration = 30.seconds,
 )
 
 /** Plays a file of an added torrent while it arrives (docs/torrents.md): each open gets an address of [server] for the players, until it is closed. */
@@ -127,7 +126,7 @@ public class TorrentPlayback internal constructor(
 
     /** Closes what lingers when [file] of torrent [id] does not fit beside it, and fails when it does not fit at all. */
     private suspend fun makeRoom(id: String, file: TorrentFile) {
-        // why: the engine does not take up again a torrent it could not store
+        // why: what it stored of a file that did not fit is the first to go
         sessions.filter { it.closed && it.arrival.value.failure is TorrentDiskException }.forEach { release(it) }
         val allowed = prefs.prefValue(TorrentSpacePref)
         if (file.size > allowed) throw TorrentSpaceException(file.size, allowed)
@@ -153,7 +152,8 @@ public class TorrentPlayback internal constructor(
     // why: the caller holds the lock; a torrent that was let go of must close even when its caller is cancelled
     private suspend fun release(session: Session) = withContext(NonCancellable) {
         if (!sessions.remove(session)) return@withContext
-        if (sessions.none { it.id == session.id }) watched -= session.id
+        // why: letting go of a file hangs up on everyone for a moment, so what was watched before goes with the last one of its torrent
+        sessions.firstOrNull { it.id == session.id }?.takeOver(session) ?: watched.remove(session.id)
         session.end()
     }
 
@@ -189,8 +189,9 @@ public class TorrentPlayback internal constructor(
                 torrent.ended.first { it }
                 fail(IOException("The torrent was closed"))
             }
-            combine(combine(waiting, starving) { reads, now -> reads > 0 && now }, torrents.access.map { it.blocked }, torrent.status.map { it.downloaded }, ::Triple).distinctUntilChanged().collectLatest { (waits, blocked, _) ->
-                if (waits && !blocked) {
+            combine(combine(waiting, starving) { reads, now -> reads > 0 && now }, torrents.access.map { it.blocked }, torrent.status.map { it.downloaded to it.checking }, ::Triple).distinctUntilChanged().collectLatest { (waits, blocked, status) ->
+                // why: what a download left of the torrent is checked before anything of it is asked for
+                if (waits && !blocked && !status.second) {
                     delay(this@TorrentPlayback.waits.patience)
                     fail(TorrentNobodyException())
                 }
@@ -238,7 +239,7 @@ public class TorrentPlayback internal constructor(
         override suspend fun subtitles(): List<Subtitle> = withContext(ioDispatcher) { arrivingSubtitles() }
 
         private suspend fun arrivingSubtitles(): List<Subtitle> {
-            val wanted = entry.subtitles.filter { it.file.size <= MAX_SUBTITLE_BYTES }.take(MAX_SUBTITLES)
+            val wanted = entry.keptSubtitles()
             val got = MutableStateFlow(emptyList<Subtitle>())
             if (wanted.isEmpty()) return got.value
             coroutineScope {
@@ -278,13 +279,11 @@ public class TorrentPlayback internal constructor(
                     at += read
                 }
             }
-            val format = subtitle.file.path.substringAfterLast('.').lowercase()
-            val target = folder / "${sha1Of("$id/${subtitle.file.path}".encodeToByteArray()).toHexString()}.$format"
+            val target = folder / "${sha1Of("$id/${subtitle.file.path}".encodeToByteArray()).toHexString()}.${subtitle.file.extension()}"
             fileSystem.createDirectories(folder)
             files += target
             fileSystem.write(target) { writeUtf8(decodeText(bytes)) }
-            val name = cleanTorrentName(subtitle.file.path.substringAfterLast('/').substringBeforeLast('.'))
-            Subtitle(target.toString(), subtitle.language ?: "und", name, format = format)
+            subtitle.at(target)
         } catch (_: IOException) {
             // why: the video plays without them, and the message could name the file (ADR 0028)
             null
@@ -300,6 +299,8 @@ public class TorrentPlayback internal constructor(
                 lock.withLock { release(this@Session) }
             }
         }
+
+        suspend fun takeOver(other: Session) = torrent.hold(other.torrent.held.value)
 
         suspend fun end() {
             // why: a retry of the same video writes the same files while this one lingers

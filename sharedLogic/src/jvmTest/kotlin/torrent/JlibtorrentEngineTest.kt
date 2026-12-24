@@ -2,6 +2,8 @@ package io.gitlab.marcosfariasdev.tyba.sharedlogic.torrent
 
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.SocketLoopbackSocks
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.Upstream
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -16,7 +18,10 @@ import java.net.NetworkInterface
 import java.net.ServerSocket
 import java.net.Socket
 import java.net.SocketTimeoutException
+import java.nio.ByteBuffer
 import java.nio.file.Files
+import java.nio.file.Paths
+import java.nio.file.StandardOpenOption
 import java.util.concurrent.ConcurrentLinkedQueue
 import kotlin.concurrent.thread
 import kotlin.random.Random
@@ -180,6 +185,28 @@ class JlibtorrentEngineTest {
         val file = torrent.files().first()
         folder.resolve("data/${torrent.id}/${file.path}/taken").toFile().mkdirs()
         torrent.reader(file).use { reader -> assertFailsWith<TorrentDiskException> { reader.read(0, ByteArray(10)) } }
+        // why: once there is room, a retry must not need a restart of the app, not even while the torrent stays open to be shared
+        folder.resolve("data/${torrent.id}/${file.path}").toFile().deleteRecursively()
+        torrent.download(file, folder.toOkioPath() / "one.bin")
+        assertContentEquals(contents.getValue(file.path), folder.resolve("one.bin").toFile().readBytes())
+    }
+
+    // why: libtorrent reports a full disk another way than other failures, and stays in that state by itself
+    @Test fun aTorrentThatFilledTheDiskGoesOnOnceThereIsRoom() = session(TorrentRoute.Direct) { engine ->
+        val full = Paths.get("/dev/full")
+        assumeTrue(Files.exists(full))
+        val torrent = engine.open(link)
+        val (one, two) = torrent.files()
+        val place = folder.resolve("data/${torrent.id}/${one.path}")
+        Files.createDirectories(place.parent)
+        Files.createSymbolicLink(place, full)
+        val target = folder.toOkioPath() / "one.bin"
+        assertFailsWith<TorrentDiskException> { torrent.download(one, target) }
+        Files.delete(place)
+        for (file in listOf(one, two)) {
+            torrent.download(file, target)
+            assertContentEquals(contents.getValue(file.path), target.toFile().readBytes())
+        }
     }
 
     // why: the system's own message would carry the path into a crash report (ADR 0028)
@@ -221,6 +248,54 @@ class JlibtorrentEngineTest {
         val file = torrent.files().last()
         torrent.download(file, folder.toOkioPath() / "two.bin")
         while (torrent.status.value.downloaded < file.size) delay(50)
+    }
+
+    @Test fun whatWasDamagedWhileItWasClosedIsFetchedAgain() = session(TorrentRoute.Direct) { engine ->
+        val target = folder.toOkioPath() / "one.bin"
+        val before = engine.open(link)
+        val file = before.files().first()
+        before.download(file, target)
+        before.remove(keepData = true)
+        Files.newByteChannel(folder.resolve("data/${swarm.id}/${file.path}"), StandardOpenOption.WRITE).use { it.position(1_000_000).write(ByteBuffer.wrap(ByteArray(100))) }
+        val torrent = engine.open(link)
+        torrent.download(file, target)
+        assertContentEquals(contents.getValue(file.path), target.toFile().readBytes())
+        while (torrent.status.value.downloaded == 0L) delay(50)
+        assertTrue(torrent.status.value.downloaded < file.size / 2)
+    }
+
+    @Test fun aHalfFetchedFileGoesOnFromWhereItWas() = Swarm(20_000_000).use { large ->
+        session(TorrentRoute.Direct) { engine ->
+            large.slowDown(4_000_000)
+            val target = folder.toOkioPath() / "one.bin"
+            val before = engine.open(large.link)
+            val file = before.files().first()
+            coroutineScope {
+                val half = CompletableDeferred<Unit>()
+                val downloading = launch { before.download(file, target) { if (it > file.size / 2) half.complete(Unit) } }
+                half.await()
+                downloading.cancelAndJoin()
+            }
+            before.remove(keepData = true)
+            assertFalse(target.toFile().exists())
+            large.slowDown(0)
+            val torrent = engine.open(large.link)
+            torrent.download(file, target)
+            assertContentEquals(large.contents.getValue(file.path), target.toFile().readBytes())
+            delay(1.seconds)
+            assertTrue(torrent.status.value.downloaded < file.size * 6 / 10, "${torrent.status.value}")
+        }
+    }
+
+    // why: a film would take its room twice while it is shared
+    @Test fun aFinishedFileIsOneWithTheDataAndOutlivesIt() = session(TorrentRoute.Direct) { engine ->
+        val target = folder.toOkioPath() / "out" / "one.bin"
+        val torrent = engine.open(link)
+        val file = torrent.files().first()
+        torrent.download(file, target)
+        assertTrue(Files.isSameFile(target.toNioPath(), folder.resolve("data/${torrent.id}/${file.path}")))
+        torrent.remove()
+        assertContentEquals(contents.getValue(file.path), target.toFile().readBytes())
     }
 
     @Test fun afterSharingStoppedAnotherFileStillArrives() = session(TorrentRoute.Direct) { engine ->

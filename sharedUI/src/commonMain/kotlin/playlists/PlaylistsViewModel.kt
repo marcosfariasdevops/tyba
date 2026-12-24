@@ -113,7 +113,7 @@ internal data class PlaylistsUiState(
     val toDownload: List<PlayItem> by lazy(LazyThreadSafetyMode.NONE) { itemUis.values.filter { it.downloads }.map { it.item } }
 }
 
-private val MediaItemUi.downloads: Boolean get() = item.downloadable && item.kind != ItemKind.SERIES && item.unavailable == null && !status.downloaded && !status.downloading && !status.undownloadable
+private val MediaItemUi.downloads: Boolean get() = item.type.downloadable && item.kind != ItemKind.SERIES && item.unavailable == null && !status.downloaded && !status.downloading && !status.undownloadable
 
 /**
  * The Playlists section's state over [playlists] (docs/ui.md): the grid and its folder chips, the open playlist with its sync, and the dialogs. What survives

@@ -40,4 +40,6 @@
     <string name="torrents_other_files">其他文件</string>
     <string name="torrents_remove">移除种子</string>
     <string name="torrents_remove_text">要从“种子”中移除“%1$s”吗？再次打开时需要链接或文件。</string>
+    <string name="torrents_sharing">已在本设备 · 已分享 %1$s / %2$s</string>
+    <string name="torrents_stop_sharing">停止分享</string>
 </resources>

@@ -1,5 +1,7 @@
 <resources>
     <string name="download_channel">Downloads</string>
+    <string name="sharing_notification">Compartilhando torrents</string>
+    <string name="sharing_notification_stop">Parar de compartilhar</string>
     <string name="download_notification_one">Baixando %1$s</string>
     <string name="uploads_channel">Novos envios</string>
     <string name="scan_hint">Aponte a câmera para o QR code de pareamento</string>

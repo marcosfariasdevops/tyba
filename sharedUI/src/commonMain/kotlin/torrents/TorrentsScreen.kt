@@ -24,6 +24,7 @@ import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Group
 import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.Stop
 import androidx.compose.material.icons.filled.Upload
 import androidx.compose.material3.Button
 import androidx.compose.material3.FilterChip
@@ -56,6 +57,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefStore
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.torrent.AddedTorrent
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.torrent.TORRENT_SOURCE
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.torrent.TorrentSearch
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.torrent.TorrentSharing
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.AppBar
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.BarKind
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.CreateExtendedFab
@@ -78,6 +80,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.atLeastMedium
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.barScroll
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.contrastOutline
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.entryCountText
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.localized
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.paneSizeClass
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.relativeTime
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberBarScroll
@@ -104,6 +107,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.torrents_nobody
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.torrents_not_known
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.torrents_remove
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.torrents_section_search
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.torrents_sharing
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.torrents_stop_sharing
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.torrents_try_again
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.torrents_turn_on
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.torrents_unnamed
@@ -202,7 +207,7 @@ private fun TorrentList(state: TorrentsUiState, query: String, events: TorrentsE
                 // why: the last row scrolls clear of the button over it
                 LazyColumn(Modifier.fillMaxSize().testTag("torrents"), list, PaddingValues(start = margin, top = Spacing.sm, end = margin, bottom = 96.dp), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
                     items(shown, { it.id }) { torrent ->
-                        TorrentRow(torrent, paneSizeClass(width).atLeastMedium, { onOpen(torrent) }, { events.lookAgain(torrent.id) }) { removing = torrent }
+                        TorrentRow(torrent, state.sharing[torrent.id], paneSizeClass(width).atLeastMedium, { onOpen(torrent) }, events) { removing = torrent }
                     }
                 }
             }
@@ -236,7 +241,8 @@ private fun ShelfChips(state: TorrentsUiState, modifier: Modifier, onPick: (Torr
 }
 
 @Composable
-private fun TorrentRow(torrent: AddedTorrent, wide: Boolean, onOpen: () -> Unit, onLookAgain: () -> Unit, onRemove: () -> Unit) {
+private fun TorrentRow(torrent: AddedTorrent, sharing: TorrentSharing?, wide: Boolean, onOpen: () -> Unit, events: TorrentsEvents, onRemove: () -> Unit) {
+    val shared = sharing?.let { stringResource(Res.string.torrents_sharing, localized("%.1f", it.sent), localized("%.1f", it.goal)) }
     val colors = MaterialTheme.colorScheme
     val shape = MaterialTheme.shapes.large
     Surface(onOpen, Modifier.fillMaxWidth().contrastOutline(shape).testTag("torrent-row"), shape = shape, color = colors.surfaceContainer) {
@@ -245,7 +251,7 @@ private fun TorrentRow(torrent: AddedTorrent, wide: Boolean, onOpen: () -> Unit,
             Column(Modifier.weight(1f)) {
                 Text(torrent.title ?: stringResource(Res.string.torrents_unnamed), maxLines = 2, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleSmall)
                 Text(
-                    torrentLine(torrent),
+                    listOfNotNull(torrentLine(torrent), shared.takeUnless { wide }).joinToString(" · "),
                     color = when (torrent.search) {
                         TorrentSearch.LOOKING -> colors.primary
                         TorrentSearch.NOBODY, TorrentSearch.FAILED -> colors.error
@@ -256,11 +262,17 @@ private fun TorrentRow(torrent: AddedTorrent, wide: Boolean, onOpen: () -> Unit,
                     style = MaterialTheme.typography.bodySmall,
                 )
             }
-            if (wide) Text(stringResource(Res.string.torrents_added, relativeTime(torrent.addedAtMillis)), color = colors.onSurfaceVariant, style = MaterialTheme.typography.labelMedium)
+            if (wide) Text(shared ?: stringResource(Res.string.torrents_added, relativeTime(torrent.addedAtMillis)), color = colors.onSurfaceVariant, style = MaterialTheme.typography.labelMedium)
             if (torrent.content == null && (torrent.search == TorrentSearch.NOBODY || torrent.search == TorrentSearch.FAILED)) {
-                IconAction(Icons.Default.Refresh, stringResource(Res.string.torrents_try_again), onLookAgain)
+                IconAction(Icons.Default.Refresh, stringResource(Res.string.torrents_try_again), { events.lookAgain(torrent.id) })
             }
             OverflowAction { close ->
+                if (sharing != null) {
+                    OverflowItem(stringResource(Res.string.torrents_stop_sharing), Icons.Default.Stop) {
+                        close()
+                        events.stopSharing(torrent.id)
+                    }
+                }
                 OverflowItem(stringResource(Res.string.torrents_remove), Icons.Default.Delete) {
                     close()
                     onRemove()

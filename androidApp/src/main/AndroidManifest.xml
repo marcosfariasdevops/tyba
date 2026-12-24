@@ -125,6 +125,7 @@
             android:name=".watch.WatchSessionService"
             android:exported="false"
             android:foregroundServiceType="connectedDevice" />
+        <receiver android:name=".download.StopSharingReceiver" android:exported="false" />
         <receiver android:name=".reach.BootReceiver" android:exported="true">
             <intent-filter>
                 <action android:name="android.intent.action.BOOT_COMPLETED" />

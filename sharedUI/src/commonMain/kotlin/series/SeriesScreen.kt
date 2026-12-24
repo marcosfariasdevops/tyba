@@ -230,7 +230,7 @@ internal fun SeriesScreen(
     }
     val isTorrent = route.source == TORRENT_SOURCE
     // why: a torrent is grouped by the names of its files
-    val volumeActions = if (isTorrent) null else VolumeActions(downloadVolume, { volumeDialog = it }) { v -> viewModel.deleteVolume(v.id) }
+    val volumeActions = VolumeActions(downloadVolume, if (isTorrent) null else ({ volumeDialog = it })) { v -> viewModel.deleteVolume(v.id) }
 
     val downloadPicked: () -> Unit = {
         val picked = body.picked
@@ -242,7 +242,7 @@ internal fun SeriesScreen(
             viewModel.mark(body.picked, finished)
             body.shelf?.clearSelection()
         },
-        download = downloadPicked.takeUnless { isTorrent },
+        download = downloadPicked,
         move = { volumeDialog = VolumeDialog.Move }.takeUnless { isTorrent },
         all = { body.shelf?.pick(body.rows) },
     )

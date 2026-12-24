@@ -170,10 +170,9 @@ internal fun itemActions(item: PlayItem, context: ItemContext, state: ItemState)
                 add(ItemAction.Queue(state.queued))
             }
             // why: the menu has no retry or progress entry, so it offers only a fresh download
-            if (item.downloadable && !unavailable && state.downloadKnown && downloadOffer(state.download, live, offline = false, choice = null) == DownloadOffer.AVAILABLE) {
+            if (item.type.downloadable && !unavailable && state.downloadKnown && downloadOffer(state.download, live, offline = false, choice = null) == DownloadOffer.AVAILABLE) {
                 add(ItemAction.Download(DownloadOffer.AVAILABLE))
-                // why: a chapter has no audio to keep (ADR 0010); an audiobook is audio already, one Download for the whole book (docs/library.md)
-                if (!item.type.readable && !item.type.downloadsChapters) add(ItemAction.Download(DownloadOffer.AVAILABLE, audioOnly = true))
+                if (!item.oneFormat) add(ItemAction.Download(DownloadOffer.AVAILABLE, audioOnly = true))
             }
             if (item.source != TORRENT_SOURCE) add(ItemAction.OpenInBrowser)
         }
@@ -184,8 +183,8 @@ internal fun itemActions(item: PlayItem, context: ItemContext, state: ItemState)
             val offer = if (state.downloadKnown) downloadOffer(state.download, context.live, context.offline, context.choice) else null
             // why: a plain retry picks no format, so it names the row's own and not what plays
             val audioOnly = if (offer == DownloadOffer.RETRY) state.download?.audioOnly == true else context.audioOnly
-            // why: in the player audioOnly means "already audio", which drops the audio-only choice; an audiobook gets one Download (docs/library.md)
-            if (offer != null) add(ItemAction.Download(offer, audioOnly || item.type.downloadsChapters))
+            // why: in the player audioOnly means "already audio", which drops the audio-only choice; an item of one format gets one Download
+            if (offer != null) add(ItemAction.Download(offer, audioOnly || item.oneFormat))
         }
     }
 }
