@@ -1,4 +1,4 @@
-package io.gitlab.marcosfariasdev.tyba.sharedui.core
+package io.gitlab.marcosfariasdev.tyba.sharedui.settings
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -29,13 +29,16 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalShell
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.Spacing
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.windowMargin
 
 /**
  * One step of connecting an account. When [wide], [aside] sits beside a card with the [fields] and the [actions]; else all in one column, with
  * the [actions] at its end and at the window's when there is room. It scrolls whole.
  */
 @Composable
-fun StepLayout(wide: Boolean, actions: @Composable ColumnScope.() -> Unit, aside: @Composable ColumnScope.() -> Unit, fields: @Composable ColumnScope.() -> Unit) = BoxWithConstraints(Modifier.fillMaxSize()) {
+internal fun StepLayout(wide: Boolean, actions: @Composable ColumnScope.() -> Unit, aside: @Composable ColumnScope.() -> Unit, fields: @Composable ColumnScope.() -> Unit) = BoxWithConstraints(Modifier.fillMaxSize()) {
     val height = maxHeight
     val margin = LocalShell.current.window.windowMargin
     Box(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = margin), Alignment.TopCenter) {
@@ -68,18 +71,18 @@ private val NumberSize = 32.dp
 
 /** The step's own title and text. */
 @Composable
-fun StepHeading(title: String, text: String) = Column(verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+internal fun StepHeading(title: String, text: String) = Column(verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
     Text(title, Modifier.semantics { heading() }, style = MaterialTheme.typography.titleLarge)
     Text(text, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
 }
 
 /** A short text under the fields, read out when it appears. */
 @Composable
-fun StepNote(text: String, color: Color = MaterialTheme.colorScheme.onSurfaceVariant) = Text(text, Modifier.semantics { liveRegion = LiveRegionMode.Polite }, style = MaterialTheme.typography.bodySmall, color = color)
+internal fun StepNote(text: String, color: Color = MaterialTheme.colorScheme.onSurfaceVariant) = Text(text, Modifier.semantics { liveRegion = LiveRegionMode.Polite }, style = MaterialTheme.typography.bodySmall, color = color)
 
 /** Something to do outside the app, the [number]th in its list, with what it needs in [content]. */
 @Composable
-fun NumberedStep(number: Int, title: String, hint: String, content: @Composable ColumnScope.() -> Unit = {}) = Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(Spacing.lg)) {
+internal fun NumberedStep(number: Int, title: String, hint: String, content: @Composable ColumnScope.() -> Unit = {}) = Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(Spacing.lg)) {
     Surface(Modifier.size(NumberSize).clearAndSetSemantics {}, CircleShape, MaterialTheme.colorScheme.secondaryContainer) {
         Box(contentAlignment = Alignment.Center) { Text(number.toString(), style = MaterialTheme.typography.labelLarge) }
     }

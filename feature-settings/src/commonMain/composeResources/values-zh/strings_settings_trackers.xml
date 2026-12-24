@@ -10,7 +10,6 @@
     <string name="trackers_disconnect_body">Tyba 将不再发送变动。你在网站上的列表保持不变。</string>
     <string name="trackers_privacy">Tyba 只发送：你所关联作品的状态、评分、进度和日期。除了你的用户名，它不会读回任何内容。</string>
     <string name="trackers_needs_id">需要你自己的 Client ID，只需创建一次</string>
-    <string name="trackers_id_title">%1$s Client ID</string>
     <string name="trackers_id_hint">%1$s · 更改或移除</string>
     <string name="trackers_key_connect">连接 %1$s</string>
     <string name="trackers_key_title">你的 %1$s ID</string>

@@ -10,7 +10,6 @@
     <string name="trackers_disconnect_body">O Tyba para de enviar mudanças. Sua lista no site continua como está.</string>
     <string name="trackers_privacy">O Tyba envia apenas: o status, a nota, o progresso e as datas das obras que você vincular. Não lê nada de volta além do seu nome de usuário.</string>
     <string name="trackers_needs_id">Precisa do seu próprio Client ID, criado uma vez só</string>
-    <string name="trackers_id_title">Client ID do %1$s</string>
     <string name="trackers_id_hint">%1$s · Alterar ou remover</string>
     <string name="trackers_key_connect">Conectar ao %1$s</string>
     <string name="trackers_key_title">Seu ID do %1$s</string>

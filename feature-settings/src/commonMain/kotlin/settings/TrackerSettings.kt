@@ -22,7 +22,6 @@ import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.trackers_disconn
 import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.trackers_disconnect_title
 import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.trackers_failed
 import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.trackers_id_hint
-import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.trackers_id_title
 import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.trackers_needs_id
 import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.trackers_privacy
 import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.trackers_sign_in_again
@@ -110,7 +109,7 @@ private fun TrackerRow(model: SettingsModel, service: TrackerService, setting: S
     }
     if (clientId != null) {
         SettingRow(
-            stringResource(SettingsRes.string.trackers_id_title, name),
+            Setting.trackerId(service),
             stringResource(SettingsRes.string.trackers_id_hint, clientId),
             Modifier.testTag("tracker-id-${service.scheme}"),
             onClick = { nav.openTrackerKey(service) },

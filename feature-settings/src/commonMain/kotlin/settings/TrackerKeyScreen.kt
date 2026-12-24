@@ -75,12 +75,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.AppBar
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ConfirmDialog
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.IconAction
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LoadingBar
-import io.gitlab.marcosfariasdev.tyba.sharedui.core.NumberedStep
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Setting
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Spacing
-import io.gitlab.marcosfariasdev.tyba.sharedui.core.StepHeading
-import io.gitlab.marcosfariasdev.tyba.sharedui.core.StepLayout
-import io.gitlab.marcosfariasdev.tyba.sharedui.core.StepNote
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.TileInset
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.atLeastExpanded
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.openWeb
@@ -90,11 +86,15 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberTextPaster
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.viewmodel.koinViewModel
+import org.koin.core.parameter.ParametersDefinition
 import org.koin.core.parameter.parametersOf
 
 /** Settings › Trackers › the person's own Client ID of [service], with how to make one beside it (ADR 0005). */
 @Composable
-fun TrackerKeyScreen(service: TrackerService, onBack: () -> Unit) = TrackerKeyScreen(service, onBack, koinViewModel { parametersOf(service) })
+fun TrackerKeyScreen(service: TrackerService, onBack: () -> Unit) = TrackerKeyScreen(service, onBack, koinViewModel(parameters = keyParameters(service)))
+
+/** The service the [TrackerKeyViewModel] is made for, as the Koin parameter of its module. */
+private fun keyParameters(service: TrackerService): ParametersDefinition = { parametersOf(service) }
 
 @Composable
 fun TrackerKeyScreen(service: TrackerService, onBack: () -> Unit, viewModel: TrackerKeyViewModel) {
