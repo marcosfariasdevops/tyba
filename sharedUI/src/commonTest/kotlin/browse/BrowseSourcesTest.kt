@@ -52,6 +52,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.MaxContentRatingPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.SfwModePref
 import io.gitlab.marcosfariasdev.tyba.sharedui.TestHost
 import io.gitlab.marcosfariasdev.tyba.sharedui.UiTest
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.BrowsePlace
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.BrowseRoute
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.BrowseSourceRoute
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.KeyboardMode
@@ -281,10 +282,11 @@ class BrowseSourcesTest : UiTest() {
         onNodeWithTag("browse-sources-chip").assertExists()
     }
 
-    private fun ComposeUiTest.sourcePage(graph: TestGraph, key: String) {
+    private fun ComposeUiTest.sourcePage(graph: TestGraph, key: String): BrowseViewModel {
         val session = testBrowseViewModel(graph)
         setContent { TestHost(graph) { BrowseSourceScreen(session, BrowseSourceRoute(key), {}, {}) } }
         await("browse-sources-chip")
+        return session
     }
 
     private fun TestGraph.sfw(): Boolean = runBlocking { prefs.pref(SfwModePref).first() }
@@ -325,6 +327,23 @@ class BrowseSourcesTest : UiTest() {
         assertFalse(graph.sfw())
     }
 
+    @Test fun turningSfwModeOnFromAnAdultSourcesPageHidesItsSearchToo() = runComposeUiTest(400, 900) {
+        val graph = testGraph()
+        runBlocking {
+            graph.prefs.set(MaxContentRatingPref, ContentRating.EROTICA)
+            graph.install("one", audience = "adult")
+        }
+        val session = sourcePage(graph, "one")
+        waitUntil(timeoutMillis = 5_000) { onAllNodesWithText("Source one").fetchSemanticsNodes().isNotEmpty() }
+        runOnIdle { session.field.submit("cats", BrowsePlace.Source("one")) }
+        waitUntil(timeoutMillis = 5_000) { session.field.search.state.value.failedCauses.isNotEmpty() }
+        onNodeWithContentDescription("More options").performClick()
+        await("sfw-item")
+        onNodeWithTag("sfw-item").performClick()
+        await("gate-empty")
+        onAllNodesWithText("one", substring = true).assertCountEquals(0)
+    }
+
     @Test fun theAgeLimitIsNamedWhenItHidesTheSource() = runComposeUiTest(400, 900) {
         val graph = testGraph()
         runBlocking {
@@ -334,6 +353,7 @@ class BrowseSourcesTest : UiTest() {
         }
         sourcePage(graph, "one")
         await("gate-empty")
+        onNodeWithText("Age rating settings").assertExists()
         onNodeWithText("Turn off SFW mode").assertDoesNotExist()
     }
 

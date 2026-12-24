@@ -104,7 +104,7 @@ internal fun BrowseSourceScreen(session: BrowseViewModel, route: BrowseSourceRou
     val texts = LocalExtensionTexts.current
     val hiddenBy = remember(ui.sources, route.source, ui.sfw.offered) { ui.sources.hiddenBy(route.source, ui.sfw.offered) }
     // why: what hides the source hides its name too
-    val name = source?.let { texts.of(it.extensionId, it.name) } ?: if (hiddenBy != null) route.source.masked() else route.source
+    val name = source?.let { texts.of(it.extensionId, it.name) } ?: if (hiddenBy != null) (ui.sources.names[parseSourceKey(route.source).first] ?: route.source).masked() else route.source
     val cat = view.state.sources.firstOrNull { it.key == route.source }
     val searchable = source != null && Capability.SEARCH in source.capabilities
     val beside = LocalSourcesPane.current
