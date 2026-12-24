@@ -193,6 +193,10 @@ ios "feature-reader/src/commonMain/kotlin/A.kt" work
 ios "sharedUI/src/commonMain/kotlin/A.kt" work
 ios "gradle/libs.versions.toml" work
 ios "config/detekt/detekt.yml" detekt
+ios "config/detekt/detekt.yml
+desktopApp/x.kt" detekt
+ios "config/detekt/detekt.yml
+iosApp/x.kt" work
 ios "desktopApp/x.kt" none
 ios "androidApp/src/main/AndroidManifest.xml" none
 ios "config/coverage/floors.properties" none

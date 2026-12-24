@@ -3,8 +3,9 @@ name: ios
 # Builds the iOS app: the Kotlin framework of :iosApp, which only links on macOS, the Swift app around it for the simulator and for a device,
 # and a start on a simulator with a screenshot. The .ipa is not signed, so it installs only through a tool that signs it with the user's own
 # certificate and profile; the simulator's app is signed ad hoc, which takes no certificate. release.yml calls it with upload, which builds the
-# .ipa alone and attaches it to the tag's GitHub release; otherwise it runs by hand (`gh workflow run ios.yml --ref <branch>`), and no gate
-# waits for it, since macOS runners are few.
+# .ipa alone and attaches it to the tag's GitHub release. A pull request into dev that changes iOS code or what this workflow runs starts it,
+# and so does each night on which something the iOS app is built from changed on dev; it also runs by hand (`gh workflow run ios.yml --ref
+# <branch>`). No gate waits for it, since macOS runners are few; the gate's ios job compiles the Kotlin on Linux.
 on:
   workflow_call:
     inputs:
@@ -12,11 +13,26 @@ on:
         description: Build the .ipa alone and attach it to the GitHub release of the tag that runs the caller
         type: boolean
         default: false
+  # why: only what no other check covers: common code compiles for iOS in the gate and is proved at night. A pull request into a milestone branch
+  # runs the light gate (ADR 0024), and the milestone's pull request into dev runs this. GitHub matches paths against
+  # the first 300 changed files alone, so a larger one can miss it, and the night after its merge runs this then
+  pull_request:
+    branches: [dev]
+    paths:
+      - 'iosApp/**'
+      - '*/src/iosMain/**'
+      - '*/src/skiaMain/**'
+      - 'scripts/ios/**'
+      - '.github/workflows/ios.yml'
+      - '!**/AGENTS.md'
+  # why: from the default branch's copy of this file, dev (nightly.yml), and after its jobs
+  schedule:
+    - cron: '30 6 * * *'
   workflow_dispatch:
 
 # why: macOS runners are few, and a newer push makes the older app moot; a release run (workflow_call, on the tag's push) is never cancelled
 concurrency:
-  group: ios-${{ github.ref }}
+  group: ios-${{ github.event_name }}-${{ github.ref }}
   cancel-in-progress: ${{ github.event_name != 'push' }}
 
 permissions:
@@ -28,7 +44,32 @@ env:
   CI_COMMIT_TAG: ${{ github.ref_type == 'tag' && github.ref_name || '' }}
 
 jobs:
+  # why: the same code gives the same result, so a night with no change to what the app is built from takes no macOS runner
+  plan:
+    if: ${{ github.event_name == 'schedule' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      run: ${{ steps.changed.outputs.run }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # why: nightly.sh compares the commit the app last passed with this one
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/tyba-nightly
+          key: nightly-ios-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: nightly-ios-
+      - name: changed
+        id: changed
+        run: sh scripts/ci/nightly.sh changed ios >> "$GITHUB_OUTPUT"
+
   app:
+    needs: plan
+    # why: plan runs only at night, and a skipped job in needs would skip this one too
+    if: ${{ !cancelled() && (github.event_name != 'schedule' || needs.plan.outputs.run == 'true') }}
     name: app-${{ matrix.sdk }}
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 120
@@ -39,7 +80,9 @@ jobs:
         # why: a release needs the device's .ipa alone, and the proofs run only in a debug build, so the .ipa is the release configuration and
         # the simulator's app the debug one. A release link optimises the whole program, which ran out of a heap of 5 GB (#1691), so the device's
         # build takes the Intel runner, with 14 GB of memory to the Apple silicon one's 7; the simulator's app is arm64 and needs the latter
+        # why: that link takes over an hour, so a pull request builds the simulator's app alone and the night builds both
         include: ${{ fromJSON(inputs.upload && '[{"sdk":"iphoneos","target":"IosArm64","configuration":"Release","runner":"macos-15-intel","heap":"11g"}]'
+          || github.event_name == 'pull_request' && '[{"sdk":"iphonesimulator","target":"IosSimulatorArm64","configuration":"Debug","runner":"macos-15","heap":"5g"}]'
           || '[{"sdk":"iphonesimulator","target":"IosSimulatorArm64","configuration":"Debug","runner":"macos-15","heap":"5g"},{"sdk":"iphoneos","target":"IosArm64","configuration":"Release","runner":"macos-15-intel","heap":"11g"}]') }}
     defaults:
       run:
@@ -66,7 +109,7 @@ jobs:
           sudo xcode-select -s "$xcode"
           xcodebuild -version
           xcodebuild -showsdks
-      # why: a run by hand is rare, so a cache of about 1 GB would only push the gate's entries out (.github/actions/gradle); the shared
+      # why: a cache of about 1 GB would push the gate's entries out (.github/actions/gradle); the shared
       # modules' Android side is configured but not compiled, with the SDK the image carries
       - uses: ./.github/actions/gradle
         with:
@@ -178,10 +221,27 @@ jobs:
           if-no-files-found: warn
           retention-days: 7
 
+  # why: a night that failed or was not run leaves the last passed commit as it was, so the next night tries again
+  passed:
+    needs: app
+    if: ${{ !cancelled() && github.event_name == 'schedule' && needs.app.result == 'success' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: sh scripts/ci/nightly.sh passed ios
+      - uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/tyba-nightly
+          key: nightly-ios-${{ github.run_id }}-${{ github.run_attempt }}
+
   # why: only this job writes, and only when release.yml asks; the build keeps the read-only token
   upload:
     needs: app
-    if: ${{ inputs.upload }}
+    # why: plan is skipped in a release, and without a status function that would skip this job as well
+    if: ${{ !cancelled() && inputs.upload && needs.app.result == 'success' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     permissions:

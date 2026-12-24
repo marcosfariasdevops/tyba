@@ -58,7 +58,7 @@ You can also install directly from [GitHub Releases](https://github.com/marcosfa
 
 ### iPhone and iPad (iOS 17+)
 
-Download `tyba-<version>-ios.ipa` from [GitHub Releases](https://github.com/marcosfariasdevops/tyba/releases) and install it from a computer with a tool that signs it with your own Apple account, such as [iloader](https://github.com/nab138/iloader). Tyba is not on the App Store. With a free Apple account the signature lasts 7 days, and installing again renews it.
+Download `tyba-<version>-ios.ipa` from [GitHub Releases](https://github.com/marcosfariasdevops/tyba/releases) and install it from a computer. The file is unsigned, so use a tool that signs it with your own Apple account, such as [iloader](https://github.com/nab138/iloader). Tyba is not on the App Store. With a free Apple account the signature lasts 7 days, and installing again renews it.
 
 Some features are not on iOS yet, such as device sync and the WireGuard tunnel: [Platforms](docs/platforms.md) lists them.
 
