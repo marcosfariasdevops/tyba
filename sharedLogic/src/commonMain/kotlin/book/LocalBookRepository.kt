@@ -78,7 +78,7 @@ public interface LocalBookRepository {
     /** Deletes the copy of [hash]; the tracked row and the history stay. */
     public suspend fun removeCopy(hash: String)
 
-    /** Deletes the copies whose work left the library the import leftovers older than a day and the reading copies of an earlier run; touches nothing else in [BooksDir]. */
+    /** Deletes the copies whose work left the library, the import leftovers older than a day and the reading copies of an earlier run; touches nothing else in [BooksDir]. */
     public suspend fun prune()
 
     /** The stored copy of the local book [hash], whatever its format; the path an EPUB copy would have when there is none. */

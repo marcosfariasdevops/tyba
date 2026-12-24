@@ -734,7 +734,8 @@ private fun PlayerWait(n: NowPlaying, started: Boolean) {
 private fun PlaybackFailure(n: NowPlaying, controller: PlayerController, extensions: ExtensionRepository, device: DeviceState, modifier: Modifier = Modifier, ink: Color = Color.White) {
     val err = n.error ?: return
     val cause = n.errorCause
-    if (cause != null && diagnoseSourceError(cause) != SourceErrorKind.OTHER) {
+    // why: the player says what it knows about the failure in its own words
+    if (cause != null && playbackProblem(cause) == null && diagnoseSourceError(cause) != SourceErrorKind.OTHER) {
         Box(modifier, contentAlignment = Alignment.Center) { SourceRecovery(cause, { controller.retry(cause) }, extensions, device) }
     } else {
         PlaybackError(err, n.item.membersOnly, n.item.url, { controller.retry(cause) }, modifier, ink, cause)

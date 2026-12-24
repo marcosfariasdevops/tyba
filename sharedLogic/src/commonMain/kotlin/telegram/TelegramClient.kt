@@ -1,11 +1,17 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.telegram
 
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.BuiltInFailure
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.SourceErrorKind
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.StateFlow
 import okio.ByteString
 import okio.IOException
 import okio.Path
 import kotlin.time.Duration
+import kotlin.time.Duration.Companion.minutes
+
+/** How long to leave Telegram alone when it asks for a pause and does not say for how long. */
+private val UNSAID_WAIT = 1.minutes
 
 /** Where a [TelegramClient] stands with the account. */
 public sealed interface TelegramStep {
@@ -86,10 +92,18 @@ public sealed interface TelegramRefusal {
 }
 
 /** Telegram refused a request. The message holds only its [code] and [name], never what was sent. */
-public class TelegramException(public val refusal: TelegramRefusal, code: Int = 0, name: String = "") : IOException(if (refusal == TelegramRefusal.NoAnswer) "Telegram did not answer" else "Telegram refused: $code $name".trimEnd())
+public class TelegramException(public val refusal: TelegramRefusal, code: Int = 0, name: String = "") :
+    IOException(if (refusal == TelegramRefusal.NoAnswer) "Telegram did not answer" else "Telegram refused: $code $name".trimEnd()),
+    BuiltInFailure {
+    override val pause: Duration? get() = (refusal as? TelegramRefusal.TooMany)?.let { it.wait ?: UNSAID_WAIT }
+}
 
 /** Nobody is signed in to Telegram on this device. */
-public class TelegramSignedOutException : IOException("No Telegram account is connected")
+public class TelegramSignedOutException :
+    IOException("No Telegram account is connected"),
+    BuiltInFailure {
+    override val kind: SourceErrorKind get() = SourceErrorKind.ACCOUNT
+}
 
 /** The way a client leaves the device. */
 public sealed interface TelegramRoute {

@@ -83,6 +83,15 @@ Settings › Integrations & trackers › Telegram, in `sharedUI`'s `telegram/`. 
 - A picture has a `tyba-telegram:` URL, which the image loader asks `Telegram` for (`TelegramPictures`), so the data saver holds for it. It loads only for a picked channel.
 - A channel that was left, made private or taken out of the choice, and a deleted message, say that they are gone.
 
+## Following
+
+A followed channel is a subscription like any other ([Feed refresh](library.md#feed-refresh)): a refresh asks for its newest page, and what is new reaches the Feed and the notifications.
+
+- One run of the library serves a whole refresh. On Android it ends with a background refresh, since the system may freeze the app right after.
+- Telegram stays connected only while the app uses it, so nothing arrives by itself: news comes with a refresh.
+- A pause Telegram asks for stops the source's round, and its channels are due again once the pause is over.
+- On a device with no account, or where the channel was not chosen, the channel's page and the Feed, once for all its channels, say so with a button to the page that sets it up. It counts as no failure, what is stored stays, and nothing of it is written to the subscription, which syncs to devices that may have the account. The channels refresh by themselves once the account and the choice are there.
+
 ## Playing
 
 A video or a sound plays while it arrives, without a copy in Downloads. `TelegramPlayback` gives each quality an address of the `FileServer` ([player](player.md)), and `TelegramArrival` reads that file for it.
