@@ -11,6 +11,28 @@ plugins {
     alias(libs.plugins.compose.hot.reload)
 }
 
+// why: the packaged launcher, native archives and installers are configured per host, so the host OS and architecture are read during
+// configuration through providers, which records them as configuration-cache inputs
+val host = providers.systemProperty("os.name").zip(providers.systemProperty("os.arch")) { name, arch ->
+    val os = name.lowercase(Locale.ROOT)
+    val osName = when {
+        "windows" in os -> "windows"
+        "mac" in os -> "macos"
+        else -> "linux"
+    }
+    osName to "$osName-" + if (arch in setOf("aarch64", "arm64")) "arm64" else "x64"
+}.get()
+val hostOs = host.first
+val hostTarget = host.second
+
+val jlibtorrent = Jlibtorrent.DESKTOP.getValue(hostTarget)
+val fetchJlibtorrent = tasks.register<FetchArchive>("fetchJlibtorrent") {
+    url = jlibtorrent.url
+    sha256 = jlibtorrent.sha256
+    entries = emptyMap()
+    into = layout.buildDirectory.dir("jlibtorrent")
+}
+
 dependencies {
     implementation(projects.sharedUI)
     implementation(compose.desktop.currentOs)
@@ -31,6 +53,8 @@ dependencies {
     implementation(libs.dbus.java.unixsocket)
     // why: jmDNS (device sync) logs through SLF4J; without a provider it prints a warning at start
     runtimeOnly(libs.slf4j.nop)
+    // why: ADR 0028, the torrent engine finds its native library on the class path, and jpackage packages only for the host
+    runtimeOnly(files(fetchJlibtorrent.map { it.into.file(jlibtorrent.file) }))
     testImplementation(projects.testing)
     testImplementation(libs.kotlin.test)
     testImplementation(libs.koin.test)
@@ -134,20 +158,6 @@ tasks.matching { it.name == "proguardReleaseJars" }.configureEach {
 
 // why: jpackage packages only for the OS it runs on (packageDistributionForCurrentOS), so the host decides which launcher and native files
 // the package gets; the names follow Compose's app resources folders (windows-x64, macos-arm64, ...)
-// why: the packaged launcher, native archives and installers are configured per host, so the host OS and architecture are read during
-// configuration through providers, which records them as configuration-cache inputs
-val host = providers.systemProperty("os.name").zip(providers.systemProperty("os.arch")) { name, arch ->
-    val os = name.lowercase(Locale.ROOT)
-    val osName = when {
-        "windows" in os -> "windows"
-        "mac" in os -> "macos"
-        else -> "linux"
-    }
-    osName to "$osName-" + if (arch in setOf("aarch64", "arm64")) "arm64" else "x64"
-}.get()
-val hostOs = host.first
-val hostTarget = host.second
-
 // why: the Windows package bundles libmpv and both packages the WireGuard helper (ADR 0009), each pinned by hash; Linux gets them from the
 // Flatpak's modules. shinchiro's build is the usual libmpv for Windows
 val wireproxy = "https://github.com/windtf/wireproxy/releases/download/v1.1.3/wireproxy_"

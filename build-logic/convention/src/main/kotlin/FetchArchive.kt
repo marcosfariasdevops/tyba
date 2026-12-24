@@ -19,7 +19,7 @@ import javax.inject.Inject
 
 /**
  * Downloads the archive at [url], checks it against [sha256] and extracts each member named in [entries] (member path to file path, which
- * may have folders) into [into], executable. An archive already in the task's directory is reused only while it still matches [sha256]. A `.7z` is unpacked with the `7z` command, a `.zip` and a `.tar.gz` by Gradle.
+ * may have folders) into [into], executable; with no [entries] the archive itself goes there, as it is. An archive already in the task's directory is reused only while it still matches [sha256]. A `.7z` is unpacked with the `7z` command, a `.zip`, a `.jar` and a `.tar.gz` by Gradle.
  */
 // why: cacheable, so a new worktree takes the files from the build cache instead of downloading them again
 @CacheableTask
@@ -53,6 +53,13 @@ abstract class FetchArchive : DefaultTask() {
             part.renameTo(archive)
         }
         val wanted = entries.get()
+        if (wanted.isEmpty()) {
+            fs.sync {
+                from(archive)
+                into(this@FetchArchive.into)
+            }
+            return
+        }
         val tree = when {
             archive.name.endsWith(".7z") -> {
                 val unpacked = temporaryDir.resolve("unpacked").apply { deleteRecursively() }
@@ -60,7 +67,7 @@ abstract class FetchArchive : DefaultTask() {
                 objects.fileTree().from(unpacked)
             }
 
-            archive.name.endsWith(".zip") -> archives.zipTree(archive)
+            archive.name.endsWith(".zip") || archive.name.endsWith(".jar") -> archives.zipTree(archive)
 
             else -> archives.tarTree(archives.gzip(archive))
         }
