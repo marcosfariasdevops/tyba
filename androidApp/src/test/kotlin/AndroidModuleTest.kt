@@ -3,7 +3,6 @@ package io.gitlab.marcosfariasdev.tyba
 import io.gitlab.marcosfariasdev.tyba.secrets.KeystoreVault
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.di.sharedLogicModules
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.secrets.SecretVault
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.TrackerClient
 import io.gitlab.marcosfariasdev.tyba.sharedui.uiModule
 import io.gitlab.marcosfariasdev.tyba.sharedui.uiParameterTypes
 import io.ktor.client.engine.HttpClientEngine
@@ -26,7 +25,7 @@ class AndroidModuleTest {
             // and AndroidStart's constructors are internal, which verify() does not check;
             // DownloadManager, PlayerController and PlayerUi take only graph types, the interface definitions have no constructor, and parameters with defaults are skipped.
             // uiParameterTypes are what the shared destinations pass to Koin.
-            extraTypes = listOf(HttpClientEngine::class, TrackerClient::class, Boolean::class) + uiParameterTypes,
+            extraTypes = listOf(HttpClientEngine::class, Map::class, Boolean::class) + uiParameterTypes,
         )
     }
 

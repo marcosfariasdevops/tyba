@@ -39,12 +39,15 @@ public interface LoopbackProxies {
     public fun relayClients(proxy: LoopbackProxy): RelayClients
 }
 
+/** A random text for an address on a loopback port, which any local program can reach: only who was given it gets in. */
+internal fun loopbackSecret(): String = secureRandom().nextBytes(18).let { Base64.UrlSafe.withPadding(Base64.PaddingOption.ABSENT).encode(it) }
+
 /** The login of one proxy run: [user], a random [password], and the [authorization] it takes. */
 internal class ProxyLogin {
     val user: String = "tyba"
 
     // why: any local program can reach a loopback port; the password keeps it from borrowing what the proxy dials through
-    val password: String = secureRandom().nextBytes(18).let { Base64.UrlSafe.withPadding(Base64.PaddingOption.ABSENT).encode(it) }
+    val password: String = loopbackSecret()
     val authorization: String = "Basic " + Base64.encode("$user:$password".encodeToByteArray())
 }
 

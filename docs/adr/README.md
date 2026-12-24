@@ -29,3 +29,4 @@ Each record states a decision that holds now, and why. When a decision changes, 
 | [0024](0024-milestone-integration-branches.md) | A milestone's work merges through its own integration branch under a light gate | Accepted |
 | [0025](0025-settings-are-room-rows.md) | Settings are rows of the Room database, not a DataStore file | Accepted |
 | [0026](0026-title-languages.md) | Titles stay in the languages the user reads; the host picks, the source supplies | Accepted |
+| [0027](0027-outside-tools-behind-adapters.md) | Outside tools and services sit behind an interface of our own | Accepted |

@@ -182,12 +182,12 @@ flowchart TD
 
 ## Opt-in integrations
 
-Settings has a **Third-party integrations** page. Every integration is off by default, sends nothing while off, and has its own server URL, so a mirror or self-hosted instance works. The settings text states what each one sends. They are built-in clients (two HTTP calls each), not extensions; a server API change is an app release. An item counts as a YouTube video when its `url` is a YouTube watch, shorts, live, embed or `youtu.be` URL; core never reads a source or extension id for this. Turning one on tells its server what the user browses or watches.
+Settings has a **Third-party integrations** page. Every integration is off by default, sends nothing while off, and has its own server URL, so a mirror or self-hosted instance works. The settings text states what each one sends. They are built-in clients (two HTTP calls each), not extensions; a server API change is an app release. Each one is a class in `sharedLogic`'s `integrations` package: SponsorBlock and AniSkip are `SegmentProvider`s and Return YouTube Dislike is the `VoteProvider`, the interfaces `StreamRepository` asks, and DeArrow is `BrandingCache`. An item counts as a YouTube video when its `url` is a YouTube watch, shorts, live, embed or `youtu.be` URL; core never reads a source or extension id for this. Turning one on tells its server what the user browses or watches.
 
 - **SponsorBlock and DeArrow** use the hash-prefix endpoints: only the first 4 hex characters of `sha256(videoId)` leave the device. SponsorBlock segments merge with those from extensions declaring `segments`; the per-category action (skip, ask, ignore) and colour apply to both. DeArrow replaces titles and thumbnails in lists and the player only for locked submissions or those with votes >= 0.
 - **Return YouTube Dislike** calls `GET <server>/votes?videoId=<id>` (default `https://returnyoutubedislikeapi.com`) only for the item open in the player. It has no hash-prefix endpoint, so it is the one integration that sends the full id, and the page says so. It is read-only, shows an estimate next to Dislike, and any failure means no count.
 - **AniSkip** (`https://api.aniskip.com`, read-only) calls `GET {server}/v2/skip-times/{malId}/{episode}` only for a video entry numbered 1 or more, with types `op`, `ed`, `mixed-op`, `mixed-ed`, `recap`. The MAL id comes from the work's MyAnimeList tracker link, then a media link member (`mal:<id>` or a MyAnimeList URL), then the work's AniList link resolved through AniList's `idMal` (not stored, since a stored MAL link would be pushed to the tracker). No id means no request. `op`/`mixed-op` map to INTRO, `ed`/`mixed-ed` to OUTRO, and `recap` to `SegmentCategory.RECAP` (never sent to SponsorBlock).
-- **AniList and MyAnimeList** are write-only trackers. Client ids come from build config (`anilist.clientId.desktop|android`, `mal.clientId.desktop|android`); a blank id hides that service on that platform, so a build without ids has no tracker login. No client secret is used. AniList uses the implicit grant (token in the redirect fragment, `state` echoed and checked) with GraphQL `SaveMediaListEntry` and `scoreRaw` 0-100; MyAnimeList uses authorization code with PKCE `plain` and a refresh token, with `PATCH /anime|manga/{id}/my_list_status`, score 0-10. Redirects are `http://localhost:47615/callback` on desktop and `tyba://anilist-auth` or `tyba://mal-auth` on Android. Status maps CURRENT, PLANNED, COMPLETED, PAUSED, DROPPED and REPEATING to each service's equivalents. Tokens are device-only prefs, never backed up or synced.
+- **AniList and MyAnimeList** are write-only trackers, each a `Tracker` in `sharedLogic`'s `trackers` package: sign-in, search and push ask that interface, so another service is a class behind it, an entry in `TrackerService`, its row in Settings, its client id and redirect in each platform's `TrackerConfig` and, on Android, its redirect host in `AndroidManifest.xml` and `MainActivity`. Client ids come from build config (`anilist.clientId.desktop|android`, `mal.clientId.desktop|android`); a blank id hides that service on that platform, so a build without ids has no tracker login. No client secret is used. AniList uses the implicit grant (token in the redirect fragment, `state` echoed and checked) with GraphQL `SaveMediaListEntry` and `scoreRaw` 0-100; MyAnimeList uses authorization code with PKCE `plain` and a refresh token, with `PATCH /anime|manga/{id}/my_list_status`, score 0-10. Redirects are `http://localhost:47615/callback` on desktop and `tyba://anilist-auth` or `tyba://mal-auth` on Android. Status maps CURRENT, PLANNED, COMPLETED, PAUSED, DROPPED and REPEATING to each service's equivalents. Tokens are device-only prefs, never backed up or synced.
 - **Tracker push.** It sends status, score, progress, rewatch count and dates per confirmed link; nothing a tracker holds is read back except the user's display name. Linking is a confirmed search: the user taps Link, edits the prefilled title and picks a result. On first push of a work, the Mihon tracker record fills what tyba lacks and progress never goes below it. Only a 401 or "Invalid token" signs the user out; a refused work is skipped and retried on the next change; 429, 5xx and network errors stop the pass for a backoff retry.
 
 How the two YouTube-keyed integrations are reached. Both are built-in clients on the app's `HttpClient` (`AppNetwork.httpClient` without `publicOnlyDns`), not extensions, with separate switches and servers, and nothing leaves the device while a switch is off. SponsorBlock runs from `StreamRepository.fetchSegments`:
@@ -195,9 +195,9 @@ How the two YouTube-keyed integrations are reached. Both are built-in clients on
 ```mermaid
 sequenceDiagram
     participant P as fetchSegments
-    participant L as StreamRepository
+    participant L as SponsorBlock (a SegmentProvider)
     participant S as SponsorBlock server
-    P->>L: sponsorBlockSegments with the PlayItem
+    P->>L: segments with the PlayItem
     L->>L: IntegrationSwitch.SPONSORBLOCK off returns an empty list with no request
     L->>L: youtubeVideoId of item.url, null returns an empty list
     L->>S: GET skipSegments with hashPrefix, the first 4 hex characters of the id hash
@@ -211,14 +211,17 @@ Return YouTube Dislike runs from `PlayerViewModel` (sharedUI) for the open item:
 ```mermaid
 sequenceDiagram
     participant U as PlayerViewModel
-    participant L as StreamRepository
+    participant R as StreamRepository
+    participant L as ReturnYouTubeDislike (the VoteProvider)
     participant S as RYD server
-    U->>L: dislikeVotes with the PlayItem
+    U->>R: dislikeVotes with the PlayItem
+    R->>L: votes with the PlayItem
     L->>L: IntegrationSwitch.RYD off returns null with no request
     L->>L: youtubeVideoId of item.url, null returns null
     L->>S: GET votes with the full videoId
     S-->>L: likes and dislikes
-    L-->>U: Votes, null on any failure
+    L-->>R: Votes, null on any failure
+    R-->>U: the same Votes
 ```
 
 ## Decisions

@@ -130,6 +130,8 @@ is "the extension API" "$(change extension-api/src/commonMain/kotlin/a/Api.kt)" 
 is "a Room schema" "$(change sharedLogic/schemas/a.TybaDatabase/28.json)" deep
 is "a Room migration" "$(change sharedLogic/src/commonMain/kotlin/a/Migration27To28.kt)" deep
 is "build-logic" "$(change build-logic/convention/src/main/kotlin/a.kt)" deep
+is "the iOS app's permissions" "$(change iosApp/Tyba/Info.plist)" deep
+is "the iOS player libraries" "$(change scripts/ios/libmpv.sh)" deep
 is "a module build file" "$(change sharedLogic/build.gradle.kts)" deep
 is "the version catalog" "$(change gradle/libs.versions.toml)" deep
 is "a workflow" "$(change .github/workflows/ci.yml)" deep
