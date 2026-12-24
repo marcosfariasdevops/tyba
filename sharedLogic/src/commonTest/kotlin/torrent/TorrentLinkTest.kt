@@ -2,7 +2,9 @@ package io.gitlab.marcosfariasdev.tyba.sharedlogic.torrent
 
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertNotNull
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 class TorrentLinkTest {
     private val v1 = "5c1f0e9ab37d42c68f10a2b3c4d5e6f708192a3b"
@@ -34,6 +36,16 @@ class TorrentLinkTest {
             "", "https://h.example/a.torrent", "magnet:", "magnet:?dn=x", "magnet:?xt=urn:btih:xyz", "magnet:?xt=urn:btih:${v1}0", "magnet:?xt=urn:sha1:$v1",
             "magnet:?xt=urn:btmh:1114$v2", "magnet:?xt=urn:btih:$v1 and more", "magnet:?xt=urn:btih:$v1&dn=" + "a".repeat(70_000),
         ).forEach { assertNull(torrentLink(it), it.take(60)) }
+    }
+
+    @Test fun aShortLinkKeepsOnlyWhatFindsTheTorrent() {
+        assertEquals("magnet:?xt=urn:btih:$v1&dn=x&tr=udp%3A%2F%2Ft.example", torrentLink("magnet:?xl=9&dn=x&x.pe=192.0.2.1:1&tr=udp%3A%2F%2Ft.example&xt=urn:btih:$v1&ws=https://w.example")?.short()?.magnet)
+        val long = torrentLink("magnet:?xt=urn:btih:$v1" + (1..500).joinToString("") { "&tr=udp%3A%2F%2Ftracker$it.example" })
+        val short = assertNotNull(long?.short())
+        assertTrue(short.magnet.length <= 4096 && "tracker1.example" in short.magnet)
+        assertEquals(v1, short.id)
+        // Its name alone is too long
+        assertEquals("magnet:?xt=urn:btih:$v1", torrentLink("magnet:?xt=urn:btih:$v1&dn=" + "a".repeat(5_000))?.short()?.magnet)
     }
 
     @Test fun aLinkNeverTellsWhatItIs() {

@@ -68,7 +68,7 @@ public class FakeTorrentEngine(private val contents: List<FakeTorrentContent> = 
 
     override suspend fun details(file: TorrentSource.File): TorrentDetails {
         val content = contents.firstOrNull { file in it.sources } ?: throw IOException("Not a torrent")
-        return TorrentDetails(content.id, content.files.keys.first().substringBefore('/'), content.list())
+        return TorrentDetails(content.id, content.files.keys.first().substringBefore('/'), content.list(), "magnet:?xt=urn:btih:${content.id}")
     }
 
     override suspend fun freeBytes(folder: Path): Long? = free

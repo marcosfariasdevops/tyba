@@ -5,6 +5,7 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentRating
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.FeedItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefScope
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.torrent.TORRENT_SOURCE
 import kotlinx.serialization.json.Json
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -183,5 +184,12 @@ class ContentFilterTest {
         val gate = ContentGate(max = ContentRating.SAFE)
         assertEquals(HiddenBy.AGE_LIMIT, gate.emptiedBy(listOf(1, 2), source = { "s" }, rating = { ContentRating.EROTICA }))
         assertEquals(null, gate.emptiedBy(listOf(1, 2), source = { "s" }, rating = { ContentRating.SAFE }))
+    }
+
+    @Test fun aTorrentNobodyRatedCountsAsMixed() {
+        val gate = contentGateOf(ContentRating.SAFE, false, SfwStyle.BLUR, emptyList())
+        assertEquals(ContentRating.SUGGESTIVE, gate.effective(TORRENT_SOURCE, null))
+        assertEquals(ContentVisibility.HIDE, gate.visibility(TORRENT_SOURCE, null))
+        assertEquals(ContentVisibility.SHOW, gate.copy(max = ContentRating.SUGGESTIVE).visibility(TORRENT_SOURCE, null))
     }
 }
