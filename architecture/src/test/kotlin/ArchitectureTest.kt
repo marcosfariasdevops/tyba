@@ -398,6 +398,7 @@ class ArchitectureTest {
             "desktopApp/src/main/kotlin/webview/",
         ),
         "com.traneptora.jxlatte" to listOf("ui-core/src/jvmMain/kotlin/core/JavaImageDecoder.kt"),
+        "dev.g000sha256" to listOf("sharedLogic/src/jvmSharedMain/kotlin/telegram/TdlTelegramClient.kt"),
         "dev.whyoleg.cryptography" to listOf("sharedLogic/src/iosMain/kotlin/crypto/", "sharedLogic/src/iosMain/kotlin/sync/Identity.ios.kt"),
         "io.github.vinceglb.filekit" to listOf(
             "feature-reader/src/commonMain/kotlin/book/BookNotes.kt",

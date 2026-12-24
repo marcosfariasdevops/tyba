@@ -3,6 +3,7 @@ package io.gitlab.marcosfariasdev.tyba.desktop
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.di.sharedLogicModules
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.secrets.FakeSecretVault
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.secrets.SecretVault
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.telegram.TelegramClient
 import io.gitlab.marcosfariasdev.tyba.sharedui.uiModule
 import io.gitlab.marcosfariasdev.tyba.sharedui.uiParameterTypes
 import io.ktor.client.engine.HttpClientEngine
@@ -25,10 +26,11 @@ class DesktopModuleTest {
         module { includes(listOf(desktopModule(CoroutineScope(EmptyCoroutineContext), { "test" }, vault = { null }) { null }) + sharedLogicModules + uiModule) }.verify(
             // why: the plain values the definitions supply themselves, not from the graph: the HttpClient's engine (AppNetwork.httpClient
             // picks it), DesktopPlayerPlatform's window (the `() -> WindowState?` main hands desktopModule) and TrackerConfig's clients
-            // (from the build's ids) and loopback (the literal true). DownloadManager,
+            // (from the build's ids) and loopback (the literal true), and TelegramHost's clients and
+            // device (a suspend function, so a Function1). DownloadManager,
             // PlayerController and PlayerUi take only graph types, the interface definitions have no constructor, and parameters with defaults are skipped.
             // uiParameterTypes are what the shared destinations pass to Koin.
-            extraTypes = listOf(HttpClientEngine::class, Function0::class, Map::class, Boolean::class) + uiParameterTypes,
+            extraTypes = listOf(HttpClientEngine::class, Function0::class, TelegramClient.Factory::class, Function1::class, Map::class, Boolean::class) + uiParameterTypes,
         )
     }
 
