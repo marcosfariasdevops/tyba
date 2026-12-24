@@ -2,14 +2,18 @@ package io.gitlab.marcosfariasdev.tyba.sharedui.core
 
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.width
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.width
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.FeedDensity
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.ItemStatus
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedui.NoMenu
@@ -64,5 +68,32 @@ class CardProgressTest : UiTest() {
                 assertEquals(bar.dp, onNodeWithTag("card-progress", useUnmergedTree = true).getBoundsInRoot().width, "in $line dp")
             }
         }
+    }
+
+    @Test fun aTextWithNoRoomBesideTheBarGoesUnderIt() {
+        for ((line, under) in listOf(83 to true, 144 to false)) {
+            runComposeUiTest {
+                setContent { TestHost(testGraph()) { Box(Modifier.width(line.dp)) { ProgressLine(0.5f) { Text("3 chapters", style = MaterialTheme.typography.bodySmall, maxLines = 1) } } } }
+                val bar = onNodeWithTag("card-progress", useUnmergedTree = true).getBoundsInRoot()
+                val text = onNodeWithText("3 chapters", useUnmergedTree = true).getBoundsInRoot()
+                assertEquals(under, text.top >= bar.bottom, "in $line dp: $text by $bar")
+                assertEquals(if (under) line.dp else 40.dp, bar.width, "in $line dp")
+            }
+        }
+    }
+
+    @Test fun aNarrowGroupsCountLineIsNeverCutByItsBar() {
+        val widths = listOf(null, 0.5f).map { progress ->
+            var width = 0.dp
+            runComposeUiTest {
+                val primary = MediaItemUi(PlayItem("s", "c1", ContentType.COMIC, "Chapter 1", "u"))
+                val group = WorkGroupUi("k", "Work", ContentType.COMIC, primary, "3 chapters", "", "Show entries", "Hide entries", progress = progress)
+                val cell = JustifiedCell(83.dp, 124.dp, 0.dp, 0f, 1f)
+                setContent { TestHost(testGraph()) { Box(Modifier.width(cell.width)) { WorkGroupCard(group, NoMenu, GridLayout(FeedDensity.AUTO, 200.dp), {}, expanded = false, onToggleExpanded = {}, cell = cell) } } }
+                width = onNodeWithText("3 chapters", useUnmergedTree = true).getBoundsInRoot().width
+            }
+            width
+        }
+        assertEquals(widths.first(), widths.last(), "the count line without and with a bar")
     }
 }
