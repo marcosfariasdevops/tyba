@@ -38,14 +38,12 @@ import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.selection.toggleable
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.MenuBook
 import androidx.compose.material.icons.automirrored.filled.OpenInNew
 import androidx.compose.material.icons.automirrored.filled.PlaylistAdd
 import androidx.compose.material.icons.automirrored.filled.PlaylistPlay
 import androidx.compose.material.icons.automirrored.filled.ViewList
-import androidx.compose.material.icons.filled.AccountCircle
 import androidx.compose.material.icons.filled.AutoStories
 import androidx.compose.material.icons.filled.BookmarkAdd
 import androidx.compose.material.icons.filled.Check
@@ -53,18 +51,16 @@ import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.DownloadDone
 import androidx.compose.material.icons.filled.GridView
 import androidx.compose.material.icons.filled.Headphones
-import androidx.compose.material.icons.filled.Image
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Mic
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.MusicNote
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.PlaylistRemove
+import androidx.compose.material.icons.filled.RemoveDone
 import androidx.compose.material.icons.filled.Sensors
 import androidx.compose.material.icons.filled.ThumbDown
 import androidx.compose.material.icons.filled.ThumbUp
-import androidx.compose.material.icons.filled.Translate
-import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material.icons.filled.WatchLater
 import androidx.compose.material.icons.outlined.BrokenImage
@@ -75,11 +71,7 @@ import androidx.compose.material.icons.outlined.WatchLater
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ButtonGroupDefaults
 import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.FilledTonalButton
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
@@ -88,13 +80,10 @@ import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Slider
-import androidx.compose.material3.SplitButtonDefaults
-import androidx.compose.material3.SplitButtonLayout
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.ToggleButton
-import androidx.compose.material3.ToggleButtonDefaults
 import androidx.compose.material3.ToggleButtonShapes
 import androidx.compose.material3.TooltipAnchorPosition
 import androidx.compose.material3.ripple
@@ -139,7 +128,6 @@ import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
@@ -167,7 +155,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ContentVisibility
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.CardShape
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.ChannelTarget
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.ItemActions
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.ItemContext
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.ItemFeedback
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.QueueChange
@@ -181,8 +168,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.time.localDateOf
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.time.localizedDate
 import io.gitlab.marcosfariasdev.tyba.sharedui.itemdialogs.ChannelListDialog
 import io.gitlab.marcosfariasdev.tyba.sharedui.itemdialogs.ChannelListScreen
-import io.gitlab.marcosfariasdev.tyba.sharedui.itemdialogs.SaveToPlaylistScreen
-import io.gitlab.marcosfariasdev.tyba.sharedui.itemdialogs.ThumbnailVariantsScreen
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.a11y_media_live
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.a11y_media_more
@@ -205,15 +190,10 @@ import io.gitlab.marcosfariasdev.tyba.uicore.resources.hidden_channels_hidden_no
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.hidden_channels_hide
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.history_mark_unwatched
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.history_mark_watched
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.item_mark_played
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.item_mark_read
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.item_mark_unplayed
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.item_mark_unread
-import io.gitlab.marcosfariasdev.tyba.uicore.resources.item_menu_audio_only
-import io.gitlab.marcosfariasdev.tyba.uicore.resources.item_menu_later
-import io.gitlab.marcosfariasdev.tyba.uicore.resources.item_menu_more_downloads
-import io.gitlab.marcosfariasdev.tyba.uicore.resources.item_menu_play_next
-import io.gitlab.marcosfariasdev.tyba.uicore.resources.item_menu_queue
-import io.gitlab.marcosfariasdev.tyba.uicore.resources.item_menu_queued
-import io.gitlab.marcosfariasdev.tyba.uicore.resources.item_menu_save
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.layout_auto
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.layout_columns
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.layout_columns_title
@@ -245,21 +225,17 @@ import io.gitlab.marcosfariasdev.tyba.uicore.resources.queue_remove
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.series_badge
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.series_open
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.sfw_blurred
-import io.gitlab.marcosfariasdev.tyba.uicore.resources.thumbnails_title
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.time_days
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.time_hours
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.time_minutes
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.time_now
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.time_weeks
-import io.gitlab.marcosfariasdev.tyba.uicore.resources.title_language_show_original
-import io.gitlab.marcosfariasdev.tyba.uicore.resources.title_language_show_translation
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.watch_queue_add
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.watch_queue_added
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.watch_queue_suggest
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.watch_queue_suggested
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.withPermit
 import kotlinx.datetime.TimeZone
@@ -601,8 +577,8 @@ fun rememberPerform(
     return { a -> scope.launch { perform(a) } }
 }
 
-/** The words and icon an item action goes by, in the item menu. */
-fun offerLook(a: ItemOffer, paged: Boolean = false): Pair<StringResource, ImageVector> = when (a) {
+/** The words and icon an item action goes by on an item of [type], in the item menu. */
+fun offerLook(a: ItemOffer, type: ContentType = ContentType.VIDEO): Pair<StringResource, ImageVector> = when (a) {
     ItemOffer.HideChannel -> CoreRes.string.hidden_channels_hide to Icons.Default.VisibilityOff
 
     is ItemOffer.Builtin -> when (a.playlist) {
@@ -616,12 +592,12 @@ fun offerLook(a: ItemOffer, paged: Boolean = false): Pair<StringResource, ImageV
 
     ItemOffer.SaveToPlaylist -> CoreRes.string.playlists_save_to to Icons.Default.BookmarkAdd
 
-    // why: a chapter is read, not watched
+    // why: a chapter is read and a song is played, not watched
     is ItemOffer.Watched -> when {
-        paged -> if (a.on) CoreRes.string.item_mark_unread to Icons.Default.VisibilityOff else CoreRes.string.item_mark_read to Icons.Default.Visibility
-        a.on -> CoreRes.string.history_mark_unwatched to Icons.Default.VisibilityOff
-        else -> CoreRes.string.history_mark_watched to Icons.Default.Visibility
-    }
+        type.readable -> if (a.on) CoreRes.string.item_mark_unread else CoreRes.string.item_mark_read
+        type.squareArt -> if (a.on) CoreRes.string.item_mark_unplayed else CoreRes.string.item_mark_played
+        else -> if (a.on) CoreRes.string.history_mark_unwatched else CoreRes.string.history_mark_watched
+    } to if (a.on) Icons.Default.RemoveDone else Icons.Default.Check
 
     ItemOffer.PlayNext -> CoreRes.string.feed_play_next to Icons.AutoMirrored.Filled.PlaylistPlay
 
@@ -653,330 +629,6 @@ fun rememberItemPerform(act: suspend (PlayItem, ItemOffer) -> ItemFeedback?, ite
 
 /** The channel's picture on a card: [url] when the source gave one, else the name's initial. */
 class CreatorAvatar(val url: String?)
-
-/**
- * The one item menu: a bottom sheet on touch layouts and a 360dp card at the pointer otherwise. A header with the thumbnail, title and channel, a row of quick actions,
- * then [extra] and the rest of what [menu] (a ViewModel's `ItemActions.menuEvents`) offers as rows. [blurred] masks the header of an item whose own rating would not.
- */
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-fun ItemMenu(
-    expanded: Boolean,
-    onDismiss: () -> Unit,
-    item: PlayItem,
-    menu: ItemMenuEvents,
-    extra: List<ItemAction> = emptyList(),
-    queueActions: Boolean = true,
-    creatorLink: Boolean = true,
-    menuSection: (@Composable ColumnScope.(dismiss: () -> Unit) -> Unit)? = null,
-    copies: List<FeedItem> = emptyList(),
-    blurred: Boolean = false,
-) {
-    val masked = blurred || rememberVisibility(item) == ContentVisibility.BLUR
-    val targets = remember(item, copies) { item.channelTargets(copies) }
-    var channelsDialog by remember(item.source, item.itemId) { mutableStateOf<List<ChannelTarget>?>(null) }
-    val channel = if (creatorLink) rememberItemChannelAction(item, targets) { channelsDialog = it } else null
-    val channelName = remember(targets, item.creatorName) {
-        targets.map { it.creator }.channelLabel().ifEmpty { item.creatorName.orEmpty() }.ifEmpty { null }
-    }
-    var saving by remember { mutableStateOf(false) }
-    val perform = rememberItemPerform(menu.perform, item) { saving = true }
-    val context = ItemContext.Menu(queueActions, creatorLink)
-    val touch = !LocalShell.current.rail || !LocalDesktop.current
-    var variantsOpen by remember { mutableStateOf(false) }
-    val titleLanguages = LocalTitleLanguages.current
-    val itemKey = titleLanguageKey(item.source, item.itemId)
-    val picked by remember(titleLanguages, itemKey) { titleLanguages?.picked(itemKey) ?: flowOf<String?>(null) }.collectAsStateWithLifecycle(null)
-    val pickedTitle by remember(titleLanguages, itemKey) { titleLanguages?.pickedTitle(itemKey) ?: flowOf<String?>(null) }.collectAsStateWithLifecycle(null)
-    var cardTitles by remember(item.source, item.itemId) { mutableStateOf<CardTitleMenu?>(null) }
-    LaunchedEffect(expanded, titleLanguages, item, picked, pickedTitle) {
-        cardTitles = if (expanded && titleLanguages != null) titleLanguages.cardMenu(item) else null
-    }
-    val showOriginal: () -> Unit = {
-        val t = cardTitles
-        if (titleLanguages != null && t?.originalLanguage != null) titleLanguages.pickTitle(itemKey, t.originalLanguage, t.originalTitle)
-    }
-    val showTranslation: () -> Unit = {
-        val t = cardTitles
-        if (titleLanguages != null && t != null) {
-            if (t.translationLanguage != null) titleLanguages.pickTitle(itemKey, t.translationLanguage, t.translationTitle) else titleLanguages.pickTitle(itemKey, null, null)
-        }
-    }
-    val run: (ItemOffer) -> Unit = {
-        onDismiss()
-        perform(it)
-    }
-    if (expanded) {
-        // why: read only while the menu is open; every card holds two closed menus, which ran the item's queries per card while scrolling (#434)
-        val offered by remember(menu, item, context) { menu.offered(item, context) }.collectAsStateWithLifecycle(remember(menu, item, context) { menu.offeredNow(item, context) })
-        val titles = cardTitles
-        if (touch) {
-            ModalBottomSheet(onDismiss) {
-                ItemMenuBody(item, masked, extra, channel, channelName, offered, onDismiss, run, Modifier.padding(bottom = Spacing.xxl), menuSection, titles, showOriginal, showTranslation, onThumbnails = { variantsOpen = true })
-            }
-        } else {
-            DropdownMenu(true, onDismiss, shape = MaterialTheme.shapes.extraLarge) {
-                ItemMenuBody(item, masked, extra, channel, channelName, offered, onDismiss, run, Modifier.width(360.dp), menuSection, titles, showOriginal, showTranslation, onThumbnails = { variantsOpen = true })
-            }
-        }
-    }
-    if (saving) SaveToPlaylistScreen(item) { saving = false }
-    if (variantsOpen) ThumbnailVariantsScreen(item, onDismiss = { variantsOpen = false })
-    channelsDialog?.let { ChannelListScreen(it, onDismiss = { channelsDialog = null }) }
-}
-
-private fun ItemOffer.isVoteOrDownload() = this is ItemOffer.Download ||
-    (this is ItemOffer.Builtin && (playlist == BuiltinPlaylist.LIKED || playlist == BuiltinPlaylist.DISLIKED))
-
-private fun ItemOffer.isQuick() = this is ItemOffer.PlayNext || this is ItemOffer.Queue || this is ItemOffer.SaveToPlaylist ||
-    (this is ItemOffer.Builtin && playlist == BuiltinPlaylist.WATCH_LATER)
-
-@Composable
-private fun ItemMenuBody(
-    item: PlayItem,
-    blurred: Boolean,
-    extra: List<ItemAction>,
-    channel: (() -> Unit)?,
-    channelName: String?,
-    offered: List<ItemOffer>,
-    onDismiss: () -> Unit,
-    run: (ItemOffer) -> Unit,
-    modifier: Modifier,
-    menuSection: (@Composable ColumnScope.(dismiss: () -> Unit) -> Unit)?,
-    cardTitles: CardTitleMenu?,
-    onShowOriginal: () -> Unit,
-    onShowTranslation: () -> Unit,
-    onThumbnails: () -> Unit,
-) {
-    val shown = rememberBranded(item)
-    val context = LocalPlatformContext.current
-    val title = rememberCardTitle(item, shown.title)
-    val blurredLabel = stringResource(CoreRes.string.sfw_blurred)
-    val quick = listOfNotNull(
-        offered.firstOrNull { it is ItemOffer.PlayNext },
-        offered.firstOrNull { it is ItemOffer.Queue },
-        offered.firstOrNull { it is ItemOffer.Builtin && it.playlist == BuiltinPlaylist.WATCH_LATER },
-        offered.firstOrNull { it is ItemOffer.SaveToPlaylist },
-    )
-    Column(modifier) {
-        Row(Modifier.padding(Spacing.md), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.md)) {
-            Box(Modifier.size(if (item.type.readable) 36.dp else 96.dp, 54.dp).clip(MaterialTheme.shapes.small).background(MaterialTheme.colorScheme.surfaceContainerHighest)) {
-                shown.thumbnail?.let { AsyncImage(sourceImageModel(context, it, item.source), null, Modifier.fillMaxSize().sfwBlur(blurred, 24.dp), contentScale = ContentScale.Crop) }
-                if (blurred) Box(Modifier.matchParentSize().background(sfwScrim()))
-            }
-            Column(Modifier.weight(1f)) {
-                Text(
-                    if (blurred) title.masked() else title,
-                    if (blurred) Modifier.clearAndSetSemantics { contentDescription = blurredLabel }.sfwBlur(true) else Modifier,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                    style = MaterialTheme.typography.titleSmall,
-                )
-                channelName?.let { name ->
-                    val open = channel
-                    val link = if (open != null) {
-                        Modifier.clickable(onClickLabel = creatorLinkLabel(item), role = Role.Button) {
-                            onDismiss()
-                            open()
-                        }
-                    } else {
-                        Modifier
-                    }
-                    Text(
-                        if (blurred) name.masked() else name,
-                        link.sfwBlur(blurred),
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = if (open != null) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-            }
-        }
-        if (quick.isNotEmpty()) {
-            Row(Modifier.fillMaxWidth().padding(horizontal = Spacing.sm, vertical = Spacing.xs), horizontalArrangement = Arrangement.SpaceEvenly) {
-                quick.forEach { QuickAction(it, run) }
-            }
-        }
-        VoteAndDownload(offered, run)
-        HorizontalDivider(Modifier.padding(vertical = Spacing.xs))
-        menuSection?.let {
-            it(onDismiss)
-            HorizontalDivider(Modifier.padding(vertical = Spacing.xs))
-        }
-        cardTitles?.let { t ->
-            if (t.showOriginal) {
-                MenuRow(stringResource(CoreRes.string.title_language_show_original), Icons.Default.Translate) {
-                    onDismiss()
-                    onShowOriginal()
-                }
-            }
-            if (t.showTranslation) {
-                MenuRow(stringResource(CoreRes.string.title_language_show_translation), Icons.Default.Translate) {
-                    onDismiss()
-                    onShowTranslation()
-                }
-            }
-        }
-        extra.forEach { x ->
-            MenuRow(x.label, x.icon, x.enabled) {
-                onDismiss()
-                x.onClick()
-            }
-        }
-        // why: the dialog shows the pictures that the blur covers
-        if (!blurred) {
-            MenuRow(stringResource(CoreRes.string.thumbnails_title), Icons.Default.Image) {
-                onDismiss()
-                onThumbnails()
-            }
-        }
-        if (channel != null && channelName == null) {
-            MenuRow(creatorLinkLabel(item), Icons.Default.AccountCircle) {
-                onDismiss()
-                channel()
-            }
-        }
-        offered.filterNot { it.isQuick() || it.isVoteOrDownload() }.forEach { a ->
-            val (label, icon) = offerLook(a, item.type.readable)
-            MenuRow(stringResource(label), icon, a !is ItemOffer.Download || a.enabled) { run(a) }
-        }
-    }
-}
-
-private val ActionHeight = 40.dp
-
-/**
- * One row: Like and Dislike as a connected group of icon-only toggles, then Download as a split button (audio only behind its arrow) filling the rest.
- * Each button carries the offer's full label from [offerLook] as description and tooltip; toggles are checked while the item is in that playlist.
- */
-@OptIn(ExperimentalMaterial3ExpressiveApi::class, ExperimentalMaterial3Api::class)
-@Composable
-private fun VoteAndDownload(offered: List<ItemOffer>, run: (ItemOffer) -> Unit) {
-    val votes = listOf(BuiltinPlaylist.LIKED, BuiltinPlaylist.DISLIKED).mapNotNull { p -> offered.firstOrNull { it is ItemOffer.Builtin && it.playlist == p } as? ItemOffer.Builtin }
-    val downloads = offered.filterIsInstance<ItemOffer.Download>()
-    val full = downloads.firstOrNull { !it.audioOnly }
-    val audio = downloads.firstOrNull { it.audioOnly }
-    if (votes.isEmpty() && full == null && audio == null) return
-    Row(
-        Modifier.fillMaxWidth().padding(horizontal = Spacing.sm, vertical = Spacing.xs),
-        horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        if (votes.isNotEmpty()) {
-            Row(horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween)) {
-                val colors = ToggleButtonDefaults.tonalToggleButtonColors()
-                votes.forEachIndexed { i, v ->
-                    val (label, icon) = offerLook(v)
-                    val shapes = when {
-                        votes.size == 1 -> ToggleButtonDefaults.shapes()
-                        i == 0 -> ButtonGroupDefaults.connectedLeadingButtonShapes()
-                        else -> ButtonGroupDefaults.connectedTrailingButtonShapes()
-                    }
-                    val description = stringResource(label)
-                    Tip(description) {
-                        ToggleButton(
-                            v.on,
-                            { run(v) },
-                            Modifier.height(ActionHeight).semantics { contentDescription = description },
-                            shapes = shapes,
-                            colors = colors,
-                            contentPadding = PaddingValues(horizontal = Spacing.md),
-                        ) { Icon(icon, null, Modifier.size(ButtonDefaults.IconSize)) }
-                    }
-                }
-            }
-        }
-        val weight = Modifier.weight(1f)
-        when {
-            full != null && audio != null -> DownloadSplit(full, audio, weight, run)
-
-            else -> (full ?: audio)?.let { d ->
-                val (label, icon) = offerLook(d)
-                val text = stringResource(label)
-                FilledTonalButton({ run(d) }, weight.height(ActionHeight), enabled = d.enabled) {
-                    Icon(icon, null, Modifier.size(ButtonDefaults.IconSize))
-                    Spacer(Modifier.width(ButtonDefaults.IconSpacing))
-                    Text(text, maxLines = 1)
-                }
-            }
-        }
-    }
-}
-
-/** "Download" as the tonal leading button; the trailing arrow opens a small menu with the audio-only offer. */
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
-@Composable
-private fun DownloadSplit(full: ItemOffer.Download, audio: ItemOffer.Download, modifier: Modifier, run: (ItemOffer) -> Unit) {
-    var more by remember { mutableStateOf(false) }
-    val (_, fullIcon) = offerLook(full)
-    val (_, audioIcon) = offerLook(audio)
-    val moreText = stringResource(CoreRes.string.item_menu_more_downloads)
-    Box(modifier) {
-        SplitButtonLayout(
-            leadingButton = {
-                SplitButtonDefaults.TonalLeadingButton({ run(full) }, Modifier.height(ActionHeight), enabled = full.enabled) {
-                    Icon(fullIcon, null, Modifier.size(SplitButtonDefaults.LeadingIconSize))
-                    Spacer(Modifier.width(ButtonDefaults.IconSpacing))
-                    Text(stringResource(CoreRes.string.dlmenu_download), maxLines = 1)
-                }
-            },
-            trailingButton = {
-                // why: the menu is anchored under the arrow that opens it
-                Box {
-                    Tip(moreText) {
-                        SplitButtonDefaults.TonalTrailingButton(more, { more = it }, Modifier.height(ActionHeight).semantics { contentDescription = moreText }, enabled = audio.enabled) {
-                            SplitArrow(more)
-                        }
-                    }
-                    DropdownMenu(more, { more = false }) {
-                        MenuRow(stringResource(CoreRes.string.item_menu_audio_only), audioIcon, audio.enabled) {
-                            more = false
-                            run(audio)
-                        }
-                    }
-                }
-            },
-            modifier = Modifier.fillMaxWidth(),
-        )
-    }
-}
-
-@Composable
-private fun MenuRow(label: String, icon: ImageVector, enabled: Boolean = true, onClick: () -> Unit) = DropdownMenuItem({ Text(label) }, onClick, leadingIcon = { Icon(icon, null) }, enabled = enabled)
-
-/** A big round tonal button with a short label; it is one click target named by the action's full label, and lit when the action is on. */
-@Composable
-private fun QuickAction(a: ItemOffer, run: (ItemOffer) -> Unit) {
-    val (label, icon) = offerLook(a)
-    val on = (a is ItemOffer.Queue && a.on) || (a is ItemOffer.Builtin && a.on)
-    val short = stringResource(
-        when (a) {
-            is ItemOffer.PlayNext -> CoreRes.string.item_menu_play_next
-            is ItemOffer.Queue -> if (a.on) CoreRes.string.item_menu_queued else CoreRes.string.item_menu_queue
-            is ItemOffer.Builtin -> CoreRes.string.item_menu_later
-            else -> CoreRes.string.item_menu_save
-        },
-    )
-    val full = stringResource(label)
-    Column(
-        Modifier.width(72.dp).clip(MaterialTheme.shapes.medium).clickable(role = Role.Button) { run(a) }.padding(vertical = Spacing.xs)
-            .semantics(mergeDescendants = true) {
-                contentDescription = full
-                selected = on
-            },
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(Spacing.xs),
-    ) {
-        Box(
-            Modifier.size(56.dp).clip(CircleShape).background(if (on) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.secondaryContainer),
-            contentAlignment = Alignment.Center,
-        ) {
-            Icon(icon, null, tint = if (on) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSecondaryContainer)
-        }
-        Text(short, Modifier.clearAndSetSemantics {}, style = MaterialTheme.typography.labelMedium, textAlign = TextAlign.Center, maxLines = 1, overflow = TextOverflow.Ellipsis)
-    }
-}
 
 /** Where an item's menu is open: under the overflow button, or at the pointer after a right-click or long-press. */
 internal class MenuState {
@@ -1251,7 +903,7 @@ fun MediaRow(
     /** Long press and right click call this instead of opening the menu (a chapter list starts a selection); [selected] marks the row in one. */
     onSelect: (() -> Unit)? = null,
     selected: Boolean? = null,
-    /** Extra rows in the item menu, under the quick actions (a chapter's translations). */
+    /** Extra rows in the item menu, in the first group (a chapter's translations). */
     menuSection: (@Composable ColumnScope.(dismiss: () -> Unit) -> Unit)? = null,
     /** Accessibility actions that move the row ([moveActions]), after the row's own. */
     moveActions: List<CustomAccessibilityAction> = emptyList(),

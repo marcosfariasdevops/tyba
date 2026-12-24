@@ -352,7 +352,7 @@ private fun links(state: SeriesUiState, events: SeriesDetailEvents): List<Detail
 @Composable
 private fun markBook(book: PlayItem, body: SeriesBody, mark: (PlayItem, Boolean) -> Unit): DetailAction {
     val read = body.shelfState?.progress?.get(book.itemId)?.finished == true
-    val (label, icon) = offerLook(ItemOffer.Watched(read), paged = true)
+    val (label, icon) = offerLook(ItemOffer.Watched(read), book.type)
     return DetailAction(stringResource(label), icon) { mark(book, !read) }
 }
 
