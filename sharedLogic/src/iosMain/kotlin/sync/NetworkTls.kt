@@ -24,10 +24,12 @@ import platform.CoreFoundation.CFDictionaryCreateMutable
 import platform.CoreFoundation.CFRelease
 import platform.CoreFoundation.kCFTypeDictionaryKeyCallBacks
 import platform.CoreFoundation.kCFTypeDictionaryValueCallBacks
-import platform.Network._nw_parameters_configure_protocol_default_configuration
-import platform.Network._nw_parameters_configure_protocol_disable
+import platform.Network.nw_parameters_copy_default_protocol_stack
+import platform.Network.nw_parameters_create
 import platform.Network.nw_parameters_create_secure_tcp
 import platform.Network.nw_parameters_set_prefer_no_proxy
+import platform.Network.nw_protocol_stack_set_transport_protocol
+import platform.Network.nw_tcp_create_options
 import platform.Network.nw_tls_copy_sec_protocol_options
 import platform.Security.SecCertificateCopyData
 import platform.Security.SecCertificateCreateWithData
@@ -64,7 +66,7 @@ private val verifying = dispatch_queue_create("tyba.sync.verify", null)
  */
 internal fun syncParameters(identity: DeviceIdentity): NSObject {
     val mine = secIdentity(identity)
-    return parameters { tls ->
+    val configure = { tls: NSObject? ->
         val options = nw_tls_copy_sec_protocol_options(tls)
         sec_protocol_options_set_local_identity(options, mine)
         // why: ADR 0007 promises TLS 1.3; a peer that offers only 1.2 is refused
@@ -77,12 +79,17 @@ internal fun syncParameters(identity: DeviceIdentity): NSObject {
         sec_protocol_options_set_tls_tickets_enabled(options, false)
         sec_protocol_options_set_verify_block(options, { metadata, _, complete -> complete?.invoke(isSelfSigned(metadata)) }, verifying)
     }
+    // why: TCP keeps the options it is made with
+    return direct(nw_parameters_create_secure_tcp(configure) {})
 }
 
 /** Connection parameters for TCP alone. */
-internal fun plainParameters(): NSObject = parameters(_nw_parameters_configure_protocol_disable)
+// why: `_nw_parameters_configure_protocol_disable` is known by its address, and Kotlin hands the system a block of its own in its place
+internal fun plainParameters(): NSObject = direct(nw_parameters_create()).also {
+    nw_protocol_stack_set_transport_protocol(nw_parameters_copy_default_protocol_stack(it), nw_tcp_create_options())
+}
 
-private fun parameters(tls: ((NSObject?) -> Unit)?): NSObject = checkNotNull(nw_parameters_create_secure_tcp(tls, _nw_parameters_configure_protocol_default_configuration)) { "no connection parameters" }.also {
+private fun direct(parameters: NSObject?): NSObject = checkNotNull(parameters) { "no connection parameters" }.also {
     // why: a peer is on this network or a VPN, where a proxy set for the web does not lead
     nw_parameters_set_prefer_no_proxy(it, true)
 }

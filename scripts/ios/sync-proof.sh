@@ -2,7 +2,7 @@
 # Proves on a booted simulator that the installed debug app's device sync works over its own TLS sockets (docs/sync.md, ADR 0007): the app
 # takes a link that another app opens; finds a device the Mac announces with Bonjour, loses it when it goes, and announces itself; two
 # identities in the app exchange bytes, time out and close as the other platforms' sockets do; the app dials Java's TLS, which Android and the
-# desktop use, and takes a connection from it; a client with no certificate or with TLS 1.2 alone is refused; and two device sync services pair
+# desktop use, and takes a connection from it; a client with no certificate, an expired one, one that another key signed, or with TLS 1.2 alone is refused; and two device sync services pair
 # and pass a setting each way, and one carries the other's requests to a public server while its relay is on, and to nothing else.
 # Last, sync closes some seconds after another app takes the screen and listens again when this one is back. The app prints each part (iosApp's SyncProof.kt); the log and a screenshot are left in <out dir>.
 # Needs macOS with Xcode, a JDK, openssl, python3 and the internet.
@@ -39,6 +39,12 @@ keytool -genkeypair -alias device -keyalg EC -groupname secp256r1 -sigalg SHA256
     -storetype PKCS12 -keystore "$keys/device.p12" -storepass tyba-proof 2>/dev/null
 openssl req -x509 -newkey ec -pkeyopt ec_paramgen_curve:prime256v1 -nodes -days 2 -subj /CN=tyba -sha256 \
     -keyout "$keys/key" -out "$keys/cert" 2>/dev/null
+# why: openssl makes no certificate of the past
+keytool -genkeypair -alias device -keyalg EC -groupname secp256r1 -sigalg SHA256withECDSA -dname CN=tyba -startdate -9d -validity 2 \
+    -storetype PKCS12 -keystore "$keys/expired.p12" -storepass tyba-proof 2>/dev/null
+openssl pkcs12 -in "$keys/expired.p12" -passin pass:tyba-proof -nodes -out "$keys/expired" 2>/dev/null
+openssl req -new -newkey ec -pkeyopt ec_paramgen_curve:prime256v1 -nodes -subj /CN=tyba -keyout "$keys/other-key" -out "$keys/request" 2>/dev/null
+openssl x509 -req -in "$keys/request" -CA "$keys/cert" -CAkey "$keys/key" -set_serial 2 -days 2 -sha256 -out "$keys/other" 2>/dev/null
 
 python3 -u - "$silent" <<'PY' &
 import socket, sys
@@ -91,6 +97,8 @@ if await '^proof: listening=' 240; then
     if await '^proof: java served' 30; then
         # why: the app says whether each got in; what OpenSSL thinks of its own side does not matter
         openssl s_client -tls1_3 -connect "127.0.0.1:$port" < /dev/null > "$out/proof-sync.bare" 2>&1 || true
+        openssl s_client -tls1_3 -cert "$keys/expired" -key "$keys/expired" -connect "127.0.0.1:$port" < /dev/null > "$out/proof-sync.expired" 2>&1 || true
+        openssl s_client -tls1_3 -cert "$keys/other" -key "$keys/other-key" -connect "127.0.0.1:$port" < /dev/null > "$out/proof-sync.other" 2>&1 || true
         openssl s_client -tls1_2 -cert "$keys/cert" -key "$keys/key" -connect "127.0.0.1:$port" < /dev/null > "$out/proof-sync.old" 2>&1 || true
     fi
 fi
