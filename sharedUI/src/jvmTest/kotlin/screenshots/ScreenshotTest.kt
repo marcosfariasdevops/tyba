@@ -11,8 +11,12 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusManager
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsMatcher
@@ -167,6 +171,7 @@ import okio.Path.Companion.toOkioPath
 import org.jetbrains.compose.resources.getString
 import java.io.File
 import java.nio.file.Files
+import javax.imageio.ImageIO
 import kotlin.test.Test
 
 private const val NOW = 1_760_000_000_000L
@@ -205,6 +210,33 @@ class ScreenshotTest {
         val loader = SingletonImageLoader.get(PlatformContext.INSTANCE)
         (0 until 8).flatMap { listOf(thumbs.thumb(it), thumbs.square(it)) }.forEach { loader.execute(ImageRequest.Builder(PlatformContext.INSTANCE).data(it).build()) }
     }
+
+    // why: the compare image of a failed run needs a download, and a screen that differs only now and then is gone by the next run
+    private fun ComposeUiTest.compareToGolden(name: String) {
+        val file = File(golden, name)
+        try {
+            onAllNodes(isRoot()).onFirst().captureRoboImage(file.path, tolerance)
+        } catch (e: AssertionError) {
+            throw AssertionError("${e.message}\n${differenceTo(file)}\nOn the screen: ${textsOnScreen()}", e)
+        }
+    }
+
+    private fun ComposeUiTest.differenceTo(file: File): String {
+        val shot = onAllNodes(isRoot()).onFirst().captureToImage().toPixelMap()
+        val kept = ImageIO.read(file) ?: return "No golden to compare to."
+        if (kept.width != shot.width || kept.height != shot.height) return "It is ${shot.width} x ${shot.height}, the golden ${kept.width} x ${kept.height}."
+        val changed = (0 until shot.height).flatMap { y -> (0 until shot.width).filter { x -> shot[x, y].toArgb() != kept.getRGB(x, y) }.map { x -> x to y } }
+        if (changed.isEmpty()) return "A second look finds no difference."
+        val (xs, ys) = changed.unzip()
+        return "${changed.size} of ${shot.width * shot.height} pixels differ, within (${xs.min()}, ${ys.min()}) to (${xs.max()}, ${ys.max()})."
+    }
+
+    private fun ComposeUiTest.textsOnScreen(): String = onAllNodes(hasAnyText).fetchSemanticsNodes().joinToString(" | ") { node ->
+        val texts = node.config.getOrNull(SemanticsProperties.Text).orEmpty().map { it.text } + node.config.getOrNull(SemanticsProperties.ContentDescription).orEmpty()
+        texts.joinToString(" ")
+    }
+
+    private val hasAnyText = SemanticsMatcher.keyIsDefined(SemanticsProperties.Text) or SemanticsMatcher.keyIsDefined(SemanticsProperties.ContentDescription)
 
     private var focus: FocusManager? = null
 
@@ -253,7 +285,7 @@ class ScreenshotTest {
             warmThumbnails(thumbs)
             steps()
             settle("$name ${width.label} dark=$dark")
-            onAllNodes(isRoot()).onFirst().captureRoboImage(File(golden, "${width.label}-${if (dark) "dark" else "light"}-$name.png").path, tolerance)
+            compareToGolden("${width.label}-${if (dark) "dark" else "light"}-$name.png")
         }
         runBlocking { fixture.close() }
     }
@@ -925,7 +957,7 @@ class ScreenshotTest {
                 warmThumbnails(thumbs)
                 steps()
                 settle("$name ${w.label} dark=$dark")
-                onAllNodes(isRoot()).onFirst().captureRoboImage(File(golden, "${w.label}-${if (dark) "dark" else "light"}-$name.png").path, tolerance)
+                compareToGolden("${w.label}-${if (dark) "dark" else "light"}-$name.png")
             }
             runBlocking { fixture.close() }
         }
@@ -1134,7 +1166,7 @@ class ScreenshotTest {
             }
             waitUntil(timeoutMillis = 10_000) { onAllNodes(hasText(s(CoreRes.string.net_doh_filter)) and hasClickAction()).fetchSemanticsNodes().isNotEmpty() }
             settle("settings-search dark=$dark")
-            onAllNodes(isRoot()).onFirst().captureRoboImage(File(golden, "${Width.COMPACT.label}-${if (dark) "dark" else "light"}-settings-search.png").path, tolerance)
+            compareToGolden("${Width.COMPACT.label}-${if (dark) "dark" else "light"}-settings-search.png")
         }
         runBlocking { fixture.close() }
     }

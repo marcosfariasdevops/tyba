@@ -2,6 +2,7 @@ package io.gitlab.marcosfariasdev.tyba.sharedlogic.download
 
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.followRedirects
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.requestHeadersFor
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.readOrThrow
 import io.ktor.client.HttpClient
 import io.ktor.client.request.header
 import io.ktor.client.statement.bodyAsChannel
@@ -9,7 +10,6 @@ import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.contentLength
 import io.ktor.http.isSuccess
-import io.ktor.utils.io.readAvailable
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
@@ -81,7 +81,7 @@ public suspend fun fetchTo(
                     var done = if (append) have else 0L
                     val buf = ByteArray(64 * 1024)
                     while (true) {
-                        val n = channel.readAvailable(buf, 0, buf.size)
+                        val n = channel.readOrThrow(buf)
                         if (n < 0) break
                         out.write(buf, 0, n)
                         done += n

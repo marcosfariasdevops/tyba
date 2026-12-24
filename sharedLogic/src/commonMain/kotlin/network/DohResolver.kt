@@ -10,18 +10,16 @@ import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.Url
 import io.ktor.http.content.ByteArrayContent
-import io.ktor.utils.io.readBuffer
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.supervisorScope
 import kotlinx.coroutines.withTimeoutOrNull
-import kotlinx.io.readByteArray
 import okio.IOException
 import kotlin.time.Duration.Companion.seconds
 
 private val DNS_MESSAGE = ContentType("application", "dns-message")
 private val DOH_TIMEOUT = 10.seconds
-private const val MAX_ANSWER = 64 * 1024
+private const val MAX_ANSWER = 64L * 1024
 
 /** The URL of the DNS-over-HTTPS resolver these settings choose; null without one. Throws [IOException] for one that cannot be used, so no lookup falls back to the system. */
 internal fun NetworkSettings.dohUrlOrThrow(): String? = when (doh) {
@@ -54,9 +52,8 @@ private suspend fun ask(client: HttpClient, url: String, host: String, type: Dns
             setBody(ByteArrayContent(query, DNS_MESSAGE))
         }.execute { response ->
             if (response.status != HttpStatusCode.OK) throw IOException("the resolver answered HTTP ${response.status.value}")
-            response.bodyAsChannel().readBuffer(MAX_ANSWER + 1L).readByteArray()
+            response.bodyAsChannel().readCapped(MAX_ANSWER) ?: throw IOException("the resolver's answer is too large")
         }
     } ?: throw IOException("the resolver did not answer in time")
-    if (answer.size > MAX_ANSWER) throw IOException("the resolver's answer is too large")
     return dnsAddresses(answer, type)
 }

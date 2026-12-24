@@ -1,6 +1,7 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.download
 
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.tempFile
+import io.gitlab.marcosfariasdev.tyba.testing.brokenBodyEngine
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.respond
@@ -100,6 +101,10 @@ class FetchTest {
         assertEquals(100_000, fetchTo(http, "http://x/a", emptyMap(), f))
         assertEquals(1, calls)
         assertContentEquals(data, f.readBytes())
+    }
+
+    @Test fun aBodyOfUnknownLengthThatBrokeOffIsNotComplete() = runTest {
+        assertFailsWith<IOException> { fetchTo(HttpClient(brokenBodyEngine()), "http://x/a", emptyMap(), part()) }
     }
 
     @Test fun httpErrorThrows() = runTest {
