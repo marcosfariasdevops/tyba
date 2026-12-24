@@ -34,6 +34,8 @@ touches() {
         */AGENTS.md) echo none ;;
         # why: only a build with -Pios includes it (#1625), so all the gate reads of it is its Kotlin, in :architecture's Konsist rules
         iosApp/*) echo architecture ;;
+        # why: the home page is an Astro project that .github/workflows/site.yml builds and tests (#1715)
+        site/* | .github/workflows/site.yml) echo none ;;
         # why: the CI job's own scripts decide what runs, so a change to them runs everything
         scripts/ci/*) echo all ;;
         # why: build-logic is its own build, so the module tasks never reach it. Its tests also read the root build script (the copy of
