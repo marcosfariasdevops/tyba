@@ -35,6 +35,21 @@ class OpenRequestsTest {
         assertFalse(OpenRequests.handOver(dir, listOf("magnet:?xt=1")))
     }
 
+    @Test fun aStartWithNothingToOpenAsksForNothing() {
+        assertNotNull(OpenRequests.listen(dir) { opened.put(it) }).use {
+            assertNull(OpenRequests.listen(dir) { error("not the first") })
+            assertTrue(OpenRequests.handOver(dir, listOf("magnet:?xt=1")))
+            assertEquals(listOf("magnet:?xt=1"), opened.poll(10, TimeUnit.SECONDS))
+            assertNull(opened.poll(200, TimeUnit.MILLISECONDS))
+        }
+    }
+
+    @Test fun thePathOfAFileIsHandedOverWhole() {
+        // Gradle runs the tests in the module's folder
+        assertEquals(File("build.gradle.kts").absolutePath, wholePath("build.gradle.kts"))
+        assertEquals("magnet:?xt=1", wholePath("magnet:?xt=1"))
+    }
+
     @Test fun aSocketLeftByAKilledAppIsTakenOver() {
         ServerSocketChannel.open(StandardProtocolFamily.UNIX).bind(UnixDomainSocketAddress.of(File(dir, "open.sock").path)).close()
         assertTrue(File(dir, "open.sock").exists())

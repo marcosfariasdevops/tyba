@@ -4,6 +4,8 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import kotlin.time.Duration.Companion.seconds
+import kotlin.time.measureTime
 
 class TorrentContentTest {
     private fun content(vararg paths: String, name: String? = null) = torrentContent(name, paths.map { TorrentFile(it, 1_000) })
@@ -36,10 +38,30 @@ class TorrentContentTest {
         assertEquals("2012 (2009)", torrentTitle("2012.2009.720p"))
         assertEquals("1917", torrentTitle("1917"))
         assertEquals("Movie", content("Movie.mkv").title)
+        assertEquals("Ocean's 11 (2001)", torrentTitle("Ocean's.11.2001.1080p"))
+        assertEquals("A Complete Unknown (2024)", torrentTitle("A.Complete.Unknown.2024.1080p"))
+        assertEquals("Harbor Lights", torrentTitle("Harbor.Lights.Complete.Series.1080p"))
+        assertEquals("Blade Runner 2049 (2017)", torrentTitle("Blade.Runner.2049.2017.1080p"))
     }
 
     @Test fun filesWithoutNumbersKeepAnOrderAPersonExpects() {
         assertEquals(listOf("part 2", "part 10"), content("x/part 10.mp3", "x/part 2.mp3").entries.map { it.title })
+    }
+
+    @Test fun namesInAnyScriptHaveOneOrder() {
+        // A digit of another script is text: read as a number by its length, these three would go round in a circle
+        val names = listOf("1\u096F", "1\u0660aa", "1\u0905")
+        val sorted = names.sorted().map { "x/$it.mp3" }
+        for (order in listOf(names, names.reversed(), names.drop(1) + names.first())) {
+            assertEquals(sorted, torrentContent(null, order.map { TorrentFile("x/$it.mp3", 1) }).entries.map { it.file.path })
+        }
+    }
+
+    @Test fun thousandsOfFilesAreSortedOutInTime() {
+        val videos = (1..3_000).map { "S/Show.$it.end.mkv" }
+        val subtitles = (1..3_000).flatMap { n -> listOf("en", "pt", "zh").map { "S/Show.$n.end.$it.srt" } }
+        val taken = measureTime { assertTrue(torrentContent(null, (videos + subtitles).map { TorrentFile(it, 1) }).entries.all { it.subtitles.size == 3 }) }
+        assertTrue(taken < 20.seconds, "took $taken")
     }
 
     @Test fun videoComesBeforeAudioAndSamplesAreNotOffered() {
@@ -54,6 +76,9 @@ class TorrentContentTest {
         assertEquals(listOf("S/Show.S01E01.en.srt" to "en", "S/Show.S01E01.pt-BR.forced.srt" to "pt-BR"), shown.entries[0].subtitles.map { it.file.path to it.language })
         assertEquals(listOf("S/Subs/Show.S01E02/2_Portuguese.srt"), shown.entries[1].subtitles.map { it.file.path })
         assertEquals(listOf("S/other.srt"), shown.others.map { it.path })
+        // The same name in two seasons: the one in the subtitle's folder
+        val seasons = content("S1/01.mkv", "S2/01.mkv", "S2/01.en.srt")
+        assertEquals(listOf("S2/01.mkv"), seasons.entries.filter { it.subtitles.isNotEmpty() }.map { it.file.path })
         // why: with one video there is nothing to confuse a subtitle with
         assertEquals(1, content("Film/film.mkv", "Film/Subs/English.srt").entries.single().subtitles.size)
     }

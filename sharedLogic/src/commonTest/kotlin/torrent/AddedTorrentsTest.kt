@@ -3,6 +3,7 @@ package io.gitlab.marcosfariasdev.tyba.sharedlogic.torrent
 import app.cash.turbine.test
 import io.gitlab.marcosfariasdev.tyba.testing.testGraph
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
@@ -30,7 +31,7 @@ class AddedTorrentsTest {
     )
     private val graph = testGraph(torrentEngine = engine)
 
-    private fun added(patience: Duration = 1.minutes) = AddedTorrents(graph.db, graph.get(), { 5L }, graph.scope, patience)
+    private fun added(patience: Duration = 1.minutes) = AddedTorrents(graph.db, graph.get(), { 5L }, graph.scope, Dispatchers.Default, patience)
 
     private fun test(on: Boolean = true, block: suspend CoroutineScope.() -> Unit): Unit = runBlocking {
         graph.prefs.set(TorrentsOnPref, on)
@@ -72,7 +73,7 @@ class AddedTorrentsTest {
         }
         val graph = testGraph(torrentEngine = silent)
         graph.prefs.set(TorrentsOnPref, true)
-        val added = AddedTorrents(graph.db, graph.get(), { 5L }, graph.scope, 50.milliseconds)
+        val added = AddedTorrents(graph.db, graph.get(), { 5L }, graph.scope, Dispatchers.Default, 50.milliseconds)
         added.add(link)
         added.torrent(link.id).test {
             assertEquals(TorrentSearch.IDLE, awaitItem()?.search)
@@ -125,6 +126,33 @@ class AddedTorrentsTest {
         added.torrent(link.id).first { it?.search == TorrentSearch.IDLE }
         assertFailsWith<TorrentsOffException> { added.add(file) }
         assertEquals(0, engine.starts)
+    }
+
+    @Test fun turningTorrentsOffEndsASearchThatWaitsForTheNetwork() = test {
+        // Only with a proxy or the tunnel, and there is neither
+        graph.prefs.set(TorrentsRoutedOnlyPref, true)
+        val added = added()
+        added.add(link)
+        added.search(link.id)
+        added.torrent(link.id).first { it?.search == TorrentSearch.LOOKING }
+        graph.prefs.set(TorrentsOnPref, false)
+        added.torrent(link.id).first { it?.search != TorrentSearch.LOOKING }
+        graph.prefs.set(TorrentsRoutedOnlyPref, false)
+        graph.prefs.set(TorrentsOnPref, true)
+        added.search(link.id)
+        assertNotNull(added.torrent(link.id).first { it?.content != null })
+    }
+
+    @Test fun ofAVeryLongListOnlyWhatPlaysIsSureToBeKept() = test {
+        val many = "many".encodeUtf8()
+        val files = (1..10_050).associate { "x/$it.jpg" to ByteArray(0) } + ("x/film.mkv" to ByteArray(1))
+        val graph = testGraph(torrentEngine = FakeTorrentEngine(listOf(FakeTorrentContent(link.id, setOf(TorrentSource.File(many)), files))))
+        graph.prefs.set(TorrentsOnPref, true)
+        val added = AddedTorrents(graph.db, graph.get(), { 5L }, graph.scope, Dispatchers.Default)
+        added.add(many)
+        val content = assertNotNull(added.torrent(link.id).first()?.content)
+        assertEquals("x/film.mkv", content.entries.single().file.path)
+        assertEquals(9_999, content.others.size)
     }
 
     @Test fun removingForgetsIt() = test {

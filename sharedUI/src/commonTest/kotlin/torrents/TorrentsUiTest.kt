@@ -205,6 +205,20 @@ class TorrentsUiTest : UiTest() {
         assertEquals(0, engine.starts)
     }
 
+    @Test fun thePageOfATorrentThatIsNotHereSaysSoAndFindsItOnceItIsAdded() = runComposeUiTest(420, 2400) {
+        val lib = library()
+        page(lib)
+        waitFor(hasText("This torrent is not on this device"))
+        assertTrue(!has(hasText("Looking for the file list")))
+        runBlocking { lib.get<AddedTorrents>().add(link) }
+        waitFor(hasText("Other files"))
+    }
+
+    @Test fun aNameFromAnotherAppIsCleaned() = runComposeUiTest(420, 900) {
+        dialog(library(), TorrentRequest.File("gpj\u202E.torrent", film))
+        waitFor(hasText("gpj .torrent"))
+    }
+
     @Test fun thePageSaysThatTheEngineFailedAndTriesAgain() = runComposeUiTest(420, 1200) {
         // An engine that knows no such torrent fails to open it
         val lib = testGraph(torrentEngine = FakeTorrentEngine())
