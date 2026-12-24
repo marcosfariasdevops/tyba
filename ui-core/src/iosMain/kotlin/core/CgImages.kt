@@ -21,12 +21,11 @@ import platform.CoreGraphics.kCGColorSpaceSRGB
 
 private const val BITS = 8
 
-/** [image] drawn in sRGB as rows of B, G, R, A bytes from the top, premultiplied: Skia's BGRA_8888. */
+/** [image] drawn in sRGB as rows of B, G, R, A bytes from the top, premultiplied: Skia's BGRA_8888. Throws for an image over the limit of [pictureBytes]. */
 internal fun bgraPixels(image: CGImageRef): ByteArray {
+    val pixels = ByteArray(pictureBytes(CGImageGetWidth(image).toLong(), CGImageGetHeight(image).toLong()))
     val width = CGImageGetWidth(image).toInt()
     val height = CGImageGetHeight(image).toInt()
-    check(width > 0 && height > 0) { "the image is empty" }
-    val pixels = ByteArray(width * height * Int.SIZE_BYTES)
     val space = CGColorSpaceCreateWithName(kCGColorSpaceSRGB)
     try {
         pixels.usePinned { pinned ->

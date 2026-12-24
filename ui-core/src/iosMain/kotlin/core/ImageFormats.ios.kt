@@ -61,7 +61,7 @@ private fun decodeImageIo(bytes: ByteArray, format: ImageFormat, spec: PageDescr
     if (bytes.isEmpty()) throw UnsupportedImageFormat(format)
     val data = bytes.usePinned { CFDataCreate(null, it.addressOf(0).reinterpret(), bytes.size.convert()) }
     val source = CGImageSourceCreateWithData(data, null)
-    // why: made from the header alone; the pixels decode when the image is drawn, after the size is held against the limits
+    // why: made from the header alone; the pixels decode when bgraPixels draws the image, after it holds the size against the limit
     val image = source?.let { CGImageSourceCreateImageAtIndex(it, 0.convert(), null) }
     try {
         if (image == null) throw UnsupportedImageFormat(format)
