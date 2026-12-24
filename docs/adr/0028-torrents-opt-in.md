@@ -1,6 +1,6 @@
 # 0028: Torrents are an opt-in way to play, behind a layer of our own
 
-Status: proposed
+Status: accepted
 
 ## Context
 A torrent delivers a file; it is not a source of works. The person brings a magnet link or a `.torrent` file now, and an extension may name one later. It differs from every other request: the other participants see the device's address, and watching also uploads. Two engines ran behind one draft layer (#1638, `spikes/torrent-engine`). With a proxy or a tunnel on, TorrServer still announced the device to a UDP tracker, and jlibtorrent sent nothing outside.
