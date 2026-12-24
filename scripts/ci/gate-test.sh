@@ -41,10 +41,12 @@ expect fail "a job gate.sh does not know" dev "$(needs success "$work" compile s
 expect fail "checks failed" dev "$(needs skipped "$none" checks failure)"
 expect fail "checks cancelled" "" "$(needs skipped "$none" checks cancelled)"
 
-light="static skipped tests skipped android-tests skipped goldens skipped lint skipped"
+light="tests skipped android-tests skipped goldens skipped"
 # shellcheck disable=SC2086 # pairs of words
 expect pass "light gate" milestone/1-a "$(needs success "$work" $light)"
-for j in configure compile; do
+# shellcheck disable=SC2086 # pairs of words
+expect pass "light gate, formatting only" milestone/1-a "$(needs success '{"spotless":"a"}' $light compile skipped lint skipped)"
+for j in configure compile static lint; do
     for r in skipped cancelled failure missing; do
         # shellcheck disable=SC2086 # pairs of words
         expect fail "light gate, $j $r" milestone/1-a "$(needs success "$work" $light "$j" "$r")"

@@ -65,6 +65,12 @@ expect yes desktopApp/build.gradle.kts desktopApp/proguard-rules.pro packaging/m
     scripts/package/metainfo.sh packaging/appimage/AppRun packaging/flatpak/tyba.sh packaging/flatpak/io.gitlab.marcosfariasdev.tyba.desktop \
     packaging/flatpak/io.gitlab.marcosfariasdev.tyba.svg packaging/flatpak/io.gitlab.marcosfariasdev.tyba.metainfo.xml
 
+# why: a milestone's draft builds no packages, so without this event its pull request would never build them (#1546)
+grep -q '^    types: .*ready_for_review' "$workflow" || {
+    echo 'desktop.yml: pull_request does not run on ready_for_review' >&2
+    exit 1
+}
+
 # why: the paths above leave Kotlin changes to the nightly run and the release to its own call and the check
 # before it to a run by hand, so losing one would go unseen
 for trigger in schedule workflow_call workflow_dispatch; do
