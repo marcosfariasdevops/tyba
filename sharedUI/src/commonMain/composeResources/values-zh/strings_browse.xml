@@ -1,6 +1,5 @@
 <resources>
     <string name="browse_no_extensions">没有可搜索的已安装扩展。请在 设置 › 来源与扩展 中安装。</string>
-    <string name="browse_hint_all">搜索所有来源</string>
     <string name="browse_no_results">无结果</string>
     <string name="browse_subscribe">关注 %1$s</string>
     <string name="browse_subscribed">已关注 %1$s</string>

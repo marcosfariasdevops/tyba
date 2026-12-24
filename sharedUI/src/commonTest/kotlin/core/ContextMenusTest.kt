@@ -153,7 +153,7 @@ class ContextMenusTest : UiTest() {
         // why: the tracked list loads on its own
         { waitUntilAtLeastOneExists(hasTestTag("tracked-card"), 10_000) },
         { onNodeWithTag("tracked-card") },
-        { onAllNodes(hasContentDescription(s(CoreRes.string.common_more_options))).onFirst() },
+        { onNode(hasContentDescription(s(CoreRes.string.common_more_options)) and hasAnyAncestor(hasTestTag("tracked-card"))) },
         clicked = { it.shown.size > 1 },
     )
 }

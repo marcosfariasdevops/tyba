@@ -66,4 +66,21 @@ class HorizontalScrollFrameTest {
         waitForIdle()
         assertTrue(state.firstVisibleItemIndex >= 3, "index ${state.firstVisibleItemIndex}")
     }
+
+    @Test
+    fun aShortRowKeepsTheWheelWithoutButtonsOverIt() = runComposeUiTest(400, 300) {
+        lateinit var state: LazyListState
+        setContent {
+            state = rememberLazyListState()
+            HorizontalScrollFrame(state, buttons = false) {
+                LazyRow(state = state) { items((0 until 30).toList()) { Box(Modifier.size(100.dp)) } }
+            }
+        }
+        onRoot().performMouseInput { moveTo(center) }
+        waitForIdle()
+        assertTrue(onAllNodes(hasContentDescription("Scroll forward")).fetchSemanticsNodes().isEmpty())
+        onRoot().performMouseInput { scroll(3f, ScrollWheel.Horizontal) }
+        waitForIdle()
+        assertTrue(state.firstVisibleItemIndex > 0 || state.firstVisibleItemScrollOffset > 0)
+    }
 }

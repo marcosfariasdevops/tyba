@@ -7,13 +7,8 @@
     <string name="feed_added_to_queue">已添加到队列</string>
     <string name="feed_playing_next">将接着播放</string>
     <string name="feed_failed_show">查看</string>
-    <string name="item_menu_play_next">下一个</string>
-    <string name="item_menu_queue">队列</string>
-    <string name="item_menu_queued">已加入</string>
-    <string name="item_menu_later">稍后</string>
     <string name="item_menu_audio_only">仅音频</string>
-    <string name="item_menu_more_downloads">更多下载选项</string>
-    <string name="item_menu_save">保存</string>
+    <string name="item_menu_original_file">原始文件</string>
     <string name="feed_view">视图</string>
     <string name="feed_start">动态打开时显示</string>
     <string name="feed_start_hint">应用启动时动态显示的类型。“上次使用”是上次在动态中选择的类型；选择其他选项时，在动态中选择的类型会保留到应用关闭。</string>
@@ -21,6 +16,8 @@
     <string name="feed_recent_window_hint">动态的“最近”列表和精选内容回溯多久</string>
     <string name="feed_hide_finished">在“最近”中隐藏已完成</string>
     <string name="feed_hide_finished_hint">“最近”默认不显示你已完成的内容。动态筛选中的“隐藏已完成”只在该视图中优先，不会更改此设置。“待看”不受影响。</string>
+    <string name="feed_also_new">还有新内容</string>
+    <string name="feed_also_new_setting_hint">以卡片形式在动态中显示你关注的其他新内容</string>
     <string name="feed_kind_automatic">自动</string>
     <string name="feed_kind_all">全部</string>
     <string name="feed_kind_videos">视频</string>

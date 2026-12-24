@@ -79,8 +79,7 @@ class LocalBookUiTest : UiTest() {
             lib.history.recordProgress(lib.localBooks.entry(hash).toPlayItem(LOCAL_SOURCE), at, at * 10, live = false)
         }
         open(lib, hash)
-        waitFor(hasTestTag("detail-primary") and hasText("Continue reading"))
-        waitFor(hasText("Resumes at 10%"))
+        waitFor(hasTestTag("detail-primary") and hasText("Continue · 10%"))
         waitFor(hasTestTag("book-contents-row") and hasText("Two") and isSelected())
         onNode(hasText("Two") and hasAnyAncestor(hasTestTag("detail-progress"))).assertExists()
     }
@@ -93,7 +92,7 @@ class LocalBookUiTest : UiTest() {
         assertTrue(hasNo(hasTestTag("detail-secondary")))
         onNode(hasContentDescription("More options")).performClick()
         waitFor(hasText("Mark as read"))
-        assertTrue(hasNo(hasText("Organize in…")))
+        assertTrue(hasNo(hasText("Organize")))
         onNode(hasText("Mark as read")).performClick()
         waitFor(hasTestTag("detail-primary") and hasText("Read again"))
     }

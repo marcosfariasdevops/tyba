@@ -332,7 +332,7 @@ internal class RoomFeedRepository(
     /** Fetches and stores [sub]'s details and, when it has none, its avatar; true when an avatar was saved. */
     private suspend fun fetchAvatar(rt: ExtensionRuntime, sub: Subscription): Boolean = runCatchingExceptions {
         val c = rt.creator(sub.creatorId)
-        db.storeDetails(clock, sub.source, sub.creatorId, c)
+        storeDetails(db, clock, sub.source, sub.creatorId, c)
         val avatar = c.avatar
         if (sub.avatar == null && !avatar.isNullOrBlank()) {
             db.subscriptions().setAvatar(sub.source, sub.creatorId, avatar)

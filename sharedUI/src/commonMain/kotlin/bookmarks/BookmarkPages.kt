@@ -198,7 +198,7 @@ private fun BookmarkItemsList(
         scope.launch { playAll(if (shuffle) items.shuffled() else items, menu, onPlay) }
         Unit
     }
-    val scroll = rememberBarScroll(BarKind.Medium)
+    val scroll = rememberBarScroll(BarKind.Medium, LibraryRoute)
     Column(Modifier.fillMaxSize().barScroll(scroll)) {
         AppBar(name, onBack = onBack, scroll = scroll, flexible = true)
         // why: the items take as many columns as the pane has room for, so the page stays short instead of one narrow column

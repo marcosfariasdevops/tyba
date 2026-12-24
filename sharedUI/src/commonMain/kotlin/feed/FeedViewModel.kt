@@ -23,6 +23,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.key
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.HiddenBy
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.SfwModePref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.StoredList
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.AlsoNewPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.ComicWork
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.FeedFilter
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.FeedHighlights
@@ -194,7 +195,7 @@ private fun presentedKind(kind: FeedKind, selection: FeedFilter, families: Set<F
 
 /**
  * What the Feed draws (docs/ui.md). [items] is null until the first query answers, so the first frame is a skeleton; [subscriptions] likewise;
- * [selection] is the scope's picks, kept within [choices] once those load; [channel] is the strip's channel and [inspecting] the chip whose channels are open.
+ * [selection] is the scope's picks, kept within [choices] once those load; [channel] is the one a saved view narrows to and [inspecting] the chip whose channels are open.
  */
 @Immutable
 internal data class FeedUiState(
@@ -245,7 +246,9 @@ internal data class FeedUiState(
     val frequencies: List<UploadFrequency> = emptyList(),
     /** The sources the source filter offers under the effective kind (docs/ui.md); a pick outside this list still narrows, and its chip lifts it. */
     val offeredSources: List<String> = emptyList(),
-    /** The highlight groups of the row (below expanded) and the pane (from it): All's highlights or Automatic's Also new groups; empty hides both. */
+    /** Whether Also new may show; the pane's close button and the overflow menu write it. */
+    val alsoNew: Boolean = AlsoNewPref.default,
+    /** The groups of Also new, the row (below expanded) and the pane (from it): the drowned subscriptions under All, or what Automatic's family leaves out; empty hides both. */
     val highlights: List<HighlightGroup> = emptyList(),
     /** What the picked highlight narrows the Inbox to, in place of the other picks; null when none is. */
     val highlight: HighlightScope? = null,
@@ -270,16 +273,14 @@ internal data class FeedUiState(
     /** The visible feed rows grouped by work in the flow's window, newest first; a one-entry bucket stays a single item. */
     val workGroups: List<WorkBucket<FeedItem>> = emptyList(),
     val art: WorkArt = WorkArt.EMPTY,
-    /** The rows the strip's channels come from: the loaded ones, kept as they were while [channel] narrows the list, so the other channels stay in reach. */
-    val strip: List<FeedItem> = emptyList(),
 ) {
+    /** Whether the follows come from more than one source: with one alone, its icon would say the same on every card. Read off the follows, not the page, so it holds while paging. */
+    val manySources: Boolean = subscriptions.orEmpty().let { follows -> follows.any { it.source != follows.first().source } }
+
     /** The kind the list shows: the pick, or what Automatic resolved to. */
     val effective: FeedKind get() = kind.shown(resolved)
 
-    /** Whether the groups are Automatic's Also new panel (resolved to a family) rather than Dynamic's highlights. */
-    val alsoNew: Boolean get() = kind == FeedKind.AUTOMATIC && resolved != FeedKind.DYNAMIC
-
-    /** The layout picked by itself: Highlights/Also new while there are groups, else Unified; a picked type feed has no groups. */
+    /** The layout picked by itself: Highlights while there are groups, else Unified; a picked type feed has no groups. */
     val layout: FeedLayout get() = if (highlights.isEmpty()) FeedLayout.UNIFIED else FeedLayout.HIGHLIGHTS
 
     /** Whether a pick narrows the list; an explicit type feed reads its own media, so the media picks stay saved but do not count while it shows. */
@@ -303,7 +304,7 @@ internal data class FeedUiState(
 }
 
 /**
- * The Feed's state over its repositories (docs/ui.md): the list as a pager the ViewModel owns, the scope bar's picks, the search query, the strip's channel
+ * The Feed's state over its repositories (docs/ui.md): the list as a pager the ViewModel owns, the scope bar's picks, the search query, a view's channel
  * and the open chip's channels. The query, picks, channel, Hide finished's pick, open chip and the pager's limit live in [handle], so they survive process death.
  */
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -418,7 +419,10 @@ internal class FeedViewModel(
     // why: Recent's list and highlights rest while the Inbox shows, as they do while the Feed is off screen
     private val recentShown = combine(resumed, mode) { on, shown -> on && shown == FeedMode.RECENT }.distinctUntilChanged()
     private val recent: Flow<RecentFeedState> = combine(mode, recentNow, recentWindow) { m, n, w -> RecentFeedState(m, n, w) }
-    private val groupsMode = feedKinds.map { it.groupsMode }.distinctUntilChanged()
+    private val alsoNew = prefs.prefState(AlsoNewPref)
+    private val groupsMode = combine(feedKinds, alsoNew) { kinds, on -> if (on) kinds.groupsMode else GroupsMode.None }.distinctUntilChanged()
+
+    private val excludedSources = selection.map { it.excludedSources }.distinctUntilChanged()
 
     // why: the groups are read only while Dynamic (highlights) or Automatic resolves to a family (Also new), and not while Recent is off screen;
     // starting empty keeps the Feed from waiting on them, since the shares hold back while a refresh round runs
@@ -427,11 +431,12 @@ internal class FeedViewModel(
             if (mode == GroupsMode.None) {
                 flowOf(emptyList())
             } else {
-                val groups: Flow<List<HighlightGroup>> = recentShown.flatMapLatest { shown ->
+                // why: a source picked here changes only the read below, so the groups on screen stay until the new ones answer
+                val groups: Flow<List<HighlightGroup>> = combine(recentShown, excludedSources, ::Pair).flatMapLatest { (shown, excluded) ->
                     if (shown) {
                         when (mode) {
-                            GroupsMode.Highlights -> highlights.highlights()
-                            is GroupsMode.AlsoNew -> highlights.alsoNew(mode.main)
+                            GroupsMode.Highlights -> highlights.highlights(excluded)
+                            is GroupsMode.AlsoNew -> highlights.alsoNew(mode.main, excluded)
                             GroupsMode.None -> flowOf(emptyList())
                         }
                     } else {
@@ -479,13 +484,15 @@ internal class FeedViewModel(
     /** Whether the Inbox lists what its search field says; false during the typing pause, when an act that names the search would reach other entries. */
     val inboxSettled: Flow<Boolean> = combine(handle.getStateFlow(QUERY_INBOX, ""), inboxText.onStart { emit("") }) { typed, read -> typed.trim() == read }.distinctUntilChanged()
 
+    private val inboxPlaces = InboxPlaces()
+
     private val inboxView = inbox.view(combine(inboxPicks, inboxText) { picks, text -> picks.copy(text = text) })
 
-    /** The pending Inbox groups with the entries that pass the search and the media of the picked feed with the picks both tabs share, or the highlight's scope; newest group first. */
-    val inboxGroups: Flow<List<InboxGroup>> = inboxView.groups
+    /** The pending Inbox groups with the entries that pass the search and the media of the picked feed with the picks both tabs share, or the highlight's scope, in the order of [InboxPlaces]. */
+    val inboxGroups: Flow<List<InboxGroup>> = inboxView.listing.map(inboxPlaces::ordered).onStart { inboxPlaces.clear() }
 
     /** What the Inbox's rows read and do under the same picks. */
-    val inboxActs = InboxActs(inbox, inboxView, viewModelScope)
+    val inboxActs = InboxActs(inbox, inboxView, inboxPlaces, viewModelScope)
 
     /** The number of pending Inbox groups, never narrowed by local filters. */
     val inboxBadge: Flow<Int> = inbox.pendingGroupCount()
@@ -501,7 +508,7 @@ internal class FeedViewModel(
         }
     }.onStart { emit(0) }
 
-    private val inboxPart = combine(highlightGroups, highlight, olderInbox) { groups, scope, older -> InboxPart(groups, scope, older) }
+    private val inboxPart = combine(highlightGroups, alsoNew, highlight, olderInbox) { groups, on, scope, older -> InboxPart(groups, on, scope, older) }
 
     // why: the shelves are picked from the page the Feed's own query reads, so the scope's picks, Hide finished, the content gate and the distraction filters apply as they do to the grid
     private val shelves = combine(pager.items, selection, feedKinds, subscriptions.all(), recentNow) { items, picked, kinds, subs, now ->
@@ -586,11 +593,7 @@ internal class FeedViewModel(
         ShownPart(da.first, sfw, matches, statuses, sources, da.second, currentRecent())
     }
 
-    private var stripPart = StripPart()
-
-    private val strip = combine(pager.items, channel) { items, picked -> stripPart.next(items.orEmpty(), picked != null).also { stripPart = it }.rows }
-
-    private val shownPart = combine(shownBase, recent, strip) { shown, recent, strip -> shown.copy(recent = recent, strip = strip) }
+    private val shownPart = combine(shownBase, recent) { shown, recent -> shown.copy(recent = recent) }
 
     val uiState: StateFlow<FeedUiState> = combine(listPart, sourcePart, flagsPart, viewPart, shownPart) { l, s, f, v, shown ->
         val kinds = l.kinds
@@ -630,6 +633,7 @@ internal class FeedViewModel(
             recentNow = now,
             frequencies = kinds.frequencies,
             offeredSources = kinds.offeredSources,
+            alsoNew = f.inbox.alsoNew,
             highlights = f.inbox.groups,
             highlight = f.inbox.scope,
             olderInbox = f.inbox.older,
@@ -644,7 +648,6 @@ internal class FeedViewModel(
             frequenciesOf = v.frequenciesOf,
             workGroups = groupWorks(l.items.orEmpty(), feedFlow(s.subscriptions.orEmpty()), zone, { it.workKey() }, { it.recentAtMillis(now) }, { it.fetchedAtMillis }),
             art = shown.art,
-            strip = shown.strip,
         )
     }.stateIn(
         viewModelScope,
@@ -660,6 +663,7 @@ internal class FeedViewModel(
             channel = channel.value,
             highlight = highlight.value,
             window = recentWindow.value,
+            alsoNew = alsoNew.value,
             density = density.value,
             comicsDensity = comicsDensity.value,
             statuses = status.statusesNow(),
@@ -734,7 +738,7 @@ internal class FeedViewModel(
         handle[queryKey(mode.value)] = text
         // why: the Inbox reads its query from the handle; Recent's list and channel pick are not its own
         if (mode.value == FeedMode.INBOX || text.trim() == before) return
-        pick(null)
+        liftChannel()
     }
 
     /**
@@ -798,15 +802,15 @@ internal class FeedViewModel(
         apply(next.within(offered.value).selection)
     }
 
-    /** Shows only [key]'s channel ("source/creatorId"), or every channel again for null. */
-    fun pick(key: String?) {
-        setChannel(key)
+    /** Shows every channel again. */
+    private fun liftChannel() {
+        dropChannel()
         refilter(selection.value)
     }
 
-    private fun setChannel(key: String?) {
-        channel.value = key
-        handle[CHANNEL] = key
+    private fun dropChannel() {
+        channel.value = null
+        handle[CHANNEL] = null
     }
 
     /** Opens the channels of the chip [target], or closes the list for null. */
@@ -841,6 +845,11 @@ internal class FeedViewModel(
     /** Stores the View button's pick as the Feed's layout. */
     fun setDensity(density: FeedDensity) {
         viewModelScope.launch { prefs.set(LayoutScreen.FEED.pref, density) }
+    }
+
+    /** Shows or hides Also new on this device. */
+    fun showAlsoNew(on: Boolean) {
+        viewModelScope.launch { prefs.set(AlsoNewPref, on) }
     }
 
     /** Stores the View button's pick as the Comics feed's layout. */
@@ -892,7 +901,7 @@ internal class FeedViewModel(
         selectMode(FeedMode.INBOX)
     }
 
-    /** Lifts every filter pick of the current mode, keeping global policy, mode, query, layout and Hide finished; the Inbox leaves the strip's channel, which only Recent reads. */
+    /** Lifts every filter pick of the current mode, keeping global policy, mode, query, layout and Hide finished; the Inbox leaves a view's channel, which only Recent reads. */
     fun clearFilters() {
         if (mode.value == FeedMode.INBOX) {
             // why: the picks rest under a highlight's scope, so lifting it brings them back with their chips
@@ -907,7 +916,7 @@ internal class FeedViewModel(
         liftChip()
         inDraft { FeedFilter() }
         setView(null)
-        setChannel(null)
+        dropChannel()
         select(FeedFilter())
         refilter(selection.value)
     }
@@ -917,7 +926,7 @@ internal class FeedViewModel(
         when (choice) {
             is AppliedChoice.Highlight -> setHighlight(null)
 
-            is AppliedChoice.Channel -> pick(null)
+            is AppliedChoice.Channel -> liftChannel()
 
             AppliedChoice.HideWatched -> hideWatched(false)
 
@@ -938,7 +947,7 @@ internal class FeedViewModel(
         for (choice in applied) {
             when (choice) {
                 is AppliedChoice.Highlight -> setHighlight(null)
-                is AppliedChoice.Channel -> setChannel(null)
+                is AppliedChoice.Channel -> dropChannel()
                 AppliedChoice.HideWatched -> setHideFinished(false)
                 else -> next = withoutApplied(next, choice)
             }
@@ -950,7 +959,7 @@ internal class FeedViewModel(
     private fun withoutApplied(base: FeedFilter, choice: AppliedChoice): FeedFilter = when (choice) {
         is AppliedChoice.Group -> if (choice.excluded) base.copy(excludedGroups = base.excludedGroups - choice.id) else base.copy(groupId = base.groupId.takeUnless { it == choice.id })
 
-        is AppliedChoice.Source -> base.copy(sources = base.sources - choice.source)
+        is AppliedChoice.Source -> base.copy(sources = base.sources - choice.source, excludedSources = base.excludedSources - choice.source)
 
         is AppliedChoice.Category -> if (choice.excluded) {
             base.copy(excludedCategories = base.excludedCategories - choice.category)
@@ -967,7 +976,7 @@ internal class FeedViewModel(
         is AppliedChoice.Highlight, is AppliedChoice.Channel, AppliedChoice.HideWatched -> base
     }
 
-    // why: removing a filter keeps the strip's channel pick, unlike select(), which starts a new scope pick
+    // why: removing a filter keeps the view's channel, unlike select(), which starts a new scope pick
     private fun updateApplied(next: FeedFilter) {
         if (next == selection.value) return
         selection.value = next
@@ -1113,8 +1122,8 @@ internal class FeedViewModel(
 
     private fun apply(next: FeedFilter) {
         if (next == selection.value) return
-        // why: a new scope drops the strip's channel, which only Recent shows; a pick made in the Inbox leaves it for Recent
-        if (mode.value == FeedMode.RECENT) setChannel(null)
+        // why: a new scope drops the view's channel, which only Recent shows; a pick made in the Inbox leaves it for Recent
+        if (mode.value == FeedMode.RECENT) dropChannel()
         updateApplied(next)
     }
 
@@ -1123,7 +1132,7 @@ internal class FeedViewModel(
 
     private fun listed(picks: FeedFilter): FeedFilter = listed(picks, feedKinds.value.kind, channel.value, hideFinished.value, currentRecent())
 
-    /** What Recent's list reads: [picks] under [kind], the strip's [channel], this view's own Hide finished and Recent's window. A pick that fits nothing lists nothing. */
+    /** What Recent's list reads: [picks] under [kind], the view's [channel], its own Hide finished and Recent's window. A pick that fits nothing lists nothing. */
     private fun listed(picks: FeedFilter, kind: FeedKind, channel: String?, hideFinished: Boolean?, recent: RecentFeedState): FeedFilter = picks.mediaOf(kind).copy(
         channel = channel?.let(::restoredKey),
         hideFinished = hideFinished,
@@ -1164,6 +1173,7 @@ internal class FeedViewModel(
         handle[FREQUENCIES] = ArrayList(f.frequencies.map { it.name })
         handle[EXCLUDED_GROUPS] = ArrayList(f.excludedGroups.map { it.toString() })
         handle[EXCLUDED_TYPES] = ArrayList(f.excludedTypes.map { it.name })
+        handle[EXCLUDED_SOURCES] = ArrayList(f.excludedSources)
         handle[EXCLUDED_CATEGORIES] = ArrayList(f.excludedCategories)
         handle[EXCLUDED_FREQUENCIES] = ArrayList(f.excludedFrequencies.map { it.name })
         handle[SERIES] = f.series
@@ -1179,6 +1189,7 @@ internal class FeedViewModel(
         frequencies = handle.get<List<String>>(FREQUENCIES).orEmpty().mapNotNull { n -> UploadFrequency.entries.firstOrNull { it.name == n } }.toSet(),
         excludedGroups = handle.get<List<String>>(EXCLUDED_GROUPS).orEmpty().mapNotNull { it.toLongOrNull() }.toSet(),
         excludedTypes = handle.get<List<String>>(EXCLUDED_TYPES).orEmpty().mapNotNull { n -> ContentType.entries.firstOrNull { it.name == n } }.toSet(),
+        excludedSources = handle.get<List<String>>(EXCLUDED_SOURCES).orEmpty().toSet(),
         excludedCategories = handle.get<List<String>>(EXCLUDED_CATEGORIES).orEmpty().toSet(),
         excludedFrequencies = handle.get<List<String>>(EXCLUDED_FREQUENCIES).orEmpty().mapNotNull { n -> UploadFrequency.entries.firstOrNull { it.name == n } }.toSet(),
         series = handle.get<Boolean>(SERIES) == true,
@@ -1270,26 +1281,14 @@ internal class FeedViewModel(
 
     private class ViewPart(val channel: String?, val inspecting: String?, val categoriesOf: Map<SubKey, Set<String>>, val typesOf: Map<SubKey, Set<HeldType>>, val frequenciesOf: Map<SubKey, UploadFrequency>, val shelf: MusicShelf?, val comicsDensity: FeedDensity, val draft: FacetSelection?)
 
-    /** The highlight groups, the scope one of them opened in the Inbox and how many groups hold [older] entries. */
-    private class InboxPart(val groups: List<HighlightGroup>, val scope: HighlightScope?, val older: Int)
+    /** The highlight groups, whether they may show ([alsoNew]), the scope one of them opened in the Inbox and how many groups hold [older] entries. */
+    private class InboxPart(val groups: List<HighlightGroup>, val alsoNew: Boolean, val scope: HighlightScope?, val older: Int)
 
-    private data class ShownPart(val density: FeedDensity, val sfw: SfwToggle, val matches: MatchIndex, val statuses: ItemStatuses, val sources: InstalledSources, val art: WorkArt, val recent: RecentFeedState, val strip: List<FeedItem> = emptyList())
+    private data class ShownPart(val density: FeedDensity, val sfw: SfwToggle, val matches: MatchIndex, val statuses: ItemStatuses, val sources: InstalledSources, val art: WorkArt, val recent: RecentFeedState)
 
     /** Hide finished: the preference every view starts from and this view's own [pick] over it. */
     private class Hiding(val pref: Boolean, val pick: Boolean?) {
         val on: Boolean = pick ?: pref
-    }
-
-    /** The [rows] the strip draws its channels from: the last page no channel narrowed, or the narrowed one after a restore, which has no other. */
-    private class StripPart(val rows: List<FeedItem> = emptyList(), private val narrowed: List<FeedItem>? = null) {
-        fun next(items: List<FeedItem>, picked: Boolean): StripPart = when {
-            picked -> StripPart(rows.ifEmpty { items }, items)
-
-            // why: the channel is lifted before its page is replaced, so that page must not become the strip's
-            items === narrowed -> this
-
-            else -> StripPart(items)
-        }
     }
 
     private class FlagsPart(val hiding: Hiding, val archiveOffer: Boolean, val running: Boolean, val imports: Int, val inbox: InboxPart)
@@ -1311,6 +1310,7 @@ internal class FeedViewModel(
         const val FREQUENCIES = "frequencies"
         const val EXCLUDED_GROUPS = "excludedGroups"
         const val EXCLUDED_TYPES = "excludedTypes"
+        const val EXCLUDED_SOURCES = "excludedSources"
         const val EXCLUDED_CATEGORIES = "excludedCategories"
         const val EXCLUDED_FREQUENCIES = "excludedFrequencies"
         const val SERIES = "series"

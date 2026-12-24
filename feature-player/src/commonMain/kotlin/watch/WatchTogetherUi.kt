@@ -93,6 +93,7 @@ import io.gitlab.marcosfariasdev.tyba.featureplayer.resources.watch_start_now
 import io.gitlab.marcosfariasdev.tyba.featureplayer.resources.watch_timed_out
 import io.gitlab.marcosfariasdev.tyba.featureplayer.resources.watch_too_old_here
 import io.gitlab.marcosfariasdev.tyba.featureplayer.resources.watch_too_old_there
+import io.gitlab.marcosfariasdev.tyba.featureplayer.resources.watch_unavailable
 import io.gitlab.marcosfariasdev.tyba.featureplayer.resources.watch_unreachable
 import io.gitlab.marcosfariasdev.tyba.featureplayer.resources.watch_waiting_for_host
 import io.gitlab.marcosfariasdev.tyba.featureplayer.resources.watch_wrong_host
@@ -234,12 +235,14 @@ fun WatchTogetherUi(ui: WatchTogetherViewModel, session: SessionControl?) {
     }
 }
 
-/** Settings › Devices, sync & backup's row that asks for a Watch together link to join, through [onJoin]. */
+/** Settings › Devices, sync & backup's row that asks for a Watch together link to join, through [onJoin]. Not [enabled], it says the platform has no Watch together. */
 @Composable
-fun WatchJoinRow(onJoin: () -> Unit) {
+fun WatchJoinRow(onJoin: () -> Unit, enabled: Boolean = true) {
     SettingRow(
         stringResource(PlayerRes.string.watch_join_title),
+        if (enabled) null else stringResource(PlayerRes.string.watch_unavailable),
         onClick = onJoin,
+        enabled = enabled,
         leading = { Icon(Icons.Default.Group, null) },
     )
 }
@@ -399,13 +402,13 @@ private fun WatchCode(code: String) {
     Text(code.chunked(3).joinToString(" "), style = MaterialTheme.typography.displayMedium)
 }
 
-/** [WatchControls] over [ui]: its running session, and a start only while none is active. */
+/** [WatchControls] over [ui]: its running session, and a start only while none is active and the platform has Watch together. */
 @Composable
 fun rememberWatchControls(ui: WatchTogetherViewModel): WatchControls {
     val active by ui.watch.active.collectAsStateWithLifecycle()
     val session by ui.watch.session.collectAsStateWithLifecycle()
     return remember(ui, active, session) {
-        WatchControls(session, ui::showParticipants, if (active == null) ui::start else null)
+        WatchControls(session, ui::showParticipants, if (active == null && ui.watch.available) ui::start else null)
     }
 }
 

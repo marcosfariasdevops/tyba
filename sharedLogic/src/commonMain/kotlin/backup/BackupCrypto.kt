@@ -3,12 +3,21 @@ package io.gitlab.marcosfariasdev.tyba.sharedlogic.backup
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.crypto.AuthenticationFailed
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.crypto.aesGcmOpen
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.crypto.aesGcmSeal
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.crypto.argon2idAvailable
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.crypto.argon2idKey
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.crypto.secureRandom
 import okio.Buffer
 
 /** The shortest password an encrypted backup takes (ADR 0008). */
 public const val BACKUP_PASSWORD_MIN: Int = 8
+
+/** Whether this platform makes and opens backups with a password (ADR 0008): the key of one takes Argon2id. */
+public val backupPasswordsAvailable: Boolean get() = argon2idAvailable
+
+/** Throws [BackupRejected], whose message the user reads, when the platform cannot derive a password's key. */
+internal fun requirePasswordBackups(available: Boolean = backupPasswordsAvailable) {
+    if (!available) throw BackupRejected("Backups with a password are not available on this device yet")
+}
 
 /** Argon2id cost, stored in each file's header so a later change keeps old files readable. */
 internal data class KdfParams(val iterations: Int, val memoryKiB: Int, val parallelism: Int)
@@ -37,6 +46,7 @@ public fun isEncryptedBackup(bytes: ByteArray): Boolean = bytes.size >= MAGIC.si
  * The header is the GCM associated data, so a changed cost or salt fails like a wrong password.
  */
 internal fun encryptBackup(payload: ByteArray, password: String, kdf: KdfParams = DEFAULT_KDF): ByteArray {
+    requirePasswordBackups()
     val salt = random.nextBytes(SALT_BYTES)
     val nonce = random.nextBytes(NONCE_BYTES)
     val header = Buffer().write(MAGIC).writeByte(CONTAINER_VERSION.toInt()).writeByte(KDF_ARGON2ID.toInt())
@@ -46,6 +56,7 @@ internal fun encryptBackup(payload: ByteArray, password: String, kdf: KdfParams 
 
 /** The payload of an [encryptBackup] file; [BackupRejected] for a wrong password, a damaged file or a header out of bounds. */
 internal fun decryptBackup(bytes: ByteArray, password: String): ByteArray {
+    requirePasswordBackups()
     if (!isEncryptedBackup(bytes) || bytes.size < HEADER_BYTES + TAG_BITS / 8) throw BackupRejected("Not an encrypted backup file")
     val buf = Buffer().write(bytes, MAGIC.size, HEADER_BYTES - MAGIC.size)
     val version = buf.readByte()

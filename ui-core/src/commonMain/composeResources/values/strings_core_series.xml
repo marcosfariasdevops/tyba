@@ -33,8 +33,9 @@
     <string name="series_download_skipped">Chapters already downloaded are skipped</string>
     <string name="series_download_load_failed">Could not load the chapters: %1$s</string>
     <string name="series_volume_done">Read</string>
-    <string name="series_volume_progress">%1$d/%2$d</string>
+    <string name="series_volume_progress">%1$d of %2$d</string>
     <string name="series_volume_finished_count">%1$d read</string>
+    <string name="series_volume_finished_of">%1$d of %2$d read</string>
     <string name="series_volume_download">Download volume</string>
     <string name="series_volumes">Volumes</string>
     <string name="series_cover_view">View cover</string>
@@ -67,6 +68,7 @@
     <string name="series_season_download_load_failed">Could not load the episodes: %1$s</string>
     <string name="series_season_done">Watched</string>
     <string name="series_season_finished_count">%1$d watched</string>
+    <string name="series_season_finished_of">%1$d of %2$d watched</string>
     <string name="series_season_download">Download season</string>
     <string name="series_seasons">Seasons</string>
     <string name="series_season_new">New season</string>
@@ -90,16 +92,39 @@
         <item quantity="one">%1$d episode · Ep. %2$s</item>
         <item quantity="other">%1$d episodes · Ep. %2$s</item>
     </plurals>
-    <string name="series_organize">Organize in…</string>
-    <string name="series_volume_organize_over_source">Also over the source's volumes</string>
-    <string name="series_season_organize_over_source">Also over the source's seasons</string>
-    <string name="series_volume_organize_own">Your own volumes are shown instead. Restore the source's volumes to use these groups.</string>
-    <string name="series_season_organize_own">Your own seasons are shown instead. Restore the source's seasons to use these groups.</string>
     <string name="series_cover_change">Change cover…</string>
     <string name="series_cover_reset">Reset cover</string>
     <string name="series_cover_not_image">That file is not an image (PNG, JPEG, WebP or GIF).</string>
     <string name="series_cover_too_large">That image is larger than 10 MB.</string>
-    <string name="series_organize_default">Default (%1$s)</string>
-    <string name="series_organize_over_source_hint">Use these groups even when the source sends its own</string>
     <string name="series_follow">Follow</string>
+    <string name="series_volume_organize">Organize volumes</string>
+    <string name="series_volume_organize_source">Volumes of the source</string>
+    <string name="series_volume_organize_none">This source does not say its volumes.</string>
+    <string name="series_volume_organize_ignores">Ignores the source's volumes</string>
+    <string name="series_volume_organize_own">My volumes</string>
+    <plurals name="series_volume_count">
+        <item quantity="one">%1$d volume</item>
+        <item quantity="other">%1$d volumes</item>
+    </plurals>
+    <string name="series_season_organize">Organize seasons</string>
+    <string name="series_season_organize_source">Seasons of the source</string>
+    <string name="series_season_organize_none">This source does not say its seasons.</string>
+    <string name="series_season_organize_ignores">Ignores the source's seasons</string>
+    <string name="series_season_organize_own">My seasons</string>
+    <plurals name="series_season_count">
+        <item quantity="one">%1$d season</item>
+        <item quantity="other">%1$d seasons</item>
+    </plurals>
+    <string name="series_organize">Organize</string>
+    <string name="series_organize_only">Only for this series.</string>
+    <string name="series_organize_automatic">Automatic</string>
+    <string name="series_organize_default">Default · %1$s</string>
+    <string name="series_organize_each">%1$s each</string>
+    <string name="series_organize_count_each">%1$s, %2$s each</string>
+    <string name="series_organize_same">Same size</string>
+    <string name="series_organize_same_hint">How many each one holds</string>
+    <string name="series_organize_own_hint">Name them and choose what each one holds</string>
+    <string name="series_organize_other">Other</string>
+    <string name="series_organize_replace_title">Delete your own groups?</string>
+    <string name="series_organize_replace_body">The groups you made for this series are deleted. Its entries, and how far you are in them, stay.</string>
 </resources>

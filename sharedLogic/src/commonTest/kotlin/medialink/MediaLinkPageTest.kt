@@ -26,6 +26,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.feedWrites
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
 import io.gitlab.marcosfariasdev.tyba.testing.TestGraph
 import io.gitlab.marcosfariasdev.tyba.testing.testGraph
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.drop
@@ -81,6 +82,9 @@ class MediaLinkPageTest {
 
     private val calls = copyOnWriteList<String>()
 
+    /** The url that never answers. */
+    private var held: String? = null
+
     private val yt = Subscription("ch.yt", "UCa", "Alice")
     private val ptKey = MemberKey("ch.pt", SubscriptionKind.CHANNEL, "alice")
     private val pt = Subscription("ch.pt", "alice", "Alice")
@@ -109,6 +113,7 @@ class MediaLinkPageTest {
         val l = testGraph(
             extensionHttp = HttpFetcher {
                 calls.add(it.url)
+                if (it.url == held) awaitCancellation()
                 HttpResponse(it.url, 200, emptyMap(), "{}")
             },
         )
@@ -234,6 +239,19 @@ class MediaLinkPageTest {
         assertEquals(listOf("a1", "b1"), page.continues.map { it.next.item.itemId })
         assertEquals(listOf(ContentType.VIDEO, ContentType.VIDEO), page.continues.map { it.type })
         assertTrue(page.continues.all { it.next.resume })
+    }
+
+    @Test fun aSeriesThatTakesLongHoldsBackNoOtherContinue() = runBlocking<Unit> {
+        val lib = graph(
+            ser("sa", entries = "[" + episode("a1", 1, t0) + "," + episode("a2", 2, t0) + "]"),
+            ser("sb", entries = "[" + episode("b1", 1, t0) + "," + episode("b2", 2, t0) + "]"),
+        )
+        held = "https://example.org/section/sa"
+        lib.db.subscriptions().insertIgnore(listOf(seriesA, seriesB))
+        val id = lib.mediaLinkRepository.newMediaLink(seriesA.asMember(ContentType.VIDEO), seriesB.asMember(ContentType.VIDEO))
+        lib.history.markWatched(watch(seriesA, "a1", 1.0))
+        lib.history.markWatched(watch(seriesB, "b1", 1.0))
+        assertEquals(listOf("b2"), lib.settled(id) { it.continues.isNotEmpty() }.continues.map { it.next.item.itemId })
     }
 
     @Test fun aFailingUnfollowedMemberShowsItsErrorAndTheOthersItemsStillShow() = runBlocking<Unit> {

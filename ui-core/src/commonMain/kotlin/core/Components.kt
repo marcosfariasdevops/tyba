@@ -40,9 +40,11 @@ import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.IconButtonColors
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.LinearWavyProgressIndicator
 import androidx.compose.material3.LocalContentColor
@@ -97,12 +99,16 @@ import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.isTraversalGroup
 import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.toggleableState
+import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -239,6 +245,8 @@ private fun ScrollToTopOnReselect(place: PlaceRoot, state: Any, toTop: suspend (
  * A [search] replaces the title with Material's search bar ([ScreenSearchBar]). [scroll] (from [rememberBarScroll], its [BarKind] matching the
  * bar drawn) hides or collapses the bar with the screen's content, which carries [barScroll]. A [flexible] bar is Material's medium flexible
  * one, for a page named by its content: the title is large over the content and collapses on scroll, to two lines when long. A [subtitle] sits under a small bar's title.
+ * [container] is the bar's colour, [barColour] unless the page draws something behind its bar; [overImage], that is an image, so the back button
+ * stands on a scrim.
  */
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -250,19 +258,20 @@ fun AppBar(
     scroll: BarScroll? = null,
     flexible: Boolean = false,
     subtitle: String? = null,
+    container: Color = barColour(),
+    overImage: Boolean = false,
     actions: @Composable RowScope.() -> Unit = {},
 ) {
     val shell = LocalShell.current
-    // why: the rail layout draws content as a rounded card on the chrome, so its bar sits on the card's colour
-    val chrome = if (shell.rail) MaterialTheme.colorScheme.surface else MaterialTheme.colorScheme.surfaceContainer
     if (search != null) {
-        ScreenSearchBar(search, chrome, onBack, scroll?.search, actions)
+        ScreenSearchBar(search, container, onBack, scroll?.search, actions)
         filters?.invoke()
         return
     }
     // why: from rail width the chips fit beside the title (they scroll), so they share its row instead of adding one
     val filtersBesideTitle = filters != null && shell.rail && !flexible
-    val extraMargin = (LocalGridMargin.current - Spacing.gutter).coerceAtLeast(0.dp)
+    // why: a button's scrim is as wide as its target, so it needs a gap to the edge that a bare icon has within its own
+    val extraMargin = (LocalGridMargin.current - Spacing.gutter).coerceAtLeast(if (overImage) Spacing.xs else 0.dp)
     val titleContent: @Composable () -> Unit = {
         Row(verticalAlignment = Alignment.CenterVertically) {
             if (subtitle == null) {
@@ -277,10 +286,17 @@ fun AppBar(
             if (filtersBesideTitle) Box(Modifier.weight(1f)) { filters() }
         }
     }
-    val navigationIcon: @Composable () -> Unit = { if (onBack != null) IconAction(Icons.AutoMirrored.Filled.ArrowBack, stringResource(CoreRes.string.nav_back), onBack) }
+    val navigationIcon: @Composable () -> Unit = {
+        val back = stringResource(CoreRes.string.nav_back)
+        when {
+            onBack == null -> Unit
+            overImage -> RoundAction(Icons.AutoMirrored.Filled.ArrowBack, back, onBack, colors = imageActionColors())
+            else -> IconAction(Icons.AutoMirrored.Filled.ArrowBack, back, onBack)
+        }
+    }
     // why: Material's bar insets its content by 16dp; from medium the window margin is 24dp, and the grid below sits on it
     val insets = barInsets().add(WindowInsets(left = extraMargin, right = extraMargin))
-    val colors = TopAppBarDefaults.topAppBarColors(containerColor = chrome, scrolledContainerColor = chrome)
+    val colors = TopAppBarDefaults.topAppBarColors(containerColor = container, scrolledContainerColor = container)
     if (flexible) {
         MediumFlexibleTopAppBar(
             title = titleContent,
@@ -305,20 +321,40 @@ fun AppBar(
     if (!filtersBesideTitle) filters?.invoke()
 }
 
+/** An [AppBar]'s colour. */
+// why: the rail layout draws content as a rounded card on the chrome, so its bar sits on the card's colour
+@Composable
+@ReadOnlyComposable
+fun barColour(): Color = if (LocalShell.current.rail) MaterialTheme.colorScheme.surface else MaterialTheme.colorScheme.surfaceContainer
+
 /**
  * The bar's overflow menu (docs/ui.md): the last action on the bar, a ⋮ opening a menu of the screen's rarer and destructive actions.
- * [items] gets a close function to call before running an item.
+ * [items] gets a close function to call before running an item. A [round] one is a [RoundAction] in these [colors], for a row of them in the page or a bar over an image.
  */
 @Composable
-fun OverflowAction(items: @Composable ColumnScope.(close: () -> Unit) -> Unit) = Box {
+fun OverflowAction(round: Boolean = false, colors: IconButtonColors = pageActionColors(), items: @Composable ColumnScope.(close: () -> Unit) -> Unit) = Box {
     var open by remember { mutableStateOf(false) }
-    BarAction(Icons.Default.MoreVert, stringResource(CoreRes.string.common_more_options), { open = true })
+    val label = stringResource(CoreRes.string.common_more_options)
+    if (round) RoundAction(Icons.Default.MoreVert, label, { open = true }, colors = colors) else BarAction(Icons.Default.MoreVert, label, { open = true })
     DropdownMenu(open, { open = false }) { items { open = false } }
 }
 
 /** One row of an [OverflowAction] menu. */
 @Composable
 fun OverflowItem(label: String, icon: ImageVector, enabled: Boolean = true, onClick: () -> Unit) = DropdownMenuItem({ Text(label) }, onClick, leadingIcon = { Icon(icon, null) }, enabled = enabled)
+
+/** A row of an [OverflowAction] menu that turns something on or off: a check at its end while it is [on]. [modifier] is the row's. */
+@Composable
+fun OverflowToggle(label: String, icon: ImageVector, on: Boolean, modifier: Modifier = Modifier, onChange: (Boolean) -> Unit) = DropdownMenuItem(
+    { Text(label) },
+    { onChange(!on) },
+    modifier.semantics {
+        role = Role.Checkbox
+        toggleableState = ToggleableState(on)
+    },
+    leadingIcon = { Icon(icon, null) },
+    trailingIcon = if (on) ({ Icon(Icons.Default.Check, null) }) else null,
+)
 
 /**
  * The space above every top bar, title or search (docs/ui.md): Material's system-bar insets, with at least [BarTopGap] at the top.
@@ -348,6 +384,29 @@ fun IconAction(
     Tip(label, TooltipAnchorPosition.Below) {
         IconButton(onClick = onClick, shapes = IconButtonDefaults.shapes(), modifier = modifier, enabled = enabled) { Icon(icon, label, tint = if (enabled) tint else LocalContentColor.current) }
     }
+}
+
+/** What a [RoundAction] is in among the buttons of a page. */
+@Composable
+fun pageActionColors(): IconButtonColors = IconButtonDefaults.filledIconButtonColors(MaterialTheme.colorScheme.surfaceContainerHigh, MaterialTheme.colorScheme.onSurface)
+
+/** What a [RoundAction] is in over an image, light or dark. */
+@Composable
+fun imageActionColors(): IconButtonColors = IconButtonDefaults.filledIconButtonColors(if (LocalAccessibility.current.highContrast) Scrim else MaterialTheme.colorScheme.scrim.copy(alpha = IMAGE_SCRIM), OnScrim)
+
+private const val IMAGE_SCRIM = 0.45f
+
+/** An icon button on a round container as large as its touch target, for an action in the page beside its labelled buttons. */
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+fun RoundAction(icon: ImageVector, label: String, onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true, colors: IconButtonColors = pageActionColors()) = Tip(label, TooltipAnchorPosition.Below) {
+    FilledIconButton(
+        onClick,
+        IconButtonDefaults.shapes(),
+        modifier.size(Sizes.touchTarget),
+        enabled,
+        colors,
+    ) { Icon(icon, label) }
 }
 
 /** Material's plain tooltip of [label] over [content], for a button that shows no label of its own; with [show] false, [content] alone. */
@@ -413,7 +472,7 @@ fun SkeletonBlock(modifier: Modifier = Modifier, shape: Shape = MaterialTheme.sh
 
 // why: same shape and colour as [Thumbnail] before its image arrives, so the card fills in without a jump
 @Composable
-fun ThumbnailSkeleton(modifier: Modifier, shape: Shape, aspect: Float = CardShape.LANDSCAPE.aspect) = Box(modifier.aspectRatio(aspect).testTag("skeleton-thumb").background(MaterialTheme.colorScheme.surfaceContainerHighest, shape))
+fun ThumbnailSkeleton(modifier: Modifier, shape: Shape, aspect: Float = CardShape.LANDSCAPE.aspect, height: Dp? = null) = Box(modifier.then(if (height == null) Modifier.aspectRatio(aspect) else Modifier.height(height)).testTag("skeleton-thumb").background(MaterialTheme.colorScheme.surfaceContainerHighest, shape))
 
 @Composable
 @ReadOnlyComposable
@@ -458,7 +517,7 @@ fun SkeletonRow(thumbnail: Dp = Sizes.rowThumbnail, large: Boolean = false, shap
         Modifier.fillMaxWidth().padding(start = if (large) Spacing.sm else LocalGridMargin.current, end = Spacing.xs, top = Spacing.sm, bottom = Spacing.sm),
         verticalAlignment = if (large) Alignment.Top else Alignment.CenterVertically,
     ) {
-        ThumbnailSkeleton(Modifier.width(rowThumbnailWidth(thumbnail, shape)), if (large) MaterialTheme.shapes.large else MaterialTheme.shapes.medium, shape.aspect)
+        ThumbnailSkeleton(Modifier.width(rowThumbnailWidth(thumbnail, shape)), MaterialTheme.shapes.medium, shape.aspect)
         Column(Modifier.weight(1f).padding(start = if (large) Spacing.lg else Spacing.md, end = Spacing.xs, top = if (large) Spacing.xs else 0.dp)) {
             SkeletonLines(if (large) type.titleMedium else type.titleSmall, Modifier, 1f, 0.6f)
             SkeletonLines(if (large) type.bodyMedium else type.bodySmall, Modifier.padding(top = if (large) Spacing.xs else 2.dp), 0.5f)
@@ -469,11 +528,11 @@ fun SkeletonRow(thumbnail: Dp = Sizes.rowThumbnail, large: Boolean = false, shap
 
 /** Measures like [MediaCard]; keep in step when MediaCard changes. */
 @Composable
-fun SkeletonCard(large: Boolean = false, shape: CardShape = CardShape.LANDSCAPE) {
+fun SkeletonCard(large: Boolean = false, shape: CardShape = CardShape.LANDSCAPE, cell: JustifiedCell? = null) {
     val type = MaterialTheme.typography
-    Column(Modifier.padding(Spacing.sm)) {
-        ThumbnailSkeleton(Modifier.fillMaxWidth(), MaterialTheme.shapes.large, shape.aspect)
-        if (shape == CardShape.LANDSCAPE) {
+    Column(Modifier.padding(horizontal = cell?.inset ?: Spacing.sm, vertical = Spacing.sm)) {
+        ThumbnailSkeleton(Modifier.fillMaxWidth(), MaterialTheme.shapes.medium, shape.aspect, cell?.height)
+        if (shape == CardShape.LANDSCAPE || cell != null) {
             SkeletonLines(if (large) type.titleMedium else type.titleSmall, Modifier.padding(top = Spacing.sm), 1f)
         } else {
             SkeletonLines(if (large) type.titleMedium else type.titleSmall, Modifier.padding(top = Spacing.sm), 1f, 0.6f)
@@ -482,7 +541,7 @@ fun SkeletonCard(large: Boolean = false, shape: CardShape = CardShape.LANDSCAPE)
     }
 }
 
-/** Measures like the Feed's quick row (scrolling media chips, then a fixed filter action); keep in step when it changes. */
+/** Measures like the Feed's quick row (the views' chip, media chips, then the View and Filters buttons); keep in step when it changes. */
 @Composable
 fun ChipBarSkeleton(modifier: Modifier = Modifier) = Row(
     modifier.fillMaxWidth().padding(end = LocalGridMargin.current),
@@ -493,10 +552,12 @@ fun ChipBarSkeleton(modifier: Modifier = Modifier) = Row(
         Arrangement.spacedBy(Spacing.sm),
         Alignment.CenterVertically,
     ) {
+        SkeletonBlock(Modifier.minimumInteractiveComponentSize().size(width = 120.dp, height = 32.dp))
         // why: real chips take the 48dp touch height, so the row keeps the same height when they replace the skeletons
         repeat(3) { SkeletonBlock(Modifier.minimumInteractiveComponentSize().size(width = 72.dp, height = 32.dp)) }
     }
-    // why: docs/ui.md, the filter action stays fixed at the trailing end while the media chips scroll beside it
+    // why: docs/ui.md, View and Filters stay fixed at the trailing end, whatever the chips before them do
+    SkeletonBlock(Modifier.minimumInteractiveComponentSize().size(width = 32.dp, height = 32.dp))
     SkeletonBlock(Modifier.minimumInteractiveComponentSize().size(width = 48.dp, height = 32.dp))
 }
 
@@ -571,9 +632,9 @@ fun SectionHeader(text: String, inset: Dp = Spacing.gutter, help: String? = null
     }
 }
 
-/** The image when there is one that loads, otherwise the name's initial. */
+/** The image when there is one that loads, otherwise the name's initial; [onLoaded] gets the image once it is drawn. */
 @Composable
-fun Avatar(name: String, imageUrl: String? = null, size: Dp = Sizes.avatar, source: String? = null) {
+fun Avatar(name: String, imageUrl: String? = null, size: Dp = Sizes.avatar, source: String? = null, onLoaded: (url: String) -> Unit = {}) {
     Box(
         Modifier.size(size).clip(CircleShape).background(MaterialTheme.colorScheme.primaryContainer),
         contentAlignment = Alignment.Center,
@@ -588,7 +649,7 @@ fun Avatar(name: String, imageUrl: String? = null, size: Dp = Sizes.avatar, sour
             },
             color = MaterialTheme.colorScheme.onPrimaryContainer,
         )
-        if (imageUrl != null) AsyncImage(sourceImageModel(LocalPlatformContext.current, imageUrl, source), null, Modifier.fillMaxSize().mediaCorrection(), contentScale = ContentScale.Crop)
+        if (imageUrl != null) AsyncImage(sourceImageModel(LocalPlatformContext.current, imageUrl, source), null, Modifier.fillMaxSize().mediaCorrection(), contentScale = ContentScale.Crop, onSuccess = { onLoaded(imageUrl) })
     }
 }
 

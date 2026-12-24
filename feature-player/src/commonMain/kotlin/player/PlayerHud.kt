@@ -6,25 +6,35 @@ import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandHorizontally
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkHorizontally
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.hoverable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsDraggedAsState
+import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
@@ -36,7 +46,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.filled.List
-import androidx.compose.material.icons.automirrored.filled.QueueMusic
 import androidx.compose.material.icons.automirrored.filled.ViewSidebar
 import androidx.compose.material.icons.automirrored.filled.VolumeOff
 import androidx.compose.material.icons.automirrored.filled.VolumeUp
@@ -66,22 +75,21 @@ import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.FilledTonalButton
-import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.IconButtonColors
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Slider
-import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.getValue
@@ -91,10 +99,14 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
-import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.PointerIcon
@@ -102,15 +114,23 @@ import androidx.compose.ui.input.pointer.pointerHoverIcon
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.layoutId
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.progressBarRangeInfo
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.setProgress
 import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Chapter
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Comment
 import io.gitlab.marcosfariasdev.tyba.extensionapi.SegmentCategory
@@ -159,7 +179,9 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.SubtitleAppearance
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.VideoScaleMode
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.speedLabel
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalAccessibility
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.Scrim
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SeekBar
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.Sizes
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Spacing
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Tip
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.TybaDark
@@ -171,7 +193,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.formatEndsAt
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.formatRemainingTime
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.formatTime
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.reduceMotion
-import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberBranded
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberThumbnailCandidates
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.common_close
@@ -197,27 +218,48 @@ fun hudDarkColorScheme(): ColorScheme {
     }
 }
 
+// why: white text keeps 4.5:1 over a white frame of video only from 54% black, so the scrim is darker than that behind every control and fades past them
+private const val SCRIM_EDGE = 0.76f
+private const val SCRIM_CONTROLS = 0.62f
+private val SCRIM_FADE = 48.dp
+
+/**
+ * The dark behind the bars at the video's top and, with [bottom], bottom edge: as far as their controls reach, then fading out over the picture. It is
+ * drawn under all controls, so the fade never dims the transport. In high contrast each bar is solid black instead ([barGround]).
+ */
 @Composable
-@ReadOnlyComposable
-private fun topScrimBrush(): Brush = if (LocalAccessibility.current.highContrast) {
-    SolidColor(Color.Black)
-} else {
-    Brush.verticalGradient(listOf(Color.Black.copy(alpha = 0.72f), Color.Transparent))
+fun HudScrims(narrow: Boolean, bottom: Boolean, modifier: Modifier = Modifier) {
+    if (LocalAccessibility.current.highContrast) return
+    // why: the reach of each bar's text and icons, a little short of the bar itself, whose touch targets have empty edges
+    val below = if (narrow) 72.dp else 92.dp
+    Spacer(
+        modifier.drawBehind {
+            edgeScrim(top = true, (if (narrow) Spacing.xs else Spacing.md) + Sizes.touchTarget - Spacing.md)
+            if (bottom) edgeScrim(top = false, below)
+        },
+    )
 }
 
 @Composable
 @ReadOnlyComposable
-private fun bottomScrimBrush(): Brush = if (LocalAccessibility.current.highContrast) {
-    SolidColor(Color.Black)
-} else {
-    Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = 0.84f)))
+private fun Modifier.barGround() = if (LocalAccessibility.current.highContrast) background(Color.Black) else this
+
+private fun DrawScope.edgeScrim(top: Boolean, solid: Dp) {
+    val reach = solid.toPx() + SCRIM_FADE.toPx()
+    val fade = Brush.verticalGradient(
+        0f to Color.Black.copy(alpha = SCRIM_EDGE),
+        solid.toPx() / reach to Color.Black.copy(alpha = SCRIM_CONTROLS),
+        1f to Color.Black.copy(alpha = 0f),
+        startY = if (top) 0f else size.height,
+        endY = if (top) reach else size.height - reach,
+    )
+    drawRect(fade, Offset(0f, if (top) 0f else size.height - reach), Size(size.width, reach))
 }
 
+/** The round ground of a button over the middle of the picture, where no scrim is. */
 @Composable
-private fun tonalOverlayColors(): IconButtonColors = IconButtonDefaults.filledTonalIconButtonColors(
-    containerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.88f),
-    contentColor = MaterialTheme.colorScheme.onSurface,
-)
+@ReadOnlyComposable
+private fun overVideo(): Color = if (LocalAccessibility.current.highContrast) Color.Black else Scrim.copy(alpha = SCRIM_CONTROLS)
 
 @Composable
 fun HudTopChrome(
@@ -231,16 +273,17 @@ fun HudTopChrome(
     pickers: @Composable () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val inset = if (narrow) Spacing.xs else Spacing.md
     Column(
         modifier
             .fillMaxWidth()
-            .background(topScrimBrush())
+            .barGround()
             .testTag("player-hud-top")
             .pointerHoverIcon(PointerIcon.Default)
             .pointerInput(Unit) { detectTapGestures {} },
     ) {
         Row(
-            Modifier.fillMaxWidth().padding(horizontal = Spacing.sm, vertical = Spacing.xs),
+            Modifier.fillMaxWidth().padding(start = inset, end = inset, top = inset),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Tip(stringResource(if (fullscreen) PlayerRes.string.player_collapse else CoreRes.string.nav_back)) {
@@ -252,13 +295,18 @@ fun HudTopChrome(
                     }
                 }
             }
-            Text(
-                rememberBranded(n.item).title,
-                Modifier.weight(1f).padding(end = Spacing.sm).semantics { heading() },
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                style = MaterialTheme.typography.titleMedium,
-            )
+            // why: on a phone the page has the title right under the video, so the bar repeats it only where no page shows
+            if (narrow && !fullscreen) {
+                Spacer(Modifier.weight(1f))
+            } else {
+                Text(
+                    playingTitle(n),
+                    Modifier.weight(1f).padding(horizontal = Spacing.sm).semantics { heading() },
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    style = MaterialTheme.typography.titleMedium,
+                )
+            }
             if (!failed && (fullscreen || showLock)) {
                 Tip(stringResource(PlayerRes.string.player_lock)) {
                     IconButton(onLock, Modifier.testTag("hud-lock")) {
@@ -273,80 +321,55 @@ fun HudTopChrome(
     }
 }
 
+/** The transport over the picture, for a finger and on a phone's bar: Play in the middle, the 10 s skips beside it, Previous and Next at the ends. */
 @Composable
 fun HudCenterTransport(
     playing: Boolean,
     live: Boolean,
+    narrow: Boolean,
     controller: PlayerController,
     modifier: Modifier = Modifier,
-) {
-    val reduce = reduceMotion()
-    val playCorner by animateDpAsState(
-        targetValue = if (playing) 18.dp else 34.dp,
-        animationSpec = if (reduce) snap() else tween(200),
-        label = "center play corner",
-    )
+) = BoxWithConstraints(modifier, contentAlignment = Alignment.Center) {
+    // why: a phone's picture is not much taller than its bars and Play, so the transport moves up from the bottom bar as far as the top one lets it
+    val lift = if (narrow) minOf(PLAY_LARGE / 2 + 84.dp - maxHeight / 2, maxHeight / 2 - 76.dp).coerceAtLeast(0.dp) else 0.dp
+    val beside = if (live) 2 else 4
+    val gap = ((maxWidth - PLAY_LARGE - Sizes.touchTarget * beside) / beside).coerceIn(Spacing.xs, 20.dp)
     Row(
-        modifier.testTag("player-hud-center-transport"),
-        horizontalArrangement = Arrangement.spacedBy(Spacing.md),
+        Modifier.offset(y = -lift).testTag("player-hud-center-transport"),
+        horizontalArrangement = Arrangement.spacedBy(gap),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Tip(stringResource(PlayerRes.string.player_previous)) {
-            FilledTonalIconButton(
-                { controller.perform(PlayerAction.Previous) },
-                Modifier.size(44.dp),
-                colors = tonalOverlayColors(),
-            ) {
-                Icon(Icons.Default.SkipPrevious, stringResource(PlayerRes.string.player_previous))
-            }
-        }
+        OverVideoButton(Icons.Default.SkipPrevious, stringResource(PlayerRes.string.player_previous), { controller.perform(PlayerAction.Previous) })
         if (!live) {
-            Tip(stringResource(PlayerRes.string.player_skip_back_10)) {
-                FilledTonalIconButton(
-                    { controller.perform(PlayerAction.SeekBy(-SEEK_STEP_MS)) },
-                    Modifier.size(44.dp).testTag("hud-skip-back"),
-                    colors = tonalOverlayColors(),
-                ) {
-                    Icon(Icons.Default.Replay10, stringResource(PlayerRes.string.player_skip_back_10))
-                }
-            }
+            OverVideoButton(Icons.Default.Replay10, stringResource(PlayerRes.string.player_skip_back_10), { controller.perform(PlayerAction.SeekBy(-SEEK_STEP_MS)) }, Modifier.size(Sizes.touchTarget).testTag("hud-skip-back"))
         }
-        Tip(stringResource(if (playing) PlayerRes.string.player_pause else CoreRes.string.player_play)) {
-            FilledIconButton(
-                onClick = controller::togglePlay,
-                modifier = Modifier.size(68.dp).testTag("hud-play-pause"),
-                shape = RoundedCornerShape(playCorner),
-                colors = IconButtonDefaults.filledIconButtonColors(
-                    containerColor = MaterialTheme.colorScheme.primaryContainer,
-                    contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
-                ),
-            ) {
-                if (playing) {
-                    Icon(Icons.Default.Pause, stringResource(PlayerRes.string.player_pause), Modifier.size(36.dp))
-                } else {
-                    Icon(Icons.Default.PlayArrow, stringResource(CoreRes.string.player_play), Modifier.size(36.dp))
-                }
-            }
-        }
+        PlayButton(playing, PLAY_LARGE, 20.dp, controller::togglePlay)
         if (!live) {
-            Tip(stringResource(PlayerRes.string.player_skip_forward_10)) {
-                FilledTonalIconButton(
-                    { controller.perform(PlayerAction.SeekBy(SEEK_STEP_MS)) },
-                    Modifier.size(44.dp).testTag("hud-skip-forward"),
-                    colors = tonalOverlayColors(),
-                ) {
-                    Icon(Icons.Default.Forward10, stringResource(PlayerRes.string.player_skip_forward_10))
-                }
-            }
+            OverVideoButton(Icons.Default.Forward10, stringResource(PlayerRes.string.player_skip_forward_10), { controller.perform(PlayerAction.SeekBy(SEEK_STEP_MS)) }, Modifier.size(Sizes.touchTarget).testTag("hud-skip-forward"))
         }
-        Tip(stringResource(PlayerRes.string.player_next)) {
-            FilledTonalIconButton(
-                { controller.perform(PlayerAction.Next) },
-                Modifier.size(44.dp),
-                colors = tonalOverlayColors(),
-            ) {
-                Icon(Icons.Default.SkipNext, stringResource(PlayerRes.string.player_next))
-            }
+        OverVideoButton(Icons.Default.SkipNext, stringResource(PlayerRes.string.player_next), { controller.perform(PlayerAction.Next) })
+    }
+}
+
+private val PLAY_LARGE = 64.dp
+private val PLAY_BAR = 56.dp
+
+@Composable
+private fun OverVideoButton(icon: ImageVector, label: String, onClick: () -> Unit, modifier: Modifier = Modifier) = Tip(label) {
+    IconButton(onClick, modifier, colors = IconButtonDefaults.iconButtonColors(containerColor = overVideo(), contentColor = LocalContentColor.current)) { Icon(icon, label) }
+}
+
+@Composable
+private fun BarButton(icon: ImageVector, label: String, onClick: () -> Unit, modifier: Modifier = Modifier) = Tip(label) { IconButton(onClick, modifier) { Icon(icon, label) } }
+
+/** Play or Pause: a circle while paused that turns into a square of [corner] corners while it plays. */
+@Composable
+private fun PlayButton(playing: Boolean, size: Dp, corner: Dp, onClick: () -> Unit) {
+    val shape by animateDpAsState(if (playing) corner else size / 2, if (reduceMotion()) snap() else tween(200), label = "play corner")
+    val label = stringResource(if (playing) PlayerRes.string.player_pause else CoreRes.string.player_play)
+    Tip(label) {
+        FilledIconButton(onClick, Modifier.size(size).testTag("hud-play-pause"), shape = RoundedCornerShape(shape)) {
+            Icon(if (playing) Icons.Default.Pause else Icons.Default.PlayArrow, label, Modifier.size(if (size == PLAY_LARGE) 32.dp else 24.dp))
         }
     }
 }
@@ -362,11 +385,12 @@ fun HudBottomBar(
     timedBelow: List<Comment>,
     preview: SeekPreview<ImageBitmap>?,
     abLoop: AbLoop,
+    /** A phone's bar: the time and the page's own buttons over the seek bar; the transport is over the picture and the pickers on the top bar. */
     narrow: Boolean,
-    showVolume: Boolean,
-    volumeSlider: Boolean,
-    showQuickSkips: Boolean,
-    showAspectButton: Boolean,
+    /** A bar from the expanded width class: it has the 10 s skips, the volume's slider and in fullscreen the video's scale. */
+    roomy: Boolean,
+    /** The last input was a finger, which cannot hover, so the volume's slider stays out. */
+    touch: Boolean,
     showRemainingTime: Boolean,
     onToggleRemainingTime: () -> Unit,
     sleep: SleepState,
@@ -385,176 +409,7 @@ fun HudBottomBar(
     pickers: @Composable () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val reduce = reduceMotion()
-    // why: do not clip this container, because SeekBar draws frame previews, moment cards and comment heat above its bounds
-    Column(
-        modifier
-            .fillMaxWidth()
-            .background(bottomScrimBrush())
-            .testTag("player-hud-bottom")
-            .pointerHoverIcon(PointerIcon.Default)
-            .pointerInput(Unit) { detectTapGestures {} }
-            .padding(horizontal = if (narrow) Spacing.sm else Spacing.md)
-            .padding(top = 28.dp, bottom = Spacing.xs),
-    ) {
-        HudSeekRow(
-            n = n,
-            es = es,
-            c = c,
-            chapters = chapters,
-            segmentColors = segmentColors,
-            bookmarks = bookmarks,
-            timedBelow = timedBelow,
-            preview = preview,
-            abLoop = abLoop,
-            showRemainingTime = showRemainingTime,
-            onToggleRemainingTime = onToggleRemainingTime,
-            controller = controller,
-            onChapterSeek = onChapterSeek,
-        )
-        if (narrow) {
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Row(
-                    Modifier.weight(1f),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(Spacing.xs),
-                ) {
-                    chapterAt(es.positionMillis, chapters)?.let {
-                        HudChapterPill(it.title, onChapters, Modifier.weight(1f, fill = false))
-                    }
-                    if (sleep != SleepState.Off) {
-                        Text(
-                            sleepLabel,
-                            Modifier.padding(start = Spacing.xs).semantics { contentDescription = sleepDescription },
-                            maxLines = 1,
-                            style = MaterialTheme.typography.labelMedium,
-                        )
-                    }
-                    AbLoopChip(abLoop, onClearAbLoop)
-                }
-                if (!n.audioOnly) AspectRatioButton(c.videoScaleMode, onCycleScale)
-                PanelButton(panelOpen, onPanel)
-                if (!n.audioOnly) PipButton(onPip)
-                FullscreenButton(fullscreen, onFullscreen)
-            }
-        } else {
-            val barCorner by animateDpAsState(
-                targetValue = if (es.playing) 12.dp else 22.dp,
-                animationSpec = if (reduce) snap() else tween(200),
-                label = "bar play corner",
-            )
-            ThreeZoneRow(
-                left = {
-                    Row(Modifier.testTag("hud-zone-left"), verticalAlignment = Alignment.CenterVertically) {
-                        if (showVolume) VolumeControl(c, controller, slider = volumeSlider)
-                        chapterAt(es.positionMillis, chapters)?.let {
-                            HudChapterPill(it.title, onChapters, Modifier.padding(start = Spacing.xs).weight(1f, fill = false))
-                        }
-                        if (sleep != SleepState.Off) {
-                            Text(
-                                sleepLabel,
-                                Modifier.padding(start = Spacing.sm).semantics { contentDescription = sleepDescription },
-                                maxLines = 1,
-                                style = MaterialTheme.typography.labelMedium,
-                            )
-                        }
-                        AbLoopChip(abLoop, onClearAbLoop, Modifier.padding(start = Spacing.xs))
-                    }
-                },
-                center = {
-                    Row(
-                        Modifier.testTag("hud-zone-center"),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(Spacing.xs),
-                    ) {
-                        Tip(stringResource(PlayerRes.string.player_previous)) {
-                            IconButton({ controller.perform(PlayerAction.Previous) }) {
-                                Icon(Icons.Default.SkipPrevious, stringResource(PlayerRes.string.player_previous))
-                            }
-                        }
-                        if (showQuickSkips && !c.live) {
-                            Tip(stringResource(PlayerRes.string.player_skip_back_10)) {
-                                IconButton({ controller.perform(PlayerAction.SeekBy(-SEEK_STEP_MS)) }, Modifier.testTag("hud-skip-back")) {
-                                    Icon(Icons.Default.Replay10, stringResource(PlayerRes.string.player_skip_back_10))
-                                }
-                            }
-                        }
-                        Tip(stringResource(if (es.playing) PlayerRes.string.player_pause else CoreRes.string.player_play)) {
-                            FilledIconButton(
-                                onClick = controller::togglePlay,
-                                modifier = Modifier.size(44.dp).testTag("hud-play-pause"),
-                                shape = RoundedCornerShape(barCorner),
-                                colors = IconButtonDefaults.filledIconButtonColors(
-                                    containerColor = MaterialTheme.colorScheme.primaryContainer,
-                                    contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
-                                ),
-                            ) {
-                                if (es.playing) {
-                                    Icon(Icons.Default.Pause, stringResource(PlayerRes.string.player_pause))
-                                } else {
-                                    Icon(Icons.Default.PlayArrow, stringResource(CoreRes.string.player_play))
-                                }
-                            }
-                        }
-                        if (showQuickSkips && !c.live) {
-                            Tip(stringResource(PlayerRes.string.player_skip_forward_10)) {
-                                IconButton({ controller.perform(PlayerAction.SeekBy(SEEK_STEP_MS)) }, Modifier.testTag("hud-skip-forward")) {
-                                    Icon(Icons.Default.Forward10, stringResource(PlayerRes.string.player_skip_forward_10))
-                                }
-                            }
-                        }
-                        Tip(stringResource(PlayerRes.string.player_next)) {
-                            IconButton({ controller.perform(PlayerAction.Next) }) {
-                                Icon(Icons.Default.SkipNext, stringResource(PlayerRes.string.player_next))
-                            }
-                        }
-                    }
-                },
-                right = {
-                    Row(Modifier.testTag("hud-zone-right"), verticalAlignment = Alignment.CenterVertically) {
-                        if (showAspectButton && !n.audioOnly) AspectRatioButton(c.videoScaleMode, onCycleScale)
-                        pickers()
-                        PanelButton(panelOpen, onPanel)
-                        if (!n.audioOnly) PipButton(onPip)
-                        FullscreenButton(fullscreen, onFullscreen)
-                    }
-                },
-            )
-        }
-    }
-}
-
-@Composable
-private fun HudSeekRow(
-    n: NowPlaying,
-    es: EngineState,
-    c: ControlState,
-    chapters: List<Chapter>,
-    segmentColors: Map<SegmentCategory, Long>,
-    bookmarks: List<Bookmark>,
-    timedBelow: List<Comment>,
-    preview: SeekPreview<ImageBitmap>?,
-    abLoop: AbLoop,
-    showRemainingTime: Boolean,
-    onToggleRemainingTime: () -> Unit,
-    controller: PlayerController,
-    onChapterSeek: () -> Unit,
-) {
-    Row(
-        Modifier.fillMaxWidth(),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
-    ) {
-        if (c.live) {
-            FilterChip(es.atLiveEdge, { controller.goLive() }, { Text(stringResource(PlayerRes.string.player_live)) })
-        } else {
-            Text(
-                formatTime(es.positionMillis),
-                Modifier.testTag("hud-time-current"),
-                style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"),
-                maxLines = 1,
-            )
-        }
+    val seekBar = @Composable { m: Modifier ->
         SeekBar(
             es.positionMillis,
             es.durationMillis,
@@ -565,7 +420,7 @@ private fun HudSeekRow(
                 if (chapterAt(ms, chapters) != chapterAt(es.positionMillis, chapters)) onChapterSeek()
                 controller.seekTo(ms)
             },
-            modifier = Modifier.weight(1f),
+            modifier = m,
             seekableStartMillis = es.seekableStartMillis,
             segmentColors = segmentColors,
             marks = bookmarks.map { it.positionMillis },
@@ -575,30 +430,124 @@ private fun HudSeekRow(
             loopEndMillis = abLoop.endMillis,
             source = n.item.source,
         )
-        if (!c.live) {
-            val endsAt = if (showRemainingTime) formatEndsAt(es.positionMillis, es.durationMillis, es.speed) else null
-            val remaining = formatRemainingTime(es.positionMillis, es.durationMillis)
-            val endText = if (showRemainingTime) {
-                if (endsAt != null) "$remaining · ${stringResource(PlayerRes.string.player_time_ends_at, endsAt)}" else remaining
-            } else {
-                formatTime(es.durationMillis ?: 0)
+    }
+    val place = @Composable { m: Modifier ->
+        Row(m, verticalAlignment = Alignment.CenterVertically) {
+            // why: the end of the item is the longest text of the bar, so it leaves the room to the sleep timer and the loop
+            val endsAt = sleep == SleepState.Off && abLoop.startMillis == null
+            HudTime(es, c.live, showRemainingTime, endsAt, if (narrow) MaterialTheme.typography.labelMedium else MaterialTheme.typography.labelLarge, onToggleRemainingTime, controller::goLive)
+            chapterAt(es.positionMillis, chapters)?.let {
+                BoxWithConstraints(Modifier.weight(1f, fill = false).padding(start = Spacing.xs)) {
+                    if (maxWidth >= with(LocalDensity.current) { PILL_MIN.toDp() }) HudChapterPill(it.title, onChapters)
+                }
             }
-            val toggleLabel = stringResource(if (showRemainingTime) PlayerRes.string.player_time_show_duration else PlayerRes.string.player_time_show_remaining)
-            val modeDescription = stringResource(if (showRemainingTime) PlayerRes.string.player_time_remaining else PlayerRes.string.player_time_duration)
-            Text(
-                endText,
-                Modifier
-                    .clip(MaterialTheme.shapes.small)
-                    .clickable(onClickLabel = toggleLabel, role = Role.Button, onClick = onToggleRemainingTime)
-                    .semantics { stateDescription = modeDescription }
-                    .padding(horizontal = 6.dp, vertical = 4.dp)
-                    .testTag("hud-time-end"),
-                style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"),
-                maxLines = 1,
+            if (sleep != SleepState.Off) {
+                Text(
+                    sleepLabel,
+                    Modifier.padding(start = Spacing.sm).semantics { contentDescription = sleepDescription },
+                    maxLines = 1,
+                    style = MaterialTheme.typography.labelMedium,
+                )
+            }
+            AbLoopChip(abLoop, onClearAbLoop, Modifier.padding(start = Spacing.xs))
+        }
+    }
+    // why: do not clip this container, because SeekBar draws frame previews, moment cards and comment heat above its bounds
+    Column(
+        modifier
+            .fillMaxWidth()
+            .barGround()
+            .testTag("player-hud-bottom")
+            .pointerHoverIcon(PointerIcon.Default)
+            .pointerInput(Unit) { detectTapGestures {} }
+            .padding(horizontal = if (narrow) Spacing.xs else Spacing.md),
+    ) {
+        if (narrow) {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                place(Modifier.weight(1f).padding(start = Spacing.md))
+                PanelButton(panelOpen, onPanel)
+                FullscreenButton(fullscreen, onFullscreen)
+            }
+            seekBar(Modifier.padding(horizontal = Spacing.md))
+        } else {
+            seekBar(Modifier.padding(horizontal = Spacing.xs))
+            ThreeZoneRow(
+                left = {
+                    Row(Modifier.testTag("hud-zone-left"), verticalAlignment = Alignment.CenterVertically) {
+                        VolumeControl(c, controller, slider = roomy, touch = touch)
+                        place(Modifier.weight(1f, fill = false).padding(horizontal = Spacing.sm))
+                    }
+                },
+                center = {
+                    Row(
+                        Modifier.testTag("hud-zone-center"),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
+                    ) {
+                        BarButton(Icons.Default.SkipPrevious, stringResource(PlayerRes.string.player_previous), { controller.perform(PlayerAction.Previous) })
+                        if (roomy && !c.live) {
+                            BarButton(Icons.Default.Replay10, stringResource(PlayerRes.string.player_skip_back_10), { controller.perform(PlayerAction.SeekBy(-SEEK_STEP_MS)) }, Modifier.testTag("hud-skip-back"))
+                        }
+                        PlayButton(es.playing, PLAY_BAR, 18.dp, controller::togglePlay)
+                        if (roomy && !c.live) {
+                            BarButton(Icons.Default.Forward10, stringResource(PlayerRes.string.player_skip_forward_10), { controller.perform(PlayerAction.SeekBy(SEEK_STEP_MS)) }, Modifier.testTag("hud-skip-forward"))
+                        }
+                        BarButton(Icons.Default.SkipNext, stringResource(PlayerRes.string.player_next), { controller.perform(PlayerAction.Next) })
+                    }
+                },
+                right = {
+                    Row(Modifier.testTag("hud-zone-right"), verticalAlignment = Alignment.CenterVertically) {
+                        if (roomy && fullscreen && !n.audioOnly) AspectRatioButton(c.videoScaleMode, onCycleScale)
+                        pickers()
+                        PanelButton(panelOpen, onPanel)
+                        if (!n.audioOnly) PipButton(onPip)
+                        FullscreenButton(fullscreen, onFullscreen)
+                    }
+                },
+                modifier = Modifier.padding(bottom = Spacing.sm),
             )
         }
     }
 }
+
+// why: a chapter's name cut to a letter or two says nothing, so a bar with less room than this leaves the pill out
+private val PILL_MIN = 112.sp
+
+/**
+ * The position and the length ("12:30 / 24:00"); a press on the length swaps it with the time left and, with [endsAt], when that ends. What has no room is
+ * left out whole: first when it ends, then the position, which the seek bar shows too. A live item has its chip here.
+ */
+@Composable
+private fun HudTime(es: EngineState, live: Boolean, showRemaining: Boolean, endsAt: Boolean, style: TextStyle, onToggle: () -> Unit, onLive: () -> Unit) {
+    if (live) return FilterChip(es.atLiveEdge, onLive, { Text(stringResource(PlayerRes.string.player_live)) })
+    val figures = style.copy(fontFeatureSettings = "tnum")
+    val end = if (showRemaining) formatRemainingTime(es.positionMillis, es.durationMillis) else formatTime(es.durationMillis ?: 0)
+    val ending = if (showRemaining && endsAt) formatEndsAt(es.positionMillis, es.durationMillis, es.speed)?.let { "$end · ${stringResource(PlayerRes.string.player_time_ends_at, it)}" } else null
+    val toggleLabel = stringResource(if (showRemaining) PlayerRes.string.player_time_show_duration else PlayerRes.string.player_time_show_remaining)
+    val mode = stringResource(if (showRemaining) PlayerRes.string.player_time_remaining else PlayerRes.string.player_time_duration)
+    val position = formatTime(es.positionMillis)
+    val measurer = rememberTextMeasurer()
+    BoxWithConstraints {
+        val target = with(LocalDensity.current) { Sizes.touchTarget.roundToPx() }
+        val room = constraints.maxWidth - measurer.measure(position + TIME_BREAK, figures).size.width
+        val beside = listOfNotNull(ending, end).firstOrNull { maxOf(target, measurer.measure(it, figures, softWrap = false, maxLines = 1).size.width) <= room }
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            if (beside != null) {
+                Text(position, Modifier.testTag("hud-time-current"), style = figures, maxLines = 1)
+                Text(TIME_BREAK, Modifier.clearAndSetSemantics {}, style = figures, maxLines = 1)
+            }
+            Box(
+                Modifier.sizeIn(minWidth = Sizes.touchTarget, minHeight = Sizes.touchTarget).clip(MaterialTheme.shapes.small)
+                    .clickable(onClickLabel = toggleLabel, role = Role.Button, onClick = onToggle)
+                    .semantics { stateDescription = mode }
+                    .testTag("hud-time-end"),
+                contentAlignment = Alignment.CenterStart,
+            ) { Text(beside ?: end, style = figures, softWrap = false, maxLines = 1) }
+        }
+    }
+}
+
+private const val TIME_BREAK = " / "
 
 @Composable
 private fun ThreeZoneRow(
@@ -653,6 +602,7 @@ private fun HudChapterPill(
     val open = stringResource(PlayerRes.string.player_open_chapters)
     Surface(
         modifier = modifier
+            .minimumInteractiveComponentSize()
             .heightIn(min = 36.dp)
             .clip(CircleShape)
             .clickable(onClickLabel = open, role = Role.Button, onClick = onClick)
@@ -688,7 +638,7 @@ private fun AbLoopChip(abLoop: AbLoop, onClear: () -> Unit, modifier: Modifier =
         stringResource(PlayerRes.string.player_ab_loop_pending, formatTime(start))
     }
     Surface(
-        modifier = modifier.clip(CircleShape).clickable(onClick = onClear).testTag("hud-ab-loop"),
+        modifier = modifier.minimumInteractiveComponentSize().clip(CircleShape).clickable(onClick = onClear).testTag("hud-ab-loop"),
         shape = CircleShape,
         color = MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.92f),
         contentColor = MaterialTheme.colorScheme.onTertiaryContainer,
@@ -848,28 +798,42 @@ private fun FullscreenButton(fullscreen: Boolean, onFullscreen: () -> Unit) {
     }
 }
 
+/**
+ * Mute and, with [slider], the volume beside it: out while the pointer or the keyboard is on the control, and always for a finger. While it is in, the
+ * control itself is the volume to a screen reader, whose cursor is neither.
+ */
 @Composable
-private fun VolumeControl(c: ControlState, controller: PlayerController, slider: Boolean) {
-    Tip(stringResource(if (c.muted) PlayerRes.string.player_unmute else PlayerRes.string.player_mute)) {
-        IconButton(controller::toggleMute) {
-            if (c.muted) {
-                Icon(Icons.AutoMirrored.Filled.VolumeOff, stringResource(PlayerRes.string.player_unmute))
-            } else {
-                Icon(Icons.AutoMirrored.Filled.VolumeUp, stringResource(PlayerRes.string.player_mute))
+private fun VolumeControl(c: ControlState, controller: PlayerController, slider: Boolean, touch: Boolean) {
+    val reduce = reduceMotion()
+    val over = remember { MutableInteractionSource() }
+    val hovered by over.collectIsHoveredAsState()
+    val drag = remember { MutableInteractionSource() }
+    val dragged by drag.collectIsDraggedAsState()
+    var focused by remember { mutableStateOf(false) }
+    val out = slider && (touch || hovered || focused || dragged)
+    val volume = stringResource(PlayerRes.string.player_volume)
+    val spoken = if (out) {
+        Modifier
+    } else {
+        Modifier.semantics {
+            contentDescription = volume
+            progressBarRangeInfo = ProgressBarRangeInfo(c.volume, 0f..1f)
+            setProgress {
+                controller.setVolume(it.coerceIn(0f, 1f))
+                true
             }
         }
     }
-    if (slider) {
-        val label = stringResource(PlayerRes.string.player_volume)
-        Slider(
-            c.volume,
-            controller::setVolume,
-            Modifier.width(84.dp).semantics { contentDescription = label },
-            colors = SliderDefaults.colors(
-                thumbColor = MaterialTheme.colorScheme.primary,
-                activeTrackColor = MaterialTheme.colorScheme.primary,
-            ),
-        )
+    Row(Modifier.hoverable(over).onFocusChanged { focused = it.hasFocus }.testTag("hud-volume").then(spoken), verticalAlignment = Alignment.CenterVertically) {
+        val label = stringResource(if (c.muted) PlayerRes.string.player_unmute else PlayerRes.string.player_mute)
+        BarButton(if (c.muted) Icons.AutoMirrored.Filled.VolumeOff else Icons.AutoMirrored.Filled.VolumeUp, label, controller::toggleMute)
+        AnimatedVisibility(
+            out,
+            enter = if (reduce) EnterTransition.None else fadeIn() + expandHorizontally(),
+            exit = if (reduce) ExitTransition.None else shrinkHorizontally() + fadeOut(),
+        ) {
+            Slider(c.volume, controller::setVolume, Modifier.width(84.dp).testTag("hud-volume-slider").semantics { contentDescription = volume }, interactionSource = drag)
+        }
     }
     if (c.volumeBoost > 1.01f && !c.muted) {
         Text(
@@ -1033,17 +997,12 @@ private fun HudOverlayPanelContent(
             Modifier.fillMaxWidth().padding(start = Spacing.sm, end = Spacing.xs, top = Spacing.xs, bottom = Spacing.xs),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            ConnectedTabs(
-                tabs = tabs.mapIndexed { i, tab ->
-                    ConnectedTab(
-                        label = tabLabels[i],
-                        icon = drawerTabIcon(tab),
-                        modifier = Modifier.testTag("hud-drawer-tab-${tab.name.lowercase()}"),
-                    )
-                },
+            ChipTabs(
+                tabs.mapIndexed { i, tab -> ChipTab(tabLabels[i], Modifier.testTag("hud-drawer-tab-${tab.name.lowercase()}")) },
                 selected = tabs.indexOf(current).coerceAtLeast(0),
                 onSelect = { onSelectTab(tabs[it]) },
                 modifier = Modifier.weight(1f),
+                contentPadding = PaddingValues(horizontal = Spacing.sm),
             )
             if (showClose) {
                 Tip(stringResource(CoreRes.string.common_close)) {
@@ -1119,13 +1078,6 @@ private fun drawerTabLabel(tab: PlayerDrawerTab) = when (tab) {
     PlayerDrawerTab.SUBTITLES -> CoreRes.string.player_subtitles
     PlayerDrawerTab.CHAPTERS -> PlayerRes.string.player_chapters
     PlayerDrawerTab.QUEUE -> CoreRes.string.queue_title
-}
-
-private fun drawerTabIcon(tab: PlayerDrawerTab): ImageVector = when (tab) {
-    PlayerDrawerTab.OPTIONS -> Icons.Default.Settings
-    PlayerDrawerTab.SUBTITLES -> Icons.Default.ClosedCaption
-    PlayerDrawerTab.CHAPTERS -> Icons.AutoMirrored.Filled.List
-    PlayerDrawerTab.QUEUE -> Icons.AutoMirrored.Filled.QueueMusic
 }
 
 fun availableDrawerTabs(subtitlesMenu: Boolean, hasChapters: Boolean): List<PlayerDrawerTab> = buildList {

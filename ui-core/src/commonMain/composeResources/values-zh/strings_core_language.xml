@@ -1,4 +1,4 @@
 <resources>
-    <string name="lang_title">语言</string>
+    <string name="lang_title">应用语言</string>
     <string name="lang_hint">应用的显示语言</string>
 </resources>

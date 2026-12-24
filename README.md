@@ -41,6 +41,7 @@ Prebuilt packages for every supported platform are published on [GitHub Releases
 |---|---|---|---|
 | Android | 10 or later | arm64-v8a, armeabi-v7a, x86_64, x86 | Material 3 |
 | Linux | Flatpak | x64, arm64 | Material 3 |
+| Linux, no Flatpak | glibc 2.39 or later (Ubuntu 24.04, Fedora 40, Debian 13) | x64, arm64 | Material 3 |
 | Windows | 10 or later | x64 | Material 3 |
 | macOS | 11 or later | Apple silicon, Intel | Material 3 |
 
@@ -59,6 +60,7 @@ You can also install directly from [GitHub Releases](https://github.com/marcosfa
 | Platform | Package & Setup |
 |---|---|
 | Linux | `tyba-<version>-linux-x64.flatpak` or `tyba-<version>-linux-arm64.flatpak` — install with `flatpak install --user tyba-*.flatpak` |
+| Linux, no Flatpak | `tyba-<version>-linux-x64.AppImage` or `tyba-<version>-linux-arm64.AppImage` — make it executable (`chmod +x`) and open it. It runs without a sandbox and keeps its library apart from the Flatpak's |
 | Windows 10+ (x64) | `.msi` installer |
 | macOS 11+ | `.dmg` containing `Tyba.app` (`macos-arm64` for Apple Silicon or `macos-x64` for Intel). Playback requires Homebrew's mpv: `brew install mpv` |
 
@@ -125,6 +127,7 @@ Requires JDK 25 and the Android SDK (`local.properties` with `sdk.dir`).
 ./gradlew :desktopApp:run             # desktop app
 ./gradlew :androidApp:assembleDebug   # APK in androidApp/build/outputs/apk/debug
 sh scripts/package/flatpak.sh         # build, install and run the Flatpak (--bundle writes build/tyba.flatpak)
+TYBA_APPIMAGE_DEPS=1 sh scripts/package/appimage.sh tyba.AppImage   # on Ubuntu 24.04: the AppImage
 ./gradlew :desktopApp:packageReleaseDistributionForCurrentOS   # on Windows or macOS: the MSI or DMG of that OS
 ```
 

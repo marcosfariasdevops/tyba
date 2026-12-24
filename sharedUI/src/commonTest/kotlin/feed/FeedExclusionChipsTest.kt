@@ -1,8 +1,5 @@
 package io.gitlab.marcosfariasdev.tyba.sharedui.feed
 
-import androidx.compose.ui.semantics.SemanticsProperties
-import androidx.compose.ui.semantics.getOrNull
-import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.hasAnyAncestor
@@ -30,6 +27,9 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.testDatabase
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.groups.AutoCategoryPref
 import io.gitlab.marcosfariasdev.tyba.sharedui.TestHost
 import io.gitlab.marcosfariasdev.tyba.sharedui.UiTest
+import io.gitlab.marcosfariasdev.tyba.sharedui.filter.Polarity
+import io.gitlab.marcosfariasdev.tyba.sharedui.filter.filterHolds
+import io.gitlab.marcosfariasdev.tyba.sharedui.filter.pickFilter
 import io.gitlab.marcosfariasdev.tyba.sharedui.runComposeUiTest
 import io.gitlab.marcosfariasdev.tyba.sharedui.testGraph
 import io.gitlab.marcosfariasdev.tyba.sharedui.testShell
@@ -40,7 +40,7 @@ import kotlinx.coroutines.runBlocking
 import org.jetbrains.compose.resources.getString
 import kotlin.test.Test
 
-/** #736 and #1463: the filter editor excludes types, frequencies, categories and groups through explicit Include/Exclude choices. */
+/** #736 and #1463: the filter editor hides types, frequencies, categories and groups with its switch on Hide. */
 @OptIn(ExperimentalTestApi::class)
 class FeedExclusionChipsTest : UiTest() {
     private val day = 24 * 60 * 60 * 1000L
@@ -81,70 +81,60 @@ class FeedExclusionChipsTest : UiTest() {
         val lib = seeded()
         setContent { TestHost(lib, shell = testShell(rail = true)) { FeedScreen({}, onOpenSubscriptions = {}) } }
         openEditor()
-        waitUntilAtLeastOneExists(hasTestTag("feed-filter-type-PODCAST-exclude"))
-        onNodeWithTag("feed-filter-type-PODCAST-exclude").performScrollTo().performClick()
+        waitUntilAtLeastOneExists(hasTestTag("feed-filter-type-PODCAST"))
+        pickFilter("feed-filter-type-PODCAST", Polarity.EXCLUDE)
         applyEditor()
         waitUntil { onAllNodes(hasContentDescription("Pod upload", substring = true)).fetchSemanticsNodes().isEmpty() }
         onNode(hasContentDescription("Vid upload", substring = true)).assertExists()
         waitUntilAtLeastOneExists(hasTestTag("feed-active-type-PODCAST"))
-        onNode(hasText("Exclude: Podcast") and hasAnyAncestor(hasTestTag("feed-active-type-PODCAST")), useUnmergedTree = true).assertExists()
+        onNode(hasText("No Podcasts") and hasAnyAncestor(hasTestTag("feed-active-type-PODCAST")), useUnmergedTree = true).assertExists()
 
         onNodeWithTag("feed-active-type-PODCAST").performClick()
         waitUntil { onAllNodes(hasContentDescription("Pod upload", substring = true)).fetchSemanticsNodes().isNotEmpty() }
         waitUntil { onAllNodesWithTag("feed-active-type-PODCAST").fetchSemanticsNodes().isEmpty() }
     }
 
-    @Test fun frequencyRowsOfferExplicitIncludeAndExcludeAndExcludedChipsReadExcludePrefix() = runComposeUiTest(1600, 900) {
+    @Test fun aHiddenFrequencyLeavesTheListAndItsAppliedChipSaysNo() = runComposeUiTest(1600, 900) {
         val lib = seeded()
         setContent { TestHost(lib, shell = testShell(rail = true)) { FeedScreen({}, onOpenSubscriptions = {}) } }
         openEditor()
         waitUntilAtLeastOneExists(hasTestTag("feed-filter-frequency-DAILY"))
-        onNode(hasText("Include") and hasAnyAncestor(hasTestTag("feed-filter-frequency-DAILY")), useUnmergedTree = true).assertExists()
-        onNode(hasText("Exclude") and hasAnyAncestor(hasTestTag("feed-filter-frequency-DAILY")), useUnmergedTree = true).assertExists()
-        onNodeWithTag("feed-filter-frequency-DAILY-exclude").performScrollTo().performClick()
+        pickFilter("feed-filter-frequency-DAILY", Polarity.EXCLUDE)
         applyEditor()
         waitUntil { onAllNodes(hasContentDescription("Vid upload", substring = true)).fetchSemanticsNodes().isEmpty() }
         onNode(hasContentDescription("Pod upload", substring = true)).assertExists()
         waitUntilAtLeastOneExists(hasTestTag("feed-active-frequency-DAILY"))
-        onNode(hasText("Exclude: Daily") and hasAnyAncestor(hasTestTag("feed-active-frequency-DAILY")), useUnmergedTree = true).assertExists()
+        onNode(hasText("No Daily") and hasAnyAncestor(hasTestTag("feed-active-frequency-DAILY")), useUnmergedTree = true).assertExists()
     }
 
-    @Test fun categoryRowsOfferExplicitIncludeAndExcludeAndExcludedChipsReadExcludePrefix() = runComposeUiTest(1600, 900) {
+    @Test fun aHiddenCategoryLeavesTheListAndItsAppliedChipSaysNo() = runComposeUiTest(1600, 900) {
         val lib = seeded()
         setContent { TestHost(lib, shell = testShell(rail = true)) { FeedScreen({}, onOpenSubscriptions = {}) } }
         openEditor()
         waitUntilAtLeastOneExists(hasTestTag("feed-filter-category-Gaming"))
-        onNode(hasText("Include") and hasAnyAncestor(hasTestTag("feed-filter-category-Gaming")), useUnmergedTree = true).assertExists()
-        onNode(hasText("Exclude") and hasAnyAncestor(hasTestTag("feed-filter-category-Gaming")), useUnmergedTree = true).assertExists()
-        onNodeWithTag("feed-filter-category-Gaming-exclude").performScrollTo().performClick()
+        pickFilter("feed-filter-category-Gaming", Polarity.EXCLUDE)
         applyEditor()
         waitUntil { onAllNodes(hasContentDescription("Vid upload", substring = true)).fetchSemanticsNodes().isEmpty() }
         onNode(hasContentDescription("Pod upload", substring = true)).assertExists()
         waitUntilAtLeastOneExists(hasTestTag("feed-active-category-Gaming"))
-        onNode(hasText("Exclude: Gaming") and hasAnyAncestor(hasTestTag("feed-active-category-Gaming")), useUnmergedTree = true).assertExists()
+        onNode(hasText("No Gaming") and hasAnyAncestor(hasTestTag("feed-active-category-Gaming")), useUnmergedTree = true).assertExists()
     }
 
-    @Test fun groupRowsOfferExplicitIncludeAndExcludeAndExcludedGroupChipUsesItsName() = runComposeUiTest(1600, 900) {
+    @Test fun aHiddenGroupLeavesTheListAndItsAppliedChipUsesItsName() = runComposeUiTest(1600, 900) {
         val lib = seeded()
         val favorites = runBlocking { lib.db.groups().list() }.first { it.name == "Favorites" }.id
         setContent { TestHost(lib, shell = testShell(rail = true)) { FeedScreen({}, onOpenSubscriptions = {}) } }
         openEditor()
         waitUntilAtLeastOneExists(hasTestTag("feed-filter-group-$favorites"))
-        onNode(hasText("Include") and hasAnyAncestor(hasTestTag("feed-filter-group-$favorites")), useUnmergedTree = true).assertExists()
-        onNode(hasText("Exclude") and hasAnyAncestor(hasTestTag("feed-filter-group-$favorites")), useUnmergedTree = true).assertExists()
-        onNodeWithTag("feed-filter-group-$favorites-exclude").performScrollTo().performClick()
+        pickFilter("feed-filter-group-$favorites", Polarity.EXCLUDE)
         applyEditor()
         waitUntil { onAllNodes(hasContentDescription("Vid upload", substring = true)).fetchSemanticsNodes().isEmpty() }
         onNode(hasContentDescription("Pod upload", substring = true)).assertExists()
         waitUntilAtLeastOneExists(hasTestTag("feed-active-group-$favorites"))
-        onNode(hasText("Exclude: Favorites") and hasAnyAncestor(hasTestTag("feed-active-group-$favorites")), useUnmergedTree = true).assertExists()
+        onNode(hasText("No Favorites") and hasAnyAncestor(hasTestTag("feed-active-group-$favorites")), useUnmergedTree = true).assertExists()
 
         onNodeWithTag("feed-active-group-$favorites").performClick()
         waitUntil { onAllNodes(hasContentDescription("Vid upload", substring = true)).fetchSemanticsNodes().isNotEmpty() }
-    }
-
-    private fun ComposeUiTest.waitForChecked(tag: String) = waitUntil {
-        onAllNodesWithTag(tag).fetchSemanticsNodes().any { it.config.getOrNull(SemanticsProperties.ToggleableState) == ToggleableState.On }
     }
 
     @Test fun excludingFromALongPressedTypeRowsDialogEditsTheDraftAndNotTheList() = runComposeUiTest(1600, 900) {
@@ -156,7 +146,7 @@ class FeedExclusionChipsTest : UiTest() {
         waitUntilAtLeastOneExists(hasTestTag("chip-channels-dialog"))
         onNodeWithTag("chip-tag-action").performClick()
 
-        waitForChecked("feed-filter-type-PODCAST-exclude")
+        waitUntil { filterHolds("feed-filter-type-PODCAST", Polarity.EXCLUDE) }
         onNodeWithTag("chip-channels-dialog").assertDoesNotExist()
         onNode(hasContentDescription("Pod upload", substring = true)).assertExists()
         onNodeWithTag("feed-active-type-PODCAST").assertDoesNotExist()
@@ -176,7 +166,7 @@ class FeedExclusionChipsTest : UiTest() {
         onNodeWithTag("chip-tag-action").assertExists()
     }
 
-    @Test fun theInspectCustomActionOpensAGroupRowsChannelsDialog() = runComposeUiTest(1600, 900) {
+    @Test fun theInspectCustomActionOpensAGroupChipsChannelsDialog() = runComposeUiTest(1600, 900) {
         val lib = seeded()
         val favorites = runBlocking { lib.db.groups().list() }.first { it.name == "Favorites" }.id
         val inspect = runBlocking { getString(CoreRes.string.groups_channels) }
@@ -186,7 +176,7 @@ class FeedExclusionChipsTest : UiTest() {
         onNodeWithTag("feed-filter-group-$favorites").performCustomAccessibilityActionWithLabel(inspect)
         waitUntilAtLeastOneExists(hasTestTag("chip-channels-dialog"))
         onNodeWithTag("chip-tag-action").performClick()
-        waitForChecked("feed-filter-group-$favorites-exclude")
+        waitUntil { filterHolds("feed-filter-group-$favorites", Polarity.EXCLUDE) }
     }
 
     @Test fun onlyOneGroupCanBeIncludedAtATime() = runComposeUiTest(1600, 900) {
@@ -196,9 +186,9 @@ class FeedExclusionChipsTest : UiTest() {
         val talk = groups.first { it.name == "Talk" }.id
         setContent { TestHost(lib, shell = testShell(rail = true)) { FeedScreen({}, onOpenSubscriptions = {}) } }
         openEditor()
-        waitUntilAtLeastOneExists(hasTestTag("feed-filter-group-$favorites-include"))
-        onNodeWithTag("feed-filter-group-$favorites-include").performScrollTo().performClick()
-        onNodeWithTag("feed-filter-group-$talk-include").performScrollTo().performClick()
+        waitUntilAtLeastOneExists(hasTestTag("feed-filter-group-$favorites"))
+        pickFilter("feed-filter-group-$favorites")
+        pickFilter("feed-filter-group-$talk")
         applyEditor()
         waitUntilAtLeastOneExists(hasTestTag("feed-active-group-$talk"))
         onNodeWithTag("feed-active-group-$favorites").assertDoesNotExist()

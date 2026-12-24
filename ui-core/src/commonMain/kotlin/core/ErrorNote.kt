@@ -40,7 +40,7 @@ fun errorSummary(text: String): String = text.lineSequence().map { it.trim() }.f
 @Composable
 fun ErrorNote(full: String, summary: String = errorSummary(full), onRetry: (() -> Unit)? = null, tag: String = "error-note") {
     var details by remember { mutableStateOf(false) }
-    Column(Modifier.groupTile().testTag(tag).padding(start = Spacing.gutter, end = Spacing.sm, top = Spacing.md)) {
+    Column(Modifier.groupTile().testTag(tag).padding(start = TileInset, end = Spacing.sm, top = Spacing.md)) {
         Text(summary, Modifier.padding(end = Spacing.sm), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.error, maxLines = SUMMARY_LINES, overflow = TextOverflow.Ellipsis)
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) {
             TextButton({ details = true }, Modifier.testTag("$tag-details")) { Text(stringResource(CoreRes.string.error_details)) }
@@ -50,6 +50,15 @@ fun ErrorNote(full: String, summary: String = errorSummary(full), onRetry: (() -
     if (details) {
         ErrorDetailsDialog(full, tag) { details = false }
     }
+}
+
+/** Details for the [full] text of an error whose [errorSummary] alone is shown; nothing when that is all of it. Tagged "[tag]-details". */
+@Composable
+fun ErrorDetailsButton(full: String, tag: String) {
+    if (errorSummary(full) == full.trim()) return
+    var details by remember { mutableStateOf(false) }
+    TextButton({ details = true }, Modifier.testTag("$tag-details")) { Text(stringResource(CoreRes.string.error_details)) }
+    if (details) ErrorDetailsDialog(full, tag) { details = false }
 }
 
 /** Adaptive dialog displaying the full [full] error text with a Copy action, tagged `$tag-dialog` and `$tag-copy`. */

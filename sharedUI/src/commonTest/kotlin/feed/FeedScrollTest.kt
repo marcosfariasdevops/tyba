@@ -83,6 +83,27 @@ class FeedScrollTest : UiTest() {
         onNode(card("Video 24")).assertIsDisplayed()
     }
 
+    @Test fun aReaderAtTheNewestCardBelowItsDaysHeaderFollowsNewerItems() = runComposeUiTest {
+        showFeed()
+        onNode(hasScrollToIndexAction()).performScrollToIndex(1)
+        waitForIdle()
+        addFresh()
+        waitUntil(timeoutMillis = 15_000) { onAllNodes(card("Fresh upload")).fetchSemanticsNodes().isNotEmpty() }
+        onNode(card("Fresh upload")).assertIsDisplayed()
+    }
+
+    @Test fun aReaderAtTheSecondOfRowsOfOneCardStaysWhereTheyAre() = runComposeUiTest(320, 700) {
+        runBlocking { lib.prefs.set(LayoutScreen.FEED.pref, FeedDensity()) }
+        showFeed()
+        onNode(hasScrollToIndexAction()).performScrollToIndex(1)
+        waitForIdle()
+        addFresh()
+        threads.run { delay(1_000) }
+        waitForIdle()
+        assertTrue(onAllNodes(card("Fresh upload")).fetchSemanticsNodes().isEmpty())
+        onNode(card("Video 1,")).assertIsDisplayed()
+    }
+
     @Test fun anImportGoesToTheNewestItems() = runComposeUiTest {
         showFeed()
         onNode(hasScrollToIndexAction()).performScrollToIndex(25)

@@ -48,6 +48,7 @@ private const val FEED_PICKS =
         "AND (:anyType OR CASE WHEN $SERIES_ROW THEN :series ELSE f.type IN (:types) END) " +
         "AND (:anyExcludedType OR NOT CASE WHEN $SERIES_ROW THEN :excludedSeries ELSE f.type IN (:excludedTypes) END) " +
         "AND (:anySource OR f.source IN (:sources)) " +
+        "AND (:anyExcludedSource OR f.source NOT IN (:excludedSources)) " +
         "AND (:anyFrequency OR (SELECT $FREQUENCY_OF_GAP FROM subscriptions s WHERE s.source = f.source AND s.creatorId = f.creatorId) IN (:frequencies)) " +
         "AND (:anyExcludedFrequency OR COALESCE((SELECT $FREQUENCY_OF_GAP FROM subscriptions s WHERE s.source = f.source AND s.creatorId = f.creatorId), '') NOT IN (:excludedFrequencies)) " +
         "AND (:anyText OR NOT EXISTS (SELECT 1 FROM json_each(:text) w WHERE $ROW_TEXTS NOT GLOB w.value))"
@@ -144,6 +145,8 @@ public interface FeedDao {
         excludedSeries: Boolean,
         anySource: Boolean,
         sources: List<String>,
+        anyExcludedSource: Boolean,
+        excludedSources: List<String>,
         showShorts: Boolean,
         showLives: Boolean,
         showMembersOnly: Boolean,
@@ -184,6 +187,8 @@ public interface FeedDao {
         excludedSeries: Boolean,
         anySource: Boolean,
         sources: List<String>,
+        anyExcludedSource: Boolean,
+        excludedSources: List<String>,
         showShorts: Boolean,
         showLives: Boolean,
         showMembersOnly: Boolean,
@@ -221,6 +226,8 @@ public interface FeedDao {
         excludedSeries: Boolean,
         anySource: Boolean,
         sources: List<String>,
+        anyExcludedSource: Boolean,
+        excludedSources: List<String>,
         showShorts: Boolean,
         showLives: Boolean,
         showMembersOnly: Boolean,
@@ -260,6 +267,8 @@ public interface FeedDao {
         excludedSeries: Boolean,
         anySource: Boolean,
         sources: List<String>,
+        anyExcludedSource: Boolean,
+        excludedSources: List<String>,
         showShorts: Boolean,
         showLives: Boolean,
         showMembersOnly: Boolean,
@@ -301,6 +310,8 @@ public interface FeedDao {
         excludedSeries: Boolean,
         anySource: Boolean,
         sources: List<String>,
+        anyExcludedSource: Boolean,
+        excludedSources: List<String>,
         showShorts: Boolean,
         showLives: Boolean,
         showMembersOnly: Boolean,
@@ -340,6 +351,8 @@ public interface FeedDao {
         excludedSeries: Boolean,
         anySource: Boolean,
         sources: List<String>,
+        anyExcludedSource: Boolean,
+        excludedSources: List<String>,
         showShorts: Boolean,
         showLives: Boolean,
         showMembersOnly: Boolean,

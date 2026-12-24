@@ -43,6 +43,7 @@
 |---|---|---|---|
 | Android | 10 或更高 | arm64-v8a、armeabi-v7a、x86_64、x86 | Material 3 |
 | Linux | Flatpak | x64, arm64 | Material 3 |
+| Linux（无 Flatpak） | glibc 2.39 或更高（Ubuntu 24.04、Fedora 40、Debian 13） | x64、arm64 | Material 3 |
 | Windows | 10 或更高 | x64 | Material 3 |
 | macOS | 11 或更高 | Apple 芯片、Intel | Material 3 |
 
@@ -61,6 +62,7 @@
 | 平台 | 安装包与说明 |
 |---|---|
 | Linux | `tyba-<版本>-linux-x64.flatpak` 或 `tyba-<版本>-linux-arm64.flatpak` — 使用 `flatpak install --user tyba-*.flatpak` 安装 |
+| Linux（无 Flatpak） | `tyba-<版本>-linux-x64.AppImage` 或 `tyba-<版本>-linux-arm64.AppImage` — 赋予执行权限（`chmod +x`）后打开。它不在沙盒中运行，媒体库与 Flatpak 版分开保存 |
 | Windows 10+（x64） | `.msi` 安装程序 |
 | macOS 11+ | 包含 `Tyba.app` 的 `.dmg`（Apple 芯片选 `macos-arm64`，Intel 选 `macos-x64`）。播放需要 Homebrew 的 mpv：`brew install mpv` |
 
@@ -133,6 +135,7 @@
 ./gradlew :desktopApp:run             # 桌面应用
 ./gradlew :androidApp:assembleDebug   # APK 位于 androidApp/build/outputs/apk/debug
 sh scripts/package/flatpak.sh         # 构建、安装并运行 Flatpak（--bundle 输出 build/tyba.flatpak）
+TYBA_APPIMAGE_DEPS=1 sh scripts/package/appimage.sh tyba.AppImage   # 在 Ubuntu 24.04 上：AppImage
 ./gradlew :desktopApp:packageReleaseDistributionForCurrentOS   # 在 Windows 或 macOS 上：生成该系统的 MSI 或 DMG
 ```
 

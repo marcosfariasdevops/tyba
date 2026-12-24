@@ -10,7 +10,6 @@ import androidx.compose.ui.test.rightClick
 import androidx.compose.ui.test.waitUntilAtLeastOneExists
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.EntryRef
-import io.gitlab.marcosfariasdev.tyba.extensionapi.ItemKind
 import io.gitlab.marcosfariasdev.tyba.extensionapi.SizedImage
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ThumbnailVariant
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.FeedDensity
@@ -115,15 +114,14 @@ class FeedCardArtTest : UiTest() {
         assertEquals(variants, item.thumbnailVariants)
     }
 
-    @Test fun aPortraitCardNamesItsFamilyOnceAndOnlyInAListOfSeveral() {
+    @Test fun aCardNamesItsFamilyUnlessItIsAPlainVideoOrTheListIsOneFamily() {
         val episode = entry(ContentType.VIDEO)
         assertEquals(FeedKind.SERIES, badgeFamily(episode, series = true, presented = FeedKind.DYNAMIC))
         assertEquals(FeedKind.COMICS, badgeFamily(entry(ContentType.COMIC), series = false, presented = FeedKind.DYNAMIC))
-        // why: the thumbnail of a whole series has the series badge of its own, which names no comic
-        assertNull(badgeFamily(episode.copy(kind = ItemKind.SERIES), series = true, presented = FeedKind.DYNAMIC))
-        assertEquals(FeedKind.COMICS, badgeFamily(entry(ContentType.COMIC).copy(kind = ItemKind.SERIES), series = false, presented = FeedKind.DYNAMIC))
-        assertNull(badgeFamily(episode, series = true, presented = FeedKind.SERIES))
+        assertEquals(FeedKind.MUSIC, badgeFamily(entry(ContentType.MUSIC), series = false, presented = FeedKind.DYNAMIC))
+        assertEquals(FeedKind.PODCASTS, badgeFamily(entry(ContentType.PODCAST), series = false, presented = FeedKind.DYNAMIC))
         assertNull(badgeFamily(episode, series = false, presented = FeedKind.DYNAMIC))
-        assertNull(badgeFamily(entry(ContentType.MUSIC), series = false, presented = FeedKind.DYNAMIC))
+        assertNull(badgeFamily(entry(ContentType.LIVE), series = false, presented = FeedKind.DYNAMIC))
+        assertNull(badgeFamily(episode, series = true, presented = FeedKind.SERIES))
     }
 }

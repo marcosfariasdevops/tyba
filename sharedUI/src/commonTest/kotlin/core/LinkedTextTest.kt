@@ -7,7 +7,6 @@ import androidx.compose.ui.platform.UriHandler
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.onAllNodesWithText
-import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.LinkContext
@@ -140,8 +139,8 @@ class LinkedTextTest : UiTest() {
         onNodeWithText("https://claims.test/v/abc").performClick()
         val play = s(CoreRes.string.link_play, "Video abc")
         waitUntil(timeoutMillis = 15_000) { onAllNodesWithText(play).fetchSemanticsNodes().isNotEmpty() }
-        onNodeWithContentDescription(s(CoreRes.string.feed_add_to_queue)).assertExists()
-        onNodeWithContentDescription(s(CoreRes.string.feed_play_next)).assertExists()
+        onNodeWithText(s(CoreRes.string.feed_add_to_queue)).assertExists()
+        onNodeWithText(s(CoreRes.string.feed_play_next)).assertExists()
         onNodeWithText(s(CoreRes.string.feed_open_in_browser)).assertExists()
         onNodeWithText(play).performClick()
         onNodeWithText(play).assertDoesNotExist()

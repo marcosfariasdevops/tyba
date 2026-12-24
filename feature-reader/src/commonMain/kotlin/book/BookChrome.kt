@@ -1,6 +1,6 @@
 package io.gitlab.marcosfariasdev.tyba.sharedui.book
 
-import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
@@ -10,47 +10,27 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.systemBars
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.material.icons.automirrored.filled.Undo
-import androidx.compose.material.icons.filled.Bookmark
-import androidx.compose.material.icons.filled.BookmarkBorder
-import androidx.compose.material.icons.filled.Fullscreen
-import androidx.compose.material.icons.filled.FullscreenExit
+import androidx.compose.material.icons.filled.FormatSize
 import androidx.compose.material.icons.filled.RecordVoiceOver
 import androidx.compose.material.icons.filled.Search
-import androidx.compose.material.icons.filled.SkipNext
-import androidx.compose.material.icons.filled.SkipPrevious
-import androidx.compose.material.icons.filled.Tune
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconToggleButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TooltipAnchorPosition
-import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import io.gitlab.marcosfariasdev.tyba.featurereader.resources.ReaderRes
 import io.gitlab.marcosfariasdev.tyba.featurereader.resources.book_jump_back
@@ -61,21 +41,24 @@ import io.gitlab.marcosfariasdev.tyba.featurereader.resources.book_status_chapte
 import io.gitlab.marcosfariasdev.tyba.featurereader.resources.book_status_page
 import io.gitlab.marcosfariasdev.tyba.featurereader.resources.book_status_spread
 import io.gitlab.marcosfariasdev.tyba.featurereader.resources.book_status_total_time
-import io.gitlab.marcosfariasdev.tyba.featurereader.resources.reader_bookmark_add
-import io.gitlab.marcosfariasdev.tyba.featurereader.resources.reader_bookmark_remove
-import io.gitlab.marcosfariasdev.tyba.featurereader.resources.reader_close
-import io.gitlab.marcosfariasdev.tyba.featurereader.resources.reader_fullscreen_enter
-import io.gitlab.marcosfariasdev.tyba.featurereader.resources.reader_fullscreen_exit
-import io.gitlab.marcosfariasdev.tyba.featurereader.resources.reader_next_chapter
-import io.gitlab.marcosfariasdev.tyba.featurereader.resources.reader_previous_chapter
+import io.gitlab.marcosfariasdev.tyba.featurereader.resources.book_time_left
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.BookReadingTime
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.IconAction
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Spacing
-import io.gitlab.marcosfariasdev.tyba.sharedui.core.Tip
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.WatchControls
-import io.gitlab.marcosfariasdev.tyba.sharedui.core.WatchSessionChip
-import io.gitlab.marcosfariasdev.tyba.sharedui.core.WindowButtonStrip
-import io.gitlab.marcosfariasdev.tyba.sharedui.reader.ReaderMore
+import io.gitlab.marcosfariasdev.tyba.sharedui.reader.BAR_SHADOW
+import io.gitlab.marcosfariasdev.tyba.sharedui.reader.BookmarkToggle
+import io.gitlab.marcosfariasdev.tyba.sharedui.reader.ReaderAction
+import io.gitlab.marcosfariasdev.tyba.sharedui.reader.ReaderActions
+import io.gitlab.marcosfariasdev.tyba.sharedui.reader.ReaderBottomBar
+import io.gitlab.marcosfariasdev.tyba.sharedui.reader.ReaderSettingsButton
+import io.gitlab.marcosfariasdev.tyba.sharedui.reader.ReaderSlider
+import io.gitlab.marcosfariasdev.tyba.sharedui.reader.ReaderTopBar
+import io.gitlab.marcosfariasdev.tyba.sharedui.reader.barsFloat
+import io.gitlab.marcosfariasdev.tyba.sharedui.reader.contentsAction
+import io.gitlab.marcosfariasdev.tyba.sharedui.reader.fullscreenAction
+import io.gitlab.marcosfariasdev.tyba.sharedui.reader.infoAction
+import io.gitlab.marcosfariasdev.tyba.sharedui.reader.watchAction
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.book_row_percent
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.book_toc
@@ -86,14 +69,17 @@ private const val STATUS_ALPHA = 0.6f
 /** The share of [length] that [offset] has read, 0 to 100. */
 fun bookPercent(offset: Int, length: Int): Int = if (length <= 0) 0 else (offset.coerceIn(0, length).toLong() * 100 / length).toInt()
 
-/** The top bar over a book (docs/ui.md overlays, docs/reader.md): back, the work and the chapter, jump-back, fullscreen and Info. */
-@OptIn(ExperimentalMaterial3Api::class)
+/**
+ * The top bar over a book (docs/reader.md): the work over the [entryLabel] and the [chapterTitle] being read, of which a docked bar names the first there is. Find
+ * and the bookmark are always buttons, and so is Jump back while there is somewhere to go back to. [beside] is what an open panel takes from the bar.
+ */
 @Composable
 fun BookTopBar(
     workTitle: String,
     chapterTitle: String?,
     onClose: () -> Unit,
     modifier: Modifier = Modifier,
+    entryLabel: String? = null,
     canJumpBack: Boolean = false,
     onJumpBack: () -> Unit = {},
     fullscreen: Boolean = false,
@@ -105,57 +91,27 @@ fun BookTopBar(
     onInfo: (() -> Unit)? = null,
     onWatch: (() -> Unit)? = null,
     together: WatchControls = WatchControls.None,
+    beside: Dp = 0.dp,
 ) {
-    val bar = MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.94f)
-    Column(modifier.fillMaxWidth().background(bar).testTag("book-top-bar")) {
-        WindowButtonStrip()
-        TopAppBar(
-            title = {
-                Column {
-                    Text(workTitle, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleMedium)
-                    if (chapterTitle != null) {
-                        Text(chapterTitle, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    }
-                }
-            },
-            navigationIcon = { IconAction(Icons.AutoMirrored.Filled.ArrowBack, stringResource(ReaderRes.string.reader_close), onClose) },
-            actions = {
-                if (onReadAloud != null) {
-                    IconAction(Icons.Default.RecordVoiceOver, stringResource(ReaderRes.string.book_speech_title), onReadAloud, Modifier.testTag("book-read-aloud"))
-                }
-                if (onFind != null) {
-                    IconAction(Icons.Default.Search, stringResource(ReaderRes.string.book_search_hint), onFind, Modifier.testTag("book-find"))
-                }
-                if (bookmarked != null) {
-                    val label = stringResource(if (bookmarked) ReaderRes.string.reader_bookmark_remove else ReaderRes.string.reader_bookmark_add)
-                    Tip(label, TooltipAnchorPosition.Below) {
-                        IconToggleButton(bookmarked, { onBookmark() }, Modifier.testTag("book-bookmark")) {
-                            Icon(if (bookmarked) Icons.Default.Bookmark else Icons.Default.BookmarkBorder, label)
-                        }
-                    }
-                }
-                if (canJumpBack) {
-                    IconAction(Icons.AutoMirrored.Filled.Undo, stringResource(ReaderRes.string.book_jump_back), onJumpBack, Modifier.testTag("book-jump-back"))
-                }
-                if (onFullscreen != null) {
-                    IconAction(
-                        if (fullscreen) Icons.Default.FullscreenExit else Icons.Default.Fullscreen,
-                        stringResource(if (fullscreen) ReaderRes.string.reader_fullscreen_exit else ReaderRes.string.reader_fullscreen_enter),
-                        onFullscreen,
-                        Modifier.testTag("book-fullscreen"),
-                    )
-                }
-                ReaderMore(onInfo, onWatch)
-            },
-            colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent),
-            windowInsets = WindowInsets.systemBars.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal),
+    // why: a book whose chapters are named by their number would say it twice
+    val places = listOfNotNull(entryLabel, chapterTitle).distinct()
+    ReaderTopBar(workTitle, if (barsFloat()) places.joinToString(" · ").ifEmpty { null } else places.firstOrNull(), onClose, modifier.testTag("book-top-bar"), together) {
+        if (onFind != null) IconAction(Icons.Default.Search, stringResource(ReaderRes.string.book_search_hint), onFind, Modifier.testTag("book-find"))
+        if (bookmarked != null) BookmarkToggle(bookmarked, onBookmark, Modifier.testTag("book-bookmark"))
+        if (canJumpBack) IconAction(Icons.AutoMirrored.Filled.Undo, stringResource(ReaderRes.string.book_jump_back), onJumpBack, Modifier.testTag("book-jump-back"))
+        ReaderActions(
+            often = listOfNotNull(onFullscreen?.let { fullscreenAction(fullscreen, it, "book-fullscreen") }, onInfo?.let { infoAction(it) }),
+            rest = listOfNotNull(
+                onReadAloud?.let { ReaderAction(stringResource(ReaderRes.string.book_speech_title), Icons.Default.RecordVoiceOver, it, "book-read-aloud") },
+                onWatch?.let { watchAction(it) },
+            ),
+            beside,
         )
-        WatchSessionChip(together, Modifier.align(Alignment.CenterHorizontally))
     }
 }
 
 /**
- * The bottom bar over a book: previous/next chapter, a slider over the whole entry, [offset] of [length] characters, and the percent read.
+ * The bottom bar over a book: previous and next chapter, a slider over the whole entry, [offset] of [length] characters, and the percent read.
  * Letting go of the slider calls [onSeek] with the text offset it stopped at. [rtl] runs the slider and chapter buttons right to left, as the pages turn.
  * Contents shows when there is [onToc].
  */
@@ -170,49 +126,38 @@ fun BookBottomBar(
     modifier: Modifier = Modifier,
     onPreviousChapter: (() -> Unit)? = null,
     onNextChapter: (() -> Unit)? = null,
+) = ReaderBottomBar(
+    rtl,
+    onPreviousChapter,
+    onNextChapter,
+    ReaderSettingsButton(Icons.Default.FormatSize, stringResource(ReaderRes.string.book_settings), onSettings),
+    onToc?.let { contentsAction(stringResource(CoreRes.string.book_toc), it) },
+    modifier.testTag("book-bottom-bar"),
 ) {
-    val bar = MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.94f)
-    Surface(color = bar, contentColor = MaterialTheme.colorScheme.onSurface, modifier = modifier.fillMaxWidth().testTag("book-bottom-bar")) {
-        Row(
-            Modifier.windowInsetsPadding(WindowInsets.systemBars.only(WindowInsetsSides.Bottom + WindowInsetsSides.Horizontal)).padding(horizontal = Spacing.sm).heightIn(min = 64.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            // why: right to left, the next chapter lies to the left, matching the slider and tap zones
-            val left = if (rtl) onNextChapter else onPreviousChapter
-            val right = if (rtl) onPreviousChapter else onNextChapter
-            IconAction(
-                Icons.Default.SkipPrevious,
-                stringResource(if (rtl) ReaderRes.string.reader_next_chapter else ReaderRes.string.reader_previous_chapter),
-                { left?.invoke() },
-                enabled = left != null,
-            )
-            var dragging by remember { mutableStateOf<Float?>(null) }
-            val shown = dragging?.toInt() ?: offset
-            val label = stringResource(CoreRes.string.book_row_percent, bookPercent(shown, length))
-            CompositionLocalProvider(LocalLayoutDirection provides if (rtl) LayoutDirection.Rtl else LayoutDirection.Ltr) {
-                Slider(
-                    value = dragging ?: offset.toFloat(),
-                    onValueChange = { dragging = it },
-                    onValueChangeFinished = {
-                        dragging?.let { onSeek(it.toInt()) }
-                        dragging = null
-                    },
-                    valueRange = 0f..length.coerceAtLeast(1).toFloat(),
-                    enabled = length > 0,
-                    modifier = Modifier.weight(1f).padding(horizontal = Spacing.xs).semantics { contentDescription = label }.testTag("book-slider"),
-                )
+    ReaderSlider(
+        offset,
+        length,
+        steps = 0,
+        rtl,
+        onSeek,
+        label = { percentLabel(it, length) },
+        tag = "book-slider",
+        after = {
+            Box {
+                Text(stringResource(CoreRes.string.book_row_percent, 100), Modifier.alpha(0f).clearAndSetSemantics {}, style = MaterialTheme.typography.labelLarge)
+                Text(percentLabel(it, length), Modifier.align(Alignment.CenterEnd), style = MaterialTheme.typography.labelLarge)
             }
-            Text(label, Modifier.padding(horizontal = Spacing.xs).widthIn(min = 44.dp), style = MaterialTheme.typography.labelLarge, textAlign = TextAlign.End)
-            IconAction(
-                Icons.Default.SkipNext,
-                stringResource(if (rtl) ReaderRes.string.reader_previous_chapter else ReaderRes.string.reader_next_chapter),
-                { right?.invoke() },
-                enabled = right != null,
-            )
-            if (onToc != null) IconAction(Icons.AutoMirrored.Filled.List, stringResource(CoreRes.string.book_toc), onToc)
-            IconAction(Icons.Default.Tune, stringResource(ReaderRes.string.book_settings), onSettings)
-        }
-    }
+        },
+    )
+}
+
+@Composable
+private fun percentLabel(offset: Int, length: Int): String = stringResource(CoreRes.string.book_row_percent, bookPercent(offset, length))
+
+/** How long the chapter still takes, over the bottom bar and on the bar's own colour, so it reads over the text under it in every theme. */
+@Composable
+fun BookTimeLeft(minutes: Int, modifier: Modifier = Modifier) = Surface(modifier.testTag("book-time-left"), CircleShape, MaterialTheme.colorScheme.surfaceContainer, MaterialTheme.colorScheme.onSurfaceVariant, shadowElevation = BAR_SHADOW) {
+    Text(stringResource(ReaderRes.string.book_time_left, minutes), Modifier.padding(horizontal = Spacing.md, vertical = Spacing.xs), style = MaterialTheme.typography.bodySmall)
 }
 
 /** Subtle status footer drawn while the reader bars are hidden (docs/reader.md). */

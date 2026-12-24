@@ -8,6 +8,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.indication
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.layout.Arrangement
@@ -37,14 +38,12 @@ import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.selection.toggleable
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.MenuBook
 import androidx.compose.material.icons.automirrored.filled.OpenInNew
 import androidx.compose.material.icons.automirrored.filled.PlaylistAdd
 import androidx.compose.material.icons.automirrored.filled.PlaylistPlay
 import androidx.compose.material.icons.automirrored.filled.ViewList
-import androidx.compose.material.icons.filled.AccountCircle
 import androidx.compose.material.icons.filled.AutoStories
 import androidx.compose.material.icons.filled.BookmarkAdd
 import androidx.compose.material.icons.filled.Check
@@ -52,51 +51,41 @@ import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.DownloadDone
 import androidx.compose.material.icons.filled.GridView
 import androidx.compose.material.icons.filled.Headphones
-import androidx.compose.material.icons.filled.Image
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Mic
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.MusicNote
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.PlaylistRemove
+import androidx.compose.material.icons.filled.RemoveDone
 import androidx.compose.material.icons.filled.Sensors
 import androidx.compose.material.icons.filled.ThumbDown
 import androidx.compose.material.icons.filled.ThumbUp
-import androidx.compose.material.icons.filled.Translate
-import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material.icons.filled.WatchLater
 import androidx.compose.material.icons.outlined.BrokenImage
 import androidx.compose.material.icons.outlined.Person
 import androidx.compose.material.icons.outlined.ThumbDown
 import androidx.compose.material.icons.outlined.ThumbUp
-import androidx.compose.material.icons.outlined.VideoLibrary
 import androidx.compose.material.icons.outlined.WatchLater
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ButtonGroupDefaults
 import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.FilledTonalButton
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Slider
-import androidx.compose.material3.SplitButtonDefaults
-import androidx.compose.material3.SplitButtonLayout
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.ToggleButton
-import androidx.compose.material3.ToggleButtonDefaults
 import androidx.compose.material3.ToggleButtonShapes
+import androidx.compose.material3.TooltipAnchorPosition
+import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
@@ -116,7 +105,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -139,10 +127,10 @@ import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.coerceAtLeast
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.compose.AsyncImage
@@ -163,11 +151,9 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.PagedList
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.BuiltinPlaylist
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.FeedItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ContentVisibility
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.feedKind
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.CardShape
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.ChannelTarget
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.ItemActions
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.ItemContext
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.ItemFeedback
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.QueueChange
@@ -181,8 +167,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.time.localDateOf
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.time.localizedDate
 import io.gitlab.marcosfariasdev.tyba.sharedui.itemdialogs.ChannelListDialog
 import io.gitlab.marcosfariasdev.tyba.sharedui.itemdialogs.ChannelListScreen
-import io.gitlab.marcosfariasdev.tyba.sharedui.itemdialogs.SaveToPlaylistScreen
-import io.gitlab.marcosfariasdev.tyba.sharedui.itemdialogs.ThumbnailVariantsScreen
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.a11y_media_live
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.a11y_media_more
@@ -205,15 +189,10 @@ import io.gitlab.marcosfariasdev.tyba.uicore.resources.hidden_channels_hidden_no
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.hidden_channels_hide
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.history_mark_unwatched
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.history_mark_watched
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.item_mark_played
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.item_mark_read
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.item_mark_unplayed
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.item_mark_unread
-import io.gitlab.marcosfariasdev.tyba.uicore.resources.item_menu_audio_only
-import io.gitlab.marcosfariasdev.tyba.uicore.resources.item_menu_later
-import io.gitlab.marcosfariasdev.tyba.uicore.resources.item_menu_more_downloads
-import io.gitlab.marcosfariasdev.tyba.uicore.resources.item_menu_play_next
-import io.gitlab.marcosfariasdev.tyba.uicore.resources.item_menu_queue
-import io.gitlab.marcosfariasdev.tyba.uicore.resources.item_menu_queued
-import io.gitlab.marcosfariasdev.tyba.uicore.resources.item_menu_save
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.layout_auto
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.layout_columns
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.layout_columns_title
@@ -245,21 +224,17 @@ import io.gitlab.marcosfariasdev.tyba.uicore.resources.queue_remove
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.series_badge
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.series_open
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.sfw_blurred
-import io.gitlab.marcosfariasdev.tyba.uicore.resources.thumbnails_title
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.time_days
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.time_hours
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.time_minutes
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.time_now
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.time_weeks
-import io.gitlab.marcosfariasdev.tyba.uicore.resources.title_language_show_original
-import io.gitlab.marcosfariasdev.tyba.uicore.resources.title_language_show_translation
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.watch_queue_add
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.watch_queue_added
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.watch_queue_suggest
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.watch_queue_suggested
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.withPermit
 import kotlinx.datetime.TimeZone
@@ -299,13 +274,17 @@ private val BACKDROP_BLUR = BackdropBlur(radius = 2)
 @Composable
 fun BadgeBox(modifier: Modifier = Modifier, color: Color = Scrim, content: @Composable () -> Unit) {
     Box(
-        modifier.background(color, MaterialTheme.shapes.extraSmall).padding(horizontal = 5.dp, vertical = 2.dp),
+        modifier.background(color, MaterialTheme.shapes.extraSmall).padding(horizontal = 6.dp, vertical = 2.dp),
         contentAlignment = Alignment.Center,
     ) { content() }
 }
 
 @Composable
 fun BoxScope.Badge(alignment: Alignment, color: Color = Scrim, content: @Composable () -> Unit) = BadgeBox(Modifier.align(alignment).padding(6.dp), color, content)
+
+/** The words on artwork: a card's media family, its length, LIVE. One type for every card, single or grouped. */
+@Composable
+fun BadgeText(text: String, color: Color = OnScrim) = Text(text, style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold), color = color, maxLines = 1, overflow = TextOverflow.Ellipsis)
 
 @Composable
 fun BadgeIcon(icon: ImageVector, label: String?) = Icon(icon, label, Modifier.size(14.dp), tint = OnScrim)
@@ -327,11 +306,9 @@ fun Thumbnail(
     type: ContentType,
     modifier: Modifier = Modifier,
     durationSeconds: Long? = null,
-    progress: Float? = null,
     watched: Boolean = false,
     downloaded: Boolean = false,
-    shape: Shape = MaterialTheme.shapes.large,
-    indeterminate: Boolean = false,
+    shape: Shape = MaterialTheme.shapes.medium,
     badge: String? = null,
     source: SourceBadge? = null,
     membersOnly: Boolean = false,
@@ -340,7 +317,7 @@ fun Thumbnail(
     pinned: ByteArray? = null,
     blurred: Boolean = false,
     itemSource: String? = null,
-) = Thumbnail(listOfNotNull(url), type, modifier, durationSeconds, progress, watched, downloaded, shape, indeterminate, badge, source, membersOnly, series, aspect, pinned = pinned, blurred = blurred, itemSource = itemSource)
+) = Thumbnail(listOfNotNull(url), type, modifier, durationSeconds, watched, downloaded, shape, badge, source, membersOnly, series, aspect, pinned = pinned, blurred = blurred, itemSource = itemSource)
 
 /** [candidates] are tried in order: a permanent failure moves to the next, a transient one retries the same on a backoff, and when all failed the broken-image icon is a button that tries again now. [decorative] hides everything but that button from accessibility; [itemSource] is the source whose load may pause the automatic retries. */
 @Composable
@@ -349,11 +326,9 @@ fun Thumbnail(
     type: ContentType,
     modifier: Modifier = Modifier,
     durationSeconds: Long? = null,
-    progress: Float? = null,
     watched: Boolean = false,
     downloaded: Boolean = false,
-    shape: Shape = MaterialTheme.shapes.large,
-    indeterminate: Boolean = false,
+    shape: Shape = MaterialTheme.shapes.medium,
     badge: String? = null,
     source: SourceBadge? = null,
     membersOnly: Boolean = false,
@@ -364,8 +339,14 @@ fun Thumbnail(
     pinned: ByteArray? = null,
     /** SFW mode's blur (docs/ui.md): the artwork blurred under a scrim and an 18+ badge. */
     blurred: Boolean = false,
-    /** The content-type badge on square art; a list of one type (the Music feed) leaves it off. */
+    /** The media family on a square cover without a [badge]; a list of one type (the Music feed) leaves it off. */
     typeBadge: Boolean = true,
+    /** Whether a [series] says so on its cover. */
+    seriesBadge: Boolean = true,
+    /** The artwork's height in a justified row ([JustifiedCell]), which every card of the row shares to the pixel; the [aspect] decides it elsewhere. */
+    height: Dp? = null,
+    /** Gets the candidate that is drawn, once it has loaded; never a [pinned] one. */
+    onLoaded: (url: String) -> Unit = {},
 ) {
     val context = LocalPlatformContext.current
     var attempt by remember(candidates) { mutableStateOf(ThumbnailAttempt(candidates)) }
@@ -380,7 +361,7 @@ fun Thumbnail(
     val url = attempt.url
     val broken = candidates.isNotEmpty() && (attempt.exhausted || attempt.autoStopped)
     val onError: (Throwable?) -> Unit = { attempt = attempt.failed(classify(it)) }
-    Box(modifier.aspectRatio(aspect).clip(shape).background(MaterialTheme.colorScheme.surfaceContainerHighest).membersOnlyOutline(membersOnly, shape)) {
+    Box(modifier.then(if (height == null) Modifier.aspectRatio(aspect) else Modifier.height(height)).clip(shape).background(MaterialTheme.colorScheme.surfaceContainerHighest).membersOnlyOutline(membersOnly, shape)) {
         Box(Modifier.fillMaxSize().then(if (decorative) Modifier.clearAndSetSemantics {} else Modifier).sfwBlur(blurred, 24.dp)) {
             val fallback = when {
                 type == ContentType.PODCAST -> Icons.Default.Mic
@@ -420,61 +401,37 @@ fun Thumbnail(
                 key(url, loadKey) {
                     when {
                         type == ContentType.PODCAST && !squareFrame -> CoverBesideWaveform(url, artAlpha, onError, Modifier.align(Alignment.Center).fillMaxHeight(0.78f), source = itemSource)
-                        else -> AsyncImage(sourceImageModel(context, url, itemSource), null, Modifier.fillMaxSize().mediaCorrection(), contentScale = ContentScale.Crop, alpha = artAlpha, onError = { onError(it.result.throwable) })
+                        else -> AsyncImage(sourceImageModel(context, url, itemSource), null, Modifier.fillMaxSize().mediaCorrection(), contentScale = ContentScale.Crop, alpha = artAlpha, onSuccess = { onLoaded(url) }, onError = { onError(it.result.throwable) })
                     }
                 }
             }
-            if (type == ContentType.LIVE) Box(Modifier.align(Alignment.TopCenter).fillMaxWidth().height(36.dp).background(Brush.verticalGradient(listOf(LiveRed.appCorrected.copy(alpha = 0.55f), Color.Transparent))))
-            if (badge != null || source != null || watched || membersOnly) {
+            if (source != null || watched || membersOnly) {
                 Row(Modifier.align(Alignment.TopStart).padding(6.dp), horizontalArrangement = Arrangement.spacedBy(Spacing.xs)) {
                     if (source != null) {
                         ExtensionIcon(source.name, source.icon, 20.dp, label = true)
                         source.alsoOn.forEach { ExtensionIcon(it.name, it.icon, 14.dp, label = true, description = stringResource(CoreRes.string.match_also_on, it.name)) }
                     }
                     if (membersOnly) MembersOnlyBadge()
-                    if (badge != null) BadgeBox { Text(badge, style = MaterialTheme.typography.labelSmall, color = OnScrim) }
                     if (watched) BadgeBox { BadgeIcon(Icons.Default.Check, stringResource(CoreRes.string.media_watched)) }
                 }
             }
-            if (downloaded) Badge(Alignment.TopEnd) { BadgeIcon(Icons.Default.DownloadDone, stringResource(CoreRes.string.dlmenu_badge)) }
-            if (squareArt && typeBadge) {
-                Badge(Alignment.BottomStart) {
-                    Row(horizontalArrangement = Arrangement.spacedBy(3.dp), verticalAlignment = Alignment.CenterVertically) {
-                        BadgeIcon(type.feedKind().itemIcon, null)
-                        Text(stringResource(typeLabel(type)), style = MaterialTheme.typography.labelSmall, color = OnScrim)
+            val live = type == ContentType.LIVE
+            if (downloaded || live || durationSeconds != null) {
+                Row(Modifier.align(Alignment.TopEnd).padding(6.dp), horizontalArrangement = Arrangement.spacedBy(Spacing.xs)) {
+                    if (downloaded) BadgeBox { BadgeIcon(Icons.Default.DownloadDone, stringResource(CoreRes.string.dlmenu_badge)) }
+                    if (live) {
+                        BadgeBox(color = MaterialTheme.colorScheme.errorContainer) { BadgeText(stringResource(CoreRes.string.media_live), MaterialTheme.colorScheme.onErrorContainer) }
+                    } else if (durationSeconds != null && !series) {
+                        BadgeBox { BadgeText(duration(durationSeconds)) }
                     }
                 }
             }
-            if (type == ContentType.LIVE) {
-                Badge(Alignment.TopEnd, LiveBadge) {
-                    Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
-                        PulsingLiveDot()
-                        Text(stringResource(CoreRes.string.media_live), style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold), color = OnScrim)
-                    }
-                }
-            } else if (series) {
-                Badge(Alignment.BottomEnd) {
-                    Row(horizontalArrangement = Arrangement.spacedBy(Spacing.xs), verticalAlignment = Alignment.CenterVertically) {
-                        BadgeIcon(Icons.Outlined.VideoLibrary, null)
-                        Text(stringResource(CoreRes.string.series_badge), style = MaterialTheme.typography.labelSmall, color = OnScrim)
-                    }
-                }
-            } else if (durationSeconds != null) {
-                Badge(Alignment.BottomEnd) {
-                    Text(duration(durationSeconds), style = MaterialTheme.typography.labelSmall, color = OnScrim)
-                }
+            val family = badge ?: when {
+                series -> if (seriesBadge) stringResource(CoreRes.string.series_badge) else null
+                squareArt && typeBadge -> stringResource(typeLabel(type))
+                else -> null
             }
-            if (indeterminate) {
-                LinearProgressIndicator(
-                    Modifier.align(Alignment.BottomStart).fillMaxWidth().height(Sizes.progressBar),
-                    trackColor = OnScrim.copy(alpha = 0.3f),
-                    gapSize = 0.dp,
-                )
-            } else if (progress != null) {
-                Box(Modifier.align(Alignment.BottomStart).fillMaxWidth().height(Sizes.progressBar).background(OnScrim.copy(alpha = 0.3f))) {
-                    Box(Modifier.fillMaxWidth(progress).fillMaxHeight().background(MaterialTheme.colorScheme.primary))
-                }
-            }
+            if (family != null) Badge(Alignment.BottomStart) { BadgeText(family) }
         }
         // why: the scrim is dense enough to cover the art where Compose draws no blur (Android before 12), and the badge stays sharp above it
         if (blurred) {
@@ -516,7 +473,7 @@ fun creatorLink(item: PlayItem): (() -> Unit)? {
 /** Opens [ChannelListDialog] when an item has two or more channels (native co-authors or linked copies); otherwise falls back to [creatorLink]. */
 @Composable
 @ReadOnlyComposable
-private fun rememberItemChannelAction(item: PlayItem, targets: List<ChannelTarget>, onOpenDialog: (List<ChannelTarget>) -> Unit): (() -> Unit)? {
+internal fun rememberItemChannelAction(item: PlayItem, targets: List<ChannelTarget>, onOpenDialog: (List<ChannelTarget>) -> Unit): (() -> Unit)? {
     if (item.entry != null) return creatorLink(item)
     return if (targets.size > 1) ({ onOpenDialog(targets) }) else creatorLink(item)
 }
@@ -604,8 +561,8 @@ fun rememberPerform(
     return { a -> scope.launch { perform(a) } }
 }
 
-/** The words and icon an item action goes by, in the item menu. */
-fun offerLook(a: ItemOffer, paged: Boolean = false): Pair<StringResource, ImageVector> = when (a) {
+/** The words and icon an item action goes by on an item of [type], in the item menu. */
+fun offerLook(a: ItemOffer, type: ContentType = ContentType.VIDEO): Pair<StringResource, ImageVector> = when (a) {
     ItemOffer.HideChannel -> CoreRes.string.hidden_channels_hide to Icons.Default.VisibilityOff
 
     is ItemOffer.Builtin -> when (a.playlist) {
@@ -619,12 +576,12 @@ fun offerLook(a: ItemOffer, paged: Boolean = false): Pair<StringResource, ImageV
 
     ItemOffer.SaveToPlaylist -> CoreRes.string.playlists_save_to to Icons.Default.BookmarkAdd
 
-    // why: a chapter is read, not watched
+    // why: a chapter is read and a song is played, not watched
     is ItemOffer.Watched -> when {
-        paged -> if (a.on) CoreRes.string.item_mark_unread to Icons.Default.VisibilityOff else CoreRes.string.item_mark_read to Icons.Default.Visibility
-        a.on -> CoreRes.string.history_mark_unwatched to Icons.Default.VisibilityOff
-        else -> CoreRes.string.history_mark_watched to Icons.Default.Visibility
-    }
+        type.readable -> if (a.on) CoreRes.string.item_mark_unread else CoreRes.string.item_mark_read
+        type.squareArt -> if (a.on) CoreRes.string.item_mark_unplayed else CoreRes.string.item_mark_played
+        else -> if (a.on) CoreRes.string.history_mark_unwatched else CoreRes.string.history_mark_watched
+    } to if (a.on) Icons.Default.RemoveDone else Icons.Default.Check
 
     ItemOffer.PlayNext -> CoreRes.string.feed_play_next to Icons.AutoMirrored.Filled.PlaylistPlay
 
@@ -657,330 +614,8 @@ fun rememberItemPerform(act: suspend (PlayItem, ItemOffer) -> ItemFeedback?, ite
 /** The channel's picture on a card: [url] when the source gave one, else the name's initial. */
 class CreatorAvatar(val url: String?)
 
-/**
- * The one item menu: a bottom sheet on touch layouts and a 360dp card at the pointer otherwise. A header with the thumbnail, title and channel, a row of quick actions,
- * then [extra] and the rest of what [menu] (a ViewModel's `ItemActions.menuEvents`) offers as rows.
- */
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-fun ItemMenu(
-    expanded: Boolean,
-    onDismiss: () -> Unit,
-    item: PlayItem,
-    menu: ItemMenuEvents,
-    extra: List<ItemAction> = emptyList(),
-    queueActions: Boolean = true,
-    creatorLink: Boolean = true,
-    menuSection: (@Composable ColumnScope.(dismiss: () -> Unit) -> Unit)? = null,
-    copies: List<FeedItem> = emptyList(),
-) {
-    val targets = remember(item, copies) { item.channelTargets(copies) }
-    var channelsDialog by remember(item.source, item.itemId) { mutableStateOf<List<ChannelTarget>?>(null) }
-    val channel = if (creatorLink) rememberItemChannelAction(item, targets) { channelsDialog = it } else null
-    val channelName = remember(targets, item.creatorName) {
-        targets.map { it.creator }.channelLabel().ifEmpty { item.creatorName.orEmpty() }.ifEmpty { null }
-    }
-    var saving by remember { mutableStateOf(false) }
-    val perform = rememberItemPerform(menu.perform, item) { saving = true }
-    val context = ItemContext.Menu(queueActions, creatorLink)
-    val touch = !LocalShell.current.rail || !LocalDesktop.current
-    var variantsOpen by remember { mutableStateOf(false) }
-    val titleLanguages = LocalTitleLanguages.current
-    val itemKey = titleLanguageKey(item.source, item.itemId)
-    val picked by remember(titleLanguages, itemKey) { titleLanguages?.picked(itemKey) ?: flowOf<String?>(null) }.collectAsStateWithLifecycle(null)
-    val pickedTitle by remember(titleLanguages, itemKey) { titleLanguages?.pickedTitle(itemKey) ?: flowOf<String?>(null) }.collectAsStateWithLifecycle(null)
-    var cardTitles by remember(item.source, item.itemId) { mutableStateOf<CardTitleMenu?>(null) }
-    LaunchedEffect(expanded, titleLanguages, item, picked, pickedTitle) {
-        cardTitles = if (expanded && titleLanguages != null) titleLanguages.cardMenu(item) else null
-    }
-    val showOriginal: () -> Unit = {
-        val t = cardTitles
-        if (titleLanguages != null && t?.originalLanguage != null) titleLanguages.pickTitle(itemKey, t.originalLanguage, t.originalTitle)
-    }
-    val showTranslation: () -> Unit = {
-        val t = cardTitles
-        if (titleLanguages != null && t != null) {
-            if (t.translationLanguage != null) titleLanguages.pickTitle(itemKey, t.translationLanguage, t.translationTitle) else titleLanguages.pickTitle(itemKey, null, null)
-        }
-    }
-    val run: (ItemOffer) -> Unit = {
-        onDismiss()
-        perform(it)
-    }
-    if (expanded) {
-        // why: read only while the menu is open; every card holds two closed menus, which ran the item's queries per card while scrolling (#434)
-        val offered by remember(menu, item, context) { menu.offered(item, context) }.collectAsStateWithLifecycle(remember(menu, item, context) { menu.offeredNow(item, context) })
-        val titles = cardTitles
-        if (touch) {
-            ModalBottomSheet(onDismiss) {
-                ItemMenuBody(item, extra, channel, channelName, offered, onDismiss, run, Modifier.padding(bottom = Spacing.xxl), menuSection, titles, showOriginal, showTranslation, onThumbnails = { variantsOpen = true })
-            }
-        } else {
-            DropdownMenu(true, onDismiss, shape = MaterialTheme.shapes.extraLarge) {
-                ItemMenuBody(item, extra, channel, channelName, offered, onDismiss, run, Modifier.width(360.dp), menuSection, titles, showOriginal, showTranslation, onThumbnails = { variantsOpen = true })
-            }
-        }
-    }
-    if (saving) SaveToPlaylistScreen(item) { saving = false }
-    if (variantsOpen) ThumbnailVariantsScreen(item, onDismiss = { variantsOpen = false })
-    channelsDialog?.let { ChannelListScreen(it, onDismiss = { channelsDialog = null }) }
-}
-
-private fun ItemOffer.isVoteOrDownload() = this is ItemOffer.Download ||
-    (this is ItemOffer.Builtin && (playlist == BuiltinPlaylist.LIKED || playlist == BuiltinPlaylist.DISLIKED))
-
-private fun ItemOffer.isQuick() = this is ItemOffer.PlayNext || this is ItemOffer.Queue || this is ItemOffer.SaveToPlaylist ||
-    (this is ItemOffer.Builtin && playlist == BuiltinPlaylist.WATCH_LATER)
-
-@Composable
-private fun ItemMenuBody(
-    item: PlayItem,
-    extra: List<ItemAction>,
-    channel: (() -> Unit)?,
-    channelName: String?,
-    offered: List<ItemOffer>,
-    onDismiss: () -> Unit,
-    run: (ItemOffer) -> Unit,
-    modifier: Modifier,
-    menuSection: (@Composable ColumnScope.(dismiss: () -> Unit) -> Unit)?,
-    cardTitles: CardTitleMenu?,
-    onShowOriginal: () -> Unit,
-    onShowTranslation: () -> Unit,
-    onThumbnails: () -> Unit,
-) {
-    val shown = rememberBranded(item)
-    val context = LocalPlatformContext.current
-    val title = rememberCardTitle(item, shown.title)
-    val blurred = rememberVisibility(item) == ContentVisibility.BLUR
-    val blurredLabel = stringResource(CoreRes.string.sfw_blurred)
-    val quick = listOfNotNull(
-        offered.firstOrNull { it is ItemOffer.PlayNext },
-        offered.firstOrNull { it is ItemOffer.Queue },
-        offered.firstOrNull { it is ItemOffer.Builtin && it.playlist == BuiltinPlaylist.WATCH_LATER },
-        offered.firstOrNull { it is ItemOffer.SaveToPlaylist },
-    )
-    Column(modifier) {
-        Row(Modifier.padding(Spacing.md), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.md)) {
-            Box(Modifier.size(if (item.type.readable) 36.dp else 96.dp, 54.dp).clip(MaterialTheme.shapes.small).background(MaterialTheme.colorScheme.surfaceContainerHighest)) {
-                shown.thumbnail?.let { AsyncImage(sourceImageModel(context, it, item.source), null, Modifier.fillMaxSize().sfwBlur(blurred, 24.dp), contentScale = ContentScale.Crop) }
-                if (blurred) Box(Modifier.matchParentSize().background(sfwScrim()))
-            }
-            Column(Modifier.weight(1f)) {
-                Text(
-                    if (blurred) title.masked() else title,
-                    if (blurred) Modifier.clearAndSetSemantics { contentDescription = blurredLabel }.sfwBlur(true) else Modifier,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                    style = MaterialTheme.typography.titleSmall,
-                )
-                channelName?.let { name ->
-                    val open = channel
-                    val link = if (open != null) {
-                        Modifier.clickable(onClickLabel = creatorLinkLabel(item), role = Role.Button) {
-                            onDismiss()
-                            open()
-                        }
-                    } else {
-                        Modifier
-                    }
-                    Text(
-                        if (blurred) name.masked() else name,
-                        link.sfwBlur(blurred),
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = if (open != null) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-            }
-        }
-        if (quick.isNotEmpty()) {
-            Row(Modifier.fillMaxWidth().padding(horizontal = Spacing.sm, vertical = Spacing.xs), horizontalArrangement = Arrangement.SpaceEvenly) {
-                quick.forEach { QuickAction(it, run) }
-            }
-        }
-        VoteAndDownload(offered, run)
-        HorizontalDivider(Modifier.padding(vertical = Spacing.xs))
-        menuSection?.let {
-            it(onDismiss)
-            HorizontalDivider(Modifier.padding(vertical = Spacing.xs))
-        }
-        cardTitles?.let { t ->
-            if (t.showOriginal) {
-                MenuRow(stringResource(CoreRes.string.title_language_show_original), Icons.Default.Translate) {
-                    onDismiss()
-                    onShowOriginal()
-                }
-            }
-            if (t.showTranslation) {
-                MenuRow(stringResource(CoreRes.string.title_language_show_translation), Icons.Default.Translate) {
-                    onDismiss()
-                    onShowTranslation()
-                }
-            }
-        }
-        extra.forEach { x ->
-            MenuRow(x.label, x.icon, x.enabled) {
-                onDismiss()
-                x.onClick()
-            }
-        }
-        // why: the dialog shows the pictures that the blur covers
-        if (!blurred) {
-            MenuRow(stringResource(CoreRes.string.thumbnails_title), Icons.Default.Image) {
-                onDismiss()
-                onThumbnails()
-            }
-        }
-        if (channel != null && channelName == null) {
-            MenuRow(creatorLinkLabel(item), Icons.Default.AccountCircle) {
-                onDismiss()
-                channel()
-            }
-        }
-        offered.filterNot { it.isQuick() || it.isVoteOrDownload() }.forEach { a ->
-            val (label, icon) = offerLook(a, item.type.readable)
-            MenuRow(stringResource(label), icon, a !is ItemOffer.Download || a.enabled) { run(a) }
-        }
-    }
-}
-
-private val ActionHeight = 40.dp
-
-/**
- * One row: Like and Dislike as a connected group of icon-only toggles, then Download as a split button (audio only behind its arrow) filling the rest.
- * Each button carries the offer's full label from [offerLook] as description and tooltip; toggles are checked while the item is in that playlist.
- */
-@OptIn(ExperimentalMaterial3ExpressiveApi::class, ExperimentalMaterial3Api::class)
-@Composable
-private fun VoteAndDownload(offered: List<ItemOffer>, run: (ItemOffer) -> Unit) {
-    val votes = listOf(BuiltinPlaylist.LIKED, BuiltinPlaylist.DISLIKED).mapNotNull { p -> offered.firstOrNull { it is ItemOffer.Builtin && it.playlist == p } as? ItemOffer.Builtin }
-    val downloads = offered.filterIsInstance<ItemOffer.Download>()
-    val full = downloads.firstOrNull { !it.audioOnly }
-    val audio = downloads.firstOrNull { it.audioOnly }
-    if (votes.isEmpty() && full == null && audio == null) return
-    Row(
-        Modifier.fillMaxWidth().padding(horizontal = Spacing.sm, vertical = Spacing.xs),
-        horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        if (votes.isNotEmpty()) {
-            Row(horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween)) {
-                val colors = ToggleButtonDefaults.tonalToggleButtonColors()
-                votes.forEachIndexed { i, v ->
-                    val (label, icon) = offerLook(v)
-                    val shapes = when {
-                        votes.size == 1 -> ToggleButtonDefaults.shapes()
-                        i == 0 -> ButtonGroupDefaults.connectedLeadingButtonShapes()
-                        else -> ButtonGroupDefaults.connectedTrailingButtonShapes()
-                    }
-                    val description = stringResource(label)
-                    Tip(description) {
-                        ToggleButton(
-                            v.on,
-                            { run(v) },
-                            Modifier.height(ActionHeight).semantics { contentDescription = description },
-                            shapes = shapes,
-                            colors = colors,
-                            contentPadding = PaddingValues(horizontal = Spacing.md),
-                        ) { Icon(icon, null, Modifier.size(ButtonDefaults.IconSize)) }
-                    }
-                }
-            }
-        }
-        val weight = Modifier.weight(1f)
-        when {
-            full != null && audio != null -> DownloadSplit(full, audio, weight, run)
-
-            else -> (full ?: audio)?.let { d ->
-                val (label, icon) = offerLook(d)
-                val text = stringResource(label)
-                FilledTonalButton({ run(d) }, weight.height(ActionHeight), enabled = d.enabled) {
-                    Icon(icon, null, Modifier.size(ButtonDefaults.IconSize))
-                    Spacer(Modifier.width(ButtonDefaults.IconSpacing))
-                    Text(text, maxLines = 1)
-                }
-            }
-        }
-    }
-}
-
-/** "Download" as the tonal leading button; the trailing arrow opens a small menu with the audio-only offer. */
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
-@Composable
-private fun DownloadSplit(full: ItemOffer.Download, audio: ItemOffer.Download, modifier: Modifier, run: (ItemOffer) -> Unit) {
-    var more by remember { mutableStateOf(false) }
-    val (_, fullIcon) = offerLook(full)
-    val (_, audioIcon) = offerLook(audio)
-    val moreText = stringResource(CoreRes.string.item_menu_more_downloads)
-    Box(modifier) {
-        SplitButtonLayout(
-            leadingButton = {
-                SplitButtonDefaults.TonalLeadingButton({ run(full) }, Modifier.height(ActionHeight), enabled = full.enabled) {
-                    Icon(fullIcon, null, Modifier.size(SplitButtonDefaults.LeadingIconSize))
-                    Spacer(Modifier.width(ButtonDefaults.IconSpacing))
-                    Text(stringResource(CoreRes.string.dlmenu_download), maxLines = 1)
-                }
-            },
-            trailingButton = {
-                // why: the menu is anchored under the arrow that opens it
-                Box {
-                    Tip(moreText) {
-                        SplitButtonDefaults.TonalTrailingButton(more, { more = it }, Modifier.height(ActionHeight).semantics { contentDescription = moreText }, enabled = audio.enabled) {
-                            SplitArrow(more)
-                        }
-                    }
-                    DropdownMenu(more, { more = false }) {
-                        MenuRow(stringResource(CoreRes.string.item_menu_audio_only), audioIcon, audio.enabled) {
-                            more = false
-                            run(audio)
-                        }
-                    }
-                }
-            },
-            modifier = Modifier.fillMaxWidth(),
-        )
-    }
-}
-
-@Composable
-private fun MenuRow(label: String, icon: ImageVector, enabled: Boolean = true, onClick: () -> Unit) = DropdownMenuItem({ Text(label) }, onClick, leadingIcon = { Icon(icon, null) }, enabled = enabled)
-
-/** A big round tonal button with a short label; it is one click target named by the action's full label, and lit when the action is on. */
-@Composable
-private fun QuickAction(a: ItemOffer, run: (ItemOffer) -> Unit) {
-    val (label, icon) = offerLook(a)
-    val on = (a is ItemOffer.Queue && a.on) || (a is ItemOffer.Builtin && a.on)
-    val short = stringResource(
-        when (a) {
-            is ItemOffer.PlayNext -> CoreRes.string.item_menu_play_next
-            is ItemOffer.Queue -> if (a.on) CoreRes.string.item_menu_queued else CoreRes.string.item_menu_queue
-            is ItemOffer.Builtin -> CoreRes.string.item_menu_later
-            else -> CoreRes.string.item_menu_save
-        },
-    )
-    val full = stringResource(label)
-    Column(
-        Modifier.width(72.dp).clip(MaterialTheme.shapes.medium).clickable(role = Role.Button) { run(a) }.padding(vertical = Spacing.xs)
-            .semantics(mergeDescendants = true) {
-                contentDescription = full
-                selected = on
-            },
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(Spacing.xs),
-    ) {
-        Box(
-            Modifier.size(56.dp).clip(CircleShape).background(if (on) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.secondaryContainer),
-            contentAlignment = Alignment.Center,
-        ) {
-            Icon(icon, null, tint = if (on) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSecondaryContainer)
-        }
-        Text(short, Modifier.clearAndSetSemantics {}, style = MaterialTheme.typography.labelMedium, textAlign = TextAlign.Center, maxLines = 1, overflow = TextOverflow.Ellipsis)
-    }
-}
-
 /** Where an item's menu is open: under the overflow button, or at the pointer after a right-click or long-press. */
-private class MenuState {
+internal class MenuState {
     var atButton by mutableStateOf(false)
     var atPointer by mutableStateOf(false)
     var anchor by mutableStateOf(Offset.Zero)
@@ -994,7 +629,7 @@ private class MenuState {
 /** Click plays, long-press and right-click open the menu where the pointer is. */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun Modifier.mediaGestures(menu: MenuState, interaction: MutableInteractionSource, onClick: (() -> Unit)?, onSelect: (() -> Unit)? = null): Modifier {
+internal fun Modifier.mediaGestures(menu: MenuState, interaction: MutableInteractionSource, onClick: (() -> Unit)?, onSelect: (() -> Unit)? = null): Modifier {
     val select by rememberUpdatedState(onSelect)
     val tracked = pointerInput(menu) {
         awaitEachGesture {
@@ -1022,14 +657,14 @@ private fun Modifier.mediaGestures(menu: MenuState, interaction: MutableInteract
 }
 
 @Composable
-private fun PointerMenu(menu: MenuState, content: @Composable (expanded: Boolean, onDismiss: () -> Unit) -> Unit) {
+internal fun PointerMenu(menu: MenuState, content: @Composable (expanded: Boolean, onDismiss: () -> Unit) -> Unit) {
     // why: a zero-size anchor at the pointer makes the popup open there instead of under the whole row
     Box(Modifier.offset { IntOffset(menu.anchor.x.toInt(), menu.anchor.y.toInt()) }) { content(menu.atPointer) { menu.atPointer = false } }
 }
 
 // why: its own click target, so a click on the creator does not also play the item; screen readers get the card's custom action instead, so the node is cleared
 @Composable
-private fun Modifier.channelClick(item: PlayItem, open: (() -> Unit)?): Modifier {
+internal fun Modifier.channelClick(item: PlayItem, open: (() -> Unit)?): Modifier {
     val cleared = clearAndSetSemantics {}
     if (open == null) return cleared
     return cleared.clickable(onClickLabel = creatorLinkLabel(item), onClick = open)
@@ -1055,7 +690,7 @@ fun mediaDescription(title: String, meta: String?, durationSeconds: Long?, live:
 ).joinToString(", ")
 
 @Composable
-private fun Modifier.mediaSemantics(item: PlayItem, title: String, meta: String?, status: String?, watched: Boolean, downloaded: Boolean, menu: MenuState, clickable: Boolean, openChannel: (() -> Unit)?, selected: Boolean? = null, moves: List<CustomAccessibilityAction> = emptyList()): Modifier {
+internal fun Modifier.mediaSemantics(item: PlayItem, title: String, meta: String?, status: String?, watched: Boolean, downloaded: Boolean, menu: MenuState, clickable: Boolean, openChannel: (() -> Unit)?, selected: Boolean? = null, moves: List<CustomAccessibilityAction> = emptyList()): Modifier {
     val description = mediaDescription(title, meta, item.durationSeconds, item.type == ContentType.LIVE, watched, downloaded, status ?: if (item.kind == ItemKind.SERIES) stringResource(CoreRes.string.series_badge) else null)
     val channelLabel = creatorLinkLabel(item)
     val moreLabel = stringResource(CoreRes.string.a11y_media_more)
@@ -1080,8 +715,9 @@ private fun Modifier.mediaSemantics(item: PlayItem, title: String, meta: String?
 
 /**
  * Grid card of [ui]: artwork over a two-line title and one meta line, its menu doing what [menu] says. [large] is the single wide card; [compact] hides the
- * overflow button (the menu stays on long-press and right-click); [progress] overrides the watch progress. With [beside], a 2:3 cover sits beside the series
- * title, one line per fact and the creator, in a card as tall as a video card.
+ * overflow button (the menu stays on long-press and right-click). The line under the title says how far it is watched, or how far a [progress] being
+ * transferred is, which takes its place. With [beside], a 2:3 cover sits beside the series
+ * title, one line per fact and the creator, in a card as tall as a video card. In a justified row [cell] sizes the artwork.
  */
 @Composable
 fun MediaCard(
@@ -1094,7 +730,7 @@ fun MediaCard(
     statusColor: Color = MaterialTheme.colorScheme.onSurfaceVariant,
     compact: Boolean = false,
     large: Boolean = false,
-    progress: Float? = ui.status.progress,
+    progress: Float? = null,
     indeterminate: Boolean = false,
     actions: List<ItemAction> = emptyList(),
     queueActions: Boolean = true,
@@ -1108,6 +744,11 @@ fun MediaCard(
     beside: List<CardFact>? = null,
     copies: List<FeedItem> = emptyList(),
     largeAvatar: Boolean = false,
+    cell: JustifiedCell? = null,
+    /** Stands in for the item's own title: the name of the work on a card that puts the entry in [meta]. */
+    title: String? = null,
+    /** Whether a series' cover says so; a list that holds only comics and books leaves it off. A screen reader hears it all the same. */
+    seriesBadge: Boolean = true,
 ) {
     val item = ui.item
     val watched = ui.status.watched
@@ -1120,57 +761,71 @@ fun MediaCard(
     val small = if (large) MaterialTheme.typography.bodyMedium else MaterialTheme.typography.bodySmall
     val tap = onClick
     val shown = rememberBranded(item)
-    val displayTitle = rememberCardTitle(item, shown.title)
+    val displayTitle = title ?: rememberCardTitle(item, shown.title)
     val candidates = rememberThumbnailCandidates(item, shape, art)
     val menuState = remember { MenuState() }
     val interaction = remember { MutableInteractionSource() }
+    val far = howFar(ui, progress, indeterminate)
+    val line = far.lead(meta)
+    // why: a transfer's bar goes with the words about it, a watch's with the line under the title
+    val barOnStatus = status != null && (line == null || progress != null || indeterminate)
     val titleStyle = if (large) MaterialTheme.typography.titleMedium else MaterialTheme.typography.titleSmall
     val targets = remember(item, copies) { item.channelTargets(copies) }
     var channelsDialog by remember(item.source, item.itemId) { mutableStateOf<List<ChannelTarget>?>(null) }
     val openChannel = if (creatorLink) rememberItemChannelAction(item, targets) { channelsDialog = it } else null
 
     @Composable fun TitleRow(title: String, modifier: Modifier = Modifier) = Row(modifier) {
-        // why: a portrait or square card reserves both title lines so cards in a row end at the same height; a landscape card, and any card in a single column (largeAvatar), has no row to line up with and keeps its one-line minimum
-        Text(if (blurred) title.masked() else title, Modifier.weight(1f).clearAndSetSemantics {}.sfwBlur(blurred), style = titleStyle, minLines = if (shape == CardShape.LANDSCAPE || largeAvatar) 1 else 2, maxLines = 2, overflow = TextOverflow.Ellipsis)
-        // why: the slot is one title line tall so the 40dp button lines up with the title without stretching the card
+        // why: a portrait or square card reserves both title lines so cards in a row end at the same height; a landscape card, a card in a single column (largeAvatar) and one in a justified row, whose artwork lines up, keep their one-line minimum
+        Text(if (blurred) title.masked() else title, Modifier.weight(1f).clearAndSetSemantics {}.sfwBlur(blurred), style = titleStyle, minLines = if (shape == CardShape.LANDSCAPE || largeAvatar || cell != null) 1 else 2, maxLines = 2, overflow = TextOverflow.Ellipsis)
         if (!compact) {
-            Box(Modifier.padding(start = Spacing.xs).size(width = 24.dp, height = 20.dp), contentAlignment = Alignment.Center) {
-                IconAction(Icons.Default.MoreVert, stringResource(CoreRes.string.common_more), { menuState.atButton = true }, Modifier.requiredSize(40.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+            CardMenuSlot(stringResource(CoreRes.string.common_more), cell?.inset ?: Spacing.sm, { menuState.atButton = true }) {
                 ItemMenu(menuState.atButton, { menuState.atButton = false }, item, menu, actions, queueActions, creatorLink, copies = copies)
             }
         }
     }
-    Box(modifier.clip(MaterialTheme.shapes.largeIncreased).contrastOutline(MaterialTheme.shapes.largeIncreased).background(hoverTone(interaction)).mediaGestures(menuState, interaction, tap).mediaSemantics(item, if (blurred) blurredLabel else displayTitle, if (blurred) null else meta, status ?: badge, watched, downloaded, menuState, tap != null, openChannel)) {
+    Box(modifier.clip(MaterialTheme.shapes.largeIncreased).contrastOutline(MaterialTheme.shapes.largeIncreased).background(hoverTone(interaction)).mediaGestures(menuState, interaction, tap).mediaSemantics(item, if (blurred) blurredLabel else displayTitle, if (blurred) null else line, status ?: badge, watched, downloaded, menuState, tap != null, openChannel)) {
         if (beside != null) {
             BoxWithConstraints(Modifier.padding(Spacing.sm)) {
                 // why: as tall as a video card in the same row (16:9 artwork, the gap, two title lines and the meta line), so a row mixing both stays even
                 val text = with(LocalDensity.current) { (titleStyle.lineHeight * 2).toDp() + small.lineHeight.toDp() } + Spacing.sm + 2.dp
                 val h = maxWidth * (9f / 16f) + text
                 Row(Modifier.height(h)) {
-                    Thumbnail(candidates, item.type, Modifier.height(h).width(h * CardShape.PORTRAIT.aspect).testTag("card-thumb"), item.durationSeconds, progress, watched, downloaded, indeterminate = indeterminate, badge = badge, source = source, membersOnly = item.membersOnly, series = item.kind == ItemKind.SERIES, aspect = CardShape.PORTRAIT.aspect, itemSource = item.source, decorative = true, pinned = pinned, blurred = blurred)
+                    Thumbnail(candidates, item.type, Modifier.height(h).width(h * CardShape.PORTRAIT.aspect).testTag("card-thumb"), item.durationSeconds, watched, downloaded, badge = badge, source = source, membersOnly = item.membersOnly, series = item.kind == ItemKind.SERIES, seriesBadge = seriesBadge, aspect = CardShape.PORTRAIT.aspect, itemSource = item.source, decorative = true, pinned = pinned, blurred = blurred)
                     Column(Modifier.weight(1f).padding(start = Spacing.md)) {
                         TitleRow(item.entry?.seriesTitle ?: displayTitle)
                         Column(Modifier.padding(top = Spacing.sm), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
-                            beside.forEach { CardFactLine(it.icon, if (blurred) it.text.masked() else it.text, small, Modifier.clearAndSetSemantics {}.sfwBlur(blurred)) }
+                            beside.forEachIndexed { i, fact ->
+                                ProgressLine(far.fraction.takeIf { i == 0 }) { CardFactLine(fact.icon, if (blurred) fact.text.masked() else fact.text, small, Modifier.clearAndSetSemantics {}.sfwBlur(blurred)) }
+                            }
                             targets.map { it.creator }.channelLabel().ifEmpty { item.creatorName.orEmpty() }.takeIf { it.isNotEmpty() }?.let {
                                 CardFactLine(Icons.Outlined.Person, if (blurred) it.masked() else it, small, Modifier.channelClick(item, openChannel).sfwBlur(blurred))
                             }
                         }
                         if (status != null) Text(status, Modifier.padding(top = Spacing.xs).clearAndSetSemantics {}, style = small, color = statusColor, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        if (beside.isEmpty()) ProgressLine(far.fraction, indeterminate = far.indeterminate)
                     }
                 }
             }
         } else {
-            Column(Modifier.padding(Spacing.sm)) {
-                Thumbnail(candidates, item.type, Modifier.fillMaxWidth().testTag("card-thumb"), item.durationSeconds, progress, watched, downloaded, indeterminate = indeterminate, badge = badge, source = source, membersOnly = item.membersOnly, series = item.kind == ItemKind.SERIES, aspect = shape.aspect, itemSource = item.source, decorative = true, pinned = pinned, blurred = blurred)
+            Column(Modifier.padding(horizontal = cell?.inset ?: Spacing.sm, vertical = Spacing.sm)) {
+                Thumbnail(candidates, item.type, Modifier.fillMaxWidth().testTag("card-thumb"), item.durationSeconds, watched, downloaded, badge = badge, source = source, membersOnly = item.membersOnly, series = item.kind == ItemKind.SERIES, seriesBadge = seriesBadge, aspect = shape.aspect, itemSource = item.source, decorative = true, pinned = pinned, blurred = blurred, height = cell?.height)
                 Row(Modifier.padding(top = Spacing.sm)) {
                     val creatorName = item.creatorName
-                    // why: a compact card has no room beside its title for a picture
-                    if (creatorAvatar != null && creatorName != null && !compact) CardAvatar(creatorName, creatorAvatar, Modifier.padding(end = Spacing.sm), size = if (largeAvatar) Sizes.avatar else 28.dp, source = item.source)
+                    // why: a compact card, or a narrow one of a justified row, has no room beside its title for a picture
+                    if (creatorAvatar != null && creatorName != null && !compact && cell?.roomy != false) CardAvatar(creatorName, creatorAvatar, Modifier.padding(end = Spacing.sm), size = if (largeAvatar) Sizes.avatar else 28.dp, source = item.source)
                     Column(Modifier.weight(1f)) {
                         TitleRow(displayTitle)
-                        if (meta != null) Text(if (blurred) meta.masked() else meta, Modifier.padding(top = 2.dp).channelClick(item, openChannel).sfwBlur(blurred), style = small, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        if (status != null) Text(status, Modifier.clearAndSetSemantics {}, style = small, color = statusColor, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        if (line != null) {
+                            ProgressLine(far.fraction.takeUnless { barOnStatus }, Modifier.padding(top = 2.dp), far.indeterminate && !barOnStatus) {
+                                Text(if (blurred) line.masked() else line, Modifier.channelClick(item, openChannel).sfwBlur(blurred), style = small, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            }
+                        }
+                        if (status != null) {
+                            ProgressLine(far.fraction.takeIf { barOnStatus }, indeterminate = far.indeterminate && barOnStatus) {
+                                Text(status, Modifier.clearAndSetSemantics {}, style = small, color = statusColor, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            }
+                        }
+                        if (line == null && status == null) ProgressLine(far.fraction, Modifier.padding(top = 2.dp), far.indeterminate)
                     }
                 }
             }
@@ -1178,6 +833,42 @@ fun MediaCard(
         PointerMenu(menuState) { expanded, dismiss -> ItemMenu(expanded, dismiss, item, menu, actions, queueActions, creatorLink, copies = copies) }
     }
     channelsDialog?.let { ChannelListScreen(it, onDismiss = { channelsDialog = null }) }
+}
+
+/** How far a card is: the [fraction] of its bar, and what is [left] of a timed item begun. */
+private class HowFar(val fraction: Float?, val indeterminate: Boolean, val left: String?) {
+    /** The line under the title: what is left, then [meta]. */
+    fun lead(meta: String?): String? = listOfNotNull(left, meta).joinToString(" · ").ifEmpty { null }
+}
+
+/** A [transfer]'s progress takes the place of the watch progress. */
+@Composable
+private fun howFar(ui: MediaItemUi, transfer: Float?, indeterminate: Boolean): HowFar {
+    val begun = if (transfer == null && !indeterminate) begunFraction(ui.status.progress, ui.status.watched) else null
+    val left = remainingMillis(ui.item.type, ui.item.durationSeconds, begun)?.let { timeLeftText(it) }
+    return HowFar(transfer ?: begun, indeterminate, left)
+}
+
+private val MENU_SLOT = 20.dp
+private val MENU_TARGET = 48.dp
+private val MENU_STATE_LAYER = 40.dp
+
+/** How far under the top of its title a grid card's menu button takes taps. */
+internal val CardMenuReach: Dp = (MENU_SLOT + MENU_TARGET) / 2
+
+/** A grid card's menu button beside its title, with [menu] anchored to it; [inset] is the room between the slot's end and the card's edge. */
+// why: the slot is one title line tall, so the 48dp button lines up with the title without stretching the card
+@Composable
+internal fun CardMenuSlot(label: String, inset: Dp, onClick: () -> Unit, menu: @Composable () -> Unit) = Box(Modifier.padding(start = Spacing.xs).size(MENU_SLOT), contentAlignment = Alignment.Center) {
+    val interaction = remember { MutableInteractionSource() }
+    // why: the card's shape cuts what sticks out of it, so the button moves in by that much while its icon and state layer stay on the artwork's edge
+    val shift = ((MENU_TARGET - MENU_SLOT) / 2 - inset).coerceAtLeast(0.dp)
+    Tip(label, TooltipAnchorPosition.Below) {
+        Box(Modifier.offset(x = -shift).requiredSize(MENU_TARGET).clickable(interaction, indication = null, role = Role.Button, onClick = onClick), contentAlignment = Alignment.Center) {
+            Icon(Icons.Default.MoreVert, label, Modifier.offset(x = shift).indication(interaction, ripple(bounded = false, radius = MENU_STATE_LAYER / 2)), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+    }
+    menu()
 }
 
 /** One fact about an item, shown behind its [icon] on a line of its own (a comic chapter's place and page). */
@@ -1191,7 +882,8 @@ private fun CardFactLine(icon: ImageVector, text: String, style: TextStyle, modi
 
 /**
  * List row of [ui]: artwork, a two-line title, a meta line and an optional [status] line, its menu doing what [menu] says; [trailing] sits before the overflow
- * button. [large] is the card-like row of a wide list ([GridLayout.cardRows]); [progress] overrides the watch progress.
+ * button. [large] is the card-like row of a wide list ([GridLayout.cardRows]). The line under the title says how far it is watched, or how far a
+ * [progress] being transferred is, which takes its place.
  */
 @Composable
 // why: the row is a list item or a card, never both, and the slot keeps no state of its own
@@ -1205,7 +897,7 @@ fun MediaRow(
     metaLeading: (@Composable () -> Unit)? = null,
     status: String? = null,
     statusColor: Color = MaterialTheme.colorScheme.onSurfaceVariant,
-    progress: Float? = ui.status.progress,
+    progress: Float? = null,
     indeterminate: Boolean = false,
     actions: List<ItemAction> = emptyList(),
     queueActions: Boolean = true,
@@ -1227,11 +919,13 @@ fun MediaRow(
     /** Long press and right click call this instead of opening the menu (a chapter list starts a selection); [selected] marks the row in one. */
     onSelect: (() -> Unit)? = null,
     selected: Boolean? = null,
-    /** Extra rows in the item menu, under the quick actions (a chapter's translations). */
+    /** Extra rows in the item menu, in the first group (a chapter's translations). */
     menuSection: (@Composable ColumnScope.(dismiss: () -> Unit) -> Unit)? = null,
     /** Accessibility actions that move the row ([moveActions]), after the row's own. */
     moveActions: List<CustomAccessibilityAction> = emptyList(),
     copies: List<FeedItem> = emptyList(),
+    /** Whether a series' cover says so; a list that holds only comics and books leaves it off. A screen reader hears it all the same. */
+    seriesBadge: Boolean = true,
 ) {
     val item = ui.item
     val watched = ui.status.watched
@@ -1247,15 +941,18 @@ fun MediaRow(
     val candidates = rememberThumbnailCandidates(item, shape, art)
     val menuState = remember { MenuState() }
     val interaction = remember { MutableInteractionSource() }
+    val far = howFar(ui, progress, indeterminate)
+    val line = far.lead(meta)
+    val barOnStatus = status != null && (line == null || progress != null || indeterminate)
     val type = MaterialTheme.typography
     val small = if (large) type.bodyMedium else type.bodySmall
     val cardModifier = if (large) Modifier.clip(MaterialTheme.shapes.largeIncreased).contrastOutline(MaterialTheme.shapes.largeIncreased) else Modifier
     val targets = remember(item, copies) { item.channelTargets(copies) }
     var channelsDialog by remember(item.source, item.itemId) { mutableStateOf<List<ChannelTarget>?>(null) }
     val openChannel = if (creatorLink) rememberItemChannelAction(item, targets) { channelsDialog = it } else null
-    Box(modifier.fillMaxWidth().then(cardModifier).background(hoverTone(interaction)).mediaGestures(menuState, interaction, tap, onSelect).mediaSemantics(item, if (blurred) blurredLabel else displayTitle, if (blurred) null else meta, listOfNotNull(status ?: badge, note).joinToString(", ").ifEmpty { null }, watched, downloaded, menuState, tap != null, openChannel, selected, moveActions)) {
+    Box(modifier.fillMaxWidth().then(cardModifier).background(hoverTone(interaction)).mediaGestures(menuState, interaction, tap, onSelect).mediaSemantics(item, if (blurred) blurredLabel else displayTitle, if (blurred) null else line, listOfNotNull(status ?: badge, note).joinToString(", ").ifEmpty { null }, watched, downloaded, menuState, tap != null, openChannel, selected, moveActions)) {
         val thumb: @Composable () -> Unit = {
-            Thumbnail(candidates, item.type, Modifier.width(rowThumbnailWidth(thumbnail, shape)).testTag("row-thumb"), item.durationSeconds, progress, watched, downloaded, if (large) MaterialTheme.shapes.large else MaterialTheme.shapes.medium, indeterminate, badge, source, item.membersOnly, item.kind == ItemKind.SERIES, aspect = shape.aspect, itemSource = item.source, decorative = true, pinned = pinned, blurred = blurred)
+            Thumbnail(candidates, item.type, Modifier.width(rowThumbnailWidth(thumbnail, shape)).testTag("row-thumb"), item.durationSeconds, watched, downloaded, badge = badge, source = source, membersOnly = item.membersOnly, series = item.kind == ItemKind.SERIES, seriesBadge = seriesBadge, aspect = shape.aspect, itemSource = item.source, decorative = true, pinned = pinned, blurred = blurred)
         }
         val overflow: @Composable () -> Unit = {
             Box {
@@ -1268,14 +965,23 @@ fun MediaRow(
             ListItem(
                 headlineContent = { Text(if (blurred) displayTitle.masked() else displayTitle, Modifier.clearAndSetSemantics {}.sfwBlur(blurred), style = type.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis) },
                 modifier = Modifier.padding(horizontal = (LocalGridMargin.current - Spacing.lg).coerceAtLeast(0.dp)),
-                supportingContent = if (meta == null && status == null) {
+                supportingContent = if (line == null && status == null && far.fraction == null && !far.indeterminate) {
                     null
                 } else {
                     (
                         {
                             Column {
-                                if (meta != null) MetaLine(metaLeading) { Text(if (blurred) meta.masked() else meta, Modifier.channelClick(item, openChannel).sfwBlur(blurred), style = small, maxLines = 1, overflow = TextOverflow.Ellipsis) }
-                                if (status != null) Text(status, Modifier.clearAndSetSemantics {}, style = small, color = statusColor, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                if (line != null) {
+                                    ProgressLine(far.fraction.takeUnless { barOnStatus }, indeterminate = far.indeterminate && !barOnStatus) {
+                                        MetaLine(metaLeading) { Text(if (blurred) line.masked() else line, Modifier.channelClick(item, openChannel).sfwBlur(blurred), style = small, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+                                    }
+                                }
+                                if (status != null) {
+                                    ProgressLine(far.fraction.takeIf { barOnStatus }, indeterminate = far.indeterminate && barOnStatus) {
+                                        Text(status, Modifier.clearAndSetSemantics {}, style = small, color = statusColor, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                    }
+                                }
+                                if (line == null && status == null) ProgressLine(far.fraction, indeterminate = far.indeterminate)
                             }
                         }
                         )
@@ -1302,19 +1008,26 @@ fun MediaRow(
                 if (creatorAvatar != null && creatorName != null) CardAvatar(creatorName, creatorAvatar, Modifier.padding(start = Spacing.lg, top = Spacing.xs), source = item.source)
                 Column(Modifier.weight(1f).padding(start = if (!avatarShown) Spacing.lg else Spacing.md, end = Spacing.xs, top = Spacing.xs)) {
                     Text(if (blurred) displayTitle.masked() else displayTitle, Modifier.clearAndSetSemantics {}.sfwBlur(blurred), style = type.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                    if (meta != null) {
-                        MetaLine(metaLeading, Modifier.padding(top = Spacing.xs)) {
-                            Text(
-                                if (blurred) meta.masked() else meta,
-                                Modifier.channelClick(item, openChannel).sfwBlur(blurred),
-                                style = small,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                            )
+                    if (line != null) {
+                        ProgressLine(far.fraction.takeUnless { barOnStatus }, Modifier.padding(top = Spacing.xs), far.indeterminate && !barOnStatus) {
+                            MetaLine(metaLeading) {
+                                Text(
+                                    if (blurred) line.masked() else line,
+                                    Modifier.channelClick(item, openChannel).sfwBlur(blurred),
+                                    style = small,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            }
                         }
                     }
-                    if (status != null) Text(status, Modifier.clearAndSetSemantics {}, style = small, color = statusColor, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    if (status != null) {
+                        ProgressLine(far.fraction.takeIf { barOnStatus }, indeterminate = far.indeterminate && barOnStatus) {
+                            Text(status, Modifier.clearAndSetSemantics {}, style = small, color = statusColor, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        }
+                    }
+                    if (line == null && status == null) ProgressLine(far.fraction, Modifier.padding(top = Spacing.xs), far.indeterminate)
                 }
                 trailing()
                 overflow()
@@ -1328,10 +1041,11 @@ fun MediaRow(
 @Composable
 private fun CardAvatar(name: String, avatar: CreatorAvatar, modifier: Modifier = Modifier, size: Dp = 28.dp, source: String? = null) = Box(modifier) { Box(Modifier.testTag("card-avatar")) { Box(Modifier.clearAndSetSemantics {}) { Avatar(name, avatar.url, size, source = source) } } }
 
-class GridLayout(val density: FeedDensity, val width: Dp, multiColumnList: Boolean = true, margin: Dp = Spacing.gutter, fixedColumns: Int? = null, compactWindow: Boolean = false) {
+/** The columns of a grid [width] wide and what follows from them. A list's rows stop growing at `Sizes.listMax` and stay centred, unless it [fills] the width. */
+class GridLayout(val density: FeedDensity, val width: Dp, multiColumnList: Boolean = true, margin: Dp = Spacing.gutter, fixedColumns: Int? = null, compactWindow: Boolean = false, val fills: Boolean = false) {
     val list = density.list
     val columns = fixedColumns ?: if (list && !multiColumnList) 1 else feedColumns(density, width.value.toInt(), compactWindow = compactWindow)
-    private val rowWidth = if (list) minOf(width / columns, Sizes.listMax) else 0.dp
+    private val rowWidth = if (list) minOf(width / columns, if (fills) width else Sizes.listMax) else 0.dp
 
     // why: side-by-side or wide list columns have room for card-like rows with bigger artwork; a phone keeps edge-to-edge rows
     val cardRows = list && (columns > 1 || paneSizeClass(rowWidth).atLeastMedium)
@@ -1361,21 +1075,22 @@ private val LocalSkeletonDelay = compositionLocalOf<State<Boolean>?> { null }
 
 // why: one grid for every media list, so artwork sits on the gutter everywhere; a single column is capped and centred; a list is capped per column, centred, and goes up to three columns on wide windows
 // why: [margin] is where the artwork's edge lands; each card insets its artwork by 8dp, so the grid pads by the rest
+// why: a [plan] sizes the cards itself, so its grid has a slot per pixel in place of columns
 @Composable
-fun MediaGrid(layout: GridLayout, state: LazyGridState = rememberLazyGridState(), margin: Dp = LocalGridMargin.current, content: LazyGridScope.() -> Unit) {
-    val edge = maxOf(0.dp, margin - Spacing.sm)
+fun MediaGrid(layout: GridLayout, state: LazyGridState = rememberLazyGridState(), margin: Dp = LocalGridMargin.current, plan: JustifiedPlan? = null, content: LazyGridScope.() -> Unit) {
+    val edge = maxOf(0.dp, margin - if (plan == null) Spacing.sm else plan.gap / 2)
     val centred = maxOf(edge, (layout.width - Sizes.singleCardMax) / 2 - Spacing.sm)
-    val listSide = maxOf(0.dp, (layout.width - Sizes.listMax * layout.columns) / 2)
+    val listSide = if (layout.fills) 0.dp else maxOf(0.dp, (layout.width - Sizes.listMax * layout.columns) / 2)
     val padding = when {
         layout.list -> maxOf(listSide, if (layout.cardRows) edge else 0.dp).let { PaddingValues(start = it, end = it, bottom = Spacing.lg) }
-        layout.columns == 1 -> PaddingValues(start = centred, end = centred, bottom = Spacing.lg)
+        layout.columns == 1 && plan == null -> PaddingValues(start = centred, end = centred, bottom = Spacing.lg)
         else -> PaddingValues(start = edge, end = edge, bottom = Spacing.lg)
     }
     val skeletonDelay = rememberSkeletonDelay()
     CompositionLocalProvider(LocalSkeletonDelay provides skeletonDelay) {
         Box(Modifier.fillMaxSize()) {
-            LazyVerticalGrid(GridCells.Fixed(layout.columns), Modifier.fillMaxSize(), state, contentPadding = padding, content = content)
-            ListScrollbar(state, Modifier.align(Alignment.CenterEnd).fillMaxHeight())
+            LazyVerticalGrid(if (plan == null) GridCells.Fixed(layout.columns) else PixelSlots, Modifier.fillMaxSize(), state, contentPadding = padding, content = content)
+            ListScrollbar(state, Modifier.align(Alignment.CenterEnd).fillMaxHeight(), plan?.rowStarts)
         }
     }
 }
@@ -1393,8 +1108,9 @@ fun LazyGridScope.loadingSkeletons(
     delayed: Boolean = false,
     delay: State<Boolean>? = null,
     keyPrefix: String = "skeleton",
-) = items(count, key = { "$keyPrefix$it" }, contentType = { "skeleton" }) {
-    val slot: @Composable () -> Unit = { if (layout.list) SkeletonRow(layout.thumbnail, layout.cardRows, shape) else SkeletonCard(layout.large, shape) }
+    plan: JustifiedPlan? = null,
+) = items(count, key = { "$keyPrefix$it" }, span = plan?.let { p -> { GridItemSpan(p.span(maxLineSpan, it)) } }, contentType = { "skeleton" }) {
+    val slot: @Composable () -> Unit = { if (layout.list) SkeletonRow(layout.thumbnail, layout.cardRows, shape) else SkeletonCard(layout.large, shape, plan?.cells?.get(it)) }
     val shown = delay ?: LocalSkeletonDelay.current
     if (!delayed && delay == null) {
         slot()
@@ -1421,7 +1137,7 @@ fun showsSlots(more: Boolean, end: ListEnd): Boolean = more && end != ListEnd.BU
 /**
  * The end of a paged grid: while [more] pages exist, [trailingSlotCount] skeleton slots keyed [slotKey] from [before] (the number of grid entries
  * emitted before the tail, headers included); the first slot coming into view tells [list] the end is near. With autoload off or a busy source,
- * the Load more button of [pagedFooter] instead.
+ * the Load more button of [pagedFooter] instead. In a justified grid the [plan] holds the slots' cells after the entries' own.
  */
 fun LazyGridScope.pagedTail(
     list: PagedList,
@@ -1431,11 +1147,17 @@ fun LazyGridScope.pagedTail(
     layout: GridLayout,
     shape: CardShape = CardShape.LANDSCAPE,
     label: StringResource = CoreRes.string.browse_load_more,
+    plan: JustifiedPlan? = null,
 ) {
     if (showsSlots(more, end)) {
-        items(trailingSlotCount(layout), key = { slotKey(before + it) }, contentType = { "skeleton" }) { i ->
+        items(trailingSlotCount(layout), key = { slotKey(before + it) }, span = plan?.let { p -> { GridItemSpan(p.span(maxLineSpan, before + it)) } }, contentType = { "skeleton" }) { i ->
             Box(Modifier.testTag("slot")) {
-                if (layout.list) SkeletonRow(layout.thumbnail, layout.cardRows, shape) else SkeletonCard(layout.large, shape)
+                val cell = plan?.cells?.get(before + i)
+                when {
+                    layout.list -> SkeletonRow(layout.thumbnail, layout.cardRows, shape)
+                    cell != null -> JustifiedSlot(cell, day = null) { SkeletonCard(layout.large, shape, cell) }
+                    else -> SkeletonCard(layout.large, shape)
+                }
             }
             if (i == 0) {
                 val loaded by list.loaded.collectAsStateWithLifecycle()
@@ -1501,7 +1223,7 @@ fun MediaEntry(
     compactMeta: String? = meta,
     status: String? = null,
     statusColor: Color = MaterialTheme.colorScheme.onSurfaceVariant,
-    /** Overrides the watch progress (the Downloads page's byte progress). */
+    /** A transfer's progress, drawn in place of the watch progress (the Downloads page's byte progress). */
     progress: Float? = null,
     indeterminate: Boolean = false,
     actions: List<ItemAction> = emptyList(),
@@ -1518,22 +1240,30 @@ fun MediaEntry(
     /** A comic chapter among videos: in a grid its cover sits beside its title and these facts ([MediaCard]); a compact grid, with no room beside, and a list show it with its item's shape. */
     beside: List<CardFact>? = null,
     copies: List<FeedItem> = emptyList(),
+    /** The card's place in a justified row; null in a grid of columns and in a list. */
+    cell: JustifiedCell? = null,
+    /** Stands in for the item's own title on a card: the name of the work where [meta] names the entry. */
+    title: String? = null,
+    /** Whether a series' cover says so; a list that holds only comics and books leaves it off. A screen reader hears it all the same. */
+    seriesBadge: Boolean = true,
 ) {
-    val shown = progress ?: ui.status.progress
     if (layout.list) {
         MediaRow(
-            ui, menu, onClick, meta = meta, status = status, statusColor = statusColor, progress = shown, indeterminate = indeterminate,
+            ui, menu, onClick, meta = meta, status = status, statusColor = statusColor, progress = progress, indeterminate = indeterminate,
             actions = actions, queueActions = queueActions, creatorLink = creatorLink, badge = badge, source = source, thumbnail = layout.thumbnail,
-            large = layout.cardRows, creatorAvatar = creatorAvatar, shape = shape, art = art, copies = copies,
+            large = layout.cardRows, creatorAvatar = creatorAvatar, shape = shape, art = art, copies = copies, seriesBadge = seriesBadge,
             trailing = { if (primary != null) IconAction(primary.icon, primary.label, primary.onClick, enabled = primary.enabled) },
         )
     } else {
+        // why: a justified row's cards keep their menu button at any width, so only a grid of columns goes compact
+        val compact = layout.compact && cell == null
         MediaCard(
-            ui, menu, onClick, meta = if (layout.compact) compactMeta else meta, status = status, statusColor = statusColor,
-            compact = layout.compact, large = layout.large, progress = shown, indeterminate = indeterminate,
+            ui, menu, onClick, meta = if (compact || cell?.roomy == false) compactMeta else meta, status = status, statusColor = statusColor,
+            compact = compact, large = layout.large, progress = progress, indeterminate = indeterminate,
             actions = listOfNotNull(primary) + actions, queueActions = queueActions,
             creatorLink = creatorLink, badge = badge, source = source, creatorAvatar = creatorAvatar, shape = shape, art = art, copies = copies,
-            beside = beside.takeUnless { layout.compact }, largeAvatar = layout.columns == 1 && !layout.compact,
+            beside = beside.takeUnless { compact }, largeAvatar = layout.columns == 1 && !compact && cell == null, cell = cell, title = title,
+            seriesBadge = seriesBadge,
         )
     }
 }
@@ -1542,33 +1272,40 @@ fun MediaEntry(
 fun rowThumbnailWidth(thumbnail: Dp, shape: CardShape): Dp = if (shape == CardShape.LANDSCAPE) thumbnail else thumbnail * (9f / 16f * shape.aspect)
 
 /**
- * A screen's View button (docs/ui.md): an icon of the current layout and the name View, opening the screen's layout options. Where the Feed's View pane
- * levitates (a one-pane window) they are a bottom sheet; from expanded they are a menu under the button, as the item menu is. The pick goes to
+ * A screen's View button (docs/ui.md): an icon of the current layout and the name View, opening the screen's [ViewOptions]. The pick goes to
  * [onSet], which the screen's ViewModel stores with `prefs.set(screen.pref, density)`.
  */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ViewAction(screen: LayoutScreen, current: FeedDensity?, width: Dp, onSet: (FeedDensity) -> Unit) {
     var open by remember { mutableStateOf(false) }
-    val d = current ?: screen.default
-    val w = width.value.toInt()
-    val sheet = !LocalShell.current.window.atLeastExpanded
+    Box {
+        // why: docs/ui.md, the button pictures the layout it changes, the way Files and Drive show grid or list
+        BarAction(viewIcon(current ?: screen.default), stringResource(CoreRes.string.feed_view), { open = true })
+        if (open) ViewOptions(screen, current, width, onSet, { open = false })
+    }
+}
+
+/** The picture of the layout [d] on what opens the View options. */
+fun viewIcon(d: FeedDensity): ImageVector = if (d.list) Icons.AutoMirrored.Filled.ViewList else Icons.Default.GridView
+
+/**
+ * The layout options of a [screen], open over it until [onDismiss]; [ViewAction] opens them, or an item of the screen's overflow menu. Where the Feed's View
+ * pane levitates (a one-pane window) they are a bottom sheet; from expanded they are a menu under what they are drawn beside, as the item menu is.
+ * [autoColumns] is how many columns Auto's grid has here, on a screen that does not leave it to [LayoutScreen.columnsFor].
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun ViewOptions(screen: LayoutScreen, current: FeedDensity?, width: Dp, onSet: (FeedDensity) -> Unit, onDismiss: () -> Unit, autoColumns: Int? = null) {
     val body: @Composable (Modifier) -> Unit = { m ->
         Column(m.testTag("view-options")) {
             Text(stringResource(CoreRes.string.feed_view), Modifier.padding(bottom = Spacing.md).semantics { heading() }, style = MaterialTheme.typography.titleMedium)
-            LayoutPanel(screen, d, w, onSet)
+            LayoutPanel(screen, current ?: screen.default, width.value.toInt(), autoColumns, onSet)
         }
     }
-    Box {
-        // why: docs/ui.md, the button pictures the layout it changes, the way Files and Drive show grid or list
-        BarAction(if (d.list) Icons.AutoMirrored.Filled.ViewList else Icons.Default.GridView, stringResource(CoreRes.string.feed_view), { open = true })
-        if (open) {
-            if (sheet) {
-                ModalBottomSheet({ open = false }) { body(Modifier.padding(horizontal = Spacing.lg).padding(bottom = Spacing.xxl)) }
-            } else {
-                DropdownMenu(true, { open = false }, shape = MaterialTheme.shapes.extraLarge) { body(Modifier.width(360.dp).padding(Spacing.lg)) }
-            }
-        }
+    if (!LocalShell.current.window.atLeastExpanded) {
+        ModalBottomSheet(onDismiss) { body(Modifier.padding(horizontal = Spacing.lg).padding(bottom = Spacing.xxl)) }
+    } else {
+        DropdownMenu(true, onDismiss, shape = MaterialTheme.shapes.extraLarge) { body(Modifier.width(360.dp).padding(Spacing.lg)) }
     }
 }
 
@@ -1576,8 +1313,8 @@ fun ViewAction(screen: LayoutScreen, current: FeedDensity?, width: Dp, onSet: (F
 fun columnCount(n: Int) = if (n == 1) stringResource(CoreRes.string.layout_one) else stringResource(CoreRes.string.layout_columns, n)
 
 @Composable
-fun LayoutPanel(screen: LayoutScreen, d: FeedDensity, w: Int, set: (FeedDensity) -> Unit) = Column(Modifier.fillMaxWidth()) {
-    val shown = screen.columnsFor(d, w, LocalCompactWindow.current)
+fun LayoutPanel(screen: LayoutScreen, d: FeedDensity, w: Int, autoColumns: Int?, set: (FeedDensity) -> Unit) = Column(Modifier.fillMaxWidth()) {
+    val shown = autoColumns.takeIf { d == FeedDensity.AUTO } ?: screen.columnsFor(d, w, LocalCompactWindow.current)
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween)) {
         // why: a column count means something else in the other mode, so switching starts from Auto
         ModeToggle(!d.list, Icons.Default.GridView, stringResource(CoreRes.string.layout_grid), ButtonGroupDefaults.connectedLeadingButtonShapes()) { set(FeedDensity.AUTO) }
@@ -1604,18 +1341,20 @@ fun LayoutPanel(screen: LayoutScreen, d: FeedDensity, w: Int, set: (FeedDensity)
             onValueChangeFinished = { drag = null },
         )
     }
-    Row(
-        Modifier.fillMaxWidth().padding(top = Spacing.sm).clip(MaterialTheme.shapes.large)
-            .toggleable(d.columns == null, role = Role.Switch) { on -> set(d.copy(columns = if (on) null else shown)) }
-            .padding(vertical = Spacing.sm),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Column(Modifier.weight(1f)) {
-            Text(stringResource(CoreRes.string.layout_auto), style = MaterialTheme.typography.bodyLarge)
-            Text(stringResource(CoreRes.string.layout_fit), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
-        Switch(d.columns == null, null)
+    ViewSwitch(stringResource(CoreRes.string.layout_auto), stringResource(CoreRes.string.layout_fit), d.columns == null) { on -> set(d.copy(columns = if (on) null else shown)) }
+}
+
+/** A switch row of the View options: [title] over what it does ([hint]). */
+@Composable
+fun ViewSwitch(title: String, hint: String, on: Boolean, modifier: Modifier = Modifier, onSet: (Boolean) -> Unit) = Row(
+    modifier.fillMaxWidth().padding(top = Spacing.sm).clip(MaterialTheme.shapes.large).toggleable(on, role = Role.Switch, onValueChange = onSet).padding(vertical = Spacing.sm),
+    verticalAlignment = Alignment.CenterVertically,
+) {
+    Column(Modifier.weight(1f)) {
+        Text(title, style = MaterialTheme.typography.bodyLarge)
+        Text(hint, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
+    Switch(on, null)
 }
 
 @Composable

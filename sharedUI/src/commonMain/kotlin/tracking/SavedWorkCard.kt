@@ -1,0 +1,286 @@
+package io.gitlab.marcosfariasdev.tyba.sharedui.tracking
+
+import androidx.compose.foundation.LocalIndication
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.indication
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.requiredSize
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyGridScope
+import androidx.compose.foundation.lazy.grid.LazyGridState
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.filled.Star
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.ReadOnlyComposable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import coil3.compose.AsyncImage
+import coil3.compose.LocalPlatformContext
+import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.HistoryEntry
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TrackStatus
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TrackedWork
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.CardShape
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.progress
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.ScoreScale
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.BadgeBox
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.BadgeIcon
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.BadgeText
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.ContextMenuBox
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.IconAction
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalGridMargin
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalShell
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.OnScrim
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.ProgressLine
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.SFW_BADGE
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.SkeletonLines
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.Spacing
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.ThumbnailSkeleton
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.atLeastMedium
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.begunFraction
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.masked
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.mediaCorrection
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.sfwBlur
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.sfwScrim
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.sourceImageModel
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_card_finished
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_card_heard
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_card_read
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_card_watched
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_progress_of
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.common_more_options
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.sfw_blurred
+import org.jetbrains.compose.resources.pluralStringResource
+import org.jetbrains.compose.resources.stringResource
+import kotlin.math.roundToInt
+
+/** The most a larger font grows the covers and the Continue cards. */
+private const val MAX_FONT_GROWTH = 1.5f
+
+/** How much a larger font grows a card, so its words keep their room. */
+@Composable
+@ReadOnlyComposable
+internal fun fontGrowth(): Float = LocalDensity.current.fontScale.coerceIn(1f, MAX_FONT_GROWTH)
+
+/** The space between two cards of the collection, in the grid and in the Continue row. */
+@Composable
+@ReadOnlyComposable
+internal fun cardGap(): Dp = if (LocalShell.current.window.atLeastMedium) Spacing.lg else Spacing.md
+
+/** The poster grid of the collection (docs/ui.md): three covers across a phone, six in an expanded window's detail pane. Its cards bring the space under them. */
+@Composable
+internal fun WorkGrid(state: LazyGridState, content: LazyGridScope.() -> Unit) {
+    val margin = LocalGridMargin.current
+    val cover = if (LocalShell.current.window.atLeastMedium) 120.dp else 96.dp
+    LazyVerticalGrid(
+        GridCells.Adaptive(cover * fontGrowth()),
+        Modifier.fillMaxSize(),
+        state,
+        contentPadding = PaddingValues(start = margin, end = margin, top = Spacing.sm, bottom = Spacing.lg),
+        horizontalArrangement = Arrangement.spacedBy(cardGap()),
+        content = content,
+    )
+}
+
+/** How far a saved work is, as its card tells it. */
+internal sealed interface WorkProgress {
+    /** 0..1 of the work done, which the card draws a bar for while begun; null where that has no length. */
+    val fraction: Float?
+
+    data object Finished : WorkProgress {
+        override val fraction: Float get() = 1f
+    }
+
+    /** [done] of [total] entries. */
+    data class Entries(val done: Int, val total: Int) : WorkProgress {
+        override val fraction: Float? get() = if (done > 0) (done.toFloat() / total).coerceIn(0f, 1f) else null
+    }
+
+    /** The one entry of the work, part way. */
+    data class Part(override val fraction: Float) : WorkProgress
+
+    /** [done] entries of a work whose length its source does not tell. */
+    data class Count(val done: Int) : WorkProgress {
+        override val fraction: Float? get() = null
+    }
+
+    /** Nothing finished yet: the card names the work's list. */
+    data object None : WorkProgress {
+        override val fraction: Float? get() = null
+    }
+}
+
+/** This work's [WorkProgress]; [last] is the entry opened last, which tells how far a work of one entry is. */
+internal fun TrackedWork.cardProgress(last: HistoryEntry?): WorkProgress {
+    val entries = total?.takeIf { it > 0 }
+    val part = last?.takeIf { entries == 1 && !it.finished }?.progress?.fraction?.takeIf { it > 0f }
+    return when {
+        part != null -> WorkProgress.Part(part)
+
+        entries == 1 && progress > 0 -> WorkProgress.Finished
+
+        // why: a work put in Completed by hand has no finished entry in history, and "0 of 12" would deny what the user said
+        status == TrackStatus.COMPLETED && progress == 0 -> WorkProgress.Finished
+
+        progress == 0 && (status == TrackStatus.PLANNED || entries == null) -> WorkProgress.None
+
+        entries != null -> WorkProgress.Entries(progress, entries)
+
+        else -> WorkProgress.Count(progress)
+    }
+}
+
+/** The words of [progress] under the title of [work]. */
+@Composable
+private fun progressWords(work: TrackedWork, progress: WorkProgress): String = when (progress) {
+    WorkProgress.Finished -> stringResource(Res.string.tracking_card_finished)
+
+    WorkProgress.None -> trackStatusLabel(work.status, null)
+
+    is WorkProgress.Entries -> stringResource(Res.string.tracking_progress_of, progress.done, progress.total)
+
+    is WorkProgress.Part -> "${(progress.fraction * 100).roundToInt().coerceIn(1, 99)}%"
+
+    is WorkProgress.Count -> {
+        val words = when (work.type) {
+            ContentType.COMIC, ContentType.BOOK -> Res.plurals.tracking_card_read
+            ContentType.PODCAST, ContentType.MUSIC, ContentType.AUDIOBOOK -> Res.plurals.tracking_card_heard
+            else -> Res.plurals.tracking_card_watched
+        }
+        pluralStringResource(words, progress.done, progress.done)
+    }
+}
+
+/** The work's poster in the shape every series has, or the user's own cover ([custom]); [blurred] by the content gate, it says only that it is adult. */
+@Composable
+internal fun WorkPoster(w: TrackedWork, custom: ByteArray?, blurred: Boolean, modifier: Modifier, shape: Shape = MaterialTheme.shapes.medium, overlay: @Composable BoxScope.() -> Unit = {}) {
+    val context = LocalPlatformContext.current
+    Box(modifier.aspectRatio(CardShape.PORTRAIT.aspect).clip(shape).background(MaterialTheme.colorScheme.surfaceContainerHighest)) {
+        (custom ?: w.poster?.let { sourceImageModel(context, it, w.source) })?.let { AsyncImage(it, null, Modifier.fillMaxSize().mediaCorrection().sfwBlur(blurred, 24.dp), contentScale = ContentScale.Crop) }
+        if (blurred) {
+            Box(Modifier.matchParentSize().background(sfwScrim()))
+            BadgeBox(Modifier.align(Alignment.Center)) { Text(SFW_BADGE, style = MaterialTheme.typography.labelLarge, color = OnScrim) }
+        }
+        overlay()
+    }
+}
+
+/**
+ * A saved work in the grid (docs/ui.md): its cover with the score and a check once finished, its title, and how far it is in words behind a bar. A tap opens the work;
+ * the menu, also on a right click, moves it to another list. [last] is the entry opened last.
+ */
+@Composable
+internal fun TrackedCard(w: TrackedWork, last: HistoryEntry?, scale: ScoreScale, custom: ByteArray?, blurred: Boolean, onStatus: (TrackStatus) -> Unit) {
+    val nav = LocalShell.current.nav
+    var menu by remember { mutableStateOf(false) }
+    val more = stringResource(CoreRes.string.common_more_options)
+    val label = if (blurred) stringResource(CoreRes.string.sfw_blurred) else w.title
+    val progress = w.cardProgress(last)
+    val words = progressWords(w, progress)
+    val interaction = remember { MutableInteractionSource() }
+    val statuses: @Composable ColumnScope.(() -> Unit) -> Unit = { close ->
+        TrackStatus.entries.forEach { s ->
+            DropdownMenuItem(
+                { Text(trackStatusLabel(s, w.type)) },
+                {
+                    close()
+                    onStatus(s)
+                },
+                leadingIcon = { Icon(s.icon, null) },
+                trailingIcon = { if (s == w.status) Icon(Icons.Default.Check, null) },
+            )
+        }
+    }
+    ContextMenuBox(statuses, Modifier.padding(bottom = Spacing.lg)) { right ->
+        // why: the card has no clip, which would cut the menu button's target; its state layer is a node of its own
+        Box(
+            right.testTag("tracked-card").clickable(interaction, null) { nav.openSeries(w.route()) }.semantics(mergeDescendants = true) {
+                contentDescription = label
+                stateDescription = words
+            },
+        ) {
+            Column {
+                WorkPoster(w, custom, blurred, Modifier.fillMaxWidth()) {
+                    w.score?.let { ScoreBadge(scoreText(it, scale), star = scale != ScoreScale.STARS_5 && scale != ScoreScale.FACES_3, Modifier.align(Alignment.TopEnd)) }
+                    if (progress == WorkProgress.Finished) BadgeBox(Modifier.align(Alignment.TopStart).padding(6.dp)) { BadgeIcon(Icons.Default.Check, null) }
+                }
+                Row(Modifier.padding(top = Spacing.sm)) {
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text(if (blurred) w.title.masked() else w.title, Modifier.sfwBlur(blurred), style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                        ProgressLine(begunFraction(progress.fraction)) { Text(words, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+                    }
+                    // why: the 48dp target is centred 12dp inside the card, so it ends in the gap and never covers the next card
+                    Box(Modifier.size(width = 24.dp, height = 20.dp), contentAlignment = Alignment.Center) {
+                        IconAction(Icons.Default.MoreVert, more, { menu = true }, Modifier.requiredSize(48.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                        DropdownMenu(menu, { menu = false }) { statuses { menu = false } }
+                    }
+                }
+            }
+            Box(Modifier.matchParentSize().spread(6.dp).clip(MaterialTheme.shapes.large).indication(interaction, LocalIndication.current))
+        }
+    }
+}
+
+/** Draws what follows [by] larger on every side than the place it takes. */
+private fun Modifier.spread(by: Dp): Modifier = layout { measurable, constraints ->
+    val over = by.roundToPx()
+    val placeable = measurable.measure(Constraints.fixed(constraints.maxWidth + 2 * over, constraints.maxHeight + 2 * over))
+    layout(constraints.maxWidth, constraints.maxHeight) { placeable.place(-over, -over) }
+}
+
+@Composable
+private fun ScoreBadge(text: String, star: Boolean, modifier: Modifier) = BadgeBox(modifier.padding(6.dp)) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        if (star) Icon(Icons.Default.Star, null, Modifier.size(12.dp), tint = OnScrim)
+        BadgeText(text)
+    }
+}
+
+/** Measures like [TrackedCard]; keep in step when it changes. */
+@Composable
+internal fun TrackedCardSkeleton() = Column(Modifier.padding(bottom = Spacing.lg)) {
+    ThumbnailSkeleton(Modifier.fillMaxWidth(), MaterialTheme.shapes.medium, CardShape.PORTRAIT.aspect)
+    SkeletonLines(MaterialTheme.typography.titleSmall, Modifier.padding(top = Spacing.sm), 0.8f)
+    SkeletonLines(MaterialTheme.typography.bodySmall, Modifier.padding(top = 2.dp), 0.5f)
+}

@@ -39,7 +39,7 @@ class StoreTest {
     @Test fun deleteFilesLeavesUnmanaged() {
         val f = testFile(outside, "f.mp4").apply { writeText("x") }
         val sub = testFile(outside, "f.vtt").apply { writeText("x") }
-        store().deleteFiles(row(f.path, listOf(Subtitle(sub.path, "en"))), "T", a.toOkioPath())
+        store().deleteFiles(row(f.path, listOf(Subtitle(sub.path, "en"))), "T")
         assertTrue(f.exists())
         assertTrue(sub.exists())
     }

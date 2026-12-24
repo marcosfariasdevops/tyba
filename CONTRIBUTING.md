@@ -57,7 +57,9 @@ A release happens only when a maintainer asks for one. The version and the notes
 flowchart TD
     dev["dev"] --> pr["pull request dev into master"]
     pr --> master["master, CI push run"]
-    master --> tag["sh scripts/release/tag.sh --push<br/>tag v*"]
+    master --> preview["tag-release.yml preview<br/>version and notes"]
+    preview --> approve["the owner approves<br/>release environment"]
+    approve --> tag["sh scripts/release/tag.sh --push<br/>tag v*"]
     tag --> gate["release.yml gate<br/>tag name, tag on master, ci.yml passed"]
     gate --> packages["packages<br/>APK, Windows and macOS"]
     gate --> flatpak["flatpak-x64 and flatpak-arm64"]

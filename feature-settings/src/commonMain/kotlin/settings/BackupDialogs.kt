@@ -51,6 +51,7 @@ import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.data_backup_pass
 import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.data_backup_password_repeat
 import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.data_backup_password_short
 import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.data_backup_password_title
+import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.data_backup_password_unavailable
 import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.data_backup_title
 import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.data_restore_body
 import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.data_restore_confirm
@@ -81,6 +82,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.backup.BackupSection
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.backup.DEFAULT_BACKUP_SECTIONS
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.backup.RestoreMode
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.backup.RestorePreview
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.backup.backupPasswordsAvailable
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.RepoRestore
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.time.TextLength
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.time.localizedDateTime
@@ -152,10 +154,11 @@ fun AutoBackupSectionsDialog(initial: Set<BackupSection>, onDismiss: () -> Unit,
 
 /**
  * ADR 0008: the sections to back up, every one but Secrets ticked to start. ADR 0008: an optional password, typed twice; Secrets can be ticked only
- * once it is set, and is unticked again when it is cleared. [onConfirm] gets null for a plain backup.
+ * once it is set, and is unticked again when it is cleared. [onConfirm] gets null for a plain backup. Without [passwords] the field says the
+ * platform has none.
  */
 @Composable
-fun BackupSectionsDialog(onDismiss: () -> Unit, onConfirm: (Set<BackupSection>, password: String?) -> Unit) {
+fun BackupSectionsDialog(onDismiss: () -> Unit, passwords: Boolean = backupPasswordsAvailable, onConfirm: (Set<BackupSection>, password: String?) -> Unit) {
     val picked = remember { DEFAULT_BACKUP_SECTIONS.toMutableStateList() }
     var password by remember { mutableStateOf("") }
     var repeat by remember { mutableStateOf("") }
@@ -176,8 +179,16 @@ fun BackupSectionsDialog(onDismiss: () -> Unit, onConfirm: (Set<BackupSection>, 
                 OutlinedTextField(
                     password, { password = it }, Modifier.fillMaxWidth().testTag("backup-password"),
                     label = { Text(stringResource(SettingsRes.string.data_backup_password)) },
-                    supportingText = { Text(stringResource(if (short) SettingsRes.string.data_backup_password_short else SettingsRes.string.data_backup_password_hint, BACKUP_PASSWORD_MIN)) },
-                    isError = short, singleLine = true, visualTransformation = PasswordVisualTransformation(),
+                    supportingText = {
+                        Text(
+                            when {
+                                !passwords -> stringResource(SettingsRes.string.data_backup_password_unavailable)
+                                short -> stringResource(SettingsRes.string.data_backup_password_short, BACKUP_PASSWORD_MIN)
+                                else -> stringResource(SettingsRes.string.data_backup_password_hint, BACKUP_PASSWORD_MIN)
+                            },
+                        )
+                    },
+                    isError = short, enabled = passwords, singleLine = true, visualTransformation = PasswordVisualTransformation(),
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
                 )
                 if (password.isNotEmpty()) {

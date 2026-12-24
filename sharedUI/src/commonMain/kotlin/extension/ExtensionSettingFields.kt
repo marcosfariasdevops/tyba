@@ -29,6 +29,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.normalizeServerUrl
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.sendsSecretInClear
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SettingNote
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Spacing
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.TileInset
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.groupTile
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.ext_secret_cleartext
@@ -55,7 +56,7 @@ internal fun SettingFieldRow(
     note: String? = null,
     noteIsError: Boolean = false,
 ) {
-    Column(Modifier.groupTile().padding(horizontal = Spacing.gutter, vertical = Spacing.sm)) {
+    Column(Modifier.groupTile().padding(horizontal = TileInset, vertical = Spacing.sm)) {
         OutlinedTextField(
             value,
             onValue,

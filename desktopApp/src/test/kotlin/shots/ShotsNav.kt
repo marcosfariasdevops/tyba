@@ -12,6 +12,7 @@ import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isRoot
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onLast
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performImeAction
 import androidx.compose.ui.test.performMouseInput
@@ -81,7 +82,8 @@ internal fun ComposeUiTest.openSubscriptions() = tap((hasText("Subscriptions") o
 @OptIn(ExperimentalTestApi::class)
 internal fun ComposeUiTest.openGroups() {
     openSubscriptions()
-    clickDesc("Manage groups")
+    onNodeWithTag("subs-more").performClick()
+    click("Manage groups")
 }
 
 @OptIn(ExperimentalTestApi::class)
@@ -91,6 +93,15 @@ internal fun ComposeUiTest.library(section: String) {
     // why: on one pane Library opens on its start section, with the section list one Back away (#107)
     if (onAllNodes(hasTestTag("library-list-pane")).fetchSemanticsNodes().isEmpty()) clickDesc("Back")
     click(section)
+}
+
+/** History's statistics, from the overflow menu. */
+@OptIn(ExperimentalTestApi::class)
+internal fun ComposeUiTest.historyStats() {
+    library("History")
+    // why: beside the section list, that list's own overflow comes first
+    onAllNodes(hasContentDescription("More options")).onLast().performClick()
+    click("Stats")
 }
 
 /** Settings is a gear in a phone's top bar and a pinned rail item elsewhere; [page] is a tile of [category]'s page. [label], [category] and [page] are in the app's language. */
@@ -115,7 +126,7 @@ internal fun ComposeUiTest.search(query: String = "cats") {
     type(query, submit = true)
 }
 
-/** Browse, a source's tile, then one of its sections: a chip on the source page while it is not pinned. */
+/** Browse, a source, then one of its sections, a chip on the source's page. */
 @OptIn(ExperimentalTestApi::class)
 internal fun ComposeUiTest.browseSection(source: String, section: String) {
     click("Browse")

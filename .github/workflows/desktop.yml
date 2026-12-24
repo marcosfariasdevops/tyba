@@ -1,7 +1,8 @@
 name: desktop
 
-# Builds the Windows MSI and the macOS DMGs with Compose's nativeDistributions (jpackage), each on a runner of its own OS, since jpackage
-# packages only for the OS it runs on (ADR 0001). release.yml calls it with upload, which attaches the packages to the tag's GitHub
+# Builds the Windows MSI and the macOS DMGs with Compose's nativeDistributions (jpackage), and the Linux AppImages around the app folder
+# jpackage makes (scripts/package/appimage.sh), each on a runner of its own OS, since jpackage packages only for the OS it runs on
+# (ADR 0001). release.yml calls it with upload, which attaches the packages to the tag's GitHub
 # release. A pull request or a push to dev builds them only when it changes how they are packaged, and every night builds them from dev,
 # which is where a Kotlin change that breaks a package shows (docs/testing.md, Desktop packages). Those runs keep the packages as a
 # short-lived Actions artifact.
@@ -23,7 +24,7 @@ on:
   pull_request:
     branches-ignore: ['milestone/**']
     # why: only what decides how a package is made. macOS runners are scarce, none of the first 32 red runs came from a Kotlin change, and
-    # the nightly run builds the rest (#1549)
+    # the nightly run builds the rest (#1549). The AppImages take the Flatpak's launcher, icon, desktop file and metainfo, not its manifest
     paths:
       - 'desktopApp/build.gradle.kts'
       - 'desktopApp/proguard-rules.pro'
@@ -35,8 +36,12 @@ on:
       - 'gradle.properties'
       - 'scripts/ci/jdk.sh'
       - 'scripts/release/**'
+      - 'scripts/package/VerifyJars.java'
+      - 'scripts/package/appimage*.sh'
+      - 'scripts/package/libmpv.sh'
+      - 'scripts/package/metainfo.sh'
       - '.github/workflows/desktop.yml'
-      - '!packaging/flatpak/**'
+      - '!packaging/flatpak/*.yml'
       - '!build-logic/convention/src/test/**'
       - '!**/AGENTS.md'
   push:
@@ -53,8 +58,12 @@ on:
       - 'gradle.properties'
       - 'scripts/ci/jdk.sh'
       - 'scripts/release/**'
+      - 'scripts/package/VerifyJars.java'
+      - 'scripts/package/appimage*.sh'
+      - 'scripts/package/libmpv.sh'
+      - 'scripts/package/metainfo.sh'
       - '.github/workflows/desktop.yml'
-      - '!packaging/flatpak/**'
+      - '!packaging/flatpak/*.yml'
       - '!build-logic/convention/src/test/**'
       - '!**/AGENTS.md'
 
@@ -83,6 +92,9 @@ jobs:
           - { target: windows-x64, runner: windows-2025, format: msi }
           - { target: macos-arm64, runner: macos-15, format: dmg }
           - { target: macos-x64, runner: macos-15-intel, format: dmg }
+          # why: the oldest Ubuntu GitHub runs, since the AppImage needs the glibc it was built on or a newer one
+          - { target: linux-x64, runner: ubuntu-24.04, format: AppImage }
+          - { target: linux-arm64, runner: ubuntu-24.04-arm, format: AppImage }
     # why: Git Bash on Windows, so the steps and the scripts they call are the same sh on every runner
     defaults:
       run:
@@ -105,6 +117,7 @@ jobs:
           cache: 'false'
           android-sdk: 'false'
       - name: package
+        if: ${{ runner.os != 'Linux' }}
         env:
           TARGET: ${{ matrix.target }}
           FORMAT: ${{ matrix.format }}
@@ -117,6 +130,19 @@ jobs:
           ./gradlew -q $isolated -PappVersion="$version" :desktopApp:packageReleaseDistributionForCurrentOS
           mkdir -p dist
           cp desktopApp/build/compose/binaries/main-release/"$FORMAT"/*."$FORMAT" "dist/tyba-$version-$TARGET.$FORMAT"
+      - name: appimage
+        if: ${{ runner.os == 'Linux' }}
+        env:
+          TARGET: ${{ matrix.target }}
+          TYBA_APPIMAGE_DEPS: '1'
+        run: sh scripts/package/appimage.sh "dist/tyba-$(sh scripts/release/version.sh)-$TARGET.AppImage"
+      # why: opens the file itself, plays a clip through the libmpv inside and watches that the app starts and stays up, which no other job does (#1620)
+      - name: appimage-smoke
+        if: ${{ runner.os == 'Linux' }}
+        run: |
+          # why: libGL and libEGL are on every desktop (AppImage leaves them to the system) and not on the arm64 runner
+          sudo apt-get install -y -qq --no-install-recommends xvfb xauth x11-utils libgl1 libegl1 >/dev/null
+          sh scripts/package/appimage-smoke.sh dist/*.AppImage
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: desktop-${{ matrix.target }}

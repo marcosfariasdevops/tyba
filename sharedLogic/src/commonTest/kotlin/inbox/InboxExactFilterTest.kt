@@ -78,6 +78,8 @@ class InboxExactFilterTest {
             FeedFilter(excludedGroups = setOf(mixed)),
             FeedFilter(groupId = mixed, excludedGroups = setOf(lives)),
             FeedFilter(sources = setOf("nowhere")),
+            FeedFilter(excludedSources = setOf("s")),
+            FeedFilter(excludedSources = setOf("nowhere"), excludedTypes = setOf(ContentType.LIVE)),
             FeedFilter(frequencies = setOf(UploadFrequency.DAILY)),
             FeedFilter(excludedFrequencies = setOf(UploadFrequency.DAILY, UploadFrequency.RARELY)),
             FeedFilter(channel = daily, excludedSeries = true),
@@ -120,6 +122,9 @@ class InboxExactFilterTest {
 
         assertEquals(setOf("best"), lib.pending(InboxFilter()))
         assertEquals(setOf("copy"), lib.pending(InboxFilter(sources = setOf("b"))))
+        assertEquals(setOf("copy"), lib.pending(InboxFilter(excludedSources = setOf("a"))))
+        assertTrue(lib.pending(InboxFilter(excludedSources = setOf("a", "b"))).isEmpty())
+        assertTrue(lib.pending(InboxFilter(sources = setOf("a"), excludedSources = setOf("a"))).isEmpty(), "an exclusion wins")
         assertEquals(setOf("copy"), lib.pending(InboxFilter(excludedFollows = setOf(SubKey("a", "c1")))))
         assertEquals(setOf("copy"), lib.pending(InboxFilter(text = "mirror")))
         assertEquals(1, lib.inbox.acknowledgeAll(setOf(mirrored), filter = InboxFilter(sources = setOf("b"))).entries)
@@ -144,6 +149,7 @@ class InboxExactFilterTest {
             assertEquals(setOf("m1"), lib.pending(filter), "$filter")
         }
         assertEquals(setOf("m2"), lib.pending(InboxFilter(sources = setOf("c"))))
+        assertEquals(setOf("m2"), lib.pending(InboxFilter(excludedSources = setOf("a", "b"))))
     }
 
     @Test fun hiddenWordsAndTheGateStayInForceUnderAFilter() = runTest {

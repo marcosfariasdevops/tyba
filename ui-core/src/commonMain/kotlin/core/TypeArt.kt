@@ -1,20 +1,12 @@
 package io.gitlab.marcosfariasdev.tyba.sharedui.core
 
-import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.MenuBook
 import androidx.compose.material.icons.filled.AutoStories
@@ -37,7 +29,6 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
@@ -70,13 +61,6 @@ fun CoverBesideWaveform(url: String, alpha: Float, onError: (Throwable?) -> Unit
             drawRoundRect(OnScrim.copy(alpha = 0.85f), Offset(i * 2 * w, (size.height - h) / 2), Size(w, h), CornerRadius(w / 2))
         }
     }
-}
-
-@Composable
-fun PulsingLiveDot() {
-    val pulse = if (reduceMotion()) null else rememberInfiniteTransition().animateFloat(1f, 0.3f, infiniteRepeatable(tween(Motion.EXTRA_LONG3), RepeatMode.Reverse))
-    // why: read in the layer, not in composition, so the pulse redraws the dot alone and recomposes nothing each frame (#434)
-    Box(Modifier.clearAndSetSemantics {}.size(6.dp).graphicsLayer { alpha = pulse?.value ?: 1f }.background(OnScrim, CircleShape))
 }
 
 /** The icon of one item of this media family, beside its [itemLabel]. */

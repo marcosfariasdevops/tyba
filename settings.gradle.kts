@@ -42,3 +42,5 @@ dependencyResolutionManagement {
 rootProject.name = "tyba"
 enableFeaturePreview("TYPESAFE_PROJECT_ACCESSORS")
 include(":extension-api", ":sharedLogic", ":testing", ":architecture", ":ui-core", ":feature-reader", ":feature-player", ":feature-subscriptions", ":feature-settings", ":sharedUI", ":androidApp", ":desktopApp", ":harness", ":baselineprofile")
+// why: #1625, the iOS prototype; a build without -Pios never sees the module, nor does scripts/ci/affected.sh, which reads the line above
+if (providers.gradleProperty("ios").isPresent) include(":iosApp")

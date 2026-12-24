@@ -27,7 +27,7 @@ class InboxViewTest {
     /** The Inbox of this graph, counting its reads of every pending copy. */
     private fun TestGraph.counted() = RoomInboxRepository(db, get(), prefs, scope, defaultDispatcher, { INBOX_START + INBOX_DAY }) { rules ->
         reads.update { it + 1 }
-        db.pendingCopiesNow(rules)
+        pendingCopiesNow(db, rules)
     }
 
     private fun <T> Flow<List<T>>.held(scope: CoroutineScope): StateFlow<List<T>?> = stateIn(scope, SharingStarted.Eagerly, null)
@@ -89,6 +89,22 @@ class InboxViewTest {
 
         assertEquals(1, view.acknowledge(listed.mapTo(HashSet()) { it.key }).entries)
         assertEquals(listOf("sun"), lib.inbox.entries(listed.single().key).first().map { it.itemId })
+    }
+
+    @Test fun namesTheFilterThatListedItsGroups() = runTest {
+        val lib = testGraph(now = INBOX_START + INBOX_DAY)
+        lib.follow("rss", "c1")
+        lib.db.inbox().insertIgnore(listOf(inboxEvent("sun", title = "Sun")))
+        val filter = MutableStateFlow(InboxFilter())
+        val listing = lib.inbox.view(filter).listing.stateIn(backgroundScope, SharingStarted.Eagerly, null)
+        val all = listing.first { it?.groups?.size == 1 }
+        assertEquals(InboxFilter(), all?.filter)
+
+        // why: it lists the same group, and is another listing all the same
+        filter.value = InboxFilter(text = "sun")
+
+        assertEquals(all?.copy(filter = InboxFilter(text = "sun")), listing.first { it?.filter?.text == "sun" })
+        assertEquals(all?.groups?.single()?.key, lib.db.inbox().list().single().groupKey)
     }
 
     @Test fun switchesBetweenAFilterAndNone() = runTest {

@@ -137,7 +137,7 @@ globalThis.extension = {
 
     @Test fun aBlurredPageDoesNotOfferToLinkTheWork() = runComposeUiTest(420, 2000) {
         open(gate = ContentGate(sfwMode = true, style = SfwStyle.BLUR, adultSources = setOf("c.ext")))
-        val more = hasContentDescription("More options") and hasAnyAncestor(hasTestTag("detail-actions"))
+        val more = hasContentDescription("More options") and hasAnyAncestor(hasTestTag("detail-more"))
         waitFor(more)
         onNode(more).performClick()
         waitFor(hasText("Change cover", substring = true))

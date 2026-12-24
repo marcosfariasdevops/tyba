@@ -8,6 +8,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefStore
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.IO
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.Flow
@@ -91,6 +92,9 @@ internal class PeerRecords(
 
     /** What each peer last told it plays, as told: a disconnect does not change it, so a reconnect is not taken for a start. */
     private val told = MutableStateFlow<Map<String, RemotePlayback>>(emptyMap())
+
+    /** What [rests] answers, for the peers heard. */
+    private val resting = MutableStateFlow<Map<String, Boolean>>(emptyMap())
 
     /** Changes sent to and received from each connected peer in its connection now. */
     private val counts = MutableStateFlow<Map<String, Pair<Long, Long>>>(emptyMap())
@@ -177,8 +181,13 @@ internal class PeerRecords(
     /** [peer] told what it plays (null: nothing); returns what it told before, also across a disconnect. */
     fun heard(peer: String, received: RemotePlayback?): RemotePlayback? {
         _remote.update { if (received == null) it - peer else it + (peer to received) }
+        // why: a peer tells nothing while its next item loads, so after an item that played, or one at its end, nothing does not mean that it stopped
+        resting.update { it + (peer to if (received == null) it[peer] ?: true else !received.playing && !received.atEnd) }
         return told.getAndUpdate { if (received == null) it - peer else it + (peer to received) }[peer]
     }
+
+    /** [peer] is known to play nothing: it told a pause, or nothing at all since it was first heard. False for one that may only be between two items. */
+    fun rests(peer: String): Boolean = resting.value[peer] == true
 
     fun tunnelOpened(peer: String) {
         _tunnels.update { it + (peer to (it[peer] ?: 0) + 1) }
@@ -233,6 +242,7 @@ internal class PeerRecords(
         _status.update { it - peer }
         _remote.update { it - peer }
         told.update { it - peer }
+        resting.update { it - peer }
         _offers.update { it - peer }
         _tunnels.update { it - peer }
         counts.update { it - peer }
@@ -280,3 +290,8 @@ internal class PeerRecords(
         if (dao.device(peer) != null) prefs.set(LastSeenPref, prefs.prefValue(LastSeenPref) + (peer to clock()))
     }
 }
+
+/** Whether it is at the end of its item, as far as the item's length is known; the length a source tells can differ from the file's by a few seconds. */
+private val RemotePlayback.atEnd: Boolean get() = item.durationSeconds?.let { positionMillis >= it * 1000 - END_SLACK_MILLIS } == true
+
+private const val END_SLACK_MILLIS = 5_000L

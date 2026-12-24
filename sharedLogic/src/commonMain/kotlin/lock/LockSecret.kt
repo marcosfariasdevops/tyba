@@ -73,7 +73,7 @@ internal fun waitAfter(failures: Int): Long {
     return (FIRST_WAIT_MILLIS shl doublings).coerceAtMost(MAX_WAIT_MILLIS)
 }
 
-internal fun newRecoveryCode(): String = String(CharArray(RECOVERY_LENGTH) { RECOVERY_ALPHABET[random.nextInt(RECOVERY_ALPHABET.length)] })
+internal fun newRecoveryCode(): String = CharArray(RECOVERY_LENGTH) { RECOVERY_ALPHABET[random.nextInt(RECOVERY_ALPHABET.length)] }.concatToString()
 
 /** XXXX-XXXX-XXXX, as shown at setup. */
 public fun formatRecoveryCode(code: String): String = code.chunked(4).joinToString("-")

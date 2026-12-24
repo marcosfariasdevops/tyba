@@ -7,7 +7,7 @@
     <string name="notify_every">检查间隔</string>
     <string name="notify_channel">上传时通知</string>
     <string name="notify_for">通知范围</string>
-    <string name="notify_for_hint">除非频道自己的铃铛另有设置，哪些频道会通知。铃铛在“订阅”中的频道菜单和频道页面里。</string>
+    <string name="notify_for_hint">除非频道自己的铃铛另有设置，哪些频道会通知。铃铛在“订阅”中的频道卡片和频道页面上。</string>
     <string name="notify_mode_default">默认</string>
     <string name="notify_mode_always">始终</string>
     <string name="notify_mode_never">从不</string>
@@ -16,7 +16,7 @@
     <string name="notify_system">Android 通知</string>
     <string name="notify_system_hint">Android 是否允许 Tyba 通知你</string>
     <string name="notify_follows">每个订阅的铃铛和“待看”</string>
-    <string name="notify_follows_hint">在订阅的页面或“订阅”中的菜单里，铃铛决定它是否通知，“在‘待看’中显示”决定“待看”是否列出它。两者都不影响刷新的内容。</string>
+    <string name="notify_follows_hint">在订阅的页面或“订阅”中的卡片上，铃铛决定它是否通知，“在‘待看’中显示”决定“待看”是否列出它。两者都不影响刷新的内容。</string>
     <string name="refresh_battery">电池限制</string>
     <string name="refresh_battery_hint">Android 的电池设置对后台刷新的影响</string>
 </resources>

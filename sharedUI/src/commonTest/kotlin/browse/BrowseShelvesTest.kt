@@ -2,14 +2,14 @@ package io.gitlab.marcosfariasdev.tyba.sharedui.browse
 
 import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
+import androidx.compose.material3.Text
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.ExperimentalTestApi
-import androidx.compose.ui.test.getBoundsInRoot
+import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasTestTag
-import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.unit.dp
@@ -57,16 +57,6 @@ class BrowseShelvesTest : UiTest() {
         { _, _ -> },
     )
 
-    private fun pairView(pins: List<ShelfPin>) = CatalogView(
-        CatalogState(listOf(tube), listOf(ContentType.VIDEO), pins, hidden = false),
-        { pin ->
-            val items = (1..2).map { n -> SourcedItem("a", Item("i-${pin.sectionId}-$n", ContentType.VIDEO, "Card of ${pin.sectionId} #$n", "https://x/${pin.sectionId}/$n")) }
-            MutableStateFlow(FeedState(items, loading = false))
-        },
-        { },
-        { _, _ -> },
-    )
-
     private fun card(title: String) = hasContentDescription(title, substring = true)
 
     private val env = shelfEnv(400.dp, emptyList(), mapOf("a" to "Alpha"), emptyMap(), FeedDensity.AUTO) {}
@@ -82,53 +72,39 @@ class BrowseShelvesTest : UiTest() {
         assertEquals(listOf(ContentType.COMIC), picked)
     }
 
-    @Test fun aSourcePageOpensPinnedSectionsAsShelvesAndListsTheRestAsChips() = runComposeUiTest(400, 800) {
-        val opened = mutableListOf<String>()
-        setContent { TestHost(testGraph()) { SourcePageBody(view(), tube, rememberLazyGridState(), env) { opened += it } } }
-        onNodeWithText("Trending").assertExists()
-        onNode(card("Card of s1")).assertExists()
-        onNodeWithText("Gaming").assertExists()
-        onNode(card("Card of s2")).assertDoesNotExist()
-        onNodeWithText("News").assertExists()
+    @Test fun aSourcePageShowsItsFirstSectionUntilAnotherOneIsPicked() = runComposeUiTest(400, 800) {
+        setContent { TestHost(testGraph()) { SourcePageBody(view(), tube, env) { Text("Items of ${it.id}") } } }
+        onNodeWithText("Items of s1").assertExists()
+        onNodeWithText("Trending").assertIsSelected()
         onNodeWithText("Gaming").performClick()
-        assertEquals(listOf("s2"), opened)
+        onNodeWithText("Items of s2").assertExists()
+        onNodeWithText("Items of s1").assertDoesNotExist()
+        onNodeWithText("Gaming").assertIsSelected()
     }
 
-    @Test fun aSourcePageWithOnePinStacksTheShelfsCardsInColumnsOfTwo() = runComposeUiTest(400, 800) {
-        setContent { TestHost(testGraph()) { SourcePageBody(pairView(listOf(pinned)), tube, rememberLazyGridState(), env) {} } }
-        val first = onNode(card("Card of s1 #1")).getBoundsInRoot()
-        val second = onNode(card("Card of s1 #2")).getBoundsInRoot()
-        assertTrue(second.top > first.top, "second card sits below the first")
-        assertEquals(first.left, second.left)
+    @Test fun aSourceWithOneSectionHasNoChipToPickIt() = runComposeUiTest(400, 800) {
+        setContent { TestHost(testGraph()) { SourcePageBody(view(), tube.copy(sections = listOf(trending)), env) { Text("Items of ${it.id}") } } }
+        onNodeWithText("Items of s1").assertExists()
+        onNodeWithText("Trending").assertDoesNotExist()
     }
 
-    @Test fun aSourcePageWithTwoPinsKeepsOneRowEach() = runComposeUiTest(400, 800) {
-        setContent { TestHost(testGraph()) { SourcePageBody(pairView(listOf(pinned, ShelfPin("a", "s2"))), tube, rememberLazyGridState(), env) {} } }
-        val first = onNode(card("Card of s1 #1")).getBoundsInRoot()
-        val second = onNode(card("Card of s1 #2")).getBoundsInRoot()
-        assertEquals(first.top, second.top)
-        assertTrue(second.left > first.left, "second card sits beside the first")
-    }
-
-    @Test fun aSourcePageWithNothingPinnedSaysHowToPin() = runComposeUiTest(400, 800) {
-        setContent { TestHost(testGraph()) { SourcePageBody(view(pins = emptyList()), tube, rememberLazyGridState(), env) {} } }
-        onNodeWithText("Pin a section to keep it open here and on Videos.").assertExists()
-        onNodeWithText("Trending").assertExists()
-    }
-
-    @Test fun aTypesHomeListsItsSourcesAndShelvesAndLeavesManagingToTheTopBar() = runComposeUiTest(400, 800) {
+    @Test fun aTypesHomeShowsItsShelvesAndLeavesManagingToTheTopBar() = runComposeUiTest(400, 800) {
         setContent { TestHost(testGraph()) { TypeHome(view(), ContentType.VIDEO, rememberLazyGridState(), env, {}, {}) } }
-        onNodeWithText("Sources").assertExists()
-        onNodeWithText("3 sections").assertExists()
         onNode(card("Card of s1")).assertExists()
         onNodeWithText("Manage shelves").assertDoesNotExist()
     }
 
-    @Test fun withExploreFeedsHiddenOnlyTheTilesAndTheMessageShow() = runComposeUiTest(400, 800) {
+    @Test fun withExploreFeedsHiddenOnlyTheMessageShows() = runComposeUiTest(400, 800) {
         setContent { TestHost(testGraph()) { TypeHome(view(pins = emptyList(), hidden = true), ContentType.VIDEO, rememberLazyGridState(), env, {}, {}) } }
-        onNodeWithText("Sources").assertExists()
         onNodeWithText("Explore feeds are hidden. Search to find something to watch.").assertExists()
         onNodeWithText("Manage shelves").assertDoesNotExist()
+    }
+
+    @Test fun withExploreFeedsHiddenASourcePageShowsNoSection() = runComposeUiTest(400, 800) {
+        setContent { TestHost(testGraph()) { SourcePageBody(view(hidden = true), tube, env) { Text("Items of ${it.id}") } } }
+        onNodeWithText("Explore feeds are hidden. Search to find something to watch.").assertExists()
+        onNodeWithText("Items of s1").assertDoesNotExist()
+        onNodeWithText("Gaming").assertDoesNotExist()
     }
 
     @Test fun manageShelvesPinsAndUnpinsFromTheRows() = runComposeUiTest(1000, 800) {
@@ -177,7 +153,7 @@ class BrowseShelvesTest : UiTest() {
         val stack = NavState()
         val nav = Navigator(stack, Overlays())
         nav.select(Destination.Browse)
-        nav.openBrowseSource(BrowseSourceRoute("a"))
+        nav.showBrowseSource("a")
         nav.openBrowseSection(BrowseSectionRoute("a", "s1"))
         assertEquals(true, nav.highlighted(Destination.Browse))
         nav.back()
@@ -223,7 +199,7 @@ class BrowseShelvesTest : UiTest() {
         val grid = LazyGridState()
         setContent { TestHost(testGraph()) { TypeHome(shown, ContentType.VIDEO, grid, env, {}, {}) } }
         onNodeWithText("Trending").assertExists()
-        assertTrue(onAllNodesWithText("Alpha").fetchSemanticsNodes().size >= 2, "tile and shelf source")
+        onNodeWithText("Alpha").assertExists()
         onNode(card("Card of s1")).assertDoesNotExist()
         val before = grid.firstVisibleItemIndex
         shown = provisionalView(listOf(trending), loaded = true)
@@ -233,17 +209,16 @@ class BrowseShelvesTest : UiTest() {
         assertEquals(before, grid.firstVisibleItemIndex)
     }
 
-    @Test fun aProvisionalSourcePageDrawsLabelsAndChipSkeletonsWithoutAPinToggle() = runComposeUiTest(400, 800) {
+    @Test fun aSourcePageHoldsThePlaceOfItsChipsUntilItsSectionsAreKnown() = runComposeUiTest(400, 800) {
         var shown by mutableStateOf(provisionalView())
         var source by mutableStateOf(shown.state.sources.first())
-        setContent { TestHost(testGraph()) { SourcePageBody(shown, source, rememberLazyGridState(), env) {} } }
-        onNodeWithText("Trending").assertExists()
+        setContent { TestHost(testGraph()) { SourcePageBody(shown, source, env) { Text("Items of ${it.id}") } } }
         assertTrue(onAllNodes(hasTestTag("chip-skeleton")).fetchSemanticsNodes().isNotEmpty())
-        onNode(hasContentDescription("Unpin")).assertDoesNotExist()
         shown = provisionalView(listOf(trending, gaming), loaded = true)
         source = shown.state.sources.first()
         waitForIdle()
         assertTrue(onAllNodes(hasTestTag("chip-skeleton")).fetchSemanticsNodes().isEmpty())
         onNodeWithText("Gaming").assertExists()
+        onNodeWithText("Items of s1").assertExists()
     }
 }

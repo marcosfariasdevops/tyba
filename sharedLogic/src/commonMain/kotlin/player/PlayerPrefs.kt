@@ -14,6 +14,9 @@ public val CaptionsLanguagePref: Pref<String> = stringPref(CAPTIONS_SETTING, Pre
 public val SpeedPref: Pref<Float> = Pref(SPEED_SETTING, PrefScope.SYNCED, 1f, { it.toString() }) { it.toFloatOrNull()?.coerceIn(SPEEDS.first(), SPEEDS.last()) }
 public val AudioOnlyPref: Pref<Boolean> = boolPref(AUDIO_ONLY_SETTING, PrefScope.SYNCED, false)
 public val MusicAudioOnlyPref: Pref<Boolean> = boolPref(MUSIC_AUDIO_ONLY_SETTING, PrefScope.SYNCED, false)
+
+/** What follows an item, from the queue or as the next episode, starts by itself when the item ends; on by default. A watch together session has its own. */
+public val AutoplayPref: Pref<Boolean> = boolPref(AUTOPLAY_SETTING, PrefScope.SYNCED, true)
 public val SubtitlesLanguagePref: Pref<String> = stringPref(SUBTITLES_SETTING, PrefScope.SYNCED)
 
 /** Skips quiet stretches while playing; off by default. */

@@ -35,6 +35,13 @@ class SourcesTest {
         assertEquals(PNG_A, s[2].icon) // a source icon that is not a valid PNG falls back to the manifest's
     }
 
+    @Test fun aSourceSaysItsOwnLanguagesElseTheManifests() {
+        assertEquals(emptyList(), ext(base).browseSources().single().languages)
+        assertEquals(listOf("en"), ext(base.copy(languages = listOf("en"))).browseSources().single().languages)
+        val m = base.copy(languages = listOf("en", "pt"), sources = listOf(SourceSpec("own", "Own", languages = listOf("ja")), SourceSpec("same", "Same")))
+        assertEquals(listOf(listOf("ja"), listOf("en", "pt")), ext(m).browseSources().map { it.languages })
+    }
+
     @Test fun keyRoundTrip() {
         assertEquals("a.b-c#live", sourceKey("a.b-c", "live"))
         assertEquals("a.b-c" to "live", parseSourceKey("a.b-c#live"))

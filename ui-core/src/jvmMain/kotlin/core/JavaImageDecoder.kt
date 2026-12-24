@@ -55,7 +55,7 @@ class JavaImageDecoder(private val source: ImageSource, private val format: Imag
 
 private val oneAtATime = Semaphore(1)
 
-internal suspend fun decodeDescrambledJavaImage(bytes: ByteArray, format: ImageFormat, spec: PageDescramble): Bitmap = oneAtATime.withPermit {
+internal actual suspend fun decodeWithoutSkia(bytes: ByteArray, format: ImageFormat, spec: PageDescramble): Bitmap = oneAtATime.withPermit {
     if (format == ImageFormat.AVIF) decodeAvif(bytes, spec) else decodeJxl(bytes, spec)
 }
 

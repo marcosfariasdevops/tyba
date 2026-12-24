@@ -54,6 +54,7 @@ import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.mapLatest
+import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
@@ -174,8 +175,8 @@ internal class RoomMediaLinkRepository(
                 MediaLink(name = a.name, avatarSource = a.key.source, avatarKind = a.key.kind, avatarRefId = a.key.refId, createdAtMillis = clock()),
             )
             db.mediaLinks().addMembers(listOf(a.row(id, 0), b.row(id, 1)))
-            db.rememberUrlId(clock, a.key, a.url)
-            db.rememberUrlId(clock, b.key, b.url)
+            rememberUrlId(db, clock, a.key, a.url)
+            rememberUrlId(db, clock, b.key, b.url)
             copies.rematchMediaLinks(listOf(id))
             id
         }
@@ -188,7 +189,7 @@ internal class RoomMediaLinkRepository(
                 val members = db.mediaLinks().members(id)
                 if (members.any { it.key == member.key }) return@immediateTransaction
                 db.mediaLinks().addMembers(listOf(member.row(id, (members.maxOfOrNull { it.position } ?: -1) + 1)))
-                db.rememberUrlId(clock, member.key, member.url)
+                rememberUrlId(db, clock, member.key, member.url)
                 copies.rematchMediaLinks(listOf(id))
             }
         }
@@ -260,7 +261,8 @@ internal class RoomMediaLinkRepository(
                 if (series.isEmpty()) {
                     flowOf(emptyList())
                 } else {
-                    combine(series.map { (key, type) -> seriesRepository.seriesContinue(key.source, key.refId).map { c -> c?.let { MemberContinue(key, type, it) } } }) { it.filterNotNull() }
+                    // why: each shows as it is found, so a member whose source is slow holds back neither the others nor the page
+                    combine(series.map { (key, type) -> seriesRepository.seriesContinue(key.source, key.refId).map { c -> c?.let { MemberContinue(key, type, it) } }.onStart { emit(null) } }) { it.filterNotNull() }
                 }
             }
         // why: combine takes at most five typed flows, so the six are joined in two typed triples, with no cast from an Array<Any?>

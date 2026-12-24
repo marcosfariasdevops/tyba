@@ -47,6 +47,7 @@
     <string name="data_backup_password_title">密码（可选）</string>
     <string name="data_backup_password">密码</string>
     <string name="data_backup_password_hint">加密文件。至少 %1$d 个字符；没有它就无法恢复该文件</string>
+    <string name="data_backup_password_unavailable">此设备暂不支持带密码的备份</string>
     <string name="data_backup_password_short">至少 %1$d 个字符</string>
     <string name="data_backup_password_repeat">再次输入密码</string>
     <string name="data_backup_password_mismatch">两次输入的密码不同</string>

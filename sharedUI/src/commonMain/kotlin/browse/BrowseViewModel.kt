@@ -1,5 +1,6 @@
 package io.gitlab.marcosfariasdev.tyba.sharedui.browse
 
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.runtime.Immutable
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
@@ -12,9 +13,12 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.pref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.browse.BrowseRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.browse.BrowseShelfLabelsPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.browse.BrowseShelvesPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.browse.BrowseSourcePinsPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.browse.BrowseTypePref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.browse.ShelfLabel
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.browse.ShelfPin
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.browse.movePin
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.browse.togglePin
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Subscription
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.distractions.HideExploreFeedsPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.MaxContentRatingPref
@@ -32,7 +36,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.InstalledSourcesUseCase
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ItemStatusUseCase
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ItemStatuses
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LayoutDensityUseCase
-import io.gitlab.marcosfariasdev.tyba.sharedui.core.SearchField
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SearchKeys
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SearchKeysUseCase
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SfwToggle
@@ -45,9 +48,11 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 
 /**
- * What Browse's pages read besides the searches (docs/ui.md): the type picked on the home, the pinned shelves with their labels and whether explore feeds are hidden.
+ * What Browse's pages read besides the searches (docs/ui.md): the type picked on the home, the pinned shelves with their labels, the pinned sources and whether explore feeds are hidden.
  * Each is the stored value on the first frame, so a page is laid out once. The rest is what the cards and bars show: the installed [sources] (nothing until loaded),
  * the search [keys], the [subs] and the user's [groups] (null until loaded) for Subscribe, the items' [statuses], the Browse and search [density], whether search
  * hides subscribed channels, and the bar's [sfw] switch.
@@ -57,6 +62,7 @@ internal data class BrowseUiState(
     val type: ContentType? = null,
     val pins: List<ShelfPin>? = null,
     val labels: List<ShelfLabel> = emptyList(),
+    val sourcePins: List<String> = emptyList(),
     val hideFeeds: Boolean = false,
     val sources: InstalledSources = InstalledSources(),
     val keys: SearchKeys = SearchKeys(),
@@ -106,9 +112,13 @@ internal class BrowseViewModel(
     private var resultsFor: BrowseResultsRoute? = null
     val catalog = browse.catalog(viewModelScope)
 
+    /** The scroll of the list of sources beside the pages, which leaves the screen while a page that is not Browse's shows. */
+    val sourcesList = LazyListState()
+
     private val type = prefs.prefState(BrowseTypePref)
     private val pins = prefs.prefState(BrowseShelvesPref)
     private val labels = prefs.prefState(BrowseShelfLabelsPref)
+    private val sourcePins = prefs.prefState(BrowseSourcePinsPref)
     private val hideFeeds = prefs.prefState(HideExploreFeedsPref)
 
     private val density = layout.density(LayoutScreen.BROWSE)
@@ -117,7 +127,7 @@ internal class BrowseViewModel(
     private val maxRating = prefs.prefState(MaxContentRatingPref)
     private val sfwMode = prefs.prefState(SfwModePref)
 
-    private val stored = combine(type, pins, labels, hideFeeds) { t, p, l, h -> BrowseUiState(t, p, l, h) }
+    private val stored = combine(type, pins, labels, sourcePins, hideFeeds) { t, p, l, s, h -> BrowseUiState(t, p, l, s, h) }
     private val around = combine(
         sources.sources().onStart { emit(InstalledSources()) },
         searchKeys.keys().onStart { emit(SearchKeys()) },
@@ -137,7 +147,7 @@ internal class BrowseViewModel(
         viewModelScope,
         SharingStarted.WhileSubscribed(STOP_AFTER_MILLIS),
         BrowseUiState(
-            type.value, pins.value, labels.value, hideFeeds.value,
+            type.value, pins.value, labels.value, sourcePins.value, hideFeeds.value,
             statuses = itemStatus.statusesNow(),
             density = density.value, searchDensity = searchDensity.value, hideSubscribed = hideSubscribed.value,
             sfw = SfwToggle(sfwModeOffered(maxRating.value), sfwMode.value),
@@ -193,6 +203,19 @@ internal class BrowseViewModel(
     /** Moves [pin] by [by] places on the catalog, on the session scope so a move made as a page closes still lands. */
     fun movePin(pin: ShelfPin, by: Int) {
         viewModelScope.launch { catalog.movePin(pin, by) }
+    }
+
+    /** Pins the source [key] at the end of the pinned ones, or unpins it. */
+    fun toggleSourcePin(key: String) = editSourcePins { it.togglePin(key) }
+
+    /** Moves the pinned source [key] by [by] places among all the stored pins (negative: earlier). */
+    fun moveSourcePin(key: String, by: Int) = editSourcePins { it.movePin(key, by) }
+
+    // why: each edit reads what the one before it stored, so two quick moves are two places
+    private val sourcePinEdits = Mutex()
+
+    private fun editSourcePins(change: (List<String>) -> List<String>) {
+        viewModelScope.launch { sourcePinEdits.withLock { prefs.set(BrowseSourcePinsPref, change(prefs.prefValue(BrowseSourcePinsPref))) } }
     }
 
     /** Subscribes to [creator] of [source], into the [ticked] groups and the [pending] new ones. */

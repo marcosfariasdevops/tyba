@@ -51,8 +51,11 @@ fun PlaybackSection(model: SettingsModel, shown: SettingsSection?) = Section(Set
         ChoiceRow(Setting.playbackAudioQuality, model.prefs, audioQualityOptions())
     }
     SwitchRow(Setting.playbackMusicAudioOnly, model.prefs)
-    SwitchRow(Setting.playbackSkipSilence, model.prefs)
-    SwitchRow(Setting.playbackNormalizeVolume, model.prefs)
+    SwitchRow(Setting.playbackAutoplay, model.prefs)
+    if (model.offersAudioFilters) {
+        SwitchRow(Setting.playbackSkipSilence, model.prefs)
+        SwitchRow(Setting.playbackNormalizeVolume, model.prefs)
+    }
     SwitchRow(Setting.playbackKeepAwake, model.prefs)
     Box(Modifier.testTag("comments-below")) { SwitchRow(Setting.distractionsComments, model.prefs) }
 }

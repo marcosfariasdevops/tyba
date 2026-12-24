@@ -4,7 +4,7 @@ Library holds what the user keeps: the collection of saved works (All works, a l
 
 ## Sub-features
 
-- `lib-collection`: All works, where Library opens, with its search, media chips, Status and Tag menus, sort and Statistics, and what to continue on top.
+- `lib-collection`: All works, where Library opens, with its search, media chips, Status and Tag menus, sort, Statistics in the overflow (tag `collection-more`, which also holds Sort on a phone), and what to continue on top.
 - `lib-queue`: Queue lists queued items.
 - `lib-history`: History lists watched items, with search (the `Search history` field opens a search view; type there) and `Stats` (7 days, `30 days`, `1 year`).
 - `lib-bookmarks`: Bookmarks grouped by channel. A channel card opens its bookmarks, with `Play all`.
@@ -23,7 +23,7 @@ Preconditions:
 
 - **Collection.** `journeys/tracking-desktop.journey` and `journeys/tracking-phone.journey`.
 - **Queue.** Commands: `library Queue`, `shot queue`.
-- **History stats.** Commands: `library History`, `click Stats`, `click 30 days`, `shot history-stats-30d`.
+- **History stats.** Commands: `history-stats` (`library History`, then `Stats` in the bar's overflow menu), `click 30 days`, `shot history-stats-30d`.
 - **Bookmarks.** Commands: `library Bookmarks`, `expect-card Retro Bytes`, `card Retro Bytes`, `expect Play all`, `shot bookmarks-channel`.
 - **Playlists import dialog.** Commands: `library Playlists`, `expect-card Disliked`, `tag create-fab`, `click Add from link`, `expect Add a playlist from a link`, `shot playlist-import`.
 - **Proof.** `journeys/library-tour.journey`.

@@ -46,6 +46,9 @@ internal const val COMIC_PAGES_URL = "https://fake-channel.example.com/comic/"
 /** The same for the fake-sources "comics" mirror. */
 internal const val MIRROR_PAGES_URL = "https://fake-sources.example.com/comic/"
 
+/** The time both bundles date their items from; [Showcase.fixtureExtensions] swaps it for its own, or Recent's window would leave them all out. */
+internal const val FIXTURE_TIME = "const T0 = 1763300000000,"
+
 /** Eight gradient thumbnails and their square crops, written into [dir] so cards and covers render without the network. */
 public class Thumbs(public val dir: File) {
     init {
@@ -302,7 +305,7 @@ public class Showcase(private val thumbs: Thumbs, private val now: Long = System
         suspend fun install(id: String, name: String, repoUrl: String) {
             val dir = File(fixtures, id)
             val manifest = File(dir, "manifest.json").readBytes()
-            val bundle = File(dir, "dist/index.js").readText().replace(COMIC_PAGES_URL, comics).replace(MIRROR_PAGES_URL, comics).toByteArray()
+            val bundle = File(dir, "dist/index.js").readText().replace(COMIC_PAGES_URL, comics).replace(MIRROR_PAGES_URL, comics).replace(FIXTURE_TIME, "const T0 = $now,").toByteArray()
             val secret = ByteArray(Ed25519.SECRET_KEY_SIZE).also { Ed25519.generatePrivateKey(SecureRandom(), it) }
             val public = ByteArray(Ed25519.PUBLIC_KEY_SIZE).also { Ed25519.generatePublicKey(secret, 0, it, 0) }
             val msg = signedMessage(manifest, bundle)
@@ -327,7 +330,7 @@ public class Showcase(private val thumbs: Thumbs, private val now: Long = System
             f.graph.prefs.set(ThemeModePref, ThemeMode.DARK)
         }
 
-        /** Audio-only playback over a queue of six music tracks, for the music player. */
+        /** Audio-only playback over a queue of six music tracks, for the audio page. */
         public fun musicQueue(thumbs: Thumbs): Scenario = Scenario { f ->
             f.graph.prefs.set(io.gitlab.marcosfariasdev.tyba.sharedlogic.player.AudioOnlyPref, true)
             f.graph.queueRepository.clearQueue()

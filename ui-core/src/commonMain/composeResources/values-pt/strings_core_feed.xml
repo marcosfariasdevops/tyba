@@ -7,13 +7,8 @@
     <string name="feed_added_to_queue">Adicionado à fila</string>
     <string name="feed_playing_next">Será reproduzido a seguir</string>
     <string name="feed_failed_show">Mostrar</string>
-    <string name="item_menu_play_next">A seguir</string>
-    <string name="item_menu_queue">Fila</string>
-    <string name="item_menu_queued">Na fila</string>
-    <string name="item_menu_later">Depois</string>
     <string name="item_menu_audio_only">Só o áudio</string>
-    <string name="item_menu_more_downloads">Mais opções de download</string>
-    <string name="item_menu_save">Salvar</string>
+    <string name="item_menu_original_file">Arquivo original</string>
     <string name="feed_view">Ver</string>
     <string name="feed_start">Abrir o Feed em</string>
     <string name="feed_start_hint">O tipo que o Feed mostra quando o app abre. Último usado é o último tipo escolhido no Feed; com qualquer outra opção, um tipo escolhido nele vale até o app fechar.</string>
@@ -21,6 +16,8 @@
     <string name="feed_recent_window_hint">Até quando voltam a lista Recentes e os destaques do Feed</string>
     <string name="feed_hide_finished">Ocultar concluídos em Recentes</string>
     <string name="feed_hide_finished_hint">Recentes começa sem o que você concluiu. Ocultar concluídos nos filtros do Feed vale mais naquela tela e não muda esta configuração. Pendentes não é afetado.</string>
+    <string name="feed_also_new">Novidades também</string>
+    <string name="feed_also_new_setting_hint">O que mais há de novo do que você segue, em cartões no Feed</string>
     <string name="feed_kind_automatic">Automático</string>
     <string name="feed_kind_all">Todos</string>
     <string name="feed_kind_videos">Vídeos</string>

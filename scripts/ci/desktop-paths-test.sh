@@ -57,10 +57,13 @@ expect no docs/testing.md desktopApp/AGENTS.md sharedLogic/AGENTS.md build-logic
     feature-player/src/commonMain/kotlin/player/PlayerScreen.kt feature-settings/src/commonMain/kotlin/settings/SettingsScreen.kt \
     feature-subscriptions/src/commonMain/kotlin/subscriptions/SubscriptionsScreen.kt \
     sharedLogic/src/commonMain/kotlin/Player.kt extension-api/src/commonMain/kotlin/Extension.kt \
-    build-logic/convention/src/test/kotlin/JmodsTest.kt packaging/flatpak/tyba.sh
+    build-logic/convention/src/test/kotlin/JmodsTest.kt packaging/flatpak/io.gitlab.marcosfariasdev.tyba.yml
 expect yes desktopApp/build.gradle.kts desktopApp/proguard-rules.pro packaging/macos/tyba.icns packaging/windows/tyba.ico \
     build-logic/convention/src/main/kotlin/Conventions.kt gradle/libs.versions.toml gradle/wrapper/gradle-wrapper.properties \
-    build.gradle.kts settings.gradle.kts gradle.properties scripts/ci/jdk.sh scripts/release/version.sh .github/workflows/desktop.yml
+    build.gradle.kts settings.gradle.kts gradle.properties scripts/ci/jdk.sh scripts/release/version.sh .github/workflows/desktop.yml \
+    scripts/package/VerifyJars.java scripts/package/appimage.sh scripts/package/appimage-smoke.sh scripts/package/libmpv.sh \
+    scripts/package/metainfo.sh packaging/appimage/AppRun packaging/flatpak/tyba.sh packaging/flatpak/io.gitlab.marcosfariasdev.tyba.desktop \
+    packaging/flatpak/io.gitlab.marcosfariasdev.tyba.svg packaging/flatpak/io.gitlab.marcosfariasdev.tyba.metainfo.xml
 
 # why: the paths above leave Kotlin changes to the nightly run and the release to its own call and the check
 # before it to a run by hand, so losing one would go unseen

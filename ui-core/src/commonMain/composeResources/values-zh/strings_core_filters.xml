@@ -1,11 +1,10 @@
 <resources>
     <string name="filter_title">筛选</string>
+    <string name="filter_title_applied">筛选 · %1$s</string>
     <string name="filter_close">关闭筛选</string>
     <string name="filter_apply">应用</string>
     <string name="filter_reset">重置</string>
-    <string name="filter_exclude">排除</string>
-    <string name="filter_excluded">排除：%1$s</string>
-    <string name="filter_included">包含：%1$s</string>
+    <string name="filter_excluded">不含%1$s</string>
     <plurals name="filter_applied">
         <item quantity="one">筛选，已应用 %1$d 个</item>
         <item quantity="other">筛选，已应用 %1$d 个</item>
@@ -14,9 +13,22 @@
     <string name="filter_remove_exclusion">移除排除：%1$s</string>
     <string name="filter_clear">清除筛选</string>
     <string name="filter_media_custom">自定义</string>
+    <plurals name="filter_media_types">
+        <item quantity="one">%1$d 种类型</item>
+        <item quantity="other">%1$d 种类型</item>
+    </plurals>
     <string name="filter_media_more">更多媒体类型</string>
-    <string name="filter_sources">来源</string>
-    <string name="feed_frequency">更新频率</string>
+    <string name="filter_tap_show">仅显示</string>
+    <string name="filter_tap_hide">隐藏</string>
+    <string name="filter_tap_clear">清除</string>
+    <string name="filter_shown">已显示</string>
+    <string name="filter_hidden">已隐藏</string>
+    <string name="filter_type">类型</string>
+    <string name="filter_group">分组</string>
+    <string name="filter_source">来源</string>
+    <string name="filter_category">分类</string>
+    <string name="filter_tag">标签</string>
+    <string name="feed_frequency">频率</string>
     <string name="feed_frequency_daily">每天</string>
     <string name="feed_frequency_few_per_week">每周几次</string>
     <string name="feed_frequency_weekly">每周</string>

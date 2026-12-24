@@ -33,8 +33,9 @@
     <string name="series_download_skipped">Capítulos já baixados são ignorados</string>
     <string name="series_download_load_failed">Não foi possível carregar os capítulos: %1$s</string>
     <string name="series_volume_done">Lido</string>
-    <string name="series_volume_progress">%1$d/%2$d</string>
+    <string name="series_volume_progress">%1$d de %2$d</string>
     <string name="series_volume_finished_count">%1$d lidos</string>
+    <string name="series_volume_finished_of">%1$d de %2$d lidos</string>
     <string name="series_volume_download">Baixar volume</string>
     <string name="series_volumes">Volumes</string>
     <string name="series_cover_view">Ver capa</string>
@@ -67,6 +68,7 @@
     <string name="series_season_download_load_failed">Não foi possível carregar os episódios: %1$s</string>
     <string name="series_season_done">Assistida</string>
     <string name="series_season_finished_count">%1$d assistidos</string>
+    <string name="series_season_finished_of">%1$d de %2$d assistidos</string>
     <string name="series_season_download">Baixar temporada</string>
     <string name="series_seasons">Temporadas</string>
     <string name="series_season_new">Nova temporada</string>
@@ -90,16 +92,39 @@
         <item quantity="one">%1$d episódio · Ep. %2$s</item>
         <item quantity="other">%1$d episódios · Ep. %2$s</item>
     </plurals>
-    <string name="series_organize">Organizar em…</string>
-    <string name="series_volume_organize_over_source">Também sobre os volumes da fonte</string>
-    <string name="series_season_organize_over_source">Também sobre as temporadas da fonte</string>
-    <string name="series_volume_organize_own">Seus próprios volumes aparecem no lugar. Restaure os volumes da fonte para usar estes grupos.</string>
-    <string name="series_season_organize_own">Suas próprias temporadas aparecem no lugar. Restaure as temporadas da fonte para usar estes grupos.</string>
     <string name="series_cover_change">Trocar capa…</string>
     <string name="series_cover_reset">Restaurar capa</string>
     <string name="series_cover_not_image">Esse arquivo não é uma imagem (PNG, JPEG, WebP ou GIF).</string>
     <string name="series_cover_too_large">Essa imagem tem mais de 10 MB.</string>
-    <string name="series_organize_default">Padrão (%1$s)</string>
-    <string name="series_organize_over_source_hint">Usar estes grupos mesmo quando a fonte envia os seus</string>
     <string name="series_follow">Seguir</string>
+    <string name="series_volume_organize">Organizar volumes</string>
+    <string name="series_volume_organize_source">Volumes da fonte</string>
+    <string name="series_volume_organize_none">Esta fonte não informa os volumes.</string>
+    <string name="series_volume_organize_ignores">Ignora os volumes da fonte</string>
+    <string name="series_volume_organize_own">Meus volumes</string>
+    <plurals name="series_volume_count">
+        <item quantity="one">%1$d volume</item>
+        <item quantity="other">%1$d volumes</item>
+    </plurals>
+    <string name="series_season_organize">Organizar temporadas</string>
+    <string name="series_season_organize_source">Temporadas da fonte</string>
+    <string name="series_season_organize_none">Esta fonte não informa as temporadas.</string>
+    <string name="series_season_organize_ignores">Ignora as temporadas da fonte</string>
+    <string name="series_season_organize_own">Minhas temporadas</string>
+    <plurals name="series_season_count">
+        <item quantity="one">%1$d temporada</item>
+        <item quantity="other">%1$d temporadas</item>
+    </plurals>
+    <string name="series_organize">Organizar</string>
+    <string name="series_organize_only">Só para esta série.</string>
+    <string name="series_organize_automatic">Automático</string>
+    <string name="series_organize_default">Padrão · %1$s</string>
+    <string name="series_organize_each">%1$s em cada</string>
+    <string name="series_organize_count_each">%1$s, %2$s em cada</string>
+    <string name="series_organize_same">Mesmo tamanho</string>
+    <string name="series_organize_same_hint">Quantos itens em cada grupo</string>
+    <string name="series_organize_own_hint">Dê os nomes e escolha o que entra em cada grupo</string>
+    <string name="series_organize_other">Outro</string>
+    <string name="series_organize_replace_title">Excluir seus grupos?</string>
+    <string name="series_organize_replace_body">Os grupos que você criou para esta série são excluídos. Os itens dela, e até onde você chegou neles, ficam.</string>
 </resources>

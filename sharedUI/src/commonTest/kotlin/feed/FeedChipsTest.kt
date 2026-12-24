@@ -28,6 +28,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.HideWatchedPref
 import io.gitlab.marcosfariasdev.tyba.sharedui.TestApp
 import io.gitlab.marcosfariasdev.tyba.sharedui.TestHost
 import io.gitlab.marcosfariasdev.tyba.sharedui.UiTest
+import io.gitlab.marcosfariasdev.tyba.sharedui.filter.Polarity
+import io.gitlab.marcosfariasdev.tyba.sharedui.filter.filterHolds
 import io.gitlab.marcosfariasdev.tyba.sharedui.runComposeUiTest
 import io.gitlab.marcosfariasdev.tyba.sharedui.testGraph
 import io.gitlab.marcosfariasdev.tyba.sharedui.testPlayerUi
@@ -68,11 +70,7 @@ class FeedChipsTest : UiTest() {
         waitUntilAtLeastOneExists(hasTestTag("feed-filter-source-other"))
         onNodeWithTag("feed-filter-type-PODCAST").assertExists()
         onNodeWithTag("feed-filter-source-other").performScrollTo().performClick()
-        waitUntil {
-            onAllNodesWithTag("feed-filter-source-other").fetchSemanticsNodes().any {
-                it.config.getOrNull(SemanticsProperties.ToggleableState) == ToggleableState.On
-            }
-        }
+        waitUntil { filterHolds("feed-filter-source-other", Polarity.INCLUDE) }
         onNodeWithTag("feed-filter-apply").performClick()
         waitUntil { onAllNodesWithTag("feed-filter-sheet").fetchSemanticsNodes().isEmpty() }
         waitUntil { onAllNodes(hasContentDescription("Pod upload", substring = true)).fetchSemanticsNodes().isEmpty() }

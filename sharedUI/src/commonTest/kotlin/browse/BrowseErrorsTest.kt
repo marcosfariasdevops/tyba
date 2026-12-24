@@ -181,7 +181,7 @@ class BrowseErrorsTest : UiTest() {
         onNodeWithTag("inline-error-dialog").assertExists()
     }
 
-    @Test fun typeHomeFiltersNoticesByTypeAndMarksFailedSourceTiles() = runComposeUiTest(400, 800) {
+    @Test fun typeHomeFiltersNoticesByType() = runComposeUiTest(400, 800) {
         val videoSetup = CatalogSource("jellyfin", setOf(ContentType.VIDEO), null, jellyfinErr, needsSetup = true)
         val videoFailed = CatalogSource("broken", setOf(ContentType.VIDEO), null, "HTTP 502", needsSetup = false)
         val bookSetup = CatalogSource("opds", setOf(ContentType.BOOK), null, opdsErr, needsSetup = true)
@@ -198,8 +198,6 @@ class BrowseErrorsTest : UiTest() {
                 TypeHome(view, ContentType.VIDEO, rememberLazyGridState(), env, {}, {})
             }
         }
-        onNodeWithText("Needs setup").assertExists()
-        onNodeWithText("Could not load").assertExists()
         onNodeWithText("2 sources could not load").assertExists()
         onNodeWithText("Broken, Untyped").assertExists()
         onNodeWithText("OPDS catalog").assertDoesNotExist()
@@ -220,7 +218,7 @@ class BrowseErrorsTest : UiTest() {
         var source by mutableStateOf(setupSource)
         setContent {
             TestHost(testGraph()) {
-                SourcePageBody(view, source, rememberLazyGridState(), env) {}
+                SourcePageBody(view, source, env) {}
             }
         }
         onNodeWithTag("source-error-jellyfin-setup").assertExists()

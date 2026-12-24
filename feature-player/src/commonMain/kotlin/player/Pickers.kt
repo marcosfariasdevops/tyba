@@ -16,8 +16,6 @@ import androidx.compose.ui.text.intl.Locale
 import io.gitlab.marcosfariasdev.tyba.featureplayer.resources.PlayerRes
 import io.gitlab.marcosfariasdev.tyba.featureplayer.resources.pickers_unknown_language
 import io.gitlab.marcosfariasdev.tyba.featureplayer.resources.player_subtitles_translate
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.OptionRow
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.PlayerCommand
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.Track
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.COMMON_LANGUAGES
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LanguagePicker
@@ -90,9 +88,4 @@ fun TranslateMenu(expanded: Boolean, onDismiss: () -> Unit, languages: List<Stri
         onPick(it)
         onDismiss()
     }
-}
-
-@Composable
-fun SpeedMenu(expanded: Boolean, onDismiss: () -> Unit, row: OptionRow.Menu, onPick: (PlayerCommand) -> Unit) {
-    PickerMenu(expanded, onDismiss, row.choices.map { Triple(choiceLabel(it.command), it.checked) { onPick(it.command) } })
 }

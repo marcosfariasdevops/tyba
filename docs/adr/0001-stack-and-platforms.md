@@ -7,10 +7,10 @@ The app has to run on Android and Linux, and must not be Electron or a web app. 
 
 ## Decision
 - One Compose Multiplatform UI in Material 3 for Android and the JVM desktop; no per-platform look.
-- The desktop player is libmpv, the Android player is Media3.
-- Linux ships as a sandboxed Flatpak for x64 and arm64, with the narrowest permissions that work; tools that would escape the sandbox stay out.
+- Desktop and the iOS prototype play through libmpv, Android through Media3.
+- Linux ships as a sandboxed Flatpak for x64 and arm64, with the narrowest permissions; tools that would escape the sandbox stay out. An unsandboxed AppImage with its own libmpv serves systems without Flatpak.
 - Windows and macOS ship as Compose Multiplatform `nativeDistributions` packages (`jpackage`): an MSI, and a DMG each for Apple silicon and Intel, each built on a runner of its own OS. They are unsigned until signing certificates exist, and the release notes say so.
-- Android 10 is the minimum, so device-sync sockets can require TLS 1.3.
+- Android 10 is the minimum, for TLS 1.3 in device sync.
 - One JDK line, 25, everywhere: a pinned Temurin build for Gradle in CI and for the Windows and macOS runtimes.
 
 Libraries, flags, permissions and package formats are in [docs/platforms.md](../platforms.md).
@@ -27,7 +27,8 @@ Libraries, flags, permissions and package formats are in [docs/platforms.md](../
 ## Consequences
 - The desktop app bundles a JVM: a bigger install and more RAM.
 - Building needs the pinned JDK. Under XWayland fractional scaling can blur.
-- A release needs a Windows runner and two macOS runners beside the Linux ones.
+- A release needs Windows and macOS runners beside the Linux ones.
+- The AppImage's libmpv and FFmpeg builds need updating by hand.
 - Unsigned Windows and macOS packages make the system warn on first open; macOS playback needs the user's Homebrew mpv.
 - Android 8 and 9 get no updates. Windows- and macOS-only code is not checked on real systems for each release.
-- Hardware decoding, CPU cost and HiDPI on the libmpv path are verified only on real hardware.
+- Hardware decoding, CPU cost and HiDPI with libmpv are verified only on real hardware.

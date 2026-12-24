@@ -41,21 +41,18 @@ public sealed interface VolumeTitle {
     /** An own volume's title, or the source's section title. */
     public data class Named(val text: String) : VolumeTitle
 
-    /** "Volume N" in the series' terms: a volume number, or a source section without a title (its number, else its place where no section has a number). */
+    /** "Volume N" in the series' terms: a volume number, a block's place, or a source section without a title (its number, else its place where no section has a number). */
     public data class Numbered(val number: Int) : VolumeTitle
-
-    /** A block, named by the chapter numbers it holds ([chapterRanges]). */
-    public data class Range(val text: String) : VolumeTitle
-
-    /**
-     * A block of a series whose numbers start again in every section, named by its [first] and [last] numbered entries ("S1 E9–S2 E8"). An entry with
-     * no section number goes by its section's name, [firstIn] and [lastIn] ("Finale E1–E8"); [lastIn] is null in the section of [first].
-     */
-    public data class Span(val first: EntryRef, val last: EntryRef, val firstIn: VolumeTitle? = null, val lastIn: VolumeTitle? = null) : VolumeTitle
 
     /** The chapters no volume holds, or a source section with neither title nor number beside numbered ones ("Other chapters"), counted by [number] when there are several. */
     public data class Other(val number: Int? = null) : VolumeTitle
 }
+
+/**
+ * What a block holds of a series whose numbers start again in every section: from its [first] to its [last] numbered entry ("S1 E9–S2 E8"). An entry with
+ * no section number goes by its section's name, [firstIn] and [lastIn] ("Finale E1–E8"); [lastIn] is null in the section of [first].
+ */
+public data class EntrySpan(val first: EntryRef, val last: EntryRef, val firstIn: VolumeTitle? = null, val lastIn: VolumeTitle? = null)
 
 /** One volume as the shelf shows it. */
 public data class ShelfVolume(
@@ -72,7 +69,7 @@ public data class ShelfVolume(
     val error: String?,
     /** Its chapter count when known: the chapters once complete, else the section's entry count. */
     val count: Int?,
-    /** Its chapter numbers as ranges ("1-5, 7"), once complete, for every kind but a block (whose title says it). */
+    /** Its chapter numbers as ranges ("1-5, 7"), once complete; null for a block that has a [span]. */
     val numbers: String?,
     /** Chapters read to the end and whether one is part read, from history. */
     val finished: Int,
@@ -85,6 +82,8 @@ public data class ShelfVolume(
     val errorCause: Throwable? = null,
     /** [SeriesShelf.rest] is loading its remaining pages. */
     val loadingRest: Boolean = false,
+    /** What a block holds where its numbers alone do not say it; null elsewhere. */
+    val span: EntrySpan? = null,
 ) {
     val id: String get() = volume.id
 }
@@ -108,10 +107,16 @@ public data class ShelfState(
     val progress: Map<String, HistoryEntry> = emptyMap(),
     /** The work's own grouping (ADR 0019); null when it follows the global setting. */
     val grouping: SeriesGrouping? = null,
-    /** The global per-group size pref's value, for the Organize dialog's "Default" label. */
+    /** The groups the source sets, also while blocks or own volumes show in their place; null when it sets none, or while that is not known ([groupsKnown]). */
+    val sourceGroups: SourceGroups? = null,
+    /** [sourceGroups] is the whole answer: false during a walk and, for a source of one section, whose entries alone say its groups, after a failed one. */
+    val groupsKnown: Boolean = false,
+    /** The global per-group size pref's value, which the Organize dialog names. */
     val blockSize: Int = VolumeBlockPref.default,
     /** Typed cause of [walkError] while in memory; cleared on success and retry. */
     val walkErrorCause: Throwable? = null,
+    /** The entry the page goes on with, by item id: the one part read or watched, else the next one; null with nothing to continue. */
+    val continuing: String? = null,
 ) {
     /** Rows picked: an entry counts once however many of its translations are selected. */
     val selectedEntries: Int get() = picked.size
@@ -395,7 +400,17 @@ public class SeriesShelf internal constructor(
         fetch(only, retry = retry && last != null && last.generation == generation && last.error != null && !last.continuationFailed).join()
         val page = raw.value.pages[only.id]?.takeIf { it.generation == generation } ?: return entries.allChapters(source, series)
         if (!page.continuationFailed) page.errorCause?.let { throw it }
-        return page.walk.rest().items
+        return walkOn(only.id, page).items
+    }
+
+    /** [page] of volume [id] walked to its end, at most [WALK_TO_END_MAX_PAGES] pages. A page that fails leaves those before it listed, and a retry goes on from there. */
+    private suspend fun walkOn(id: String, page: ShelfPage): SectionWalk {
+        var walk = page.walk
+        var pages = 0
+        return runCatchingExceptions {
+            while (walk.cursor != null && pages++ < WALK_TO_END_MAX_PAGES) walk = walk.more()
+            walk
+        }.onFailure { if (walk !== page.walk && raw.value.pages[id] === page) setPage(id, ShelfPage(walk, page.generation, null)) }.getOrThrow()
     }
 
     private fun stopWalk() {
@@ -455,7 +470,7 @@ public class SeriesShelf internal constructor(
         val firstEntries = { items: List<Item> -> items.byEntry(r.languages).firstNotNullOfOrNull { e -> e.translations.firstOrNull { it.openable } } }
         val first = sections.firstOrNull()?.let { r.pages[it.id]?.walk?.items }.orEmpty().let(firstEntries) ?: walked.orEmpty().let(firstEntries)
         return ShelfState(
-            shelf, open, r.chosen, walk, r.walkError.takeIf { walk == ShelfWalk.FAILED }, first, r.custom, if (selectable) r.selected else emptyList(), r.progress, r.grouping, r.blockSize, r.walkErrorCause.takeIf { walk == ShelfWalk.FAILED },
+            shelf, open, r.chosen, walk, r.walkError.takeIf { walk == ShelfWalk.FAILED }, first, r.custom, if (selectable) r.selected else emptyList(), r.progress, r.grouping, sourceGroupsOf(sections, walked.orEmpty()), walk != ShelfWalk.WALKING && (sections.size > 1 || walk == ShelfWalk.DONE), r.blockSize, r.walkErrorCause.takeIf { walk == ShelfWalk.FAILED }, resume?.itemId,
         )
     }
 
@@ -470,10 +485,11 @@ public class SeriesShelf internal constructor(
         val title = when (v.kind) {
             VolumeKind.SOURCE -> sectionTitle(section)
             VolumeKind.CUSTOM -> VolumeTitle.Named(v.title.orEmpty())
-            VolumeKind.NUMBERED -> VolumeTitle.Numbered(v.number ?: 1)
-            VolumeKind.BLOCK -> blockTitle(v, chapters.mapNotNull { it.entry?.takeIf { e -> e.number != null } }, repeated)
+            VolumeKind.NUMBERED, VolumeKind.BLOCK -> VolumeTitle.Numbered(v.number ?: 1)
             VolumeKind.LOOSE -> VolumeTitle.Other()
         }
+        // why: with numbers that start again in every section, two blocks can both hold 1 to 12
+        val span = if (repeated) spanOf(chapters) else null
         val entries = chapters.byEntry(r.languages)
         // why: a source that lists more entries than it counts does not know its count
         val count = if (isSource && complete != true) section?.entryCount?.takeIf { it >= entries.size } else entries.size
@@ -486,8 +502,8 @@ public class SeriesShelf internal constructor(
         }
         return ShelfVolume(
             v, title, custom, chapters, complete, page?.error == null && page?.walk?.cursor != null, page?.error, count,
-            numbers.takeIf { it.isNotEmpty() && v.kind != VolumeKind.BLOCK && complete == true }?.let { chapterRanges(it) },
-            finished, started, if (isSource) section?.thumbnail else chapters.firstOrNull()?.thumbnail, entries, page?.errorCause, v.id in r.resting,
+            numbers.takeIf { it.isNotEmpty() && span == null && complete == true }?.let { chapterRanges(it) },
+            finished, started, if (isSource) section?.thumbnail else chapters.firstOrNull()?.thumbnail, entries, page?.errorCause, v.id in r.resting, span,
         )
     }
 
@@ -503,20 +519,14 @@ public class SeriesShelf internal constructor(
         }
     }
 
-    // why: with numbers that start again in every section, two blocks can both hold 1 to 12
-    private fun blockTitle(v: Volume, numbered: List<EntryRef>, repeated: Boolean): VolumeTitle = when {
-        numbered.isEmpty() -> VolumeTitle.Range((v.number ?: 1).toString())
-        repeated -> spanTitle(numbered.first(), numbered.last())
-        else -> VolumeTitle.Range(chapterRanges(numbered.mapNotNull { it.number }))
-    }
-
-    private fun spanTitle(first: EntryRef, last: EntryRef): VolumeTitle {
+    private fun spanOf(chapters: List<Item>): EntrySpan? {
+        val refs = chapters.mapNotNull { it.entry?.takeIf { e -> e.number != null } }
         val sectionOf = { e: EntryRef -> series.sections.firstOrNull { it.id == e.sectionId } }
         // why: an entry may leave out the number its section has
         val numbered = { e: EntryRef -> if (e.section == null) e.copy(section = sectionOf(e)?.number) else e }
         val nameOf = { e: EntryRef -> if (e.section == null) sectionOf(e)?.let(::sectionTitle) else null }
-        val from = numbered(first)
-        val to = numbered(last)
-        return VolumeTitle.Span(from, to, nameOf(from), if (to.sectionId == from.sectionId) null else nameOf(to))
+        val from = numbered(refs.firstOrNull() ?: return null)
+        val to = numbered(refs.last())
+        return EntrySpan(from, to, nameOf(from), if (to.sectionId == from.sectionId) null else nameOf(to))
     }
 }

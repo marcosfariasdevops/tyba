@@ -38,7 +38,7 @@ public sealed interface OptionRow {
 }
 
 /** The options rows for what plays now, in menu order; only the rows that apply. */
-public fun playerOptions(np: NowPlaying, c: ControlState, loop: Boolean, sleep: SleepState, skipSilence: Boolean, normalizeVolume: Boolean): List<OptionRow> = buildList {
+public fun playerOptions(np: NowPlaying, c: ControlState, loop: Boolean, sleep: SleepState, skipSilence: Boolean, normalizeVolume: Boolean, audioFilters: Boolean = true): List<OptionRow> = buildList {
     if (c.qualityMenu) {
         add(
             OptionRow.Menu(
@@ -64,7 +64,9 @@ public fun playerOptions(np: NowPlaying, c: ControlState, loop: Boolean, sleep: 
         ),
     )
     add(OptionRow.Toggle(OptionId.AUDIO_ONLY, np.audioOnly, PlayerCommand.SetAudioOnly(!np.audioOnly)))
-    add(OptionRow.Toggle(OptionId.SKIP_SILENCE, skipSilence, PlayerCommand.SetSkipSilence(!skipSilence)))
-    add(OptionRow.Toggle(OptionId.NORMALIZE_VOLUME, normalizeVolume, PlayerCommand.SetNormalizeVolume(!normalizeVolume)))
+    if (audioFilters) {
+        add(OptionRow.Toggle(OptionId.SKIP_SILENCE, skipSilence, PlayerCommand.SetSkipSilence(!skipSilence)))
+        add(OptionRow.Toggle(OptionId.NORMALIZE_VOLUME, normalizeVolume, PlayerCommand.SetNormalizeVolume(!normalizeVolume)))
+    }
     if (c.loopMenu) add(OptionRow.Toggle(OptionId.LOOP, loop, PlayerCommand.SetLoop(!loop)))
 }

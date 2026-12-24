@@ -8,34 +8,31 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.inbox.InboxRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.inbox.InboxView
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
 /**
- * What the rows of the Feed's Inbox read and do over [inbox] (docs/ui.md), within what [view] lets the list show; the work runs in [scope].
- * None of it writes the finished state.
+ * What the rows of the Feed's Inbox read and do over [inbox] (docs/ui.md), within what [view] lets the list show and at the [places] of its cards; the work
+ * runs in [scope]. None of it writes the finished state.
  */
-internal class InboxActs(private val inbox: InboxRepository, private val view: InboxView, private val scope: CoroutineScope) {
-    /** The pending entries of one group under the filter, read while it is open. */
+internal class InboxActs(private val inbox: InboxRepository, private val view: InboxView, private val places: InboxPlaces, private val scope: CoroutineScope) {
+    /** The pending entries of one group under the filter: reading order in a series, newest first of a publisher. */
     fun entries(key: InboxGroupKey): Flow<List<InboxEvent>> = view.entries(key)
 
     /** Acknowledges the one entry [event] that was opened; the others of its group stay pending. */
     fun opened(event: InboxEvent) {
-        scope.launch { inbox.acknowledge(setOf(event.entryKey), InboxAckOrigin.OPEN) }
-    }
-
-    /** Hands [open] the first pending entry of [key] in the work's order: reading order in a series, the oldest of a publisher. */
-    fun openFirst(key: InboxGroupKey, open: (InboxEvent) -> Unit) {
         scope.launch {
-            val pending = entries(key).first()
-            val next = if (key is InboxGroupKey.Series) pending.firstOrNull() else pending.lastOrNull()
-            next?.let(open)
+            // why: the history the opened entry writes later resolves its copies too, in whatever work they are
+            places.hold(inbox.groupsOf(event))
+            inbox.acknowledge(setOf(event.entryKey), InboxAckOrigin.OPEN)
         }
     }
 
     /** Marks the one entry [event] seen, then hands [done] what undoes it. */
     fun markSeen(event: InboxEvent, done: suspend (AckToken) -> Unit) {
-        scope.launch { done(inbox.acknowledge(setOf(event.entryKey), InboxAckOrigin.MARK_SEEN)) }
+        scope.launch {
+            places.hold(inbox.groupsOf(event))
+            done(inbox.acknowledge(setOf(event.entryKey), InboxAckOrigin.MARK_SEEN))
+        }
     }
 
     /** Marks seen the entries of [keys] that pass the filter, or only those older than [olderThanMillis], then hands [done] what undoes it. */

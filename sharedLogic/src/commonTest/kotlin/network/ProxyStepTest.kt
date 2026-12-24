@@ -40,6 +40,12 @@ class ProxyStepTest {
         assertEquals(bad, step("GET http:// HTTP/1.1\r\n$login"))
     }
 
+    @Test fun whatAnAddressMayNotHoldIsEscapedAfterTheHost() {
+        assertEquals(ProxyStep.Dial("h.example", 443, "GET /%5B1%5D%7Ca%25z?b=%7Bc%7D%2F HTTP/1.1\r\nConnection: close\r\n\r\n"), step("GET http://h.example:443/[1]|a%z?b={c}%2F HTTP/1.1\r\n$login"))
+        val bad = ProxyStep.Refuse("HTTP/1.1 502 Bad Gateway\r\nContent-Length: 0\r\nConnection: close\r\n\r\n")
+        for (host in listOf("h|x", "h.example\\", "h%z", "[h")) assertEquals(bad, step("GET http://$host/a|b HTTP/1.1\r\n$login"), host)
+    }
+
     @Test fun aHostThePolicyRefusesIsForbiddenBeforeAnyDial() {
         val forbidden = ProxyStep.Refuse("HTTP/1.1 403 Forbidden\r\nContent-Length: 0\r\nConnection: close\r\n\r\n")
         assertEquals(forbidden, step("CONNECT evil.example:443 HTTP/1.1\r\n$login") { it != "evil.example" })

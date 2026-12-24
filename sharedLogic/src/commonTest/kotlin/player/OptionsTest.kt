@@ -46,6 +46,11 @@ class OptionsTest {
         )
     }
 
+    @Test fun anEngineWithoutAudioFiltersOffersNone() {
+        val ids = playerOptions(np, controlState(np, es), loop = false, SleepState.Off, skipSilence = true, normalizeVolume = true, audioFilters = false).ids()
+        assertEquals(listOf(OptionId.QUALITY, OptionId.SPEED, OptionId.SLEEP_TIMER, OptionId.AUDIO_ONLY, OptionId.LOOP), ids)
+    }
+
     @Test fun qualityChecksTheCurrentPick() {
         val heights = es.copy(videoHeights = listOf(360, 720))
         val auto = rows(np.copy(quality = Quality.Auto), heights).menu(OptionId.QUALITY)

@@ -21,6 +21,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.browse.searchKeys
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.BrowseSource
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ChoiceRow
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalExtensionTexts
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.OpensIcon
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SearchKeys
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Section
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Setting
@@ -69,7 +70,7 @@ internal fun SearchKeyRows(extensionId: String, sources: List<BrowseSource>?, ke
     val label = stringResource(CoreRes.string.ext_search_key)
     mine.forEach { s ->
         val title = if (mine.size > 1) stringResource(Res.string.ext_meta, label, sourceNames.getValue(s.key)) else label
-        SettingRow(title, "${keys.trigger}${effective.getValue(s.key)}", onClick = { editing = s }, modifier = Modifier.testTag("search-key-${s.key}"))
+        SettingRow(title, "${keys.trigger}${effective.getValue(s.key)}", onClick = { editing = s }, modifier = Modifier.testTag("search-key-${s.key}")) { OpensIcon() }
     }
     editing?.let { s ->
         val title = if (mine.size > 1) stringResource(Res.string.ext_meta, label, sourceNames.getValue(s.key)) else label

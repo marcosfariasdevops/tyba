@@ -1,11 +1,15 @@
 package io.gitlab.marcosfariasdev.tyba.desktop.player
 
+import io.gitlab.marcosfariasdev.tyba.extensionapi.StreamKind
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.MediaSource
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.SubtitleAppearance
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.VideoScaleMode
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
 
 private class RecordingMpvPort : MpvPort {
     val props = mutableMapOf("mute" to "no", "volume" to "100", "pause" to "yes", "speed" to "1")
@@ -79,5 +83,21 @@ class MpvVideoControlsTest {
         engine.setSubtitleAppearance(SubtitleAppearance(scale = 1.5f, backgroundAlpha = 1f))
         assertEquals("1.5", port.props["sub-scale"])
         assertEquals("#FF000000", port.props["sub-back-color"])
+    }
+
+    @Test
+    fun aSeekBackFromTheEndIsNoLongerTheEndAtOnce() {
+        val port = RecordingMpvPort()
+        val engine = engineOn(port)
+        engine.load(MediaSource("https://x/a.mp4", StreamKind.PROGRESSIVE, title = "a"))
+        port.props["time-pos"] = "60.0"
+        port.props["eof-reached"] = "yes"
+        engine.poll()
+        assertTrue(engine.state.value.ended)
+
+        // why: the next poll is up to 250 ms away, and Play before it must go on from here, not from the start
+        engine.seekTo(30_000)
+        assertFalse(engine.state.value.ended)
+        assertEquals(30_000, engine.state.value.positionMillis)
     }
 }

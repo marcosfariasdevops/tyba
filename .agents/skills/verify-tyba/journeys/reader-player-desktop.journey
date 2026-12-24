@@ -9,7 +9,7 @@ wait 800
 click Fake Channel
 click Comics
 card Fixture Comic
-click Continue reading · Vol. 1 Ch. 1
+click Continue · Vol. 1 Ch. 1
 wait 1500
 key Home
 wait 1000

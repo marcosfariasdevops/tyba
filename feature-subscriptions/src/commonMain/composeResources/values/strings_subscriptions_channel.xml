@@ -13,4 +13,6 @@
     <string name="channel_poll_votes">%1$s votes</string>
     <string name="channel_post_show_more">Read more</string>
     <string name="channel_post_image">Post image</string>
+    <string name="channel_search">Search this channel</string>
+    <string name="channel_search_loaded">Only what has loaded is searched</string>
 </resources>
