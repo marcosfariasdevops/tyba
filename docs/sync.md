@@ -93,7 +93,7 @@ sequenceDiagram
     Note over A,B: sync_devices is synced, so the whole group learns of the new device
 ```
 - The pairing dialog shows a QR code of a `tyba://pair` link with every address of this device. Another device pairs by scanning it or by pasting the link into the address field. A scanned link pins the device: pairing succeeds only with the device whose certificate fingerprint is the link's id. The codes are still compared.
-- Android has a Scan QR button in the pairing dialog (CameraX to read frames, ZXing core to decode them; no ML Kit, no Play Services). The camera permission is asked only when the button is tapped, and the camera runs only while the scan screen is open. The button is hidden on a device without a camera and on the desktop. Android also registers the `tyba://pair` link, so a system camera can open it.
+- Android has a Scan QR button in the pairing dialog (CameraX to read frames, ZXing core to decode them; no ML Kit, no Play Services). The camera permission is asked only when the button is tapped, and the camera runs only while the scan screen is open. iOS has the same button and rules, with the system's own code reader (AVFoundation). The button is hidden on a device without a camera and on the desktop. Android and iOS register the `tyba://pair` link, so a system camera can open it.
 - A `tyba://pair` link opened from outside the app shows "Pair with <name> at <address>?" and dials only after the user agrees. A link from the in-app scanner or the address field pairs at once.
 
 How the app treats a link:

@@ -147,21 +147,22 @@ class DevicesSettingsTest {
     @Test
     fun theScanButtonAppearsOnlyWithAScannerAndOpensIt() = runComposeUiTest {
         val graph = testGraph()
-        var scans = 0
+        val order = mutableListOf<String>()
         var scanner: QrScanner? = null
         setContent { TestHost(graph, shell = testShell(expanded = true)) { CompositionLocalProvider(LocalQrScanner provides scanner) { PairDialogOf(graph) {} } } }
         onNodeWithTag("pair-dialog").assertExists()
         onNodeWithTag("pair-scan").assertDoesNotExist()
         scanner = object : QrScanner {
             override fun scan() {
-                scans++
+                order += "scan"
             }
 
             override fun scanWireGuard(onText: (String) -> Unit) = Unit
         }
-        setContent { TestHost(graph, shell = testShell(expanded = true)) { CompositionLocalProvider(LocalQrScanner provides scanner) { PairDialogOf(graph) {} } } }
+        setContent { TestHost(graph, shell = testShell(expanded = true)) { CompositionLocalProvider(LocalQrScanner provides scanner) { PairDialogOf(graph) { order += "dismiss" } } } }
         onNodeWithTag("pair-scan").performClick()
-        assertEquals(1, scans)
+        // why: the scanner opens over the screen, not over a dialog that is about to go
+        assertEquals(listOf("dismiss", "scan"), order)
     }
 
     // why: the pairing dialog over its own ViewModel, as App and Settings hand it one

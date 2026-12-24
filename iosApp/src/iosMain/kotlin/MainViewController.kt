@@ -4,6 +4,7 @@ import androidx.compose.ui.window.ComposeUIViewController
 import io.gitlab.marcosfariasdev.tyba.ios.player.IosPlayerPlatform
 import io.gitlab.marcosfariasdev.tyba.ios.player.PlaybackSession
 import io.gitlab.marcosfariasdev.tyba.ios.player.proofScreen
+import io.gitlab.marcosfariasdev.tyba.ios.scan.CameraScanner
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.Clock
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.DeviceState
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.crash.CrashEnvironment
@@ -68,8 +69,14 @@ private val lock: AppLock by lazy(::start)
 @Suppress("FunctionName", "ktlint:standard:function-naming")
 public fun MainViewController(): UIViewController {
     val appLock = lock
-    return ComposeUIViewController { App(lock = appLock, backgroundChecks = false) }
+    val scanner = CameraScanner.orNull(links)
+    return ComposeUIViewController { App(lock = appLock, pairLink = links.pair, qrScanner = scanner, watchLink = links.watch, backgroundChecks = false) }
 }
+
+internal val links = AppLinks()
+
+/** A `tyba://` link that another app or the system's camera opened, for the Swift shell. */
+public fun openLink(link: String): Unit = links.open(link, scanned = false)
 
 /** A screen that only plays [url], for a debug build's proof that the player works (`TybaApp.swift`). */
 // why: it takes the graph from the lock's start, as the app does, so the proof plays through the app's own network
