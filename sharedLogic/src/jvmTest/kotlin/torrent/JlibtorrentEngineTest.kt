@@ -18,6 +18,7 @@ import java.net.SocketTimeoutException
 import java.nio.file.Files
 import java.util.concurrent.ConcurrentLinkedQueue
 import kotlin.concurrent.thread
+import kotlin.random.Random
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertContentEquals
@@ -154,6 +155,30 @@ class JlibtorrentEngineTest {
         }
         torrent.download(two, folder.toOkioPath() / "two.bin")
         assertContentEquals(contents.getValue(two.path), folder.resolve("two.bin").toFile().readBytes())
+    }
+
+    // why: libtorrent says that a piece is there once it is checked, which can be before it is on the disk
+    @Test fun whatIsReadAsItArrivesIsWhatWasSent() = Swarm(20_000_000).use { large ->
+        session(TorrentRoute.Direct) { engine ->
+            val torrent = engine.open(large.link)
+            val file = torrent.files().first()
+            val sent = large.contents.getValue(file.path)
+            val part = ByteArray(1000)
+            torrent.reader(file).use { reader ->
+                for (position in (sent.indices step 50_000).shuffled(Random(3))) {
+                    val read = reader.read(position.toLong(), part)
+                    assertContentEquals(sent.copyOfRange(position, position + read), part.copyOf(read), "at $position")
+                }
+            }
+        }
+    }
+
+    // why: the engine stops a torrent it cannot store, and a reader would wait for ever
+    @Test fun aFileThatCannotBeStoredFailsWhoReadsIt() = session(TorrentRoute.Direct) { engine ->
+        val torrent = engine.open(link)
+        val file = torrent.files().first()
+        folder.resolve("data/${torrent.id}/${file.path}/taken").toFile().mkdirs()
+        torrent.reader(file).use { reader -> assertFailsWith<TorrentDiskException> { reader.read(0, ByteArray(10)) } }
     }
 
     // why: the system's own message would carry the path into a crash report (ADR 0028)
