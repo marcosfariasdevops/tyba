@@ -50,6 +50,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.TestHost
 import io.gitlab.marcosfariasdev.tyba.sharedui.UiTest
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.BrowseRoute
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.BrowseSourceRoute
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.KeyboardMode
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.NavState
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SettingsRoute
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberShownEntries
@@ -59,9 +60,9 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.testGraph
 import io.gitlab.marcosfariasdev.tyba.sharedui.testShell
 import io.gitlab.marcosfariasdev.tyba.testing.TestGraph
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
@@ -119,11 +120,18 @@ class BrowseSourcesTest : UiTest() {
     }
 
     @Test fun aRowPinsUnpinsAndMovesFromItsActionsAndTheKeyboard() = runComposeUiTest(400, 900) {
-        show()
+        val keyboard = KeyboardMode()
+        setContent {
+            TestHost(testGraph()) {
+                keyboard.Capture()
+                SourceListRows(list(), rememberLazyListState(), PaddingValues(0.dp))
+            }
+        }
         row("a").act("Pin source")
         row("p1").act("Unpin source")
         assertEquals(listOf("a", "p1"), pins)
         row("p1").act("Move down")
+        runOnIdle { keyboard.use() }
         row("p3").requestFocus()
         row("p3").performKeyInput { withKeyDown(Key.AltLeft) { pressKey(Key.DirectionUp) } }
         // why: of two neighbours, either one's move is the same swap
@@ -198,7 +206,7 @@ class BrowseSourcesTest : UiTest() {
         waitForIdle()
         // why: the sources of the test do not run, so each round names the ones it asked in its failures
         val rounds = mutableListOf<Set<String>>()
-        val listening = CoroutineScope(Dispatchers.Unconfined).launch { session.field.search.state.collect { s -> s.failedCauses.keys.takeIf { it.isNotEmpty() && it != rounds.lastOrNull() }?.let { rounds += it } } }
+        val listening = CoroutineScope(UnconfinedTestDispatcher()).launch { session.field.search.state.collect { s -> if (!s.loading && s.failedCauses.isNotEmpty()) rounds += s.failedCauses.keys } }
         onAllNodesWithText("All sources").onLast().performClick()
         waitForIdle()
         listening.cancel()
