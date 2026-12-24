@@ -70,7 +70,7 @@ jobs:
     needs: plan
     # why: plan runs only at night, and a skipped job in needs would skip this one too
     if: ${{ !cancelled() && (github.event_name != 'schedule' || needs.plan.outputs.run == 'true') }}
-    name: app-${{ matrix.sdk }}
+    name: app-${{ matrix.sdk }}-${{ matrix.runner }}
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 120
     strategy:
@@ -83,7 +83,7 @@ jobs:
         # why: that link takes over an hour, so a pull request builds the simulator's app alone and the night builds both
         include: ${{ fromJSON(inputs.upload && '[{"sdk":"iphoneos","target":"IosArm64","configuration":"Release","runner":"macos-15-intel","heap":"11g"}]'
           || github.event_name == 'pull_request' && '[{"sdk":"iphonesimulator","target":"IosSimulatorArm64","configuration":"Debug","runner":"macos-15","heap":"5g"}]'
-          || '[{"sdk":"iphonesimulator","target":"IosSimulatorArm64","configuration":"Debug","runner":"macos-15","heap":"5g"},{"sdk":"iphoneos","target":"IosArm64","configuration":"Release","runner":"macos-15-intel","heap":"11g"}]') }}
+          || '[{"sdk":"iphonesimulator","target":"IosSimulatorArm64","configuration":"Debug","runner":"macos-15","heap":"5g"},{"sdk":"iphonesimulator","target":"IosSimulatorArm64","configuration":"Debug","runner":"macos-26","heap":"5g"}]') }}
     defaults:
       run:
         shell: bash
@@ -220,7 +220,7 @@ jobs:
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: ${{ !cancelled() }}
         with:
-          name: ios-${{ matrix.sdk }}
+          name: ios-${{ matrix.sdk }}-${{ matrix.runner }}
           path: dist/
           if-no-files-found: warn
           retention-days: 7
