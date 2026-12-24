@@ -191,7 +191,7 @@ flowchart LR
 
 ## iOS
 
-The prototype (#1625) plays with libmpv inside the app: the static LGPL libraries of MPVKit, which `scripts/ios/libmpv.sh` fetches by hash, called from Kotlin through the C bindings of mpv_kmp.
+iOS plays with libmpv inside the app: the static LGPL libraries of MPVKit, which `scripts/ios/libmpv.sh` fetches by hash, called from Kotlin through the C bindings of mpv_kmp.
 
 - `RoutedMpvEngine` (common, tested on the JVM) holds the desktop engine's rules over `MpvPort`; `LibMpv` is that port, and starts with the first load. Every request goes through a loopback proxy to the app's own client, which checks TLS ([network.md](network.md#one-network-for-the-app)); what cannot be played that way ends in `EngineState.error`.
 - Refused: plain `http`, other schemes, media of an extension's signed-in session, since there is no `SessionMediaBridge`, media through a relay, and a file over 256 MiB from a server that sends it only whole, which Ktor would hold in memory.

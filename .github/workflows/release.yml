@@ -2,7 +2,8 @@ name: release
 
 # A v* tag (scripts/release/tag.sh) builds every package on GitHub's runners and attaches it to the tag's GitHub release (ADR 0017): the
 # gate waits for ci.yml to pass on the tagged commit, then the packages job builds the signed APKs, desktop.yml the Windows MSI, the
-# Linux AppImages and the macOS DMGs (Compose's nativeDistributions, each on a runner of its own OS) and the flatpak jobs the Linux bundles (x64 and arm64).
+# Linux AppImages and the macOS DMGs (Compose's nativeDistributions, each on a runner of its own OS) and the flatpak jobs the Linux bundles (x64 and arm64). The iOS .ipa comes later,
+# from a run of ios.yml that the gate starts.
 on:
   push:
     tags: ['v*']
@@ -109,6 +110,21 @@ jobs:
     with:
       upload: true
 
+  # why: only macOS links the iOS app, which takes over an hour; in a run of its own, since a job here that got no runner starts again only once
+  # this whole run is over (nightly-report.yml), and site waits for those jobs. That run attaches the .ipa to the tag's release
+  ios:
+    needs: gate
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      actions: write
+    steps:
+      - name: start the iOS build
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: gh workflow run ios.yml --ref "$CI_COMMIT_TAG" -f upload=true
+
   # why: Fedora, not Ubuntu: Ubuntu 24.04's flatpak-builder 1.4.2 puts meson libraries in /app/lib64 and its appstream compose fails;
   # bubblewrap needs the privileged container, which GitHub's runners allow. The digest is a multi-arch index, so the arm64 runner pulls
   # the arm64 image; the two jobs upload distinct file names, which github.sh handles beside the packages and desktop jobs
@@ -188,7 +204,7 @@ jobs:
         run: sh scripts/release/github.sh "$CI_COMMIT_TAG" dist/*
 
   # why: the home page reads its version, download links and captures when it is built, and a release published with GITHUB_TOKEN starts no
-  # other workflow, so this one asks for a new build once every file is attached (#1715)
+  # other workflow, so this one asks for a new build once every file it links is attached (#1715)
   site:
     needs: [packages, desktop, flatpak, captures]
     # why: without new captures the page falls back to the ones in site/src/assets, which is no reason to keep offering the older version

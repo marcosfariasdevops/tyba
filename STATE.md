@@ -2,7 +2,7 @@
 
 ## Working
 
-Everything the [PRD](docs/PRD.md) puts in v1 works on Android and the Linux desktop, except what Not yet lists below. Windows and macOS run the same desktop app and are tested less ([ADR 0001](docs/adr/0001-stack-and-platforms.md)). How each part behaves is in the topic docs ([docs/README.md](docs/README.md)), and why in the [ADRs](docs/adr/README.md).
+Everything the [PRD](docs/PRD.md) puts in v1 works on Android and the Linux desktop, except what Not yet lists below. Windows and macOS run the same desktop app and are tested less ([ADR 0001](docs/adr/0001-stack-and-platforms.md)). iOS runs the same app without what [platforms](docs/platforms.md#builds) lists. How each part behaves is in the topic docs ([docs/README.md](docs/README.md)), and why in the [ADRs](docs/adr/README.md).
 
 ## Not yet
 
