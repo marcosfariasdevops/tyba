@@ -44,8 +44,9 @@ changed() {
     fi
     # why: iosApp is no module of affected.sh, which names what the iOS app is built from in a line of its own (#1689, #1690)
     if [ "$job" = ios ]; then
-        [ -n "$(printf '%s\n' "$outputs" | sed -n 's/^ios=//p')" ]
-        return
+        # why: a detekt config change names detekt alone there, and changes nothing the app is built from
+        case $(printf '%s\n' "$outputs" | sed -n 's/^ios=//p') in *:iosApp:compileKotlin*) return 0 ;; esac
+        return 1
     fi
     tasks=$(printf '%s\n' "$outputs" | sed -n 's/^check=//p')
     case " $tasks " in *" check "*) return 0 ;; esac

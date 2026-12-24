@@ -14,9 +14,10 @@ on:
         type: boolean
         default: false
   # why: only what no other check covers: common code compiles for iOS in the gate and is proved at night. A pull request into a milestone branch
-  # runs the light gate (ADR 0024), and the milestone's pull request into dev runs this
+  # runs the light gate (ADR 0024), and the milestone's pull request into dev runs this. GitHub matches paths against
+  # the first 300 changed files alone, so a larger one can miss it, and the night after its merge runs this then
   pull_request:
-    branches-ignore: ['milestone/**']
+    branches: [dev]
     paths:
       - 'iosApp/**'
       - '*/src/iosMain/**'
@@ -63,7 +64,7 @@ jobs:
           restore-keys: nightly-ios-
       - name: changed
         id: changed
-        run: sh scripts/ci/nightly.sh changed ios | tee -a "$GITHUB_OUTPUT"
+        run: sh scripts/ci/nightly.sh changed ios >> "$GITHUB_OUTPUT"
 
   app:
     needs: plan
@@ -106,7 +107,7 @@ jobs:
           sudo xcode-select -s "$xcode"
           xcodebuild -version
           xcodebuild -showsdks
-      # why: a run by hand is rare, so a cache of about 1 GB would only push the gate's entries out (.github/actions/gradle); the shared
+      # why: a cache of about 1 GB would push the gate's entries out (.github/actions/gradle); the shared
       # modules' Android side is configured but not compiled, with the SDK the image carries
       - uses: ./.github/actions/gradle
         with:
