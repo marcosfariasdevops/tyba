@@ -244,6 +244,18 @@ class CollectionScreenTest : UiTest() {
         assertTrue(button.right <= 390.dp, "$button")
     }
 
+    @Test fun aBookLeftOpenSaysThePercentAndNoTime() = runComposeUiTest(400, 400) {
+        val last = HistoryEntry("x", "a-3", ContentType.BOOK, "Third", "https://x.test/a/3", lastWatchedAtMillis = 5, positionMillis = 100_000, durationMillis = 500_000, entry = EntryRef("a", "a", null, null, 3.0))
+        val item = ContinueItem(last, work("a", "Alpha", TrackStatus.CURRENT, ContentType.BOOK))
+        setContent {
+            TestHost(testGraph(), shell = testShell()) {
+                WorkGrid(rememberLazyGridState()) { item { ContinueRow(listOf(item), Covers(emptyMap()), { false }, null, 16.dp) {} } }
+            }
+        }
+        waitUntilAtLeastOneExists(hasText("20%", substring = true), 10_000)
+        onNode(hasText("left", substring = true)).assertDoesNotExist()
+    }
+
     @Test fun aPaneWithNoWidthLeftStillDraws() = runComposeUiTest(390, 844) {
         val item = ContinueItem(opened("a", finished = false), work("a", "Alpha", TrackStatus.CURRENT))
         setContent {
