@@ -1,6 +1,8 @@
 package io.gitlab.marcosfariasdev.tyba.sharedui.telegram
 
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Audience
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Setting
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.ProxyPasswordPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.secrets.FakeSecretVault
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.telegram.FAKE_TELEGRAM_CODE
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.telegram.TelegramKeyPref
@@ -190,6 +192,13 @@ class TelegramViewModelTest {
             events.onSaveKey()
             at<TelegramPage.Connect>()
         }
+    }
+
+    // why: a value an earlier store sealed makes the whole store read as unavailable, while a new key still goes in plain text
+    @Test fun aDeviceWithoutASecretStoreSaysThatTheKeyIsPlainText() {
+        val plain = telegramGraph(server)
+        runBlocking { plain.db.settings().put(Setting(ProxyPasswordPref.key, "sealed:1:x")) }
+        TelegramViewModel(plain.get(), plain.prefs) { now }.run { uiState.whileCollected { assertTrue(uiState.first { it.page is TelegramPage.Key }.plainText) } }
     }
 
     @Test fun aSessionTheSecretStoreDoesNotTakeIsEnded() = viewModel().run {
