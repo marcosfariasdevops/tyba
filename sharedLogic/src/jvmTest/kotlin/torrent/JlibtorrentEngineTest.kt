@@ -41,7 +41,7 @@ class JlibtorrentEngineTest {
     }
 
     private fun session(route: TorrentRoute, block: suspend (TorrentEngine) -> Unit) = runBlocking {
-        val engine = JlibtorrentEngine()
+        val engine = JlibtorrentEngine { it.usableSpace }
         try {
             engine.start(TorrentSetup(folder.toOkioPath() / "data", route))
             withTimeout(60.seconds) { block(engine) }

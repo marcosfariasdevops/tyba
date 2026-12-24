@@ -68,6 +68,8 @@ private class EngineException(message: String) : IOException(message)
 public class JlibtorrentEngine(
     /** [IoDispatcher][io.gitlab.marcosfariasdev.tyba.sharedlogic.core.IoDispatcher]. */
     private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
+    /** The bytes that can be written now to the disk of a folder that exists, without what the system could clear: on Android that counts this very data. */
+    private val usableBytes: (File) -> Long,
 ) : TorrentEngine {
     private class Session(val setup: TorrentSetup, ioDispatcher: CoroutineDispatcher) {
         val manager = SessionManager(false)
@@ -143,8 +145,7 @@ public class JlibtorrentEngine(
         TorrentDetails(info.infoHashes().id(), info.name(), info.list(), info.makeMagnetUri())
     }
 
-    // why: not what the system could clear, since on Android that counts this very data
-    override suspend fun freeBytes(folder: Path): Long? = files { generateSequence(folder.toFile().absoluteFile) { it.parentFile }.firstOrNull { it.exists() }?.usableSpace }
+    override suspend fun freeBytes(folder: Path): Long? = files { generateSequence(folder.toFile().absoluteFile) { it.parentFile }.firstOrNull { it.exists() }?.let(usableBytes) }
 
     override suspend fun stop(): Unit = native { endSession() }
 
@@ -331,7 +332,7 @@ public class JlibtorrentEngine(
 
         override suspend fun reader(file: TorrentFile): TorrentReader = place(file).let { place ->
             // why: a file not begun yet; how much of one that was is on the disk is not known
-            files { if (!place.file.exists() && folder.toFile().usableSpace < place.size) throw TorrentDiskException() }
+            files { if (!place.file.exists() && usableBytes(folder.toFile()) < place.size) throw TorrentDiskException() }
             want(place)
             Reader(place)
         }

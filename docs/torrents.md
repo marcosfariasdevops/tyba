@@ -24,10 +24,10 @@ How Tyba opens, plays, downloads and shares a torrent the person brings as a mag
 
 ## History and other devices
 
-- An entry carries the torrent's magnet link as its address, also when it came as a file: the hashes, the name and the trackers that fit in 4 KB. So the link follows the entry into the history, the queue, playlists and the library, syncs and is backed up with it, and goes when the history is cleared. A work saved in the library keeps its own.
+- An entry carries the torrent's magnet link as its address, also when it came as a file: the hashes, the name and the trackers that fit in 4 KB. So the link follows the entry into the history, the queue, playlists and the library, syncs and is backed up with it, and goes when the history is cleared. A work in the library keeps its own; finishing an entry adds the work there, unless that is off.
 - The list of torrents and their data stay on the device. On a paired one, the page offers to add the torrent from the link the history or the library keeps. Playing an entry adds it too. With torrents off, both say so and nothing is added.
 - Removing a torrent leaves what the history and the library say of it.
-- People in a [watch together](watch-together.md) session never get the link, and a torrent another person opens there is not added.
+- People in a [watch together](watch-together.md) session never get the link, though the id of an entry holds the hash of its torrent. A link they send is dropped, and what they suggest is only looked up in the list here. An entry opened there plays by the link this device has, in the list, the history or the library.
 - Nobody rates a torrent, so it counts as one from a mixed source ([library](library.md)).
 
 ## The layer and the engine

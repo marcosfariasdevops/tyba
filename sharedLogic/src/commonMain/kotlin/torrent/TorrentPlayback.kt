@@ -90,7 +90,13 @@ public class TorrentPlayback internal constructor(
         if (!torrents.available || !prefs.prefValue(TorrentsOnPref)) throw TorrentsOffException()
         val id = itemId.substringBefore('/')
         val path = itemId.substringAfter('/')
-        val entry = added.bring(id, link)?.content?.entries?.firstOrNull { it.file.path == path }
+        val torrent = try {
+            added.bring(id, link)
+        } catch (e: IOException) {
+            // why: turned off while it looked for the files, which says why better than that they did not arrive
+            throw if (prefs.prefValue(TorrentsOnPref)) e else TorrentsOffException()
+        }
+        val entry = torrent?.content?.entries?.firstOrNull { it.file.path == path }
         val source = added.source(id)
         if (server == null || entry == null || source == null) throw IOException("This torrent is not on this device")
         val session = lock.withLock {
@@ -108,6 +114,15 @@ public class TorrentPlayback internal constructor(
             }
         }
         return ResolvedMedia(null, Streams(listOf(Stream(session.url, StreamKind.PROGRESSIVE))), null, null, arriving = session)
+    }
+
+    /** The link this device has of the torrent of file [itemId]: in the list, the history or the library. */
+    public suspend fun link(itemId: String): String? = added.link(itemId.substringBefore('/'))
+
+    /** Whether file [itemId] is of a torrent that is here with its files known; asks and opens nothing. */
+    public suspend fun has(itemId: String): Boolean {
+        val here = added.torrent(itemId.substringBefore('/')).first()
+        return prefs.prefValue(TorrentsOnPref) && here?.content?.entries.orEmpty().any { it.file.path == itemId.substringAfter('/') }
     }
 
     /** Closes what lingers when [file] of torrent [id] does not fit beside it, and fails when it does not fit at all. */
