@@ -115,7 +115,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.downloads_resume
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.downloads_resume_all
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.downloads_retry
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.downloads_unpin
-import io.gitlab.marcosfariasdev.tyba.sharedui.tracking.CardProgressBar
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.common_cancel
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.common_delete
@@ -428,7 +427,11 @@ private fun RowCover(candidates: List<String>, type: ContentType, shape: CardSha
 @Composable
 private fun RowBar(progress: RowProgress, modifier: Modifier) {
     val f = progress.fraction
-    if (f == null) LinearProgressIndicator(modifier.height(4.dp)) else CardProgressBar(f, modifier)
+    if (f == null) {
+        LinearProgressIndicator(modifier.height(4.dp))
+    } else {
+        LinearProgressIndicator({ f }, modifier.fillMaxWidth().height(4.dp), trackColor = MaterialTheme.colorScheme.surfaceContainerHighest, gapSize = 0.dp, drawStopIndicator = {})
+    }
 }
 
 /** Measures like a [DownloadRow]; keep in step when it changes. */

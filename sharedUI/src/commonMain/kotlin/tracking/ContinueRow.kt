@@ -21,7 +21,6 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -44,16 +43,20 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.progress
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.readable
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.toPlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.ContinueItem
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.CardIndicator
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.HorizontalScrollFrame
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Spacing
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Terms
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Thumbnail
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Tip
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.begunFraction
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.entryLabel
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.entryPlace
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.masked
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.pageProgress
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberThumbnailCandidates
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.sfwBlur
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.timeLeft
 import io.gitlab.marcosfariasdev.tyba.sharedui.history.historyMeta
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_continue
@@ -101,7 +104,7 @@ internal fun ContinueRow(items: List<ContinueItem>, covers: Covers, blurred: (Co
 private fun ContinueCard(c: ContinueItem, custom: ByteArray?, blurred: Boolean, opening: Boolean, modifier: Modifier, onClick: () -> Unit) {
     val work = c.work
     val title = work?.title ?: c.last.title
-    val line = if (work == null) historyMeta(c.last).orEmpty() else entryLine(work, c.last)
+    val line = if (work == null) listOfNotNull(timeLeft(c.last).takeUnless { c.last.finished }, historyMeta(c.last)).joinToString(" · ") else entryLine(work, c.last)
     val blurredLabel = stringResource(CoreRes.string.sfw_blurred)
     Card(
         modifier,
@@ -131,9 +134,13 @@ private fun ContinueCard(c: ContinueItem, custom: ByteArray?, blurred: Boolean, 
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
-                val bar = Modifier.padding(top = Spacing.md)
-                val fraction = c.last.progress.fraction?.takeIf { !c.last.finished }
-                if (opening) LinearProgressIndicator(bar.fillMaxWidth().height(4.dp).testTag("continue-busy")) else fraction?.let { CardProgressBar(it, bar) }
+                // why: beside the button a bar would leave the text no room; while the entry is looked up the bar is the one that waits
+                val fraction = begunFraction(c.last.progress.fraction, c.last.finished)
+                if (opening || fraction != null) {
+                    Box(Modifier.padding(top = Spacing.md).then(if (opening) Modifier.testTag("continue-busy") else Modifier)) {
+                        CardIndicator(fraction, Modifier.fillMaxWidth().height(4.dp), indeterminate = opening)
+                    }
+                }
             }
             // why: the card is the one control for a keyboard and a screen reader, since the button does the same
             Box(Modifier.clearAndSetSemantics { testTag = "continue-action" }) {
@@ -157,5 +164,5 @@ private val CARD_WIDTH = 274.dp
 @Composable
 private fun entryLine(work: TrackedWork, last: HistoryEntry): String {
     val entry = entryLabel(Terms.of(work.type), last.entry?.section, last.entry?.number) ?: last.title
-    return if (last.finished) stringResource(Res.string.tracking_continue_after, entry) else listOfNotNull(entry, pageProgress(last)).joinToString(" · ")
+    return if (last.finished) stringResource(Res.string.tracking_continue_after, entry) else listOfNotNull(entry, pageProgress(last) ?: entryPlace(last)).joinToString(" · ")
 }

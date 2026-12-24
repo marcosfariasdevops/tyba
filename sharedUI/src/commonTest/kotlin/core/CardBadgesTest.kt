@@ -8,12 +8,14 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.getBoundsInRoot
+import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.unit.dp
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.FeedDensity
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.CardShape
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.ItemStatus
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedui.NoMenu
 import io.gitlab.marcosfariasdev.tyba.sharedui.TestHost
@@ -66,5 +68,13 @@ class CardBadgesTest : UiTest() {
         assertEquals(single.left - art.left, grouped.left - cover.left)
         assertEquals((art.bottom - single.bottom).value, (cover.bottom - grouped.bottom).value, 0.5f)
         assertTrue(grouped.bottom < cover.bottom)
+    }
+
+    @Test fun aGroupedCardOfAFinishedEntryHasACheckInThePlaceOfABar() = runComposeUiTest {
+        val item = PlayItem("test", "i", ContentType.VIDEO, "Title", "https://x/i")
+        val group = WorkGroupUi("k", "Work", ContentType.VIDEO, MediaItemUi(item, status = ItemStatus(watched = true)), countLine = "2 episodes", numbersLine = "E1–2", expandLabel = "Show", collapseLabel = "Hide", progress = 1f)
+        setContent { TestHost(testGraph()) { Box(Modifier.width(176.dp)) { WorkGroupCard(group, NoMenu, GridLayout(FeedDensity.AUTO, 176.dp), {}, expanded = false, onToggleExpanded = {}) } } }
+        onNode(hasContentDescription("Watched"), useUnmergedTree = true).assertExists()
+        onNodeWithTag("card-progress", useUnmergedTree = true).assertDoesNotExist()
     }
 }

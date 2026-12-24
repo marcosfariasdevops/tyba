@@ -294,14 +294,26 @@ globalThis.extension = {
         watched(2, 2, finished = false, positionMillis = 750_000)
         show(lib)
         waitUntilAtLeastOneExists(hasText("Continue · S2 E2, 12:30"), 5_000)
-        waitUntilAtLeastOneExists(hasContentDescription("Episode 2-2", substring = true) and hasContentDescription("12:30", substring = true), 5_000)
+        waitUntilAtLeastOneExists(hasContentDescription("Episode 2-2", substring = true) and hasContentDescription("11 min left", substring = true), 5_000)
     }
 
-    @Test fun theEpisodeBeingWatchedSaysItsTimeAndItsLength() = runComposeUiTest(420, 2000) {
+    @Test fun theEpisodeBeingWatchedSaysWhatIsLeftOfIt() = runComposeUiTest(420, 2000) {
         val lib = seededGraph()
         watched(2, 2, finished = false, positionMillis = 750_000)
         show(lib)
-        waitUntilAtLeastOneExists(hasTestTag("episode-current") and hasContentDescription("12:30 of 24:00", substring = true), 5_000)
+        waitUntilAtLeastOneExists(hasTestTag("episode-current") and hasContentDescription("11 min left", substring = true), 5_000)
+        onNodeWithTag("card-progress", useUnmergedTree = true).assertExists()
+    }
+
+    @Test fun anEpisodeOpenedButNotBegunReadsAsNotStarted() = runComposeUiTest(420, 2000) {
+        val lib = seededGraph()
+        watched(2, 2, finished = false, positionMillis = 500)
+        show(lib)
+        waitUntilAtLeastOneExists(hasContentDescription("Episode 2-2", substring = true), 5_000)
+        onNodeWithTag("episode-current").assertDoesNotExist()
+        onNode(hasContentDescription("0:00 of", substring = true)).assertDoesNotExist()
+        onNode(hasContentDescription("min left", substring = true)).assertDoesNotExist()
+        onNodeWithTag("card-progress", useUnmergedTree = true).assertDoesNotExist()
     }
 
     @Test fun episodesAreRowsOnAPhoneAndAGridOnAWidePage() = runComposeUiTest(1300, 1400) {
@@ -339,7 +351,7 @@ globalThis.extension = {
         watched("e1-1b", pilot, finished = false, positionMillis = 750_000, at = 2)
         show(lib)
         waitUntilAtLeastOneExists(hasText("Continue · S1 E1, 12:30"), 5_000)
-        waitUntilAtLeastOneExists(hasContentDescription("Pilot", substring = true) and hasContentDescription("12:30", substring = true), 5_000)
+        waitUntilAtLeastOneExists(hasContentDescription("Pilot", substring = true) and hasContentDescription("11 min left", substring = true), 5_000)
     }
 
     @Test fun anEpisodeWatchedInOneReleaseSaysNoTimeOfAnother() = runComposeUiTest(420, 2000) {
@@ -348,7 +360,7 @@ globalThis.extension = {
         watched("e1-1", pilot, finished = false, positionMillis = 750_000, at = 2)
         show(lib)
         waitUntilAtLeastOneExists(hasContentDescription("Pilot", substring = true) and hasContentDescription("Watched", substring = true), 5_000)
-        onNode(hasContentDescription("Pilot", substring = true) and hasContentDescription("12:30", substring = true)).assertDoesNotExist()
+        onNode(hasContentDescription("Pilot", substring = true) and hasContentDescription("11 min left", substring = true)).assertDoesNotExist()
     }
 
     @Test fun anEpisodeIsReadOutWithTheNumberItsTitleLeavesOut() = runComposeUiTest(420, 2000) {
