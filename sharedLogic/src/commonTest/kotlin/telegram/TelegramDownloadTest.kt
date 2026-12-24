@@ -33,6 +33,7 @@ import kotlin.random.Random
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
@@ -129,6 +130,20 @@ class TelegramDownloadTest {
         assertEquals(DownloadStatus.DONE, done.status)
         val pages = disk.list(assertNotNull(done.path).toPath()).filter { it.name.endsWith(".img") }
         assertEquals(List(3) { server.wholePicture }, pages.map { page -> disk.read(page) { readByteString() } })
+    }
+
+    @Test fun aChapterOfAChannelThatForbidsSavingIsReadButNotSaved() = signedIn {
+        telegram.pick(TelegramPick(CLIPS, "Harbor Clips", TelegramContent.COMICS))
+        val chapter = (3L..5L).map { TelegramMedia(CLIPS, it, TelegramMediaKind.PICTURE, hasPicture = true, album = 9) }
+        server.media = chapter
+        assertTrue(graph.seriesRepository.mayKeepPages(TELEGRAM_SOURCE, "$CLIPS:3"))
+        server.media = chapter.map { it.copy(canBeSaved = false) }
+        downloads.download(item(3, ContentType.COMIC))
+        downloads.runNext()
+        assertEquals(FORBIDDEN_ERROR, row(3).error)
+        assertEquals(emptyList(), disk.list(folder / "downloads"))
+        assertEquals(3, graph.seriesRepository.chapterPages(TELEGRAM_SOURCE, "$CLIPS:3").images.size)
+        assertFalse(graph.seriesRepository.mayKeepPages(TELEGRAM_SOURCE, "$CLIPS:3"))
     }
 
     @Test fun aPauseGoesOnFromTheLastByte() = signedIn {

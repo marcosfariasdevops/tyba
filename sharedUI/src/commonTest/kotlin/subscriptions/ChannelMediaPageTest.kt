@@ -181,6 +181,30 @@ class ChannelMediaPageTest : UiTest() {
         onNodeWithContentDescription("Clip b", substring = true).assertDoesNotExist()
     }
 
+    @Test fun aBlurredPictureDoesNotOpenAndNothingBlurredIsWritten() = runComposeUiTest(420, 1400) {
+        val gate = contentGateOf(ContentRating.PORNOGRAPHIC, sfwMode = true, SfwStyle.BLUR, emptyList())
+        open(post(picture("a", ContentRating.EROTICA)), post(bells.copy(contentRating = ContentRating.EROTICA), text = "Bells at night"), post(video("c")), gate = gate)
+        waitForPiece("Clip c")
+        onAllNodesWithTag("media-piece")[0].performClick()
+        waitForIdle()
+        onNodeWithTag("cover-viewer").assertDoesNotExist()
+        onNodeWithText("Harbor bells", useUnmergedTree = true).assertDoesNotExist()
+        onNodeWithTag("media-timeline").performClick()
+        waitUntilAtLeastOneExists(hasTestTag("media-post"), 10_000)
+        onNodeWithText("Harbor bells", useUnmergedTree = true).assertDoesNotExist()
+        onNodeWithText("Bells at night", useUnmergedTree = true).assertDoesNotExist()
+        onAllNodes(hasTestTag("media-post")).assertCountEquals(3)
+    }
+
+    @Test fun whatIsWrittenWithAPieceTheGateHidesIsLeftOut() = runComposeUiTest(420, 1400) {
+        val gate = contentGateOf(ContentRating.SAFE, sfwMode = false, SfwStyle.BLUR, emptyList())
+        open(post(picture("a", ContentRating.EROTICA), picture("b"), text = "Friday boats", chapter = item("a", ContentType.COMIC, "Chapter 1")), gate = gate)
+        waitForPiece("Picture b")
+        onNodeWithTag("media-piece").performClick()
+        waitUntilAtLeastOneExists(hasTestTag("cover-viewer"), 10_000)
+        assertEquals(emptyList(), played)
+    }
+
     @Test fun sfwModeThatHidesTakesThemAllOutAndSaysSo() = runComposeUiTest(420, 1000) {
         val gate = contentGateOf(ContentRating.PORNOGRAPHIC, sfwMode = true, SfwStyle.HIDE, emptyList())
         open(post(picture("a", ContentRating.EROTICA)), post(video("b", ContentRating.EROTICA)), gate = gate)

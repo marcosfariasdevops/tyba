@@ -127,6 +127,11 @@ globalThis.extension = {
         assertEquals(1, ready.start)
     }
 
+    @Test fun thePagesOfAnExtensionMayBeKept() = runTest {
+        val lib = seededGraph()
+        assertTrue(assertIs<ChapterLoad.Ready>(viewModel(lib, chapter(1)).uiState.first { (it.load as? ChapterLoad.Ready)?.mayKeep == true }.load).mayKeep)
+    }
+
     @Test fun aStartPageWinsOverHistory() = runTest {
         val lib = seededGraph()
         lib.history.recordPageProgress(chapter(1), 1, 5)

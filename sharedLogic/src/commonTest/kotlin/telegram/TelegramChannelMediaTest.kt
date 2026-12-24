@@ -8,6 +8,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.channels.MediaKind
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.channels.MediaPlace
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.channels.MediaPost
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.channels.MediaSource
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.MaxContentRatingPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.files.systemFileSystem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.reader.PagesUnsupported
 import io.gitlab.marcosfariasdev.tyba.testing.testGraph
@@ -157,6 +158,28 @@ class TelegramChannelMediaTest {
             assertFailsWith<PagesUnsupported> { source.pages("$HARBOR:2") }
         }
         assertNull(graph.sourceCalls.picture(TELEGRAM_SOURCE, "https://example.org/a.png"))
+    }
+
+    @Test fun aChapterIsAsSensitiveAsAnyOfItsPages() = signedIn(harbor.copy(content = TelegramContent.COMICS, audience = Audience.GENERAL)) {
+        graph.prefs.set(MaxContentRatingPref, ContentRating.PORNOGRAPHIC)
+        server.media = listOf(picture(2, album = 9).copy(sensitive = true), picture(1, album = 9))
+        assertEquals(ContentRating.EROTICA, page().posts.single().chapter?.contentRating)
+        assertEquals(ContentRating.EROTICA, graph.channels.uploads(TELEGRAM_SOURCE, HARBOR.toString()).items.single().contentRating)
+    }
+
+    @Test fun aSearchFindsAChapterByTheTextOfOneOfItsPages() = signedIn(harbor.copy(content = TelegramContent.COMICS)) {
+        server.media = listOf(picture(5, album = 9), picture(4, album = 9, caption = "Chapter 2"), picture(3, album = 9), picture(2), video(1, caption = "Chapter 2 read aloud"))
+        val found = graph.browse.search(TELEGRAM_SOURCE, "Chapter 2", sourceId = HARBOR.toString()).items
+        assertEquals(listOf("$HARBOR:3" to "Chapter 2", "$HARBOR:1" to "Chapter 2 read aloud"), found.map { it.id to it.title })
+    }
+
+    @Test fun onlyThePicturesOfAnAlbumArePagesOfItsChapter() = signedIn(harbor.copy(content = TelegramContent.COMICS)) {
+        server.media = listOf(picture(3, album = 9), video(2, album = 9), picture(1, album = 9))
+        val id = "$HARBOR:1"
+        assertEquals(listOf(id, id), listOf(MediaFilter.ALL, MediaFilter.PICTURES).map { page(it).posts.single().chapter?.id })
+        assertNull(page(MediaFilter.VIDEOS).posts.single().chapter)
+        assertEquals(listOf(id, "$HARBOR:2"), graph.channels.uploads(TELEGRAM_SOURCE, HARBOR.toString()).items.map { it.id })
+        assertEquals(2, graph.sourceCalls.callSource(TELEGRAM_SOURCE) { it.pages(id) }.images.size)
     }
 
     @Test fun picturesAreNoUploadsOfAnyOtherChannel() = signedIn {
