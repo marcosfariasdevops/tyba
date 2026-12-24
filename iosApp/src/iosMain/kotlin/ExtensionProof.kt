@@ -6,6 +6,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.window.ComposeUIViewController
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.browse.BrowseRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.concurrent.concurrentSet
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.runCatchingExceptions
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.AllowlistedHttp
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ExtensionRejected
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ExtensionRepository
@@ -23,7 +24,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.secretState
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.secretStore
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.DeviceIdentity
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncService
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.first
 import org.koin.core.Koin
 import platform.UIKit.UIViewController
@@ -134,13 +134,9 @@ private suspend fun proveSearch(extensions: ExtensionRepository, browse: BrowseR
         check(extensions.install(OFFICIAL_REPO_URL, entry, asked.domains) == InstallResult.Installed) { "$id did not install" }
         println("proof: installed=$id version=${entry.version} domains=${asked.domains}")
         traffic.reset()
-        val found = try {
-            browse.search(id, QUERY).items
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
+        val found = runCatchingExceptions { browse.search(id, QUERY).items }.getOrElse {
             // why: the source's own server may refuse a runner's address, which says nothing about the app; the next one is asked
-            println("proof: unanswered=$id $e")
+            println("proof: unanswered=$id $it")
             continue
         }
         println("proof: traffic $traffic")
@@ -165,11 +161,4 @@ private suspend fun proveRefusals(http: HttpFetcher, refused: List<String>) {
     }
 }
 
-private suspend fun refusalOf(attempt: suspend () -> Unit): Exception? = try {
-    attempt()
-    null
-} catch (e: CancellationException) {
-    throw e
-} catch (e: Exception) {
-    e
-}
+private suspend fun refusalOf(attempt: suspend () -> Unit): Throwable? = runCatchingExceptions { attempt() }.exceptionOrNull()
