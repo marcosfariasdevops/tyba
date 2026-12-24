@@ -27,7 +27,6 @@ import kotlin.random.Random
 class Swarm(size: Int = 3_000_000) : AutoCloseable {
     private val folder = Files.createTempDirectory("tyba-swarm")
     private val loopback = InetAddress.getLoopbackAddress()
-    private val port = ServerSocket(0, 1, loopback).use { it.localPort }
 
     /** Listens where the torrent's WebSocket tracker is said to be, so a client that asks it is seen. */
     val webSocketTracker = ServerSocket(0, 1, loopback)
@@ -45,6 +44,17 @@ class Swarm(size: Int = 3_000_000) : AutoCloseable {
         start()
     }
     private val session = SessionManager(false)
+
+    // why: the port the person really got; one looked up before could be taken meanwhile by another test, which never answers
+    private val port: Int by lazy {
+        val deadline = System.nanoTime() + 10_000_000_000
+        var listens = SessionHandle(session.swig()).listenPort
+        while (listens == 0 && System.nanoTime() < deadline) {
+            Thread.sleep(5)
+            listens = SessionHandle(session.swig()).listenPort
+        }
+        listens.also { check(it != 0) { "The person does not listen" } }
+    }
     val contents = mapOf("Pack/one.bin" to Random(1).nextBytes(size), "Pack/two.bin" to Random(2).nextBytes(200_000))
     private val info: TorrentInfo
     private val handle: TorrentHandle
@@ -61,7 +71,7 @@ class Swarm(size: Int = 3_000_000) : AutoCloseable {
         info = TorrentInfo(torrent)
         file = TorrentSource.File(torrent.toByteString())
         link = TorrentSource.Link(info.makeMagnetUri())
-        val pack = SettingsPack().listenInterfaces("127.0.0.1:$port")
+        val pack = SettingsPack().listenInterfaces("127.0.0.1:0")
         // why: every client of the tests has the same address
         pack.setBoolean(bool_types.allow_multiple_connections_per_ip.swigValue(), true)
         pack.setEnableDht(false)
@@ -74,6 +84,7 @@ class Swarm(size: Int = 3_000_000) : AutoCloseable {
         }
         handle = SessionHandle(session.swig()).addTorrent(params, ErrorCode(error_code()))
         check(handle.isValid)
+        check(port != 0)
     }
 
     /** Sends at most [bytesPerSecond], so the order in which pieces are asked for shows. */
