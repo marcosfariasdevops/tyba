@@ -14,6 +14,7 @@ import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsNodeInteraction
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.getBoundsInRoot
@@ -41,11 +42,14 @@ import androidx.compose.ui.unit.height
 import androidx.navigation3.runtime.NavEntry
 import androidx.navigation3.runtime.NavKey
 import androidx.navigation3.ui.NavDisplay
+import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentRating
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.browse.CatalogSection
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.browse.movePin
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.InstalledExtension
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Repo
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.MaxContentRatingPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.SfwModePref
 import io.gitlab.marcosfariasdev.tyba.sharedui.TestHost
 import io.gitlab.marcosfariasdev.tyba.sharedui.UiTest
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.BrowseRoute
@@ -60,11 +64,13 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.testGraph
 import io.gitlab.marcosfariasdev.tyba.sharedui.testShell
 import io.gitlab.marcosfariasdev.tyba.testing.TestGraph
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 /** Browse's list of sources (docs/ui.md): its rows and what they do, the pane beside the pages from an expanded window, and the chips that stand for it below. */
@@ -172,10 +178,10 @@ class BrowseSourcesTest : UiTest() {
         onNodeWithText("Videos").assertDoesNotExist()
     }
 
-    private suspend fun TestGraph.install(vararg ids: String, type: String = "comic") {
+    private suspend fun TestGraph.install(vararg ids: String, type: String = "comic", audience: String = "general") {
         db.extensions().insertRepos(listOf(Repo("https://repo.test/index.json", "")))
         for (id in ids) {
-            val manifest = """{"id":"$id","name":"Source $id","version":"1.0.0","minApi":"2.0.0","audience":"general","domains":[],"capabilities":["search","feed"],"types":["$type"]}"""
+            val manifest = """{"id":"$id","name":"Source $id","version":"1.0.0","minApi":"2.0.0","audience":"$audience","domains":[],"capabilities":["search","feed"],"types":["$type"]}"""
             db.extensions().upsertInstalled(InstalledExtension(id, "https://repo.test/index.json", "Source $id", "1.0.0", manifest, "", ""))
         }
     }
@@ -273,6 +279,69 @@ class BrowseSourcesTest : UiTest() {
         waitForIdle()
         onNode(hasContentDescription("Back") and hasClickAction()).assertExists()
         onNodeWithTag("browse-sources-chip").assertExists()
+    }
+
+    private fun ComposeUiTest.sourcePage(graph: TestGraph, key: String) {
+        val session = testBrowseViewModel(graph)
+        setContent { TestHost(graph) { BrowseSourceScreen(session, BrowseSourceRoute(key), {}, {}) } }
+        await("browse-sources-chip")
+    }
+
+    private fun TestGraph.sfw(): Boolean = runBlocking { prefs.pref(SfwModePref).first() }
+
+    @Test fun aSourcesPageTurnsSfwModeOnFromItsMenuAndOffFromTheEye() = runComposeUiTest(400, 900) {
+        val graph = testGraph()
+        runBlocking {
+            graph.prefs.set(MaxContentRatingPref, ContentRating.EROTICA)
+            graph.install("one")
+        }
+        sourcePage(graph, "one")
+        onNodeWithTag("sfw-toggle").assertDoesNotExist()
+        onNodeWithContentDescription("More options").performClick()
+        await("sfw-item")
+        onNodeWithTag("sfw-item").performClick()
+        await("sfw-toggle")
+        assertTrue(graph.sfw())
+        onNodeWithTag("sfw-toggle").performClick()
+        waitUntil(timeoutMillis = 5_000) { onAllNodesWithTag("sfw-toggle").fetchSemanticsNodes().isEmpty() }
+        assertFalse(graph.sfw())
+    }
+
+    @Test fun anAdultSourcesPageSaysThatSfwModeHidesItAndTurnsItOff() = runComposeUiTest(400, 900) {
+        val graph = testGraph()
+        runBlocking {
+            graph.prefs.set(MaxContentRatingPref, ContentRating.EROTICA)
+            graph.prefs.set(SfwModePref, true)
+            graph.install("one", audience = "adult")
+        }
+        sourcePage(graph, "one")
+        await("gate-empty")
+        onNodeWithTag("sfw-toggle").assertExists()
+        // why: SFW mode is on so that nobody beside the reader sees the name
+        onAllNodesWithText("one", substring = true).assertCountEquals(0)
+        onNodeWithText("Turn off SFW mode").performClick()
+        waitUntil(timeoutMillis = 5_000) { onAllNodesWithText("Source one").fetchSemanticsNodes().isNotEmpty() }
+        onNodeWithTag("gate-empty").assertDoesNotExist()
+        assertFalse(graph.sfw())
+    }
+
+    @Test fun theAgeLimitIsNamedWhenItHidesTheSource() = runComposeUiTest(400, 900) {
+        val graph = testGraph()
+        runBlocking {
+            graph.prefs.set(MaxContentRatingPref, ContentRating.SAFE)
+            graph.prefs.set(SfwModePref, true)
+            graph.install("one", audience = "adult")
+        }
+        sourcePage(graph, "one")
+        await("gate-empty")
+        onNodeWithText("Turn off SFW mode").assertDoesNotExist()
+    }
+
+    @Test fun aSourceThatIsNotInstalledShowsNothingInsteadOfLoading() = runComposeUiTest(400, 900) {
+        val graph = testGraph()
+        runBlocking { graph.install("one") }
+        sourcePage(graph, "gone")
+        waitUntil(timeoutMillis = 5_000) { onAllNodesWithText("Nothing here right now").fetchSemanticsNodes().isNotEmpty() }
     }
 
     @Test fun aSectionPickedFromTheMoreMenuShowsAndClosesTheMenu() = runComposeUiTest(400, 900) {
