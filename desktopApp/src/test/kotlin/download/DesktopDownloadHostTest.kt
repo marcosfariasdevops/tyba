@@ -1,5 +1,7 @@
 package io.gitlab.marcosfariasdev.tyba.desktop.download
 
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.AppNetwork
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.OkHttpNetworkEngine
 import io.gitlab.marcosfariasdev.tyba.testing.TestThreads
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
@@ -21,12 +23,13 @@ import kotlin.test.assertTrue
 
 class DesktopDownloadHostTest {
     private val threads = TestThreads(16)
+    private val network = AppNetwork(OkHttpNetworkEngine)
 
     @AfterTest fun closeThreads() = threads.close()
 
     @Test fun unmeteredFollowsTheFlag() {
         val metered = MutableStateFlow(false)
-        val host = DesktopDownloadHost(File("."), metered, { null })
+        val host = DesktopDownloadHost(File("."), metered, network)
         assertEquals(true, host.unmetered())
         metered.value = true
         assertEquals(false, host.unmetered())
@@ -35,8 +38,31 @@ class DesktopDownloadHostTest {
 
     @Test fun theFreeSpaceOfAFolderNotMadeYetIsItsParents() = runBlocking {
         val dir = createTempDirectory("free").toFile().also { it.deleteOnExit() }
-        val host = DesktopDownloadHost(dir, MutableStateFlow(false), { null }, ioDispatcher = threads.dispatcher)
+        val host = DesktopDownloadHost(dir, MutableStateFlow(false), network, ioDispatcher = threads.dispatcher)
         assertTrue(assertNotNull(host.freeBytes(File(dir, "later/downloads").toOkioPath())) > 0)
+    }
+
+    // why: #1668, what ffmpeg opens by itself goes to its http_proxy, so that has to be the bridge whatever the environment and the item say
+    @Test fun aManifestGivesFfmpegTheBridgeAndNothingElse() = runBlocking {
+        val dir = createTempDirectory("ffmpeg").toFile().also { it.deleteOnExit() }
+        fun script(name: String, then: String) = File(dir, name).apply {
+            writeText("#!/bin/sh\nenv > '${dir.path}/$name.env'\nprintf '%s\\n' \"\$@\" > '${dir.path}/$name.args'\n$then\n")
+            setExecutable(true)
+        }
+        val probe = script("probe", "printf '[STREAM]\\nindex=0\\ncodec_type=video\\nheight=720\\n[/STREAM]\\n'")
+        val ffmpeg = script("ffmpeg", "echo total_size=42")
+        val host = DesktopDownloadHost(dir, MutableStateFlow(false), network, ffmpeg.path, probe.path, threads.dispatcher)
+        var bytes = 0L
+        host.manifests.fetch("https://h.example/m.m3u8", mapOf("Referer" to "https://secret.example"), null, false, File(dir, "o.mkv").toOkioPath()) { bytes = it }
+        assertEquals(42, bytes)
+        listOf("probe", "ffmpeg").forEach { name ->
+            val environment = File(dir, "$name.env").readLines().associate { it.substringBefore('=').lowercase() to it.substringAfter('=') }
+            assertTrue(assertNotNull(environment["http_proxy"]).matches(Regex("http://tyba:[^@]+@127\\.0\\.0\\.1:\\d+")), "$environment")
+            assertEquals(null, environment["no_proxy"])
+            val args = File(dir, "$name.args").readLines()
+            assertEquals("http://h.example:443/m.m3u8", args[args.indexOf("-i") + 1])
+            assertTrue(args.none { "secret" in it }, "$args")
+        }
     }
 
     @Test fun cancellingKillsARunningProcessAtOnce() = runBlocking {
@@ -46,7 +72,7 @@ class DesktopDownloadHostTest {
             writeText("#!/bin/sh\necho \$\$ > '${pidFile.path}'\nexec sleep 60\n")
             setExecutable(true)
         }
-        val host = DesktopDownloadHost(dir, MutableStateFlow(false), { null }, ffmpeg = script.path, ioDispatcher = threads.dispatcher)
+        val host = DesktopDownloadHost(dir, MutableStateFlow(false), network, ffmpeg = script.path, ioDispatcher = threads.dispatcher)
         val job = launch(threads.dispatcher) { host.mux("v".toPath(), "a".toPath(), File(dir, "out.mkv").toOkioPath()) }
         withTimeout(5_000) { while (pidFile.takeIf { it.exists() }?.readText()?.trim()?.toLongOrNull() == null) kotlinx.coroutines.delay(20) }
         val handle = ProcessHandle.of(pidFile.readText().trim().toLong()).get()
@@ -62,7 +88,7 @@ class DesktopDownloadHostTest {
             writeText("#!/bin/sh\nexec yes progress\n")
             setExecutable(true)
         }
-        val host = DesktopDownloadHost(dir, MutableStateFlow(false), { null }, ffmpeg = script.path, ioDispatcher = threads.dispatcher)
+        val host = DesktopDownloadHost(dir, MutableStateFlow(false), network, ffmpeg = script.path, ioDispatcher = threads.dispatcher)
         repeat(30) {
             val failure = CompletableDeferred<Throwable?>()
             val job = launch(threads.dispatcher + SupervisorJob()) {
@@ -98,7 +124,7 @@ class DesktopDownloadHostTest {
             }
         }
         held.await()
-        val host = DesktopDownloadHost(dir, MutableStateFlow(false), { null }, ffmpeg = script.path, ioDispatcher = threads.dispatcher)
+        val host = DesktopDownloadHost(dir, MutableStateFlow(false), network, ffmpeg = script.path, ioDispatcher = threads.dispatcher)
         val job = launch(threads.dispatcher) { host.mux("v".toPath(), "a".toPath(), File(dir, "out.mkv").toOkioPath()) }
         withTimeout(5_000) { while (pidFile.takeIf { it.exists() }?.readText()?.trim()?.toLongOrNull() == null) kotlinx.coroutines.delay(20) }
         val handle = ProcessHandle.of(pidFile.readText().trim().toLong()).get()

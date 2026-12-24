@@ -36,15 +36,6 @@ class FfmpegTest {
     """.trimIndent()
 
     @Test
-    fun headerArgs() {
-        assertEquals(
-            listOf("-user_agent", "UA", "-headers", "Referer: r\r\nX-A: 1\r\n"),
-            ffmpegHeaderArgs(mapOf("user-agent" to "UA", "Referer" to "r", "X-A" to "1")),
-        )
-        assertEquals(emptyList(), ffmpegHeaderArgs(emptyMap()))
-    }
-
-    @Test
     fun mux() {
         val a = muxArgs("v", "a", "o.mkv")
         assertTrue("0:v:0" in a && "1:a:0" in a)
@@ -73,25 +64,20 @@ class FfmpegTest {
 
     @Test
     fun manifest() {
-        val a = manifestArgs("u", mapOf("Referer" to "r"), listOf(1, 2), "o")
-        assertTrue(a.indexOf("-headers") < a.indexOf("-i"))
+        val a = manifestArgs("u", listOf(1, 2), "o")
         assertTrue("0:1" in a && "0:2" in a)
         assertEquals(4096L, progressBytes("total_size=4096"))
         assertNull(progressBytes("out_time=00:00:01"))
         assertNull(progressBytes("total_size=N/A"))
     }
 
-    @Test fun probeArgsPassTheUrlAsInput() = assertEquals(listOf("-i", "https://x/m.m3u8"), probeArgs("https://x/m.m3u8", emptyMap()).takeLast(2))
+    @Test fun probeArgsPassTheUrlAsInput() = assertEquals(listOf("-i", "http://x/m.m3u8"), probeArgs("http://x/m.m3u8").takeLast(2))
 
-    @Test fun headerArgsStripLineBreaks() {
-        val a = ffmpegHeaderArgs(mapOf("User-Agent" to "UA\r\nX-Evil: 1", "Referer" to "r\nX: y", "Bad\r\n" to "v", "\r\n" to "z"))
-        assertEquals(listOf("-user_agent", "UAX-Evil: 1", "-headers", "Referer: rX: y\r\nBad: v\r\n"), a)
-    }
-
-    @Test fun networkInputsAreLockedDown() {
-        listOf(probeArgs("https://x/m.m3u8", emptyMap()), manifestArgs("https://x/m.m3u8", emptyMap(), listOf(0), "o")).forEach { a ->
+    // why: #1668, a manifest that names httpproxy://host/ makes ffmpeg dial that host, and https needs tls, which dials past http_proxy
+    @Test fun networkInputsOpenOnlyHttpThroughTheirProxy() {
+        listOf(probeArgs("http://x/m.m3u8"), manifestArgs("http://x/m.m3u8", listOf(0), "o")).forEach { a ->
             val p = a.zipWithNext()
-            assertTrue("-protocol_whitelist" to "http,https,tls,tcp,crypto,httpproxy" in p)
+            assertEquals(setOf("http", "tcp", "crypto"), p.single { it.first == "-protocol_whitelist" }.second.split(",").toSet())
             assertTrue("-rw_timeout" to "30000000" in p)
             assertTrue(a.indexOf("-protocol_whitelist") < a.indexOf("-i") && a.indexOf("-rw_timeout") < a.indexOf("-i"))
         }
