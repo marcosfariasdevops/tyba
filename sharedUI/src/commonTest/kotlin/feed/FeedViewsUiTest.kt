@@ -11,6 +11,7 @@ import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasAnyDescendant
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasScrollAction
@@ -52,7 +53,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
-/** docs/ui.md: the Feed's saved views are picked, saved and managed from the menu of the quick row's first chip, and a view that lost its picks shows no items. */
+/** docs/ui.md: the Feed's saved views are picked, saved and managed from the menu of the chip in the panel of view and filters, and a view that lost its picks shows no items. */
 @OptIn(ExperimentalTestApi::class)
 class FeedViewsUiTest : UiTest() {
     private val now = System.currentTimeMillis()
@@ -91,7 +92,23 @@ class FeedViewsUiTest : UiTest() {
         chip.performClick()
     }
 
+    /** The panel that holds the chip of the views, open unless it is already. */
+    private fun ComposeUiTest.openPanel() {
+        waitForIdle()
+        if (onAllNodes(hasTestTag("feed-views-action")).fetchSemanticsNodes().isEmpty()) click("feed-filter-action")
+        waitUntilAtLeastOneExists(hasTestTag("feed-views-action"), 10_000)
+    }
+
+    private fun ComposeUiTest.closePanel() {
+        click("feed-filter-cancel")
+        waitUntilDoesNotExist(hasTestTag("feed-views-action"), 10_000)
+    }
+
+    /** The chip under the bar that names the view the Feed shows. */
+    private fun shown(name: String) = hasTestTag("feed-active-view") and hasAnyDescendant(hasText(name))
+
     private fun ComposeUiTest.pickInMenu(label: String) {
+        openPanel()
         click("feed-views-action")
         waitUntilAtLeastOneExists(hasText(label) and hasClickAction() and !hasTestTag("feed-views-action"), 10_000)
         onNode(hasText(label) and hasClickAction() and !hasTestTag("feed-views-action")).performClick()
@@ -112,19 +129,42 @@ class FeedViewsUiTest : UiTest() {
         pickInMenu("Save as new view")
         name("Listen")
         click("feed-view-confirm")
-        waitUntilAtLeastOneExists(chip("Listen") and isSelected(), 10_000)
-        // why: the chip names the view, so the row of what narrows the list does not
-        onNodeWithTag("feed-active-filters").assertDoesNotExist()
+        waitUntilAtLeastOneExists(shown("Listen"), 10_000)
 
         clickMedia("feed-media-all")
-        waitUntilAtLeastOneExists(chip("Listen (changed)"), 10_000)
+        waitUntilAtLeastOneExists(shown("Listen (changed)"), 10_000)
         waitUntilAtLeastOneExists(item(ContentType.VIDEO), 10_000)
+        openPanel()
+        onNode(chip("Listen (changed)")).assertIsSelected()
 
         pickInMenu("Default")
-        waitUntilAtLeastOneExists(chip("Default") and isNotSelected(), 10_000)
+        waitUntilDoesNotExist(hasTestTag("feed-active-view"), 10_000)
+        openPanel()
+        onNode(chip("Default")).assertIsNotSelected()
         pickInMenu("Listen")
-        waitUntilAtLeastOneExists(chip("Listen"), 10_000)
+        waitUntilAtLeastOneExists(shown("Listen"), 10_000)
         waitUntilDoesNotExist(item(ContentType.VIDEO), 10_000)
+
+        // why: nothing else of the view narrows the list, so its own chip is the way back
+        onNodeWithTag("feed-active-clear").assertDoesNotExist()
+        click("feed-active-view")
+        waitUntilAtLeastOneExists(item(ContentType.VIDEO), 10_000)
+        onNodeWithTag("feed-active-filters").assertDoesNotExist()
+    }
+
+    @Test fun savingAViewFromThePanelTakesWhatThePanelHolds() = runComposeUiTest(textDialogWidth, 891) {
+        val graph = seeded()
+        open(graph)
+        openPanel()
+        waitUntilAtLeastOneExists(hasTestTag("feed-filter-type-PODCAST"), 10_000)
+        onNodeWithTag("feed-filter-type-PODCAST").performScrollTo().performClick()
+        onNodeWithTag("feed-views-action").performScrollTo()
+        pickInMenu("Save as new view")
+        name("Listen")
+        click("feed-view-confirm")
+        waitUntilAtLeastOneExists(shown("Listen"), 10_000)
+        waitUntilDoesNotExist(item(ContentType.VIDEO), 10_000)
+        assertEquals(listOf(ContentType.PODCAST.name), graph.views.views(ViewSurface.FEED).value.single().query.facets.map { it.id })
     }
 
     @Test fun aViewWhoseGroupIsGoneShowsNoItemsAndLeadsBackToTheDefault() = runComposeUiTest(411, 891) {
@@ -140,7 +180,7 @@ class FeedViewsUiTest : UiTest() {
         onNode(item(ContentType.VIDEO)).assertDoesNotExist()
         onNode(hasText("Open the default") and hasClickAction()).performClick()
         waitUntilAtLeastOneExists(item(ContentType.VIDEO), 10_000)
-        onNode(chip("Default")).assertExists()
+        onNodeWithTag("feed-active-view").assertDoesNotExist()
     }
 
     @Test fun viewsAreRenamedPinnedAndDeletedInTheirDialog() = runComposeUiTest(1300, 900) {
@@ -175,6 +215,7 @@ class FeedViewsUiTest : UiTest() {
     @Test fun withNothingSavedTheChipOffersToSaveOneAtEveryWidth() = listOf(411 to true, 1300 to false).forEach { (width, compact) ->
         runComposeUiTest(width, 900) {
             open(seeded(), compact)
+            openPanel()
             onNode(chip("Default")).assertIsNotSelected().assert(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.DropdownList)).performClick()
             waitUntilAtLeastOneExists(hasText("Save as new view"), 10_000)
             onNode(hasTestTag("feed-view-default")).assertIsSelected()
@@ -187,19 +228,5 @@ class FeedViewsUiTest : UiTest() {
         onNodeWithContentDescription("More options").performClick()
         waitUntilAtLeastOneExists(hasText("Refresh all"), 10_000)
         onNode(hasText("Saved views")).assertDoesNotExist()
-    }
-
-    @Test fun aLongNameLeavesAPhoneTwoMediaChips() = runComposeUiTest(411, 891) {
-        val graph = seeded()
-        val name = "Everything to read before the end of the winter holidays"
-        val id = graph.saved(name, ViewFacet(FacetKind.SOURCE.name, "rss"))
-        runBlocking {
-            graph.views.setStartView(ViewSurface.FEED, id)
-            graph.views.startView(ViewSurface.FEED).first { it == id }
-        }
-        open(graph)
-        waitUntilAtLeastOneExists(chip(name) and isSelected(), 10_000)
-        val view = onNodeWithContentDescription("View").getUnclippedBoundsInRoot()
-        assertTrue(onNodeWithTag("feed-media-VIDEOS").getUnclippedBoundsInRoot().right <= view.left)
     }
 }

@@ -49,6 +49,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.Navigator
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Overlays
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.PlayerSheet
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Shell
+import io.gitlab.marcosfariasdev.tyba.sharedui.filter.FilterQuickRow
 import io.gitlab.marcosfariasdev.tyba.sharedui.filter.Polarity
 import io.gitlab.marcosfariasdev.tyba.sharedui.filter.filterHolds
 import io.gitlab.marcosfariasdev.tyba.sharedui.filter.pickFilter
@@ -136,7 +137,7 @@ class FeedActiveFiltersTest : UiTest() {
         setContent { TestHost(lib, shell = mediumShell()) { FeedScreen({}, onOpenSubscriptions = {}) } }
         waitUntilAtLeastOneExists(hasTestTag("feed-filter-action"))
         val action = onNodeWithTag("feed-filter-action")
-        action.assert(hasText("Filters"))
+        action.assert(hasContentDescription("View and filters"))
         onNodeWithTag("feed-active-filters").assertDoesNotExist()
         onNode(hasText("0") and hasAnyAncestor(hasTestTag("feed-filter-action")), useUnmergedTree = true).assertDoesNotExist()
 
@@ -261,7 +262,7 @@ class FeedActiveFiltersTest : UiTest() {
         onNode(hasText("3") and hasAnyAncestor(hasTestTag("feed-filter-action")), useUnmergedTree = true).assertExists()
     }
 
-    @Test fun fromMediumTheLabelledFilterButtonShowsTheCountAndItsContentDescription() = runComposeUiTest(700, 900) {
+    @Test fun fromMediumTheFilterActionIsAnIconWithItsCountToo() = runComposeUiTest(700, 900) {
         val lib = seeded()
         setContent { TestHost(lib, shell = mediumShell()) { FeedScreen({}, onOpenSubscriptions = {}) } }
         openEditor(expanded = false)
@@ -272,15 +273,15 @@ class FeedActiveFiltersTest : UiTest() {
         waitUntilAtLeastOneExists(hasTestTag("feed-active-hide-watched"))
 
         val action = onNodeWithTag("feed-filter-action")
-        action.assert(hasText("Filters · 3"))
         action.assert(hasContentDescription("Filters, 3 applied"))
+        onNode(hasText("3") and hasAnyAncestor(hasTestTag("feed-filter-action")), useUnmergedTree = true).assertExists()
     }
 
     @Composable
-    private fun QuickRow(applied: Int) = FeedQuickRow(listOf(MediaChoice(null)), MediaChipState.All, {}, applied, filtersOpen = false, onToggleFilters = {})
+    private fun QuickRow(applied: Int) = FilterQuickRow(emptyList(), null, custom = false, applied, filtersOpen = false, "feed", {}, {})
 
     @Test fun aPickedFamilyTheFeedHoldsNothingOfKeepsItsChip() = runComposeUiTest(411, 891) {
-        setContent { TestHost(testGraph()) { FeedQuickRow(listOf(MediaChoice(null), MediaChoice(FeedKind.VIDEOS)), MediaChipState.Single(FeedKind.PODCASTS), {}, applied = 0, filtersOpen = false, onToggleFilters = {}) } }
+        setContent { TestHost(testGraph()) { FeedMediaChips(listOf(MediaChoice(null), MediaChoice(FeedKind.VIDEOS)), MediaChipState.Single(FeedKind.PODCASTS), {}, onEdit = {}) } }
         waitUntilAtLeastOneExists(hasTestTag("feed-media-PODCASTS"))
         onNodeWithTag("feed-media-PODCASTS").assertIsSelected()
         onNodeWithTag("feed-media-all").assertIsNotSelected()
@@ -309,7 +310,6 @@ class FeedActiveFiltersTest : UiTest() {
         waitUntilAtLeastOneExists(hasText(empty))
         onNodeWithTag("feed-filter-action").assertDoesNotExist()
         onNodeWithTag("feed-views-action").assertDoesNotExist()
-        onNode(hasContentDescription("View")).assertDoesNotExist()
         onNodeWithTag("feed-active-filters").assertDoesNotExist()
         onNodeWithTag("feed-active-hide-watched").assertDoesNotExist()
     }
