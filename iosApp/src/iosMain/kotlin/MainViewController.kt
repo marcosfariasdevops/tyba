@@ -86,7 +86,7 @@ private fun start(): AppLock {
     val device = UIDevice.currentDevice
     reportUncaught(CrashReports.open(dataDir()) { CrashEnvironment(knownVersion, "${device.systemName} ${device.systemVersion}", device.model) })
     val koin = startKoin { modules(listOf(iosModule(scope, network) { version.await() }) + sharedLogicModules + uiModule) }.koin
-    followNetworkCost(koin.get())
+    followNetworkCost(koin.get(), koin.get())
     // why: the stored proxy and resolver apply before the first request (each request waits for them)
     startAppNetwork(koin.get(), koin.get(), koin.get())
     val clock = koin.get<() -> Long>(Clock)
@@ -116,12 +116,16 @@ private fun start(): AppLock {
 
 private val pathMonitor: nw_path_monitor_t = nw_path_monitor_create()
 
-/** Keeps [DeviceState.metered] as iOS prices the network: mobile data and a personal hotspot are metered. */
-private fun followNetworkCost(device: DeviceState) {
+/** Keeps [DeviceState.metered] as iOS prices the network: mobile data and a personal hotspot are metered, and carry no other device's traffic (ADR 0007). */
+private fun followNetworkCost(device: DeviceState, syncHost: SyncHost) {
+    fun metered(on: Boolean) {
+        device.metered.value = on
+        syncHost.relayAllowed.value = !on
+    }
     // why: until iOS answers, a guess must not spend mobile data
-    device.metered.value = true
+    metered(true)
     nw_path_monitor_set_queue(pathMonitor, dispatch_get_main_queue())
-    nw_path_monitor_set_update_handler(pathMonitor) { path -> device.metered.value = nw_path_is_expensive(path) }
+    nw_path_monitor_set_update_handler(pathMonitor) { path -> metered(nw_path_is_expensive(path)) }
     nw_path_monitor_start(pathMonitor)
 }
 

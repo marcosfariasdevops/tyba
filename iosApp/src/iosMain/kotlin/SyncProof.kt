@@ -6,6 +6,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.window.ComposeUIViewController
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.HighContrastPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.DatabaseFile
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.runCatchingExceptions
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.di.sharedLogicModules
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.DarwinNetworkEngine
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefStore
@@ -14,9 +15,15 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.IosSyncSockets
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.PairingState
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.PeerAddress
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.Reach
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.RelayOnPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncService
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.TlsSocket
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.deviceIdOf
+import io.ktor.client.request.get
+import kotlin.experimental.ExperimentalNativeApi
+import kotlin.time.Duration.Companion.seconds
+import kotlin.time.TimeSource
+import kotlin.uuid.Uuid
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
@@ -35,10 +42,6 @@ import org.koin.core.Koin
 import org.koin.dsl.koinApplication
 import org.koin.dsl.module
 import platform.UIKit.UIViewController
-import kotlin.experimental.ExperimentalNativeApi
-import kotlin.time.Duration.Companion.seconds
-import kotlin.time.TimeSource
-import kotlin.uuid.Uuid
 
 private const val HOST = "127.0.0.1"
 private const val TIMEOUT_MILLIS = 5_000
@@ -47,6 +50,9 @@ private const val SHORT_MILLIS = 300
 /** More than a TLS record and a socket buffer hold. */
 private const val LARGE = 3_000_000
 
+/** Any answer of it will do. */
+private const val PUBLIC_URL = "https://raw.githubusercontent.com/"
+
 private val WAIT = 60.seconds
 
 /** The ports of this machine that `scripts/ios/sync-proof.sh` listens on: one that says nothing, and Java's own TLS (JSSE). */
@@ -54,7 +60,7 @@ internal class SyncProofPeers(val silent: Int, val java: Int)
 
 /**
  * Proves the TLS sockets of device sync (ADR 0007) between two identities in this process and against Java's, and that two device sync
- * services pair over them and pass a setting, for the simulator job of `ios.yml`, which reads the lines it prints.
+ * services pair over them, pass a setting and carry each other's requests, for the simulator job of `ios.yml`, which reads the lines it prints.
  */
 internal fun syncProofScreen(koin: Koin, peers: SyncProofPeers): UIViewController {
     check(Platform.isDebugBinary) { "only a debug build proves device sync" }
@@ -65,7 +71,7 @@ internal fun syncProofScreen(koin: Koin, peers: SyncProofPeers): UIViewControlle
                 prove("limits") { proveLimits() }
                 prove("probe") { proveProbe(peers.silent) }
                 prove("dial-java") { proveDialsJava(peers.java) }
-                prove("pairing") { provePairing(koin) }
+                prove("pairing") { provePairing(koin, peers.java) }
                 // why: last, since the script's clients take the listener it leaves open
                 prove("java-dials") { proveTakesJava() }
             }
@@ -183,7 +189,7 @@ private fun shakeHands(socket: TlsSocket) {
 }
 
 /** The app's own device sync pairs with that of a second graph over its own new library, and a setting travels each way. */
-private suspend fun provePairing(koin: Koin) {
+private suspend fun provePairing(koin: Koin, javaPort: Int) {
     val scope = MainScope()
     val file = dataDir() / "proof-${Uuid.random()}.db"
     val other = secondDevice(scope, file)
@@ -202,9 +208,24 @@ private suspend fun provePairing(koin: Koin) {
             from.get<PrefStore>().set(HighContrastPref, value)
             withTimeout(WAIT) { to.get<PrefStore>().pref(HighContrastPref).first { it == value } }
         }
+        prove("relay") { proveRelay(here, codes.getValue(here).peerId, other.get(), javaPort) }
     } finally {
         for (sync in listOf(here, there)) sync.stop()
     }
+}
+
+/** [here] reaches a public server through the device [peer], whose settings are [theirs], and nothing once that one stops relaying. */
+private suspend fun proveRelay(here: SyncService, peer: String, theirs: PrefStore, localPort: Int) {
+    val http = here.relayProxy(peer).http
+    check(runCatchingExceptions { http.get(PUBLIC_URL) }.exceptionOrNull() is IOException) { "a request passed a device that does not relay" }
+    theirs.set(RelayOnPref, true)
+    withTimeout(WAIT) { here.offers.first { it[peer]?.relay == true } }
+    println("proof: relayed status=${http.get(PUBLIC_URL).status.value}")
+    // why: the same address answers a client that asks it directly, so only the peer's rule can refuse it
+    check(runCatchingExceptions { http.get("https://$HOST:$localPort/") }.exceptionOrNull() is IOException) { "the peer reached its own machine for another device" }
+    theirs.set(RelayOnPref, false)
+    withTimeout(WAIT) { here.offers.first { it[peer]?.relay == false } }
+    check(runCatchingExceptions { http.get(PUBLIC_URL) }.exceptionOrNull() is IOException) { "a request passed after the relay ended" }
 }
 
 private suspend inline fun <reified T : PairingState> SyncService.await(): T = withTimeout(WAIT) {

@@ -2,8 +2,8 @@
 # Proves on a booted simulator that the installed debug app's device sync works over its own TLS sockets (docs/sync.md, ADR 0007): two
 # identities in the app exchange bytes, time out and close as the other platforms' sockets do; the app dials Java's TLS, which Android and the
 # desktop use, and takes a connection from it; a client with no certificate or with TLS 1.2 alone is refused; and two device sync services pair
-# and pass a setting each way. The app prints each part (iosApp's SyncProof.kt); the log and a screenshot are left in <out dir>.
-# Needs macOS with Xcode, a JDK, openssl and python3.
+# and pass a setting each way, and one carries the other's requests to a public server while its relay is on, and to nothing else. The app prints each part (iosApp's SyncProof.kt); the log and a screenshot are left in <out dir>.
+# Needs macOS with Xcode, a JDK, openssl, python3 and the internet.
 # Usage: sh scripts/ios/sync-proof.sh <simulator udid> <bundle id> <out dir>
 set -eu
 udid=$1
@@ -76,7 +76,7 @@ xcrun simctl io "$udid" screenshot "$out/proof-sync.png" || true
 
 grep '^proof: ' "$log" || true
 cat "$out/proof-sync.java"
-for part in sockets limits probe dial-java pairing java-dials; do
+for part in sockets limits probe dial-java relay pairing java-dials; do
     grep -q "^proof: passed=$part\$" "$log" || miss "$part"
 done
 ! grep -q '^tyba: uncaught' "$log" || miss "an error nobody caught"
@@ -86,4 +86,4 @@ if [ "$failures" -gt 0 ]; then
     tail -n 60 "$log" "$out/proof-sync.err" >&2 || true
     exit 1
 fi
-echo "sync-proof.sh: the sockets, Java both ways, the refusals and the pairing passed"
+echo "sync-proof.sh: the sockets, Java both ways, the refusals, the pairing and the relay passed"
