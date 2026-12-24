@@ -1,6 +1,7 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.player.mpv
 
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.isWebUrl
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.shortLanguage
 
 // why: mpv's ytdl_hook joins separate YouTube video/audio streams the same way; %len% quoting keeps URLs with ';' or ',' intact.
 internal fun edlOf(vararg urls: String): String = "edl://" + urls.joinToString(";") { "!new_stream;!no_clip;!no_chapters;%${it.encodeToByteArray().size}%$it" }
@@ -28,7 +29,7 @@ internal fun parseTracks(get: (String) -> String?): List<MpvTrack> {
         MpvTrack(
             id = get(p + "id") ?: return@mapNotNull null,
             type = get(p + "type").orEmpty(),
-            lang = get(p + "lang"),
+            lang = get(p + "lang")?.let(::shortLanguage),
             title = get(p + "title"),
             height = get(p + "demux-h")?.toIntOrNull(),
             externalFilename = get(p + "external-filename"),
