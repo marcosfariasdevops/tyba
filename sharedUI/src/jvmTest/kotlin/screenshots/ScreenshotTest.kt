@@ -56,6 +56,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.ThemeModePref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.ThemePalette
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.ThemePalettePref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.LOCAL_SOURCE
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.BuiltinPlaylist
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.ChannelCacheEntry
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.FeedItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.FollowState
@@ -63,6 +64,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.HistoryEntry
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.InboxDiscovery
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.InboxEvent
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.InstalledExtension
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Playlist
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Repo
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Subscription
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.SubscriptionKind
@@ -176,6 +178,7 @@ private const val NOW = 1_760_000_000_000L
 
 // why: the showcase's source, and just refreshed (these chapters come hours apart, so an older stamp would make the startup refresh find them due) and no "needs an extension" notice shows over the comics shots
 private const val COMICS_SOURCE = "fake-tube"
+private const val MUSIC_SOURCE = "harbor.songs"
 
 private enum class Width(val label: String, val dp: Int, val height: Int, val desktop: Boolean) {
     COMPACT("compact", 411, 891, false),
@@ -642,6 +645,48 @@ class ScreenshotTest {
     /** Every saved work on a phone, behind its tile. */
     @Test fun libraryAll() = listOf(false, true).forEach { dark -> shot(Width.COMPACT, dark, "library-all", ::seedCollection) { openAll() } }
 
+    // why: the showcase keeps videos alone, so these shots keep some music in every way the page shows
+    private suspend fun seedKeptMusic(graph: TestGraph, thumbs: Thumbs) {
+        graph.prefs.set(StartSectionPref, LibrarySection.MUSIC)
+        val artists = listOf("Kite Season", "Mira Vale", "Neon Harbor", "The Quiet Fleet")
+        artists.forEachIndexed { i, name -> graph.db.subscriptions().upsert(Subscription(MUSIC_SOURCE, "a$i", name, avatar = thumbs.square(i), addedAtMillis = NOW - i, lastRefreshMillis = NOW, family = ContentType.MUSIC.name)) }
+        val songs = listOf("Paper Lanterns", "Glasshouse", "Low Orbit", "Saltwater Radio", "Northbound", "Amber Hours", "Slow Tide", "3AM Drive").mapIndexed { i, title ->
+            PlayItem(MUSIC_SOURCE, "s$i", ContentType.MUSIC, title, "https://harbor.songs/s$i", "a${i % 4}", artists[i % 4], thumbs.square(i), 180L + i * 17)
+        }
+        // why: a round takes a follow's family from its items in the feed
+        graph.db.feed().upsertAll(songs.take(4).map { FeedItem(it.source, it.itemId, it.creatorId!!, it.creatorName!!, it.type, it.title, it.url, thumbnail = it.thumbnail, publishedAtMillis = NOW, fetchedAtMillis = NOW) })
+        val lists = graph.playlistRepository
+        // why: the clock stands still here, so lists made in turn would share a time and be told apart by a random id
+        listOf("Evening walk" to songs.take(5), "Focus" to songs.drop(4)).forEachIndexed { i, (name, items) ->
+            val id = graph.db.playlists().insert(Playlist(id = 1_000L + i, name = name, createdAtMillis = NOW + i))
+            items.forEach { lists.addToPlaylist(id, it) }
+        }
+        songs.take(3).forEach { lists.toggleBuiltin(BuiltinPlaylist.LIKED, it) }
+        songs.takeLast(2).forEach { graph.history.recordProgress(it, 30_000, 200_000, live = false) }
+        listOf("Tidal Rooms" to 2, "Night Ferries" to 5, "Harbor Lights EP" to 7).forEachIndexed { i, (title, cover) ->
+            graph.db.tracked().upsert(saved(MUSIC_SOURCE, "album$i", title, ContentType.MUSIC, thumbs.square(cover), TrackStatus.CURRENT, 0))
+        }
+    }
+
+    @Test fun libraryMusic() = everyClass("library-music", ::seedKeptMusic) {
+        open(s(Res.string.nav_library))
+        waitUntil(timeoutMillis = 10_000) { onAllNodesWithTag("shelf-ALBUMS").fetchSemanticsNodes().isNotEmpty() }
+    }
+
+    @Test fun libraryMusicSongs() = listOf(Width.COMPACT, Width.EXPANDED).forEach { w ->
+        shot(w, true, "library-music-songs", ::seedKeptMusic) {
+            open(s(Res.string.nav_library))
+            clickTag("media-part-ITEMS")
+        }
+    }
+
+    @Test fun libraryVideos() = listOf(Width.COMPACT, Width.EXPANDED).forEach { w ->
+        shot(w, true, "library-videos", seedMore = { graph, _ -> graph.prefs.set(StartSectionPref, LibrarySection.VIDEOS) }) {
+            open(s(Res.string.nav_library))
+            waitUntil(timeoutMillis = 10_000) { onAllNodesWithTag("media-parts").fetchSemanticsNodes().isNotEmpty() }
+        }
+    }
+
     @Test fun libraryHistory() = every("library-history", seedMore = { graph, _ -> graph.prefs.set(StartSectionPref, LibrarySection.HISTORY) }) { open(s(Res.string.nav_library)) }
 
     /** Saved and not followed: the page offers Follow beside the list. */
@@ -731,14 +776,14 @@ class ScreenshotTest {
         val id = "hs-album"
         val title = "Songs for a Slipway"
         val url = "https://fake-tube.example.com/$id"
-        graph.db.tracked().upsert(saved("harbor.songs", id, title, ContentType.MUSIC, thumbs.square(2), TrackStatus.CURRENT, 0))
+        graph.db.tracked().upsert(saved(MUSIC_SOURCE, id, title, ContentType.MUSIC, thumbs.square(2), TrackStatus.CURRENT, 0))
         val songs = listOf("Low Orbit", "Saltwater Radio", "Paper Lanterns", "The Tide Is a Clock", "Northbound", "Amber Hours")
         fun song(side: Int, n: Int): String {
             val artist = if (n == 3) """{"id":"guest","name":"Mira Vale"}""" else """{"id":"fleet","name":"The Quiet Fleet"}"""
             return """{"id":"$id-$side-$n","type":"music","title":"${songs[(side * 3 + n) % 6]}","url":"$url/$side/$n","durationSeconds":${160 + side * 23 + n * 17},"creator":$artist,"entry":{"seriesId":"$id","seriesTitle":"$title","sectionId":"d$side","section":$side,"number":$n}}"""
         }
         val series = """{"id":"$id","title":"$title","url":"$url","type":"music","poster":"${thumbs.square(2)}","year":2022,"genres":["Folk","Ambient"],"ongoing":false,"creator":{"id":"fleet","name":"The Quiet Fleet"},"description":"Recorded in one night in a boathouse, with the doors open.","sections":[{"id":"d1","title":"Side one","number":1},{"id":"d2","title":"Side two","number":2}]}"""
-        serve(graph, "harbor.songs", "Harbor Songs", id, series, (1..2).associate { d -> "d$d" to """{"items":[${(1..6).joinToString(",") { song(d, it) }}]}""" })
+        serve(graph, MUSIC_SOURCE, "Harbor Songs", id, series, (1..2).associate { d -> "d$d" to """{"items":[${(1..6).joinToString(",") { song(d, it) }}]}""" })
     }
 
     /** A followed podcast, newest first: two episodes new, one part heard and the oldest two heard. */
