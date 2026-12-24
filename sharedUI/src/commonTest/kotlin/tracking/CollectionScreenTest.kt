@@ -249,6 +249,24 @@ class CollectionScreenTest : UiTest() {
         assertTrue(filters.top >= onNodeWithTag("collection-more").getUnclippedBoundsInRoot().bottom, "$filters is under the bar")
     }
 
+    @Test fun aNarrowPaneBesideTheRailHasTheChipsUnderItsBar() = runComposeUiTest(590, 1000) {
+        setContent { TestHost(library(), shell = testShell(rail = true)) { LibraryScreen(onPlay = {}, onPlayFrom = { _, _ -> }, onShowPlayer = {}) } }
+        openAll()
+        waitUntilAtLeastOneExists(card("Alpha"), 10_000)
+        val chip = onNodeWithTag("collection-status-all").getUnclippedBoundsInRoot()
+        assertTrue(chip.top >= onNodeWithTag("collection-more").getUnclippedBoundsInRoot().bottom, "$chip is under the bar")
+    }
+
+    @Test fun whatNarrowsTheWorksIsUnderTheWholeBarOfAWidePane() = runComposeUiTest(1300, 900) {
+        open(library())
+        val before = onNodeWithTag("collection-status-all").getUnclippedBoundsInRoot()
+        filterBy("tag-Cozy")
+        waitUntilAtLeastOneExists(hasTestTag("collection-active-tag-Cozy"), 10_000)
+        assertEquals(before.top, onNodeWithTag("collection-status-all").getUnclippedBoundsInRoot().top, "the bar's own line stays")
+        val applied = onNodeWithTag("collection-active-tag-Cozy").getUnclippedBoundsInRoot()
+        assertTrue(applied.top >= onNodeWithTag("collection-more").getUnclippedBoundsInRoot().bottom, "$applied is under the bar")
+    }
+
     @Test fun onlyAllWorksHasSavedViews() = runComposeUiTest(400, 900) {
         val bar = SectionBar("In progress", null)
         setContent { TestHost(library(), shell = testShell()) { TrackingScreen(CollectionList(TrackStatus.CURRENT), 400.dp, bar, {}, {}) } }

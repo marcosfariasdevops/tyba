@@ -248,7 +248,8 @@ private fun ScrollToTopOnReselect(place: PlaceRoot, state: Any, toTop: suspend (
 /**
  * A screen's bar: [title], back, [actions], then its [filters] row (beside the title from rail width).
  * Under the desktop header a top-level screen drops the title (the selected tab already names it) and puts filters and actions in one row.
- * [lead] stands in the title's place, for a bar whose first item is a control, and then [filters] is always the row below.
+ * [lead] stands in the title's place, for a bar whose first item is a control, and then [filters] is always the row below. [under] is what stands below the bar at every
+ * width: the filters in use, or the chips of a pane too narrow to have them beside its title.
  * A [search] replaces the title with Material's search bar ([ScreenSearchBar]); one with a [SearchToggle] is the first action until it opens. [scroll] (from [rememberBarScroll], its [BarKind] matching the
  * bar drawn) hides or collapses the bar with the screen's content, which carries [barScroll]. A [flexible] bar is Material's medium flexible
  * one, for a page named by its content: the title is large over the content and collapses on scroll, to two lines when long. A [subtitle] sits under a small bar's title.
@@ -268,12 +269,14 @@ fun AppBar(
     container: Color = barColour(),
     overImage: Boolean = false,
     lead: (@Composable () -> Unit)? = null,
+    under: (@Composable () -> Unit)? = null,
     actions: @Composable RowScope.() -> Unit = {},
 ) {
     val shell = LocalShell.current
     if (search != null && search.toggle?.open != false) {
         ScreenSearchBar(search, container, onBack, scroll?.search, actions)
         filters?.invoke()
+        under?.invoke()
         return
     }
     // why: from rail width the chips fit beside the title (they scroll), so they share its row instead of adding one
@@ -332,6 +335,7 @@ fun AppBar(
         )
     }
     if (!filtersBesideTitle) filters?.invoke()
+    under?.invoke()
 }
 
 /** The icon that opens a bar's search, which takes the focus back when its field closes. */

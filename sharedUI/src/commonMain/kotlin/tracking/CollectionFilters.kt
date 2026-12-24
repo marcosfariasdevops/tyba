@@ -1,6 +1,5 @@
 package io.gitlab.marcosfariasdev.tyba.sharedui.tracking
 
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -37,38 +36,30 @@ import org.jetbrains.compose.resources.stringResource
 internal const val COLLECTION_TAG = "collection"
 
 /**
- * What stands under the bar of a list of the collection (docs/library.md): its [statuses] as quick chips in the words of [type], with [action] after them, then what
- * else narrows the list as removable chips. A single status is shown by its quick chip alone. [installed] names the sources, and [views] is the picker of the
- * saved views, which All works alone has: the one it shows is the first of those chips.
+ * The [statuses] of a list of the collection (docs/library.md) as quick chips in the words of [type], the single one of [picks] picked, with [action] after them.
  */
 @Composable
-internal fun CollectionFilterBar(
-    statuses: List<TrackStatus>,
-    picks: FacetSelection,
-    type: ContentType?,
-    installed: List<InstalledExtension>,
-    onPickStatus: (TrackStatus?) -> Unit,
-    onRemove: (FacetValue) -> Unit,
-    onClear: () -> Unit,
-    views: SavedViewsPicker? = null,
-    action: (@Composable () -> Unit)? = null,
-) {
+internal fun CollectionStatusChips(statuses: List<TrackStatus>, picks: FacetSelection, type: ContentType?, onPick: (TrackStatus?) -> Unit, action: (@Composable () -> Unit)? = null) {
     val margin = LocalGridMargin.current
     val single = picks.singleStatus
-    Column {
-        if (statuses.isNotEmpty()) {
-            // why: an icon button is 48dp around a 24dp icon, so this puts the icon under the last one of the bar
-            Row(Modifier.fillMaxWidth().padding(end = if (action == null) 0.dp else (margin - 12.dp).coerceAtLeast(0.dp)), verticalAlignment = Alignment.CenterVertically) {
-                val choices = listOf(Choice<TrackStatus?>(null, stringResource(CoreRes.string.feed_kind_all), "$COLLECTION_TAG-status-all")) + statuses.map { Choice(it, trackStatusLabel(it, type), "$COLLECTION_TAG-status-${it.name}") }
-                // why: several statuses, or one left out, are no single choice, so no chip reads as picked and the chips below say what holds
-                val custom = single == null && picks.only(FacetKind.STATUS).activeCount > 0
-                ChoiceChips(choices, single, onPickStatus, Modifier.weight(1f), startMargin = margin, endMargin = if (action == null) margin else Spacing.xs, custom = custom)
-                action?.invoke()
-            }
-        }
-        AppliedFilters(appliedFilters(picks.besideChips(), type, installed), COLLECTION_TAG, onRemove, onClear, view = views)
-        if (views != null) SavedViewNotice(views.views)
+    // why: an icon button is 48dp around a 24dp icon, so this puts the icon under the last one of the bar
+    Row(Modifier.fillMaxWidth().padding(end = if (action == null) 0.dp else (margin - 12.dp).coerceAtLeast(0.dp)), verticalAlignment = Alignment.CenterVertically) {
+        val choices = listOf(Choice<TrackStatus?>(null, stringResource(CoreRes.string.feed_kind_all), "$COLLECTION_TAG-status-all")) + statuses.map { Choice(it, trackStatusLabel(it, type), "$COLLECTION_TAG-status-${it.name}") }
+        // why: several statuses, or one left out, are no single choice, so no chip reads as picked and the chips below say what holds
+        val custom = single == null && picks.only(FacetKind.STATUS).activeCount > 0
+        ChoiceChips(choices, single, onPick, Modifier.weight(1f), startMargin = margin, endMargin = if (action == null) margin else Spacing.xs, custom = custom)
+        action?.invoke()
     }
+}
+
+/**
+ * What else narrows a list of the collection, as removable chips under its bar. A single status is shown by its quick chip alone. [installed] names the sources, and
+ * [views] is the picker of the saved views, which All works alone has: the one it shows is the first of the chips.
+ */
+@Composable
+internal fun CollectionAppliedFilters(picks: FacetSelection, type: ContentType?, installed: List<InstalledExtension>, onRemove: (FacetValue) -> Unit, onClear: () -> Unit, views: SavedViewsPicker? = null) {
+    AppliedFilters(appliedFilters(picks.besideChips(), type, installed), COLLECTION_TAG, onRemove, onClear, view = views)
+    if (views != null) SavedViewNotice(views.views)
 }
 
 /** These picks without the single status a quick chip shows. */
