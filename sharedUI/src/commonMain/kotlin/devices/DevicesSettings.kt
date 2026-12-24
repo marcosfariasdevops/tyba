@@ -109,6 +109,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.devices_network_paused
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.devices_network_paused_saver
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.devices_network_vpn_only
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.devices_network_wifi_list
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.devices_no_identity
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.devices_none
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.devices_not_paired_there
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.devices_relay_metered
@@ -291,7 +292,12 @@ private fun ThisDeviceCard(state: DevicesUiState, events: DevicesEvents, pairing
                         Text(shownName, Modifier.weight(1f, fill = false), style = MaterialTheme.typography.titleLarge)
                         IconAction(Icons.Default.Edit, stringResource(Res.string.devices_rename), { renaming = true }, Modifier.landsOn(Setting.devicesName).testTag("rename-device"))
                     }
-                    Text(if (state.available) reachLine(on, port, paused) else stringResource(Res.string.devices_unavailable), style = MaterialTheme.typography.bodyMedium)
+                    val line = when {
+                        !state.available -> stringResource(Res.string.devices_unavailable)
+                        on && state.noIdentity -> stringResource(Res.string.devices_no_identity)
+                        else -> reachLine(on, port, paused)
+                    }
+                    Text(line, style = MaterialTheme.typography.bodyMedium)
                 }
                 Switch(on, { events.onSyncOn(it) }, Modifier.landsOn(Setting.devicesSync).testTag("sync-on").semantics { contentDescription = syncLabel }, enabled = state.available)
             }
@@ -672,4 +678,5 @@ private val PairingFailure.text
         PairingFailure.PROTOCOL -> Res.string.pair_failed_protocol
         PairingFailure.VERSION -> Res.string.pair_failed_version
         PairingFailure.UNAVAILABLE -> Res.string.devices_unavailable
+        PairingFailure.SECRET_STORE -> Res.string.devices_no_identity
     }

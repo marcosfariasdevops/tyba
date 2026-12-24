@@ -164,7 +164,9 @@ public class AppStartup internal constructor(
     internal suspend fun runDeviceSync() = coroutineScope {
         launch { syncHost.network.drop(1).collect { if (deviceSync.isRunning) deviceSync.networkChanged() } }
         val shouldRun = combine(prefs.pref(SyncOnPref), syncHost.deviceSyncAllowed, prefs.pref(SyncReachablePref), ::syncShouldRun)
-        combine(shouldRun, networkPolicy.syncNetworkVerdict()) { run, v -> if (run) v else NetworkVerdict.NONE }.distinctUntilChanged().collect { v ->
+        val verdict = combine(shouldRun, networkPolicy.syncNetworkVerdict()) { run, v -> if (run) v else NetworkVerdict.NONE }
+        // why: a start without a stored identity starts nothing, so sync starts again once the secret store has one
+        combine(verdict, deviceSync.storedIdentity) { v, identity -> v to identity }.distinctUntilChanged().collect { (v, _) ->
             attempt {
                 if (v == NetworkVerdict.NONE) {
                     deviceSync.stop()

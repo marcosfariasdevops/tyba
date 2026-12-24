@@ -68,6 +68,8 @@ internal data class SyncReviewState(val rows: List<ReviewRow> = emptyList(), val
 internal data class DevicesUiState(
     /** Whether this platform can sync at all; without it the page only says so. */
     val available: Boolean = true,
+    /** Whether the secret store fails, so this device has no lasting identity to sync or pair with. */
+    val noIdentity: Boolean = false,
     val syncOn: Boolean = false,
     val paused: Boolean = false,
     val name: String = "",
@@ -111,7 +113,7 @@ internal class DevicesViewModel(
     private val proxy = prefs.prefState(ProxyPref)
     private val typeOn = SyncType.entries.map { prefs.prefState(it.onPref) }
 
-    private val card = combine(syncOn, paused, deviceName, sync.boundPort) { on, paused, name, port -> Card(on, paused, name ?: host.deviceName, port) }
+    private val card = combine(syncOn, paused, deviceName, sync.boundPort, sync.temporaryIdentity) { on, paused, name, port, temporary -> Card(on, paused, name ?: host.deviceName, port, temporary) }
 
     // why: the same verdict the sync service runs by, so the page never says another than the one in force
     private val verdict = networkPolicy.syncNetworkVerdict()
@@ -138,7 +140,7 @@ internal class DevicesViewModel(
     private val data = combine(types, overview, open, page, review) { t, o, op, p, r -> Data(t, o, op, p, r) }
 
     val uiState: StateFlow<DevicesUiState> = combine(card, network, relay, data) { c, n, r, d ->
-        DevicesUiState(sync.available, c.on, c.paused, c.name, c.port, n, r.on, r.allowed, r.proxied, d.types, d.overview, d.open, d.page, d.review)
+        DevicesUiState(sync.available, c.noIdentity, c.on, c.paused, c.name, c.port, n, r.on, r.allowed, r.proxied, d.types, d.overview, d.open, d.page, d.review)
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_AFTER_MILLIS), stored())
 
     fun setSyncOn(on: Boolean) = write(SyncOnPref, on)
@@ -202,6 +204,7 @@ internal class DevicesViewModel(
     // why: prefState holds the stored value already, so the first frame shows the switches as they are instead of animating from their defaults
     private fun stored() = DevicesUiState(
         available = sync.available,
+        noIdentity = sync.temporaryIdentity.value,
         syncOn = syncOn.value,
         paused = paused.value,
         name = deviceName.value ?: host.deviceName,
@@ -218,7 +221,7 @@ internal class DevicesViewModel(
         viewModelScope.launch { prefs.set(pref, value) }
     }
 
-    private data class Card(val on: Boolean, val paused: Boolean, val name: String, val port: Int?)
+    private data class Card(val on: Boolean, val paused: Boolean, val name: String, val port: Int?, val noIdentity: Boolean)
 
     private data class Relay(val on: Boolean, val allowed: Boolean, val proxied: Boolean)
 

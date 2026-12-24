@@ -3,6 +3,7 @@
 package io.gitlab.marcosfariasdev.tyba.ios
 
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.secrets.SecretBackend
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.secrets.SecretFailure
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.secrets.SecretVault
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.secrets.SecretVaultException
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.secrets.VaultKeyItem
@@ -37,7 +38,9 @@ import platform.Foundation.create
 import platform.Security.SecItemAdd
 import platform.Security.SecItemCopyMatching
 import platform.Security.errSecDuplicateItem
+import platform.Security.errSecInteractionNotAllowed
 import platform.Security.errSecItemNotFound
+import platform.Security.errSecMissingEntitlement
 import platform.Security.errSecSuccess
 import platform.Security.kSecAttrAccessible
 import platform.Security.kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly
@@ -67,7 +70,7 @@ private object KeychainKeyItem : VaultKeyItem {
             errSecItemNotFound -> null
 
             // why: a device not unlocked since it started, or an app signed without a keychain group, has no answer; a new key made then would lose every sealed value
-            else -> throw SecretVaultException("Keychain read failed (OSStatus $status)")
+            else -> throw keychainFailed("read", status)
         }
     }
 
@@ -82,7 +85,7 @@ private object KeychainKeyItem : VaultKeyItem {
         return when (status) {
             errSecSuccess -> true
             errSecDuplicateItem -> false
-            else -> throw SecretVaultException("Keychain add failed (OSStatus $status)")
+            else -> throw keychainFailed("add", status)
         }
     }
 
@@ -105,6 +108,12 @@ private object KeychainKeyItem : VaultKeyItem {
             CFBridgingRelease(service)
         }
     }
+}
+
+private fun keychainFailed(step: String, status: Int): SecretVaultException = when (status) {
+    errSecInteractionNotAllowed -> SecretVaultException("Keychain $step failed: the device was not unlocked since it started", reason = SecretFailure.LOCKED)
+    errSecMissingEntitlement -> SecretVaultException("Keychain $step failed: the app was signed without a keychain access group", reason = SecretFailure.NOT_ENTITLED)
+    else -> SecretVaultException("Keychain $step failed (OSStatus $status)")
 }
 
 private fun NSData.toByteArray(): ByteArray = bytes?.readBytes(length.toInt()) ?: ByteArray(0)

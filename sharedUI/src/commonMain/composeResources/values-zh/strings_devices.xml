@@ -3,6 +3,7 @@
     <string name="devices_connected">已连接 · %1$s</string>
     <string name="devices_unreachable">当前无法连接</string>
     <string name="devices_unavailable">此设备暂不支持设备同步和配对</string>
+    <string name="devices_no_identity">此设备的安全存储不可用，因此无法同步或配对。请查看“设置 › 隐私与安全 › 应用锁”。</string>
     <string name="devices_update_this">请在本设备上更新 tyba 后再与其同步</string>
     <string name="devices_update_peer">请在那台设备上更新 tyba 后再与其同步</string>
     <string name="devices_not_paired_there">那台设备已移除本设备；请重新配对</string>
