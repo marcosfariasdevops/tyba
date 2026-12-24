@@ -40,6 +40,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.Quality
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.fromSource
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.pickAudio
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.playbackPrefs
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.seriesKey
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.reader.PagesUnsupported
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.reader.SkipReadPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.reader.WorkReaderSettings
@@ -450,7 +451,7 @@ public class DownloadManager(
                 e.type,
                 e.height,
                 e.audioOnly,
-                pickAudio(streams, prefs.playbackPrefs(device.metered.value).savedAudio, systemLanguage()),
+                pickAudio(streams, prefs.playbackPrefs(device.metered.value, seriesKey(e.toPlayItem(), detail)).savedAudio, systemLanguage()),
                 host.manifests != null,
             )
             if (choice == DownloadChoice.Unavailable) {
@@ -572,7 +573,7 @@ public class DownloadManager(
             finishedChapterFile(temp, i, count)?.name ?: run {
                 val streams = sourceCalls.callSource(e.source) { it.streams(part.id) }.fromSource(e.source).copy(subtitles = emptyList())
                     .let { sourceCalls.streamsWithWebViewHeaders(e.source, it) }
-                val choice = chooseDownload(streams, e.type, null, true, pickAudio(streams, prefs.playbackPrefs(device.metered.value).savedAudio, systemLanguage()), host.manifests != null)
+                val choice = chooseDownload(streams, e.type, null, true, pickAudio(streams, prefs.playbackPrefs(device.metered.value, seriesKey(e.toPlayItem(), null)).savedAudio, systemLanguage()), host.manifests != null)
                 if (choice == DownloadChoice.Unavailable) {
                     dao.failIfRunning(e.source, e.itemId, MAX_RETRIES + 1, UNAVAILABLE_ERROR)
                     return

@@ -24,14 +24,14 @@
 </div>
 
 <p align="center">
-  <img src="docs/screenshots/feed-desktop.png" alt="桌面端的时间线订阅流" width="100%" />
+  <img src="https://marcosfariasdevops.github.io/tyba/captures/feed-zh.png" alt="桌面端的时间线订阅流" width="100%" />
 </p>
 <p align="center">
-  <img src="docs/screenshots/queue-desktop.png" alt="播放队列" height="220" />
-  <img src="docs/screenshots/playlists-desktop.png" alt="播放列表" height="220" />
-  <img src="docs/screenshots/feed-phone.png" alt="手机上的订阅流" height="220" />
+  <img src="https://marcosfariasdevops.github.io/tyba/captures/work-zh.png" alt="桌面端的漫画，含卷与章节" height="220" />
+  <img src="https://marcosfariasdevops.github.io/tyba/captures/feed-phone-zh.png" alt="手机上的订阅流" height="220" />
+  <img src="https://marcosfariasdevops.github.io/tyba/captures/phone-zh.png" alt="手机上的剧集，含各季" height="220" />
 </p>
-<p align="center"><sub>截图来自演示资料库，频道名称与缩略图均为占位内容。</sub></p>
+<p align="center"><sub>最新版本的界面。其中的作品均属公有领域，封面为本项目绘制。</sub></p>
 
 <a id="install"></a>
 
