@@ -18,17 +18,17 @@ public interface ArrivingReader : AutoCloseable {
 
 /** Gives the players, which take only an address, a file that is still arriving; the platform modules bind it (ADR 0002). */
 public interface FileServer {
-    /** Serves [file] on 127.0.0.1 until the result is closed. Files served at the same time have the same [ServedFile.origin]. */
+    /** Where the files served now are; null while there is none. */
+    public val origin: String?
+
+    /** Gives [file] an address, for a progressive [MediaSource] with this server as its [MediaSource.servedBy], until the result is closed. */
     public fun serve(file: ArrivingFile): ServedFile
 }
 
-/** A file a [FileServer] serves. Closing it ends the connections reading it, and its address answers no more. */
+/** A file a [FileServer] serves. Closing it stops who reads it, whose readers close soon after, and its address answers no more. */
 public interface ServedFile : AutoCloseable {
-    /** Its address, with a path nobody can guess, as any program on the device reaches a loopback port. */
+    /** Its address, with a path nobody can guess. */
     public val url: String
-
-    /** The server's address, for [MediaSource.servedBy]. */
-    public val origin: String
 
     override fun close()
 }

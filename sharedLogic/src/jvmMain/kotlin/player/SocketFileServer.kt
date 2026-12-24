@@ -16,7 +16,7 @@ import kotlin.concurrent.thread
 private const val HEAD_TIMEOUT = 30_000
 private const val BUFFER = 64 * 1024
 
-/** The [FileServer] on java.net sockets, one request per connection. It listens while it serves a file. */
+/** The [FileServer] for a player that takes only web addresses (mpv): HTTP on java.net sockets, one request per connection. It listens while it serves a file. */
 public class SocketFileServer(io: CoroutineDispatcher = Dispatchers.IO) : FileServer {
     private class Item(val file: ArrivingFile) {
         val open: MutableSet<Socket> = ConcurrentHashMap.newKeySet()
@@ -28,7 +28,10 @@ public class SocketFileServer(io: CoroutineDispatcher = Dispatchers.IO) : FileSe
     }
 
     private val scope = CoroutineScope(SupervisorJob() + io)
-    private var running: Running? = null
+
+    @Volatile private var running: Running? = null
+
+    override val origin: String? get() = running?.origin
 
     @Synchronized
     override fun serve(file: ArrivingFile): ServedFile {
@@ -36,13 +39,12 @@ public class SocketFileServer(io: CoroutineDispatcher = Dispatchers.IO) : FileSe
         val token = loopbackSecret()
         now.items[token] = Item(file)
         return object : ServedFile {
-            override val origin = now.origin
-            override val url = "$origin/$token"
+            override val url = "${now.origin}/$token"
             override fun close() = revoke(now, token)
         }
     }
 
-    private fun start() = Running(ServerSocket(0, 50, InetAddress.getLoopbackAddress())).also { now ->
+    private fun start() = Running(ServerSocket(0, 50, InetAddress.getByName("127.0.0.1"))).also { now ->
         running = now
         thread(isDaemon = true, name = "file-server") {
             while (!now.server.isClosed) runCatching { now.server.accept() }.onSuccess { client -> thread(isDaemon = true) { client.use { answer(now, it) } } }

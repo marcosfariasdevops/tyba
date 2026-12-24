@@ -21,6 +21,7 @@ import androidx.media3.common.Tracks
 import androidx.media3.common.text.CueGroup
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.database.StandaloneDatabaseProvider
+import androidx.media3.datasource.DataSource
 import androidx.media3.datasource.cache.CacheDataSource
 import androidx.media3.datasource.cache.LeastRecentlyUsedCacheEvictor
 import androidx.media3.datasource.cache.SimpleCache
@@ -60,8 +61,6 @@ import okhttp3.Interceptor
 import okhttp3.OkHttpClient
 import okhttp3.Response
 import java.io.File
-import java.net.Proxy
-import java.time.Duration
 import kotlin.math.roundToInt
 
 private const val NORMALIZE_GAIN_MILLIBELS = 600
@@ -104,19 +103,6 @@ private class WebViewSessionRedirectInterceptor(
         }
     }
 }
-
-/** The client for what the app's file server at [origin] serves: straight to it, and to no other address. */
-internal fun servedClient(origin: String): OkHttpClient = OkHttpClient.Builder()
-    .proxy(Proxy.NO_PROXY)
-    .followRedirects(false)
-    // why: the bytes of a file that is still arriving can take minutes
-    .readTimeout(Duration.ZERO)
-    .addInterceptor { chain ->
-        val url = chain.request().url.toString()
-        if (!url.startsWith("$origin/")) throw java.io.IOException("a served file names another address")
-        chain.proceed(chain.request())
-    }
-    .build()
 
 /** The Android engine on Media3, fetching through [network] or the stream's relay. */
 @OptIn(UnstableApi::class)
@@ -336,10 +322,9 @@ class Media3Engine(private val context: Context, private val network: AppNetwork
         cueGeneration++
         _cues.value = emptyList()
         val explicit = explicitRequestHeaders(source.headers)
-        val client = source.servedBy?.let(::servedClient) ?: sessionMediaClient(network.okHttp(source.relay), source.headers)
-        val http = OkHttpDataSource.Factory(client).setDefaultRequestProperties(explicit)
+        val http = OkHttpDataSource.Factory(sessionMediaClient(network.okHttp(source.relay), source.headers)).setDefaultRequestProperties(explicit)
         explicit.entries.firstOrNull { it.key.equals("User-Agent", true) }?.let { http.setUserAgent(it.value) }
-        val upstream = mediaUpstream(context, http)
+        val upstream = mediaUpstream(context, source.servedBy?.let { DataSource.Factory { ServedDataSource(it as Media3Files) } } ?: http)
         val factory = DefaultMediaSourceFactory(upstream)
         val video = !source.live && !source.audioOnly
         val progressive = video && source.kind == StreamKind.PROGRESSIVE

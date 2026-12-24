@@ -33,10 +33,10 @@ public data class MediaSource(
     /** The paired device's loopback proxy this source loads through (ADR 0007); null: the app's network. */
     val relay: RelayProxy? = null,
     /**
-     * The [ServedFile.origin] every address of this source is at, for a file from the app's own [FileServer]; null for all others. The engine
-     * goes straight there, without a proxy, and opens no other address: the file may be a playlist that names one (ADR 0009).
+     * The server that has the file at [url], which is then progressive; null for media on the web. The engine reads it without a proxy, a
+     * cache or a time limit, and opens nothing else: the file may be a playlist that names an address (ADR 0009).
      */
-    val servedBy: String? = null,
+    val servedBy: FileServer? = null,
 )
 
 /** An audio or subtitle track the engine can select. [id] is engine-specific. */
