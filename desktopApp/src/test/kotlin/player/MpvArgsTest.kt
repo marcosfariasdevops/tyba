@@ -3,8 +3,21 @@ package io.gitlab.marcosfariasdev.tyba.desktop.player
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 class MpvArgsTest {
+    @Test fun mpvOpensOnlyWhatGoesThroughTheProxy() {
+        val protocols = MPV_OPTIONS.getValue("stream-lavf-o").substringAfter("protocol_whitelist=[").substringBefore("]").split(",")
+        assertEquals(setOf("http", "https", "crypto", "data"), protocols.toSet())
+        assertEquals("yes", MPV_OPTIONS["curl-enabled"])
+        listOf(demuxerOptions(), demuxerOptions(liveBack = 5), MPV_OPTIONS.getValue("demuxer-lavf-o")).forEach { options ->
+            val formats = options.substringAfter("format_whitelist=[").substringBefore("]").split(",")
+            assertTrue(formats.containsAll(listOf("hls", "dash", "mov", "matroska", "mpegts", "mp3", "ogg", "webvtt")), options)
+            assertEquals(emptySet(), formats.toSet() intersect setOf("rtsp", "rtp", "sdp", "concat"), options)
+        }
+        assertTrue(demuxerOptions(liveBack = 5).endsWith("],live_start_index=-5"))
+    }
+
     @Test fun edlKeepsSeparatorsInUrls() {
         val v = "https://h/v?a=1;b,2"
         assertEquals("edl://!new_stream;!no_clip;!no_chapters;%${v.length}%$v;!new_stream;!no_clip;!no_chapters;%9%https://a", edlOf(v, "https://a"))

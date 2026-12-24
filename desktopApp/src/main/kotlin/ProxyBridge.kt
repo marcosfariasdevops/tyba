@@ -5,8 +5,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.LoopbackProxies
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.Upstream
 
 /**
- * A loopback HTTP proxy for mpv and ffmpeg, opened by [proxies]. They take only an HTTP proxy and ask the system resolver,
- * so they point here and every connection is dialed the way [network] dials: through the SOCKS or HTTP proxy,
+ * A loopback HTTP proxy for mpv, opened by [proxies]. It takes only an HTTP proxy and asks the system resolver,
+ * so it points here and every connection is dialed the way [network] dials: through the SOCKS or HTTP proxy,
  * the WireGuard tunnel, or to addresses from the DNS-over-HTTPS resolver. `desktopModule` builds one per process.
  */
 internal class ProxyBridge(
@@ -17,7 +17,7 @@ internal class ProxyBridge(
     private val proxy = proxies.open(dial)
 
     /**
-     * The proxy URL for mpv and ffmpeg, or null while the app connects directly through the system resolver. Until the stored settings
+     * The proxy URL for mpv, or null while the app connects directly through the system resolver. Until the stored settings
      * apply it is the bridge, whose dials wait for them.
      */
     fun url(): String? = if (!network.routed) null else address()

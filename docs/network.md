@@ -4,11 +4,12 @@ How Tyba reaches the network (proxy, DNS-over-HTTPS, WireGuard tunnel) and when 
 
 ## One network for the app
 
-- `AppNetwork` holds the app's routing and DNS settings in common code; `networkModule` builds one per graph, and callers take it from Koin. Ktor callers, including Coil and the extension runtime, use `AppNetwork.httpClient(route, publicOnlyDns)`. The common `NetworkEngine` interface is implemented by `OkHttpNetworkEngine` in `jvmSharedMain`, with a base client for each route; the platform module binds its `NetworkEngine.Factory`; `TestGraph` binds `OkHttpNetworkEngine` unless a test passes `FakeNetworkEngine`, which records what the network asks of it and opens no socket. Media3, mpv's playlist fetch and the desktop session media bridge use `AppNetwork.okHttp(relay)` to select the app client or a client configured for the peer relay. The proxy selectors and DNS read the current settings at each new connection, and applying new settings drops idle connections. An open connection, such as a video already playing, keeps its route until the next load.
+- `AppNetwork` holds the app's routing and DNS settings in common code; `networkModule` builds one per graph, and callers take it from Koin. Ktor callers, including Coil and the extension runtime, use `AppNetwork.httpClient(route, publicOnlyDns)`. The common `NetworkEngine` interface is implemented by `OkHttpNetworkEngine` in `jvmSharedMain`, with a base client for each route; the platform module binds its `NetworkEngine.Factory`; `TestGraph` binds `OkHttpNetworkEngine` unless a test passes `FakeNetworkEngine`, which records what the network asks of it and opens no socket. Media3, mpv's playlist fetch and the desktop's session media and download bridges use `AppNetwork.okHttp(relay)` to select the app client or a client configured for the peer relay. The proxy selectors and DNS read the current settings at each new connection, and applying new settings drops idle connections. An open connection, such as a video already playing, keeps its route until the next load.
 - Each app applies the stored settings before its first request: `startAppNetwork` (from the desktop's `Main.kt` and Android's `AndroidStart`) hands `AppNetwork` the `TunnelControl` hooks, launches the start-up coroutine that applies the stored proxy and DoH (`NetworkPreferences.applyStored`) and then follows their changes (`NetworkPreferences.watch`), and starts the tunnel control. The caller of `startAppNetwork` does not wait for that coroutine; each connection does (`AppNetwork.awaitStored`: the OkHttp clients' interceptors, the loopback proxies' dials, a relayed tunnel's lookup, and the tunnel before it looks its server up), and fails closed with an `IOException` when the settings cannot be read. Common code never blocks a thread on a coroutine (no `runBlocking` in `commonMain`, a Konsist rule): the tunnel checks and the dials suspend, and only a platform's blocking thread waits for them in its own source set (an OkHttp interceptor, a loopback proxy's connection thread, the desktop's shutdown hook).
 - The extension runtime and chat use `publicOnlyDns`: a public name keeps only its public addresses (the common `publicOnly` filter, [ADR 0004](adr/0004-extension-trust.md)). Address checks run on the common `IpAddress`.
-- Desktop mpv, ffmpeg and ffprobe go through a loopback bridge on 127.0.0.1 while a proxy, DoH or the tunnel is on, and until the stored settings apply (`ProxyBridge`, a single of `desktopModule`, opened by the bound `LoopbackProxies`: the request handling is common, the sockets are platform). It dials each `CONNECT` or plain request the way `AppNetwork` does, is protected by a random password per run, and sends plain requests one per connection. This adds one loopback hop and one 407 round trip per connection.
-- When media carries `ExtensionRequestHeaders`, desktop mpv and the ffprobe/ffmpeg manifest fetch use `SessionMediaBridge` instead, requiring the app's `AppNetwork` (a missing network fails closed): a loopback HTTP server on an ephemeral 127.0.0.1 port whose high-entropy per-resource routes fetch only registered URLs (no open proxy). Native clients connect to it directly, not through `ProxyBridge` or an inherited external proxy, and receive no session headers or credentials in their arguments or environment. The bridge resolves headers per redirect hop with `requestHeadersFor` over `AppNetwork.okHttp(relay)` and automatic redirects disabled, bounds redirects, forwards Range and HEAD, streams bodies, and rewrites HLS/DASH manifests (including DASH templates) to its own routes with bounded manifest reads and fail-closed XML/routing checks. The bridge cancels active calls and stops its server when playback stops, changes source, the manifest fetch ends or its coroutine is cancelled.
+- Desktop mpv goes through a loopback bridge on 127.0.0.1 while a proxy, DoH or the tunnel is on, and until the stored settings apply (`ProxyBridge`, a single of `desktopModule`, opened by the bound `LoopbackProxies`: the request handling is common, the sockets are platform). It dials each `CONNECT` or plain request the way `AppNetwork` does, is protected by a random password per run, and sends plain requests one per connection. This adds one loopback hop and one 407 round trip per connection. A playlist from a server can name any scheme, so mpv opens only HTTP and HTTPS, both through its curl, and only formats with no sockets of their own (`MpvArgs.kt`). libmpv's curl opens a host listed in `no_proxy` or `NO_PROXY` past any proxy, so the first load through one takes both out of the process's environment (`MpvPort.kt`); while the app connects directly, mpv follows the environment's own proxy variables. On Android `mediaUpstream` refuses `udp` and `rtmp`.
+- ffprobe and ffmpeg fetch every manifest download through a `DownloadBridge` of their own, an HTTP proxy on 127.0.0.1 with a random password that opens each address with `AppNetwork.okHttp(relay)`. `http` is the only scheme they may open, HLS, DASH and the formats of their segments and subtitles are the only ones they may read (IMF, concat, RTSP and SDP open addresses of their own), and the bridge is their only proxy, so they dial no address a manifest names, at any depth (nested playlists, keys, init segments, DASH bases, redirects). The item itself has to be at an `http` or `https` address. Since the bridge sees each request, `https` addresses reach them as `http` with the TLS port written out: the bridge rewrites the scheme in redirects and in the text of HLS and DASH manifests (32 MiB at most), leaves the rest of the manifest as it is, an address in another one's query included, and opens those origins with TLS. A body is a manifest only when it is whole and starts with `#EXTM3U`, `<?xml` or `<MPD`; any other, a part of a file above all, passes as it was sent. That rewriting only makes downloads work; an `https` address it misses fails, and never leaves another way. The bridge adds the item's headers per address (`requestHeadersFor`), so the arguments and the environment hold none. Cookies the servers set stay in the bridge for that download and follow their `Secure`, `Domain`, `Path` and host rules on the real addresses; ffmpeg neither gets nor sends any, and an item's own `Cookie` for an address goes alone. A 407 names the start of the range that was asked for, without which ffmpeg gives up a byte-range segment.
+- When media carries `ExtensionRequestHeaders`, desktop mpv uses `SessionMediaBridge` instead, requiring the app's `AppNetwork` (a missing network fails closed): a loopback HTTP server on an ephemeral 127.0.0.1 port whose high-entropy per-resource routes fetch only registered URLs (no open proxy). mpv connects to it directly, not through `ProxyBridge` or an inherited external proxy, and receives no session headers or credentials. The bridge is also mpv's `http-proxy`, so an address from a playlist the bridge does not rewrite (PLS, EDL, an internet shortcut) reaches the bridge too, which refuses it. The bridge resolves headers per redirect hop with `requestHeadersFor` over `AppNetwork.okHttp(relay)` and automatic redirects disabled, bounds redirects, forwards Range and HEAD, streams bodies, and rewrites HLS/DASH manifests (including DASH templates) to its own routes with bounded manifest reads and fail-closed XML/routing checks. The bridge cancels active calls and stops its server when playback stops or changes source.
 - Device sync, mDNS, relay connections and watch together sessions go straight to the peer (on the LAN or at a manual or VPN address) and bypass all of this. While a proxy or the tunnel is on, this device neither relays nor lets the automatic relay route move a source; an explicit always-through route still works ([Device sync](sync.md)).
 
 How one request picks its route, resolver and upstream (the tunnel replaces the proxy, and a proxy or tunnel means DoH is not used for app traffic):
@@ -37,11 +38,11 @@ flowchart TD
     PX --> SRC
 ```
 
-How desktop mpv and ffmpeg reach the same route when `ExtensionRequestHeaders` routes them through `SessionMediaBridge` (non-session media keeps the existing direct or `ProxyBridge` path, and the native clients never send the bridge route through another proxy):
+How desktop mpv reaches the same route when `ExtensionRequestHeaders` routes it through `SessionMediaBridge` (non-session media keeps the direct or `ProxyBridge` path, and mpv never sends the bridge route through another proxy):
 
 ```mermaid
 sequenceDiagram
-    participant M as mpv or ffprobe/ffmpeg
+    participant M as mpv
     participant B as SessionMediaBridge<br/>127.0.0.1 ephemeral port
     participant A as AppNetwork.okHttp(relay)
     participant U as Upstream media, proxy, relay or tunnel
@@ -54,14 +55,35 @@ sequenceDiagram
         A-->>B: status, headers, streamed body
     end
     B-->>M: stream 200/206 or rewritten manifest
+    M->>B: GET or CONNECT any other address (B is its http-proxy)
+    B-->>M: refused, nothing is dialed
     Note over B,M: close/stop/cancel cancels active calls and stops the server
 ```
 
-How desktop mpv and ffmpeg reach the same route through the loopback bridge (`ProxyBridge` is used for non-session media only while `AppNetwork.routed` is true: a proxy, DoH or the tunnel is on, or the stored settings have not applied yet):
+How ffprobe and ffmpeg reach the same route during a manifest download through `DownloadBridge`:
 
 ```mermaid
 sequenceDiagram
-    participant M as mpv or ffmpeg
+    participant F as ffprobe or ffmpeg<br/>may open http only
+    participant B as DownloadBridge<br/>its http_proxy on 127.0.0.1
+    participant A as AppNetwork.okHttp(relay)
+    participant U as Upstream media, proxy, relay or tunnel
+    F->>B: GET http://cdn.example:443/a.m3u8
+    B-->>F: 407, then the same with Proxy-Authorization (random password per download)
+    B->>A: GET https://cdn.example/a.m3u8 with the item's headers for it
+    A->>U: connect through selected route
+    U-->>A: playlist naming https://seg.example/1.ts
+    A-->>B: response
+    B-->>F: the playlist naming http://seg.example:443/1.ts
+    Note over F,B: a redirect comes back rewritten the same way<br/>any scheme but http and https fails in ffmpeg or the bridge
+    Note over B,A: 5xx and connection failures are tried 3 times<br/>cookies stay in the bridge, a missing part fails the download
+```
+
+How desktop mpv reaches the same route through the loopback bridge (`ProxyBridge` is used for non-session media only while `AppNetwork.routed` is true: a proxy, DoH or the tunnel is on, or the stored settings have not applied yet):
+
+```mermaid
+sequenceDiagram
+    participant M as mpv
     participant B as ProxyBridge<br/>LoopbackProxies.open on 127.0.0.1
     participant N as AppNetwork<br/>dialLikeApp
     participant U as Proxy, tunnel or DoH address
@@ -151,7 +173,7 @@ sequenceDiagram
 - Each run's wireproxy output goes to `logs/wireproxy.log` in the app data directory (replaced at each start, at most 256 KiB, exported and deleted with the error log): handshake retries, ping failures and errors, without the lines that name the hosts the app contacts. It holds no key. Past the cap it starts over, keeping the newest lines; deleting the logs while the tunnel runs takes effect for the file at its next start.
 - The `wireproxy` config holds the private key, so on Linux, Android and macOS it goes to the child process over stdin (`-c /dev/stdin`) and never touches the disk. On Windows, which has no `/dev/stdin`, it is a `wg-*.conf` file in the tunnel work dir created readable by the owner only from the start, with an owner-only ACL that holds the current user only (inherited entries removed), and deleted once the tunnel is up or the readiness wait fails or is cancelled. Every start first deletes any `wg-*.conf` an earlier run left behind.
 - Each install uses one of a Mullvad account's 5 device slots until the provider is removed; Windscribe invalidates a key when Pro ends. Requests in flight during a server switch fail. A paused video counts as open, so timed rotation waits until it is closed.
-- The binary (about 10 MB per ABI) is packaged per platform (Flatpak module, the Windows and macOS app resources, Android per ABI from `nativeLibraryDir`), pinned (v1.1.3) and checked by sha256 when the package is built, not at run time.
+- The binary (about 10 MB per ABI) is packaged per platform (Flatpak module, the AppImage, the Windows and macOS app resources, Android per ABI from `nativeLibraryDir`), pinned (v1.1.3) and checked by sha256 when the package is built, not at run time.
 - Settings > Network has a "Learn more" page for the tunnel (`settings/tunnel`).
 
 How the tunnel moves between states (`TunnelState`; `TunnelControl.apply` sets them and `WireproxyTunnel.launch` starts the child process and polls `/readyz` every 250 ms for up to 15 s while the state is Connecting):
@@ -237,6 +259,7 @@ Where the binary comes from (`WireproxyTunnel` takes it from a `binary` lookup, 
 | Platform | Source | Found at run time |
 | --- | --- | --- |
 | Flatpak | module `wireproxy` in `packaging/flatpak/io.gitlab.marcosfariasdev.tyba.yml`, sha256 per architecture | `/app/bin/wireproxy` |
+| AppImage | `scripts/package/libmpv.sh`, sha256 per architecture | `wireproxy` on the `PATH` that `packaging/appimage/AppRun` sets |
 | Windows | `FetchArchive` task in `desktopApp`, sha256 | `resources\wireproxy.exe` in the app folder through `-Dtyba.wireproxy` |
 | macOS | `FetchArchive` task in `desktopApp`, sha256 per architecture | `resources/wireproxy` in the app folder through `-Dtyba.wireproxy` |
 | Android | `FetchArchive` task in `androidApp`, sha256 per ABI | `libwireproxy.so` in `nativeLibraryDir` |
@@ -249,7 +272,7 @@ Where the binary comes from (`WireproxyTunnel` takes it from a `binary` lookup, 
 - Explore pages live in `channel_cache` with the source as owner (empty `creatorId`, keys `explore:sections` and `explore:feed:<section>`) and travel with the feed cache sync type, so a peer's fetch serves this device.
 - Pull-style refreshes still ask the source: a channel page's refresh, feed refresh rounds, every page after the first that a list loads.
 - Rebuildable files go to the platform cache dir (`CacheDir`: `$XDG_CACHE_HOME/tyba` or `~/.cache/tyba` on Linux, in the Flatpak `~/.var/app/<id>/cache/tyba`; `%LOCALAPPDATA%\Tyba\Cache` on Windows; `~/Library/Caches/Tyba` on macOS; Android's `cacheDir`): images (Coil, 256 MB), converted subtitles, podcast transcripts.
-- Extension WebView session headers are attached at use time, not stored in cached results: Coil's interceptor adds missing `Cookie` and `User-Agent` only for image requests tagged with the owning extension id and allowed by its policy, and its network client re-resolves them on every redirect hop; `Pages.headers`, `Streams.playerHeaders` and `BookContent.headers` merge allowlisted session defaults for `webview` extensions when the extension set no explicit header (explicit values win, cookies must match every URL the header map is used for). Ktor download/fetch, EPUB and subtitle transfers and Android Media3 playback also resolve session headers per redirect hop and drop them for disallowed hosts or non-matching cookies while explicit extension headers are preserved. Desktop mpv (source, extra audio, subtitles and HLS/DASH resources) and the external ffprobe/ffmpeg manifest fetch route `ExtensionRequestHeaders` through the direct loopback `SessionMediaBridge`, which keeps per-hop headers out of native arguments and rewrites manifests, while non-session media keeps the static explicit-header path. Clearing the session immediately stops those headers without resurrecting them from a cached page or download.
+- Extension WebView session headers are attached at use time, not stored in cached results: Coil's interceptor adds missing `Cookie` and `User-Agent` only for image requests tagged with the owning extension id and allowed by its policy, and its network client re-resolves them on every redirect hop; `Pages.headers`, `Streams.playerHeaders` and `BookContent.headers` merge allowlisted session defaults for `webview` extensions when the extension set no explicit header (explicit values win, cookies must match every URL the header map is used for). Ktor download/fetch, EPUB and subtitle transfers and Android Media3 playback also resolve session headers per redirect hop and drop them for disallowed hosts or non-matching cookies while explicit extension headers are preserved. Desktop mpv (source, extra audio, subtitles and HLS/DASH resources) routes `ExtensionRequestHeaders` through the direct loopback `SessionMediaBridge`, which keeps per-hop headers out of mpv and rewrites manifests, while its non-session media keeps the static explicit-header path; ffprobe and ffmpeg get every item's headers from the `DownloadBridge`. Clearing the session immediately stops those headers without resurrecting them from a cached page or download.
 - At start and then once a day (`pruneCaches`, from `AppStartup`), `channel_cache` rows (by `fetchedAtMillis`), `text_variants` rows (the cached title and description of an item or a series per language, [docs/library.md](library.md#languages-and-titles), by `fetchedAtMillis`) and the converted subtitle and podcast transcript files older than 30 days are pruned, except the cached series of a saved work, which holds its age rating; images stay under Coil's 256 MB limit. Search stays in memory (10 min), bounded to the last 64 lists.
 - A new upload can take up to the page window to show on a channel page unless the user refreshes; the feed is unaffected.
 

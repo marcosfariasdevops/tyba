@@ -1,10 +1,8 @@
 package io.gitlab.marcosfariasdev.tyba.desktop.download
 
-import io.gitlab.marcosfariasdev.tyba.desktop.SessionMediaBridge
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.DownloadHost
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.DownloadLocation
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.ManifestFetcher
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ExtensionRequestHeaders
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.requestHeadersFor
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.AppNetwork
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.okHttp
@@ -23,16 +21,15 @@ import kotlinx.coroutines.withContext
 import okio.Path
 import java.io.File
 import java.io.IOException
+import java.util.Locale
 
 class DesktopDownloadHost(
     private val dataDir: File,
     private val metered: StateFlow<Boolean>,
-    /** The loopback bridge's URL for ffmpeg and ffprobe, null while the app connects directly. */
-    private val bridgeUrl: () -> String?,
+    private val network: AppNetwork,
     private val ffmpeg: String = "ffmpeg",
     private val ffprobe: String = "ffprobe",
     private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
-    private val network: AppNetwork? = null,
 ) : DownloadHost {
     override fun locations() = listOf(
         DownloadLocation(File(dataDir, "downloads").absolutePath),
@@ -55,76 +52,59 @@ class DesktopDownloadHost(
     }
 
     override val manifests = ManifestFetcher { url, headers, maxHeight, audioOnly, out, onProgress ->
-        if (headers is ExtensionRequestHeaders) {
-            val appNetwork = network ?: throw IOException("session media routing requires AppNetwork")
-            val relay = currentCoroutineContext()[RelayContext]?.proxy
-            val bridge = SessionMediaBridge(appNetwork.okHttp(relay)) { hop -> requestHeadersFor(hop, headers) }
-            try {
-                val routedUrl = bridge.url(url)
-                val streams = parseProbe(run(ffprobe, probeArgs(routedUrl, emptyMap()), direct = true))
-                val indexes = pickManifestStreams(streams, maxHeight, audioOnly)
-                if (indexes.isEmpty()) throw IOException("no streams in manifest")
-                run(ffmpeg, manifestArgs(routedUrl, emptyMap(), indexes, out.toString()), direct = true) { line ->
-                    progressBytes(line)?.let(onProgress)
-                }
-            } finally {
-                bridge.close()
-            }
-        } else {
-            val streams = parseProbe(run(ffprobe, probeArgs(url, headers)))
+        val relay = currentCoroutineContext()[RelayContext]?.proxy
+        DownloadBridge(network.okHttp(relay)) { hop -> requestHeadersFor(hop, headers) }.use { bridge ->
+            val input = bridge.url(url)
+            val streams = parseProbe(run(ffprobe, probeArgs(input), bridge.address))
             val indexes = pickManifestStreams(streams, maxHeight, audioOnly)
             if (indexes.isEmpty()) throw IOException("no streams in manifest")
-            run(ffmpeg, manifestArgs(url, headers, indexes, out.toString())) { line -> progressBytes(line)?.let(onProgress) }
+            bridge.startSaving()
+            try {
+                run(ffmpeg, manifestArgs(input, indexes, out.toString()), bridge.address) { line -> progressBytes(line)?.let(onProgress) }
+            } catch (e: IOException) {
+                throw bridge.lost ?: e
+            }
+            // why: ffmpeg skips a segment it could not get and exits with 0, and a damaged file is worse than a failed download
+            bridge.lost?.let { throw it }
         }
     }
 
-    /** Runs [cmd], feeding stdout lines to [onLine]; returns stdout. Cancelling kills the process. */
-    private suspend fun run(cmd: String, args: List<String>, direct: Boolean = false, onLine: (String) -> Unit = {}): String {
-        val proxy = if (direct) null else (currentCoroutineContext()[RelayContext]?.proxy?.url ?: bridgeUrl())
-        return withContext(ioDispatcher) {
-            val p = ProcessBuilder(listOf(cmd) + args).apply { environment().throughProxy(proxy, clear = direct) }.start()
-            try {
-                coroutineScope {
-                    // why: the reader below blocks until the process ends, so the kill has to fire on cancellation itself, not on job completion;
-                    // UNDISPATCHED reaches awaitCancellation before the read starts, a killer still waiting for a thread would be dropped by the cancel unrun
-                    val killer = launch(start = CoroutineStart.UNDISPATCHED) {
-                        try {
-                            awaitCancellation()
-                        } finally {
-                            if (p.isAlive) p.destroyForcibly()
-                        }
+    /** Runs [cmd], which connects through [proxy] when it is set, feeding stdout lines to [onLine]; returns stdout. Cancelling kills the process. */
+    private suspend fun run(cmd: String, args: List<String>, proxy: String? = null, onLine: (String) -> Unit = {}): String = withContext(ioDispatcher) {
+        val p = ProcessBuilder(listOf(cmd) + args).apply { proxy?.let { environment().throughProxy(it) } }.start()
+        try {
+            coroutineScope {
+                // why: the reader below blocks until the process ends, so the kill has to fire on cancellation itself, not on job completion;
+                // UNDISPATCHED reaches awaitCancellation before the read starts, a killer still waiting for a thread would be dropped by the cancel unrun
+                val killer = launch(start = CoroutineStart.UNDISPATCHED) {
+                    try {
+                        awaitCancellation()
+                    } finally {
+                        if (p.isAlive) p.destroyForcibly()
                     }
-                    val err = async { p.errorStream.bufferedReader().readText().takeLast(2000) }
-                    val sb = StringBuilder()
-                    p.inputStream.bufferedReader().forEachLine {
-                        sb.appendLine(it)
-                        onLine(it)
-                    }
-                    val code = p.waitFor()
-                    killer.cancel()
-                    val tail = err.await()
-                    if (code != 0) throw IOException("$cmd exited $code: $tail")
-                    sb.toString()
                 }
-            } catch (e: IOException) {
-                // why: the kill closes the process streams under a reader still inside read(), so a cancelled run would fail with "Stream closed" instead of cancelling
-                ensureActive()
-                throw e
+                val err = async { p.errorStream.bufferedReader().readText().takeLast(2000) }
+                val sb = StringBuilder()
+                p.inputStream.bufferedReader().forEachLine {
+                    sb.appendLine(it)
+                    onLine(it)
+                }
+                val code = p.waitFor()
+                killer.cancel()
+                val tail = err.await()
+                if (code != 0) throw IOException("$cmd exited $code: $tail")
+                sb.toString()
             }
+        } catch (e: IOException) {
+            // why: the kill closes the process streams under a reader still inside read(), so a cancelled run would fail with "Stream closed" instead of cancelling
+            ensureActive()
+            throw e
         }
     }
 }
 
-// why: ffmpeg reads http_proxy for http and https alike; the environment keeps the proxy's password out of the process list.
-// A bridge route reaches its loopback server directly: inherited proxy variables are cleared so ffmpeg never sends the local route to a proxy.
-private fun MutableMap<String, String>.throughProxy(url: String?, clear: Boolean = false) {
-    if (clear) {
-        listOf("http_proxy", "https_proxy", "HTTP_PROXY", "HTTPS_PROXY", "all_proxy", "ALL_PROXY").forEach { remove(it) }
-        put("no_proxy", "127.0.0.1,localhost,::1")
-        put("NO_PROXY", "127.0.0.1,localhost,::1")
-        return
-    }
-    url ?: return
-    listOf("http_proxy", "https_proxy", "HTTP_PROXY", "HTTPS_PROXY").forEach { put(it, url) }
-    listOf("no_proxy", "NO_PROXY").forEach { remove(it) }
+// why: ffmpeg opens a host in no_proxy past http_proxy; the environment keeps the bridge's password out of the process list
+private fun MutableMap<String, String>.throughProxy(url: String) {
+    keys.removeIf { it.lowercase(Locale.ROOT) in setOf("http_proxy", "no_proxy") }
+    put("http_proxy", url)
 }

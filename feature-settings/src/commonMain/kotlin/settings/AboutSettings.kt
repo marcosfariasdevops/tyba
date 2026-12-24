@@ -59,12 +59,17 @@ import org.jetbrains.compose.resources.stringResource
 
 const val SOURCE_URL = "https://github.com/marcosfariasdevops/tyba"
 
-// why: the Gradle library list sees only :sharedUI's dependencies, not what the Flatpak builds natively or what only :androidApp/:desktopApp link
+// why: the Gradle library list sees only :sharedUI's dependencies, not what the Flatpak and the AppImage build natively or what only :androidApp/:desktopApp link
 private val NativeProjects = listOf(
     Triple("mpv", "GPL-2.0-or-later", "https://mpv.io"),
     Triple("FFmpeg", "LGPL-2.1-or-later, GPL-2.0-or-later", "https://ffmpeg.org"),
     Triple("libplacebo", "LGPL-2.1-or-later", "https://code.videolan.org/videolan/libplacebo"),
     Triple("libass", "ISC", "https://github.com/libass/libass"),
+    Triple("dav1d", "BSD-2-Clause", "https://code.videolan.org/videolan/dav1d"),
+    Triple("curl", "curl", "https://curl.se"),
+    Triple("nghttp2", "MIT", "https://nghttp2.org"),
+    Triple("libxml2", "MIT", "https://gitlab.gnome.org/GNOME/libxml2"),
+    Triple("OpenSSL", "Apache-2.0", "https://openssl-library.org"),
     Triple("mpv-kmp", "Apache-2.0, LGPL-2.1-or-later", "https://github.com/guyuuan/mpv-kmp"),
     Triple("AndroidX Media3", "Apache-2.0", "https://github.com/androidx/media"),
     Triple("OpenJDK", "GPL-2.0 with Classpath Exception", "https://openjdk.org"),

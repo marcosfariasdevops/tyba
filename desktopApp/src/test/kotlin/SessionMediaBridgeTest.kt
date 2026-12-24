@@ -8,6 +8,7 @@ import okhttp3.OkHttpClient
 import okhttp3.Request
 import java.io.IOException
 import java.net.InetSocketAddress
+import java.net.Proxy
 import java.net.URI
 import java.util.Locale
 import java.util.UUID
@@ -382,6 +383,24 @@ class SessionMediaBridgeTest {
                     assertTrue(r.code in 400..499, "expected a 4xx rejection, got ${r.code}")
                 }
                 assertTrue(upstream.requests.isEmpty(), "unregistered URL reached upstream")
+            }
+        }
+    }
+
+    // why: #1668, mpv opens the entries of a PLS and other playlists it reads itself, which the bridge does not rewrite
+    @Test
+    fun `as mpv's proxy it serves its own routes and refuses every other address`() {
+        val upstream = LocalServer { ex -> ex.respond(200, "upstream") }
+        upstream.use {
+            SessionMediaBridge(OkHttpClient(), { emptyMap() }).use { bridge ->
+                val known = bridge.url(upstream.url("/known"))
+                assertEquals(originOf(known), bridge.origin)
+                val mpv = OkHttpClient.Builder().proxy(Proxy(Proxy.Type.HTTP, InetSocketAddress("127.0.0.1", URI(known).port))).build()
+                fun open(url: String) = mpv.newCall(Request.Builder().url(url).build()).execute().use { it.code to it.body.string() }
+                assertEquals(200 to "upstream", open(known))
+                assertEquals(404, open(upstream.url("/known")).first)
+                listOf(upstream.url("/known").replace("http://", "https://"), "https://media.example/known").forEach { assertFailsWith<IOException> { open(it) } }
+                assertEquals(1, upstream.requests.size)
             }
         }
     }
