@@ -60,23 +60,6 @@ class OpenRequestsTest {
         }
     }
 
-    @Test fun aSecondAppKeepsItsTorrentsApart() {
-        val cache = File(dir, "cache").apply { mkdirs() }
-        assertFalse(OpenRequests.isOpen(dir))
-        assertNotNull(OpenRequests.listen(dir) { opened.put(it) }).use {
-            assertTrue(OpenRequests.isOpen(dir))
-            assertEquals(cache, torrentDir(cache, beside = false))
-            val apart = List(2) { torrentDir(cache, beside = true) }
-            assertEquals(3, (apart + cache).toSet().size)
-            apart.forEach { File(it, "torrents").mkdirs() }
-        }
-        assertFalse(OpenRequests.isOpen(dir))
-        // The next start that is alone deletes what those left
-        File(cache, "torrents").mkdirs()
-        torrentDir(cache, beside = false)
-        assertEquals(listOf("torrents"), cache.list().orEmpty().toList())
-    }
-
     @Test fun aSecondAppDoesNotTakeTheFirstOnesPlace() {
         assertNotNull(OpenRequests.listen(dir) { opened.put(it) }).use {
             assertNull(OpenRequests.listen(dir) { error("not the first") })

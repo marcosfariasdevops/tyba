@@ -104,6 +104,11 @@ class DownloadsScreenTest : UiTest() {
         row("Video b").assert(hasText("Torrents are off", substring = true).not())
     }
 
+    @Test fun aSeasonSaysSoWhenItsFirstEpisodeIsHereAlready() = runComposeUiTest(900, 800) {
+        show(FakeDownloads(listOf(episode(1, DownloadStatus.DONE), episode(2, DownloadStatus.QUEUED), episode(3, DownloadStatus.QUEUED)).map { it.copy(source = TORRENT_SOURCE) }))
+        row("Tidewatch").assert(hasText("Torrents are off", substring = true))
+    }
+
     @Test fun aNarrowRowNamesTheStateItHasNoLabelFor() = runComposeUiTest(400, 800) {
         show(FakeDownloads(listOf(item("a", DownloadStatus.QUEUED), item("b", DownloadStatus.FAILED, error = "HTTP 503"))), 400.dp)
         row("Video a").assert(hasText("Queued", substring = true))
