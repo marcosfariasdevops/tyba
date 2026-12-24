@@ -16,6 +16,7 @@ import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertNotEquals
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 private const val SIZE = 3 * 1024 * 1024
@@ -25,7 +26,8 @@ private const val PATIENCE = 10_000
 class SocketFileServerTest {
     private val bytes = Random(1629).nextBytes(SIZE)
     private val file = FakeArrivingFile(bytes)
-    private val served = SocketFileServer().serve(file)
+    private val server = SocketFileServer()
+    private val served = server.serve(file)
     private val sockets = mutableListOf<Socket>()
 
     private class Reply(val head: String, val body: InputStream, val socket: Socket) {
@@ -123,7 +125,7 @@ class SocketFileServerTest {
         assertContentEquals(bytes, ask(target = served.url).body.readAllBytes())
         assertEquals(404, ask(target = "http://h.example${URI(served.url).path}").status)
         assertEquals(405, ask("CONNECT", "h.example:443").status)
-        assertTrue(served.url.startsWith("${served.origin}/"))
+        assertTrue(served.url.startsWith("${server.origin}/"))
     }
 
     @Test fun headTellsTheSizeWithoutReading() {
@@ -147,9 +149,10 @@ class SocketFileServerTest {
 
     @Test fun closingTheFileEndsItsConnectionsAndItsAddress() {
         val server = SocketFileServer()
+        assertNull(server.origin)
         val one = server.serve(file)
         val two = server.serve(FakeArrivingFile(byteArrayOf(7)).apply { arrive() })
-        assertEquals(one.origin, two.origin)
+        listOf(one, two).forEach { assertTrue(it.url.startsWith("${server.origin}/")) }
         val open = Socket(InetAddress.getLoopbackAddress(), URI(one.url).port)
         open.soTimeout = PATIENCE
         open.getOutputStream().write("GET ${URI(one.url).path} HTTP/1.1\r\n\r\n".toByteArray())
@@ -160,6 +163,7 @@ class SocketFileServerTest {
         assertEquals(7, URI(two.url).toURL().openStream().use { it.read() })
         assertFailsWith<IOException> { URI(one.url).toURL().openStream() }
         two.close()
+        assertNull(server.origin)
         assertFailsWith<IOException> { Socket(InetAddress.getLoopbackAddress(), URI(two.url).port).close() }
     }
 

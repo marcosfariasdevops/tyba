@@ -3,7 +3,9 @@ package io.gitlab.marcosfariasdev.tyba.desktop.player
 import io.gitlab.marcosfariasdev.tyba.desktop.SessionMediaBridge
 import io.gitlab.marcosfariasdev.tyba.extensionapi.StreamKind
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ExtensionRequestHeaders
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.FakeArrivingFile
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.MediaSource
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.SocketFileServer
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import okhttp3.OkHttpClient
@@ -40,8 +42,14 @@ class MpvSessionProxyTest {
         .newInstance("test.ext", emptyMap<String, String>(), null, emptySet<String>(), emptyMap<String, String>()) as ExtensionRequestHeaders
 
     @Test fun aServedFileLeavesMpvNoAddressButItsServer() {
-        engine.load(MediaSource("http://127.0.0.1:9/token", StreamKind.PROGRESSIVE, title = "t", servedBy = "http://127.0.0.1:9"))
-        assertEquals("http://127.0.0.1:9/token" to "http://127.0.0.1:9", loads.single())
+        val server = SocketFileServer()
+        val served = server.serve(FakeArrivingFile(byteArrayOf(1)))
+        val source = MediaSource(served.url, StreamKind.PROGRESSIVE, title = "t", servedBy = server)
+        engine.load(source)
+        assertEquals(served.url to server.origin, loads.single())
+        served.close()
+        engine.load(source)
+        assertEquals("http://127.0.0.1:1", loads.last().second)
         engine.load(MediaSource("https://h.example/a.mp4", StreamKind.PROGRESSIVE, title = "t"))
         assertEquals("http://tyba:pw@127.0.0.1:1", loads.last().second)
         engine.release()
