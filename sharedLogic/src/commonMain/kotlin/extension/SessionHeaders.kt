@@ -7,10 +7,10 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.RSS_SOURCE
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.torrent.TORRENT_SOURCE
 import io.ktor.http.Url
 
-/** The extension id that owns [source] (`extensionId` or `extensionId#sourceId`), or null for blank, on-device and RSS sources. */
+/** The extension id that owns [source] (`extensionId` or `extensionId#sourceId`), or null for blank, on-device, torrent, RSS and built-in sources. */
 public fun extensionIdOfSource(source: String?): String? {
     val raw = source?.trim().orEmpty()
-    if (raw.isEmpty() || raw == LOCAL_SOURCE || raw == TORRENT_SOURCE || raw == RSS_SOURCE) return null
+    if (raw.isEmpty() || raw == LOCAL_SOURCE || raw == TORRENT_SOURCE || raw == RSS_SOURCE || isBuiltInSource(raw)) return null
     return parseSourceKey(raw).first.takeIf { it.isNotBlank() }
 }
 

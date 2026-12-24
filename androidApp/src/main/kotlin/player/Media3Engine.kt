@@ -21,6 +21,7 @@ import androidx.media3.common.Tracks
 import androidx.media3.common.text.CueGroup
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.database.StandaloneDatabaseProvider
+import androidx.media3.datasource.DataSource
 import androidx.media3.datasource.cache.CacheDataSource
 import androidx.media3.datasource.cache.LeastRecentlyUsedCacheEvictor
 import androidx.media3.datasource.cache.SimpleCache
@@ -323,14 +324,16 @@ class Media3Engine(private val context: Context, private val network: AppNetwork
         val explicit = explicitRequestHeaders(source.headers)
         val http = OkHttpDataSource.Factory(sessionMediaClient(network.okHttp(source.relay), source.headers)).setDefaultRequestProperties(explicit)
         explicit.entries.firstOrNull { it.key.equals("User-Agent", true) }?.let { http.setUserAgent(it.value) }
-        val upstream = mediaUpstream(context, http)
+        val upstream = mediaUpstream(context, source.servedBy?.let { DataSource.Factory { ServedDataSource(it as Media3Files) } } ?: http)
         val factory = DefaultMediaSourceFactory(upstream)
         val video = !source.live && !source.audioOnly
         val progressive = video && source.kind == StreamKind.PROGRESSIVE
         segmented = video && (source.kind == StreamKind.HLS || source.kind == StreamKind.DASH) && isWebUrl(source.url)
-        preview = if (progressive) PreviewSource.Stream(source.url) else null
+        // why: a served file is on the disk already, so it does not go through the playback cache, which the preview reads
+        val cached = progressive && source.servedBy == null
+        preview = if (cached) PreviewSource.Stream(source.url) else null
         val videoFactory = when {
-            progressive && isWebUrl(source.url) -> DefaultMediaSourceFactory(
+            cached && isWebUrl(source.url) -> DefaultMediaSourceFactory(
                 CacheDataSource.Factory().setCache(cache).setUpstreamDataSourceFactory(upstream).setFlags(CacheDataSource.FLAG_IGNORE_CACHE_ON_ERROR),
             )
 

@@ -10,7 +10,7 @@ needs() {
     all=$1 outputs=$2
     shift 2
     json=$(jq -cn --arg r "$all" --argjson o "$outputs" \
-        '[ "checks", "configure", "static", "tests", "android-tests", "goldens", "lint", "compile" ] | map({ (.): { result: $r, outputs: {} } }) | add | .checks.outputs = $o')
+        '[ "checks", "configure", "static", "tests", "android-tests", "goldens", "lint", "compile", "ios" ] | map({ (.): { result: $r, outputs: {} } }) | add | .checks.outputs = $o')
     while [ $# -gt 0 ]; do
         json=$(printf '%s' "$json" | jq -c --arg j "$1" --arg r "$2" 'if $r == "missing" then del(.[$j]) else .[$j].result = $r end')
         shift 2
@@ -24,15 +24,15 @@ expect() {
     [ "$got" = "$1" ] || { printf 'FAIL %s: want %s, got %s\n%s\n' "$2" "$1" "$got" "$out"; failed=1; }
 }
 
-work='{"spotless":"a","static":"b","check":"c","lint":"d","compile":"e","android":"f","goldens":"g"}'
-none='{"spotless":"","static":"","check":"","lint":"","compile":"","android":"","goldens":""}'
-jvm='{"spotless":"a","static":"b","check":"c","lint":"","compile":"e","android":"","goldens":""}'
+work='{"spotless":"a","static":"b","check":"c","lint":"d","compile":"e","android":"f","goldens":"g","ios":"h"}'
+none='{"spotless":"","static":"","check":"","lint":"","compile":"","android":"","goldens":"","ios":""}'
+jvm='{"spotless":"a","static":"b","check":"c","lint":"","compile":"e","android":"","goldens":"","ios":""}'
 
 expect pass "full gate" dev "$(needs success "$work" compile skipped)"
 expect pass "push" "" "$(needs success "$work" compile skipped)"
 expect pass "docs only" dev "$(needs skipped "$none" checks success)"
-expect pass "a module without lint, Android tests or goldens" dev "$(needs success "$jvm" compile skipped lint skipped android-tests skipped goldens skipped)"
-for j in configure static tests android-tests goldens lint; do
+expect pass "a module without lint, Android tests or goldens" dev "$(needs success "$jvm" compile skipped lint skipped android-tests skipped goldens skipped ios skipped)"
+for j in configure static tests android-tests goldens lint ios; do
     for r in skipped cancelled failure missing; do
         expect fail "full gate, $j $r" dev "$(needs success "$work" compile skipped "$j" "$r")"
     done
@@ -46,7 +46,7 @@ light="tests skipped android-tests skipped goldens skipped"
 expect pass "light gate" milestone/1-a "$(needs success "$work" $light)"
 # shellcheck disable=SC2086 # pairs of words
 expect pass "light gate, formatting only" milestone/1-a "$(needs success '{"spotless":"a"}' $light compile skipped lint skipped)"
-for j in configure compile static lint; do
+for j in configure compile static lint ios; do
     for r in skipped cancelled failure missing; do
         # shellcheck disable=SC2086 # pairs of words
         expect fail "light gate, $j $r" milestone/1-a "$(needs success "$work" $light "$j" "$r")"

@@ -38,6 +38,10 @@ jobs:
           cache-dependency-path: site/package-lock.json
       - run: npm ci
       - run: npm test
+      - name: captures of the release
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: npm run captures
       - name: build
         env:
           ASTRO_TELEMETRY_DISABLED: 1

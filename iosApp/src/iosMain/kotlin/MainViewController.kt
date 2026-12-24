@@ -54,7 +54,7 @@ private val lock: AppLock by lazy(::start)
 @Suppress("FunctionName", "ktlint:standard:function-naming")
 public fun MainViewController(): UIViewController {
     val appLock = lock
-    return ComposeUIViewController { App(lock = appLock) }
+    return ComposeUIViewController { App(lock = appLock, backgroundChecks = false) }
 }
 
 /** A screen that only plays [url], for a debug build's proof that the player works (`TybaApp.swift`). */

@@ -64,6 +64,7 @@ jobs:
       compile: ${{ steps.affected.outputs.compile }}
       android: ${{ steps.affected.outputs.android }}
       goldens: ${{ steps.affected.outputs.goldens }}
+      ios: ${{ steps.affected.outputs.ios }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -505,6 +506,43 @@ jobs:
       - if: ${{ success() }}
         uses: ./.github/actions/gradle-save
 
+  # why: only a build with -Pios has the iOS targets, so no other job compiles their code: a change to common code broke iOS unseen
+  # (#1689). Kotlin/Native compiles for iOS on Linux; linking and the simulator need macOS (ios.yml). It runs in the light gate too, where a
+  # break is cheapest to find
+  ios:
+    needs: checks
+    if: ${{ needs.checks.outputs.ios != '' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - if: ${{ env.FIXED_COMMIT != '' }}
+        run: sh scripts/ci/fixed-commit.sh
+      # why: it reads the shared Gradle home and the tests job's build cache and saves neither, for the 10 GB of caches the jobs share; what
+      # only iOS needs (the compiler and the iOS libraries) is fetched on each run
+      - uses: ./.github/actions/gradle
+        with:
+          encryption-key: ${{ secrets.GRADLE_ENCRYPTION_KEY }}
+          cache: ${{ inputs.cold && 'false' || 'true' }}
+          fallback-job: tests
+      # why: Kotlin/Native compiles inside the Gradle daemon, which gradle.properties holds to 2 GB
+      - name: heap
+        run: echo 'org.gradle.jvmargs=-Xmx6g -XX:+UseG1GC -XX:+UseCompactObjectHeaders' >> "${GRADLE_USER_HOME:-$HOME/.gradle}/gradle.properties"
+      - name: gradle
+        env:
+          TASKS: ${{ needs.checks.outputs.ios }}
+        run: ./gradlew --continue $TASKS
+      - name: reports
+        if: ${{ failure() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: reports-ios
+          path: '*/build/reports'
+          if-no-files-found: ignore
+          retention-days: 7
+
   # why: the one Gradle home every job restores (#1544). It is built from nothing, in one Gradle call with the tasks of all the jobs, so it
   # holds what they use and nothing of older versions; their build caches, saved a moment ago, leave it to download and transform (2.5 min in
   # run 51062362782; the jobs then ran with no download, their build cache on and, but for configure, off). Only when the build files changed
@@ -585,7 +623,7 @@ jobs:
   # why: the one check branch protection requires; a job skipped because the change does not affect it, or because the light gate
   # replaces it, counts as passed, and one skipped with work to do does not (scripts/ci/gate.sh)
   check:
-    needs: [checks, configure, static, tests, android-tests, goldens, lint, compile]
+    needs: [checks, configure, static, tests, android-tests, goldens, lint, compile, ios]
     if: ${{ always() }}
     runs-on: ubuntu-24.04
     timeout-minutes: 5

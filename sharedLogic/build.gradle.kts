@@ -9,7 +9,7 @@ plugins {
     alias(libs.plugins.room)
 }
 
-// why: #1625, the iOS target is a prototype that only -Pios turns on (KmpLibraryPlugin)
+// why: only -Pios turns the iOS target on (KmpLibraryPlugin)
 val ios = providers.gradleProperty("ios").isPresent
 
 val jlibtorrent = tasks.register<FetchArchive>("fetchJlibtorrent") {
