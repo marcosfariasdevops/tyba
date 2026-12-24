@@ -4,6 +4,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.concurrent.copyOnWriteList
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.files.systemFileSystem
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.update
 import okio.ByteString
 import okio.ByteString.Companion.encodeUtf8
 import okio.ByteString.Companion.toByteString
@@ -35,6 +36,12 @@ public class FakeTelegram(public val account: TelegramAccount = TelegramAccount(
 
     /** The messages with media of every channel, in any order. */
     @Volatile public var media: List<TelegramMedia> = emptyList()
+
+    /** The files of the messages: by channel, message and [TelegramMediaFile.id]. */
+    @Volatile public var files: Map<Triple<Long, Long, Long>, FakeTelegramFile> = emptyMap()
+
+    /** How often the media kept on the device was cut. */
+    public val trims: MutableStateFlow<Int> = MutableStateFlow(0)
 
     /** The picture of every channel and message that has one. */
     @Volatile public var picture: ByteString = "picture".encodeUtf8()
@@ -143,6 +150,13 @@ public class FakeTelegramClient(private val telegram: FakeTelegram) : TelegramCl
         if (channel in telegram.gone || telegram.channels.keys.none { it.id == channel }) throw TelegramException(TelegramRefusal.Channel)
         return telegram.media.filter { it.channel == channel }
     }
+
+    override suspend fun file(channel: Long, message: Long, file: Long): TelegramFile? {
+        inside(channel)
+        return telegram.files[Triple(channel, message, file)]?.inRun()
+    }
+
+    override suspend fun trimCache() = telegram.trims.update { it + 1 }
 
     override suspend fun signOut() {
         ask()
