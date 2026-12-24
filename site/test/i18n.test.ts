@@ -12,4 +12,8 @@ for (const lang of Object.keys(languages) as Lang[]) {
   test(`${lang} has every text of the page, with the same values to fill in`, () => {
     assert.deepEqual(shape(texts[lang]), shape(texts.en));
   });
+
+  test(`${lang} has no empty text`, () => {
+    assert.doesNotMatch(JSON.stringify(texts[lang]), /"\s*"/);
+  });
 }

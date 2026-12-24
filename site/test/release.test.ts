@@ -16,7 +16,7 @@ const release = (v: string, over = {}, files = names(v)) => ({
   tag_name: `v${v}`,
   draft: false,
   prerelease: false,
-  assets: files.map((name) => ({ name, size: 39_861_776, browser_download_url: `https://example.com/${name}` })),
+  assets: files.map((name) => ({ name, state: "uploaded", size: 39_861_776, browser_download_url: `https://example.com/${name}` })),
   ...over,
 });
 
@@ -30,6 +30,12 @@ test("takes the version and every file of the newest release", () => {
 test("passes over a release that still misses a file", () => {
   const partial = release("0.17.0", {}, names("0.17.0").slice(0, 3));
   assert.equal(newestComplete([partial, release("0.16.0")]).version, "0.16.0");
+});
+
+test("passes over a release with a file that is still uploading", () => {
+  const uploading = release("0.17.0");
+  uploading.assets[0].state = "starter";
+  assert.equal(newestComplete([uploading, release("0.16.0")]).version, "0.16.0");
 });
 
 test("passes over drafts and pre-releases", () => {
