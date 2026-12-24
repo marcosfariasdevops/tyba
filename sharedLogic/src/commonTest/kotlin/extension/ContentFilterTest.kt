@@ -179,6 +179,15 @@ class ContentFilterTest {
         assertEquals(HiddenBy.SFW_MODE, gate.emptiedBy(listOf("x"), source = { "adult" }, rating = { null }))
     }
 
+    @Test fun aChannelOfABuiltInSourceCountsByItsOwnAudience() {
+        fun channel(id: String, audience: Audience) = BrowseSource("@own", id, id, null, emptySet(), audience)
+        val gate = contentGateOf(ContentRating.PORNOGRAPHIC, sfwMode = true, SfwStyle.BLUR, listOf(channel("calm", Audience.GENERAL), channel("night", Audience.ADULT), BrowseSource("ext", "calm", "x", null, emptySet())))
+        assertEquals(ContentRating.SAFE, gate.creatorRating("@own", "calm"))
+        assertEquals(ContentRating.EROTICA, gate.creatorRating("@own", "night"))
+        assertEquals(null, gate.creatorRating("@own", "gone"))
+        assertEquals(null, gate.creatorRating("ext", "calm"))
+    }
+
     @Test fun theGenericOverloadReadsTheSourceAndRatingOfEachItem() {
         val gate = ContentGate(max = ContentRating.SAFE)
         assertEquals(HiddenBy.AGE_LIMIT, gate.emptiedBy(listOf(1, 2), source = { "s" }, rating = { ContentRating.EROTICA }))

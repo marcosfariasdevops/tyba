@@ -49,7 +49,7 @@ internal fun sectionContentGate(graph: TestGraph) = ContentGateUseCase(graph.pre
 
 internal fun sectionDensity(graph: TestGraph) = LayoutDensityUseCase(graph.prefs)
 
-internal fun sectionInstalledSources(graph: TestGraph) = InstalledSourcesUseCase(graph.extensions, graph.prefs)
+internal fun sectionInstalledSources(graph: TestGraph) = InstalledSourcesUseCase(graph.extensions, graph.prefs, graph.get())
 
 internal fun sectionSearchKeys(graph: TestGraph) = SearchKeysUseCase(graph.prefs, graph.browse)
 
