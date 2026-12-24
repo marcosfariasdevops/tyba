@@ -21,10 +21,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.TlsSocket
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.deviceIdOf
 import io.ktor.client.HttpClient
 import io.ktor.client.request.get
-import kotlin.experimental.ExperimentalNativeApi
-import kotlin.time.Duration.Companion.seconds
-import kotlin.time.TimeSource
-import kotlin.uuid.Uuid
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
@@ -43,6 +39,10 @@ import org.koin.core.Koin
 import org.koin.dsl.koinApplication
 import org.koin.dsl.module
 import platform.UIKit.UIViewController
+import kotlin.experimental.ExperimentalNativeApi
+import kotlin.time.Duration.Companion.seconds
+import kotlin.time.TimeSource
+import kotlin.uuid.Uuid
 
 private const val HOST = "127.0.0.1"
 private const val TIMEOUT_MILLIS = 5_000
