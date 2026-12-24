@@ -91,7 +91,7 @@ A video or a sound plays while it arrives, without a copy in Downloads. `Telegra
 - The qualities are the file as it was sent and the smaller versions Telegram made, H.264 first, one for each height. They are single files to the player, so its quality menu works as for any source.
 - What names a file to Telegram expires. A refusal looks the message up again and goes on from the same byte, three times in a row at most. A lost connection is waited for, and the player says so.
 - A full disk, a deleted message, a channel that is gone, a session that ended and a pause Telegram asks for longer than a minute stop the item, and the player says which one it was.
-- The bytes stay in TDLib's cache, unencrypted, so a video watched to its end may be whole on this device. The cache is cut once nothing plays, too, never while an item tries again after a failure. A part that a cut took is fetched again.
+- The bytes stay in TDLib's cache, unencrypted, so a video watched to its end may be whole on this device. The cache is cut once nothing plays, too, and at the start of a run. A part that a cut took is fetched again.
 
 ## Downloading
 

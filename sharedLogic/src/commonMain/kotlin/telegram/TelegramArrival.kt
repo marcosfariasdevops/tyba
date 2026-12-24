@@ -115,6 +115,9 @@ internal class TelegramArrival(
     /** Failures since something last arrived. */
     @Volatile private var failures = 0
 
+    /** Reads that failed since one last worked: what they lose arrives again, which must not count as going on. */
+    @Volatile private var failedReads = 0
+
     override suspend fun open(range: LongRange): ArrivingReader {
         starting.withLock { if (keeping == null && !now.value.closed) keeping = scope.launch { keep() } }
         // why: it may have closed in between, with nothing to cancel yet
@@ -153,7 +156,7 @@ internal class TelegramArrival(
     /** Counts [e] and says how long to wait before the next try; null when it was the last one, which the readers then hear. */
     private fun pauseAfter(e: IOException): Duration? {
         now.update { it.copy(file = null) }
-        val wait = pauseAfter(e, ++failures)
+        val wait = pauseAfter(e, maxOf(++failures, failedReads))
         if (wait == null) {
             _progress.update { it.copy(failure = e.told()) }
             wake()
@@ -254,10 +257,12 @@ internal class TelegramArrival(
                         steer(this, here, position, ready, waited)
                         if (ready > 0) here.read(position, minOf(ready, into.size.toLong(), end - position).toInt()) else null
                     } catch (e: IOException) {
+                        failedReads++
                         lost.value = Lost(here, e)
                         null
                     }
                     if (read != null && read.isNotEmpty()) {
+                        failedReads = 0
                         read.copyInto(into)
                         return read.size
                     }
