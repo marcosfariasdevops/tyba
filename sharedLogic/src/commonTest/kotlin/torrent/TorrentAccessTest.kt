@@ -56,8 +56,8 @@ class TorrentAccessTest {
         assertEquals(TorrentWay.By(TorrentRoute.Direct), way(direct))
         assertEquals(TorrentWay.By(TorrentRoute.Proxy("proxy.test", 1080, "u", "p")), way(socks))
         assertEquals(TorrentWay.By(TorrentRoute.Proxy("127.0.0.1", 4000, "tyba", "secret", carriesUdp = true)), way(tunnel))
-        assertEquals(TorrentWay.Bridge, way(http))
-        assertEquals(TorrentWay.Bridge, way(resolver))
+        assertEquals(TorrentWay.Bridge(http), way(http))
+        assertEquals(TorrentWay.Bridge(resolver), way(resolver))
     }
 
     @Test fun aTorrentsContentAndTheLoginStayOutOfTheirText() {

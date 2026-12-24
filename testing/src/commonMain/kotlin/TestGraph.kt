@@ -68,6 +68,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.ThisDevice
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.syncModule
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.titles.TitlesReload
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.titles.titlesModule
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.torrent.FakeTorrentEngine
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.torrent.TorrentEngine
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.torrent.torrentModule
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.LoopbackRedirects
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.SocketLoopbackRedirects
@@ -203,6 +205,7 @@ public fun TestGraph(
     loopbackRedirects: LoopbackRedirects = SocketLoopbackRedirects(ioDispatcher),
     networkEngine: NetworkEngine.Factory = OkHttpNetworkEngine,
     loopbackProxies: LoopbackProxies? = null,
+    torrentEngine: TorrentEngine? = FakeTorrentEngine(),
 ): TestGraph {
     val prefs = PrefStore(db, scope, secretVault)
     val device = DeviceState().apply { this.webView = webView }
@@ -244,6 +247,7 @@ public fun TestGraph(
                     // why: SocketLoopbackProxies' relay clients extend the OkHttp engine's client, so another engine gets the fake proxies
                     single<LoopbackProxies> { loopbackProxies ?: if (networkEngine === OkHttpNetworkEngine) SocketLoopbackProxies(get()) else FakeLoopbackProxies() }
                     tunnel?.let { t -> single<Tunnel> { t } }
+                    torrentEngine?.let { e -> single<TorrentEngine> { e } }
                     relayPeers?.let { r -> single<RelayPeers> { r } }
                 },
             )
@@ -269,6 +273,7 @@ public fun testGraph(
     loopbackRedirects: LoopbackRedirects = SocketLoopbackRedirects(Dispatchers.IO),
     networkEngine: NetworkEngine.Factory = OkHttpNetworkEngine,
     loopbackProxies: LoopbackProxies? = null,
+    torrentEngine: TorrentEngine? = FakeTorrentEngine(),
 ): TestGraph = TestGraph(
     db,
     http,
@@ -285,4 +290,5 @@ public fun testGraph(
     loopbackRedirects = loopbackRedirects,
     networkEngine = networkEngine,
     loopbackProxies = loopbackProxies,
+    torrentEngine = torrentEngine,
 )

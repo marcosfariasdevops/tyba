@@ -8,6 +8,7 @@ import com.frostwire.jlibtorrent.SessionParams
 import com.frostwire.jlibtorrent.SettingsPack
 import com.frostwire.jlibtorrent.TorrentBuilder
 import com.frostwire.jlibtorrent.TorrentFlags
+import com.frostwire.jlibtorrent.TorrentHandle
 import com.frostwire.jlibtorrent.TorrentInfo
 import com.frostwire.jlibtorrent.swig.error_code
 import com.frostwire.jlibtorrent.swig.settings_pack.bool_types
@@ -17,20 +18,25 @@ import java.net.InetAddress
 import java.net.InetSocketAddress
 import java.net.ServerSocket
 import java.nio.file.Files
+import java.util.concurrent.ConcurrentLinkedQueue
 import kotlin.io.path.createDirectories
 import kotlin.io.path.writeBytes
 import kotlin.random.Random
 
-/** One person who has a whole torrent, and the tracker that knows them, both on 127.0.0.1. */
-class Swarm : AutoCloseable {
+/** One person who has a whole torrent, and the tracker that knows them, both on 127.0.0.1. Its first file has [size] bytes. */
+class Swarm(size: Int = 3_000_000) : AutoCloseable {
     private val folder = Files.createTempDirectory("tyba-swarm")
     private val loopback = InetAddress.getLoopbackAddress()
     private val port = ServerSocket(0, 1, loopback).use { it.localPort }
 
     /** Listens where the torrent's WebSocket tracker is said to be, so a client that asks it is seen. */
     val webSocketTracker = ServerSocket(0, 1, loopback)
+
+    /** What each announce to the tracker said, and the port it came from. */
+    val announces = ConcurrentLinkedQueue<Pair<String, Int>>()
     private val tracker = HttpServer.create(InetSocketAddress(loopback, 0), 0).apply {
         createContext("/") { exchange ->
+            announces += exchange.requestURI.query to exchange.remoteAddress.port
             val people = byteArrayOf(127, 0, 0, 1, (port shr 8).toByte(), port.toByte())
             val answer = "d8:intervali5e5:peers${people.size}:".toByteArray() + people + "e".toByteArray()
             exchange.sendResponseHeaders(200, answer.size.toLong())
@@ -39,8 +45,9 @@ class Swarm : AutoCloseable {
         start()
     }
     private val session = SessionManager(false)
-    val contents = mapOf("Pack/one.bin" to Random(1).nextBytes(3_000_000), "Pack/two.bin" to Random(2).nextBytes(200_000))
+    val contents = mapOf("Pack/one.bin" to Random(1).nextBytes(size), "Pack/two.bin" to Random(2).nextBytes(200_000))
     private val info: TorrentInfo
+    private val handle: TorrentHandle
     val file: TorrentSource.File
     val link: TorrentSource.Link
     val id: String get() = info.infoHashes().v1.toHex()
@@ -65,7 +72,13 @@ class Swarm : AutoCloseable {
             savePath(folder.toString())
             flags(TorrentFlags.SEED_MODE)
         }
-        check(SessionHandle(session.swig()).addTorrent(params, ErrorCode(error_code())).isValid)
+        handle = SessionHandle(session.swig()).addTorrent(params, ErrorCode(error_code()))
+        check(handle.isValid)
+    }
+
+    /** Sends at most [bytesPerSecond], so the order in which pieces are asked for shows. */
+    fun slowDown(bytesPerSecond: Int) {
+        handle.uploadLimit = bytesPerSecond
     }
 
     override fun close() {

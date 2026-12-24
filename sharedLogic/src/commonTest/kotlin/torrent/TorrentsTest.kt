@@ -4,12 +4,14 @@ import app.cash.turbine.test
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.DeviceState
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.files.systemFileSystem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.AppNetwork
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.DohProvider
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.FakeNetworkEngine
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.NetworkSettings
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.ProxySetting
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.ProxyType
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.TunnelRoute
 import io.gitlab.marcosfariasdev.tyba.testing.testGraph
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
@@ -18,7 +20,9 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import kotlinx.coroutines.yield
 import okio.FileSystem
+import okio.ForwardingFileSystem
 import okio.IOException
+import okio.Path
 import kotlin.random.Random
 import kotlin.random.nextULong
 import kotlin.test.AfterTest
@@ -36,8 +40,12 @@ class TorrentsTest {
     private class Bridge : TorrentBridge {
         val way = TorrentRoute.Proxy("127.0.0.1", 9)
         var isOpen = false
+        var starts = 0
 
-        override suspend fun open(): TorrentRoute.Proxy = way.also { isOpen = true }
+        override suspend fun open(): TorrentRoute.Proxy = way.also {
+            if (!isOpen) starts++
+            isOpen = true
+        }
 
         override suspend fun close() {
             isOpen = false
@@ -60,7 +68,7 @@ class TorrentsTest {
     private val device = DeviceState()
     private val bridge = Bridge()
 
-    private fun torrents(engine: TorrentEngine? = this.engine) = Torrents(prefs, network, device, graph.scope, folder, systemFileSystem(), engine, bridge)
+    private fun torrents(engine: TorrentEngine? = this.engine, files: FileSystem = systemFileSystem()) = Torrents(prefs, network, device, graph.scope, folder, files, engine, bridge)
 
     @AfterTest fun clean() = systemFileSystem().deleteRecursively(folder)
 
@@ -193,6 +201,72 @@ class TorrentsTest {
         eventually("open") { bridge.isOpen }
         open.close()
         assertFalse(bridge.isOpen)
+    }
+
+    // why: what the bridge already dialed would stay on the old proxy or resolver (ADR 0009)
+    @Test fun anotherProxyOrResolverClosesWhatTheBridgeCarries() = test {
+        network.apply(NetworkSettings(doh = DohProvider.CLOUDFLARE))
+        val open = torrents().open(link)
+        for ((count, next) in listOf("one.test", "two.test").withIndex()) {
+            network.apply(NetworkSettings(ProxySetting(ProxyType.HTTP, next, 8080), DohProvider.CLOUDFLARE))
+            eventually("opened again for $next") { bridge.starts == count + 2 }
+            eventually("back on the bridge") { engine.routes.takeLast(2) == listOf(TorrentRoute.Blocked, bridge.way) }
+        }
+        open.close()
+    }
+
+    @Test fun aCallerCancelledWhileATorrentOpensLeavesNothingBehind() = test {
+        val reached = CompletableDeferred<Unit>()
+        val gate = CompletableDeferred<Unit>()
+        val slow = object : TorrentEngine by engine {
+            override suspend fun open(source: TorrentSource) = engine.open(source).also {
+                if (source == other) {
+                    reached.complete(Unit)
+                    gate.await()
+                }
+            }
+        }
+        val torrents = torrents(slow)
+        val open = torrents.open(link)
+        val cancelled = launch { torrents.open(other) }
+        reached.await()
+        cancelled.cancel()
+        gate.complete(Unit)
+        cancelled.join()
+        assertEquals(listOf("aa"), engine.openIds)
+        open.close()
+        assertFalse(engine.isRunning)
+    }
+
+    // why: Windows refuses to delete a file that a reader still has open
+    @Test fun aFileThatCannotBeDeletedStopsNothing() = test {
+        val stuck = object : ForwardingFileSystem(systemFileSystem()) {
+            override fun delete(path: Path, mustExist: Boolean) = if (path.name == "stuck") throw IOException("$path") else super.delete(path, mustExist)
+        }
+        val torrents = torrents(files = stuck)
+        val open = torrents.open(link)
+        systemFileSystem().createDirectories(folder / "aa")
+        systemFileSystem().write(folder / "aa" / "stuck") { writeUtf8("x") }
+        prefs.set(TorrentsOnPref, false)
+        eventually("stopped") { !engine.isRunning }
+        prefs.set(TorrentsOnPref, true)
+        torrents.open(other).close()
+        assertFalse(engine.isRunning)
+        open.close()
+    }
+
+    @Test fun sharingFailsOnceTheTorrentIsGone() = test {
+        val torrents = torrents()
+        val open = torrents.open(link)
+        val kept = torrents.open(link)
+        val closed = async { runCatching { open.share(video.size) } }
+        val ended = async { runCatching { kept.share(video.size) } }
+        yield()
+        open.close()
+        assertTrue(closed.await().exceptionOrNull() is IOException)
+        assertFalse(ended.isCompleted)
+        prefs.set(TorrentsOnPref, false)
+        assertTrue(ended.await().exceptionOrNull() is IOException)
     }
 
     @Test fun anEngineThatCannotChangeItsRouteStops() = test {
