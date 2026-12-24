@@ -342,8 +342,12 @@ private fun SearchAction(toggle: SearchToggle, hint: String) {
         if (toggle.focusIcon) focus.requestFocus()
         toggle.focusIcon = false
     }
-    IconAction(Icons.Default.Search, hint, toggle::show, Modifier.testTag("bar-search").focusRequester(focus))
+    SearchAction(hint, Modifier.testTag("bar-search").focusRequester(focus), toggle::show)
 }
+
+/** The search icon of a bar, for one whose search is another page's. */
+@Composable
+fun SearchAction(hint: String, modifier: Modifier = Modifier, onClick: () -> Unit) = IconAction(Icons.Default.Search, hint, onClick, modifier)
 
 /** An [AppBar]'s colour. */
 // why: the rail layout draws content as a rounded card on the chrome, so its bar sits on the card's colour

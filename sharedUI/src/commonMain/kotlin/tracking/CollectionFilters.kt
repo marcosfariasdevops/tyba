@@ -1,72 +1,78 @@
 package io.gitlab.marcosfariasdev.tyba.sharedui.tracking
 
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.InstalledExtension
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TrackStatus
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.FeedKind
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalGridMargin
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.Spacing
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.sourceLabel
 import io.gitlab.marcosfariasdev.tyba.sharedui.filter.AppliedFilter
 import io.gitlab.marcosfariasdev.tyba.sharedui.filter.AppliedFilters
+import io.gitlab.marcosfariasdev.tyba.sharedui.filter.Choice
+import io.gitlab.marcosfariasdev.tyba.sharedui.filter.ChoiceChips
 import io.gitlab.marcosfariasdev.tyba.sharedui.filter.FacetKind
 import io.gitlab.marcosfariasdev.tyba.sharedui.filter.FacetPanel
 import io.gitlab.marcosfariasdev.tyba.sharedui.filter.FacetSelection
 import io.gitlab.marcosfariasdev.tyba.sharedui.filter.FacetValue
-import io.gitlab.marcosfariasdev.tyba.sharedui.filter.FilterQuickRow
 import io.gitlab.marcosfariasdev.tyba.sharedui.filter.Polarity
 import io.gitlab.marcosfariasdev.tyba.sharedui.filter.SavedViewNotice
-import io.gitlab.marcosfariasdev.tyba.sharedui.filter.SavedViewsChip
 import io.gitlab.marcosfariasdev.tyba.sharedui.filter.SavedViewsPicker
 import io.gitlab.marcosfariasdev.tyba.sharedui.filter.family
 import io.gitlab.marcosfariasdev.tyba.sharedui.filter.label
-import io.gitlab.marcosfariasdev.tyba.sharedui.filter.shownMedia
 import io.gitlab.marcosfariasdev.tyba.sharedui.filter.slug
 import io.gitlab.marcosfariasdev.tyba.sharedui.filter.summary
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.feed_kind_all
 import org.jetbrains.compose.resources.stringResource
 
 /** The start of every test tag of the collection's filters. */
 internal const val COLLECTION_TAG = "collection"
 
 /**
- * The collection's toolbar (docs/ui.md): the media families of [offers] as quick chips, when there are any to choose between, with the Filters button, then what
- * narrows the list as removable chips. A single media family is shown by its quick chip alone. [type] words the statuses, [installed] names the sources, and
- * [views] is the picker of the saved views for the row's first chip, which All works alone has.
+ * What stands under the bar of a list of the collection (docs/library.md): its [statuses] as quick chips in the words of [type], with [action] after them, then what
+ * else narrows the list as removable chips. A single status is shown by its quick chip alone. [installed] names the sources, and [views] is the picker of the
+ * saved views, which All works alone has: the one it shows is the first of those chips.
  */
 @Composable
 internal fun CollectionFilterBar(
-    offers: Map<FacetKind, List<FacetValue>>,
+    statuses: List<TrackStatus>,
     picks: FacetSelection,
     type: ContentType?,
     installed: List<InstalledExtension>,
-    filtersOpen: Boolean,
-    onPickMedia: (FeedKind?) -> Unit,
-    onToggleFilters: () -> Unit,
+    onPickStatus: (TrackStatus?) -> Unit,
     onRemove: (FacetValue) -> Unit,
     onClear: () -> Unit,
     views: SavedViewsPicker? = null,
+    action: (@Composable () -> Unit)? = null,
 ) {
-    val family = picks.singleFamily
-    val media = offers[FacetKind.MEDIA].orEmpty()
-    val applied = appliedFilters(if (family == null) picks else picks.clear(FacetKind.MEDIA), type, installed)
+    val margin = LocalGridMargin.current
+    val single = picks.singleStatus
     Column {
-        FilterQuickRow(
-            families = media.mapNotNull { it.family },
-            picked = family,
-            custom = family == null && picks.only(FacetKind.MEDIA).activeCount > 0,
-            shownMedia = picks.shownMedia,
-            applied = applied.size,
-            filtersOpen = filtersOpen,
-            tag = COLLECTION_TAG,
-            onPick = onPickMedia,
-            onToggleFilters = onToggleFilters,
-            showMedia = media.isNotEmpty(),
-            views = views?.let { { SavedViewsChip(it) } },
-        )
-        AppliedFilters(applied, COLLECTION_TAG, onRemove, onClear)
+        if (statuses.isNotEmpty()) {
+            // why: an icon button is 48dp around a 24dp icon, so this puts the icon under the last one of the bar
+            Row(Modifier.fillMaxWidth().padding(end = if (action == null) 0.dp else (margin - 12.dp).coerceAtLeast(0.dp)), verticalAlignment = Alignment.CenterVertically) {
+                val choices = listOf(Choice<TrackStatus?>(null, stringResource(CoreRes.string.feed_kind_all), "$COLLECTION_TAG-status-all")) + statuses.map { Choice(it, trackStatusLabel(it, type), "$COLLECTION_TAG-status-${it.name}") }
+                // why: several statuses, or one left out, are no single choice, so no chip reads as picked and the chips below say what holds
+                val custom = single == null && picks.only(FacetKind.STATUS).activeCount > 0
+                ChoiceChips(choices, single, onPickStatus, Modifier.weight(1f), startMargin = margin, endMargin = if (action == null) margin else Spacing.xs, custom = custom)
+                action?.invoke()
+            }
+        }
+        AppliedFilters(appliedFilters(picks.besideChips(), type, installed), COLLECTION_TAG, onRemove, onClear, view = views)
         if (views != null) SavedViewNotice(views.views)
     }
 }
+
+/** These picks without the single status a quick chip shows. */
+internal fun FacetSelection.besideChips(): FacetSelection = if (singleStatus == null) this else clear(FacetKind.STATUS)
 
 @Composable
 private fun appliedFilters(picks: FacetSelection, type: ContentType?, installed: List<InstalledExtension>): List<AppliedFilter<FacetValue>> {

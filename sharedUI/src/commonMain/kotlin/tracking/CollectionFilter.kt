@@ -17,15 +17,15 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.filter.FacetKind
 import io.gitlab.marcosfariasdev.tyba.sharedui.filter.FacetSelection
 import io.gitlab.marcosfariasdev.tyba.sharedui.filter.FacetValue
 
-/** One list of the collection (docs/library.md): the works of [status], the works tagged [tag], or, with neither, every saved work. */
+/** One list of the collection (docs/library.md): the works of [family], of [status] or tagged [tag], or, with none of them, every saved work. */
 @Immutable
-internal data class CollectionList(val status: TrackStatus? = null, val tag: String? = null)
+internal data class CollectionList(val status: TrackStatus? = null, val tag: String? = null, val family: FeedKind? = null)
 
 /** What the collection shows (docs/library.md): the works of [list], narrowed by the picks of [facets] and the words of [query]. */
 @Immutable
 internal data class CollectionFilter(val list: CollectionList = CollectionList(), val facets: FacetSelection = FacetSelection(), val query: String = "") {
-    /** What of this filter holds in [open]: all of it in its own list, and in another the media alone, which every list keeps. */
-    fun over(open: CollectionList): CollectionFilter = if (open == list) this else CollectionFilter(open, facets.only(FacetKind.MEDIA))
+    /** What of this filter holds in [open]: all of it in its own list and nothing in another. */
+    fun over(open: CollectionList): CollectionFilter = if (open == list) this else CollectionFilter(open)
 }
 
 /** What each facet of the collection supports: several values, included or excluded. */
@@ -41,6 +41,7 @@ internal fun List<TrackedWork>.collection(by: CollectionFilter, sort: TrackSort 
     return filter { w ->
         (by.list.status == null || w.status == by.list.status) &&
             (by.list.tag == null || by.list.tag in w.tagList) &&
+            (by.list.family == null || w.family == by.list.family) &&
             (!narrowed || by.facets.matches(facets(w.family, w.source, w.status, w.tagList))) &&
             search.matches(w.tagList + w.title)
     }.inOrder(sort)
@@ -56,14 +57,16 @@ internal fun List<ContinueItem>.continuing(by: CollectionFilter, works: List<Tra
     val takesItems = by.list.tag == null && (by.list.status == null || by.list.status == TrackStatus.CURRENT)
     return filter { c ->
         val work = c.work
-        if (work == null) takesItems && by.facets.matches(facets(c.last.type.feedKind(), c.last.source, TrackStatus.CURRENT, emptyList())) else (work.source to work.seriesId) in here
+        if (work != null) return@filter (work.source to work.seriesId) in here
+        val family = c.last.type.feedKind()
+        takesItems && (by.list.family == null || by.list.family == family) && by.facets.matches(facets(family, c.last.source, TrackStatus.CURRENT, emptyList()))
     }
 }
 
 private fun facets(family: FeedKind, source: String, status: TrackStatus, tags: List<String>): Map<FacetKind, Set<FacetValue>> = mapOf(
     FacetKind.MEDIA to setOf(mediaFacet(family)),
     FacetKind.SOURCE to setOf(FacetValue(FacetKind.SOURCE, source)),
-    FacetKind.STATUS to setOf(FacetValue(FacetKind.STATUS, status.name)),
+    FacetKind.STATUS to setOf(statusFacet(status)),
     FacetKind.WORK_TAG to tags.mapTo(HashSet()) { FacetValue(FacetKind.WORK_TAG, it) },
 )
 
@@ -79,15 +82,18 @@ internal fun collectionOffers(list: CollectionList, works: List<TrackedWork>, pi
     }
     val families = FeedKind.entries.map { it.name }
     val statuses = TrackStatus.entries.map { it.name }
-    offer(FacetKind.MEDIA, works.map { it.family.name }, compareBy { families.indexOf(it) })
+    if (list.family == null) offer(FacetKind.MEDIA, works.map { it.family.name }, compareBy { families.indexOf(it) })
     if (list.status == null) offer(FacetKind.STATUS, works.map { it.status.name }, compareBy { statuses.indexOf(it) })
     if (list.tag == null) offer(FacetKind.WORK_TAG, trackTags(works), compareBy { it.lowercase() }, atLeast = 1)
     offer(FacetKind.SOURCE, works.map { it.source }, naturalOrder())
 }
 
-/** The one media family these facets include, when that is all they say of the media. */
-internal val FacetSelection.singleFamily: FeedKind?
-    get() = included[FacetKind.MEDIA]?.singleOrNull()?.takeIf { excluded[FacetKind.MEDIA].isNullOrEmpty() }?.let { picked -> FeedKind.entries.firstOrNull { it.name == picked.id } }
+/** The one status these facets include, when that is all they say of the statuses: what the quick chips pick. */
+internal val FacetSelection.singleStatus: TrackStatus?
+    get() = included[FacetKind.STATUS]?.singleOrNull()?.takeIf { excluded[FacetKind.STATUS].isNullOrEmpty() }?.let { picked -> TrackStatus.entries.firstOrNull { it.name == picked.id } }
+
+/** The facet value of a status. */
+internal fun statusFacet(status: TrackStatus) = FacetValue(FacetKind.STATUS, status.name)
 
 /** These picks with [value] called [id]. */
 internal fun FacetSelection.renamed(value: FacetValue, id: String): FacetSelection {

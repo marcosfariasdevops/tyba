@@ -90,7 +90,7 @@ internal data class TrackingUiState(
     val deleting: Boolean = false,
     val scales: Map<ContentType, ScoreScale> = ScoreScaleTypes.associateWith { scoreScalePref(it).default },
 ) {
-    /** Everything that narrows [list]: what was picked in it, and the media picked in any. */
+    /** Everything that narrows [list], which is what was picked in it. */
     fun filter(list: CollectionList): CollectionFilter = picks.over(list)
 
     /** What the filter editor of [list] holds; null while it is closed, also when it was open over another list. */
@@ -211,9 +211,9 @@ internal class TrackingViewModel(
     /** The text in [list]'s search field. */
     fun query(list: CollectionList): String = typed.over(list).query
 
-    /** Picks [family] on the quick media chips of [list], in place of every other media pick, or All (null). */
-    fun pickMedia(list: CollectionList, family: FeedKind?) {
-        change(list) { facets -> facets.clear(FacetKind.MEDIA).let { if (family == null) it else it.include(mediaFacet(family), collectionFacets) } }
+    /** Picks [status] on the quick chips of [list], in place of every other status pick, or All (null). */
+    fun pickStatus(list: CollectionList, status: TrackStatus?) {
+        change(list) { facets -> facets.clear(FacetKind.STATUS).let { if (status == null) it else it.include(statusFacet(status), collectionFacets) } }
     }
 
     // why: the chips stay in reach beside the editor's pane, and Apply would put back what one of them changed since the editor opened
@@ -228,11 +228,11 @@ internal class TrackingViewModel(
     /** Takes the pick [value] off [list]. */
     fun removeFilter(list: CollectionList, value: FacetValue) = change(list) { it.clear(value) }
 
-    /** Takes every pick that has a chip of its own off [list], with the saved view they came from: not the search, nor a single media family, which the quick chips show. */
+    /** Takes every pick that has a chip of its own off [list], with the saved view they came from: not the search, nor a single status, which the quick chips show. */
     fun clearApplied(list: CollectionList) {
         leaveView(list)
         val now = typed.over(list).facets
-        val kept = if (now.singleFamily == null) null else FacetKind.MEDIA
+        val kept = if (now.singleStatus == null) null else FacetKind.STATUS
         val lifted = (now.included.values + now.excluded.values).flatten().filter { it.kind != kept }
         change(list) { facets -> lifted.fold(facets) { rest, value -> rest.clear(value) } }
     }
@@ -367,11 +367,13 @@ internal class TrackingViewModel(
         // why: a saved state may name a value a later version dropped, which reads as nothing picked
         fun sortOf(name: String): TrackSort = TrackSort.entries.firstOrNull { it.name == name } ?: TrackSort.UPDATED
 
-        fun saved(filter: CollectionFilter): ArrayList<String> = ArrayList(listOf(filter.list.status?.name.orEmpty(), filter.list.tag.orEmpty(), filter.query) + filter.facets.toLines())
+        // why: a list has a status or a family and never both, and no name is one of each, so they share a line
+        fun saved(filter: CollectionFilter): ArrayList<String> = ArrayList(listOf(filter.list.status?.name ?: filter.list.family?.name.orEmpty(), filter.list.tag.orEmpty(), filter.query) + filter.facets.toLines())
 
         fun filterOf(saved: List<String>): CollectionFilter {
             val status = TrackStatus.entries.firstOrNull { it.name == saved.getOrNull(0) }
-            return CollectionFilter(CollectionList(status, saved.getOrNull(1)?.ifEmpty { null }), facetSelectionOf(saved.drop(3)), saved.getOrNull(2).orEmpty())
+            val family = FeedKind.entries.firstOrNull { it.name == saved.getOrNull(0) }
+            return CollectionFilter(CollectionList(status, saved.getOrNull(1)?.ifEmpty { null }, family), facetSelectionOf(saved.drop(3)), saved.getOrNull(2).orEmpty())
         }
 
         fun draftOf(saved: List<String>): CollectionFilter? = if (saved.isEmpty()) null else filterOf(saved)

@@ -27,6 +27,7 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.isTraversalGroup
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 
 /**
@@ -94,6 +95,29 @@ fun SectionButton(label: String, icon: ImageVector, onClick: () -> Unit, support
         }
     }
 }
+
+/** A section as a tile of a grid, for a list that has the window to itself, with the [count] of what it holds. */
+@Composable
+fun SectionTile(label: String, icon: ImageVector, onClick: () -> Unit, modifier: Modifier = Modifier, count: Int? = null) {
+    val scheme = MaterialTheme.colorScheme
+    Surface(
+        onClick,
+        modifier.heightIn(min = TILE).semantics(mergeDescendants = true) { role = Role.Button },
+        shape = MaterialTheme.shapes.large,
+        color = scheme.surfaceContainer,
+        contentColor = scheme.onSurface,
+    ) {
+        // why: two tiles stand side by side on the narrowest phones, so theirs is a closer line than a section's
+        Row(Modifier.padding(horizontal = Spacing.md, vertical = Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
+            Icon(icon, null, tint = scheme.onSurfaceVariant)
+            Text(label, Modifier.weight(1f).padding(start = Spacing.md, end = Spacing.xs), style = MaterialTheme.typography.labelLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            if (count != null) Text(count.toString(), style = MaterialTheme.typography.labelLarge, color = scheme.onSurfaceVariant)
+        }
+    }
+}
+
+/** The height of a tile of a [SectionTile] grid. */
+private val TILE = 52.dp
 
 /** The height of Material's list item of two lines. */
 private val TWO_LINES = 72.dp

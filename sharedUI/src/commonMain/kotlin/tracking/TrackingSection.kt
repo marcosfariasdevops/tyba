@@ -14,7 +14,6 @@ import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Sort
-import androidx.compose.material.icons.automirrored.outlined.Label
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.ClearAll
 import androidx.compose.material.icons.filled.MoreVert
@@ -36,7 +35,9 @@ import androidx.compose.material3.adaptive.ExperimentalMaterial3AdaptiveApi
 import androidx.compose.material3.adaptive.layout.calculatePaneScaffoldDirective
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.movableContentOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -56,8 +57,10 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TrackStatus
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TrackedWork
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.tagList
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ContentVisibility
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.FeedKind
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.toPlayItem
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.ContinueItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.ScoreScale
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.TrackSort
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.family
@@ -78,9 +81,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.OverflowItem
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.PlaylistNameDialog
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ScrollToTopOnReselect
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SectionBar
-import io.gitlab.marcosfariasdev.tyba.sharedui.core.SectionGroup
-import io.gitlab.marcosfariasdev.tyba.sharedui.core.SectionItem
-import io.gitlab.marcosfariasdev.tyba.sharedui.core.SectionListHeading
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SeriesRoute
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SidePaneBeside
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SidePaneMainOnly
@@ -94,20 +94,28 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.paneSizeClass
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberActionRunner
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberBarScroll
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberBarSearch
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberSearchToggle
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberSkeletonDelay
 import io.gitlab.marcosfariasdev.tyba.sharedui.filter.BlockedViewState
+import io.gitlab.marcosfariasdev.tyba.sharedui.filter.EditorHeading
 import io.gitlab.marcosfariasdev.tyba.sharedui.filter.FacetKind
+import io.gitlab.marcosfariasdev.tyba.sharedui.filter.FilterAction
 import io.gitlab.marcosfariasdev.tyba.sharedui.filter.FilterEditorPane
 import io.gitlab.marcosfariasdev.tyba.sharedui.filter.FilterEditorSheet
+import io.gitlab.marcosfariasdev.tyba.sharedui.filter.SavedViewsChip
 import io.gitlab.marcosfariasdev.tyba.sharedui.filter.SavedViewsDialogs
 import io.gitlab.marcosfariasdev.tyba.sharedui.filter.rememberFilterTap
 import io.gitlab.marcosfariasdev.tyba.sharedui.filter.rememberSavedViewsPicker
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_collection
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_completed
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_count_audiobooks
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_count_books
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_count_comics
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_count_podcasts
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_count_series
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_count_works
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_dropped
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_empty
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_library_heading
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_listened
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_listening
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_no_match
@@ -135,7 +143,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_tag_delete_bod
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_tag_delete_title
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_tag_name
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_tag_rename
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_tags
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_watched
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_watching
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
@@ -143,7 +150,10 @@ import io.gitlab.marcosfariasdev.tyba.uicore.resources.common_delete
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.common_more_options
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.common_save
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.filter_clear
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.filter_title
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.filter_view_title
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.tracking_current
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.views_saved
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.pluralStringResource
@@ -210,38 +220,6 @@ internal fun scoreText(score: Int, scale: ScoreScale): String = when (scale) {
 /** The type of the rows when they are all of one media family, or null when they mix (the lists then use the generic names). */
 internal fun List<TrackedWork>.oneType(): ContentType? = map { it.family }.distinct().singleOrNull()?.let { first().type }
 
-/**
- * docs/library.md: the collection heads Library's list, with counts: all works, the statuses, then the user's tags (docs/backup.md); the other sections
- * follow under Library. [selected] is the list open now, null while another section shows.
- */
-@Composable
-internal fun ColumnScope.TrackingListItems(
-    rows: List<TrackedWork>,
-    selected: CollectionList?,
-    onAll: () -> Unit,
-    onPick: (TrackStatus) -> Unit,
-    onTag: (String) -> Unit,
-) {
-    val type = rows.oneType()
-    SectionListHeading(stringResource(Res.string.tracking_collection))
-    SectionGroup {
-        SectionItem(stringResource(LibrarySection.WORKS.label), LibrarySection.WORKS.icon, selected == CollectionList(), onAll, rows.size)
-        TrackStatus.entries.forEach { s ->
-            SectionItem(trackStatusLabel(s, type), s.icon, selected == CollectionList(status = s), { onPick(s) }, rows.count { it.status == s })
-        }
-    }
-    val tags = trackTags(rows)
-    if (tags.isNotEmpty()) {
-        SectionListHeading(stringResource(Res.string.tracking_tags), Modifier.padding(top = Spacing.md))
-        SectionGroup {
-            tags.forEach { t ->
-                SectionItem(t, Icons.AutoMirrored.Outlined.Label, selected == CollectionList(tag = t), { onTag(t) }, rows.count { t in it.tagList })
-            }
-        }
-    }
-    SectionListHeading(stringResource(Res.string.tracking_library_heading), Modifier.padding(top = Spacing.md))
-}
-
 /** The name of a part of the collection's list, over its cards. */
 @Composable
 internal fun CollectionHeading(text: String, modifier: Modifier = Modifier) = Text(text, modifier.semantics { heading() }, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
@@ -253,21 +231,61 @@ private val TrackSort.label: StringResource get() = when (this) {
     TrackSort.ADDED -> Res.string.tracking_sort_added
 }
 
-/** What the list is called: its tag, its status in the words of [type], or All works. */
+/** The section this list is the page of. */
+private val CollectionList.section: LibrarySection get() = LibrarySection.entries.firstOrNull { it.family != null && it.family == family } ?: LibrarySection.WORKS
+
+/** What the list is called: its tag, its status in the words of [type], its type of media, or All works. */
 @Composable
-private fun CollectionList.title(type: ContentType?): String = tag ?: status?.let { trackStatusLabel(it, type) } ?: stringResource(LibrarySection.WORKS.label)
+private fun CollectionList.title(type: ContentType?): String = tag ?: status?.let { trackStatusLabel(it, type) } ?: stringResource(section.label)
+
+/** How many works a list of [family] shows, over its cards. */
+@Composable
+private fun worksCount(family: FeedKind?, count: Int): String = pluralStringResource(
+    when (family) {
+        FeedKind.SERIES -> Res.plurals.tracking_count_series
+        FeedKind.COMICS -> Res.plurals.tracking_count_comics
+        FeedKind.PODCASTS -> Res.plurals.tracking_count_podcasts
+        FeedKind.BOOKS -> Res.plurals.tracking_count_books
+        FeedKind.AUDIOBOOKS -> Res.plurals.tracking_count_audiobooks
+        else -> Res.plurals.tracking_count_works
+    },
+    count,
+    count,
+)
 
 // why: the row is a shortcut to what was open last, not a second list of every work in progress
 private const val CONTINUE_ROW_MAX = 20
 
+/** The first [items] to continue as a row (docs/library.md), over what [state] knows of them; an entry goes to [onPlay]. The row reaches over a padding of [inset] on each side. */
+@Composable
+internal fun CollectionContinue(items: List<ContinueItem>, state: TrackingUiState, inset: Dp, onPlay: (PlayItem) -> Unit, viewModel: TrackingViewModel) {
+    val gate = LocalContentGate.current
+    val nav = LocalShell.current.nav
+    val runner = rememberActionRunner()
+    var opening by remember { mutableStateOf<String?>(null) }
+    ContinueRow(items.take(CONTINUE_ROW_MAX), state.covers, { state.visibility(gate, it) == ContentVisibility.BLUR }, opening.takeIf { runner.busy }, inset) { c ->
+        val work = c.work
+        if (work == null) {
+            onPlay(c.last.toPlayItem())
+        } else {
+            val run = runner.runIfIdle {
+                val item = viewModel.next(work)
+                // why: a source that is offline or names no next entry still has the work's page to pick from
+                if (item != null) onPlay(item) else nav.openSeries(work.route())
+            }
+            if (run != null) opening = c.id
+        }
+    }
+}
+
 /**
  * The saved works of [list] (docs/library.md): a Continue row of what was opened last, over a poster grid, both as the content gate leaves them. The search, the filters (media, status, tag and source, each
  * offered when it has something to choose), a sort and Statistics work on the saved works alone. An entry to continue goes to [onPlay]. A tag's list also
- * renames and deletes the tag (docs/backup.md); [onTag] moves to the renamed tag, or away (null) once the tag is gone.
+ * renames and deletes the tag (docs/backup.md); [onTag] moves to the renamed tag, or away (null) once the tag is gone. With [startSearch] the list opens on its search, and [onSearchStarted] says it did.
  */
 @OptIn(ExperimentalMaterial3AdaptiveApi::class)
 @Composable
-internal fun TrackingScreen(list: CollectionList, width: Dp, bar: SectionBar, onPlay: (PlayItem) -> Unit, onTag: (String?) -> Unit, viewModel: TrackingViewModel = koinViewModel()) {
+internal fun TrackingScreen(list: CollectionList, width: Dp, bar: SectionBar, onPlay: (PlayItem) -> Unit, onTag: (String?) -> Unit, startSearch: Boolean = false, onSearchStarted: () -> Unit = {}, viewModel: TrackingViewModel = koinViewModel()) {
     val stored by viewModel.uiState.collectAsStateWithLifecycle()
     val rows = stored.rows
     val gate = LocalContentGate.current
@@ -281,8 +299,6 @@ internal fun TrackingScreen(list: CollectionList, width: Dp, bar: SectionBar, on
         onDispose {}
     }
     val scope = rememberCoroutineScope()
-    val runner = rememberActionRunner()
-    val nav = LocalShell.current.nav
     // why: everything in the list before the chips narrow it, so the chips offer what the list holds
     val all = remember(state.rows, list) { state.rows.orEmpty().collection(CollectionFilter(list)) }
     val filter = state.filter(list)
@@ -297,45 +313,52 @@ internal fun TrackingScreen(list: CollectionList, width: Dp, bar: SectionBar, on
     if (state.stats && !blocked) return TrackingStatsPage(state.rows.orEmpty().collection(CollectionFilter(list.copy(status = null), filter.facets.clear(FacetKind.STATUS))), state::scaleOf) { viewModel.showStats(false) }
     val sort = state.sort
     val shown = remember(all, filter, sort) { all.collection(filter, sort) }
-    val continuing = remember(state.continuing, shown, filter) { state.continuing.continuing(filter, shown).take(CONTINUE_ROW_MAX) }
-    var opening by remember { mutableStateOf<String?>(null) }
-    val continueRow: @Composable () -> Unit = {
-        ContinueRow(continuing, state.covers, { state.visibility(gate, it) == ContentVisibility.BLUR }, opening.takeIf { runner.busy }, margin) { c ->
-            val work = c.work
-            if (work == null) {
-                onPlay(c.last.toPlayItem())
-            } else {
-                val run = runner.runIfIdle {
-                    val item = viewModel.next(work)
-                    // why: a source that is offline or names no next entry still has the work's page to pick from
-                    if (item != null) onPlay(item) else nav.openSeries(work.route())
-                }
-                if (run != null) opening = c.id
-            }
-        }
-    }
-    val type = remember(all, filter.facets) { all.collection(CollectionFilter(facets = filter.facets.only(FacetKind.MEDIA))).oneType() }
+    val continuing = remember(state.continuing, shown, filter) { state.continuing.continuing(filter, shown) }
+    val continueRow: @Composable () -> Unit = { CollectionContinue(continuing, state, margin, onPlay, viewModel) }
+    val family = list.family
+    val type = if (family != null) family.types.firstOrNull() ?: ContentType.VIDEO else remember(all, filter.facets) { all.collection(CollectionFilter(facets = filter.facets.only(FacetKind.MEDIA))).oneType() }
     val title = list.title(type)
     // why: "Search all works" reads as one phrase, while a tag keeps the spelling the user gave it
     val searched = if (tag == null) title.replaceFirstChar { it.lowercase() } else title
     val search = rememberBarSearch(viewModel.query(list)) { viewModel.search(list, it) }
-    val scroll = rememberBarScroll(BarKind.Search, LibraryRoute)
+    val searching = rememberSearchToggle(search)
+    val startedNow by rememberUpdatedState(onSearchStarted)
+    SideEffect(startSearch) {
+        if (startSearch) {
+            searching.show()
+            startedNow()
+        }
+    }
+    val scroll = rememberBarScroll(if (searching.open) BarKind.Search else BarKind.Small, LibraryRoute)
+    val toggleEditor = { if (draft == null) viewModel.openEditor(list) else viewModel.closeEditor() }
+    val filterLabel = stringResource(if (views == null) CoreRes.string.filter_title else CoreRes.string.filter_view_title)
+    // why: the editor's pane can move the icon between the bar and the chips, and one icon is what takes the focus back when it closes
+    val filterAction = remember { movableContentOf<Int, Boolean, String, () -> Unit> { count, open, label, toggle -> FilterAction(count, open, COLLECTION_TAG, toggle, label) } }
+    val action: (@Composable () -> Unit)? = if (offers.isEmpty()) null else ({ filterAction(filter.facets.besideChips().activeCount, draft != null, filterLabel, toggleEditor) })
+    val statuses = offers[FacetKind.STATUS].orEmpty().mapNotNull { value -> TrackStatus.entries.firstOrNull { it.name == value.id } }
+    // why: a phone's bar keeps its room for the title, and the chips have a line of their own under it
+    val underBar = statuses.isNotEmpty() && !paneSizeClass(width).atLeastMedium
     val filters: (@Composable () -> Unit)? = if (offers.isEmpty()) {
         null
     } else {
         {
             CollectionFilterBar(
-                offers,
+                statuses,
                 filter.facets,
                 type,
                 state.installed,
-                filtersOpen = draft != null,
-                onPickMedia = { viewModel.pickMedia(list, it) },
-                onToggleFilters = { if (draft == null) viewModel.openEditor(list) else viewModel.closeEditor() },
+                onPickStatus = { viewModel.pickStatus(list, it) },
                 onRemove = { viewModel.removeFilter(list, it) },
                 onClear = { viewModel.clearApplied(list) },
                 views = views,
+                action = action.takeIf { underBar },
             )
+        }
+    }
+    val viewPanel: (@Composable ColumnScope.() -> Unit)? = views?.let {
+        {
+            EditorHeading(stringResource(CoreRes.string.views_saved))
+            SavedViewsChip(it, onBeforeSave = viewModel::applyEditor)
         }
     }
     // why: the editor stands beside the list only where this pane is wide enough for both, whatever the window's width
@@ -343,8 +366,8 @@ internal fun TrackingScreen(list: CollectionList, width: Dp, bar: SectionBar, on
     var tap by rememberFilterTap(draft != null)
     val editor: @Composable () -> Unit = { CollectionFilterPanel(offers, draft ?: filter.facets, tap, type, state.installed, viewModel::edit) }
     Column(Modifier.fillMaxSize()) {
-        AppBar(title, bar.onBack, filters = filters, search = search.spec(stringResource(Res.string.tracking_search, searched)), scroll = scroll) {
-            CollectionActions(sort, viewModel::sortBy, { viewModel.showStats(true) }, statsEnabled = !blocked, onRename = { viewModel.renaming(true) }.takeIf { tag != null }, onDelete = { viewModel.deleting(true) }.takeIf { tag != null })
+        AppBar(title, bar.onBack, filters = filters, search = search.spec(stringResource(Res.string.tracking_search, searched), toggle = searching), scroll = scroll) {
+            CollectionActions(sort, viewModel::sortBy, action.takeUnless { underBar }, { viewModel.showStats(true) }, statsEnabled = !blocked, onRename = { viewModel.renaming(true) }.takeIf { tag != null }, onDelete = { viewModel.deleting(true) }.takeIf { tag != null })
         }
         val grid = rememberLazyGridState()
         ScrollToTopOnReselect(LibraryRoute, grid)
@@ -364,10 +387,10 @@ internal fun TrackingScreen(list: CollectionList, width: Dp, bar: SectionBar, on
                 shown.isEmpty() -> Column(Modifier.fillMaxSize()) {
                     if (continuing.isNotEmpty()) Box(Modifier.padding(start = margin, end = margin, top = Spacing.sm)) { continueRow() }
                     if (all.isEmpty()) {
-                        GateOrEmpty(stored.hiddenBy(gate, list), viewModel::turnSfwOff) { EmptyState(LibrarySection.WORKS.icon, stringResource(Res.string.tracking_empty)) }
+                        GateOrEmpty(stored.hiddenBy(gate, list), viewModel::turnSfwOff) { EmptyState(list.section.icon, stringResource(Res.string.tracking_empty)) }
                     } else {
                         EmptyState(
-                            LibrarySection.WORKS.icon,
+                            list.section.icon,
                             stringResource(Res.string.tracking_no_match),
                             actionLabel = stringResource(CoreRes.string.filter_clear),
                             onAction = { viewModel.clearFilters(list) },
@@ -380,7 +403,7 @@ internal fun TrackingScreen(list: CollectionList, width: Dp, bar: SectionBar, on
                     WorkGrid(grid) {
                         if (continuing.isNotEmpty()) {
                             item("continue", { GridItemSpan(maxLineSpan) }, contentType = "continue") { continueRow() }
-                            item("works", { GridItemSpan(maxLineSpan) }, contentType = "heading") { CollectionHeading(title, Modifier.padding(top = Spacing.lg + Spacing.xs, bottom = Spacing.sm)) }
+                            item("works", { GridItemSpan(maxLineSpan) }, contentType = "heading") { CollectionHeading(worksCount(family, shown.size), Modifier.padding(top = Spacing.lg + Spacing.xs, bottom = Spacing.sm)) }
                         }
                         items(shown, key = { "${it.source}/${it.seriesId}" }, contentType = { "work" }) { w ->
                             TrackedCard(w, state.reading[SubKey(w.source, w.seriesId)], state.scaleOf(w.type), state.covers[w.source to w.seriesId], state.visibility(gate, w) == ContentVisibility.BLUR) { s -> viewModel.setStatus(w, s) }
@@ -400,14 +423,14 @@ internal fun TrackingScreen(list: CollectionList, width: Dp, bar: SectionBar, on
                 "$COLLECTION_TAG-filter-pane",
                 Modifier.fillMaxSize(),
                 main = body,
-                side = { FilterEditorPane(COLLECTION_TAG, tap, { tap = it }, viewModel::applyEditor, viewModel::resetEditor, viewModel::closeEditor) { editor() } },
+                side = { FilterEditorPane(COLLECTION_TAG, tap, { tap = it }, viewModel::applyEditor, viewModel::resetEditor, viewModel::closeEditor, intro = viewPanel) { editor() } },
             )
         } else {
             body()
         }
     }
     if (views != null) SavedViewsDialogs(views)
-    if (!wide && draft != null) FilterEditorSheet(COLLECTION_TAG, tap, { tap = it }, viewModel::applyEditor, viewModel::resetEditor, viewModel::closeEditor) { editor() }
+    if (!wide && draft != null) FilterEditorSheet(COLLECTION_TAG, tap, { tap = it }, viewModel::applyEditor, viewModel::resetEditor, viewModel::closeEditor, intro = viewPanel) { editor() }
     if (tag != null && state.renaming) {
         PlaylistNameDialog(
             stringResource(Res.string.tracking_tag_rename),
@@ -445,13 +468,14 @@ internal fun TrackingScreen(list: CollectionList, width: Dp, bar: SectionBar, on
 /** The page of this work. */
 internal fun TrackedWork.route(): SeriesRoute = SeriesRoute(source, seriesId, title, poster)
 
-/** What a list of the collection does as a whole: its sort, beside the overflow from medium width and in it on compact windows, Statistics, and a tag's rename and delete. */
+/** What a list of the collection does as a whole: its sort, its [filter] when the bar has the room for it, Statistics, and a tag's rename and delete. */
 @Composable
-private fun CollectionActions(sort: TrackSort, onSort: (TrackSort) -> Unit, onStats: () -> Unit, statsEnabled: Boolean, onRename: (() -> Unit)?, onDelete: (() -> Unit)?) {
+private fun CollectionActions(sort: TrackSort, onSort: (TrackSort) -> Unit, filter: (@Composable () -> Unit)?, onStats: () -> Unit, statsEnabled: Boolean, onRename: (() -> Unit)?, onDelete: (() -> Unit)?) {
     var sorting by remember { mutableStateOf(false) }
     var more by remember { mutableStateOf(false) }
     val sortLabel = stringResource(Res.string.tracking_sort)
-    val sortMenu: @Composable () -> Unit = {
+    Box {
+        IconAction(Icons.AutoMirrored.Filled.Sort, sortLabel, { sorting = true })
         DropdownMenu(sorting, { sorting = false }) {
             TrackSort.entries.forEach { s ->
                 DropdownMenuItem({ Text(stringResource(s.label)) }, {
@@ -461,14 +485,7 @@ private fun CollectionActions(sort: TrackSort, onSort: (TrackSort) -> Unit, onSt
             }
         }
     }
-    // why: a phone's search field needs the room of a second button
-    val beside = LocalShell.current.window.atLeastMedium
-    if (beside) {
-        Box {
-            IconAction(Icons.AutoMirrored.Filled.Sort, sortLabel, { sorting = true })
-            sortMenu()
-        }
-    }
+    filter?.invoke()
     Box {
         IconAction(Icons.Default.MoreVert, stringResource(CoreRes.string.common_more_options), { more = true }, Modifier.testTag("$COLLECTION_TAG-more"))
         DropdownMenu(more, { more = false }) {
@@ -476,11 +493,9 @@ private fun CollectionActions(sort: TrackSort, onSort: (TrackSort) -> Unit, onSt
                 more = false
                 action()
             }
-            if (!beside) OverflowItem(sortLabel, Icons.AutoMirrored.Filled.Sort) { act { sorting = true } }
             OverflowItem(stringResource(Res.string.tracking_stats), Icons.Outlined.Insights, enabled = statsEnabled) { act(onStats) }
             if (onRename != null) OverflowItem(stringResource(Res.string.tracking_tag_rename), Icons.Outlined.Edit) { act(onRename) }
             if (onDelete != null) OverflowItem(stringResource(Res.string.tracking_tag_delete), Icons.Outlined.Delete) { act(onDelete) }
         }
-        if (!beside) sortMenu()
     }
 }
