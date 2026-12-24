@@ -91,7 +91,8 @@ android {
         release {
             isMinifyEnabled = true
             isShrinkResources = true
-            proguardFiles("proguard-rules.pro")
+            // why: naming a file drops the default rules, so they are named too
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
         }
     }
     // why: AGP turns on Compose Preview with the Compose plugin and its generate<Variant>ComposePreviewRunfiles task refuses to

@@ -25,12 +25,15 @@ val host = providers.systemProperty("os.name").zip(providers.systemProperty("os.
 val hostOs = host.first
 val hostTarget = host.second
 
-val jlibtorrent = Jlibtorrent.DESKTOP.getValue(hostTarget)
-val fetchJlibtorrent = tasks.register<FetchArchive>("fetchJlibtorrent") {
-    url = jlibtorrent.url
-    sha256 = jlibtorrent.sha256
-    entries = emptyMap()
-    into = layout.buildDirectory.dir("jlibtorrent")
+// why: jlibtorrent has no build for Windows on ARM, where torrents are unavailable (DesktopModule)
+val fetchJlibtorrent = Jlibtorrent.DESKTOP[hostTarget]?.let { artifact ->
+    val fetch = tasks.register<FetchArchive>("fetchJlibtorrent") {
+        url = artifact.url
+        sha256 = artifact.sha256
+        entries = emptyMap()
+        into = layout.buildDirectory.dir("jlibtorrent")
+    }
+    fetch.map { it.into.file(artifact.file) }
 }
 
 dependencies {
@@ -54,7 +57,7 @@ dependencies {
     // why: jmDNS (device sync) logs through SLF4J; without a provider it prints a warning at start
     runtimeOnly(libs.slf4j.nop)
     // why: ADR 0028, the torrent engine finds its native library on the class path, and jpackage packages only for the host
-    runtimeOnly(files(fetchJlibtorrent.map { it.into.file(jlibtorrent.file) }))
+    fetchJlibtorrent?.let { runtimeOnly(files(it)) }
     testImplementation(projects.testing)
     testImplementation(libs.kotlin.test)
     testImplementation(libs.koin.test)

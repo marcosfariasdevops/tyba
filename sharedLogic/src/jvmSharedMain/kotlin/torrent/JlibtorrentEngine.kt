@@ -24,9 +24,12 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
@@ -50,6 +53,14 @@ private const val WEBSOCKET = "ws"
 private val STATUS_EVERY = 500.milliseconds
 private val LOOK_AGAIN = 250.milliseconds
 private val STATE_WAIT = 10.seconds
+private val LINGER = 5.seconds
+private const val COPY_BYTES = 256 * 1024
+
+// why: nothing listens there, so an engine that dialed while blocked would reach nobody
+private val NOWHERE = TorrentRoute.Proxy("127.0.0.1", 1)
+
+/** A failure in this file's own words, which name no torrent and no file. */
+private class EngineException(message: String) : IOException(message)
 
 /** The [TorrentEngine] over jlibtorrent (libtorrent inside the app's own process), the only code that knows it (ADR 0028). */
 public class JlibtorrentEngine : TorrentEngine {
@@ -105,9 +116,11 @@ public class JlibtorrentEngine : TorrentEngine {
         val id = if (hashes.hasV1()) hashes.v1.toHex() else hashes.best.toHex()
         now.open.getOrPut(id) {
             val folder = now.setup.temporaryData / id
-            if (!folder.toFile().isDirectory && !folder.toFile().mkdirs()) throw IOException("No folder for the torrent")
+            if (!folder.toFile().isDirectory && !folder.toFile().mkdirs()) throw EngineException("No folder for the torrent")
             params.savePath(folder.toString())
             params.trackers(params.trackers().filterNot { it.startsWith(WEBSOCKET) })
+            // why: libtorrent looks up the DHT nodes a link or a file names by itself, outside any proxy
+            params.dhtNodes(emptyList())
             // why: added at rest, so its trackers are gone through before the first connection
             params.flags(params.flags().and_(TorrentFlags.AUTO_MANAGED.inv()).or_(TorrentFlags.PAUSED).or_(libtorrent.getDefault_dont_download()))
             val handle = now.add(params)
@@ -130,28 +143,29 @@ public class JlibtorrentEngine : TorrentEngine {
         now.news.update { it + 1 }
     }
 
-    private fun running() = session ?: throw IOException("The engine is not running")
+    private fun running() = session ?: throw EngineException("The engine is not running")
 
     private fun Session.add(params: AddTorrentParams): TorrentHandle {
         val error = ErrorCode(error_code())
         val handle = SessionHandle(manager.swig()).addTorrent(params, error)
-        if (error.isError || !handle.isValid) throw IOException("The torrent could not be opened (${error.value()})")
+        if (error.isError || !handle.isValid) throw EngineException("The torrent could not be opened (${error.value()})")
         return handle
     }
 
-    /** Runs [block] on a thread that may block, alone; the library's own failures come out as [IOException]. */
-    private suspend fun <T> native(block: suspend () -> T): T = withContext(Dispatchers.IO) {
-        turn.withLock {
-            // why: the library's messages can hold a file's name, which stays out of crash reports, so only the kind of failure is kept
-            runCatching { block() }.getOrElse { throw if (it is IOException || it is CancellationException || it is Error) it else IOException("The torrent engine failed: ${it::class.simpleName}") }
-        }
+    /** Runs [block] on a thread that may block, alone; every failure comes out as [IOException]. */
+    private suspend fun <T> native(block: suspend () -> T): T = files { turn.withLock { block() } }
+
+    /** Runs [block] on a thread that may block. */
+    private suspend fun <T> files(block: suspend () -> T): T = withContext(Dispatchers.IO) {
+        // why: the library's and the system's messages can hold a file's name, which stays out of crash reports, so only the kind of failure is kept
+        runCatching { block() }.getOrElse { throw if (it is EngineException || it is CancellationException || it is Error) it else EngineException("The torrent engine failed: ${it::class.simpleName}") }
     }
 
     /** Runs [look] until it gives something, each time something arrives. */
     private suspend fun <T : Any> Session.await(look: suspend () -> T?): T {
         while (true) {
             val seen = news.value
-            if (ended) throw IOException("The engine stopped")
+            if (ended) throw EngineException("The engine stopped")
             native { if (ended) null else look() }?.let { return it }
             withTimeoutOrNull(LOOK_AGAIN) { news.first { it != seen } }
         }
@@ -174,12 +188,14 @@ public class JlibtorrentEngine : TorrentEngine {
         // why: until a file is chosen this side wants nothing, and two sides that want nothing hang up; it then takes a minute to come back
         flag(bool_types.close_redundant_connections, false)
         number(int_types.min_reconnect_time, 1)
+        // why: the goodbye to a tracker would leave by the old way when the route changes
+        number(int_types.stop_tracker_timeout, 0)
         // why: what was asked before a seek arrives first, so a shorter queue is a shorter wait
         number(int_types.request_queue_time, 1)
         number(int_types.connections_limit, MAX_PEOPLE)
         // why: without a listening socket libtorrent announces to no tracker, so a proxied session listens where only the device reaches it
         listenInterfaces(if (direct) "0.0.0.0:0" else "127.0.0.1:0")
-        val proxy = route as? TorrentRoute.Proxy
+        val proxy = if (route == TorrentRoute.Blocked) NOWHERE else route as? TorrentRoute.Proxy
         proxyType(
             if (proxy == null) {
                 ProxyType.NONE
@@ -207,12 +223,12 @@ public class JlibtorrentEngine : TorrentEngine {
         // why: a player that seeks leaves its old connection waiting for bytes it no longer wants, so the reader that moved last leads
         private var leader: Reader? = null
 
-        init {
-            session.scope.launch {
-                while (true) {
-                    native { if (!session.ended && handle.isValid) status.value = read(handle.status()) }
-                    delay(STATUS_EVERY)
-                }
+        @Volatile private var removed = false
+
+        private val watching = session.scope.launch {
+            while (true) {
+                native { if (!session.ended && handle.isValid) status.value = read(handle.status()) }
+                delay(STATUS_EVERY)
             }
         }
 
@@ -224,37 +240,43 @@ public class JlibtorrentEngine : TorrentEngine {
             uploaded = now.allTimeUpload(),
         )
 
-        private suspend fun details(): TorrentInfo = session.await { open().torrentFile()?.takeIf { it.isValid && it.numFiles() > 0 } }
+        // why: the details live in the library's memory, which goes with the torrent, so they are read inside the turn and never handed out
+        private suspend fun <T : Any> details(read: (TorrentInfo) -> T): T = session.await { open().torrentFile()?.takeIf { it.isValid && it.numFiles() > 0 }?.let(read) }
 
-        private fun open() = handle.takeIf { it.isValid } ?: throw IOException("The torrent is closed")
+        private fun open() = handle.takeIf { it.isValid } ?: throw EngineException("The torrent is closed")
 
         private fun TorrentInfo.path(index: Int) = files().filePath(index).replace(File.separatorChar, '/')
 
-        override suspend fun files(): List<TorrentFile> = details().let { info ->
+        override suspend fun files(): List<TorrentFile> = details { info ->
             (0 until info.numFiles()).filterNot(info.files()::padFileAt).map { TorrentFile(info.path(it), info.files().fileSize(it)) }
         }
 
         /** Where [file] is in the torrent's pieces. */
-        private suspend fun place(file: TorrentFile): Place {
-            val info = details()
-            val index = (0 until info.numFiles()).firstOrNull { info.path(it) == file.path } ?: throw IOException("No such file in the torrent")
-            return Place(index, info.files().fileOffset(index), info.files().fileSize(index), info.pieceLength().toLong(), File(folder.toFile(), info.files().filePath(index)))
+        private suspend fun place(file: TorrentFile): Place = details { info ->
+            val index = (0 until info.numFiles()).firstOrNull { info.path(it) == file.path } ?: throw EngineException("No such file in the torrent")
+            Place(index, info.files().fileOffset(index), info.files().fileSize(index), info.pieceLength().toLong(), File(folder.toFile(), info.files().filePath(index)))
         }
 
         /** Adds the torrent again from its own state, with what is wanted of it, so it starts with a clean list of people and asks its trackers again. */
         suspend fun renew() {
             if (!handle.isValid) return
             val state = session.stateOf(handle)
-            val old = handle
-            session.manager.remove(old)
-            while (old.inSession()) delay(5)
-            handle = session.add(state)
-            leader?.forget()
+            // why: a caller cancelled in between would leave every other holder without the torrent
+            withContext(NonCancellable) {
+                val old = handle
+                session.manager.remove(old)
+                while (old.inSession()) delay(5)
+                handle = session.add(state)
+                leader?.forget()
+            }
         }
 
-        /** Starts to fetch the file at [place]. */
-        private suspend fun want(place: Place) = native {
-            if (session.ended) throw IOException("The engine stopped")
+        /** Starts to fetch the file at [place]; the caller calls [leave] for it. */
+        // why: a caller cancelled once the file is wanted would never leave it
+        private suspend fun want(place: Place) = withContext(NonCancellable) { native { start(place) } }
+
+        private suspend fun start(place: Place) {
+            if (session.ended) throw EngineException("The engine stopped")
             val now = open().status()
             // why: once everything wanted has arrived, or while only the file list was wanted, libtorrent forgets how to go back to the people who then hung up, and the next file
             // waits for ever; added again from its own state, the torrent starts with a clean list of people
@@ -268,10 +290,8 @@ public class JlibtorrentEngine : TorrentEngine {
         }
 
         /** Stops fetching the file at [place] once nobody wants it. */
-        private suspend fun leave(place: Place, reader: Reader? = null) = native {
+        private suspend fun leave(place: Place) = native {
             if (session.ended || !handle.isValid) return@native
-            reader?.release()
-            if (leader === reader) leader = null
             val left = (wanted[place.index] ?: 1) - 1
             wanted[place.index] = left
             if (left == 0) handle.filePriority(place.index, Priority.IGNORE)
@@ -287,12 +307,35 @@ public class JlibtorrentEngine : TorrentEngine {
             want(place)
             try {
                 session.await { true.takeIf { place.pieces.all(open()::havePiece) } }
-                native {
-                    target.toFile().absoluteFile.parentFile.mkdirs()
-                    if (place.size > 0) place.file.copyTo(target.toFile(), overwrite = true) else target.toFile().writeBytes(ByteArray(0))
-                }
+                files { copy(place, target.toFile()) }
             } finally {
                 session.scope.launch { leave(place) }
+            }
+        }
+
+        // why: outside the turn, since a large file takes minutes, and a change of route or a stop must not wait for it
+        private suspend fun copy(place: Place, target: File) {
+            target.absoluteFile.parentFile?.mkdirs()
+            var whole = false
+            try {
+                target.outputStream().use { out ->
+                    if (place.size > 0) {
+                        place.file.inputStream().use { from ->
+                            val part = ByteArray(COPY_BYTES)
+                            while (true) {
+                                currentCoroutineContext().ensureActive()
+                                if (session.ended || removed) throw EngineException("The torrent is closed")
+                                val count = from.read(part)
+                                if (count < 0) break
+                                out.write(part, 0, count)
+                            }
+                        }
+                    }
+                }
+                if (target.length() != place.size) throw EngineException("The file is not whole")
+                whole = true
+            } finally {
+                if (!whole) target.delete()
             }
         }
 
@@ -301,13 +344,17 @@ public class JlibtorrentEngine : TorrentEngine {
             if (open().status().isFinished) handle.setFlags(TorrentFlags.PAUSED) else handle.uploadLimit = 1
         }
 
-        override suspend fun remove(): Unit = native {
-            if (session.ended) return@native
-            session.open -= id
-            session.manager.remove(handle)
-            while (handle.inSession()) delay(5)
-            session.news.update { it + 1 }
-            folder.toFile().deleteRecursively()
+        override suspend fun remove(): Unit = withContext(NonCancellable) {
+            native {
+                removed = true
+                watching.cancel()
+                if (session.ended) return@native
+                session.open -= id
+                if (handle.isValid) session.manager.remove(handle)
+                while (handle.isValid && handle.inSession()) delay(5)
+                session.news.update { it + 1 }
+                folder.toFile().deleteRecursively()
+            }
         }
 
         private inner class Reader(private val place: Place) : TorrentReader {
@@ -322,17 +369,17 @@ public class JlibtorrentEngine : TorrentEngine {
                 if (position >= size) return -1
                 val at = place.offset + position
                 val piece = (at / place.pieceLength).toInt()
-                // why: a read that follows the one before it keeps its place in the queue; a jump takes the lead
+                // why: a read that follows the one before it keeps its place in the queue; a jump takes the lead, and so does any read once the leader is gone
                 var jumped = position != next
                 val file = session.await {
-                    if (closed) throw IOException("The reader is closed")
-                    if (jumped) lead()
+                    if (closed) throw EngineException("The reader is closed")
+                    if (jumped || leader == null) lead()
                     jumped = false
                     if (leader === this) fetch(piece)
                     if (open().havePiece(piece)) data ?: RandomAccessFile(place.file, "r").also { data = it } else null
                 }
                 val take = minOf(into.size.toLong(), (piece + 1) * place.pieceLength - at, size - position).toInt()
-                withContext(Dispatchers.IO) {
+                files {
                     file.seek(position)
                     file.readFully(into, 0, take)
                 }
@@ -375,7 +422,15 @@ public class JlibtorrentEngine : TorrentEngine {
                 if (closed) return
                 closed = true
                 session.news.update { it + 1 }
-                session.scope.launch { leave(place, this@Reader) }
+                session.scope.launch {
+                    native {
+                        if (!session.ended && handle.isValid) release()
+                        if (leader === this@Reader) leader = null
+                    }
+                    // why: a player that seeks closes one reader and opens the next, and a file nobody wants in between hangs up on everyone
+                    delay(LINGER)
+                    leave(place)
+                }
                 data?.close()
             }
         }
@@ -393,14 +448,14 @@ public class JlibtorrentEngine : TorrentEngine {
                 if (alert is SaveResumeDataAlert) {
                     done.complete(AddTorrentParams.readResumeData(AddTorrentParams.writeResumeData(alert.params()).bencode()))
                 } else {
-                    done.completeExceptionally(IOException("The torrent's state could not be read"))
+                    done.completeExceptionally(EngineException("The torrent's state could not be read"))
                 }
             }
         }
         manager.addListener(listener)
         try {
             handle.saveResumeData(TorrentHandle.SAVE_INFO_DICT.or_(TorrentHandle.FLUSH_DISK_CACHE))
-            return withTimeoutOrNull(STATE_WAIT) { done.await() } ?: throw IOException("The torrent's state did not come")
+            return withTimeoutOrNull(STATE_WAIT) { done.await() } ?: throw EngineException("The torrent's state did not come")
         } finally {
             manager.removeListener(listener)
         }

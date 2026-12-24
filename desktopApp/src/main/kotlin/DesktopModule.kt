@@ -1,6 +1,7 @@
 package io.gitlab.marcosfariasdev.tyba.desktop
 
 import androidx.compose.ui.window.WindowState
+import com.sun.jna.Platform
 import io.gitlab.marcosfariasdev.tyba.desktop.download.DesktopDownloadHost
 import io.gitlab.marcosfariasdev.tyba.desktop.player.DesktopPlayerPlatform
 import io.gitlab.marcosfariasdev.tyba.desktop.secrets.desktopSecretVault
@@ -66,7 +67,8 @@ internal fun desktopModule(scope: CoroutineScope, appVersion: suspend () -> Stri
     single<NetworkEngine.Factory> { OkHttpNetworkEngine }
     single<LoopbackProxies> { SocketLoopbackProxies(get()) }
     single<Tunnel> { desktopTunnel(get()) }
-    single<TorrentEngine> { JlibtorrentEngine() }
+    // why: jlibtorrent has no build for Windows on ARM; without an engine the app says torrents are unavailable
+    if (!Platform.isWindows() || !Platform.isARM()) single<TorrentEngine> { JlibtorrentEngine() }
     single<TorrentBridge> { SocksBridge(get<AppNetwork>()::dialLikeApp) }
     single { ProxyBridge(get(), get()) }
     single { DesktopPlayerPlatform(scope, window = window, network = get(), proxy = get<ProxyBridge>()::url) } bind PlayerPlatform::class

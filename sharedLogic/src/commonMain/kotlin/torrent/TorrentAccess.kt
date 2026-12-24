@@ -29,8 +29,11 @@ public enum class TorrentAccess {
 internal sealed interface TorrentWay {
     data class By(val route: TorrentRoute) : TorrentWay
 
-    /** Through a loopback server of the app that dials as every request does, for what the engine cannot do itself ([TorrentBridge]). */
-    data object Bridge : TorrentWay
+    /**
+     * Through a loopback server of the app that dials as every request does, for what the engine cannot do itself ([TorrentBridge]).
+     * [network] tells one bridge from the next, since a connection it already made keeps the proxy or resolver it was dialed with.
+     */
+    data class Bridge(val network: NetworkSettings) : TorrentWay
 }
 
 private const val LOOPBACK = "127.0.0.1"
@@ -53,7 +56,7 @@ internal fun torrentWay(access: TorrentAccess, network: NetworkSettings): Torren
         access.blocked -> TorrentWay.By(TorrentRoute.Blocked)
         tunnel != null -> TorrentWay.By(tunnel.port?.let { TorrentRoute.Proxy(LOOPBACK, it, tunnel.user, tunnel.password, carriesUdp = true) } ?: TorrentRoute.Blocked)
         proxy?.type == ProxyType.SOCKS -> TorrentWay.By(TorrentRoute.Proxy(proxy.host, proxy.port, proxy.user, proxy.password))
-        proxy != null || network.doh != DohProvider.OFF -> TorrentWay.Bridge
+        proxy != null || network.doh != DohProvider.OFF -> TorrentWay.Bridge(network)
         else -> TorrentWay.By(TorrentRoute.Direct)
     }
 }

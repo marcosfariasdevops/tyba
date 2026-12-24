@@ -4,10 +4,14 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.DeviceState
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.AppNetwork
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.NetworkSettings
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefStore
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -46,7 +50,12 @@ public class Torrents(
 ) {
     private data class Plan(val on: Boolean, val access: TorrentAccess, val way: TorrentWay)
 
-    private class Held(val torrent: Torrent, var holders: Int = 0)
+    private class Held(val torrent: Torrent) {
+        var holders = 0
+
+        /** True once the torrent is gone, by its last holder or because the run ended. */
+        val gone = MutableStateFlow(false)
+    }
 
     /** One run of the engine, from the first torrent to the last. */
     private class Run(val engine: TorrentEngine, var way: TorrentWay) {
@@ -78,17 +87,31 @@ public class Torrents(
     }
 
     /** Opens [source], starting the engine for the first one; the caller closes it. Throws [TorrentsOffException] while torrents are off. */
-    public suspend fun open(source: TorrentSource): OpenTorrent = lock.withLock {
-        val now = run ?: start()
-        var opened = false
+    public suspend fun open(source: TorrentSource): OpenTorrent {
+        val opened = hold(source)
         try {
-            val torrent = now.engine.open(source)
-            val held = now.held.getOrPut(torrent.id) { Held(torrent) }
-            held.holders++
-            opened = true
-            OpenTorrent(torrent, prefs) { release(now, held) }
-        } finally {
-            if (!opened && now.held.isEmpty()) end(now)
+            currentCoroutineContext().ensureActive()
+        } catch (e: CancellationException) {
+            opened.close()
+            throw e
+        }
+        return opened
+    }
+
+    private suspend fun hold(source: TorrentSource): OpenTorrent = lock.withLock {
+        val now = run ?: start()
+        // why: a caller cancelled after the engine opened the torrent would leave it running with nobody to close it
+        withContext(NonCancellable) {
+            var opened = false
+            try {
+                val torrent = now.engine.open(source)
+                val held = now.held.getOrPut(torrent.id) { Held(torrent) }
+                held.holders++
+                opened = true
+                OpenTorrent(torrent, prefs, held.gone) { release(now, held) }
+            } finally {
+                if (!opened && now.held.isEmpty()) end(now)
+            }
         }
     }
 
@@ -98,7 +121,7 @@ public class Torrents(
         val plan = plans().first()
         if (engine == null || !plan.on) throw TorrentsOffException()
         // why: a crash leaves what was being watched behind
-        fileSystem.deleteRecursively(folder)
+        clear()
         fileSystem.createDirectories(folder)
         val next = Run(engine, plan.way)
         var started = false
@@ -115,22 +138,30 @@ public class Torrents(
 
     private suspend fun route(way: TorrentWay): TorrentRoute = when (way) {
         is TorrentWay.By -> way.route
-        TorrentWay.Bridge -> bridge?.open() ?: TorrentRoute.Blocked
+        is TorrentWay.Bridge -> bridge?.open() ?: TorrentRoute.Blocked
     }
 
     private suspend fun follow(now: Run, plan: Plan) = lock.withLock {
-        when {
-            run !== now -> Unit
-            !plan.on -> end(now)
-            plan.way != now.way -> move(now, plan.way)
+        try {
+            when {
+                run !== now -> Unit
+                !plan.on -> end(now)
+                plan.way != now.way -> move(now, plan.way)
+            }
+        } catch (_: IOException) {
+            // why: the run is over even when the engine complains while it stops, and nobody here can be told
         }
     }
 
     private suspend fun move(now: Run, way: TorrentWay) {
         var moved = false
         try {
+            if (now.way is TorrentWay.Bridge) {
+                // why: what the bridge already dialed stays on the old proxy or resolver, so it closes with its connections before the next way opens (ADR 0009)
+                now.engine.changeRoute(TorrentRoute.Blocked)
+                bridge?.close()
+            }
             now.engine.changeRoute(route(way))
-            if (way != TorrentWay.Bridge) bridge?.close()
             now.way = way
             moved = true
         } catch (_: IOException) {
@@ -147,6 +178,7 @@ public class Torrents(
             held.holders--
             if (held.holders > 0) return@withLock
             now.held -= held.torrent.id
+            held.gone.value = true
             try {
                 held.torrent.remove()
             } finally {
@@ -157,20 +189,36 @@ public class Torrents(
 
     private suspend fun end(now: Run) = withContext(NonCancellable) {
         run = null
+        now.following?.cancel()
+        now.held.values.forEach { it.gone.value = true }
         try {
             now.engine.stop()
         } finally {
             bridge?.close()
-            fileSystem.deleteRecursively(folder)
-            now.following?.cancel()
+            clear()
+        }
+    }
+
+    /** Deletes what it can: Windows keeps a file a reader still has open, and the next start tries again. */
+    private fun clear() {
+        for (left in fileSystem.listOrNull(folder).orEmpty() + folder) {
+            try {
+                fileSystem.deleteRecursively(left)
+            } catch (_: IOException) {
+                // why: its message names the file, which stays out of crash reports (ADR 0028)
+            }
         }
     }
 }
 
 /** A torrent one part of the app holds open; others may hold the same one. Turning torrents off ends it, and what it was doing then fails. */
-public class OpenTorrent internal constructor(private val torrent: Torrent, private val prefs: PrefStore, private val release: suspend () -> Unit) {
-    private val closing = Mutex()
-    private var closed = false
+public class OpenTorrent internal constructor(
+    private val torrent: Torrent,
+    private val prefs: PrefStore,
+    private val gone: Flow<Boolean>,
+    private val release: suspend () -> Unit,
+) {
+    private val closed = MutableStateFlow(false)
 
     /** See [Torrent.id]. */
     public val id: String get() = torrent.id
@@ -189,23 +237,22 @@ public class OpenTorrent internal constructor(private val torrent: Torrent, priv
     /** See [Torrent.download]. */
     public suspend fun download(file: TorrentFile, target: Path): Unit = torrent.download(file, target)
 
-    /** Goes on sharing until the ratio of the settings for [size] fetched bytes is reached, then stops sending. */
-    public suspend fun share(size: Long): Unit = torrent.shareUntil(prefs.pref(TorrentRatioPref), size)
+    /** Goes on sharing until the ratio of the settings for [size] fetched bytes is reached, then stops sending. Fails once the torrent is closed. */
+    public suspend fun share(size: Long): Unit = torrent.shareUntil(prefs.pref(TorrentRatioPref), size, combine(gone, closed, Boolean::or))
 
     /** Lets go of it: the last one to close leaves the torrent and deletes its temporary data. */
     public suspend fun close() {
-        closing.withLock {
-            if (closed) return
-            closed = true
-        }
-        release()
+        if (closed.compareAndSet(expect = false, update = true)) release()
     }
 }
 
 // why: counted here and not by the engine, so every engine shares the same amount
 
-/** Returns once [size] times [ratio] bytes were sent, following a change of [ratio], and stops sharing. */
-internal suspend fun Torrent.shareUntil(ratio: Flow<Double>, size: Long) {
-    combine(status, ratio) { now, wanted -> now.uploaded >= size * wanted }.first { it }
+/** Returns once [size] times [ratio] bytes were sent, following a change of [ratio], and stops sharing; throws once the torrent is [gone]. */
+internal suspend fun Torrent.shareUntil(ratio: Flow<Double>, size: Long, gone: Flow<Boolean>) {
+    combine(status, ratio, gone) { now, wanted, over ->
+        if (over) throw IOException("The torrent is closed")
+        now.uploaded >= size * wanted
+    }.first { it }
     stopSharing()
 }
