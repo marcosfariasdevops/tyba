@@ -228,8 +228,9 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.subscriptions.FailedSubscriptions
 import io.gitlab.marcosfariasdev.tyba.sharedui.subscriptions.GroupsScreen
 import io.gitlab.marcosfariasdev.tyba.sharedui.subscriptions.SubscriptionsScreen
 import io.gitlab.marcosfariasdev.tyba.sharedui.tag.TagScreen
-import io.gitlab.marcosfariasdev.tyba.sharedui.torrents.OpenedTorrentDialog
+import io.gitlab.marcosfariasdev.tyba.sharedui.torrents.AddTorrentDialog
 import io.gitlab.marcosfariasdev.tyba.sharedui.torrents.TorrentRequest
+import io.gitlab.marcosfariasdev.tyba.sharedui.torrents.TorrentsViewModel
 import io.gitlab.marcosfariasdev.tyba.sharedui.watch.WatchNavigation
 import io.gitlab.marcosfariasdev.tyba.sharedui.watch.WatchNotices
 import io.gitlab.marcosfariasdev.tyba.sharedui.watch.WatchTogetherUi
@@ -450,11 +451,15 @@ fun App(modifier: Modifier = Modifier, desktop: DesktopUi? = null, lock: AppLock
                     PairDialog(pairing, pairingUi.events, request) { pairLink.value = null }
                 }
                 // why: docs/torrents.md, a link or a file from another app only fills in the dialog, after the unlock; adding it is the user's own tap
-                torrentRequest?.collectAsStateWithLifecycle()?.value?.let { opened ->
-                    OpenedTorrentDialog(opened, onAdded = { id, title -> navigator.openSeries(SeriesRoute(TORRENT_SOURCE, id, title)) }) { torrentRequest.compareAndSet(opened, null) }
-                }
-                search.field.torrentLink?.let { link ->
-                    OpenedTorrentDialog(remember(link) { TorrentRequest.Link(link) }, onAdded = { id, title -> navigator.openSeries(SeriesRoute(TORRENT_SOURCE, id, title)) }) { search.field.torrentLink = null }
+                val sentTorrent = torrentRequest?.collectAsStateWithLifecycle()?.value
+                val searchedLink = search.field.torrentLink
+                val openedTorrent = sentTorrent ?: remember(searchedLink) { searchedLink?.let(TorrentRequest::Link) }
+                if (openedTorrent != null) {
+                    val torrents: TorrentsViewModel = koinViewModel()
+                    val torrentsState by torrents.uiState.collectAsStateWithLifecycle()
+                    AddTorrentDialog(torrentsState, torrents.events, openedTorrent, onAdded = { id, title -> navigator.openSeries(SeriesRoute(TORRENT_SOURCE, id, title)) }) {
+                        if (sentTorrent == null) search.field.torrentLink = null else torrentRequest.compareAndSet(sentTorrent, null)
+                    }
                 }
                 // why: its exporter reports through Notices, which the content below provides only further down
                 CompositionLocalProvider(LocalNotices provides notices) { CrashPrompt() }

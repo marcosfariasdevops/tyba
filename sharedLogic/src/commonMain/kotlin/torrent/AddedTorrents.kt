@@ -18,6 +18,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
@@ -97,7 +98,7 @@ public class AddedTorrents(
         if (file.size > MAX_TORRENT_FILE_BYTES) throw IOException("The file is too large for a torrent")
         val details = torrents.details(TorrentSource.File(file))
         if (details.files.isEmpty()) throw IOException("The torrent has no files")
-        val files = details.files.stored()
+        val files = withContext(defaultDispatcher) { details.files.stored() }
         db.torrents().add(TorrentRow(details.id, null, file.toByteArray(), cleanTorrentName(details.name), files, clock()))
         // why: the same torrent may be there from a link that never found its list
         db.torrents().setFiles(details.id, files)
@@ -134,7 +135,7 @@ public class AddedTorrents(
             if (files == null) {
                 TorrentSearch.NOBODY
             } else {
-                db.torrents().setFiles(id, files.stored())
+                db.torrents().setFiles(id, withContext(defaultDispatcher) { files.stored() })
                 TorrentSearch.IDLE
             }
         } finally {
@@ -161,7 +162,7 @@ public class AddedTorrents(
 private fun TorrentRow.source() = magnet?.let(TorrentSource::Link) ?: file?.let { TorrentSource.File(it.toByteString()) }
 
 // why: past the limit, what plays is kept before what does not
-private fun List<TorrentFile>.kept() = if (size <= MAX_FILES) this else sortedBy { !it.isUsed() }.take(MAX_FILES)
+private fun List<TorrentFile>.kept() = if (size <= MAX_FILES) this else partition { it.isUsed() }.let { (used, others) -> used.take(MAX_FILES) + others.take((MAX_FILES - used.size).coerceAtLeast(0)) }
 
 private fun List<TorrentFile>.stored() = Json.encodeToString(kept().map { StoredFile(it.path, it.size) })
 

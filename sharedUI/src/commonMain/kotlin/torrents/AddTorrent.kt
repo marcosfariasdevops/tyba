@@ -31,7 +31,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.vinceglb.filekit.dialogs.FileKitType
 import io.github.vinceglb.filekit.dialogs.compose.rememberFilePickerLauncher
 import io.github.vinceglb.filekit.name
@@ -62,7 +61,6 @@ import io.gitlab.marcosfariasdev.tyba.uicore.resources.torrents_unavailable
 import okio.ByteString.Companion.toByteString
 import org.jetbrains.compose.resources.getString
 import org.jetbrains.compose.resources.stringResource
-import org.koin.compose.viewmodel.koinViewModel
 
 /**
  * Add torrent: a magnet link or a `.torrent` file, filled in with [opened] when another app sent it. While torrents are off it explains them and offers to
@@ -90,19 +88,14 @@ internal fun AddTorrentDialog(state: TorrentsUiState, events: TorrentsEvents, op
     }
 }
 
-/** Add torrent for what came from outside the section: a link or a file another app sent, or a magnet link submitted as a search. */
-@Composable
-internal fun OpenedTorrentDialog(opened: TorrentRequest, viewModel: TorrentsViewModel = koinViewModel(), onAdded: (id: String, title: String?) -> Unit, onDismiss: () -> Unit) {
-    val state by viewModel.uiState.collectAsStateWithLifecycle()
-    AddTorrentDialog(state, viewModel.events, opened, onAdded, onDismiss)
-}
-
 // why: one more than a link may have, so a longer one still reads as wrong and a stranger's megabytes never reach the field
 private const val MOST_TYPED = MAX_TORRENT_LINK + 1
 
+private fun typed(text: String) = text.trimStart().take(MOST_TYPED)
+
 @Composable
 private fun AddDialog(events: TorrentsEvents, opened: TorrentRequest?, onAdded: (id: String, title: String?) -> Unit, onDismiss: () -> Unit) {
-    var text by remember(opened) { mutableStateOf((opened as? TorrentRequest.Link)?.text.orEmpty().take(MOST_TYPED)) }
+    var text by remember(opened) { mutableStateOf(typed((opened as? TorrentRequest.Link)?.text.orEmpty())) }
     var file by remember(opened) { mutableStateOf(opened as? TorrentRequest.File) }
     // why: what is wrong with a torrent could name what is in it, so the dialog only says that it is not one
     val add = rememberActionRunner(describe = { getString(Res.string.torrents_add_file_bad) })
@@ -121,7 +114,7 @@ private fun AddDialog(events: TorrentsEvents, opened: TorrentRequest?, onAdded: 
                     val bad = text.isNotBlank() && link == null
                     OutlinedTextField(
                         text,
-                        { text = it.take(MOST_TYPED) },
+                        { text = typed(it) },
                         Modifier.fillMaxWidth().testTag("torrent-link"),
                         label = { Text(stringResource(Res.string.torrents_add_link)) },
                         trailingIcon = if (text.isEmpty()) null else ({ IconAction(Icons.Default.Close, stringResource(CoreRes.string.common_clear), { text = "" }) }),

@@ -100,14 +100,15 @@ private fun <T> List<T>.sortedByName(name: (T) -> String): List<T> = map { it to
 /** Finds the video a subtitle belongs to by name, so a stranger's thousands of files cost one look-up each and not a comparison with every other. */
 private class Owners(private val videos: List<TorrentFile>) {
     private val byName = videos.asReversed().associateBy { it.stem().lowercase() }
-    private val byPlace = videos.associateBy { it.folder() to it.stem().lowercase() }
+    private val byPlace = videos.asReversed().associateBy { it.folder() to it.stem().lowercase() }
 
     /** The video whose name [subtitle] starts with, first in the same folder, or whose folder it is in; else the only one there is. */
     fun of(subtitle: TorrentFile): TorrentFile? {
+        val folder = subtitle.folder()
         val starts = starts(subtitle.stem().take(MAX_NAME * 2).lowercase())
-        return starts.firstNotNullOfOrNull { byPlace[subtitle.folder() to it] }
+        return starts.firstNotNullOfOrNull { byPlace[folder to it] }
             ?: starts.firstNotNullOfOrNull(byName::get)
-            ?: subtitle.folder().split('/').asReversed().firstNotNullOfOrNull { byName[it.lowercase()] }
+            ?: folder.split('/').asReversed().firstNotNullOfOrNull { byName[it.lowercase()] }
             ?: videos.singleOrNull()
     }
 

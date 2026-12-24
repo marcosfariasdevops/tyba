@@ -21,7 +21,9 @@ public class TorrentRow(
 )
 
 /** A [TorrentRow] without its `.torrent` file, which can be megabytes long. */
-public class TorrentListed(public val id: String, public val name: String?, public val files: String?, public val addedAtMillis: Long)
+public data class TorrentListed(public val id: String, public val name: String?, public val files: String?, public val addedAtMillis: Long) {
+    override fun toString(): String = "TorrentListed"
+}
 
 @Dao
 public interface TorrentDao {
