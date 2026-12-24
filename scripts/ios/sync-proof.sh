@@ -1,5 +1,6 @@
 #!/bin/sh
-# Proves on a booted simulator that the installed debug app's device sync works over its own TLS sockets (docs/sync.md, ADR 0007): two
+# Proves on a booted simulator that the installed debug app's device sync works over its own TLS sockets (docs/sync.md, ADR 0007): the app
+# finds a device the Mac announces with Bonjour, loses it when it goes, and announces itself; two
 # identities in the app exchange bytes, time out and close as the other platforms' sockets do; the app dials Java's TLS, which Android and the
 # desktop use, and takes a connection from it; a client with no certificate or with TLS 1.2 alone is refused; and two device sync services pair
 # and pass a setting each way, and one carries the other's requests to a public server while its relay is on, and to nothing else. The app prints each part (iosApp's SyncProof.kt); the log and a screenshot are left in <out dir>.
@@ -48,7 +49,11 @@ PY
 server=$!
 java "$peer" serve "$java_port" "$keys/device.p12" > "$out/proof-sync.java" 2>&1 &
 served=$!
-trap 'kill "$server" "$served" 2>/dev/null || true' EXIT
+dns-sd -P proof-mac _tyba._tcp local 49877 proof-mac.local 192.0.2.7 id=proof-mac 'name=Mac proof' > "$out/proof-sync.announced" 2>&1 &
+announced=$!
+dns-sd -L tyba-proof-ios _tyba._tcp local > "$out/proof-sync.seen" 2>&1 &
+seen=$!
+trap 'kill "$server" "$served" "$announced" "$seen" 2>/dev/null || true' EXIT
 tries=0
 until grep -q '^listening' "$out/proof-sync.java"; do
     tries=$((tries + 1))
@@ -60,6 +65,16 @@ done
 xcrun simctl terminate "$udid" "$bundle" 2>/dev/null || true
 launched=$(xcrun simctl launch --stdout="$log" --stderr="$out/proof-sync.err" "$udid" "$bundle" -proof-sync "$silent" "$java_port")
 echo "$launched"
+
+if await '^proof: found the announced device' 90; then
+    tries=0
+    until grep -q 'id=proof-ios' "$out/proof-sync.seen" || [ "$tries" -ge 20 ]; do
+        tries=$((tries + 1))
+        sleep 1
+    done
+    grep -q ':49876 ' "$out/proof-sync.seen" && grep 'id=proof-ios' "$out/proof-sync.seen" | grep -q 'name=iOS' || miss "the Mac does not see what the app announces"
+fi
+kill "$announced" 2>/dev/null || true
 
 if await '^proof: listening=' 240; then
     port=$(sed -n 's/^proof: listening=//p' "$log")
@@ -76,7 +91,7 @@ xcrun simctl io "$udid" screenshot "$out/proof-sync.png" || true
 
 grep '^proof: ' "$log" || true
 cat "$out/proof-sync.java"
-for part in sockets limits probe dial-java relay pairing java-dials; do
+for part in discovery sockets limits probe dial-java relay pairing java-dials; do
     grep -q "^proof: passed=$part\$" "$log" || miss "$part"
 done
 ! grep -q '^tyba: uncaught' "$log" || miss "an error nobody caught"

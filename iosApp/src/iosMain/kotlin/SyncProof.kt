@@ -10,7 +10,9 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.runCatchingExceptions
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.di.sharedLogicModules
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.DarwinNetworkEngine
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefStore
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.BonjourDiscovery
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.DeviceIdentity
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.Found
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.IosSyncSockets
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.PairingState
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.PeerAddress
@@ -35,6 +37,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.mapNotNull
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
+import kotlinx.coroutines.withTimeoutOrNull
 import okio.IOException
 import okio.Path
 import okio.use
@@ -46,6 +49,9 @@ import platform.UIKit.UIViewController
 private const val HOST = "127.0.0.1"
 private const val TIMEOUT_MILLIS = 5_000
 private const val SHORT_MILLIS = 300
+
+/** What this device announces; the script announces the next one. Nothing listens there. */
+private const val ANNOUNCED_PORT = 49_876
 
 /** More than a TLS record and a socket buffer hold. */
 private const val LARGE = 3_000_000
@@ -59,7 +65,7 @@ private val WAIT = 60.seconds
 internal class SyncProofPeers(val silent: Int, val java: Int)
 
 /**
- * Proves the TLS sockets of device sync (ADR 0007) between two identities in this process and against Java's, and that two device sync
+ * Proves that Bonjour finds and announces a device, the TLS sockets of device sync (ADR 0007) between two identities in this process and against Java's, and that two device sync
  * services pair over them, pass a setting and carry each other's requests, for the simulator job of `ios.yml`, which reads the lines it prints.
  */
 internal fun syncProofScreen(koin: Koin, peers: SyncProofPeers): UIViewController {
@@ -67,6 +73,7 @@ internal fun syncProofScreen(koin: Koin, peers: SyncProofPeers): UIViewControlle
     return ComposeUIViewController {
         LaunchedEffect(Unit) {
             withContext(Dispatchers.IO) {
+                prove("discovery") { proveDiscovery() }
                 prove("sockets") { proveSockets() }
                 prove("limits") { proveLimits() }
                 prove("probe") { proveProbe(peers.silent) }
@@ -77,6 +84,22 @@ internal fun syncProofScreen(koin: Koin, peers: SyncProofPeers): UIViewControlle
             }
             println("proof: done")
         }
+    }
+}
+
+/** The script announces a device at an address of the documentation (RFC 5737), and reads what this one announces. */
+private suspend fun proveDiscovery() {
+    val discovery = BonjourDiscovery()
+    discovery.start("proof-ios", "iOS proof", ANNOUNCED_PORT)
+    try {
+        val found = withTimeoutOrNull(WAIT) { discovery.found.first { l -> l.any { it.deviceId == "proof-mac" } } }.orEmpty()
+        val mac = found.firstOrNull { it.deviceId == "proof-mac" } ?: error("nothing found, refused=${discovery.refused.value}")
+        check(mac == Found("proof-mac", "Mac proof", listOf("192.0.2.7"), ANNOUNCED_PORT + 1)) { "found $mac" }
+        check(found.none { it.deviceId == "proof-ios" }) { "this device found itself" }
+        println("proof: found the announced device")
+        withTimeout(WAIT) { discovery.found.first { l -> l.none { it.deviceId == "proof-mac" } } }
+    } finally {
+        discovery.stop()
     }
 }
 

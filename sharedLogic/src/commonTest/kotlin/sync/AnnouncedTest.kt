@@ -9,8 +9,7 @@ import kotlin.test.assertTrue
 class AnnouncedTest {
     private val lan = LocalNet(resolveLiteral("192.168.1.2"), 24, vpn = false)
 
-    private fun announced(id: String?, vararg hosts: String, name: String? = "Desk", port: Int = 47110) =
-        Announced(listOfNotNull(id?.let { "id" to it }, name?.let { "name" to it }).toMap(), "tyba-$id", port, hosts.map(::resolveLiteral))
+    private fun announced(id: String?, vararg hosts: String, name: String? = "Desk", port: Int = 47110) = Announced(listOfNotNull(id?.let { "id" to it }, name?.let { "name" to it }).toMap(), "tyba-$id", port, hosts.map(::resolveLiteral))
 
     @Test fun aRecordReadsBackAsItWasWritten() {
         val entries = mapOf("id" to "ab12", "name" to "Área de trabalho = 1", "empty" to "")

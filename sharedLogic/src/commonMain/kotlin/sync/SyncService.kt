@@ -292,6 +292,9 @@ public class SyncService(
 
     public val found: StateFlow<List<Found>> get() = discovery.found
 
+    /** Whether the person has not let the app use the local network ([Discovery.refused]). */
+    public val localNetworkRefused: StateFlow<Boolean> get() = discovery.refused
+
     private val _discovering = MutableStateFlow(false)
 
     /** Whether mDNS started; false while sync is off or when it failed to start. */
