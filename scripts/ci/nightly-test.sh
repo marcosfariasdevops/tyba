@@ -109,23 +109,50 @@ report "[$other]" failure "$create"
 for conclusion in failure cancelled timed_out; do report "[$other,$own]" "$conclusion" "issue comment 7"; done
 report unreadable failure ""
 
-# repeat <attempt> <the run's jobs as JSON> <the output> <the gh calls that write>
+# repeat <the output> <how many times the failed jobs start again> <attempt>=<conclusion>:<its jobs as JSON>...
+# Each attempt after the first shows only once the one before it was started again, after looks that do not find it ended yet
 repeat() {
-    : > "$NIGHTLY_STATE/gh-calls"
-    got=$(PATH="$NIGHTLY_STATE/repeat:$PATH" GH_REPO=owner/repo JOBS="{\"jobs\":[$2]}" GH_CALLS="$NIGHTLY_STATE/gh-calls" \
-        sh scripts/ci/nightly.sh repeat 42 "$1" 2>&1) || got="exit $?"
-    calls=$(cat "$NIGHTLY_STATE/gh-calls")
-    if [ "$got" != "$3" ] || [ "$calls" != "$4" ]; then
-        printf 'FAIL repeat attempt %s of %s\n  want: %s, %s\n  got:  %s, %s\n' "$1" "$2" "$3" "$4" "$got" "$calls"
+    want=$1 want_calls=$2
+    shift 2
+    run=$(mktemp -d "$NIGHTLY_STATE/run.XXXXXX")
+    echo "${1%%=*}" > "$run/attempt"
+    for a; do
+        b=${a#*=}
+        echo "${b%%:*}" > "$run/conclusion.${a%%=*}"
+        echo "{\"jobs\":[${b#*:}]}" > "$run/jobs.${a%%=*}"
+    done
+    touch "$run/calls" "$run/looks"
+    got=$(PATH="$NIGHTLY_STATE/repeat:$PATH" GH_REPO=owner/repo GH_RUN="$run" REPEAT_INTERVAL=0 \
+        timeout 20 sh scripts/ci/nightly.sh repeat 42 2> /dev/null) || got="exit $?"
+    calls=$(wc -l < "$run/calls")
+    if [ "$got" != "$want" ] || [ "$calls" -ne "$want_calls" ]; then
+        printf 'FAIL repeat %s\n  want: %s, %s repeats\n  got:  %s, %s repeats\n' "$*" "$want" "$want_calls" "$got" "$calls"
         failed=1
     fi
 }
 mkdir -p "$NIGHTLY_STATE/repeat"
 cat > "$NIGHTLY_STATE/repeat/gh" <<'EOF'
 #!/bin/sh
+cd "$GH_RUN" || exit 1
+attempt=$(cat attempt)
 case "$*" in
-    *"-X POST"*) echo "$4" >> "$GH_CALLS" ;;
-    *) while [ "$1" != --jq ]; do shift; done; printf '%s' "$JOBS" | jq -r "$2" ;;
+    "api -X POST repos/owner/repo/actions/runs/42/rerun-failed-jobs")
+        echo again >> calls
+        echo $((attempt + 1)) > attempt
+        # the looks after a repeat: the old attempt still, a failed request, a running attempt
+        printf 'stale\nerror\nrunning\n' >> looks ;;
+    "api repos/owner/repo/actions/runs/42/jobs?per_page=100 --jq "*) jq -r "$4" "jobs.$attempt" ;;
+    "api repos/owner/repo/actions/runs/42 --jq "*)
+        look=$(head -n 1 looks)
+        sed -i 1d looks
+        case $look in
+            error) exit 1 ;;
+            running) run="{\"run_attempt\":$attempt,\"status\":\"in_progress\",\"conclusion\":null}" ;;
+            stale) run="{\"run_attempt\":$((attempt - 1)),\"status\":\"completed\",\"conclusion\":\"failure\"}" ;;
+            *) run="{\"run_attempt\":$attempt,\"status\":\"completed\",\"conclusion\":\"$(cat "conclusion.$attempt")\"}" ;;
+        esac
+        echo "$run" | jq -r "$4" ;;
+    *) exit 99 ;;
 esac
 EOF
 chmod +x "$NIGHTLY_STATE/repeat/gh"
@@ -134,12 +161,14 @@ green='{"conclusion":"success","runner_id":7,"steps":[{}]}'
 red='{"conclusion":"failure","runner_id":7,"steps":[{}]}'
 stopped='{"conclusion":"cancelled","runner_id":7,"steps":[{}]}'
 left_out='{"conclusion":"skipped","runner_id":0,"steps":[]}'
-again=repos/owner/repo/actions/runs/42/rerun-failed-jobs
-repeat 1 "$green,$lost" repeated=true "$again"
-repeat 3 "$lost,$red" repeated=true "$again"
-repeat 4 "$green,$lost" repeated=false ""
-repeat 1 "$green,$red" repeated=false ""
-repeat 1 "$stopped,$left_out" repeated=false ""
+repeat conclusion=success 1 "1=failure:$green,$lost" "2=success:$green"
+repeat conclusion=success 2 "1=failure:$lost,$red" "2=failure:$lost" "3=success:$green"
+repeat conclusion=failure 3 "1=failure:$lost" "2=failure:$lost" "3=failure:$lost" "4=failure:$lost"
+repeat conclusion=failure 1 "1=failure:$lost" "2=failure:$red"
+repeat conclusion=cancelled 1 "1=failure:$lost" "2=cancelled:$lost"
+repeat conclusion=failure 0 "1=failure:$green,$red"
+repeat conclusion=failure 0 "1=failure:$stopped,$left_out"
+repeat conclusion=failure 0 "4=failure:$green,$lost"
 
 [ $failed = 0 ] && echo "nightly.sh: all cases pass"
 exit $failed
