@@ -16,6 +16,7 @@ import platform.AVFoundation.AVLayerVideoGravityResizeAspectFill
 import platform.AVFoundation.AVMetadataMachineReadableCodeObject
 import platform.AVFoundation.AVMetadataObjectTypeQRCode
 import platform.CoreGraphics.CGRectZero
+import platform.UIKit.UIColor
 import platform.UIKit.UIInterfaceOrientationLandscapeLeft
 import platform.UIKit.UIInterfaceOrientationLandscapeRight
 import platform.UIKit.UIInterfaceOrientationPortraitUpsideDown
@@ -50,6 +51,8 @@ internal class CodeReader(camera: AVCaptureDevice, private val accepts: (String)
         if (session.canAddOutput(output)) {
             session.addOutput(output)
             output.setMetadataObjectsDelegate(delegate, dispatch_get_main_queue())
+            // why: iPadOS otherwise takes the camera away from an app that shares the screen
+            if (session.multitaskingCameraAccessSupported) session.multitaskingCameraAccessEnabled = true
             // why: a type the camera does not offer throws
             if (AVMetadataObjectTypeQRCode in output.availableMetadataObjectTypes) output.metadataObjectTypes = listOf(AVMetadataObjectTypeQRCode)
         }
@@ -69,6 +72,10 @@ private class CameraView(session: AVCaptureSession) : UIView(CGRectZero.readValu
     private val picture = AVCaptureVideoPreviewLayer(session = session).also {
         it.videoGravity = AVLayerVideoGravityResizeAspectFill
         layer.addSublayer(it)
+    }
+
+    init {
+        backgroundColor = UIColor.blackColor
     }
 
     override fun layoutSubviews() {

@@ -28,8 +28,14 @@ internal class CameraScanner private constructor(private val camera: AVCaptureDe
     private fun open(hint: StringResource, accepts: (String) -> Boolean, onText: (String) -> Unit) {
         val presenter = topController() ?: return
         // why: the screen that asked is back before the text reaches it
-        fun close(text: String? = null) = presenter.dismissViewControllerAnimated(true) { text?.let(onText) }
-        val screen = ComposeUIViewController { ScanScreen(camera, hint, accepts, onText = ::close, onClose = ::close) }
+        var closed = false
+        fun close(text: String? = null) {
+            // why: the camera still reads while the screen leaves, and a code seen after the person closed it is not wanted any more
+            if (closed) return
+            closed = true
+            presenter.dismissViewControllerAnimated(true) { text?.let(onText) }
+        }
+        val screen = ComposeUIViewController { ScanScreen(camera, hint, accepts, onText = ::close, onClose = { close() }) }
         screen.modalPresentationStyle = UIModalPresentationFullScreen
         presenter.presentViewController(screen, animated = true, completion = null)
     }

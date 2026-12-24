@@ -4,10 +4,15 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.Button
@@ -16,7 +21,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
@@ -28,8 +32,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.viewinterop.UIKitInteropProperties
 import androidx.compose.ui.viewinterop.UIKitView
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Spacing
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.TybaTheme
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.common_cancel
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.scan_open_settings
@@ -48,7 +54,7 @@ import platform.darwin.dispatch_get_main_queue
 
 /** [camera]'s picture under a [hint], until a code that [accepts] takes is read; without the permission, the way to give it. */
 @Composable
-internal fun ScanScreen(camera: AVCaptureDevice, hint: StringResource, accepts: (String) -> Boolean, onText: (String) -> Unit, onClose: () -> Unit) = MaterialTheme(darkColorScheme()) {
+internal fun ScanScreen(camera: AVCaptureDevice, hint: StringResource, accepts: (String) -> Boolean, onText: (String) -> Unit, onClose: () -> Unit) = TybaTheme {
     var allowed by remember { mutableStateOf<Boolean?>(null) }
     DisposableEffect(Unit) {
         AVCaptureDevice.requestAccessForMediaType(AVMediaTypeVideo) { granted -> dispatch_async(dispatch_get_main_queue()) { allowed = granted } }
@@ -59,7 +65,7 @@ internal fun ScanScreen(camera: AVCaptureDevice, hint: StringResource, accepts: 
             true -> {
                 Preview(camera, accepts, onText)
                 Surface(Modifier.align(Alignment.BottomCenter).fillMaxWidth(), color = MaterialTheme.colorScheme.scrim.copy(alpha = HINT_ALPHA), contentColor = MaterialTheme.colorScheme.onSurface) {
-                    Text(stringResource(hint), Modifier.safeDrawingPadding().padding(Spacing.lg), textAlign = TextAlign.Center)
+                    Text(stringResource(hint), Modifier.windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom)).padding(Spacing.lg), textAlign = TextAlign.Center)
                 }
             }
 
@@ -80,7 +86,8 @@ internal fun ScanScreen(camera: AVCaptureDevice, hint: StringResource, accepts: 
     }
 }
 
-private const val HINT_ALPHA = 0.6f
+// why: the hint stays readable over a white picture
+private const val HINT_ALPHA = 0.7f
 
 @Composable
 private fun Preview(camera: AVCaptureDevice, accepts: (String) -> Boolean, onText: (String) -> Unit) {
@@ -90,7 +97,12 @@ private fun Preview(camera: AVCaptureDevice, accepts: (String) -> Boolean, onTex
         onDispose(reader::stop)
     }
     val description = stringResource(CoreRes.string.scan_preview_description)
-    UIKitView(factory = reader::view, modifier = Modifier.fillMaxSize().semantics { contentDescription = description })
+    UIKitView(
+        factory = reader::view,
+        modifier = Modifier.fillMaxSize().semantics { contentDescription = description },
+        // why: the close button lies over it and takes the touches
+        properties = UIKitInteropProperties(isInteractive = false, isNativeAccessibilityEnabled = false),
+    )
 }
 
 private fun openAppSettings() {
