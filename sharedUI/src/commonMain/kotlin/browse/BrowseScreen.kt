@@ -79,6 +79,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.ScrollToTopOnReselect
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SearchField
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SettingsCategory
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SfwAction
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.SfwItem
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.SfwToggle
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SourceBadge
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ViewOptions
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.atLeastMedium
@@ -264,7 +266,7 @@ internal fun BrowseScreen(session: BrowseViewModel, onPlay: (PlayItem) -> Unit) 
         actions = { width ->
             SfwAction(state.sfw, session::setSfw)
             val manage = if (!view.provisional && !view.state.hidden && type != null) ({ managing = true }) else null
-            BrowseActions(state.density, width, manage) { session.setDensity(LayoutScreen.BROWSE, it) }
+            BrowseActions(state.density, width, manage, state.sfw, session::setSfw) { session.setDensity(LayoutScreen.BROWSE, it) }
         },
         header = {
             BrowseTypeBar(view.state.types, type, {
@@ -306,7 +308,7 @@ internal fun BrowseScreen(session: BrowseViewModel, onPlay: (PlayItem) -> Unit) 
 
 /** Browse's own actions: Manage shelves ([onManage], null while nothing can be pinned) beside the overflow that holds View; on a compact window the overflow has both, which leaves the bar to the search. */
 @Composable
-internal fun BrowseActions(density: FeedDensity, width: Dp, onManage: (() -> Unit)?, onDensity: (FeedDensity) -> Unit) {
+internal fun BrowseActions(density: FeedDensity, width: Dp, onManage: (() -> Unit)?, sfw: SfwToggle = SfwToggle(), onSfw: (Boolean) -> Unit = {}, onDensity: (FeedDensity) -> Unit) {
     var view by remember { mutableStateOf(false) }
     val beside = LocalShell.current.window.atLeastMedium
     val manage = stringResource(Res.string.browse_manage)
@@ -322,6 +324,10 @@ internal fun BrowseActions(density: FeedDensity, width: Dp, onManage: (() -> Uni
             OverflowItem(stringResource(CoreRes.string.feed_view), viewIcon(density)) {
                 close()
                 view = true
+            }
+            SfwItem(sfw) { on ->
+                close()
+                onSfw(on)
             }
         }
         if (view) ViewOptions(LayoutScreen.BROWSE, density, width, onDensity, { view = false })

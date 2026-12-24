@@ -287,7 +287,7 @@ internal fun BrowseTypeBar(types: List<ContentType>, picked: ContentType?, onPic
         ),
         modifier.padding(top = Spacing.xs),
         more = { hidden ->
-            MoreMediaMenu("browse-type-more") { close ->
+            MoreMediaMenu("browse-type-more", hidden.isNotEmpty()) { close ->
                 hidden.filterIsInstance<ContentType>().forEach { t ->
                     DropdownMenuItem(
                         { Text(browseTypeName(t)) },

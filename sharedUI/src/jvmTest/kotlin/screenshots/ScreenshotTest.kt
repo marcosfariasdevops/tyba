@@ -22,9 +22,11 @@ import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.click
+import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasAnyDescendant
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.hasScrollToNodeAction
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
@@ -196,6 +198,8 @@ class ScreenshotTest {
 
     private fun ComposeUiTest.open(label: String, description: Boolean = false) {
         val matcher = if (description) hasContentDescription(label) else hasText(label)
+        // why: a bar draws its buttons once the settings are read, off the main thread
+        waitUntil(timeoutMillis = 10_000) { onAllNodes(matcher and hasClickAction()).fetchSemanticsNodes().isNotEmpty() }
         onAllNodes(matcher and hasClickAction()).onFirst().performClick()
         waitForIdle()
     }
@@ -379,13 +383,16 @@ class ScreenshotTest {
     private fun ComposeUiTest.pickFamily(family: String, list: String = "feed") {
         waitUntil(timeoutMillis = 10_000) { onAllNodesWithTag("$list-media-more").fetchSemanticsNodes().isNotEmpty() || onAllNodesWithTag("$list-media-$family").fetchSemanticsNodes().isNotEmpty() }
         if (onAllNodesWithTag("$list-media-$family").fetchSemanticsNodes().isEmpty()) clickTag("$list-media-more")
+        waitUntil(timeoutMillis = 10_000) { onAllNodesWithTag("$list-media-$family").fetchSemanticsNodes().isNotEmpty() }
+        // why: beside the views' chip a phone's media chips scroll; a chip of the More menu has nothing to scroll
+        if (onAllNodes(hasTestTag("$list-media-$family") and hasAnyAncestor(hasScrollAction())).fetchSemanticsNodes().isNotEmpty()) onNodeWithTag("$list-media-$family").performScrollTo()
         clickTag("$list-media-$family")
     }
 
     /** Every family in one list: the row's overflow, and each family's artwork shape and name. */
     @Test fun feedFamilies() = everyClass("feed-families", ::seedFamilies) { waitUntil(timeoutMillis = 10_000) { onAllNodesWithTag("feed-media-SERIES").fetchSemanticsNodes().isNotEmpty() || onAllNodesWithTag("feed-media-more").fetchSemanticsNodes().isNotEmpty() } }
 
-    @Test fun feedFamiliesMore() = listOf(false, true).forEach { shot(Width.COMPACT, it, "feed-families-more", ::seedFamilies) { clickTag("feed-media-more") } }
+    @Test fun feedFamiliesMore() = listOf(false, true).forEach { shot(Width.MEDIUM, it, "feed-families-more", ::seedFamilies, 700) { clickTag("feed-media-more") } }
 
     @Test fun feedMediaSeries() = everyClass("feed-media-series", ::seedFamilies) { pickFamily("SERIES") }
 
@@ -606,18 +613,16 @@ class ScreenshotTest {
         val old = views.create(ViewSurface.COLLECTION, "Old reading list", ViewQuery(listOf(ViewFacet(FacetKind.WORK_TAG.name, "Reading club"))))
         // why: the fixed clock makes both the same age, and then their random ids would order them
         views.reorder(ViewSurface.COLLECTION, listOf(calm, old))
-        // why: the button that picks a view is not on a compact window
         views.setStartView(ViewSurface.COLLECTION, calm)
     }) {
         open(s(Res.string.nav_library))
         pickFamily("COMICS", list = "collection")
-        clickTag("collection-views-active")
+        clickTag("collection-views-action")
     }
 
     /** The Feed's saved views in their dialog: one pinned to open first, one whose source is gone. */
     @Test fun feedManageViews() = everyClass("feed-manage-views", { graph, _ -> seedFeedViews(graph) }) {
-        // why: the shown view's chip opens the same menu at every width, while the button is not on a compact window
-        clickTag("feed-views-active")
+        clickTag("feed-views-action")
         open(s(CoreRes.string.views_manage))
     }
 
