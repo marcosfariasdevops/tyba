@@ -5,6 +5,7 @@ import okio.IOException
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 
@@ -12,12 +13,14 @@ import kotlin.test.assertNull
 class JointMediaTest {
     private val asked = mutableListOf<String>()
     private val failing = mutableSetOf<String>()
+    private val closed = mutableSetOf<String>()
 
     /** What each channel published, newest first, by the time of each post. */
     private val sent = mutableMapOf<String, List<Long>>()
 
     private val joint = JointMedia({ sent.keys.toList() }) { id, filter, oldestFirst, cursor ->
         asked += "$id $filter $cursor"
+        if (id in closed) throw Left()
         if (id in failing) throw IOException("$id is closed")
         val all = sent.getValue(id).let { if (oldestFirst) it.reversed() else it }
         val from = cursor?.toInt() ?: 0
@@ -54,10 +57,10 @@ class JointMediaTest {
         assertNotNull(first.nextCursor)
     }
 
-    @Test fun aChannelThatFailsIsLeftOutOfTheRest() = runTest {
-        sent["closed"] = listOf(9L)
+    @Test fun aChannelThatLetsNobodyInIsLeftOutOfTheRest() = runTest {
+        sent["left"] = listOf(9L)
         sent["harbor"] = listOf(8L, 7L)
-        failing += "closed"
+        closed += "left"
         assertEquals(listOf(8L, 7L), everything())
     }
 
@@ -69,11 +72,55 @@ class JointMediaTest {
         assertEquals(listOf(8L, 7L), everything())
     }
 
+    @Test fun oneThatFailsFurtherDownIsAskedAgainOnceTheOthersEnd() = runTest {
+        sent["harbor"] = (300L downTo 201L).toList()
+        sent["buses"] = (300L downTo 261L).toList()
+        val first = joint.page(MediaFilter.VIDEOS, oldestFirst = false, cursor = null)
+        failing += "harbor"
+        val second = joint.page(MediaFilter.VIDEOS, oldestFirst = false, first.nextCursor)
+        assertNotNull(second.nextCursor)
+        assertFailsWith<IOException> { joint.page(MediaFilter.VIDEOS, oldestFirst = false, second.nextCursor) }
+        failing.clear()
+        val rest = joint.page(MediaFilter.VIDEOS, oldestFirst = false, second.nextCursor)
+        assertEquals(140, (first.posts + second.posts + rest.posts).distinctBy { it.id }.size)
+        assertNull(rest.nextCursor)
+    }
+
+    @Test fun oneWithNothingDoesNotHideThatTheOthersFail() = runTest {
+        sent["quiet"] = emptyList()
+        sent["harbor"] = listOf(8L)
+        failing += "harbor"
+        assertFailsWith<IOException> { everything() }
+    }
+
+    @Test fun aChannelThatLetsNobodyInDoesNotHoldTheOthers() = runTest {
+        sent["left"] = listOf(9L)
+        sent["quiet"] = emptyList()
+        closed += "left"
+        assertEquals(emptyList(), everything())
+        sent["harbor"] = listOf(8L)
+        failing += "harbor"
+        assertFalse(assertFailsWith<IOException> { everything() } is ChannelClosed)
+    }
+
+    @Test fun aRefreshThatFailsLeavesTheListWhereItWas() = runTest {
+        sent["harbor"] = (100L downTo 1L).toList()
+        val first = joint.page(MediaFilter.VIDEOS, oldestFirst = false, cursor = null)
+        failing += "harbor"
+        assertFailsWith<IOException> { joint.page(MediaFilter.VIDEOS, oldestFirst = false, cursor = null) }
+        failing.clear()
+        assertEquals(40L, joint.page(MediaFilter.VIDEOS, oldestFirst = false, first.nextCursor).posts.first().publishedAtMillis)
+    }
+
     @Test fun noChannelsHaveNothing() = runTest {
         val page = joint.page(MediaFilter.ALL, oldestFirst = false, cursor = null)
         assertEquals(emptyList(), page.posts)
         assertNull(page.nextCursor)
     }
+
+    private class Left :
+        IOException("the account left it"),
+        ChannelClosed
 
     private companion object {
         const val SIZE = 30
