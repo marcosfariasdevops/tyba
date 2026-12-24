@@ -189,7 +189,7 @@ fun pageProgress(e: HistoryEntry?): String? {
     return stringResource(CoreRes.string.reader_page_progress, label.page, label.count)
 }
 
-/** "12:30": [timeProgress] without the length, for a row whose thumbnail shows it. */
+/** "12:30": where a timed entry stopped, without its length, for a row whose thumbnail shows it. */
 fun timePosition(e: HistoryEntry?): String? = e?.progress?.resumeMillis?.takeIf { it > 0 }?.let { duration(it / 1000) }
 
 /**
@@ -208,11 +208,11 @@ fun entryPlace(e: HistoryEntry?, lengthSeconds: Long? = null): String? {
     }
 }
 
-/** "25 min left": what is still to go of an entry begun, or where it is while its length is not known; null for one not begun. */
+/** "25 min left": what is still to go of an entry begun, or where it is while its length is not known; null for one not begun, and for one that is not measured in time. */
 @Composable
 fun timeLeft(seen: HistoryEntry?, lengthSeconds: Long? = null): String? {
     // why: a position under a second reads as 0:00, an entry opened and not begun
-    if (seen == null || seen.positionMillis < 1000) return null
+    if (seen == null || seen.type.measure != Measure.TIME || seen.positionMillis < 1000) return null
     val length = seen.durationMillis?.takeIf { it > 0 } ?: lengthSeconds?.takeIf { it > 0 }?.let { it * 1000 } ?: return duration(seen.positionMillis / 1000)
     return timeLeftText(length - seen.positionMillis)
 }

@@ -51,6 +51,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.Thumbnail
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Tip
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.begunFraction
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.entryLabel
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.entryPlace
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.masked
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.pageProgress
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberThumbnailCandidates
@@ -163,5 +164,5 @@ private val CARD_WIDTH = 274.dp
 @Composable
 private fun entryLine(work: TrackedWork, last: HistoryEntry): String {
     val entry = entryLabel(Terms.of(work.type), last.entry?.section, last.entry?.number) ?: last.title
-    return if (last.finished) stringResource(Res.string.tracking_continue_after, entry) else listOfNotNull(entry, pageProgress(last) ?: timeLeft(last)).joinToString(" · ")
+    return if (last.finished) stringResource(Res.string.tracking_continue_after, entry) else listOfNotNull(entry, pageProgress(last) ?: entryPlace(last)).joinToString(" · ")
 }

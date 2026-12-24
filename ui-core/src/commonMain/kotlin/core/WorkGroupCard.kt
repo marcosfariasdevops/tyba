@@ -127,6 +127,7 @@ fun WorkGroupCard(
             candidates,
             group.contentType,
             m.testTag("card-thumb"),
+            watched = group.primary.status.watched,
             badge = stringResource(family.itemLabel),
             source = group.source,
             aspect = artShape.aspect,
