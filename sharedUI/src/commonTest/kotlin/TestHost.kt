@@ -57,6 +57,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.secrets.SecretVault
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.series.SeriesRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.stream.StreamRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.subscriptions.SubscriptionRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.JsseSyncSockets
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncSockets
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.TrackerConfig
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.TrackingRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.views.SavedViewRepository
@@ -151,12 +153,13 @@ import io.gitlab.marcosfariasdev.tyba.testing.testGraph as coreTestGraph
 internal fun testFixture(
     db: TybaDatabase = testDatabase(),
     secretVault: SecretVault? = null,
+    syncSockets: SyncSockets = JsseSyncSockets(),
     // why: the in-memory database has one connection, so a read on another thread makes the screen's own queries end there too, where waitForIdle does not see them (#1513)
-    newGraph: (TybaDatabase, () -> Long) -> TestGraph = { d, clock -> coreTestGraph(db = d, clock = clock, defaultDispatcher = Dispatchers.Unconfined, secretVault = secretVault) },
+    newGraph: (TybaDatabase, () -> Long) -> TestGraph = { d, clock -> coreTestGraph(db = d, clock = clock, defaultDispatcher = Dispatchers.Unconfined, secretVault = secretVault, syncSockets = syncSockets) },
 ): AppFixture = AppFixture(db, newGraph = newGraph).also { it.graph.koin.declare(it) }
 
 /** The graph of a new [testFixture] over [db], which [fixtureOf] finds again. */
-internal fun testGraph(db: TybaDatabase = testDatabase(), secretVault: SecretVault? = null): TestGraph = testFixture(db, secretVault).graph
+internal fun testGraph(db: TybaDatabase = testDatabase(), secretVault: SecretVault? = null, syncSockets: SyncSockets = JsseSyncSockets()): TestGraph = testFixture(db, secretVault, syncSockets).graph
 
 /** History's ViewModel over [graph], as Koin builds it at the destination (docs/ui.md), with [handle] as its saved state. */
 internal fun testHistoryViewModel(graph: TestGraph, handle: SavedStateHandle = SavedStateHandle()): HistoryViewModel = sectionHistoryViewModel(graph, handle)

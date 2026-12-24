@@ -75,6 +75,18 @@ class BackupDialogsTest : UiTest() {
         assertEquals(BackupSection.entries.toSet() to "long enough", picked)
     }
 
+    @Test fun withoutPasswordBackupsTheDialogSaysSoAndMakesAPlainOne() = runComposeUiTest(900, 1200) {
+        var picked: Pair<Set<BackupSection>, String?>? = null
+        setContent { TestHost(testGraph()) { BackupSectionsDialog({}, passwords = false) { s, p -> picked = s to p } } }
+        waitForIdle()
+        onNodeWithTag("backup-password").assertIsNotEnabled()
+        onNode(hasText("Backups with a password are not available on this device yet")).assertExists()
+        onNodeWithTag("section-SECRETS").assertIsNotEnabled()
+        onNode(hasText("Back up")).performClick()
+        waitForIdle()
+        assertEquals(DEFAULT_BACKUP_SECTIONS to null, picked)
+    }
+
     @Test fun aWrongPasswordKeepsThePasswordDialogOpenWithTheError() = runComposeUiTest(900, 1200) {
         var opened: String? = null
         setContent {

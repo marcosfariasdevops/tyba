@@ -7,11 +7,14 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -19,6 +22,7 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.waitUntilAtLeastOneExists
 import androidx.compose.ui.test.waitUntilExactlyOneExists
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.FakeSyncSockets
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.NetworkVerdict
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.PairLink
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.PairingState
@@ -92,6 +96,29 @@ class DevicesSettingsTest {
         relay.performClick()
         waitUntil { runBlocking { graph.prefs.pref(RelayOnPref).first() } }
         runBlocking { graph.prefs.set(SyncOnPref, false) }
+    }
+
+    @Test
+    fun withoutSocketsTheCardTheRelayAndTheJoinRowSayTheyAreUnavailable() = runComposeUiTest {
+        val graph = testGraph(syncSockets = FakeSyncSockets(available = false))
+        // why: a stored switch, from a build that had the sockets, must not read as on
+        runBlocking { graph.prefs.set(SyncOnPref, true) }
+        show(graph)
+        onNodeWithTag("sync-on").assertIsOff().assertIsNotEnabled()
+        onNodeWithTag("pair-device").assertDoesNotExist()
+        onNodeWithText("Let my devices stream through this one").performScrollTo().assertIsNotEnabled()
+        onNodeWithText("Join a watch session").performScrollTo().assertIsNotEnabled()
+        onNodeWithText("Watch together is not available on this device yet").assertExists()
+        onAllNodesWithText("Device sync and pairing are not available on this device yet").assertCountEquals(2)
+    }
+
+    @Test
+    fun anOpenedLinkWithoutSocketsSaysPairingIsUnavailable() = runComposeUiTest {
+        val graph = testGraph(syncSockets = FakeSyncSockets(available = false))
+        showPair(graph, PairRequest(phoneLink, scanned = true))
+        waitUntilExactlyOneExists(hasText("Device sync and pairing are not available on this device yet"), 5_000)
+        onNodeWithTag("pair-check").assertDoesNotExist()
+        onNodeWithText("Try again").assertDoesNotExist()
     }
 
     @Test
