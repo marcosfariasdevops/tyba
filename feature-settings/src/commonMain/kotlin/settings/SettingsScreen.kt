@@ -208,7 +208,7 @@ fun SettingsScreen(
                             // why: the bar leaves its actions half the margin; with none the field ends as far from the edge as it starts
                             Spacer(Modifier.width(Spacing.sm))
                         }
-                        CategoryList(category.takeIf { pane.twoPane }, listScroll, maxOf(Spacing.sm, pane.handleReach)) { c ->
+                        CategoryList(category.takeIf { pane.twoPane }, listScroll, maxOf(Spacing.lg, pane.handleReach)) { c ->
                             if (c != category || !pane.twoPane) onSection(c.sections.first())
                         }
                     }
@@ -290,7 +290,7 @@ private fun CategoryList(picked: SettingsCategory?, scroll: ScrollState, end: Dp
             false
         },
     ) {
-        Column(Modifier.fillMaxSize().verticalScroll(scroll).padding(start = Spacing.sm, top = Spacing.sm, end = end, bottom = Spacing.lg).then(if (picked == null) Modifier else Modifier.selectableGroup()), Arrangement.spacedBy(Spacing.md)) {
+        Column(Modifier.fillMaxSize().verticalScroll(scroll).padding(start = Spacing.lg, top = Spacing.sm, end = end, bottom = Spacing.lg).then(if (picked == null) Modifier else Modifier.selectableGroup()), Arrangement.spacedBy(Spacing.md)) {
             CategoryGroup.entries.forEach { group ->
                 SectionGroup(label = stringResource(group.title)) {
                     SettingsCategory.entries.filter { it.group == group }.forEach { c ->
