@@ -17,7 +17,6 @@ import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.grid.GridCells
-import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
@@ -30,7 +29,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.MenuBook
 import androidx.compose.material.icons.filled.AutoStories
 import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.ExpandLess
 import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.Headphones
@@ -40,8 +38,6 @@ import androidx.compose.material.icons.filled.MusicNote
 import androidx.compose.material.icons.filled.PushPin
 import androidx.compose.material.icons.filled.VideoLibrary
 import androidx.compose.material.icons.outlined.PushPin
-import androidx.compose.material3.AssistChip
-import androidx.compose.material3.AssistChipDefaults
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
@@ -67,7 +63,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.customActions
@@ -82,8 +77,6 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.Capability
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.FeedDensity
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.browse.BROWSE_TYPE_ORDER
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.browse.BrowseShelfLabelsPref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.browse.BrowseShelvesPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.browse.CatalogSource
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.browse.CatalogState
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.browse.FeedState
@@ -91,7 +84,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.browse.ShelfLabel
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.browse.ShelfPin
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.DeviceState
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Subscription
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.distractions.HideExploreFeedsPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.BrowseSource
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ExtensionRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.HiddenBy
@@ -147,8 +139,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.browse_manage_hint
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.browse_manage_pinned
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.browse_more_sections_title
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.browse_open_source
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.browse_pin
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.browse_pin_hint
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.browse_sections
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.browse_see_all
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.browse_type_audiobook
@@ -158,10 +148,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.browse_type_live
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.browse_type_music
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.browse_type_podcast
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.browse_type_video
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.browse_unpin
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.distractions_explore_hidden
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.explore_empty
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.nav_browse
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.common_done
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.common_move_down
@@ -182,7 +170,10 @@ internal class CatalogView(
     val provisional: Boolean = false,
     val retrySource: (String) -> Unit = {},
     val retryShelf: (ShelfPin) -> Unit = {},
-)
+) {
+    /** Whether there are shelves to manage: not while the catalog loads, with Explore feeds hidden, or without a source that offers any. */
+    val shelvesCanChange: Boolean get() = !provisional && !state.hidden && state.types.isNotEmpty()
+}
 
 // why: the edits run on the session scope, so a pin made as a page closes still lands; while loading the view is provisional (no edits).
 @Composable
@@ -344,11 +335,11 @@ private val HEADER_HEIGHT = 48.dp
 /** Material's horizontal padding of a text button. */
 private val TEXT_BUTTON_INSET = 12.dp
 
-/** The pin toggle of a section: filled and primary while pinned. */
+/** The pin toggle of a section or a source, called [label]: filled and primary while pinned. */
 @Composable
-internal fun PinButton(pinned: Boolean, onToggle: () -> Unit) = IconAction(
+internal fun PinButton(pinned: Boolean, label: String, onToggle: () -> Unit) = IconAction(
     if (pinned) Icons.Default.PushPin else Icons.Outlined.PushPin,
-    stringResource(if (pinned) Res.string.browse_unpin else Res.string.browse_pin),
+    label,
     onToggle,
     tint = if (pinned) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
 )
@@ -356,7 +347,7 @@ internal fun PinButton(pinned: Boolean, onToggle: () -> Unit) = IconAction(
 /** How many rows of a list shelf show before "See all" (per list column). */
 internal const val LIST_SHELF_ROWS = 4
 
-/** The space between two cards of a shelf or two source cards. */
+/** The space between two cards of a shelf. */
 @Composable
 @ReadOnlyComposable
 internal fun shelfGap(): Dp = if (LocalShell.current.window.atLeastMedium) Spacing.lg else Spacing.md
@@ -390,7 +381,7 @@ internal fun fitWidth(room: Dp, least: Dp, gap: Dp): Dp? {
 
 private val MIN_CARD = 96.dp
 
-// why: four fill an expanded window as its four source cards do, and on a phone the next one shows
+// why: four fill an expanded window, and on a phone the next one shows
 private val VIDEO_CARD = 260.dp
 
 /** Keeps a row as tall as the tallest of its cards so far ([tallest] holds one value), so the page under a shelf does not move up and down as titles of one and two lines scroll by. */
@@ -402,7 +393,7 @@ private fun Modifier.keepTallest(tallest: IntArray): Modifier = layout { measura
 
 /** A shelf's items: a scrolling row of cards, or a few list rows when Browse's View is a list. */
 @Composable
-private fun ShelfRow(feed: FeedState, type: ContentType?, env: ShelfEnv, rows: Int = 1, fallbackShape: CardShape = CardShape.LANDSCAPE) {
+private fun ShelfRow(feed: FeedState, type: ContentType?, env: ShelfEnv, fallbackShape: CardShape = CardShape.LANDSCAPE) {
     val density = env.density
     if (density.list) {
         ListShelf(feed, type, env, density, fallbackShape)
@@ -423,20 +414,9 @@ private fun ShelfRow(feed: FeedState, type: ContentType?, env: ShelfEnv, rows: I
     val rowState = rememberLazyListState()
     HorizontalScrollFrame(rowState) {
         LazyRow(Modifier.keepTallest(tallest), rowState, contentPadding = PaddingValues(horizontal = (margin - gap / 2).coerceAtLeast(0.dp))) {
-            // why: a LazyHorizontalGrid inside the page's vertical lazy grid needs a fixed height, and a card's height depends on its text; columns of two cards in a row give the same two-row grid without one
             if (feed.items.isEmpty() && feed.loading) {
                 val skeletonShape = type?.let { cardShape(it) } ?: fallbackShape
-                if (rows == 2) {
-                    items(SKELETON_CARDS) { Column(Modifier.width(colW)) { repeat(2) { SkeletonCard(shape = skeletonShape, cell = shelfCell(cardW, skeletonShape, gap)) } } }
-                } else {
-                    items(SKELETON_CARDS) { Box(Modifier.width(colW)) { SkeletonCard(shape = skeletonShape, cell = shelfCell(cardW, skeletonShape, gap)) } }
-                }
-            } else if (rows == 2) {
-                items(shown.chunked(2), key = { "${it.first().key}/${it.first().item.id}" }) { pair ->
-                    Column(Modifier.width(colW)) {
-                        pair.forEach { sourced -> SourcedEntry(sourced, layout, env, showSource = false, cell = shelfCell(cardW, sourced.item.cardShape, gap), seriesBadge = tellSeries) }
-                    }
-                }
+                items(SKELETON_CARDS) { Box(Modifier.width(colW)) { SkeletonCard(shape = skeletonShape, cell = shelfCell(cardW, skeletonShape, gap)) } }
             } else {
                 items(shown, key = { "${it.key}/${it.item.id}" }) { sourced ->
                     Box(Modifier.width(colW)) { SourcedEntry(sourced, layout, env, showSource = false, cell = shelfCell(cardW, sourced.item.cardShape, gap), seriesBadge = tellSeries) }
@@ -482,7 +462,7 @@ private fun ListShelf(feed: FeedState, type: ContentType?, env: ShelfEnv, densit
 
 /**
  * One pinned section as a shelf: header, its first page as a row of cards (a few list rows when Browse's View is a list), loading skeletons and errors in place. [onOpenSource] makes the source beside the title
- * a link to its page; [pinToggle] (a source page) adds the pin toggle.
+ * a link to its page.
  */
 @Composable
 internal fun Shelf(
@@ -491,9 +471,6 @@ internal fun Shelf(
     env: ShelfEnv,
     onOpenSection: () -> Unit,
     onOpenSource: (() -> Unit)? = null,
-    showSource: Boolean = true,
-    pinToggle: Boolean = false,
-    rows: Int = 1,
     extensions: ExtensionRepository? = null,
     device: DeviceState? = null,
 ) {
@@ -525,10 +502,9 @@ internal fun Shelf(
     Column(Modifier.fillMaxWidth()) {
         ShelfHeader(
             title,
-            sourceName.takeIf { showSource && it != title },
+            sourceName.takeIf { it != title },
             onOpenSource,
         ) {
-            if (pinToggle && !view.provisional) PinButton(pin in view.state.pins) { view.toggle(pin) }
             TextButton(onOpenSection) { Text(stringResource(Res.string.browse_see_all)) }
         }
         feed.error?.let { msg ->
@@ -550,7 +526,7 @@ internal fun Shelf(
         } else if (!feed.loading && feed.error == null && feed.items.isEmpty()) {
             Text(stringResource(Res.string.explore_empty), Modifier.padding(horizontal = LocalGridMargin.current, vertical = Spacing.sm), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         } else {
-            ShelfRow(feed, type, env, rows, fallbackShape)
+            ShelfRow(feed, type, env, fallbackShape)
         }
     }
 }
@@ -560,12 +536,12 @@ private const val HOME_SHAPE_KEY = "browse"
 
 /** A shelf before its section is known: the header of a loading shelf and a row of skeleton cards, as a loading shelf shows them; [type] shapes the cards when the page's type is known, else [key]'s last shape. */
 @Composable
-internal fun SkeletonShelf(env: ShelfEnv, type: ContentType? = null, rows: Int = 1, key: String = HOME_SHAPE_KEY) {
+internal fun SkeletonShelf(env: ShelfEnv, type: ContentType? = null, key: String = HOME_SHAPE_KEY) {
     val lastShape = if (env.prefs != null) rememberPref(env.prefs, lastCardShapePref(key)) else null
     val shape = type?.let { cardShape(it) } ?: lastShape?.value ?: CardShape.LANDSCAPE
     Column(Modifier.fillMaxWidth()) {
         ShelfHeader(null, null, null) {}
-        ShelfRow(FeedState(), type, env, rows, shape)
+        ShelfRow(FeedState(), type, env, shape)
     }
 }
 
@@ -610,7 +586,7 @@ internal fun HomeLoading(
     if (state.loading) repeat(2) { SkeletonShelf(env) } else onNone()
 }
 
-/** A type's home: a card per source, then a shelf for each pinned section of the type. With Explore feeds hidden only the source cards show. */
+/** A type's home: the sources that could not be listed, then a shelf for each pinned section of the type. With Explore feeds hidden a line says so in place of the shelves. */
 @Composable
 internal fun TypeHome(
     view: CatalogView,
@@ -622,12 +598,10 @@ internal fun TypeHome(
     extensions: ExtensionRepository? = null,
     device: DeviceState? = null,
 ) {
-    val sources = typeSources(type, view.state.sources)
     val shelves = view.state.shelvesOf(type, view.labels)
     val failed = typeFailedSources(type, view.state.sources)
     Box(Modifier.fillMaxWidth()) {
         LazyVerticalGrid(GridCells.Fixed(1), Modifier.fillMaxWidth(), grid, contentPadding = PaddingValues(bottom = Spacing.xxl)) {
-            if (sources.isNotEmpty()) item(key = "sources", contentType = "sources") { SourceCards(sources, env, onOpenSource) }
             if (failed.isNotEmpty()) item(key = "errors", contentType = "errors") { SourceErrors(failed, env, onRetry = view.retrySource, extensions = extensions, device = device) }
             if (view.state.hidden) {
                 item(key = "hidden", contentType = "note") {
@@ -645,84 +619,11 @@ internal fun TypeHome(
     }
 }
 
-/** The page of one source: header, its unpinned sections as chips that open the section, and its pinned ones as shelves with a pin toggle. */
+/** [ManageShelves] over the sources of [ui], opening on [initial]; nothing while the catalog loads. */
 @Composable
-internal fun SourcePageBody(
-    view: CatalogView,
-    source: CatalogSource,
-    grid: LazyGridState,
-    env: ShelfEnv,
-    extensions: ExtensionRepository? = null,
-    device: DeviceState? = null,
-    onOpenSection: (String) -> Unit,
-) = Column(Modifier.fillMaxWidth()) {
+internal fun ManageShelves(ui: BrowseUiState, view: CatalogView, initial: ContentType?, onDismiss: () -> Unit) {
     val texts = LocalExtensionTexts.current
-    val shell = LocalShell.current
-    val ext = parseSourceKey(source.key).first
-    val pins = view.state.pins.filter { it.sourceKey == source.key }
-    val rest = source.sections.orEmpty().filter { s -> pins.none { it.sectionId == s.id } }
-    if (view.state.hidden) {
-        Text(stringResource(Res.string.distractions_explore_hidden), Modifier.padding(LocalGridMargin.current), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        return@Column
-    }
-    source.error?.let { msg ->
-        val name = env.names[source.key] ?: texts.of(ext, source.key)
-        BrowseInlineError(
-            msg,
-            sourceName = name,
-            needsSetup = source.needsSetup,
-            onOpenSettings = { openExtensionSettings(shell, source.key) },
-            onRetry = { view.retrySource(source.key) },
-            tag = "source-error-${source.key}",
-            errorCause = source.errorCause,
-            extensions = extensions,
-            device = device,
-        )
-    }
-    if (source.sections == null && source.error == null) {
-        Row(Modifier.padding(horizontal = LocalGridMargin.current, vertical = Spacing.xs), horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-            repeat(3) { SkeletonBlock(Modifier.testTag("chip-skeleton").size(width = 96.dp, height = 32.dp), MaterialTheme.shapes.small) }
-        }
-    } else if (rest.isNotEmpty()) {
-        OverflowChipRow(
-            listOf(
-                ChipSegment(
-                    rest.map { s ->
-                        RowChip(s.id, false) {
-                            AssistChip(
-                                { onOpenSection(s.id) },
-                                { Text(texts.of(ext, s.title)) },
-                                trailingIcon = { Icon(Icons.Default.ChevronRight, null, Modifier.size(AssistChipDefaults.IconSize)) },
-                            )
-                        }
-                    },
-                    collapseRank = 0,
-                    title = stringResource(Res.string.browse_more_sections_title),
-                ),
-            ),
-            Modifier.padding(bottom = Spacing.xs),
-        )
-    }
-    Box(Modifier.fillMaxWidth()) {
-        LazyVerticalGrid(GridCells.Fixed(1), Modifier.fillMaxWidth(), grid, contentPadding = PaddingValues(bottom = Spacing.xxl)) {
-            if (pins.isEmpty() && source.sections != null) {
-                item(key = "hint", contentType = "note") {
-                    val type = source.types.firstOrNull()
-                    Text(
-                        stringResource(Res.string.browse_pin_hint, type?.let { browseTypeName(it) } ?: stringResource(Res.string.nav_browse)),
-                        Modifier.padding(LocalGridMargin.current),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-            }
-            val rows = shelfRows(pins.size)
-            items(pins, key = { it.sectionId }, contentType = { "shelf" }) { pin ->
-                Shelf(view, pin, env, { onOpenSection(pin.sectionId) }, showSource = false, pinToggle = true, rows = rows, extensions = extensions, device = device)
-            }
-        }
-        ListScrollbar(grid, Modifier.align(Alignment.CenterEnd).fillMaxHeight())
-    }
+    if (!view.provisional) ManageShelves(view, ui.sources.browseSources.orEmpty().associate { it.key to texts.of(it.extensionId, it.name) }, ui.sources.sourceIcons, initial, onDismiss)
 }
 
 /**
