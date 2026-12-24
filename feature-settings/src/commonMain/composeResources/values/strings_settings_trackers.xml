@@ -10,7 +10,6 @@
     <string name="trackers_disconnect_body">Tyba stops sending changes. Your list on the site stays as it is.</string>
     <string name="trackers_privacy">Tyba only sends: the status, score, progress and dates of the works you link. It reads nothing back but your user name.</string>
     <string name="trackers_needs_id">Needs your own Client ID, made once</string>
-    <string name="trackers_id_title">%1$s Client ID</string>
     <string name="trackers_id_hint">%1$s · Change or remove</string>
     <string name="trackers_key_connect">Connect %1$s</string>
     <string name="trackers_key_title">Your %1$s ID</string>
