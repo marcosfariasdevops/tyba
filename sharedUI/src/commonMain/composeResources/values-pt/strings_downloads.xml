@@ -10,6 +10,7 @@
     <string name="downloads_progress">%1$s de %2$s</string>
     <string name="downloads_paused">Pausado</string>
     <string name="downloads_unavailable">Download indisponível</string>
+    <string name="downloads_forbidden">Quem publicou não permite cópias</string>
     <string name="downloads_missing">Arquivo ausente</string>
     <string name="downloads_pinned">Fixado</string>
     <string name="downloads_audio">Só áudio</string>

@@ -330,6 +330,7 @@ public class TdlTelegramClient private constructor(
             sensitive = sensitive || message.restrictionInfo?.hasSensitiveContent == true,
             hasPicture = pictureFile(message.content) != null,
             files = filesOf(message.content).map { it.first },
+            canBeSaved = message.canBeSaved,
         )
         return when (val content = message.content) {
             is MessageVideo -> content.video.run { base.copy(kind = TelegramMediaKind.VIDEO, caption = content.caption.text, fileName = fileName, mimeType = mimeType, durationSeconds = duration) }
@@ -381,6 +382,10 @@ public class TdlTelegramClient private constructor(
 
         override suspend fun stop() {
             client.cancelDownloadFile(found.id, onlyIfPending = false)
+        }
+
+        override suspend fun delete() {
+            client.deleteFile(found.id).orThrow()
         }
     }
 

@@ -260,6 +260,9 @@ public class SourceCalls internal constructor(
     /** See [BuiltInSources.play]; null for an extension's item. */
     internal suspend fun play(source: String, itemId: String): ResolvedMedia? = if (isBuiltInSource(source)) builtIns.play(source, itemId) else null
 
+    /** See [BuiltInSources.file]; null for an extension's item. */
+    internal suspend fun file(source: String, itemId: String, height: Int? = null, audioOnly: Boolean = false): SourceFile? = if (isBuiltInSource(source)) builtIns.file(source, itemId, height, audioOnly) else null
+
     /** [streams] with the missing allowlisted WebView session player headers for [source]'s stream and subtitle URLs. */
     internal suspend fun streamsWithWebViewHeaders(source: String?, streams: Streams): Streams = extensions.streamsWithWebViewSessionHeaders(source, streams)
 

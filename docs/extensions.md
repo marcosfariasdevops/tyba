@@ -102,6 +102,7 @@ A source the app has itself is Kotlin code behind the same calls (`extension/Bui
 - **What it skips.** Signatures, repo trust, the domain allowlist, the WebView session and the relay through a paired device, since it is the app's own code. It also picks no image size, so a source gives the one `thumbnail` to show. An extension's stream must be a web address; a built-in source's stands as given, so it can be a server on 127.0.0.1.
 - **What still holds.** The age limit, the reading languages, the content gate, and the pick between a title and its translation. A provider rates every item it returns, because a stored row keeps only the id, `@name`, also on a device where the feature is off. An item without a rating counts by the most adult audience among the provider's sources. A stored row counts at least as its creator does now, where that creator is a source of the provider.
 - **What it is not asked.** Links and `@handles` to claim, segments and live chat, which only extensions answer. Nothing limits how long its call takes, so it sets its own limit.
+- **Files it holds itself.** `play` gives the players an item that reaches them through the app, and `file` gives the downloads and the book reader one that the provider saves by itself (`SourceFile`), where an extension's comes from a web address. A file that may not be kept opens and is never downloaded.
 - **What is stored.** Its pages and headers are cached as an extension's are, unless the provider turns that off (`keepsPages`).
 
 ```mermaid

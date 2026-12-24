@@ -30,6 +30,8 @@ public data class TelegramMedia(
     val hasPicture: Boolean = false,
     /** What it can be played from: the file as it was sent first, then the other qualities Telegram made of a video. */
     val files: List<TelegramMediaFile> = emptyList(),
+    /** False when the channel forbids saving what it publishes. */
+    val canBeSaved: Boolean = true,
 ) {
     // why: what a channel publishes must not reach a log line or a crash report
     override fun toString(): String = "TelegramMedia"

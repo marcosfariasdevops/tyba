@@ -91,7 +91,17 @@ A video or a sound plays while it arrives, without a copy in Downloads. `Telegra
 - The qualities are the file as it was sent and the smaller versions Telegram made, H.264 first, one for each height. They are single files to the player, so its quality menu works as for any source.
 - What names a file to Telegram expires. A refusal looks the message up again and goes on from the same byte, three times in a row at most. A lost connection is waited for, and the player says so.
 - A full disk, a deleted message, a channel that is gone, a session that ended and a pause Telegram asks for longer than a minute stop the item, and the player says which one it was.
-- The bytes stay in TDLib's cache, unencrypted, so a video watched to its end may be whole on this device. The cache is cut once nothing plays, too, never while an item tries again after a failure. A part that a cut took is fetched again.
+- The bytes stay in TDLib's cache, unencrypted, so a video watched to its end may be whole on this device. The cache is cut once nothing plays, too, and at the start of a run. A part that a cut took is fetched again.
+
+## Downloading
+
+A video, a sound or a book downloads as one file through the same queue, rules and folder as any other item (`TelegramFiles.saving`).
+
+- It is copied in parts of 64 MB, and TDLib's copy of each goes once the part is in the downloads folder. A pause or a restart goes on from the last byte copied.
+- Whoever plays a file and whoever saves it read it through one `TelegramArrival`, since TDLib downloads one part of a file at a time. The player's needs go first, and a download goes on with what they leave. While a player has the file open, TDLib's copy stays, until the cache is cut.
+- A quality picked for downloads takes the version of that height or the one below it. Telegram gives no sound apart from its video, so an audio download keeps the smallest version.
+- A channel that forbids saving keeps its videos and books playable, but nothing of it is downloaded or archived, and the row says that its publisher does not allow copies.
+- A finished file stays after signing out. A book opened without a download is a copy that goes when the book closes.
 
 ## Network
 

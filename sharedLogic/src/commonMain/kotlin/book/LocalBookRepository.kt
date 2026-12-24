@@ -26,8 +26,10 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.openSink
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.renameOver
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.size
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.totalFile
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.undoOnFailure
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.writeBytes
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.SourceCalls
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.SourceFile
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.medialink.Copies
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.stream.StreamRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SourceRelay
@@ -76,7 +78,7 @@ public interface LocalBookRepository {
     /** Deletes the copy of [hash]; the tracked row and the history stay. */
     public suspend fun removeCopy(hash: String)
 
-    /** Deletes the copies whose work left the library and the import leftovers older than a day; touches nothing else in [BooksDir]. */
+    /** Deletes the copies whose work left the library the import leftovers older than a day and the reading copies of an earlier run; touches nothing else in [BooksDir]. */
     public suspend fun prune()
 
     /** The stored copy of the local book [hash], whatever its format; the path an EPUB copy would have when there is none. */
@@ -102,6 +104,7 @@ public interface LocalBookRepository {
 }
 
 private const val PART_PREFIX = "import-"
+private const val READING_PREFIX = "reading-"
 private const val PART_SUFFIX = ".part"
 private const val STALE_PART_MILLIS = 24L * 60 * 60 * 1000
 private const val COPY_BUFFER = 64L * 1024
@@ -152,6 +155,7 @@ internal class RoomLocalBookRepository(
     /** [Clock]. */
     private val clock: () -> Long,
 ) : LocalBookRepository {
+    private val startedAt = clock()
 
     override suspend fun importBook(input: Source, fileName: String?): ImportedBook = withContext(ioDispatcher) {
         booksDir.mkdirs()
@@ -229,6 +233,9 @@ internal class RoomLocalBookRepository(
                     if ((format == BookFormat.EPUB || copyHash.matches(hash)) && tracked.get(LOCAL_SOURCE, hash) == null) f.deleteQuietly()
                 }
 
+                // why: the book of an earlier run is closed, and one opened in this run is newer
+                name.startsWith(READING_PREFIX) -> if (f.lastModifiedMillis() < startedAt) f.deleteQuietly()
+
                 name.startsWith(PART_PREFIX) && name.endsWith(PART_SUFFIX) -> if (f.lastModifiedMillis() < cutoff) f.deleteQuietly()
             }
         }
@@ -251,6 +258,7 @@ internal class RoomLocalBookRepository(
     }
 
     private suspend fun openFromSource(source: String, itemId: String, title: String?, dir: Path, key: String): OpenedBook {
+        sourceCalls.file(source, itemId)?.let { return openSavedOnce(it) }
         val content = sourceCalls.callSource(source) { rt -> if (!rt.hasBook()) throw BookUnsupported(source) else rt.book(itemId) }
         val epubUrl = content.epub
         if (epubUrl != null) {
@@ -267,6 +275,18 @@ internal class RoomLocalBookRepository(
         val html = content.html.orEmpty()
         writeHtmlBook(dir, key, html, content.baseUrl, content.headers)
         return htmlBook(html, content.baseUrl, content.headers, title, itemId)
+    }
+
+    /** Opens the book [from] from a copy that goes when it closes: nobody asked to keep it. One a crash left behind goes with [prune]. */
+    private suspend fun openSavedOnce(from: SourceFile): OpenedBook {
+        val format = BookFormat.entries.firstOrNull { it.extension == from.extension } ?: throw BookRejected(BookRejection.NOT_EPUB, "not a book")
+        if (from.size > MAX_EPUB_BYTES) throw BookRejected(BookRejection.TOO_LARGE, "the book is larger than $MAX_EPUB_BYTES bytes")
+        booksDir.mkdirs()
+        val file = booksDir / "$READING_PREFIX${Uuid.random()}$PART_SUFFIX"
+        return undoOnFailure({ file.deleteQuietly() }) {
+            from.save(file) {}
+            openBookFile(file, format).closing { file.deleteQuietly() }
+        }
     }
 
     // why: the file is renamed into place only when whole, so a half download never reads as a cached book; a cancelled fetch keeps its part for the retry

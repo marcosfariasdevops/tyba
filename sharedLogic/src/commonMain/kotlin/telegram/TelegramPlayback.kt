@@ -6,14 +6,18 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.StreamKind
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Streams
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Subtitle
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.Arrival
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.ArrivingFile
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.ArrivingMedia
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.ArrivingReader
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.FileServer
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.ResolvedMedia
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.ServedFile
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -23,13 +27,11 @@ private val SPEED_OVER = 1.seconds
 
 /** Plays the file of a message while it arrives (docs/telegram.md): each of its qualities gets an address of [server], until the item is closed. */
 internal class TelegramPlayback(
-    private val telegram: Telegram,
+    private val files: TelegramFiles,
     private val server: FileServer,
     /** [BackgroundScope][io.gitlab.marcosfariasdev.tyba.sharedlogic.core.BackgroundScope]. */
     private val scope: CoroutineScope,
 ) {
-    private val leftovers = TelegramLeftovers()
-
     /** What plays [media], a video or a sound with [TelegramMedia.files]; [detail] goes with it. */
     fun open(media: TelegramMedia, detail: Detail, sound: Boolean): ResolvedMedia {
         val session = Session(media)
@@ -41,13 +43,21 @@ internal class TelegramPlayback(
 
     private inner class Session(media: TelegramMedia) : ArrivingMedia {
         override val server: FileServer get() = this@TelegramPlayback.server
-        private val arrivals = media.files.map { TelegramArrival(telegram, media.channel, media.message, it.id, it.size, scope, leftovers) }
-        private val served: List<ServedFile> = arrivals.map(server::serve)
+        private val arrivals = media.files.map { files.take(media, it) }
+
+        /** The qualities the player has asked for; a download of another one may fail without it. */
+        private val opened = MutableStateFlow(emptySet<TelegramArrival>())
+        private val served: List<ServedFile> = arrivals.map { server.serve(Watched(it)) }
         private val _arrival = MutableStateFlow(Arrival(people = null))
         override val arrival: StateFlow<Arrival> = _arrival
         private val following = scope.launch {
-            // why: only the quality that plays is asked for, and a failure of it is one of the item
-            for (one in arrivals) launch { one.progress.first { it.failure != null }.let { end -> _arrival.update { it.copy(failure = it.failure ?: end.failure) } } }
+            launch {
+                opened.collectLatest { all ->
+                    coroutineScope {
+                        for (one in all) launch { one.progress.first { it.failure != null }.let { end -> _arrival.update { it.copy(failure = it.failure ?: end.failure) } } }
+                    }
+                }
+            }
             var before = 0L
             while (true) {
                 delay(SPEED_OVER)
@@ -69,7 +79,14 @@ internal class TelegramPlayback(
         override fun close() {
             following.cancel()
             served.forEach { it.close() }
-            arrivals.forEach { it.close() }
+            arrivals.forEach(files::release)
+        }
+
+        private inner class Watched(private val arrival: TelegramArrival) : ArrivingFile by arrival {
+            override suspend fun open(range: LongRange): ArrivingReader {
+                opened.update { it + arrival }
+                return arrival.open(range)
+            }
         }
     }
 }

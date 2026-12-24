@@ -7,6 +7,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.yield
+import kotlin.concurrent.Volatile
 
 private const val STEP = 256L * 1024
 private const val PATTERN = 251
@@ -32,17 +33,24 @@ public class FakeTelegramFile(public val size: Long) {
     public val lookups: MutableStateFlow<Int> = MutableStateFlow(0)
 
     public val stops: MutableStateFlow<Int> = MutableStateFlow(0)
+    public val deletes: MutableStateFlow<Int> = MutableStateFlow(0)
+
+    /** How many bytes are on the device. */
+    public val kept: Long get() = parts.value.sumOf { it.last - it.first + 1 }
+
+    /** What it holds, when not the pattern of [byteAt]. */
+    @Volatile public var content: ByteArray? = null
 
     /** The next request is refused, as when what names the file expired; a new lookup helps. */
     public fun expire(): Unit = expired.update { it + 1 }
 
-    /** What is here goes from the device unnoticed, as when a cut takes a file in parts: it still counts as ready until a read fails. */
-    public fun lose() {
-        lost.value = true
+    /** What is here goes from the device unnoticed, as when a cut takes a file in parts: it still counts as ready until a read fails. It happens [times] times. */
+    public fun lose(times: Int = 1) {
+        lost.value = times
     }
 
     private val expired = MutableStateFlow(0)
-    private val lost = MutableStateFlow(false)
+    private val lost = MutableStateFlow(0)
 
     internal fun inRun(): TelegramFile {
         lookups.update { it + 1 }
@@ -64,11 +72,13 @@ public class FakeTelegramFile(public val size: Long) {
 
         override suspend fun read(position: Long, count: Int): ByteArray {
             check(ready(position) >= count) { "not ready" }
-            if (lost.compareAndSet(expect = true, update = false)) {
+            if (lost.value > 0) {
+                lost.update { it - 1 }
                 parts.value = emptyList()
                 throw TelegramException(TelegramRefusal.Other, 400)
             }
-            return ByteArray(count) { byteAt(position + it) }
+            val all = content ?: return ByteArray(count) { byteAt(position + it) }
+            return all.copyOfRange(position.toInt(), position.toInt() + count)
         }
 
         override suspend fun fetch(range: LongRange) {
@@ -85,6 +95,12 @@ public class FakeTelegramFile(public val size: Long) {
                 // why: another fetch or a stop may take its place in the middle
                 yield()
             }
+        }
+
+        override suspend fun delete() {
+            ask()
+            parts.value = emptyList()
+            deletes.update { it + 1 }
         }
 
         override suspend fun stop() = stops.update { it + 1 }

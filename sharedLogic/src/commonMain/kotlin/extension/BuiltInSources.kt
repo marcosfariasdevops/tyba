@@ -66,6 +66,12 @@ public interface BuiltInSources {
      * [ResolvedMedia.arriving]. Null when it plays as a source's streams do, through [open]. It is never asked for a download.
      */
     public suspend fun play(itemId: String): ResolvedMedia? = null
+
+    /**
+     * [itemId] as a file the provider saves by itself, no taller than [height] where there is a choice (null: as it was published), with
+     * its sound only when [audioOnly] and it can. Null when it downloads as a source's streams, pages or books do, through [open].
+     */
+    public suspend fun file(itemId: String, height: Int?, audioOnly: Boolean): SourceFile? = null
 }
 
 /** The registered [BuiltInSources], by id. */
@@ -91,6 +97,9 @@ public class BuiltInSourceRegistry internal constructor(
 
     /** See [BuiltInSources.play]; null too for a [source] that is not here now. */
     internal suspend fun play(source: String, itemId: String): ResolvedMedia? = parseSourceKey(source).first.let { id -> if (of(id).isEmpty()) null else byId.getValue(id).play(itemId) }
+
+    /** See [BuiltInSources.file]; null too for a [source] that is not here now. */
+    internal suspend fun file(source: String, itemId: String, height: Int?, audioOnly: Boolean): SourceFile? = parseSourceKey(source).first.let { id -> if (of(id).isEmpty()) null else byId.getValue(id).file(itemId, height, audioOnly) }
 
     /** Opens [sourceId] of [id]; null when it is not there now. */
     internal suspend fun open(id: String, sourceId: String?): ExtensionRuntime? = if (of(id).pick(sourceId) == null) null else byId.getValue(id).open(sourceId)

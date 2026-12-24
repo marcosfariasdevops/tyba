@@ -201,6 +201,9 @@ public interface TelegramFile {
 
     /** Stops downloading; what is here stays. */
     public suspend fun stop()
+
+    /** Deletes what is here; it can be fetched again. */
+    public suspend fun delete()
 }
 
 /** What the platform brings: the clients, how the device is listed, and the [folder] of the session, which no backup of the system may copy. */
