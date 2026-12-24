@@ -193,7 +193,7 @@ internal fun LibraryScreen(
                         LibrarySection.BOOKMARKS -> BookmarksScreen(onPlay, onPlayFrom, width, bar)
                         LibrarySection.PLAYLISTS -> PlaylistsScreen(onPlay, width, bar)
                         LibrarySection.DOWNLOADS -> DownloadsScreen(onPlay, width, bar)
-                        LibrarySection.VIDEOS, LibrarySection.MUSIC -> MediaPage(checkNotNull(shown.family), bar.title, collection, tracking, width, bar.onBack, onPlay)
+                        LibrarySection.VIDEOS, LibrarySection.MUSIC -> MediaPageScreen(checkNotNull(shown.family), bar.title, collection, tracking::setStatus, tracking::turnSfwOff, width, bar.onBack, onPlay)
                         else -> TrackingScreen(CollectionList(family = shown.family), width, bar, onPlay, viewModel::setTag, startSearch = searchAll, onSearchStarted = { searchAll = false })
                     }
                 }

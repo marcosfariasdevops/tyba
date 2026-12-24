@@ -46,6 +46,7 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.FeedDensity
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.SubKey
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Subscription
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TrackStatus
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TrackedWork
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ContentVisibility
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.HiddenBy
@@ -119,7 +120,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_sort_title
 import io.gitlab.marcosfariasdev.tyba.sharedui.tracking.CollectionList
 import io.gitlab.marcosfariasdev.tyba.sharedui.tracking.TrackedCard
 import io.gitlab.marcosfariasdev.tyba.sharedui.tracking.TrackingUiState
-import io.gitlab.marcosfariasdev.tyba.sharedui.tracking.TrackingViewModel
 import io.gitlab.marcosfariasdev.tyba.sharedui.tracking.WorkGrid
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.feed_kind_all
@@ -171,7 +171,7 @@ private fun itemCount(family: FeedKind, count: Int): String = pluralStringResour
 private const val PLAY_MAX = 200
 
 /** What the parts of a page draw with: the state and what a tap does. */
-private class MediaPageBody(val family: FeedKind, val state: MediaPageUiState, val collection: TrackingUiState, val works: TrackingViewModel, val pages: MediaPageViewModel, val width: Dp, val onPlay: (PlayItem) -> Unit, val onPlaylist: (Long) -> Unit) {
+private class MediaPageBody(val family: FeedKind, val state: MediaPageUiState, val collection: TrackingUiState, val onStatus: (TrackedWork, TrackStatus) -> Unit, val pages: MediaPageViewModel, val width: Dp, val onPlay: (PlayItem) -> Unit, val onPlaylist: (Long) -> Unit) {
     val shown: KeptMedia get() = state.shown
 
     /** The saved works of the type, its albums, as the search and the order leave them. */
@@ -196,49 +196,56 @@ private class MediaPageBody(val family: FeedKind, val state: MediaPageUiState, v
     }
 }
 
+private fun playlistsKey(family: FeedKind) = "media-playlists-$family"
+
 /**
- * The page of [family] in Library (docs/ui.md): chips for its parts, and under All its quick cards and a shelf for each part. [stored] and [works] have the saved works, its
- * albums; a playlist opens over the page. An item plays through [onPlay].
+ * The page of [family] in Library (docs/ui.md): chips for its parts, and under All its quick cards and a shelf for each part. [stored] has the saved works, its
+ * albums, whose status goes to [onStatus]; a playlist opens over the page. An item plays through [onPlay], and [onSfwOff] turns off the mode that hides every work.
  */
 @Composable
-internal fun MediaPage(
+internal fun MediaPageScreen(
     family: FeedKind,
     title: String,
     stored: TrackingUiState,
-    works: TrackingViewModel,
+    onStatus: (TrackedWork, TrackStatus) -> Unit,
+    onSfwOff: () -> Unit,
     width: Dp,
     onBack: (() -> Unit)?,
     onPlay: (PlayItem) -> Unit,
     viewModel: MediaPageViewModel = koinViewModel(key = "media-$family", parameters = mediaPageParameters(family)),
     // why: a playlist opened here is this page's, so the Playlists section keeps the one it has
-    playlists: PlaylistsViewModel = koinViewModel(key = "media-playlists-$family"),
+    playlists: PlaylistsViewModel = koinViewModel(key = playlistsKey(family)),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val open by playlists.uiState.collectAsStateWithLifecycle()
-    if (open.open != null || open.smart != null) return PlaylistsScreen(onPlay, width, SectionBar(title, onBack), playlists)
+    if (open.open != null || open.smart != null) return PlaylistsScreen(onPlay, width, SectionBar(title, onBack), playlistsKey(family))
     val gate = LocalContentGate.current
     val collection = remember(stored, gate) { stored.shown(gate) }
     val body = remember(state, collection, width, gate) {
         val shown = state.shown.copy(creators = state.shown.creators.filter { gate.visibility(it.source, null) != ContentVisibility.HIDE })
-        MediaPageBody(family, state.copy(shown = shown), collection, works, viewModel, width, onPlay, playlists::open)
+        MediaPageBody(family, state.copy(shown = shown), collection, onStatus, viewModel, width, onPlay, playlists::open)
     }
     val kept = state.kept
     val nothing = kept != null && collection.rows != null && kept.isEmpty && collection.rows.none { it.family == family }
     val search = rememberBarSearch(viewModel.query, viewModel::search)
     val searching = rememberSearchToggle(search)
     val scroll = rememberBarScroll(if (searching.open) BarKind.Search else BarKind.Small, LibraryRoute)
+    val chips: @Composable () -> Unit = { MediaPageChips(body, title) }
+    // why: a narrow pane's bar keeps its room for the title, and the chips have a line of their own under it
+    val beside = paneSizeClass(width).atLeastMedium
     Column(Modifier.fillMaxSize()) {
         AppBar(
             title,
             onBack,
-            filters = if (nothing) null else ({ MediaPageChips(body, title) }),
+            filters = chips.takeIf { !nothing && beside },
             search = if (nothing) null else search.spec(stringResource(Res.string.tracking_search, title.replaceFirstChar { it.lowercase() }), toggle = searching),
             scroll = scroll,
+            under = chips.takeIf { !nothing && !beside },
         ) { if (!nothing) MediaSortAction(state.sort, viewModel::sortBy) }
         Box(Modifier.fillMaxSize().barScroll(scroll)) {
             when {
                 kept == null || collection.rows == null -> Unit
-                nothing -> NothingKept(body, stored.hiddenBy(gate, CollectionList(family = family)))
+                nothing -> NothingKept(body, stored.hiddenBy(gate, CollectionList(family = family)), onSfwOff)
                 else -> MediaPartContent(body)
             }
         }
@@ -299,11 +306,11 @@ private fun rememberPlayAll(body: MediaPageBody): (List<PlayItem>) -> Unit {
 
 /** The page of a type nothing is kept of: what would be here and the way to find some, or the setting that hides it ([hiddenBy]). */
 @Composable
-private fun NothingKept(body: MediaPageBody, hiddenBy: HiddenBy?) {
+private fun NothingKept(body: MediaPageBody, hiddenBy: HiddenBy?, onSfwOff: () -> Unit) {
     val music = body.family == FeedKind.MUSIC
     val nav = LocalShell.current.nav
     val scope = rememberCoroutineScope()
-    GateOrEmpty(hiddenBy, body.works::turnSfwOff) {
+    GateOrEmpty(hiddenBy, onSfwOff) {
         EmptyState(
             if (music) Icons.Outlined.MusicNote else Icons.Outlined.Videocam,
             stringResource(if (music) Res.string.library_no_music_body else Res.string.library_no_videos_body),
@@ -446,7 +453,7 @@ private fun AlbumCard(body: MediaPageBody, work: TrackedWork, modifier: Modifier
             collection.covers[work.source to work.seriesId],
             collection.visibility(gate, work) == ContentVisibility.BLUR,
             CardShape.SQUARE,
-        ) { body.works.setStatus(work, it) }
+        ) { body.onStatus(work, it) }
     }
 }
 

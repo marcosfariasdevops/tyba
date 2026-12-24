@@ -52,6 +52,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.coerceIn
 import androidx.compose.ui.unit.dp
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.CardShape
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.HorizontalScrollFrame
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LibraryRoute
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ListScrollbar
@@ -169,7 +170,7 @@ internal fun ShelfHeader(title: String, key: String, onSeeAll: (() -> Unit)?) {
 internal fun CoverCard(title: String, line: String, onClick: () -> Unit, modifier: Modifier = Modifier, art: @Composable (Modifier) -> Unit) = Column(
     modifier.clip(MaterialTheme.shapes.large).clickable(role = Role.Button, onClick = onClick).padding(bottom = Spacing.sm).testTag("cover-card"),
 ) {
-    art(Modifier.fillMaxWidth().aspectRatio(1f).clip(MaterialTheme.shapes.large).clearAndSetSemantics {})
+    art(Modifier.fillMaxWidth().aspectRatio(CardShape.SQUARE.aspect).clip(MaterialTheme.shapes.large).clearAndSetSemantics {})
     Text(title, Modifier.padding(start = Spacing.xs, end = Spacing.xs, top = Spacing.sm), style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
     Text(line, Modifier.padding(horizontal = Spacing.xs), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
 }
