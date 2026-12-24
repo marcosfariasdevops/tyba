@@ -16,6 +16,11 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.InstallResult
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.KeyCheck
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.OFFICIAL_REPO_URL
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.TrafficWatch
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefStore
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.SecretState
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.SecretStore
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.secretState
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.secretStore
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.DeviceIdentity
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncService
 import kotlinx.coroutines.CancellationException
@@ -30,6 +35,9 @@ import kotlin.experimental.xor
 import kotlin.io.encoding.Base64
 
 private const val QUERY = "alice"
+
+/** What the manifest of an extension names that has nothing to do with the refused addresses. */
+private const val OTHER_DOMAIN = "example.org"
 
 /** What the clients of the network did since the last [reset]. */
 internal class ProofTraffic : TrafficWatch {
@@ -62,42 +70,66 @@ internal class ProofTraffic : TrafficWatch {
 }
 
 /**
- * Proves with the app's own graph that a signed extension installs and searches, and that a name leading to a local address is refused, for the
- * simulator job of `ios.yml`, which reads the lines it prints. Only a debug build has a way here (`TybaApp.swift`), and another one refuses it.
+ * Proves with the app's own graph that the Keychain seals its secrets, that a signed extension installs and searches, and that a name leading to a
+ * local address is refused, for the simulator job of `ios.yml`, which reads the lines it prints. Only a debug build has a way here
+ * (`TybaApp.swift`), and another one refuses it.
  */
 internal fun extensionProofScreen(koin: Koin, traffic: ProofTraffic, ids: List<String>, refused: List<String>): UIViewController {
     check(Platform.isDebugBinary) { "only a debug build proves an extension" }
     return ComposeUIViewController {
         LaunchedEffect(Unit) {
-            try {
-                proveIdentity(koin.get())
-                val domains = proveSearch(koin.get(), koin.get(), traffic, ids)
-                proveRefusals(koin.get(), domains, refused)
-                println("proof: done")
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                println("proof: failed ${e.stackTraceToString()}")
-            }
+            val sync = koin.get<SyncService>()
+            val extensions = koin.get<ExtensionRepository>()
+            // why: a run on macOS is long, so each part runs whatever became of the one before
+            prove("identity") { proveIdentity(sync) }
+            prove("secrets") { proveSecrets(sync, koin.get()) }
+            prove("signature") { proveSignature(extensions, extensions.entry(ids.first())) }
+            prove("search") { proveSearch(extensions, koin.get(), traffic, ids) }
+            prove("refusals") { proveRefusals(koin.get(), refused) }
+            println("proof: done")
         }
     }
+}
+
+private suspend fun prove(part: String, proof: suspend () -> Unit) {
+    val failure = refusalOf(proof)
+    println(if (failure == null) "proof: passed=$part" else "proof: failed=$part ${failure.stackTraceToString()}")
 }
 
 /** The certificate is public, and the script has OpenSSL read it and check its signature. */
 private suspend fun proveIdentity(sync: SyncService) {
     val identity = sync.identity()
-    check(DeviceIdentity.decode(identity.encode())?.id == identity.id) { "the stored identity does not read back" }
+    check(DeviceIdentity.decode(identity.encode())?.id == identity.id) { "the identity does not read back" }
     println("proof: identity=${identity.id} certificate=${identity.certificateText}")
 }
 
-/** Returns the domains of the first of [ids] that installed and answered. */
-private suspend fun proveSearch(extensions: ExtensionRepository, browse: BrowseRepository, traffic: ProofTraffic, ids: List<String>): List<String> {
-    extensions.seedOfficialRepo()
-    val repo = extensions.previewRepo(OFFICIAL_REPO_URL)
+/** The app started before this run and sealed its identity then, so a row that opens now opened under the key the Keychain kept. */
+private suspend fun proveSecrets(sync: SyncService, prefs: PrefStore) {
+    sync.identity()
+    val state = prefs.secretState.first()
+    println("proof: store=${prefs.secretStore} $state")
+    check(state == SecretState(SecretStore.SEALED) && !sync.temporaryIdentity.value) { "the secrets are not sealed under a key of the Keychain" }
+}
+
+/** What the official repo offers as [id], once its index is signed with the key in the app. */
+private suspend fun ExtensionRepository.entry(id: String): IndexEntry {
+    seedOfficialRepo()
+    val repo = previewRepo(OFFICIAL_REPO_URL)
     check(repo.key == KeyCheck.Trusted) { "the repo's key is not the one in the app" }
+    return repo.index.extensions.firstOrNull { it.id == id } ?: error("no $id in ${repo.index.extensions.map { it.id }}")
+}
+
+private suspend fun proveSignature(extensions: ExtensionRepository, entry: IndexEntry) {
+    val signature = Base64.decode(entry.signature).also { it[0] = it[0] xor 1 }
+    val refusal = refusalOf { extensions.install(OFFICIAL_REPO_URL, entry.copy(signature = Base64.encode(signature))) }
+    check(refusal is ExtensionRejected && extensions.installed().first().none { it.id == entry.id }) { "a changed signature was not refused: $refusal" }
+    println("proof: signature refused=${refusal.message}")
+}
+
+/** Passes with the first of [ids] that installs and answers. */
+private suspend fun proveSearch(extensions: ExtensionRepository, browse: BrowseRepository, traffic: ProofTraffic, ids: List<String>) {
     for (id in ids) {
-        val entry = repo.index.extensions.firstOrNull { it.id == id } ?: error("no $id in ${repo.index.extensions.map { it.id }}")
-        proveSignature(extensions, entry)
+        val entry = extensions.entry(id)
         val asked = extensions.install(OFFICIAL_REPO_URL, entry) as? InstallResult.NeedsApproval ?: error("$id asked for no domain")
         check(extensions.install(OFFICIAL_REPO_URL, entry, asked.domains) == InstallResult.Installed) { "$id did not install" }
         println("proof: installed=$id version=${entry.version} domains=${asked.domains}")
@@ -115,23 +147,16 @@ private suspend fun proveSearch(extensions: ExtensionRepository, browse: BrowseR
         check(traffic.allThroughTheProxy()) { "a request did not go through the proxy" }
         if (found.isEmpty()) continue
         println("proof: search=$id items=${found.size} first=${found.first().title}")
-        return asked.domains.toList()
+        return
     }
     error("no extension answered")
 }
 
-private suspend fun proveSignature(extensions: ExtensionRepository, entry: IndexEntry) {
-    val signature = Base64.decode(entry.signature).also { it[0] = it[0] xor 1 }
-    val refusal = refusalOf { extensions.install(OFFICIAL_REPO_URL, entry.copy(signature = Base64.encode(signature))) }
-    check(refusal is ExtensionRejected && extensions.installed().first().none { it.id == entry.id }) { "a changed signature was not refused: $refusal" }
-    println("proof: signature refused=${refusal.message}")
-}
-
 /** [refused] are addresses of names that lead to a local address; each is asked for as an extension whose manifest names it would, and as one whose manifest does not. */
-private suspend fun proveRefusals(http: HttpFetcher, domains: List<String>, refused: List<String>) {
+private suspend fun proveRefusals(http: HttpFetcher, refused: List<String>) {
     for (url in refused) {
         val name = url.substringAfter("://").substringBefore('/').substringBefore(':')
-        val unnamed = refusalOf { AllowlistedHttp(domains, inner = http).fetch(HttpRequest(url)) }
+        val unnamed = refusalOf { AllowlistedHttp(listOf(OTHER_DOMAIN), inner = http).fetch(HttpRequest(url)) }
         check(unnamed is ExtensionRejected) { "$name is not in the manifest and was asked for: $unnamed" }
         val local = refusalOf { AllowlistedHttp(listOf(name), inner = http).fetch(HttpRequest(url)) }
         // why: any other failure (no such name, a certificate) would come from past the address filter
