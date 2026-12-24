@@ -10,7 +10,7 @@
 # when Gradle need not run. build-logic's own tasks (spotlessCheck, detektChecks, test: #756) join them whenever
 # a path it reads is in the change. The tests job runs check without detekt and Android lint, which the other two
 # run. Two files are read by one root task only (#545): the coverage floors by coverageRatchet, the detekt config by the detekt
-# tasks, so each adds that task alone.
+# tasks (detektIosChecks in the ios job), so each adds those tasks alone.
 set -euf
 cd "$(dirname "$0")/../.."
 all_if_affected=0
@@ -165,7 +165,7 @@ case " $hit " in
 esac
 case " $hit " in *" ratchet "*) ratchet=1 ;; *) ratchet=0 ;; esac
 case " $hit " in *" detekt "*) detekt=1 ;; *) detekt=0 ;; esac
-case " $hit " in *" ios "* | *" detekt "*) ios=$ios_work ;; *) ios= ;; esac
+case " $hit " in *" ios "*) ios=$ios_work ;; *" detekt "*) ios="-Pios detektIosChecks" ;; *) ios= ;; esac
 touched=$(echo "$hit" | tr ' ' '\n' | grep -vx -e none -e ratchet -e detekt -e buildlogic -e ios -e '' | sort -u | tr '\n' ' ' || true)
 if [ -z "$touched" ]; then
     echo "spotless="

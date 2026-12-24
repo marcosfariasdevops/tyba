@@ -3,18 +3,18 @@
 Status: accepted
 
 ## Context
-A milestone lands as many small pull requests, often in parallel. Each paid the full gate (static analysis, every affected test and screenshot, Android lint) and, when it touched the packaging, the Windows and macOS package builds, though the milestone's next pull request changed the same modules minutes later. The runner minutes and the wait went to checks the later work made stale.
+A milestone lands as many small pull requests, often in parallel. Each paid the full gate (static analysis, every affected test and screenshot, Android lint) and, when it touched the packaging, the Windows and macOS package builds, though the next pull request changed the same modules minutes later. The runner minutes and the wait went to checks the later work made stale.
 
 ## Decision
-- Every milestone has an integration branch its work goes through, `milestone/<n>-<slug>` (its number and title), made from `dev` when its work starts (`scripts/dev/milestone.sh start`). A ruleset on `milestone/*` requires a pull request and the `check` job and blocks deletion and force-push.
+- Every milestone has an integration branch its work goes through, `milestone/<n>-<slug>` made from `dev` when its work starts (`scripts/dev/milestone.sh start`). A ruleset on `milestone/*` requires a pull request and the `check` job and blocks deletion and force-push.
 - An issue in a milestone branches from that branch and its pull request goes into it: `start.sh` makes a missing branch and `pr.sh` stops without one. `finish.sh` follows the pull request's base.
-- A pull request into `milestone/*` runs a light gate: the seconds-long `checks` job, the formatting check and a compile job (the affected modules' Kotlin, and their JVM tests, #1450). It skips static analysis, Android tests, coverage, lint and the desktop packages. The mode depends only on the pull request's base branch.
+- A pull request into `milestone/*` runs a light gate: the seconds-long `checks` job, the formatting check, a compile job (the affected modules' Kotlin and JVM tests, #1450) and the `ios` job, with its own detekt (#1689). It skips other static analysis, Android tests, coverage, lint and desktop packages. The mode depends only on the pull request's base branch.
 - The branch reaches `dev` through one pull request (`milestone.sh finish`), which runs the full gate. It stays a draft and merges only once every issue of the milestone is closed (`finish.sh` refuses it until then), so `dev` never holds part of one; `dev` merges into the branch through another (`milestone.sh sync`).
 - A milestone closes once its last issue is closed and its branch has merged into `dev`.
 - The jobs and the scripts are described in [docs/testing.md](../testing.md) and the [tyba-flow skill](../../.agents/skills/tyba-flow/SKILL.md).
 
 ## Alternatives
-- The full gate on every pull request: correct, and the cost this replaces.
+- The full gate on every pull request: the cost this replaces.
 - Merging each pull request into `dev` with a lighter gate: `dev` would hold untested work between merges.
 - No gate on the milestone branch: a change that does not compile would break every branch from it.
 

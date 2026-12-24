@@ -466,10 +466,11 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      # why: a Gradle home is 1 GB or more of the repository's 10 GB of caches, so this job reads the tests job's and saves none; what only
-      # iOS needs (the compiler and the iOS libraries) is fetched on each run
+      # why: a Gradle home is 1 GB or more of the repository's 10 GB of caches, so this job reads the tests job's, and its build cache, and
+      # saves neither; what only iOS needs (the compiler and the iOS libraries) is fetched on each run
       - uses: ./.github/actions/gradle
         with:
+          save-build-cache: 'false'
           encryption-key: ${{ secrets.GRADLE_ENCRYPTION_KEY }}
           fallback-job: tests
       # why: Kotlin/Native compiles inside the Gradle daemon, which gradle.properties holds to 2 GB

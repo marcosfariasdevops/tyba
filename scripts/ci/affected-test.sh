@@ -173,11 +173,15 @@ for f in $(git grep -l -e 'enableAndroidHostTest(' -- '*/build.gradle.kts'); do
     case $out in *":${f%%/*}:testAndroidHostTest "*) ;; *) echo "FAIL split --all misses $f"; failed=1 ;; esac
 done
 
-# ios <changed path> <work|none>: the iOS check runs for iosApp, every module it is built from and the detekt config, and for no other
+# ios <changed path> <work|detekt|none>: the iOS check runs for iosApp and every module it is built from, its detekt alone for the detekt
+# config, and nothing for any other
 ios() {
     got=$(printf '%s\n' "$1" | sh scripts/ci/affected.sh - | sed -n 's/^ios=//p')
-    want=
-    [ "$2" = none ] || want="-Pios :iosApp:spotlessCheck detektIosChecks :iosApp:compileKotlinIosArm64"
+    case $2 in
+        work) want="-Pios :iosApp:spotlessCheck detektIosChecks :iosApp:compileKotlinIosArm64" ;;
+        detekt) want="-Pios detektIosChecks" ;;
+        *) want= ;;
+    esac
     [ "$got" = "$want" ] || { echo "FAIL ios $1: $got"; failed=1; }
 }
 ios "iosApp/src/iosMain/kotlin/MainViewController.kt" work
@@ -188,7 +192,7 @@ ios "extension-api/src/commonMain/kotlin/A.kt" work
 ios "feature-reader/src/commonMain/kotlin/A.kt" work
 ios "sharedUI/src/commonMain/kotlin/A.kt" work
 ios "gradle/libs.versions.toml" work
-ios "config/detekt/detekt.yml" work
+ios "config/detekt/detekt.yml" detekt
 ios "desktopApp/x.kt" none
 ios "androidApp/src/main/AndroidManifest.xml" none
 ios "config/coverage/floors.properties" none
