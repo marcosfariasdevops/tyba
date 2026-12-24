@@ -11,6 +11,7 @@ import platform.UIKit.UIView
 import platform.UIKit.UIViewAutoresizingFlexibleHeight
 import platform.UIKit.UIViewAutoresizingFlexibleWidth
 import platform.UIKit.UIWindowScene
+import platform.UIKit.systemBackgroundColor
 import kotlin.time.Duration.Companion.milliseconds
 
 private val REDRAW = 150.milliseconds
