@@ -425,14 +425,15 @@ internal fun FeedScreen(onPlay: (PlayItem) -> Unit, onOpenSubscriptions: () -> U
     val showTypes = !state.kind.isFamily
     var tap by rememberFilterTap(filtersOpen)
     // why: staged like the filters beside it; a media chip picked meanwhile can change which of the two layouts the panel sets
-    var layoutDraft by remember(filtersOpen, comics) { mutableStateOf<FeedDensity?>(null) }
+    var layoutDraft by remember(filtersOpen, comics, inbox) { mutableStateOf<FeedDensity?>(null) }
     var listWidth by remember { mutableStateOf(0.dp) }
     val applyEditor: () -> Unit = {
         layoutDraft?.let { if (comics) viewModel.setComicsDensity(it) else viewModel.setDensity(it) }
         viewModel.applyDraft()
     }
     val resetEditor: () -> Unit = {
-        layoutDraft = FeedDensity.AUTO
+        // why: the Inbox's panel has no layout, and a reset there must not change Recent's unseen
+        if (!inbox) layoutDraft = FeedDensity.AUTO
         viewModel.resetDraft()
     }
     // why: the pane that opens narrows the list and moves the icon to the second line, and one icon is what takes the focus back when it closes
