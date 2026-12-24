@@ -1,5 +1,7 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.sync
 
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.runCatchingContained
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.crash.CrashReports
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.watch.WatchTogether
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.delay
@@ -32,7 +34,8 @@ public class OffScreenSync(private val host: SyncHost, private val sync: SyncSer
                 host.deviceSyncAllowed.value = true
                 // why: every member is due now, whatever failed before the app slept
                 sync.networkChanged()
-                if (restart) sync.start()
+                // why: with no network the listener may not open, and a failure that got out would end this for as long as the app runs
+                if (restart) runCatchingContained { sync.start() }.onFailure { CrashReports.error("sync", it) }
                 restart = false
                 return@collectLatest
             }
@@ -40,7 +43,7 @@ public class OffScreenSync(private val host: SyncHost, private val sync: SyncSer
             try {
                 delay(graceMillis)
                 // why: an app that comes back while this runs starts again from the end of it, not from half of it
-                withContext(NonCancellable) { restart = closeAll() }
+                withContext(NonCancellable) { restart = closeAll() || restart }
             } finally {
                 sleep()
             }

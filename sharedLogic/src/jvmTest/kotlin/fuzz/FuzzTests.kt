@@ -20,6 +20,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.subtitle.SubtitleConversionFai
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.subtitle.SubtitleFormat
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.subtitle.toWebVtt
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.subtitle.transcriptJsonToWebVtt
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.readTxtRecord
 import kotlinx.serialization.SerializationException
 
 private val selectors = listOf("*", "a[href]", "div > p:nth-child(2)", "img[src], source[srcset]", "ul li:not(.x)")
@@ -115,5 +116,12 @@ class ParseFb2FuzzTest {
     @FuzzTest(maxDuration = FUZZ_TIME)
     fun readFb2(data: FuzzedDataProvider) {
         rejecting(BookRejected::class) { readFb2(data.consumeRemainingAsBytes()) }
+    }
+}
+
+class ReadTxtRecordFuzzTest {
+    @FuzzTest(maxDuration = FUZZ_TIME)
+    fun readTxtRecord(data: FuzzedDataProvider) {
+        readTxtRecord(data.consumeRemainingAsBytes())
     }
 }

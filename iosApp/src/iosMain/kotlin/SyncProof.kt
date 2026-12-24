@@ -22,6 +22,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncService
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.TlsSocket
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.deviceIdOf
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.PairRequest
+import io.ktor.client.HttpClient
 import io.ktor.client.request.get
 import kotlin.experimental.ExperimentalNativeApi
 import kotlin.time.Duration.Companion.seconds
@@ -57,6 +58,9 @@ private const val ANNOUNCED_PORT = 49_876
 /** The grace, the closing and the script's own pace. */
 private val AWAY = 90.seconds
 
+/** What the first handshake of a Java that just started may take on a busy runner. */
+private const val JAVA_START_MILLIS = 30_000
+
 /** More than a TLS record and a socket buffer hold. */
 private const val LARGE = 3_000_000
 
@@ -86,7 +90,7 @@ internal fun syncProofScreen(koin: Koin, peers: SyncProofPeers): UIViewControlle
                 prove("limits") { proveLimits() }
                 prove("probe") { proveProbe(peers.silent) }
                 prove("dial-java") { proveDialsJava(peers.java) }
-                prove("pairing") { provePairing(koin, peers.java) }
+                prove("pairing") { provePairing(koin) }
                 // why: after the rest, since the script's clients take the listener it leaves open
                 prove("java-dials") { proveTakesJava() }
                 // why: last, since the script takes the app off the screen for it
@@ -199,10 +203,14 @@ private suspend fun proveProbe(silent: Int) = coroutineScope {
     }
 }
 
-private fun proveDialsJava(port: Int) = dial(DeviceIdentity.generate(), port).use {
-    it.output.writeUtf8("from ios\n").flush()
-    val answer = it.input.readUtf8Line()
-    check(answer == "java took from ios over TLSv1.3") { "Java answered $answer" }
+private fun proveDialsJava(port: Int) {
+    val asked = TimeSource.Monotonic.markNow()
+    dial(DeviceIdentity.generate(), port, JAVA_START_MILLIS).use {
+        println("proof: java shook hands in ${asked.elapsedNow()}")
+        it.output.writeUtf8("from ios\n").flush()
+        val answer = it.input.readUtf8Line()
+        check(answer == "java took from ios over TLSv1.3") { "Java answered $answer" }
+    }
 }
 
 /** Java comes first; the clients after it show no certificate, one that expired, one that another key signed, or offer only TLS 1.2, and must not get in. */
@@ -234,9 +242,13 @@ private suspend fun proveOffScreen(sync: SyncService) {
     }
 }
 
-private fun dial(identity: DeviceIdentity, port: Int): TlsSocket = IosSyncSockets().tls(identity).syncSocket().also {
-    it.connect(PeerAddress(HOST, port), TIMEOUT_MILLIS)
-    shakeHands(it)
+private fun dial(identity: DeviceIdentity, port: Int, timeoutMillis: Int = TIMEOUT_MILLIS): TlsSocket {
+    val socket = IosSyncSockets().tls(identity).syncSocket()
+    return runCatching {
+        socket.connect(PeerAddress(HOST, port), timeoutMillis)
+        shakeHands(socket)
+        socket
+    }.onFailure { socket.close() }.getOrThrow()
 }
 
 private fun shakeHands(socket: TlsSocket) {
@@ -245,7 +257,7 @@ private fun shakeHands(socket: TlsSocket) {
 }
 
 /** The app's own device sync pairs with that of a second graph over its own new library, and a setting travels each way. */
-private suspend fun provePairing(koin: Koin, javaPort: Int) {
+private suspend fun provePairing(koin: Koin) {
     val scope = MainScope()
     val file = dataDir() / "proof-${Uuid.random()}.db"
     val other = secondDevice(scope, file)
@@ -264,21 +276,30 @@ private suspend fun provePairing(koin: Koin, javaPort: Int) {
             from.get<PrefStore>().set(HighContrastPref, value)
             withTimeout(WAIT) { to.get<PrefStore>().pref(HighContrastPref).first { it == value } }
         }
-        prove("relay") { proveRelay(here, codes.getValue(here).peerId, other.get(), javaPort) }
+        prove("relay") { proveRelay(here, codes.getValue(here).peerId, other.get()) }
     } finally {
         for (sync in listOf(here, there)) sync.stop()
     }
 }
 
+/** A request to an address of this machine is the peer's to refuse; one that left without the peer would reach the listener. */
+private suspend fun provesNothingLeavesDirectly(http: HttpClient) = coroutineScope {
+    IosSyncSockets().tls(DeviceIdentity.generate()).syncServerSocket(0).use { listener ->
+        val arrived = async { runCatching { listener.accept().close() }.isSuccess }
+        check(runCatchingExceptions { http.get("https://$HOST:${listener.localPort}/") }.exceptionOrNull() is IOException) { "the peer reached its own machine for another device" }
+        listener.close()
+        check(!arrived.await()) { "a request left without the peer" }
+    }
+}
+
 /** [here] reaches a public server through the device [peer], whose settings are [theirs], and nothing once that one stops relaying. */
-private suspend fun proveRelay(here: SyncService, peer: String, theirs: PrefStore, localPort: Int) {
+private suspend fun proveRelay(here: SyncService, peer: String, theirs: PrefStore) {
     val http = here.relayProxy(peer).http
     check(runCatchingExceptions { http.get(PUBLIC_URL) }.exceptionOrNull() is IOException) { "a request passed a device that does not relay" }
     theirs.set(RelayOnPref, true)
     withTimeout(WAIT) { here.offers.first { it[peer]?.relay == true } }
     println("proof: relayed status=${http.get(PUBLIC_URL).status.value}")
-    // why: the same address answers a client that asks it directly, so only the peer's rule can refuse it
-    check(runCatchingExceptions { http.get("https://$HOST:$localPort/") }.exceptionOrNull() is IOException) { "the peer reached its own machine for another device" }
+    provesNothingLeavesDirectly(http)
     theirs.set(RelayOnPref, false)
     withTimeout(WAIT) { here.offers.first { it[peer]?.relay == false } }
     check(runCatchingExceptions { http.get(PUBLIC_URL) }.exceptionOrNull() is IOException) { "a request passed after the relay ended" }

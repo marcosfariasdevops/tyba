@@ -53,6 +53,9 @@ private const val TYPE = "_tyba._tcp"
 private const val LOCAL = "local."
 private const val BYTE = 0xff
 
+/** The services looked up at once: each holds a connection to the daemon, and whoever is on the network decides how many are announced. */
+private const val MAX_SERVICES = 100
+
 /**
  * Bonjour through the system's own daemon, which takes no multicast entitlement: that one is Apple's to grant, and an app signed with a free
  * account cannot have it. `Info.plist` names the service, and iOS asks the person at the first [start].
@@ -68,16 +71,36 @@ public class BonjourDiscovery : Discovery {
     private val queue = dispatch_queue_create("tyba.bonjour", null)
     private var running: Search? = null
 
+    /** Begins the search asked for by [start]; null after [stop]. */
+    private var wanted: (() -> Search)? = null
+
     override fun start(deviceId: String, name: String, port: Int) {
         var failure: Throwable? = null
         dispatch_sync(queue) {
             // why: an exception that leaves a block of the system ends the app
-            runCatching { if (running == null) running = Search(deviceId, name, port) }.onFailure { failure = it }
+            runCatching {
+                val search = { Search(deviceId, name, port) }
+                if (running == null) running = search()
+                wanted = search
+            }.onFailure { failure = it }
         }
         failure?.let { throw it }
     }
 
     override fun stop(): Unit = dispatch_async(queue) {
+        wanted = null
+        end()
+    }
+
+    override fun retry(): Unit = dispatch_async(queue) {
+        val search = wanted
+        if (search != null && running?.broken != false) {
+            end()
+            running = runCatching(search).getOrNull()
+        }
+    }
+
+    private fun end() {
         running?.close()
         running = null
         _found.value = emptyList()
@@ -97,6 +120,10 @@ public class BonjourDiscovery : Discovery {
         private val services = LinkedHashMap<Pair<String, UInt>, Service>()
         private val operations = mutableListOf<Operation>()
 
+        /** Whether the daemon ended the announcement or the search, which it does not take up again. */
+        var broken = false
+            private set
+
         init {
             try {
                 operations += register(name, port)
@@ -115,17 +142,22 @@ public class BonjourDiscovery : Discovery {
 
         private fun register(name: String, port: Int): Operation {
             val txt = txtRecord(mapOf("id" to self, "name" to name))
-            return Operation({ _, _, error -> refusedBy(error) }) { ref, context ->
+            return Operation({ _, _, error -> endedBy(error) }) { ref, context ->
                 DNSServiceRegister(ref, 0u, ANY_INTERFACE, "tyba-${self.take(12)}", TYPE, LOCAL, null, swapped(port.toUShort()), txt.size.toUShort(), txt.refTo(0), registered, context)
             }
         }
 
-        private fun browse() = Operation({ flags, answer, error ->
+        private fun endedBy(error: DNSServiceErrorType) {
+            if (error != NO_ERROR) broken = true
             refusedBy(error)
+        }
+
+        private fun browse() = Operation({ flags, answer, error ->
+            endedBy(error)
             if (error == NO_ERROR && answer is Answer.Instance) {
                 val key = answer.name to answer.interfaceIndex
                 services.remove(key)?.lookup?.close()
-                if (flags and ADDED != 0u) services[key] = Service(answer.name).also { it.lookup = resolve(it, answer) }
+                if (flags and ADDED != 0u && services.size < MAX_SERVICES) services[key] = Service(answer.name).also { it.lookup = resolve(it, answer) }
                 publish()
             }
         }) { ref, context -> DNSServiceBrowse(ref, 0u, ANY_INTERFACE, TYPE, LOCAL, browsed, context) }

@@ -616,8 +616,8 @@ internal fun PairDialog(pairing: PairingUiState, events: PairingEvents, request:
                         // why: docs/sync.md, the scan result reopens this dialog through App's pairLink flow, so this one closes first
                         scanner?.let { s ->
                             TextButton({
-                                s.scan()
                                 onDismiss()
+                                s.scan()
                             }, Modifier.testTag("pair-scan")) {
                                 Icon(Icons.Default.QrCodeScanner, null)
                                 Spacer(Modifier.width(Spacing.sm))
