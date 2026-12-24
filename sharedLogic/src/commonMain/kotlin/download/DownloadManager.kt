@@ -486,6 +486,7 @@ public class DownloadManager(
     /** Saves [from], whatever its type, as one file. */
     private suspend fun processFile(e: DownloadEntry, from: SourceFile, dir: Path, base: String) {
         if (!from.mayBeKept) {
+            store.deletePartials(base)
             dao.failIfRunning(e.source, e.itemId, MAX_RETRIES + 1, FORBIDDEN_ERROR)
             return
         }

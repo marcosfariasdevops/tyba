@@ -71,7 +71,7 @@ internal class TelegramFiles(private val telegram: Telegram, private val scope: 
         val chunk = ByteArray(CHUNK)
         while (done < arrival.size) {
             val end = minOf(arrival.size, done + SAVED_AT_ONCE)
-            arrival.open(done until end).use { reader ->
+            arrival.openBehind(done until end).use { reader ->
                 while (done < end) {
                     val read = reader.read(done, chunk)
                     if (read <= 0) throw EOFException("the file ended before its size")
