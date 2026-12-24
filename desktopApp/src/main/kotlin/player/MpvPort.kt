@@ -3,6 +3,9 @@ package io.gitlab.marcosfariasdev.tyba.desktop.player
 import com.guyuuan.kmp.mpv.LocalMpvPlayer
 import com.guyuuan.kmp.mpv.Mpv
 import com.guyuuan.kmp.mpv.config.MpvConfig
+import com.sun.jna.NativeLibrary
+import com.sun.jna.Platform
+import com.sun.jna.WString
 import kotlinx.coroutines.CoroutineScope
 
 private const val GLIBC_LC_NUMERIC = 1
@@ -30,7 +33,21 @@ internal val MPV_OPTIONS = mapOf(
 
 // why: mpv_kmp 0.1.0 calls setlocale(4, "C"), which is LC_NUMERIC on macOS but LC_MONETARY on glibc, so mpv_create refuses to start.
 private fun forceCNumericLocale() {
-    com.sun.jna.NativeLibrary.getInstance("c").getFunction("setlocale").invokePointer(arrayOf<Any>(GLIBC_LC_NUMERIC, "C"))
+    NativeLibrary.getInstance("c").getFunction("setlocale").invokePointer(arrayOf<Any>(GLIBC_LC_NUMERIC, "C"))
+}
+
+/** Takes `no_proxy` and `NO_PROXY` out of this process's environment. */
+// why: libmpv's curl reads them there at each connection and opens a host they list past http-proxy (#1666), and mpv has no option against it.
+// A program the app starts later goes without them too; the ones that use the network are given their route
+private fun forgetNoProxy() {
+    listOf("no_proxy", "NO_PROXY").forEach { name ->
+        if (Platform.isWindows()) {
+            // why: curl asks Windows itself and not the C library, which has a copy of its own
+            NativeLibrary.getInstance("kernel32").getFunction("SetEnvironmentVariableW").invokeInt(arrayOf<Any?>(WString(name), null))
+        } else {
+            NativeLibrary.getInstance("c").getFunction("unsetenv").invokeInt(arrayOf<Any>(name))
+        }
+    }
 }
 
 private val log = System.getLogger("tyba.player")
@@ -73,6 +90,8 @@ internal class LibMpvPort(scope: CoroutineScope) : MpvPort {
     // why: the player applies its settings when the app starts, so on a host without libmpv every start crashed a coroutine and showed a crash
     // report. Without the library setup() throws on the event thread and answers false on any other, so any failure counts; load still throws it
     override fun set(name: String, value: String) {
+        // why: with no proxy of the app's, curl follows the environment, and then these belong to it
+        if (name == "http-proxy" && value.isNotEmpty()) forgetNoProxy()
         if (setup.isSuccess) mpv.setProperty(name, value)
     }
     override fun command(c: String) {

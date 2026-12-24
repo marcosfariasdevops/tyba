@@ -219,10 +219,11 @@ class MpvEngine internal constructor(
         val routedAudio = source.audioUrl?.let(::route)
         val routedSubtitles = source.subtitles.map { it.copy(url = route(it.url)) }
         subtitleOrigins = routedSubtitles.indices.associate { routedSubtitles[it].url to source.subtitles[it].url }
-        // why: mpv forwards static http-header-fields across redirects/segments; bridge mode keeps all headers inside the bridge and clears proxy args
+        // why: mpv forwards static http-header-fields across redirects/segments; bridge mode keeps all headers inside the bridge
         val mpvHeaders = if (sessionBridge == null) explicitRequestHeaders(source.headers) else emptyMap()
         val (ua, others) = headerArgs(mpvHeaders)
-        set("http-proxy", if (sessionBridge != null) "" else (source.relay?.url ?: proxy().orEmpty()))
+        // why: mpv opens the entries of the playlists it reads itself (PLS and others the bridge does not rewrite), so the bridge is its proxy too
+        set("http-proxy", sessionBridge?.origin ?: source.relay?.url ?: proxy().orEmpty())
         set("user-agent", ua ?: "")
         cmd("change-list http-header-fields clr \"\"")
         others.forEach { cmd("change-list http-header-fields append ${quoted(it)}") }

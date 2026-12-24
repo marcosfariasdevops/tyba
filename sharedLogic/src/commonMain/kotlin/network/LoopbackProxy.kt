@@ -10,7 +10,7 @@ public abstract class Upstream internal constructor() : AutoCloseable
 
 /**
  * A loopback HTTP proxy: each CONNECT, or plain-http request in absolute form, goes to a connection its dialer opens for its host and port.
- * Clients that take only an HTTP proxy (mpv, ffmpeg, OkHttp) point here; a random password per run keeps other local programs out.
+ * Clients that take only an HTTP proxy (mpv, OkHttp) point here; a random password per run keeps other local programs out.
  */
 public interface LoopbackProxy : AutoCloseable {
     /** The loopback port; reading it starts the proxy. */
@@ -18,7 +18,7 @@ public interface LoopbackProxy : AutoCloseable {
     public val user: String
     public val password: String
 
-    /** The proxy URL with its login, for mpv and ffmpeg. */
+    /** The proxy URL with its login, for mpv. */
     public fun address(): String = "http://$user:$password@127.0.0.1:$port"
 
     /** The Proxy-Authorization value this proxy takes. */
@@ -101,7 +101,7 @@ internal fun proxyStep(head: String, authorization: String, allowHost: (String) 
 }
 
 /** The reply when the dial failed with [failure]. */
-// why: mpv and ffmpeg show only the status line, so a rejected proxy login says so there instead of a bare 502
+// why: mpv shows only the status line, so a rejected proxy login says so there instead of a bare 502
 internal fun gatewayFailure(failure: Throwable?): String {
     val reason = if ((failure as? IOException)?.isProxyAuthFailure() == true) "Proxy Authentication Failed" else "Bad Gateway"
     return "HTTP/1.1 502 $reason\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"
