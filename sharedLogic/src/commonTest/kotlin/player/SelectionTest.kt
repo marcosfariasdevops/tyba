@@ -89,6 +89,8 @@ class SelectionTest {
         assertEquals("en", pickAudioLanguage(listOf("pt", "en"), "fr", original = "en"))
         assertEquals("en", pickAudioLanguage(listOf("pt", "en"), "pt-BR", original = "en", saved = ORIGINAL_AUDIO))
         assertEquals("pt", pickAudioLanguage(listOf("pt", "en", "es"), "fr", original = "en", saved = "pt-BR"))
+        // a pick saved with the code of the file it was made in
+        assertEquals("pt", pickAudioLanguage(listOf("en", "pt"), "fr", original = "en", saved = "por"))
         assertEquals("en", pickAudioLanguage(listOf("pt", "en"), "fr", original = "en", saved = "ja"))
     }
 
