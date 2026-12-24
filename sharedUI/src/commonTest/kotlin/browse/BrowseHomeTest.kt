@@ -263,6 +263,13 @@ class BrowseHomeTest : UiTest() {
         assertEquals(before, onNodeWithText("New").getBoundsInRoot().top)
     }
 
+    @Test fun aTypeWithNoPinnedShelfLeadsToManageShelves() = runComposeUiTest(400, 800) {
+        var managed = 0
+        setContent { TestHost(testGraph()) { TypeHome(view(listOf(source("a", "Popular")), emptyList()), ContentType.COMIC, rememberLazyGridState(), env(mapOf("a" to "Alpha")), {}, {}, onManage = { managed++ }) } }
+        onNodeWithText("Manage shelves").performClick()
+        assertEquals(1, managed)
+    }
+
     private fun ComposeUiTest.openMore() = onNode(hasContentDescription("More options") and hasClickAction()).performClick()
 
     private fun theOverflowHoldsManageShelvesAndView(width: Int, shell: Shell) = runComposeUiTest(width, 800) {

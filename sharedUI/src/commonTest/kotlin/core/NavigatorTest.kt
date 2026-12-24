@@ -268,6 +268,21 @@ class NavigatorTest {
         assertEquals(BrowseRoute, stack.top)
     }
 
+    @Test fun searchingDropsThePagesPushedOverThePlaceItLeaves() {
+        nav.openChannel(channel)
+        nav.showSearch()
+        nav.back()
+        assertEquals(listOf<NavKey>(FeedRoute), stack.shown)
+    }
+
+    @Test fun searchingFromASettingsPageLeavesSettingsAtItsRoot() {
+        nav.openSettings()
+        nav.openTunnelInfo()
+        nav.showSearch()
+        nav.openSettings()
+        assertEquals(SettingsRoute, stack.top)
+    }
+
     @Test fun aSourcePickedFromTheListTakesThePlaceOfTheOneThatShows() {
         nav.showBrowseSource("a")
         nav.openBrowseSection(BrowseSectionRoute("a", "s1"))

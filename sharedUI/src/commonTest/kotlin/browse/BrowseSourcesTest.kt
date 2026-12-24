@@ -20,13 +20,18 @@ import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onLast
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performKeyInput
+import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.pressKey
 import androidx.compose.ui.test.requestFocus
@@ -157,10 +162,10 @@ class BrowseSourcesTest : UiTest() {
         onNodeWithText("Videos").assertDoesNotExist()
     }
 
-    private suspend fun TestGraph.install(vararg ids: String) {
+    private suspend fun TestGraph.install(vararg ids: String, type: String = "comic") {
         db.extensions().insertRepos(listOf(Repo("https://repo.test/index.json", "")))
         for (id in ids) {
-            val manifest = """{"id":"$id","name":"Source $id","version":"1.0.0","minApi":"2.0.0","audience":"general","domains":[],"capabilities":["search","feed"],"types":["comic"]}"""
+            val manifest = """{"id":"$id","name":"Source $id","version":"1.0.0","minApi":"2.0.0","audience":"general","domains":[],"capabilities":["search","feed"],"types":["$type"]}"""
             db.extensions().upsertInstalled(InstalledExtension(id, "https://repo.test/index.json", "Source $id", "1.0.0", manifest, "", ""))
         }
     }
@@ -174,6 +179,25 @@ class BrowseSourcesTest : UiTest() {
         setContent { TestHost(graph) { BrowseScreen(session) {} } }
         await("browse-sources-chip")
         onNodeWithTag("browse-sources").assertDoesNotExist()
+    }
+
+    @Test fun searchingInAllSourcesAsksTheOnesOfOtherTypesToo() = runComposeUiTest(1000, 800) {
+        val graph = testGraph()
+        runBlocking {
+            graph.install("one")
+            graph.install("two", type = "video")
+        }
+        val session = testBrowseViewModel(graph)
+        setContent { TestHost(graph, shell = testShell(rail = true)) { BrowseScreen(session) {} } }
+        await("browse-sources-chip")
+        onNodeWithContentDescription("Search").performClick()
+        waitForIdle()
+        onAllNodes(hasSetTextAction()).onLast().performTextInput("cats")
+        waitForIdle()
+        onAllNodesWithText("All sources").onLast().performClick()
+        waitForIdle()
+        assertEquals("cats", session.field.submitted)
+        assertTrue(session.field.widened)
     }
 
     @Test fun thePaneStaysWhileTheSourcesPageOpensBesideIt() = runComposeUiTest(1000, 800) {
