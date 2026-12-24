@@ -36,6 +36,9 @@ internal expect fun aesGcmSeal(key: ByteArray, nonce: ByteArray, tagBits: Int, a
 /** The inverse of [aesGcmSeal]; throws [AuthenticationFailed] when the tag does not match. */
 internal expect fun aesGcmOpen(key: ByteArray, nonce: ByteArray, tagBits: Int, aad: ByteArray, sealed: ByteArray): ByteArray
 
+/** Whether this platform has [argon2idKey], which fails without it. */
+internal expect val argon2idAvailable: Boolean
+
 /** Argon2id (version 1.3) of [password] to [keyBytes] bytes; the platform clears its copy of the characters afterwards. */
 internal expect fun argon2idKey(password: String, salt: ByteArray, iterations: Int, memoryKiB: Int, parallelism: Int, keyBytes: Int): ByteArray
 

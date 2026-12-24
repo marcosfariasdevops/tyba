@@ -263,6 +263,9 @@ public class SyncService(
     private val records = PeerRecords(db, prefs, clock, store, ioDispatcher)
     private val unadmitted = UnadmittedSlots()
 
+    /** Whether this platform can sync at all ([SyncSockets.available]). Without it [start] starts nothing, no address answers a [probe] and a pairing fails as [PairingFailure.UNAVAILABLE]. */
+    public val available: Boolean get() = sockets.available
+
     private val _boundPort = MutableStateFlow<Int?>(null)
 
     /** The port this device listens on while it runs. */
@@ -310,6 +313,7 @@ public class SyncService(
     public fun peers(): Flow<List<SyncPeer>> = dao.observePeers()
 
     public suspend fun start() {
+        if (!available) return
         val me = identity()
         // why: read before anything is bound, so a cancellation of this read leaves nothing to undo
         val deviceName = name()
@@ -415,6 +419,7 @@ public class SyncService(
 
     /** Lets another device pair with this one until [closePairing]; starts the service if it was off. */
     public suspend fun openPairing() {
+        if (!available) return pairingSession.fail(PairingFailure.UNAVAILABLE)
         start()
         pairingSession.open()
     }
@@ -446,6 +451,7 @@ public class SyncService(
 
     /** [pair] with the [addresses] already in a list, so a caller holding one does not copy it into a vararg. */
     public suspend fun pair(addresses: List<String>, expect: String? = null) {
+        if (!available) return pairingSession.fail(PairingFailure.UNAVAILABLE)
         start()
         if (!pairingSession.claim()) return
         val targets = addresses.mapNotNull { a -> parseAddress(a)?.let { a to it } }
@@ -668,6 +674,7 @@ public class SyncService(
     /** A test connection to [address] (a TLS handshake, no data): says whether a tyba device answers there, and which. */
     public suspend fun probe(address: String): Probe = withContext(ioDispatcher) {
         val target = parseAddress(address) ?: return@withContext Probe(address, Reach.INVALID)
+        if (!available) return@withContext Probe(address, Reach.NO_ROUTE)
         sockets.probe(address, target, identity(), CONNECT_TIMEOUT_MILLIS)
     }
 

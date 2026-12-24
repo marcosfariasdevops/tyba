@@ -118,6 +118,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.devices_remove
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.devices_rename
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.devices_save
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.devices_this_addresses
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.devices_unavailable
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.devices_unreachable
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.devices_update_peer
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.devices_update_this
@@ -247,7 +248,7 @@ internal fun DevicesSettings(
     }
     Section(SettingsSection.CONNECTION, shown) {
         ConnectionRows(state)
-        WatchJoinRow(events.onJoinWatch)
+        WatchJoinRow(events.onJoinWatch, enabled = state.available)
     }
     pages()
 }
@@ -268,7 +269,8 @@ internal val SyncType.setting: Setting
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun ThisDeviceCard(state: DevicesUiState, events: DevicesEvents, pairing: @Composable () -> PairingUiState, pairingEvents: PairingEvents) {
-    val on = state.syncOn
+    // why: the switch may be stored on by a build that could sync
+    val on = state.available && state.syncOn
     val paused = state.paused
     val port = state.port
     var renaming by remember { mutableStateOf(false) }
@@ -289,9 +291,9 @@ private fun ThisDeviceCard(state: DevicesUiState, events: DevicesEvents, pairing
                         Text(shownName, Modifier.weight(1f, fill = false), style = MaterialTheme.typography.titleLarge)
                         IconAction(Icons.Default.Edit, stringResource(Res.string.devices_rename), { renaming = true }, Modifier.landsOn(Setting.devicesName).testTag("rename-device"))
                     }
-                    Text(reachLine(on, port, paused), style = MaterialTheme.typography.bodyMedium)
+                    Text(if (state.available) reachLine(on, port, paused) else stringResource(Res.string.devices_unavailable), style = MaterialTheme.typography.bodyMedium)
                 }
-                Switch(on, { events.onSyncOn(it) }, Modifier.landsOn(Setting.devicesSync).testTag("sync-on").semantics { contentDescription = syncLabel })
+                Switch(on, { events.onSyncOn(it) }, Modifier.landsOn(Setting.devicesSync).testTag("sync-on").semantics { contentDescription = syncLabel }, enabled = state.available)
             }
             if (on) {
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
@@ -416,12 +418,13 @@ private const val DONT_KILL_MY_APP = "https://dontkillmyapp.com"
 private fun RelaySwitch(state: DevicesUiState, events: DevicesEvents) {
     val hint = stringResource(
         when {
+            !state.available -> Res.string.devices_unavailable
             state.proxied -> Res.string.devices_relay_proxy
             state.relayOn && !state.relayAllowed -> Res.string.devices_relay_metered
             else -> CoreRes.string.devices_relay_hint
         },
     )
-    SwitchRow(Setting.devicesRelay, state.relayOn, enabled = state.syncOn, hint = hint, onChange = events.onRelay)
+    SwitchRow(Setting.devicesRelay, state.available && state.relayOn, enabled = state.available && state.syncOn, hint = hint, onChange = events.onRelay)
 }
 
 @Composable
@@ -643,14 +646,14 @@ internal fun PairDialog(pairing: PairingUiState, events: PairingEvents, request:
         confirmButton = {
             when (val s = state) {
                 is PairingState.Compare -> ConfirmButton(stringResource(Res.string.pair_match), Icons.Default.Check, { events.onAnswer(s.peerId, true) }, Modifier.testTag("pair-match"))
-                is PairingState.Failed -> ConfirmButton(stringResource(Res.string.pair_again), Icons.Default.Refresh, { events.onOpen(null) })
+                is PairingState.Failed if s.reason != PairingFailure.UNAVAILABLE -> ConfirmButton(stringResource(Res.string.pair_again), Icons.Default.Refresh, { events.onOpen(null) })
                 else -> ConfirmButton(stringResource(Res.string.pair_close), Icons.Default.Close, onDismiss)
             }
         },
         dismissButton = {
             when (val s = state) {
                 is PairingState.Compare -> TextButton({ events.onAnswer(s.peerId, false) }) { Text(stringResource(Res.string.pair_no_match)) }
-                is PairingState.Failed -> TextButton({ checking = true }, Modifier.testTag("pair-check")) { Text(stringResource(Res.string.pair_check)) }
+                is PairingState.Failed -> if (s.reason != PairingFailure.UNAVAILABLE) TextButton({ checking = true }, Modifier.testTag("pair-check")) { Text(stringResource(Res.string.pair_check)) }
                 is PairingState.Paired, null, PairingState.Open -> {}
                 else -> TextButton(onDismiss) { Text(stringResource(CoreRes.string.common_cancel)) }
             }
@@ -668,4 +671,5 @@ private val PairingFailure.text
         PairingFailure.TIMEOUT -> Res.string.pair_failed_timeout
         PairingFailure.PROTOCOL -> Res.string.pair_failed_protocol
         PairingFailure.VERSION -> Res.string.pair_failed_version
+        PairingFailure.UNAVAILABLE -> Res.string.devices_unavailable
     }

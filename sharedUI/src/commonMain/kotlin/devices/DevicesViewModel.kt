@@ -66,6 +66,8 @@ internal data class SyncReviewState(val rows: List<ReviewRow> = emptyList(), val
  */
 @Immutable
 internal data class DevicesUiState(
+    /** Whether this platform can sync at all; without it the page only says so. */
+    val available: Boolean = true,
     val syncOn: Boolean = false,
     val paused: Boolean = false,
     val name: String = "",
@@ -136,7 +138,7 @@ internal class DevicesViewModel(
     private val data = combine(types, overview, open, page, review) { t, o, op, p, r -> Data(t, o, op, p, r) }
 
     val uiState: StateFlow<DevicesUiState> = combine(card, network, relay, data) { c, n, r, d ->
-        DevicesUiState(c.on, c.paused, c.name, c.port, n, r.on, r.allowed, r.proxied, d.types, d.overview, d.open, d.page, d.review)
+        DevicesUiState(sync.available, c.on, c.paused, c.name, c.port, n, r.on, r.allowed, r.proxied, d.types, d.overview, d.open, d.page, d.review)
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_AFTER_MILLIS), stored())
 
     fun setSyncOn(on: Boolean) = write(SyncOnPref, on)
@@ -199,6 +201,7 @@ internal class DevicesViewModel(
 
     // why: prefState holds the stored value already, so the first frame shows the switches as they are instead of animating from their defaults
     private fun stored() = DevicesUiState(
+        available = sync.available,
         syncOn = syncOn.value,
         paused = paused.value,
         name = deviceName.value ?: host.deviceName,

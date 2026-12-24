@@ -6,6 +6,7 @@ For sessions with other people, see [Watch together](watch-together.md).
 
 ## Trust
 - Each device has an EC P-256 key and a self-signed certificate; its id is the SHA-256 fingerprint of the public key.
+- iOS (a prototype) has the identity, whose certificate common code writes (`selfSignedCertificate`) and CryptoKit signs, but no TLS sockets yet. `SyncSockets.available` is false there: sync never starts, and the device card, pairing, the relay switch and [Watch together](watch-together.md) say they are unavailable.
 - Pairing runs a commit-then-reveal nonce exchange bound to both certificates, and both users confirm the same 6-digit code, so a man in the middle cannot match a code it learns after committing.
 - Pairing with one member joins the whole group: the member list is the `sync_devices` table, and removals are recorded in `sync_removed`.
 - After pairing, every connection is mutual TLS 1.3 with a self-signed certificate on each side, which the handshake accepts as valid (`AnyCertificate`); the device id is then read from it, and the diagram below shows what a connection from an unpaired device gets.

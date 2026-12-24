@@ -13,6 +13,9 @@ public data class PeerAddress(val hostString: String, val port: Int)
  * the relay's splice. The platform module binds it (ADR 0002); a test binds a fake from :testing.
  */
 public interface SyncSockets {
+    /** Whether this platform has these sockets. Without them device sync, pairing, the relay and watch together say they are unavailable and nothing calls the rest. */
+    public val available: Boolean get() = true
+
     /** Sockets and listeners that present [identity] and speak TLS 1.3 only; the peer's device id is checked after the handshake. */
     public fun tls(identity: DeviceIdentity): SyncTls
 

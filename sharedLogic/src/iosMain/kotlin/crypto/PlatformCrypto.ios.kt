@@ -148,6 +148,8 @@ internal actual fun aesGcmOpen(key: ByteArray, nonce: ByteArray, tagBits: Int, a
     }
 }
 
+internal actual val argon2idAvailable: Boolean get() = false
+
 internal actual fun argon2idKey(password: String, salt: ByteArray, iterations: Int, memoryKiB: Int, parallelism: Int, keyBytes: Int): ByteArray = notOnIos("Argon2id; no Apple framework has it, so it needs a C or Kotlin library")
 
 internal actual fun ed25519Verify(signature: ByteArray, publicKey: ByteArray, message: ByteArray): Boolean {

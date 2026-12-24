@@ -222,7 +222,11 @@ internal class RoomBackupRepository(
         when {
             isMihonBackup(name) -> ImportOutcome.Mihon(previewMihon(bytes))
 
-            isEncryptedBackup(bytes) -> ImportOutcome.Locked(this, bytes)
+            isEncryptedBackup(bytes) -> {
+                // why: before the user is asked for a password that could not open it
+                requirePasswordBackups()
+                ImportOutcome.Locked(this, bytes)
+            }
 
             // why: a Tyba backup is told by its content, since users rename it; Mihon's own gzip files were caught by name above.
             bytes.size >= 2 && bytes[0] == 0x1f.toByte() && bytes[1] == 0x8b.toByte() -> ImportOutcome.Restore(previewRestore(bytes))
