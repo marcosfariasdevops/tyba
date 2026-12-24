@@ -59,6 +59,9 @@ private const val LARGE = 3_000_000
 /** Any answer of it will do. */
 private const val PUBLIC_URL = "https://raw.githubusercontent.com/"
 
+/** The clients of `scripts/ios/sync-proof.sh` that must not get in. */
+private const val REFUSED_CLIENTS = 4
+
 private val WAIT = 60.seconds
 
 /** The ports of this machine that `scripts/ios/sync-proof.sh` listens on: one that says nothing, and Java's own TLS (JSSE). */
@@ -176,7 +179,7 @@ private suspend fun proveProbe(silent: Int) = coroutineScope {
     val expected = listOf(PeerAddress(HOST, free) to Reach.REFUSED, PeerAddress(HOST, silent) to Reach.NOT_TYBA, PeerAddress("nowhere.invalid", free) to Reach.UNKNOWN_HOST)
     for ((target, reach) in expected) {
         val found = sockets.probe("$target", target, here, TIMEOUT_MILLIS)
-        check(found.reach == reach) { "$target is ${found.reach}, not $reach" }
+        check(found.reach == reach) { "$target is ${found.reach}, not $reach: ${runCatching { dial(here, target.port).close() }.exceptionOrNull()}" }
     }
 }
 
@@ -186,7 +189,7 @@ private fun proveDialsJava(port: Int) = dial(DeviceIdentity.generate(), port).us
     check(answer == "java took from ios over TLSv1.3") { "Java answered $answer" }
 }
 
-/** Java comes first; the clients after it show no certificate or offer only TLS 1.2, and must not get in. */
+/** Java comes first; the clients after it show no certificate, one that expired, one that another key signed, or offer only TLS 1.2, and must not get in. */
 private fun proveTakesJava() = IosSyncSockets().tls(DeviceIdentity.generate()).syncServerSocket(0).use { listener ->
     println("proof: listening=${listener.localPort}")
     listener.accept().use {
@@ -196,8 +199,8 @@ private fun proveTakesJava() = IosSyncSockets().tls(DeviceIdentity.generate()).s
         it.input.exhausted()
     }
     println("proof: java served")
-    repeat(2) {
-        listener.accept().use { check(runCatching { shakeHands(it) }.isFailure) { "a client with no certificate or an old TLS got in" } }
+    repeat(REFUSED_CLIENTS) { client ->
+        listener.accept().use { check(runCatching { shakeHands(it) }.isFailure) { "the refused client ${client + 1} got in" } }
     }
 }
 
