@@ -3,17 +3,24 @@ package io.gitlab.marcosfariasdev.tyba.sharedui.reader
 import androidx.lifecycle.ViewModel
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.EntryRef
+import io.gitlab.marcosfariasdev.tyba.extensionapi.Item
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ReadingLanguagesPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.parseUnsignedExtension
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.reader.SkipReadPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.reader.workReaderPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.series.SeriesRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.series.WalkUnfinishedException
 import io.gitlab.marcosfariasdev.tyba.sharedui.joinViewModels
 import io.gitlab.marcosfariasdev.tyba.sharedui.testGraph
 import io.gitlab.marcosfariasdev.tyba.sharedui.testReaderViewModel
 import io.gitlab.marcosfariasdev.tyba.testing.TestGraph
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
@@ -22,6 +29,7 @@ import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import kotlinx.coroutines.withContext
@@ -63,6 +71,33 @@ globalThis.extension = {
 
     private val noPages = """globalThis.extension = { async series(id) { return { id, title: "Work", url: "https://r.test/w", type: "comic", sections: [] }; } };"""
 
+    // why: chapter 2 has two groups in English and a Portuguese release; chapter 3 has none in English, and chapter 4 none the source can open; the page after "broken" fails
+    private val releases = """
+const ch = (n, id, language, group, extra = {}) => ({ id, type: "comic", title: "Chapter " + n, url: "https://r.test/" + id, language, group,
+  entry: { seriesId: "w", seriesTitle: "Work", sectionId: "v1", section: 1, number: n }, ...extra });
+globalThis.extension = {
+  async series(id) { return { id, title: "Work", url: "https://r.test/w", type: "comic", sections: [ { id: "v1", title: "Volume 1", number: 1 } ] }; },
+  async section(seriesId, sectionId, cursor) {
+    if (cursor === "broken") throw new Error("offline");
+    return { items: [ch(1, "c1a", "en", "A"), ch(1, "c1b", "en", "B"), ch(1, "c1pt", "pt-BR", "B"), ch(2, "c2a", "en", "A"), ch(2, "c2pt", "pt-BR", "B"), ch(2, "c2b", "en", "B"),
+      ch(3, "c3fr", "fr", "C"), ch(3, "c3pt", "pt-BR", "A"), ch(4, "c4", "en", "A", { unavailable: "Licensed" })], nextCursor: "broken" };
+  } };"""
+
+    // why: a volume whose pages never end, one chapter a page
+    private val endless = """
+globalThis.extension = {
+  async series(id) { return { id, title: "Work", url: "https://r.test/w", type: "comic", sections: [ { id: "v1", title: "Volume 1", number: 1 } ] }; },
+  async section(seriesId, sectionId, cursor) {
+    const n = cursor ? Number(cursor) : 1;
+    return { items: [{ id: "c" + n, type: "comic", title: "Chapter " + n, url: "https://r.test/c" + n, entry: { seriesId: "w", seriesTitle: "Work", sectionId: "v1", section: 1, number: n } }], nextCursor: String(n + 1) };
+  } };"""
+
+    private suspend fun TestScope.listed(code: String, id: String): List<String> {
+        val lib = seededGraph(code)
+        lib.prefs.set(ReadingLanguagesPref, "en,pt")
+        return viewModel(lib, chapter(1).copy(itemId = id)).chapters().items.map { it.itemId }
+    }
+
     private fun seededGraph(code: String = comic): TestGraph {
         val lib = testGraph()
         val mb = """{"id":"$SRC","name":"R","version":"1.0.0","minApi":"2.0.0","audience":"general","domains":["r.test"],"capabilities":["detail"]}"""
@@ -74,7 +109,7 @@ globalThis.extension = {
 
     private val loose = PlayItem(SRC, "c1", ContentType.COMIC, "Chapter 1", "https://r.test/c1")
 
-    private fun TestScope.viewModel(lib: TestGraph, item: PlayItem, startPage: Int? = null): ReaderViewModel = testReaderViewModel(lib, item, startPage).also { vm ->
+    private fun TestScope.viewModel(lib: TestGraph, item: PlayItem, startPage: Int? = null, series: SeriesRepository = lib.seriesRepository): ReaderViewModel = testReaderViewModel(lib, item, startPage, series).also { vm ->
         made += vm
         backgroundScope.launch { vm.uiState.collect {} }
     }
@@ -113,17 +148,82 @@ globalThis.extension = {
     }
 
     @Test fun theWorkAndTheChaptersAroundItAreLookedUp() = runTest {
-        val state = viewModel(seededGraph(), chapter(2)).uiState.first { it.around.known && it.series != null && it.mode != null }
+        val state = viewModel(seededGraph(), chapter(2)).uiState.first { it.around.looked && it.series != null && it.mode != null }
         assertEquals("Work", state.series?.title)
         assertEquals("c1", state.around.previous?.itemId)
         assertEquals("c3", state.around.next?.itemId)
     }
 
+    private val Around.looked: Boolean get() = before.lookup != Lookup.LOOKING && after.lookup != Lookup.LOOKING
+
+    /** [real], where the chapters beside the open one are what [previous] and [next] say; each gets whether it may go on past the pages near it. */
+    private class Beside(real: SeriesRepository, val previous: suspend (further: Boolean) -> Item?, val next: suspend (further: Boolean) -> Item?) : SeriesRepository by real {
+        override suspend fun readerPrevious(source: String, ref: EntryRef, currentId: String, further: Boolean): Item? = previous(further)
+        override suspend fun readerNext(source: String, ref: EntryRef, currentId: String, skipRead: Boolean, further: Boolean): Item? = next(further)
+    }
+
+    private fun item(n: Int) = Item("c$n", ContentType.COMIC, "Chapter $n", "https://r.test/c$n")
+
+    @Test fun aChapterFarIntoItsVolumeHasBothNeighbours() = runTest {
+        val around = viewModel(seededGraph(endless), chapter(30)).uiState.first { it.around.looked }.around
+        assertEquals("c29" to "c31", around.previous?.itemId to around.next?.itemId)
+    }
+
+    @Test fun aLookupThatStoppedIsNotTheFirstChapterAndGoesOnWhenAsked() = runTest {
+        val lib = seededGraph()
+        val vm = viewModel(lib, chapter(2), series = Beside(lib.seriesRepository, { further -> if (further) item(1) else throw WalkUnfinishedException() }) { item(3) })
+        assertEquals(Lookup.PAUSED, vm.uiState.first { it.around.looked }.around.before.lookup)
+        vm.lookPrevious()
+        val around = vm.uiState.first { it.around.looked && it.around.previous != null }.around
+        assertEquals("c1" to "c3", around.previous?.itemId to around.next?.itemId)
+    }
+
+    @Test fun aLookupThatFailedIsNotTheEndAndIsTriedAgain() = runTest {
+        val lib = seededGraph()
+        var offline = true
+        val vm = viewModel(lib, chapter(2), series = Beside(lib.seriesRepository, { item(1) }) { if (offline) error("offline") else item(3) })
+        val failed = vm.uiState.first { it.around.looked }.around
+        assertEquals(Neighbour(lookup = Lookup.FAILED), failed.after)
+        assertEquals("c1", failed.previous?.itemId)
+        vm.lookNext()
+        assertEquals(Neighbour(lookup = Lookup.FAILED, tries = 1), vm.uiState.first { it.around.looked && it.around.after.tries == 1 }.around.after, "told apart from the first failure")
+        offline = false
+        vm.lookNext()
+        assertEquals("c3", vm.uiState.first { it.around.next != null }.around.next?.itemId)
+    }
+
+    @Test fun theListOpensWithThePageTheLookupsRead() = runTest {
+        // why: each title says which request of the source gave it
+        val counted = endless.replace("globalThis", "let asked = 0;\nglobalThis").replace("\"Chapter \" + n", "\"Request \" + ++asked")
+        val vm = viewModel(seededGraph(counted), chapter(30))
+        vm.uiState.first { it.around.looked }
+        val first = vm.chapters().items.first()
+        assertEquals("c1" to "Request 1", first.itemId to first.title)
+    }
+
+    @Test fun leavingTheChapterStopsItsLookups() = runTest {
+        val lib = seededGraph()
+        var stopped = 0
+        val started = List(2) { CompletableDeferred<Unit>() }
+        suspend fun endlessly(side: Int): Nothing = try {
+            started[side].complete(Unit)
+            awaitCancellation()
+        } finally {
+            stopped++
+        }
+        val vm = testReaderViewModel(lib, chapter(2), series = Beside(lib.seriesRepository, { endlessly(0) }) { endlessly(1) }).also { made += it }
+        val screen = backgroundScope.launch { vm.uiState.collect {} }
+        started.awaitAll()
+        assertEquals(0, stopped)
+        screen.cancel()
+        advanceTimeBy(LEFT_MILLIS)
+        runCurrent()
+        assertEquals(2, stopped)
+    }
+
     @Test fun aChapterOutsideAWorkNeedsNoLookups() = runTest {
-        val state = viewModel(seededGraph(), loose).uiState.first { it.mode != null }
-        assertTrue(state.around.known)
-        assertNull(state.around.previous)
-        assertNull(state.around.next)
+        val state = viewModel(seededGraph(), loose).uiState.first { it.mode != null && it.around.looked }
+        assertEquals(Around(Neighbour(lookup = Lookup.KNOWN), Neighbour(lookup = Lookup.KNOWN)), state.around)
         assertNull(state.series)
     }
 
@@ -143,6 +243,49 @@ globalThis.extension = {
         vm.uiState.first { it.load is ChapterLoad.Ready }
         vm.leave(1)
         lib.waitForResumePage(chapter(1), 1)
+    }
+
+    @Test fun theChaptersStayWithTheLanguageThenTheGroupBeingRead() = runTest {
+        assertEquals(listOf("c1b", "c2b", "c3pt"), listed(releases, "c1b"), "group B, then the reading order where nothing is in English")
+        assertEquals(listOf("c1a", "c2a", "c3pt"), listed(releases, "c1a"))
+        assertEquals(listOf("c1pt", "c2pt", "c3pt"), listed(releases, "c1pt"))
+    }
+
+    private fun ReaderChapterList.ids() = items.map { it.itemId }
+
+    @Test fun theChaptersThatArrivedAreListedWhenALaterPageFails() = runTest {
+        val lib = seededGraph(releases)
+        lib.prefs.set(ReadingLanguagesPref, "en,pt")
+        val vm = viewModel(lib, chapter(1).copy(itemId = "c1a"))
+        assertEquals(ChapterListEnd.MORE, vm.chapters().end)
+        val more = vm.chapters(further = true)
+        assertEquals(3, more.items.size)
+        assertEquals(ChapterListEnd.FAILED, more.end)
+    }
+
+    @Test fun theListLoadsOnlyAsFarAsTheOpenChapterAndThenAPageMore() = runTest {
+        val vm = viewModel(seededGraph(endless), chapter(12))
+        val list = vm.chapters()
+        assertEquals((1..12).map { "c$it" }, list.ids())
+        assertEquals(true to ChapterListEnd.MORE, list.reached to list.end)
+        assertEquals(12, vm.chapters().items.size, "opened again, it asks for nothing")
+        assertEquals((1..13).map { "c$it" }, vm.chapters(further = true).ids())
+    }
+
+    @Test fun aChapterFarIntoItsVolumeIsReachedAFewPagesAtATime() = runTest {
+        val vm = viewModel(seededGraph(endless), chapter(30))
+        val list = vm.chapters()
+        assertEquals(CHAPTER_PAGES, list.items.size)
+        assertEquals(false to ChapterListEnd.PAUSED, list.reached to list.end)
+        assertEquals(list, vm.chapters(), "opened again, it waits for a press")
+        val further = vm.chapters(further = true)
+        assertEquals((1..30).map { "c$it" }, further.ids())
+        assertEquals(true to ChapterListEnd.MORE, further.reached to further.end)
+    }
+
+    @Test fun aVolumeOfOnePageIsAllThere() = runTest {
+        assertEquals(ReaderChapterList(viewModel(seededGraph(), chapter(2)).chapters().items, reached = true, ChapterListEnd.ALL), viewModel(seededGraph(), chapter(2)).chapters())
+        assertEquals(ReaderChapterList(emptyList(), reached = false, ChapterListEnd.ALL), viewModel(seededGraph(), loose).chapters())
     }
 
     @Test fun aBookmarkIsToggledOnThePage() = runTest {
@@ -181,6 +324,12 @@ globalThis.extension = {
         // why: past the reader's wait before it writes a page
         const val SETTLE_MILLIS = 700L
         const val WAIT_MILLIS = 10_000L
+
+        // why: past the time the state goes on after its screen is gone
+        const val LEFT_MILLIS = 6_000L
+
+        /** The pages one ask reads at most. */
+        const val CHAPTER_PAGES = 20
         const val POLL_MILLIS = 20L
     }
 }

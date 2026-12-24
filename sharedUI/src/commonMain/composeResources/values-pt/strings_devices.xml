@@ -2,6 +2,8 @@
     <string name="devices_none">Nenhum dispositivo pareado ainda.</string>
     <string name="devices_connected">Conectado · %1$s</string>
     <string name="devices_unreachable">Fora de alcance agora</string>
+    <string name="devices_unavailable">A sincronização e o pareamento ainda não estão disponíveis neste dispositivo</string>
+    <string name="devices_no_identity">O armazenamento seguro deste dispositivo não está disponível, então ele não pode sincronizar nem parear. Veja Configurações › Privacidade e segurança › Bloqueio do app.</string>
     <string name="devices_update_this">Atualize o tyba neste dispositivo para sincronizar com ele</string>
     <string name="devices_update_peer">Atualize o tyba naquele dispositivo para sincronizar com ele</string>
     <string name="devices_not_paired_there">Aquele dispositivo removeu este; pareie de novo</string>

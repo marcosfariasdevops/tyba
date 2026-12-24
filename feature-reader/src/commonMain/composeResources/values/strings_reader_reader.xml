@@ -22,6 +22,11 @@
     <string name="reader_format_unsupported">This image format is not supported here</string>
     <string name="reader_cannot_open">This source cannot open chapters</string>
     <string name="reader_chapter_failed">The chapter did not load: %1$s</string>
+    <string name="reader_chapters_failed">The list of chapters did not load</string>
+    <string name="reader_chapters_paused">Not all of the chapters are loaded</string>
+    <string name="reader_chapters_rest_failed">The other chapters did not load</string>
+    <string name="reader_next_failed">The next chapter did not load</string>
+    <string name="reader_previous_failed">The previous chapter did not load</string>
     <string name="reader_end">You have reached the end</string>
     <string name="reader_end_hint">There are no more chapters for now.</string>
     <string name="reader_page_chip">%1$d / %2$d</string>

@@ -67,7 +67,7 @@ fun CustomGroupSizeField(text: String, onText: (String) -> Unit, modifier: Modif
 fun GroupSizeRow(setting: Setting, prefs: PrefStore, presets: List<Int>) {
     val pref = rememberPref(prefs, setting.prefOf<Int>())
     var open by remember { mutableStateOf(false) }
-    SettingRow(setting, hint = groupSizeLabel(pref.value, presets), onClick = { open = true })
+    SettingRow(setting, hint = groupSizeLabel(pref.value, presets), onClick = { open = true }) { OpensIcon() }
     if (open) GroupSizeDialog(stringResource(setting.title), presets, pref.value, pref::set, { open = false }, setting.hint?.let { stringResource(it) })
 }
 
@@ -107,10 +107,12 @@ fun GroupSizeDialog(title: String, presets: List<Int>, value: Int, onPick: (Int)
     )
 }
 
+/** One choice of a dialog about groups: [label] over what it does ([supporting]), if that needs saying. */
 @Composable
-fun GroupSizeOption(label: String, selected: Boolean, modifier: Modifier = Modifier, onClick: () -> Unit) {
+fun GroupSizeOption(label: String, selected: Boolean, modifier: Modifier = Modifier, supporting: String? = null, onClick: () -> Unit) {
     ListItem(
         headlineContent = { Text(label) },
+        supportingContent = supporting?.let { { Text(it) } },
         modifier = modifier.fillMaxWidth().clip(MaterialTheme.shapes.small).selectable(selected, role = Role.RadioButton, onClick = onClick),
         leadingContent = { RadioButton(selected, null) },
         colors = ListItemDefaults.colors(containerColor = Color.Transparent),

@@ -27,7 +27,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.SettingsCategory
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SettingsGroup
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SettingsModel
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SettingsSection
-import io.gitlab.marcosfariasdev.tyba.sharedui.core.Spacing
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SubPage
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberPref
 import org.jetbrains.compose.resources.stringResource
@@ -84,7 +83,7 @@ fun SectionsPage(model: SettingsModel, category: SettingsCategory, section: Sett
                     // why: a device's own page takes the place of the whole category, so the devices feature decides whether the tiles show
                     slots.devices(tiles)
                 } else {
-                    category.sections.filter { it.page == null && (desktop || !it.desktopOnly) }.forEach { SectionContent(model, it, null, slots) }
+                    category.sections.filter { it.page == null && (desktop || !it.desktopOnly) }.forEach { SectionContent(model, it, null, slots, onSection) }
                     tiles()
                 }
             }
@@ -136,17 +135,19 @@ private fun KeepCategoryPlace(section: SettingsSection?, page: String?) {
     }
 }
 
-/** The tiles of [category]'s sections that are pages of their own, under its [SettingsCategory.pagesTitle]. */
+/** The tiles of [category]'s sections that are pages of their own and no other section's rows, under its [SettingsCategory.pagesTitle]. */
 @Composable
 private fun PageTiles(model: SettingsModel, category: SettingsCategory, onOpen: (SettingsSection) -> Unit) {
     val desktop = LocalDesktop.current
-    val pages = category.sections.filter { desktop || !it.desktopOnly }.mapNotNull { s -> s.page?.let { s to it } }
+    val pages = category.sections.filter { it.page?.amongRows == false && (desktop || !it.desktopOnly) }
     if (pages.isEmpty()) return
-    category.pagesTitle?.let { SectionHeader(stringResource(it), GroupInset + Spacing.gutter) }
-    SettingsGroup {
-        pages.forEach { (section, page) -> NavRow(stringResource(section.title), page.hint?.let { stringResource(it) } ?: pageState(model, section), page.icon) { onOpen(section) } }
-    }
+    category.pagesTitle?.let { SectionHeader(stringResource(it), GroupInset) }
+    SettingsGroup { pages.forEach { SectionPageRow(model, it, onOpen) } }
 }
+
+/** The tile of [section], a page of its own, which opens it through [onOpen]. */
+@Composable
+internal fun SectionPageRow(model: SettingsModel, section: SettingsSection, onOpen: (SettingsSection) -> Unit) = NavRow(stringResource(section.title), section.page?.hint?.let { stringResource(it) } ?: pageState(model, section)) { onOpen(section) }
 
 /** What the tile of a page with no hint of its own says: WireGuard's, whether the tunnel is on. */
 @Composable
@@ -157,10 +158,10 @@ private fun pageState(model: SettingsModel, section: SettingsSection): String? =
 
 /**
  * The rows of [section] as its category's page draws them: under its header when [shown] is null, alone when it is [shown]. [slots] draws
- * the sections that are other features'.
+ * the sections that are other features', and [onSection] opens the page of another section that has its tile among the rows.
  */
 @Composable
-fun SectionContent(model: SettingsModel, section: SettingsSection, shown: SettingsSection?, slots: SettingsSlots) {
+fun SectionContent(model: SettingsModel, section: SettingsSection, shown: SettingsSection?, slots: SettingsSlots, onSection: (SettingsSection) -> Unit = {}) {
     when (section) {
         SettingsSection.QUALITY -> PlaybackSection(model, shown)
 
@@ -224,13 +225,11 @@ fun SectionContent(model: SettingsModel, section: SettingsSection, shown: Settin
 
         SettingsSection.THEME -> ThemeSection(model, shown)
 
-        SettingsSection.LAYOUT -> LayoutSection(model, shown)
+        SettingsSection.LAYOUT -> LayoutSection(model, shown, onSection)
 
         SettingsSection.SCREEN_LAYOUTS -> ScreenLayoutsSection(model, shown)
 
-        SettingsSection.LANGUAGE -> AppLanguageSection(model, shown)
-
-        SettingsSection.ACCESSIBILITY -> AccessibilitySettings(model, shown)
+        SettingsSection.ACCESSIBILITY -> AccessibilitySettings(model, shown, onSection)
 
         SettingsSection.SHORTCUTS -> ShortcutsSettings(model, shown)
 

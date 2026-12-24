@@ -14,7 +14,6 @@ import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
-import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.SavedStateHandle
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
@@ -28,6 +27,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.TestHost
 import io.gitlab.marcosfariasdev.tyba.sharedui.UiTest
 import io.gitlab.marcosfariasdev.tyba.sharedui.filter.FacetFilters
 import io.gitlab.marcosfariasdev.tyba.sharedui.filter.FacetSelection
+import io.gitlab.marcosfariasdev.tyba.sharedui.filter.pickFilter
 import io.gitlab.marcosfariasdev.tyba.sharedui.library.shelfEnv
 import io.gitlab.marcosfariasdev.tyba.sharedui.runComposeUiTest
 import io.gitlab.marcosfariasdev.tyba.sharedui.testBrowseViewModel
@@ -68,8 +68,8 @@ class BrowseFilterTest : UiTest() {
         await(1, "results-filter-action")
         assertEquals(0, onAllNodesWithTag("results-loaded").fetchSemanticsNodes().size)
         onNodeWithTag("results-filter-action").performClick()
-        await(1, "results-filter-source-one-include")
-        onNodeWithTag("results-filter-source-one-include").performScrollTo().performClick()
+        await(1, "results-filter-source-one")
+        pickFilter("results-filter-source-one")
         onNodeWithTag("results-filter-apply").performClick()
         await(1, "results-loaded")
         assertEquals(1, count("Showing 2 of 3 loaded results"))

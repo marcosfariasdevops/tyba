@@ -52,8 +52,13 @@ internal class PlaybackSession(val item: PlayItem, val startedAtMillis: Long) {
     /** Playing time measured so far (the watch session). */
     val watchedMillis: Long get() = meter.watchedMillis
 
-    /** A new load of this session's item started: the captions pick applies again to its tracks. */
-    fun loaded() {
+    /** Where the current load was to start. */
+    var startMillis: Long = 0
+        private set
+
+    /** A new load of this session's item started, at [startMillis]: the captions pick applies again to its tracks. */
+    fun loaded(startMillis: Long = 0) {
+        this.startMillis = startMillis
         subtitleApplied = false
     }
 

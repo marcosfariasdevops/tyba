@@ -60,7 +60,8 @@ expect no docs/testing.md desktopApp/AGENTS.md sharedLogic/AGENTS.md build-logic
     build-logic/convention/src/test/kotlin/JmodsTest.kt packaging/flatpak/tyba.sh
 expect yes desktopApp/build.gradle.kts desktopApp/proguard-rules.pro packaging/macos/tyba.icns packaging/windows/tyba.ico \
     build-logic/convention/src/main/kotlin/Conventions.kt gradle/libs.versions.toml gradle/wrapper/gradle-wrapper.properties \
-    build.gradle.kts settings.gradle.kts gradle.properties scripts/ci/jdk.sh scripts/release/version.sh .github/workflows/desktop.yml
+    build.gradle.kts settings.gradle.kts gradle.properties scripts/ci/jdk.sh scripts/release/version.sh .github/workflows/desktop.yml \
+    scripts/package/VerifyJars.java scripts/package/appimage.sh scripts/package/appimage-smoke.sh scripts/package/libmpv.sh
 
 # why: the paths above leave Kotlin changes to the nightly run and the release to its own call and the check
 # before it to a run by hand, so losing one would go unseen

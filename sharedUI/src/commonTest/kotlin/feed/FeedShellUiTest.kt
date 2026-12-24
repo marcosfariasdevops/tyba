@@ -8,17 +8,20 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
-import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.assertContentDescriptionEquals
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.getBoundsInRoot
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasTestTag
@@ -33,6 +36,8 @@ import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.test.waitUntilAtLeastOneExists
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.unit.dp
 import androidx.navigationevent.DirectNavigationEventInput
 import androidx.navigationevent.compose.LocalNavigationEventDispatcherOwner
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentRating
@@ -54,12 +59,16 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.MaxContentRatingPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.SfwModePref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.SfwStyle
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.SfwStylePref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.FeedKind
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.groups.AutoCategoryPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.groups.VideoCategoriesPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedui.TestHost
 import io.gitlab.marcosfariasdev.tyba.sharedui.UiTest
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalCompactWindow
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalContentGate
+import io.gitlab.marcosfariasdev.tyba.sharedui.filter.Polarity
+import io.gitlab.marcosfariasdev.tyba.sharedui.filter.pickFilter
 import io.gitlab.marcosfariasdev.tyba.sharedui.runComposeUiTest
 import io.gitlab.marcosfariasdev.tyba.sharedui.testGraph
 import io.gitlab.marcosfariasdev.tyba.sharedui.testShell
@@ -100,6 +109,12 @@ class FeedShellUiTest : UiTest() {
             if (items.isNotEmpty()) db.feed().upsertAll(items.toList())
         }
         lib
+    }
+
+    /** A feed with more families than a narrow row has room for. */
+    private fun everyFamily(): TestGraph {
+        val types = listOf(ContentType.VIDEO, ContentType.COMIC, ContentType.MUSIC, ContentType.PODCAST, ContentType.BOOK, ContentType.AUDIOBOOK)
+        return seeded(*types.map { item(it.name, "${it.name} upload", type = it, creator = if (it == ContentType.COMIC) "c2" else "c1") }.toTypedArray())
     }
 
     private fun seededWithGroups(): Pair<TestGraph, Long> = testDatabase().let { db ->
@@ -256,10 +271,8 @@ class FeedShellUiTest : UiTest() {
         waitUntilAtLeastOneExists(hasContentDescription("Video upload", substring = true))
     }
 
-    @Test fun familiesThatDoNotFitWaitInTheMoreMenuAndAPickedOneComesIntoTheRow() = runComposeUiTest(411, 891) {
-        val types = listOf(ContentType.VIDEO, ContentType.COMIC, ContentType.MUSIC, ContentType.PODCAST, ContentType.BOOK, ContentType.AUDIOBOOK)
-        val lib = seeded(*types.map { item(it.name, "${it.name} upload", type = it, creator = if (it == ContentType.COMIC) "c2" else "c1") }.toTypedArray())
-        setContent { TestHost(lib) { FeedScreen({}, onOpenSubscriptions = {}) } }
+    @Test fun familiesThatDoNotFitWaitInTheMoreMenuAndAPickedOneComesIntoTheRow() = runComposeUiTest(720, 900) {
+        setContent { TestHost(everyFamily(), shell = testShell(expanded = true)) { FeedScreen({}, onOpenSubscriptions = {}) } }
         waitUntilAtLeastOneExists(hasTestTag("feed-media-more"))
         onNodeWithTag("feed-media-all").assertIsSelected()
         onNodeWithTag("feed-media-AUDIOBOOKS").assertDoesNotExist()
@@ -278,6 +291,108 @@ class FeedShellUiTest : UiTest() {
         waitUntil { onAllNodes(hasContentDescription("VIDEO upload", substring = true)).fetchSemanticsNodes().isEmpty() }
         onNode(hasContentDescription("AUDIOBOOK upload", substring = true)).assertExists()
         onNodeWithTag("feed-media-more").assertExists()
+    }
+
+    @Test fun aCompactRowKeepsVideosAndSeriesBesideMoreWhichNeedsNoLabelThere() = runComposeUiTest(390, 844) {
+        val choices = listOf(MediaChoice(null)) + FeedKind.entries.filter { it.isFamily }.map { MediaChoice(it) }
+        // why: a list with no saved views, whose media have the room of the views' chip
+        setContent { TestHost(testGraph()) { FeedQuickRow(choices, MediaChipState.All, {}, applied = 0, filtersOpen = false, onToggleFilters = {}) } }
+        waitUntilAtLeastOneExists(hasTestTag("feed-media-SERIES"))
+        waitUntilAtLeastOneExists(hasTestTag("feed-media-more"))
+        onNodeWithTag("feed-views-action").assertDoesNotExist()
+        val videos = onNodeWithTag("feed-media-VIDEOS").getBoundsInRoot()
+        val series = onNodeWithTag("feed-media-SERIES").getBoundsInRoot()
+        val more = onNodeWithTag("feed-media-more").assert(!hasText("More")).getBoundsInRoot()
+        assertTrue(videos.right < series.left && series.right < more.left, "both families are in the row, before More")
+        assertTrue(more.right <= onNodeWithTag("feed-filter-action").getBoundsInRoot().left)
+    }
+
+    private fun ComposeUiTest.bounds(tag: String) = onNodeWithTag(tag).getUnclippedBoundsInRoot()
+
+    @Test fun aPhonesRowKeepsTwoMediaChipsBetweenTheViewAndTheButtons() = runComposeUiTest(411, 891) {
+        setContent { TestHost(everyFamily()) { FeedScreen({}, onOpenSubscriptions = {}) } }
+        waitUntilAtLeastOneExists(hasTestTag("feed-media-VIDEOS"))
+        val chip = bounds("feed-views-action")
+        val videos = bounds("feed-media-VIDEOS")
+        val view = onNodeWithContentDescription("View").getUnclippedBoundsInRoot()
+        assertTrue(chip.right < bounds("feed-media-all").left, "the views' chip is first")
+        assertTrue(videos.right <= view.left, "All and Videos are whole: $videos before $view")
+        assertTrue(view.right <= bounds("feed-filter-action").left, "View is beside Filters")
+        assertTrue(bounds("feed-filter-action").right <= 411.dp)
+    }
+
+    @Test fun aPhonesMediaChipsScrollPastTheViewsChipAndAPickedOneStaysInSight() = runComposeUiTest(411, 891) {
+        setContent { TestHost(everyFamily()) { FeedScreen({}, onOpenSubscriptions = {}) } }
+        waitUntilAtLeastOneExists(hasTestTag("feed-media-AUDIOBOOKS"))
+        val chip = bounds("feed-views-action")
+        onNodeWithTag("feed-media-AUDIOBOOKS").performScrollTo().performClick()
+        waitUntil { onAllNodes(hasTestTag("feed-media-AUDIOBOOKS") and SemanticsMatcher.expectValue(SemanticsProperties.Selected, true)).fetchSemanticsNodes().isNotEmpty() }
+        waitUntil {
+            waitForIdle()
+            bounds("feed-media-AUDIOBOOKS").right <= onNodeWithContentDescription("View").getUnclippedBoundsInRoot().left
+        }
+        assertEquals(chip, bounds("feed-views-action"))
+        assertTrue(chip.right < bounds("feed-media-AUDIOBOOKS").left)
+    }
+
+    @Test fun aRightToLeftRowStartsWithTheViewsAtTheRight() = runComposeUiTest(1300, 900) {
+        setContent {
+            TestHost(everyFamily(), shell = testShell(rail = true)) {
+                CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) { FeedScreen({}, onOpenSubscriptions = {}) }
+            }
+        }
+        waitUntilAtLeastOneExists(hasTestTag("feed-media-VIDEOS"))
+        val view = onNodeWithContentDescription("View").getUnclippedBoundsInRoot()
+        assertTrue(bounds("feed-media-all").right < bounds("feed-views-action").left)
+        assertTrue(bounds("feed-media-VIDEOS").right < bounds("feed-media-all").left)
+        assertTrue(bounds("feed-filter-action").right <= view.left && view.right < bounds("feed-media-VIDEOS").left)
+    }
+
+    @Test fun largeTextOnAPhoneKeepsTheViewsAndTheButtonsWhileTheMediaScroll() = runComposeUiTest(411, 891) {
+        setContent {
+            TestHost(everyFamily()) {
+                CompositionLocalProvider(LocalDensity provides Density(LocalDensity.current.density, fontScale = 2f)) { FeedScreen({}, onOpenSubscriptions = {}) }
+            }
+        }
+        waitUntilAtLeastOneExists(hasTestTag("feed-media-VIDEOS"))
+        val chip = bounds("feed-views-action")
+        val view = onNodeWithContentDescription("View").getUnclippedBoundsInRoot()
+        assertTrue(chip.left >= 0.dp && chip.right < view.left)
+        assertTrue(view.right <= bounds("feed-filter-action").left && bounds("feed-filter-action").right <= 411.dp)
+        onNodeWithTag("feed-media-VIDEOS").performScrollTo().performClick()
+        waitUntil { onAllNodes(hasTestTag("feed-media-VIDEOS") and SemanticsMatcher.expectValue(SemanticsProperties.Selected, true)).fetchSemanticsNodes().isNotEmpty() }
+    }
+
+    @Test fun aWideRowHasTheViewsFirstAndViewBesideFilters() = runComposeUiTest(1300, 900) {
+        setContent { TestHost(everyFamily(), shell = testShell(rail = true)) { FeedScreen({}, onOpenSubscriptions = {}) } }
+        waitUntilAtLeastOneExists(hasTestTag("feed-media-AUDIOBOOKS"))
+        val view = onNodeWithContentDescription("View").getUnclippedBoundsInRoot()
+        assertTrue(bounds("feed-views-action").right < bounds("feed-media-all").left)
+        assertTrue(bounds("feed-media-AUDIOBOOKS").right <= view.left && view.right <= bounds("feed-filter-action").left)
+        onNodeWithTag("feed-media-more").assertDoesNotExist()
+    }
+
+    @Test fun theInboxHasNoViewButton() = runComposeUiTest(1300, 900) {
+        setContent { TestHost(everyFamily()) { FeedScreen({}, onOpenSubscriptions = {}) } }
+        waitUntilAtLeastOneExists(hasContentDescription("View"))
+        onNodeWithTag("feed-mode-inbox").performClick()
+        waitUntil { onAllNodes(hasContentDescription("View")).fetchSemanticsNodes().isEmpty() }
+        onNodeWithTag("feed-views-action").assertExists()
+        onNodeWithTag("feed-filter-action").assertExists()
+    }
+
+    @Test fun aMediumRowNamesItsMoreChip() = runComposeUiTest(640, 900) {
+        setContent { TestHost(everyFamily(), shell = testShell(expanded = true)) { FeedScreen({}, onOpenSubscriptions = {}) } }
+        waitUntilAtLeastOneExists(hasTestTag("feed-media-more"))
+        onNodeWithTag("feed-media-more").assert(hasText("More"))
+    }
+
+    /** #578's strip of channel avatars is gone: the Subscriptions button leads to the channels. */
+    @Test fun aCompactRecentListsNoChannelsAboveItsCards() = runComposeUiTest(390, 844) {
+        val lib = seeded(item("v1", "Video upload", creator = "c1"))
+        setContent { TestHost(lib) { CompositionLocalProvider(LocalCompactWindow provides true) { FeedScreen({}, onOpenSubscriptions = {}) } } }
+        waitUntilAtLeastOneExists(hasContentDescription("Video upload", substring = true))
+        onNodeWithTag("feed-channel-strip").assertDoesNotExist()
     }
 
     @Test fun anEpisodeInTheMixedListIsNamedASeries() = runComposeUiTest(1300, 900) {
@@ -303,16 +418,16 @@ class FeedShellUiTest : UiTest() {
         )
         setContent { TestHost(lib) { FeedScreen({}, onOpenSubscriptions = {}) } }
         openEditor()
-        waitUntilAtLeastOneExists(hasTestTag("feed-filter-type-VIDEO-include"))
-        onNodeWithTag("feed-filter-type-VIDEO-include").performScrollTo().performClick()
-        onNodeWithTag("feed-filter-type-COMIC-include").performScrollTo().performClick()
+        waitUntilAtLeastOneExists(hasTestTag("feed-filter-type-VIDEO"))
+        pickFilter("feed-filter-type-VIDEO")
+        pickFilter("feed-filter-type-COMIC")
         applyEditor()
         waitUntilAtLeastOneExists(hasTestTag("feed-media-custom"))
         onNodeWithTag("feed-media-custom").assertIsSelected()
         onNodeWithTag("feed-media-all").assertIsNotSelected()
         onNodeWithTag("feed-media-VIDEOS").assertIsNotSelected()
         onNodeWithTag("feed-media-COMICS").assertIsNotSelected()
-        onNodeWithText("Custom").assertExists()
+        onNodeWithText("2 types").assertExists()
     }
 
     @Test fun applyCommitsTheDraftAndCancelDiscardsIt() = runComposeUiTest {
@@ -395,7 +510,7 @@ class FeedShellUiTest : UiTest() {
         onNode(hasContentDescription("Beta upload", substring = true)).assertExists()
     }
 
-    @Test fun excludedValueShowsExcludePrefixOnItsAppliedChip() = runComposeUiTest {
+    @Test fun aHiddenValueSaysNoOnItsAppliedChip() = runComposeUiTest {
         val db = testDatabase()
         val lib = testGraph(db)
         runBlocking {
@@ -411,11 +526,11 @@ class FeedShellUiTest : UiTest() {
         }
         setContent { TestHost(lib) { FeedScreen({}, onOpenSubscriptions = {}) } }
         openEditor()
-        waitUntilAtLeastOneExists(hasTestTag("feed-filter-frequency-DAILY-exclude"))
-        onNodeWithTag("feed-filter-frequency-DAILY-exclude").performScrollTo().performClick()
+        waitUntilAtLeastOneExists(hasTestTag("feed-filter-frequency-DAILY"))
+        pickFilter("feed-filter-frequency-DAILY", Polarity.EXCLUDE)
         applyEditor()
         waitUntilAtLeastOneExists(hasTestTag("feed-active-frequency-DAILY"))
-        onNode(hasText("Exclude: Daily") and hasAnyAncestor(hasTestTag("feed-active-frequency-DAILY")), useUnmergedTree = true).assertExists()
+        onNode(hasText("No Daily") and hasAnyAncestor(hasTestTag("feed-active-frequency-DAILY")), useUnmergedTree = true).assertExists()
         waitUntil { onAllNodes(hasContentDescription("Daily upload", substring = true)).fetchSemanticsNodes().isEmpty() }
         onNode(hasContentDescription("Weekly upload", substring = true)).assertExists()
     }
@@ -430,19 +545,19 @@ class FeedShellUiTest : UiTest() {
         onNodeWithText("All tags").assertDoesNotExist()
 
         openEditor()
-        waitUntilAtLeastOneExists(hasTestTag("feed-filter-group-$groupId-include"))
-        onNodeWithTag("feed-filter-group-$groupId-include").performScrollTo().performClick()
-        waitUntilAtLeastOneExists(hasTestTag("feed-filter-category-Gaming-include"))
-        onNodeWithTag("feed-filter-category-Gaming-include").performScrollTo().performClick()
+        waitUntilAtLeastOneExists(hasTestTag("feed-filter-group-$groupId"))
+        pickFilter("feed-filter-group-$groupId")
+        waitUntilAtLeastOneExists(hasTestTag("feed-filter-category-Gaming"))
+        pickFilter("feed-filter-category-Gaming")
         applyEditor()
         waitUntilAtLeastOneExists(hasTestTag("feed-active-group-$groupId"))
         onNodeWithTag("feed-active-category-Gaming").assertExists()
         onNodeWithTag("feed-tag-group-$groupId").assertDoesNotExist()
     }
 
-    @Test fun inboxListsGroupsWithCountsAndExpandsToEntries() = runComposeUiTest {
+    @Test fun inboxListsACardPerWorkWithItsCountAndFirstEntries() = runComposeUiTest {
         val lib = seeded()
-        seedInboxGroup(lib, "rss", "c1", "Video Channel", ContentType.VIDEO, listOf("ev1", "ev2"))
+        seedInboxGroup(lib, "rss", "c1", "Video Channel", ContentType.VIDEO, listOf("ev1", "ev2", "ev4"))
         seedInboxGroup(lib, "yt", "c2", "Comic Channel", ContentType.COMIC, listOf("ev3"))
         val played = mutableListOf<PlayItem>()
         setContent { TestHost(lib) { FeedScreen({ played += it }, onOpenSubscriptions = {}) } }
@@ -450,38 +565,33 @@ class FeedShellUiTest : UiTest() {
         onNodeWithTag("feed-mode-inbox").performClick()
         waitUntilAtLeastOneExists(hasText("Video Channel"))
         waitUntilAtLeastOneExists(hasText("Comic Channel"))
-        onNodeWithText("2 new").assertExists()
-        onNodeWithText("1 new").assertExists()
-        onNodeWithText("Title ev1").assertDoesNotExist()
-
-        onNodeWithText("Video Channel").performClick()
-        waitUntilAtLeastOneExists(hasText("Title ev1"))
+        onNodeWithTag("feed-inbox-work-publisher/rss/c1").assertTextEquals("Video Channel", "Video · 3 new")
+        onNodeWithTag("feed-inbox-work-publisher/yt/c2").assertTextEquals("Comic Channel", "Comic · 1 new")
         onNodeWithText("Title ev2").assertExists()
+        onNodeWithText("Title ev3").assertExists()
+        onNodeWithText("Title ev4").assertDoesNotExist()
         onNodeWithText("Title ev1").performClick()
         waitForIdle()
         assertEquals(listOf("ev1"), played.map { it.itemId })
     }
 
-    @Test fun anInboxGroupSaysWhetherItIsExpanded() = runComposeUiTest {
+    @Test fun anInboxCardSaysWhetherItIsExpanded() = runComposeUiTest {
         val lib = seeded()
-        seedInboxGroup(lib, "rss", "c1", "Video Channel", ContentType.VIDEO, listOf("ev1"))
+        seedInboxGroup(lib, "rss", "c1", "Video Channel", ContentType.VIDEO, listOf("ev1", "ev2", "ev3"))
         val collapsed = runBlocking { getString(CoreRes.string.common_collapsed) }
         val expanded = runBlocking { getString(CoreRes.string.common_expanded) }
         setContent { TestHost(lib) { FeedScreen({}, onOpenSubscriptions = {}) } }
         waitUntilAtLeastOneExists(hasTestTag("feed-mode-inbox"))
         onNodeWithTag("feed-mode-inbox").performClick()
-        val group = "feed-inbox-group-publisher/rss/c1"
-        waitUntilAtLeastOneExists(hasTestTag(group))
-        onNodeWithTag(group).assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, collapsed))
-        onNodeWithTag(group).assert(openLabel("Show new items"))
+        val more = "feed-inbox-more-publisher/rss/c1"
+        waitUntilAtLeastOneExists(hasTestTag(more))
+        onNodeWithTag(more).assertTextEquals("+1 more").assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, collapsed)).performClick()
 
-        onNodeWithTag(group).performClick()
-        waitUntilAtLeastOneExists(hasText("Title ev1"))
-        onNodeWithTag(group).assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, expanded))
-        onNodeWithTag(group).assert(openLabel("Hide new items"))
+        waitUntilAtLeastOneExists(hasText("Title ev3"))
+        onNodeWithTag(more).assertTextEquals("Show less").assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, expanded)).performClick()
+
+        waitUntil { onAllNodes(hasText("Title ev3")).fetchSemanticsNodes().isEmpty() }
     }
-
-    private fun openLabel(label: String) = SemanticsMatcher("click label is $label") { it.config.getOrNull(SemanticsActions.OnClick)?.label == label }
 
     private val adultGroup = "feed-inbox-group-publisher/rss/adult"
 
@@ -505,11 +615,10 @@ class FeedShellUiTest : UiTest() {
         waitUntilAtLeastOneExists(hasContentDescription("Inbox, 2 groups pending"))
         onNodeWithTag("feed-mode-inbox").performClick()
         waitUntilAtLeastOneExists(hasTestTag(adultGroup))
-        onNodeWithTag(adultGroup).assert(hasContentDescription(label))
+        onNodeWithTag("feed-inbox-work-publisher/rss/adult").assert(hasContentDescription(label))
         onNodeWithText("Video Channel").assertExists()
-
-        onNodeWithTag(adultGroup).performClick()
         waitUntil { onAllNodes(hasContentDescription(label)).fetchSemanticsNodes().size == 2 }
+        onNodeWithTag("feed-inbox-open-publisher/rss/adult").assertContentDescriptionEquals("Watch")
         onNode(hasText("Secret", substring = true), useUnmergedTree = true).assertDoesNotExist()
         onNode(hasText("secret1", substring = true), useUnmergedTree = true).assertDoesNotExist()
     }
@@ -559,6 +668,17 @@ class FeedShellUiTest : UiTest() {
         assertTrue(paragraph.height <= layout.size.height + 1f, "$text in $within: ${paragraph.height} px of text height in ${layout.size.height}")
     }
 
+    @Test fun aMixThatHidesATypeIsCalledCustom() = runComposeUiTest {
+        val lib = seeded(item("v1", "Video upload", type = ContentType.VIDEO, creator = "c1"), item("c1", "Comic upload", type = ContentType.COMIC, creator = "c2"))
+        setContent { TestHost(lib) { FeedScreen({}, onOpenSubscriptions = {}) } }
+        openEditor()
+        pickFilter("feed-filter-type-COMIC", Polarity.EXCLUDE)
+        applyEditor()
+        waitUntilAtLeastOneExists(hasTestTag("feed-media-custom"))
+        onNodeWithTag("feed-media-custom").assertIsSelected()
+        onNodeWithText("Custom").assertExists()
+    }
+
     @Test fun theEditorKeepsItsLabelsWholeOnAPhoneAtTheLargestFont() = runComposeUiTest(360, 800) {
         val lib = seeded(item("v1", "Video upload"))
         setContent { TestHost(lib) { CompositionLocalProvider(LocalDensity provides Density(1f, 2f)) { FeedScreen({}, onOpenSubscriptions = {}) } } }
@@ -568,9 +688,8 @@ class FeedShellUiTest : UiTest() {
         assertWhole("Reset", "feed-filter-reset")
         assertWhole("Apply", "feed-filter-apply")
         onNodeWithTag("feed-filter-type-AUDIOBOOK").performScrollTo()
-        assertWhole("Audiobook", "feed-filter-type-AUDIOBOOK")
-        assertWhole("Include", "feed-filter-type-AUDIOBOOK")
-        assertWhole("Exclude", "feed-filter-type-AUDIOBOOK")
+        assertWhole("Audiobooks", "feed-filter-type-AUDIOBOOK")
+        assertWhole("Hide", "feed-filter-tap-hide")
     }
 
     @Test fun inboxShowsAllCaughtUpWhenEmpty() = runComposeUiTest {

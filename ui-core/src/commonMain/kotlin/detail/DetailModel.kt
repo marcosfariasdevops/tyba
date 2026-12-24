@@ -14,20 +14,27 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.updates.NotifyMode
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ItemMenuEvents
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LinkEvents
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.NotifyBellAction
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.detail_fact_category
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.detail_fact_creator
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.detail_fact_duration
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.detail_fact_entries
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.detail_fact_genres
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.detail_fact_groups
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.detail_fact_items
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.detail_fact_likes
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.detail_fact_narrator
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.detail_fact_original_title
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.detail_fact_published
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.detail_fact_rating
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.detail_fact_schedule
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.detail_fact_source
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.detail_fact_status
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.detail_fact_subscribers
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.detail_fact_tags
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.detail_fact_type
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.detail_fact_updated
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.detail_fact_views
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.detail_fact_work
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.detail_fact_year
@@ -77,8 +84,6 @@ class DetailIdentity(
     val status: PublicationStatus? = null,
     /** The title in the work's own language, for About. */
     val originalTitle: String? = null,
-    /** A wide decorative image over the header; one that does not load leaves no space. */
-    val banner: String? = null,
     /** What the page is or counts, in words, where the fields above cannot say it ("1.2M subscribers", "Media link"). Left out, as a count is, while the content gate blurs the page. */
     val summary: String? = null,
 )
@@ -96,19 +101,29 @@ sealed interface DetailArt {
     @Immutable
     class Cover(val candidates: List<String>, val type: ContentType, val shape: CardShape, val pinned: ByteArray? = null, val onOpen: (() -> Unit)? = null) : DetailArt
 
-    /** A creator's round avatar; without an image, the title's initial. [source] is the image's own source where the page has none (a media link shows a member's avatar). */
+    /**
+     * A creator's round avatar; without an image, the title's initial. [source] is the image's own source where the page has none (a media link shows a
+     * member's avatar). With a [banner] the avatar stands over its edge.
+     */
     @Immutable
-    class Portrait(val imageUrl: String? = null, val source: String? = null) : DetailArt
+    class Portrait(val imageUrl: String? = null, val source: String? = null, val banner: DetailBanner? = null) : DetailArt
 
-    /** A playlist's first covers, each from the source in its place in [sources] (the page's own where that has none); without any, [emptyIcon]. */
+    /** A playlist's first covers in a square, each from the source in its place in [sources] (the page's own where that has none); without any, [emptyIcon]. */
     @Immutable
     class Collage(val thumbnails: List<String?>, val sources: List<String?> = emptyList(), val emptyIcon: ImageVector = Icons.AutoMirrored.Filled.PlaylistPlay) : DetailArt
 }
 
 /**
+ * A creator's wide image across the top of the page, behind its bar in one column. Its place is there from the start, so nothing under it moves: a null
+ * [imageUrl], while the source has not said or when it has none, and one that does not load leave a band of the avatar's colour.
+ */
+@Immutable
+class DetailBanner(val imageUrl: String? = null)
+
+/**
  * What the user can do. The parts are independent: saving never follows, following never saves, and the bell belongs to a follow.
- * [primary] is the page's one filled button. [secondary] are labelled buttons in order of use (Download, Shuffle, Hide): a header shows at most
- * three labelled buttons with Save and Follow, two below medium, and puts the rest first in the overflow, before [overflow].
+ * [primary] is the page's one filled button. [secondary] are in order of use (Download, Shuffle, Hide): a header has two labelled buttons, Save and
+ * Follow first, then these; the next one is an icon and the rest go first in the overflow, before [overflow].
  */
 @Immutable
 class DetailActions(
@@ -122,8 +137,8 @@ class DetailActions(
 /** The main action and, when it cannot run, why. */
 sealed interface DetailPrimary {
     /**
-     * Opens an entry. [step] and [type] pick the words (Start reading, Continue watching, Listen again). [target] is the entry's short label
-     * (`entryLabel`: "Ch. 12"), never its title, so the button stays short; [resume] says where it resumes and shows under the button.
+     * Opens an entry. [step] and [type] pick the words (Start reading, Continue, Listen again). [target] is the entry's short label
+     * (`entryLabel`: "Ch. 12"), never its title, so the button stays short; [resume] says where in it ("12:30").
      * [label] replaces the words where they do not fit ("Play all"); like every action's label it never names the object, its creator or an entry.
      * A null [type] is for mixed contents, which play.
      */
@@ -156,29 +171,35 @@ enum class DetailStep { OPEN, START, CONTINUE, AGAIN }
 @Immutable
 class DetailSave(val status: String?, val enabled: Boolean = true, val onClick: () -> Unit)
 
-/** Follow for new publications. [bell] shows only while [followed]. Not [enabled] while it cannot run yet, as in [DetailSave]. */
+/**
+ * Follow for new publications. [bell] shows only while [followed]. Not [enabled] while it cannot run yet, as in [DetailSave]; while it is [pending], whether
+ * it is followed is not known yet and the button only holds its place.
+ */
 @Immutable
-class DetailFollow(val followed: Boolean, val onChange: (Boolean) -> Unit, val bell: DetailBell? = null, val enabled: Boolean = true)
+class DetailFollow(val followed: Boolean, val onChange: (Boolean) -> Unit, val bell: DetailBell? = null, val enabled: Boolean = true, val pending: Boolean = false)
 
-/** How a follow notifies, and whether the Inbox shows it (`NotifyBellAction`). */
+/** The bell of a follow, a round [button] that says how it notifies and opens the choice with the Inbox's: `NotifyBellAction`, or a screen's own. */
 @Immutable
-class DetailBell(val mode: NotifyMode, val onMode: (NotifyMode) -> Unit, val inInbox: Boolean, val onInbox: (Boolean) -> Unit)
+class DetailBell(val button: @Composable () -> Unit) {
+    constructor(mode: NotifyMode, onMode: (NotifyMode) -> Unit, inInbox: Boolean, onInbox: (Boolean) -> Unit) : this({ NotifyBellAction(mode, onMode, inInbox, onInbox) })
+}
 
 /** One more action: a button or an overflow row. [label] shows also on a page the content gate blurs, so it says what the action does ("Download chapters") and never names the object, its creator or an entry. */
 @Immutable
 class DetailAction(val label: String, val icon: ImageVector, val enabled: Boolean = true, val onClick: () -> Unit)
 
 /**
- * How far the user is. With [term], [finished] entries of [total] ("Finished: 3 of 12 chapters"); without it, a position in one publication
+ * How far the user is. With [term], [finished] entries of [total] ("3 of 12 chapters"); without it, a position in one publication
  * (seconds, pages) that only the bar shows, with [location] as its words ("12:30 of 40:00"). An unknown [total] draws no bar and no percent.
+ * [label] counts in words of its own what no term names ("2 of 7 watched"), and [begun] is the share of the next entry already done, which only the bar shows.
  */
 @Immutable
-class DetailProgress(val finished: Int, val total: Int? = null, val term: EntryTerm? = null, val location: String? = null) {
+class DetailProgress(val finished: Int, val total: Int? = null, val term: EntryTerm? = null, val location: String? = null, val label: String? = null, val begun: Float = 0f) {
     // why: a source that counts fewer entries than the user finished does not know the total, so it gives no share of it
     val knownTotal: Int? get() = total?.takeIf { it > 0 && it >= finished }
 
     /** The finished share, or null while the total is unknown. */
-    val fraction: Float? get() = knownTotal?.let { finished.coerceAtLeast(0).toFloat() / it }
+    val fraction: Float? get() = knownTotal?.let { ((finished.coerceAtLeast(0) + begun.coerceIn(0f, 1f)) / it).coerceAtMost(1f) }
 }
 
 /** Everything else known about it. The identity's own facts are added by the page; an empty part has no heading. */
@@ -186,7 +207,7 @@ class DetailProgress(val finished: Int, val total: Int? = null, val term: EntryT
 class DetailAbout(
     val synopsis: DetailSynopsis? = null,
     val facts: List<DetailFact> = emptyList(),
-    /** The source's genres and tags. */
+    /** The source's genres or tags, a fact of the kind [tagKind]. */
     val tags: List<DetailTag> = emptyList(),
     /** The user's own tags. */
     val myTags: List<String> = emptyList(),
@@ -196,6 +217,8 @@ class DetailAbout(
     val onOpenSource: (() -> Unit)? = null,
     /** What each object the page joins says of itself (a media link's members), one after the other and never merged. */
     val parts: List<DetailPart> = emptyList(),
+    /** What [tags] are called: a work's are its genres. */
+    val tagKind: DetailFactKind = DetailFactKind.TAGS,
 )
 
 /** One joined object's own description; [title] says whose it is and which source gave it. */
@@ -216,13 +239,19 @@ class DetailSynopsis(
     val onPlay: (PlayItem) -> Unit,
 )
 
-/** A genre or tag of the source; [onOpen] lists its works when the source gives the tag an id and can list it. */
+/** A genre or tag of the source, or another value of a fact; [onOpen] lists its works when the source gives the tag an id and can list it, or opens the value's page. */
 @Immutable
 class DetailTag(val name: String, val onOpen: (() -> Unit)? = null)
 
-/** One labelled row; [value] is already in words. A screen's fact replaces the identity's own of the same [kind]. */
+/** One labelled row of [values], already in words. A screen's fact replaces the identity's own of the same [kind]. */
 @Immutable
-class DetailFact(val kind: DetailFactKind, val value: String, val onOpen: (() -> Unit)? = null)
+class DetailFact private constructor(val kind: DetailFactKind, val values: List<DetailTag>, val onOpen: (() -> Unit)?) {
+    /** A fact of several values, each opening its own page. */
+    constructor(kind: DetailFactKind, values: List<DetailTag>) : this(kind, values, null)
+
+    /** A fact of one [value], whose page [onOpen] opens. */
+    constructor(kind: DetailFactKind, value: String, onOpen: (() -> Unit)? = null) : this(kind, listOf(DetailTag(value, onOpen)), onOpen)
+}
 
 /** The facts a page can state, in the order it lists them. */
 enum class DetailFactKind(val label: StringResource) {
@@ -232,17 +261,29 @@ enum class DetailFactKind(val label: StringResource) {
     WORK(CoreRes.string.detail_fact_work),
     CREATOR(CoreRes.string.detail_fact_creator),
     NARRATOR(CoreRes.string.detail_fact_narrator),
+    LANGUAGES(CoreRes.string.langrows_languages),
+    SOURCE(CoreRes.string.detail_fact_source),
+
+    /** The user's groups that hold a creator. */
+    GROUPS(CoreRes.string.detail_fact_groups),
+    GENRES(CoreRes.string.detail_fact_genres),
+    TAGS(CoreRes.string.detail_fact_tags),
     TYPE(CoreRes.string.detail_fact_type),
     CATEGORY(CoreRes.string.detail_fact_category),
     YEAR(CoreRes.string.detail_fact_year),
     PUBLISHED(CoreRes.string.detail_fact_published),
     STATUS(CoreRes.string.detail_fact_status),
+
+    /** How often it publishes, from the days of what it published. */
+    SCHEDULE(CoreRes.string.detail_fact_schedule),
     ENTRIES(CoreRes.string.detail_fact_entries),
+
+    /** What a playlist holds, which are no entries of a work. */
+    ITEMS(CoreRes.string.detail_fact_items),
     DURATION(CoreRes.string.detail_fact_duration),
-    LANGUAGES(CoreRes.string.langrows_languages),
+    UPDATED(CoreRes.string.detail_fact_updated),
     RATING(CoreRes.string.detail_fact_rating),
     SUBSCRIBERS(CoreRes.string.detail_fact_subscribers),
     VIEWS(CoreRes.string.detail_fact_views),
     LIKES(CoreRes.string.detail_fact_likes),
-    SOURCE(CoreRes.string.detail_fact_source),
 }

@@ -134,12 +134,12 @@ sealed interface OptRow {
     data object Divider : OptRow
 }
 
-/** The control bar's one options surface: a bottom sheet on touch and compact windows, else a menu; a row with choices drills in. */
+/** The control bar's one options surface: a bottom sheet on touch and compact windows, else a menu; a row with choices drills in. It opens on [start], one of the [rows], or on the list. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun PlayerOptions(open: Boolean, onDismiss: () -> Unit, sheet: Boolean, rows: List<OptRow>) {
+fun PlayerOptions(open: Boolean, onDismiss: () -> Unit, sheet: Boolean, rows: List<OptRow>, start: OptRow.Drillable? = null) {
     if (!open) return
-    var sub by remember { mutableStateOf<OptRow.Drillable?>(null) }
+    var sub by remember { mutableStateOf(start) }
     val body: @Composable ColumnScope.() -> Unit = {
         PlayerOptionsBody(rows, onDismiss, sub, { sub = it })
     }

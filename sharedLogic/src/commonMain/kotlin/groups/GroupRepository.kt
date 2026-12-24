@@ -220,13 +220,13 @@ internal class RoomGroupRepository(
         mediaLinks: Collection<Long>,
     ): Long = db.useWriterConnection { tx ->
         tx.immediateTransaction {
-            val group = checked(Group(name = db.cleanName(name, 0), position = db.groups().nextPosition(), types = types, sources = sources, allChannels = allChannels).withRule(rule))
+            val group = checked(Group(name = cleanName(db, name, 0), position = db.groups().nextPosition(), types = types, sources = sources, allChannels = allChannels).withRule(rule))
             val id = db.groups().insert(group)
             if (!allChannels) {
                 db.groups().addMembers(members(id, members))
                 db.groups().addBans(bans(id, banned))
-                db.storeExclusions(group.copy(id = id), excluded)
-                db.storeMediaLinks(id, mediaLinks)
+                storeExclusions(db, group.copy(id = id), excluded)
+                storeMediaLinks(db, id, mediaLinks)
             }
             id
         }
@@ -236,7 +236,7 @@ internal class RoomGroupRepository(
         db.useWriterConnection { tx ->
             tx.immediateTransaction {
                 val current = db.groups().get(group.id) ?: return@immediateTransaction
-                val updated = checked(group.copy(name = db.cleanName(group.name, group.id), position = current.position))
+                val updated = checked(group.copy(name = cleanName(db, group.name, group.id), position = current.position))
                 db.groups().update(listOf(updated))
                 db.groups().clearMembers(group.id)
                 db.groups().clearBans(group.id)
@@ -245,8 +245,8 @@ internal class RoomGroupRepository(
                 if (!updated.allChannels) {
                     db.groups().addMembers(members(group.id, added))
                     db.groups().addBans(bans(group.id, banned))
-                    db.storeExclusions(updated, excluded)
-                    db.storeMediaLinks(group.id, mediaLinks)
+                    storeExclusions(db, updated, excluded)
+                    storeMediaLinks(db, group.id, mediaLinks)
                 }
             }
         }
@@ -264,7 +264,7 @@ internal class RoomGroupRepository(
         db.useWriterConnection { tx ->
             tx.immediateTransaction {
                 val g = db.groups().get(id) ?: return@immediateTransaction
-                db.groups().update(listOf(g.copy(name = db.cleanName(name, id))))
+                db.groups().update(listOf(g.copy(name = cleanName(db, name, id))))
             }
         }
     }
@@ -290,7 +290,7 @@ internal class RoomGroupRepository(
 
     override suspend fun setGroupsOfAll(keys: Collection<SubKey>, groupIds: Set<Long>, mediaLinks: Collection<Long>) {
         db.useWriterConnection { tx ->
-            tx.immediateTransaction { applyTicks(db.groupModel(), keys, groupIds, mediaLinks) }
+            tx.immediateTransaction { applyTicks(groupModel(db), keys, groupIds, mediaLinks) }
         }
     }
 
@@ -299,7 +299,7 @@ internal class RoomGroupRepository(
             tx.immediateTransaction {
                 val g = db.groups().get(groupId) ?: return@immediateTransaction
                 db.groups().clearMediaLinks(groupId)
-                if (!g.allChannels && !g.isCategory) db.storeMediaLinks(groupId, linkIds)
+                if (!g.allChannels && !g.isCategory) storeMediaLinks(db, groupId, linkIds)
             }
         }
     }
@@ -357,7 +357,7 @@ internal class RoomGroupRepository(
                 }
                 for ((category, ofCategory) in subs.mapNotNull { s -> s.category?.takeIf { it.isNotEmpty() }?.let { it to s } }.groupBy({ it.first }, { it.second })) {
                     if (db.groups().byAutoCategory(category) != null) continue
-                    val rebuilt = db.newCategory(category)
+                    val rebuilt = newCategory(db, category)
                     db.groups().addMembers(ofCategory.map { GroupMember(rebuilt.id, it.source, it.creatorId) })
                 }
                 kept
@@ -511,7 +511,7 @@ internal class RoomGroupRepository(
     }
 
     /** Creates an empty group at the end inside the caller's transaction, with the name rules of [GroupRepository.create]. */
-    private suspend fun createGroupNamed(name: String): Long = db.groups().insert(Group(name = db.cleanName(name, 0), position = db.groups().nextPosition()))
+    private suspend fun createGroupNamed(name: String): Long = db.groups().insert(Group(name = cleanName(db, name, 0), position = db.groups().nextPosition()))
 
     /** [GroupRepository.setGroupsOfAll] against [model], inside the caller's transaction. */
     private suspend fun applyTicks(model: GroupedSubscriptions, keys: Collection<SubKey>, ticked: Set<Long>, mediaLinks: Collection<Long> = emptyList()) {
@@ -523,7 +523,7 @@ internal class RoomGroupRepository(
             if (g.id in ticked) {
                 all.forEach { db.groups().removeBan(g.id, it.source, it.creatorId) }
                 if (!isMatched) db.groups().addMembers(members(g.id, all))
-                db.storeMediaLinks(g.id, mediaLinks)
+                storeMediaLinks(db, g.id, mediaLinks)
             } else {
                 all.forEach { db.groups().removeMember(g.id, it.source, it.creatorId) }
                 if (isMatched) db.groups().addBans(bans(g.id, all))
@@ -537,10 +537,10 @@ internal class RoomGroupRepository(
             val ids = newGroups.map { createGroupNamed(it) }
             if (db.subscriptions().get(row.source, row.creatorId) == null) {
                 db.subscriptions().upsert(row)
-                db.rememberUrlId(clock, row.memberKey, row.url)
+                rememberUrlId(db, clock, row.memberKey, row.url)
                 inbox.followed(row.source, row.creatorId)
             }
-            applyTicks(db.groupModel(), listOf(row.key), groupIds + ids)
+            applyTicks(groupModel(db), listOf(row.key), groupIds + ids)
             ids
         }
     }
@@ -556,11 +556,11 @@ private fun categoriesByChannel(rows: List<CreatorCategory>): Map<SubKey, Set<St
 private fun mostUsedCategories(byKey: Map<SubKey, Set<String>>, hidden: Set<String>): List<String> = byKey.values.flatten().filter { it !in hidden }.groupingBy { it }.eachCount().entries.sortedByDescending { it.value }.map { it.key }
 
 /** [GroupRepository.grouped] read once, through the DAOs, so it can run inside a write transaction. */
-internal suspend fun TybaDatabase.groupModel(): GroupedSubscriptions {
-    val subs = subscriptions().list()
+internal suspend fun groupModel(db: TybaDatabase): GroupedSubscriptions {
+    val subs = db.subscriptions().list()
     return GroupedSubscriptions(
-        groups().list(), groups().listMembers(), subs, emptyList(), mediaLinks(mediaLinks().list(), mediaLinks().listMembers(), subs),
-        groups().listBans(), categoriesByChannel(itemCategories().listByCreator()), groups().listExclusions(), groups().listMediaLinks(),
+        db.groups().list(), db.groups().listMembers(), subs, emptyList(), mediaLinks(db.mediaLinks().list(), db.mediaLinks().listMembers(), subs),
+        db.groups().listBans(), categoriesByChannel(db.itemCategories().listByCreator()), db.groups().listExclusions(), db.groups().listMediaLinks(),
     )
 }
 
@@ -568,21 +568,21 @@ internal suspend fun TybaDatabase.groupModel(): GroupedSubscriptions {
  * The import path, inside the caller's transaction: adds [keys] by hand to the user group named [name] (trimmed, found in any case), creating it
  * at the end when missing. A blank name does nothing; an all-channels group keeps no members. Returns whether a group took the call.
  */
-internal suspend fun TybaDatabase.addToGroupNamed(name: String, keys: Collection<SubKey>): Boolean {
+internal suspend fun addToGroupNamed(db: TybaDatabase, name: String, keys: Collection<SubKey>): Boolean {
     val n = name.trim()
     if (n.isEmpty()) return false
-    val group = groups().nameTaken(n, 0)
-    val id = group?.id ?: groups().insert(Group(name = n, position = groups().nextPosition()))
-    if (group?.allChannels != true) groups().addMembers(members(id, keys))
+    val group = db.groups().nameTaken(n, 0)
+    val id = group?.id ?: db.groups().insert(Group(name = n, position = db.groups().nextPosition()))
+    if (group?.allChannels != true) db.groups().addMembers(members(id, keys))
     return true
 }
 
-internal suspend fun TybaDatabase.newCategory(category: String): Group = Group(id = categoryGroupId(category), name = category, position = groups().nextPosition(), autoCategory = category).let { it.copy(id = groups().insert(it)) }
+internal suspend fun newCategory(db: TybaDatabase, category: String): Group = Group(id = categoryGroupId(category), name = category, position = db.groups().nextPosition(), autoCategory = category).let { it.copy(id = db.groups().insert(it)) }
 
-private suspend fun TybaDatabase.cleanName(name: String, exceptId: Long): String {
+private suspend fun cleanName(db: TybaDatabase, name: String, exceptId: Long): String {
     val n = name.trim()
     require(n.isNotEmpty()) { "Group name is blank" }
-    require(groups().nameTaken(n, exceptId) == null) { "Group name taken: $n" }
+    require(db.groups().nameTaken(n, exceptId) == null) { "Group name taken: $n" }
     return n
 }
 
@@ -591,17 +591,17 @@ private fun bans(id: Long, keys: Collection<SubKey>) = keys.distinct().map { Gro
 private fun ticks(id: Long, linkIds: Collection<Long>) = linkIds.distinct().map { GroupMediaLink(id, it) }
 
 // why: a stale id (a media link removed meanwhile) would fail the foreign key
-private suspend fun TybaDatabase.storeMediaLinks(groupId: Long, linkIds: Collection<Long>) {
+private suspend fun storeMediaLinks(db: TybaDatabase, groupId: Long, linkIds: Collection<Long>) {
     if (linkIds.isEmpty()) return
-    val known = mediaLinks().list().mapTo(HashSet()) { it.id }
-    groups().addMediaLinks(ticks(groupId, linkIds.filter { it in known }))
+    val known = db.mediaLinks().list().mapTo(HashSet()) { it.id }
+    db.groups().addMediaLinks(ticks(groupId, linkIds.filter { it in known }))
 }
 
 // why: only a rule has matches to leave out, and an all-channels group or a category is never left out (docs/library.md)
-private suspend fun TybaDatabase.storeExclusions(group: Group, excluded: Collection<Long>) {
+private suspend fun storeExclusions(db: TybaDatabase, group: Group, excluded: Collection<Long>) {
     if (group.rule == null) return
-    val allowed = groups().listUserGroups().filter { !it.allChannels && it.id != group.id }.mapTo(HashSet()) { it.id }
-    groups().addExclusions(excluded.distinct().filter { it in allowed }.map { GroupExclusion(group.id, it) })
+    val allowed = db.groups().listUserGroups().filter { !it.allChannels && it.id != group.id }.mapTo(HashSet()) { it.id }
+    db.groups().addExclusions(excluded.distinct().filter { it in allowed }.map { GroupExclusion(group.id, it) })
 }
 
 private fun checked(group: Group): Group {

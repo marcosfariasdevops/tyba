@@ -92,6 +92,7 @@ class SettingsViewModel(
     override val tunnelState: StateFlow<TunnelState> = tunnel.state
     override val updates: StateFlow<UpdatesState> = feed.updates
     override val offersSystemLevels: Boolean get() = platform.levels.offersSystem
+    override val offersAudioFilters: Boolean get() = platform.engine.audioFilters
 
     override fun requestSystemBrightness(): Boolean = platform.levels.requestSystemBrightness()
 

@@ -3,6 +3,7 @@ package io.gitlab.marcosfariasdev.tyba.secrets
 import android.app.Application
 import android.security.keystore.KeyPermanentlyInvalidatedException
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.secrets.SecretBackend
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.secrets.SecretFailure
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.secrets.SecretVaultException
 import kotlinx.coroutines.runBlocking
 import org.junit.Test
@@ -56,7 +57,7 @@ class KeystoreVaultTest {
     @Test fun changedOrShortBytesDoNotOpen() = runBlocking {
         val sealed = vault.seal(plain, aad)
         sealed[sealed.size - 1] = (sealed[sealed.size - 1] + 1).toByte()
-        assertFailsWith<SecretVaultException> { vault.open(sealed, aad) }
+        assertEquals(SecretFailure.DOES_NOT_OPEN, assertFailsWith<SecretVaultException> { vault.open(sealed, aad) }.reason)
         assertFailsWith<SecretVaultException> { vault.open(ByteArray(NONCE_BYTES + TAG_BYTES - 1), aad) }
         Unit
     }
@@ -73,19 +74,19 @@ class KeystoreVaultTest {
         val sealed = vault.seal(plain, aad)
         keys.key = null
         val restored = KeystoreVault(keys)
-        assertFailsWith<SecretVaultException> { restored.open(sealed, aad) }
+        assertEquals(SecretFailure.DOES_NOT_OPEN, assertFailsWith<SecretVaultException> { restored.open(sealed, aad) }.reason)
         assertEquals(1, keys.created)
         val again = restored.seal(plain, aad)
         assertEquals(2, keys.created)
         assertContentEquals(plain, restored.open(again, aad))
-        assertFailsWith<SecretVaultException> { restored.open(sealed, aad) }
+        assertEquals(SecretFailure.DOES_NOT_OPEN, assertFailsWith<SecretVaultException> { restored.open(sealed, aad) }.reason)
         Unit
     }
 
     @Test fun anInvalidatedKeyDoesNotOpenAndTheNextSealReplacesIt() = runBlocking {
         val sealed = vault.seal(plain, aad)
         keys.invalidated = true
-        assertFailsWith<SecretVaultException> { vault.open(sealed, aad) }
+        assertEquals(SecretFailure.DOES_NOT_OPEN, assertFailsWith<SecretVaultException> { vault.open(sealed, aad) }.reason)
         val again = vault.seal(plain, aad)
         assertEquals(2, keys.created)
         assertContentEquals(plain, vault.open(again, aad))
@@ -94,7 +95,7 @@ class KeystoreVaultTest {
     @Test fun aStoreThatCannotBeReachedThrowsSecretVaultException() = runBlocking {
         keys.broken = true
         assertFailsWith<SecretVaultException> { vault.seal(plain, aad) }
-        assertFailsWith<SecretVaultException> { vault.open(ByteArray(NONCE_BYTES + TAG_BYTES + 1), aad) }
+        assertEquals(SecretFailure.STORE_FAILED, assertFailsWith<SecretVaultException> { vault.open(ByteArray(NONCE_BYTES + TAG_BYTES + 1), aad) }.reason)
         Unit
     }
 

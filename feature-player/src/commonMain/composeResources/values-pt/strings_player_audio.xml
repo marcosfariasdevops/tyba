@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="audio_playing_from">Tocando de %1$s</string>
+    <string name="audio_play_video">Ver vídeo</string>
+    <string name="audio_about">Sobre</string>
+    <string name="audio_queue_open">Abrir fila</string>
+    <string name="audio_next_in_queue">A seguir na fila</string>
+    <string name="audio_time_left">faltam %1$s</string>
+    <string name="audio_shuffle">Embaralhar o que vem a seguir</string>
+    <string name="audio_shuffled">Fila embaralhada</string>
+    <string name="audio_repeat">Repetir</string>
+    <string name="audio_bookmark">Marcador</string>
+    <string name="audio_options">Opções de reprodução</string>
+    <string name="audio_all_comments">Todos os comentários</string>
+    <string name="audio_muted">Sem som</string>
+</resources>

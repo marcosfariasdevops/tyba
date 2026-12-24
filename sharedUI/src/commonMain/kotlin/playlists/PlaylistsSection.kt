@@ -136,6 +136,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.playlists_clone_name
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.playlists_delete
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.playlists_delete_body
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.playlists_delete_title
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.playlists_download_body
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.playlists_download_title
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.playlists_import
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.playlists_new_menu
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.playlists_rename
@@ -146,10 +148,12 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.smart_new
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.common_delete
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.common_more
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.dlmenu_download
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.playlists_count
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.playlists_create
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.playlists_done
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.playlists_new
+import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.viewmodel.koinViewModel
 import kotlin.random.Random
@@ -177,7 +181,7 @@ internal fun PlaylistsScreen(onPlay: (PlayItem) -> Unit, width: Dp, bar: Section
         return
     }
     val id = state.open
-    val scroll = rememberBarScroll()
+    val scroll = rememberBarScroll(place = LibraryRoute)
     if (id == null) {
         Box(Modifier.fillMaxSize()) {
             Column(Modifier.fillMaxSize().barScroll(scroll)) {
@@ -268,6 +272,14 @@ internal fun PlaylistsScreen(onPlay: (PlayItem) -> Unit, width: Dp, bar: Section
             Icons.Default.Check,
             { name -> viewModel.rename(dialog.playlist, name) },
             close,
+        )
+
+        is PlaylistDialog.Download -> ConfirmDialog(
+            title = pluralStringResource(Res.plurals.playlists_download_title, state.toDownload.size, state.toDownload.size),
+            text = stringResource(Res.string.playlists_download_body),
+            confirmLabel = stringResource(CoreRes.string.dlmenu_download),
+            onConfirm = viewModel::downloadAll,
+            onDismiss = close,
         )
 
         is PlaylistDialog.PickFolders -> FoldersDialog(
@@ -395,7 +407,7 @@ internal fun CollectionCard(
 fun CollectionCardSkeleton(modifier: Modifier = Modifier) {
     val type = MaterialTheme.typography
     Column(modifier.testTag("collection-card-skeleton").clearAndSetSemantics {}.padding(Spacing.sm)) {
-        ThumbnailSkeleton(Modifier.fillMaxWidth(), MaterialTheme.shapes.large, CardShape.LANDSCAPE.aspect)
+        ThumbnailSkeleton(Modifier.fillMaxWidth(), MaterialTheme.shapes.medium, CardShape.LANDSCAPE.aspect)
         Row(Modifier.padding(top = Spacing.sm)) {
             Column(Modifier.weight(1f)) {
                 SkeletonLines(type.titleMedium, Modifier, 1f)

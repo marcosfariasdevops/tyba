@@ -12,17 +12,13 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.Chat
 import androidx.compose.material.icons.automirrored.filled.List
-import androidx.compose.material.icons.automirrored.filled.PlaylistPlay
-import androidx.compose.material.icons.automirrored.filled.QueueMusic
-import androidx.compose.material.icons.filled.Flag
-import androidx.compose.material.icons.filled.VideoLibrary
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -63,10 +59,12 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalQueueFeedback
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.MediaItemUi
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.MediaRow
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.PlayerUi
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.ProgressLine
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Sizes
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Spacing
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Terms
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Thumbnail
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.begunFraction
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.chapterAt
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.formatTime
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.queueBounce
@@ -79,7 +77,8 @@ import io.gitlab.marcosfariasdev.tyba.uicore.resources.queue_up_next
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
 
-enum class PanelTab { CHAT, PARTS, CHAPTERS, TRANSCRIPT, BOOKMARKS, UP_NEXT, QUEUE }
+// why: what plays next comes first, so the tab a panel opens on is the first of its row
+enum class PanelTab { CHAT, PARTS, QUEUE, UP_NEXT, CHAPTERS, TRANSCRIPT, BOOKMARKS }
 
 /** The panel's tab row: [row] is every tab drawn, in display order; [enabled] the ones with content, QUEUE alone when none has. */
 data class PanelTabs(val row: List<PanelTab>, val enabled: List<PanelTab>)
@@ -103,11 +102,11 @@ fun panelTabs(
     enabled = listOfNotNull(
         PanelTab.CHAT.takeIf { chat },
         PanelTab.PARTS.takeIf { parts },
+        PanelTab.QUEUE.takeIf { queue },
+        PanelTab.UP_NEXT.takeIf { related },
         PanelTab.CHAPTERS.takeIf { chapters },
         PanelTab.TRANSCRIPT.takeIf { transcript },
         PanelTab.BOOKMARKS.takeIf { bookmarks && bookmarked },
-        PanelTab.UP_NEXT.takeIf { related },
-        PanelTab.QUEUE.takeIf { queue },
     ).ifEmpty { listOf(PanelTab.QUEUE) },
 )
 
@@ -150,64 +149,80 @@ fun SidePanel(
     }
     val shown = shownTab(tabs.enabled, picked)
     Column(modifier.semantics { isTraversalGroup = true }) {
-        // why: docs/ui.md, a connected group holds few choices, so a tab this item has nothing in is left out rather than greyed
+        // why: docs/ui.md, a tab this item has nothing in is left out rather than greyed
         val row = tabs.row.filter { it in tabs.enabled }
-        ConnectedTabs(
-            row.map { tab ->
-                ConnectedTab(
-                    stringResource(tabLabel(tab, n)),
-                    when (tab) {
-                        PanelTab.CHAT -> Icons.AutoMirrored.Filled.Chat
-                        PanelTab.PARTS -> if (isEpisodesTab(n)) Icons.Default.VideoLibrary else Icons.AutoMirrored.Filled.List
-                        PanelTab.CHAPTERS, PanelTab.TRANSCRIPT -> Icons.AutoMirrored.Filled.List
-                        PanelTab.BOOKMARKS -> Icons.Default.Flag
-                        PanelTab.UP_NEXT -> Icons.AutoMirrored.Filled.PlaylistPlay
-                        PanelTab.QUEUE -> Icons.AutoMirrored.Filled.QueueMusic
-                    },
-                    labelModifier = if (tab == PanelTab.QUEUE) Modifier.queueBounce(queueFeedback.tabPulse) else Modifier,
-                )
-            },
+        ChipTabs(
+            row.map { tab -> ChipTab(stringResource(tabLabel(tab, n)), labelModifier = if (tab == PanelTab.QUEUE) Modifier.queueBounce(queueFeedback.tabPulse) else Modifier) },
             row.indexOf(shown),
             { picked = row[it] },
-            Modifier.padding(horizontal = Spacing.md, vertical = Spacing.md),
+            Modifier.padding(vertical = Spacing.sm),
+            PaddingValues(horizontal = Spacing.lg),
         )
-        val content = Modifier.weight(1f, fill = false)
-        when (shown) {
-            PanelTab.CHAT -> if (comments.chat != null) ChatPanel(comments.chat, content, n.item.source) else CommentsList(comments.track, positionMillis, onSeek, content)
+        PanelContent(shown, player, n, comments, positionMillis, durationMillis, onSeek, bookmarks, queue, done, Modifier.weight(1f, fill = false), thumbnail)
+    }
+}
 
-            PanelTab.PARTS -> if (showsEntries(n)) {
-                EntriesList(n, done.entries, { player.open(it.toPlayItem(n.item.source, n.item.sourceId)) }, player.controller::loadMoreEntries, content)
+/** What [tab] holds, for the video's panel and the audio page's. */
+@Composable
+internal fun PanelContent(
+    tab: PanelTab,
+    player: PlayerUi,
+    n: NowPlaying,
+    comments: CommentsUi,
+    positionMillis: Long,
+    durationMillis: Long?,
+    onSeek: (Long) -> Unit,
+    bookmarks: PlayerBookmarks,
+    queue: PlayerQueue,
+    done: PartsDone,
+    modifier: Modifier,
+    thumbnail: Dp,
+) {
+    val host = LocalPlayerActions.current
+    val chapters = n.chapters
+    val related = host.upNext().items
+    when (tab) {
+        PanelTab.CHAT -> if (comments.chat != null) ChatPanel(comments.chat, modifier, n.item.source) else CommentsList(comments.track, positionMillis, onSeek, modifier)
+
+        PanelTab.PARTS -> if (showsEntries(n)) {
+            Column(modifier) {
+                AutoplayRow(queue.autoplay)
+                EntriesList(n, done.entries, { player.open(it.toPlayItem(n.item.source, n.item.sourceId)) }, player.controller::loadMoreEntries, Modifier.weight(1f, fill = false), thumbnail, host.menu)
+            }
+        } else {
+            // why: docs/library.md, an audiobook's chapters can be marked heard and the list opens with the place in the whole book
+            val onHeard: ((Int, Boolean) -> Unit)? = if (n.item.type != ContentType.AUDIOBOOK) {
+                null
             } else {
-                // why: docs/library.md, an audiobook's chapters can be marked heard and the list opens with the place in the whole book
-                val onHeard: ((Int, Boolean) -> Unit)? = if (n.item.type != ContentType.AUDIOBOOK) {
-                    null
-                } else {
-                    { i, heard -> n.parts.getOrNull(i)?.let { p -> done.onHeard(n.item, p, heard) } }
-                }
-                PartsList(n, done.parts, player.controller::playPart, content, positionMillis, onHeard)
+                { i, heard -> n.parts.getOrNull(i)?.let { p -> done.onHeard(n.item, p, heard) } }
             }
-
-            PanelTab.CHAPTERS -> ChapterList(chapters, rememberThumbnailCandidates(n.item), n.item.source, n.item.type, positionMillis, durationMillis, onSeek, content)
-
-            PanelTab.TRANSCRIPT -> TranscriptList(n.transcript, positionMillis, onSeek, content)
-
-            PanelTab.BOOKMARKS -> BookmarksPanel(bookmarks, positionMillis, !isLive(n), onSeek, content)
-
-            PanelTab.UP_NEXT -> LazyColumn(content) {
-                items(related, key = { it.id }) {
-                    val play = remember(it, n.item.source) { it.toPlayItem(n.item.source) }
-                    MediaRow(MediaItemUi(play), host.menu, { player.open(play) }, thumbnail = thumbnail)
-                }
+            Column(modifier) {
+                // why: the parts of one work play on to its end whatever the setting, so a switch over them would do nothing
+                if (n.partsAreEpisodes) AutoplayRow(queue.autoplay)
+                PartsList(n, done.parts, player.controller::playPart, Modifier.weight(1f, fill = false), positionMillis, onHeard, thumbnail)
             }
-
-            PanelTab.QUEUE -> QueuePanel(queue, host.menu, modifier = content, thumbnail = thumbnail, playing = n.item)
         }
+
+        PanelTab.CHAPTERS -> ChapterList(chapters, rememberThumbnailCandidates(n.item), n.item.source, n.item.type, positionMillis, durationMillis, onSeek, modifier)
+
+        PanelTab.TRANSCRIPT -> TranscriptList(n.transcript, positionMillis, onSeek, modifier)
+
+        PanelTab.BOOKMARKS -> BookmarksPanel(bookmarks, positionMillis, !isLive(n), onSeek, modifier)
+
+        PanelTab.UP_NEXT -> LazyColumn(modifier, contentPadding = PaddingValues(vertical = Spacing.xs)) {
+            items(related, key = { it.id }) {
+                val play = remember(it, n.item.source) { it.toPlayItem(n.item.source) }
+                MediaRow(MediaItemUi(play), host.menu, { player.open(play) }, thumbnail = thumbnail)
+            }
+        }
+
+        PanelTab.QUEUE -> QueuePanel(queue, host.menu, modifier = modifier, thumbnail = thumbnail, playing = n.item)
     }
 }
 
 private fun isEpisodesTab(n: NowPlaying): Boolean = n.detail?.partsKind == PartsKind.EPISODES || showsEntries(n)
 
-private fun tabLabel(tab: PanelTab, n: NowPlaying): StringResource = when (tab) {
+internal fun tabLabel(tab: PanelTab, n: NowPlaying): StringResource = when (tab) {
     PanelTab.PARTS -> if (showsEntries(n)) {
         Terms.of(n.item.type).entry.titleRes()
     } else if (n.item.type == ContentType.AUDIOBOOK) {
@@ -272,7 +287,6 @@ fun ChapterList(
                     type,
                     Modifier.width(Sizes.chapterThumbnail),
                     durationSeconds = end?.let { (it - start) / 1000 },
-                    progress = progress,
                     shape = MaterialTheme.shapes.small,
                     itemSource = itemSource,
                 )
@@ -284,14 +298,18 @@ fun ChapterList(
                         overflow = TextOverflow.Ellipsis,
                         color = if (playing) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onSurface,
                     )
-                    Text(
-                        formatTime(start),
-                        Modifier.padding(top = Spacing.xs).clip(MaterialTheme.shapes.extraSmall)
-                            .background(if (playing) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceContainerHighest)
-                            .padding(horizontal = 6.dp, vertical = 2.dp),
-                        style = MaterialTheme.typography.labelMedium,
-                        color = if (playing) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
+                    CompositionLocalProvider(LocalContentColor provides if (playing) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onSurface) {
+                        ProgressLine(begunFraction(progress), Modifier.padding(top = Spacing.xs)) {
+                            Text(
+                                formatTime(start),
+                                Modifier.clip(MaterialTheme.shapes.extraSmall)
+                                    .background(if (playing) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceContainerHighest)
+                                    .padding(horizontal = 6.dp, vertical = 2.dp),
+                                style = MaterialTheme.typography.labelMedium,
+                                color = if (playing) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                    }
                 }
             }
         }

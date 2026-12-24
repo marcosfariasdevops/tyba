@@ -21,6 +21,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.work.WorkKey
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.combine
@@ -32,6 +33,7 @@ import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.mapLatest
 import kotlinx.coroutines.flow.onEach
+import kotlinx.coroutines.flow.transformLatest
 import kotlinx.coroutines.withContext
 
 /** The key of one pending Inbox group: a series work, or a followed publisher without entries. */
@@ -77,24 +79,33 @@ private val readingOrder: Comparator<InboxEvent> = compareBy({ it.entry?.section
 /** The order of InboxDao's publisher entries: the newest event first. */
 private val newestEventFirst: Comparator<InboxEvent> = compareByDescending<InboxEvent> { it.eventAtMillis }.thenByDescending { it.firstSeenAtMillis }.thenBy { it.source }.thenBy { it.itemId }
 
+// why: a delay stands still while the computer sleeps, so the clock is read again before a long one is over
+private const val LIVE_CHECK_MILLIS: Long = 10L * 60 * 1000
+
 // why: the row keys go into one query, so a chunk stays well under SQLite's bound-parameter limit
 private const val KEY_CHUNK: Int = 400
 
 /** How long an acknowledged Inbox event stays before [InboxRepository.settle] deletes it; pending events never expire. */
 internal const val INBOX_ACK_KEEP_MILLIS: Long = 365L * 24 * 60 * 60 * 1000
 
+/** The pending [groups] under [filter], the filter that listed them: the one picked or typed since may still be on its way. */
+public data class InboxListing(val filter: InboxFilter, val groups: List<InboxGroup>)
+
 /**
  * The Inbox as one screen narrows it: one result feeds the [groups] and the [entries] of every open group, so they always agree, and another filter
  * narrows the pending entries already read. It reads only while something collects it.
  */
 public interface InboxView {
-    /** The pending groups under the filter, as [InboxRepository.pendingGroups] lists them. */
-    public val groups: Flow<List<InboxGroup>>
+    /** The pending groups under the filter, as [InboxRepository.pendingGroups] lists them, with the filter that listed them. */
+    public val listing: Flow<InboxListing>
+
+    /** The groups of [listing]. */
+    public val groups: Flow<List<InboxGroup>> get() = listing.map { it.groups }.distinctUntilChanged()
 
     /** The pending events of one group under the filter, in the order of [InboxRepository.entries]. */
     public fun entries(key: InboxGroupKey): Flow<List<InboxEvent>>
 
-    /** [InboxRepository.acknowledgeAll] under the filter [groups] was last listed with, so it marks what the screen showed even when another filter is on its way. */
+    /** [InboxRepository.acknowledgeAll] under the filter of the last [listing], so it marks what the screen showed even when another filter is on its way. */
     public suspend fun acknowledge(keys: Set<InboxGroupKey>, olderThanMillis: Long? = null): AckToken
 }
 
@@ -123,6 +134,12 @@ public interface InboxRepository {
     /** The media families [pendingGroups] lists entries of, without a filter, for the media chips over the Inbox; none it leaves out counts. */
     public fun pendingFamilies(): Flow<Set<FeedKind>>
 
+    /**
+     * What each follow has pending, without a filter, for the list of follows; a follow with nothing pending is left out, and an entry two follows hold
+     * counts for the one [pendingGroups] lists it under. A stream stops being live on time while this is collected. It is worked out from the read of the groups, so it costs no query of its own.
+     */
+    public fun pendingByFollow(): Flow<Map<SubKey, FollowNews>>
+
     /** Acknowledges the pending events of [entryKeys], including every equivalent copy sharing a key, in a hidden follow too. */
     public suspend fun acknowledge(entryKeys: Set<String>, origin: InboxAckOrigin): AckToken
 
@@ -131,6 +148,12 @@ public interface InboxRepository {
 
     /** [acknowledgeGroup] for every one of [keys] at once, undone by one token. */
     public suspend fun acknowledgeAll(keys: Set<InboxGroupKey>, olderThanMillis: Long? = null, filter: InboxFilter = InboxFilter()): AckToken
+
+    /**
+     * The groups the entry of [event] is pending in: its own, and that of each copy, also of one recorded under a key of its own before the two were
+     * matched. Playing the entry, or the next refresh after it was acknowledged, resolves it in all of them.
+     */
+    public suspend fun groupsOf(event: InboxEvent): Set<InboxGroupKey>
 
     /** Clears the acknowledgement of exactly the rows [token] acknowledged while they still hold its time and origin. */
     public suspend fun undo(token: AckToken)
@@ -155,10 +178,16 @@ internal class RoomInboxRepository(
     /** [Clock][io.gitlab.marcosfariasdev.tyba.sharedlogic.core.Clock]. */
     private val clock: () -> Long,
     /** Reads every pending copy; a test counts the reads here. */
-    private val readCopies: suspend (Distractions) -> List<InboxCopyRow> = db::pendingCopiesNow,
+    private val readCopies: suspend (Distractions) -> List<InboxCopyRow> = { pendingCopiesNow(db, it) },
 ) : InboxRepository {
-    // why: the badge, the families and the open Inbox all read the groups without a filter, which go through every pending event
-    private val unfiltered = SharedRead(backgroundScope, combine(db.pendingParts(prefs), gatekeeper.contentGate(), ::inboxGroups).distinctUntilChanged())
+    /** Everything pending, in both ways it is listed: by group and by follow. */
+    private data class Unfiltered(val groups: List<InboxGroup>, val follows: Map<SubKey, FollowPending>)
+
+    // why: the badge, the families, the follows' counts and the open Inbox all read what is pending without a filter, which goes through every pending event
+    private val unfiltered = SharedRead(
+        backgroundScope,
+        combine(db.pendingParts(prefs), gatekeeper.contentGate()) { parts, gate -> Unfiltered(inboxGroups(parts, gate), followsPending(parts, gate)) }.distinctUntilChanged(),
+    )
 
     // why: every narrowed list picks from the same rows, so the open Inbox and the line over Recent never hold two sets of them
     private val copies = SharedRead(backgroundScope, db.pendingCopies(prefs, readCopies))
@@ -191,9 +220,9 @@ internal class RoomInboxRepository(
             },
         )
 
-        override val groups: Flow<List<InboxGroup>> = narrows.flatMapLatest { on ->
-            if (on) narrowed.flow.map { it.filter to it.groups } else unfiltered.flow.map { InboxFilter() to it }
-        }.onEach { (by, _) -> listed.value = by }.map { (_, groups) -> groups }.distinctUntilChanged()
+        override val listing: Flow<InboxListing> = narrows.flatMapLatest { on ->
+            if (on) narrowed.flow.map { InboxListing(it.filter, it.groups) } else unfiltered.flow.map { InboxListing(InboxFilter(), it.groups) }
+        }.onEach { listed.value = it.filter }.distinctUntilChanged()
 
         override fun entries(key: InboxGroupKey): Flow<List<InboxEvent>> = narrows.flatMapLatest { on ->
             if (on) {
@@ -222,9 +251,18 @@ internal class RoomInboxRepository(
         .flatMap { (source, ofSource) -> ofSource.map { it.itemId }.chunked(KEY_CHUNK).flatMap { db.inbox().currentEventsByItemIds(source, it) } }
         .sortedWith(if (key is InboxGroupKey.Series) readingOrder else newestEventFirst)
 
-    override fun pendingGroupCount(): Flow<Int> = unfiltered.flow.map { it.size }.distinctUntilChanged()
+    override fun pendingGroupCount(): Flow<Int> = unfiltered.flow.map { it.groups.size }.distinctUntilChanged()
 
-    override fun pendingFamilies(): Flow<Set<FeedKind>> = unfiltered.flow.map { groups -> groups.flatMapTo(HashSet()) { it.families } }.distinctUntilChanged()
+    override fun pendingFamilies(): Flow<Set<FeedKind>> = unfiltered.flow.map { read -> read.groups.flatMapTo(HashSet()) { it.families } }.distinctUntilChanged()
+
+    override fun pendingByFollow(): Flow<Map<SubKey, FollowNews>> = unfiltered.flow.map { it.follows }.distinctUntilChanged().transformLatest { follows ->
+        while (true) {
+            val now = clock()
+            emit(follows.mapValues { (_, own) -> own.at(now) })
+            val next = follows.values.mapNotNull { it.changesAfter(now) }.minOrNull() ?: break
+            delay((next - now).coerceAtMost(LIVE_CHECK_MILLIS))
+        }
+    }.distinctUntilChanged()
 
     override suspend fun acknowledge(entryKeys: Set<String>, origin: InboxAckOrigin): AckToken {
         if (entryKeys.isEmpty()) return AckToken(0, emptyList(), 0, origin)
@@ -258,6 +296,8 @@ internal class RoomInboxRepository(
             }
         }
     }
+
+    override suspend fun groupsOf(event: InboxEvent): Set<InboxGroupKey> = (copiesOf(db, event).filter { it.ackAtMillis == null } + event).mapTo(LinkedHashSet()) { it.groupKey }
 
     override suspend fun undo(token: AckToken) {
         if (token.rows.isEmpty()) return

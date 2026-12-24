@@ -125,7 +125,12 @@ internal class RoomTrackingRepository(
 
     override fun savedWorks(): Flow<SavedWorks> = combine(works(), savedSeries(), historyRatings(), db.history().observeLastOpened(), db.history().observeUnsavedListening()) { rows, series, seen, opened, listening ->
         val works = rows.map { w -> series[SubKey(w.source, w.seriesId)]?.totalEntries()?.let { w.copy(total = it) } ?: w }
-        SavedWorks(works, seen + series.mapNotNull { (key, s) -> s.contentRating?.let { key to it } }, continueItems(works, opened, listening))
+        SavedWorks(
+            works,
+            seen + series.mapNotNull { (key, s) -> s.contentRating?.let { key to it } },
+            continueItems(works, opened, listening),
+            opened.mapNotNull { o -> o.entry.entry?.let { SubKey(o.entry.source, it.seriesId) to o.entry } }.toMap(),
+        )
     }.flowOn(defaultDispatcher)
 
     /** The cached series of the saved works; one that no longer decodes counts as absent. */

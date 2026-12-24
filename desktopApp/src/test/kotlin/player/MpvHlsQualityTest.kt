@@ -13,8 +13,10 @@ private class OpensMpv : MpvPort {
     val loads = mutableListOf<Triple<String, String?, String?>>()
     private var entry = 0
     override fun get(name: String) = props[name]
+
+    // why: mpv refuses an empty time and keeps the one it had
     override fun set(name: String, value: String) {
-        props[name] = value
+        if (name != "start" || value.isNotEmpty()) props[name] = value
     }
     override fun command(c: String) {}
     override fun load(path: String) {
@@ -57,10 +59,17 @@ class MpvHlsQualityTest {
 
     @Test fun opensTheVariantUnderTheCapAndOffersEverySize() {
         engine.load(MediaSource(url, StreamKind.HLS, maxHeight = 1080, title = "v"))
-        assertEquals(Triple("https://h/v1080.m3u8", "4000000", ""), mpv.loads.single())
+        assertEquals(Triple("https://h/v1080.m3u8", "4000000", "none"), mpv.loads.single())
         mpv.playing(1.0, 1080)
         engine.poll()
         assertEquals(listOf(1440, 1080, 720), engine.state.value.videoHeights)
+    }
+
+    @Test fun aLoadWithNoPositionForgetsTheOneBefore() {
+        engine.load(MediaSource("https://h/a.mp4", StreamKind.PROGRESSIVE, title = "a", startMillis = 90_000))
+        engine.load(MediaSource("https://h/b.mp4", StreamKind.PROGRESSIVE, title = "b"))
+        engine.load(MediaSource("https://h/c.mp4", StreamKind.PROGRESSIVE, title = "c", startMillis = 90_000, live = true))
+        assertEquals(listOf("+90.0", "none", "none"), mpv.loads.map { it.third })
     }
 
     @Test fun aNewCapReopensAtThePlayhead() {

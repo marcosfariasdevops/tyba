@@ -3,4 +3,5 @@
     <string name="dlmenu_download_audio">Baixar só o áudio</string>
     <string name="dlmenu_added">Adicionado aos downloads</string>
     <string name="dlmenu_badge">Baixado</string>
+    <string name="dlmenu_waiting">Na fila de downloads</string>
 </resources>

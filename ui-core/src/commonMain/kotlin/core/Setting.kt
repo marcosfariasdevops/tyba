@@ -72,6 +72,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.SfwStylePref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.TrustedLinkDomains
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.imageQualityPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.rateLimitPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.AlsoNewPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.FeedStartPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.HideWatchedPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.RecentWindowPref
@@ -98,6 +99,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.TunnelServersPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.TunnelSourcePref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.AudioLanguagePref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.AudioQualityPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.AutoplayPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.CaptionsLanguagePref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.KeepAwakePref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.MusicAudioOnlyPref
@@ -307,6 +309,8 @@ import io.gitlab.marcosfariasdev.tyba.uicore.resources.ext_no_repos
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.ext_repos_title
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.ext_search_key
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.failed_title
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.feed_also_new
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.feed_also_new_setting_hint
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.feed_hide_finished
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.feed_hide_finished_hint
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.feed_recent_window
@@ -410,6 +414,8 @@ import io.gitlab.marcosfariasdev.tyba.uicore.resources.playback_audio
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.playback_audio_hint
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.playback_audio_quality
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.playback_audio_quality_hint
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.playback_autoplay
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.playback_autoplay_hint
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.playback_captions
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.playback_captions_hint
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.playback_keep_awake
@@ -483,12 +489,15 @@ import io.gitlab.marcosfariasdev.tyba.uicore.resources.settings_shows_once_follo
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.settings_shows_once_hidden
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.settings_shows_once_removed
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.settings_shows_once_server
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.settings_words_accessibility
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.settings_words_autoplay
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.settings_words_changelog
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.settings_words_diagnostics
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.settings_words_doh
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.settings_words_hidden_words
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.settings_words_hide_finished
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.settings_words_keep_awake
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.settings_words_language
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.settings_words_library_start
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.settings_words_mal
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.settings_words_mode
@@ -576,6 +585,8 @@ class Setting private constructor(
     val under: Setting?,
     val note: StringResource?,
     private val rowScope: PrefScope?,
+    /** Whether the row stores its value elsewhere than the rest of its section and its page says so, so the section's own scope leaves it out. */
+    private val apart: Boolean,
 ) {
     /** Whether the row's value stays on this device or syncs, as its [Pref] says; null for a row that stores nothing. */
     val scope: PrefScope? get() = pref?.scope ?: rowScope
@@ -615,7 +626,8 @@ class Setting private constructor(
             under: Setting? = null,
             note: StringResource? = null,
             scope: PrefScope? = null,
-        ) = Setting(section, title, hint, searchOnly, help, pref, androidOnly, desktopOnly, words, under, note, scope).also { registry += it }
+            apart: Boolean = false,
+        ) = Setting(section, title, hint, searchOnly, help, pref, androidOnly, desktopOnly, words, under, note, scope, apart).also { registry += it }
 
         /** Every setting. */
         val all: List<Setting> get() = registry
@@ -625,7 +637,7 @@ class Setting private constructor(
 
         // why: read once every entry is registered; the rows ask for it on each composition
         private val scopes by lazy {
-            registry.groupBy { it.section }.mapValues { (_, rows) -> rows.mapNotNull { it.scope }.let { if (PrefScope.SYNCED in it) PrefScope.SYNCED else it.firstOrNull() } }
+            registry.groupBy { it.section }.mapValues { (_, rows) -> rows.filterNot { it.apart }.mapNotNull { it.scope }.let { if (PrefScope.SYNCED in it) PrefScope.SYNCED else it.firstOrNull() } }
         }
 
         /**
@@ -637,6 +649,7 @@ class Setting private constructor(
         val playbackQuality = add(SettingsSection.QUALITY, CoreRes.string.playback_quality, CoreRes.string.playback_quality_hint, pref = QualityPref)
         val playbackAudioQuality = add(SettingsSection.QUALITY, CoreRes.string.playback_audio_quality, CoreRes.string.playback_audio_quality_hint, pref = AudioQualityPref)
         val playbackMusicAudioOnly = add(SettingsSection.QUALITY, CoreRes.string.playback_music_audio_only, CoreRes.string.playback_music_audio_only_hint, pref = MusicAudioOnlyPref)
+        val playbackAutoplay = add(SettingsSection.QUALITY, CoreRes.string.playback_autoplay, CoreRes.string.playback_autoplay_hint, pref = AutoplayPref, words = CoreRes.string.settings_words_autoplay)
         val playbackSkipSilence = add(SettingsSection.QUALITY, CoreRes.string.playback_skip_silence, CoreRes.string.playback_skip_silence_hint, pref = SkipSilencePref)
         val playbackKeepAwake = add(SettingsSection.QUALITY, CoreRes.string.playback_keep_awake, CoreRes.string.playback_keep_awake_hint, pref = KeepAwakePref, words = CoreRes.string.settings_words_keep_awake)
         val playbackNormalizeVolume = add(SettingsSection.QUALITY, CoreRes.string.playback_normalize_volume, CoreRes.string.playback_normalize_volume_hint, pref = NormalizeVolumePref)
@@ -700,7 +713,7 @@ class Setting private constructor(
         val bookTheme = add(SettingsSection.READER_BOOKS, CoreRes.string.book_theme, pref = BookThemePref)
         val bookStatusBar = add(SettingsSection.READER_BOOKS, CoreRes.string.book_status_bar, CoreRes.string.book_status_bar_hint, pref = BookStatusBarPref)
 
-        val langTitle = add(SettingsSection.LANGUAGE, CoreRes.string.lang_title, CoreRes.string.lang_hint, scope = LanguagePref.scope)
+        val langTitle = add(SettingsSection.ACCESSIBILITY, CoreRes.string.lang_title, CoreRes.string.lang_hint, scope = LanguagePref.scope, words = CoreRes.string.settings_words_language)
         val playbackAudio = add(SettingsSection.AUDIO, CoreRes.string.playback_audio, CoreRes.string.playback_audio_hint, scope = AudioLanguagePref.scope)
         val playbackCaptions = add(SettingsSection.CAPTIONS, CoreRes.string.playback_captions, CoreRes.string.playback_captions_hint, scope = CaptionsLanguagePref.scope)
         val keptLanguages = add(SettingsSection.TITLES, CoreRes.string.lang_kept, CoreRes.string.lang_kept_hint, scope = KeptLanguagesPref.scope)
@@ -788,11 +801,15 @@ class Setting private constructor(
         val extManualTitle = add(SettingsSection.MANUAL_INSTALL, CoreRes.string.ext_manual_title)
 
         val appearancePalette = add(SettingsSection.THEME, CoreRes.string.appearance_palette, CoreRes.string.appearance_palette_hint, pref = ThemePalettePref)
+
+        // why: one of the theme's previews, so it is listed with them; it alone syncs, and the line under the previews says so
+        val a11yHighContrast = add(SettingsSection.THEME, CoreRes.string.a11y_high_contrast, CoreRes.string.a11y_high_contrast_hint, pref = HighContrastPref, words = CoreRes.string.settings_words_accessibility, apart = true)
         val appearanceMode = add(SettingsSection.THEME, CoreRes.string.appearance_mode, pref = ThemeModePref, words = CoreRes.string.settings_words_mode)
         val appearanceInterface = add(SettingsSection.LAYOUT, CoreRes.string.appearance_interface, CoreRes.string.appearance_interface_hint, pref = UiLayoutPref)
         val feedStart = add(SettingsSection.FEED, CoreRes.string.feed_start, CoreRes.string.feed_start_hint, pref = FeedStartPref)
         val feedRecentWindow = add(SettingsSection.FEED, CoreRes.string.feed_recent_window, CoreRes.string.feed_recent_window_hint, pref = RecentWindowPref)
         val feedHideFinished = add(SettingsSection.FEED, CoreRes.string.feed_hide_finished, CoreRes.string.feed_hide_finished_hint, pref = HideWatchedPref, words = CoreRes.string.settings_words_hide_finished)
+        val feedAlsoNew = add(SettingsSection.FEED, CoreRes.string.feed_also_new, CoreRes.string.feed_also_new_setting_hint, pref = AlsoNewPref)
         val libraryStart = add(SettingsSection.LIBRARY, CoreRes.string.library_start, CoreRes.string.library_start_hint, pref = StartSectionPref, words = CoreRes.string.settings_words_library_start)
         val closeMinimizes = add(SettingsSection.LAYOUT, CoreRes.string.close_minimizes, searchOnly = CoreRes.string.close_minimizes_hint, pref = CloseMinimizesPref, desktopOnly = true)
         val seriesEpisodesPerGroup = add(SettingsSection.LIBRARY, CoreRes.string.series_season_per_group, CoreRes.string.series_season_per_group_hint, pref = EpisodeBlockPref)
@@ -810,7 +827,6 @@ class Setting private constructor(
         val appearanceScreenSeries = add(SettingsSection.SCREEN_LAYOUTS, CoreRes.string.appearance_screen_series, searchOnly = CoreRes.string.appearance_layout_hint, scope = LayoutScreen.SERIES.pref.scope)
         val appearanceScreenSearch = add(SettingsSection.SCREEN_LAYOUTS, CoreRes.string.appearance_screen_search, searchOnly = CoreRes.string.appearance_layout_hint, scope = LayoutScreen.SEARCH.pref.scope)
 
-        val a11yHighContrast = add(SettingsSection.ACCESSIBILITY, CoreRes.string.a11y_high_contrast, CoreRes.string.a11y_high_contrast_hint, pref = HighContrastPref)
         val a11yAnimations = add(SettingsSection.ACCESSIBILITY, CoreRes.string.a11y_animations, CoreRes.string.a11y_animations_hint, pref = AnimationsPref)
         val a11yCcCc = add(SettingsSection.ACCESSIBILITY, CoreRes.string.a11y_cc_cc, searchOnly = CoreRes.string.a11y_cc_cc_hint, scope = ColorCorrectionPref.scope)
         val a11yCcIntensity = add(SettingsSection.ACCESSIBILITY, CoreRes.string.a11y_cc_intensity, pref = ColorCorrectionIntensityPref, under = a11yCcCc)

@@ -18,7 +18,7 @@ public sealed interface PairingState {
     public data class Failed(val reason: PairingFailure) : PairingState
 }
 
-public enum class PairingFailure { UNREACHABLE, CLOSED, MISMATCH, DECLINED, TIMEOUT, PROTOCOL, VERSION }
+public enum class PairingFailure { UNREACHABLE, CLOSED, MISMATCH, DECLINED, TIMEOUT, PROTOCOL, VERSION, UNAVAILABLE, SECRET_STORE }
 
 internal fun newNonce(): ByteArray = secureRandom().nextBytes(16)
 

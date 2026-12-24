@@ -3,4 +3,5 @@
     <string name="dlmenu_download_audio">仅下载音频</string>
     <string name="dlmenu_added">已添加到下载</string>
     <string name="dlmenu_badge">已下载</string>
+    <string name="dlmenu_waiting">已在下载队列中</string>
 </resources>

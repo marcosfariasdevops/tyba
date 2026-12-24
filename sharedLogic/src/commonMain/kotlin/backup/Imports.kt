@@ -20,6 +20,7 @@ import okio.IOException
 import okio.Path.Companion.toPath
 import okio.buffer
 import okio.openZip
+import okio.use
 import kotlin.coroutines.cancellation.CancellationException
 import kotlin.random.Random
 

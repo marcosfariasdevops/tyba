@@ -7,7 +7,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 
 @Composable
-actual fun ListScrollbar(state: LazyGridState, modifier: Modifier) = Unit
+actual fun ListScrollbar(state: LazyGridState, modifier: Modifier, rowStarts: List<Int>?) = Unit
 
 @Composable
 actual fun ListScrollbar(state: LazyListState, modifier: Modifier) = Unit

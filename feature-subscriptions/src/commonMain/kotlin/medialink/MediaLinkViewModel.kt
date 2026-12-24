@@ -25,6 +25,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.errorText
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.FeedRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.history.HistoryRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.ItemActions
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.medialink.MediaLinkPage
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.medialink.MediaLinkRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.medialink.MemberContinue
@@ -310,6 +311,11 @@ class MediaLinkViewModel(
     fun sfwOff() {
         viewModelScope.launch { prefs.set(SfwModePref, false) }
     }
+
+    /** What series member [key]'s Continue opens, however far it is; null when nothing follows the entry finished last, or its source fails. */
+    suspend fun entryToContinue(key: MemberKey): PlayItem? = runCatchingExceptions { series.entryToContinue(key.source, key.refId) }
+        .onFailure { println("(tyba.medialink) continue ${key.refId} failed: ${it.errorText()}") }
+        .getOrNull()
 
     /** Makes [image] the own cover of [refId] on [source] (a series member's own volume's); throws CoverRejected when it cannot be one. */
     suspend fun setOwnCover(source: String, refId: String, image: ByteArray) = artwork.setCustomCover(source, refId, image)

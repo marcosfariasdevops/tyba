@@ -9,9 +9,11 @@ How Tyba downloads streams and comic chapters, and how it archives what the user
 - An optional desktop setting may use a yt-dlp the user installed. Tyba never bundles it.
 - Files live in app storage, movable to an SD card or the desktop Videos folder. There is no re-encoding.
 - Each archived item costs a second fetch of the stream.
+- A plain retry or resume keeps the row's format, full or audio only, and its partial files, and so does the Download of a work group or of an entry's row. Only the player's menu offers the other format, for a failed or missing row: picking it drops the partial files, wherever they are, and a queued, running or finished row keeps its format.
+- A file a stopped row still points at (an SD card put back) goes only once its replacement is there, also when the downloads move to another folder.
 - Downloads are not synced (rows are backed up, files are not).
-- A relayed source downloads through the relay peer: `SourceRelay.proxyFor(source)` hands the fetch its HTTP client, and ffmpeg reads the same route from `RelayContext`.
-- A desktop manifest download whose headers carry `ExtensionRequestHeaders` requires `AppNetwork` (a missing network fails closed) and routes ffprobe and ffmpeg through `SessionMediaBridge`: the bridge's opaque loopback routes supply per-hop session headers over `AppNetwork.okHttp(relay)`, rewrite HLS/DASH manifests, and ffmpeg/ffprobe connect to the local bridge directly with no proxy environment or session credentials in arguments. Non-session manifests keep the existing static explicit-header ffprobe/ffmpeg path. Cancellation, failure or completion closes the bridge and cancels its calls.
+- A relayed source downloads through the relay peer: `SourceRelay.proxyFor(source)` hands the fetch its HTTP client, and the desktop's `DownloadBridge` for ffmpeg takes the same route from `RelayContext`.
+- On the desktop, ffprobe and ffmpeg fetch a manifest download only through a `DownloadBridge`, a loopback proxy that lives as long as the download ([Network](network.md#one-network-for-the-app)): it opens each address over `AppNetwork.okHttp(relay)` with the item's headers, resolved per address when they are `ExtensionRequestHeaders`, and ffmpeg has no headers in its arguments and no other way out. ffmpeg skips a segment it cannot get and still ends well, so the bridge tries a 5xx answer or a failed connection up to three times, and a playlist, key or segment that then did not arrive whole while ffmpeg was saving fails the attempt, which the queue retries as any other. Two things are no loss: a variant whose playlist ffprobe did not get either, and up to two missing segments at the end of a DASH track that counts them from a duration, since ffmpeg asks for more than there are. Cancellation, failure or completion closes the bridge and cancels its calls.
 
 The path of one download, from the choice to the library row, and the relay route for a relayed source.
 
@@ -28,7 +30,7 @@ flowchart TD
     O -->|"nothing to fetch, or book rejected"| F
     U -->|"Single, Separate, Manifest"| P1["sourceRelay.proxyFor<br/>null: direct http, else relay.http"]
     O --> P2["sourceRelay.proxyFor<br/>null: direct http, else relay.http"]
-    P1 --> FE["ArtifactFetcher.fetch<br/>keeps ExtensionRequestHeaders wrapper<br/>RelayContext for ffmpeg"]
+    P1 --> FE["ArtifactFetcher.fetch<br/>keeps ExtensionRequestHeaders wrapper<br/>RelayContext for the DownloadBridge of ffmpeg"]
     P2 --> D["fetch into the download location"]
     FE --> D
     D --> DONE["status DONE: completeIfRunning (streams, EPUB),<br/>completeChapterIfRunning (paged, HTML book),<br/>completeAudiobookIfRunning (audiobook)"]
@@ -94,9 +96,9 @@ flowchart TD
 ## Download ahead and delete after read
 
 - Two synced global settings in Settings > Downloads & storage > Comic chapters: **Download ahead** (off, 1, 2, 3, 5, 10) and **Delete chapters once read** (off).
-- Both run when this device's latest history row names another comic chapter, never from a synced row. The walk matches the reader's Next (`SeriesRepository.nextEntry`, or `SeriesRepository.nextUnreadEntry` with "skip read chapters").
+- Both run when this device's latest history row names another comic chapter, never from a synced row. The walk matches the reader's Next, "skip read chapters" included. It is one walk for all the chapters (`SeriesRepository.entriesAhead`) and costs [at most five new pages](library.md#shelves-and-series), so it can find fewer.
 - Chapters ahead are archive rows: they wait for Wi-Fi, count toward archive space and are evicted oldest-watched first. Existing rows and removed-list items are skipped.
-- Delete after read removes the work's finished, unpinned chapter downloads of any kind (manual ones too; pinning keeps one), except the open chapter and those ahead. It does not put them on the removed list.
+- Delete after read removes the work's finished, unpinned chapter downloads of any kind (manual ones too; pinning keeps one), except the open chapter and those ahead. When the walk stopped before it knew them all, or the pages it read do not list the open one, only chapters before the open one go. It does not put them on the removed list.
 - A chapter finished on another device is deleted here when a chapter of the work next opens.
 - Book entries stay manual.
 
@@ -107,8 +109,8 @@ flowchart TD
     O["followReading:<br/>latest history row of this device<br/>names a paged chapter"] --> RA["readAlong"]
     RA --> CFG{"DownloadAheadPref downloads.ahead is 0<br/>and DeleteReadPref downloads.deleteRead is off"}
     CFG -->|"yes"| X["nothing"]
-    CFG -->|"no"| WK["ahead over 0: aheadOf, chaptersAhead<br/>SeriesRepository.nextEntry or nextUnreadEntry"]
-    WK --> RT["deleteRead on: readToDelete, DONE, not pinned,<br/>history finished, not open, not ahead,<br/>then removeRow, not on RemovedDownloadsPref"]
+    CFG -->|"no"| WK["ahead over 0: aheadOf<br/>SeriesRepository.entriesAhead"]
+    WK --> RT["deleteRead on: readToDelete, DONE, not pinned,<br/>history finished, not open, not ahead<br/>(walk incomplete: only before the open one),<br/>then removeRow, not on RemovedDownloadsPref"]
     RT --> SK{"for each chapter ahead:<br/>row exists or key in RemovedDownloadsPref"}
     SK -->|"yes"| X
     SK -->|"no"| Q["downloads row<br/>type COMIC, kind ARCHIVE, QUEUED"]

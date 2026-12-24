@@ -9,6 +9,8 @@ import androidx.compose.material.icons.filled.ClearAll
 import androidx.compose.material3.adaptive.ExperimentalMaterial3AdaptiveApi
 import androidx.compose.material3.adaptive.layout.calculatePaneScaffoldDirective
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.Dp
@@ -31,13 +33,14 @@ import io.gitlab.marcosfariasdev.tyba.uicore.resources.feed_frequency_few_per_we
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.feed_frequency_monthly
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.feed_frequency_rarely
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.feed_frequency_weekly
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.filter_category
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.filter_clear
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.filter_group
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.filter_no_match
-import io.gitlab.marcosfariasdev.tyba.uicore.resources.filter_sources
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.filter_source
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.filter_status
-import io.gitlab.marcosfariasdev.tyba.uicore.resources.groups_categories
-import io.gitlab.marcosfariasdev.tyba.uicore.resources.groups_content_types
-import io.gitlab.marcosfariasdev.tyba.uicore.resources.groups_title
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.filter_tag
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.filter_type
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
 
@@ -59,6 +62,7 @@ fun FacetFilterBar(filters: FacetFilters, state: FacetFilterState, tag: String, 
             families = media.mapNotNull { it.family },
             picked = family,
             custom = chips.included[FacetKind.MEDIA] != null || chips.excluded[FacetKind.MEDIA] != null,
+            shownMedia = chips.shownMedia,
             applied = applied.size,
             filtersOpen = state.draft != null,
             tag = tag,
@@ -73,7 +77,7 @@ fun FacetFilterBar(filters: FacetFilters, state: FacetFilterState, tag: String, 
 /**
  * The list [main] with the editor of its [filters] (docs/ui.md), open while [state] holds a draft: a supporting pane from an expanded [width], else the modal
  * sheet. [main] gets the width it is left. [pane] is what the list shows beside itself otherwise, under [paneTag], when it has something; the editor stands in
- * front of it. [rowModifier] adds to the row of a value.
+ * front of it. [chipModifier] adds to the chip of a value.
  */
 @OptIn(ExperimentalMaterial3AdaptiveApi::class)
 @Composable
@@ -83,14 +87,15 @@ fun FacetFilteredList(
     width: Dp,
     tag: String,
     name: @Composable (FacetValue) -> String,
-    rowModifier: @Composable (FacetValue) -> Modifier = { Modifier },
+    chipModifier: @Composable (FacetValue) -> Modifier = { Modifier },
     pane: (@Composable () -> Unit)? = null,
     paneTag: String? = null,
     main: @Composable (Dp) -> Unit,
 ) {
     val open = state.draft != null
     val wide = paneSizeClass(width).atLeastExpanded
-    val editor: @Composable ColumnScope.() -> Unit = { FacetFilterPanel(state, tag, filters::edit, rowModifier, name) }
+    var tap by rememberFilterTap(open)
+    val editor: @Composable ColumnScope.() -> Unit = { state.draft?.let { FacetPanel(state.offers, it, tap, tag, filters::edit, chipModifier, name) } }
     SidePaneScaffold(
         calculatePaneScaffoldDirective(paneAdaptiveInfo(width)).copy(maxHorizontalPartitions = if (wide) 2 else 1),
         if (wide && (open || pane != null)) SidePaneBeside else SidePaneMainOnly,
@@ -98,36 +103,38 @@ fun FacetFilteredList(
         if (open) "$tag-filter-pane" else paneTag,
         Modifier.fillMaxSize(),
         main = { BoxWithConstraints(Modifier.fillMaxSize()) { main(maxWidth) } },
-        side = { if (open) FilterEditorPane(tag, filters::apply, filters::reset, filters::cancel, content = editor) else pane?.invoke() },
+        side = { if (open) FilterEditorPane(tag, tap, { tap = it }, filters::apply, filters::reset, filters::cancel, content = editor) else pane?.invoke() },
     )
-    if (open && !wide) FilterEditorSheet(tag, filters::apply, filters::reset, filters::cancel, content = editor)
+    if (open && !wide) FilterEditorSheet(tag, tap, { tap = it }, filters::apply, filters::reset, filters::cancel, content = editor)
 }
 
 /** The editor of [filters] as the modal sheet at every width, open while [state] holds a draft: for a page whose supporting pane holds its header. */
 @Composable
 fun FacetFilterSheet(filters: FacetFilters, state: FacetFilterState, tag: String, name: @Composable (FacetValue) -> String) {
-    if (state.draft != null) FilterEditorSheet(tag, filters::apply, filters::reset, filters::cancel) { FacetFilterPanel(state, tag, filters::edit, { Modifier }, name) }
+    var tap by rememberFilterTap(state.draft != null)
+    val draft = state.draft ?: return
+    FilterEditorSheet(tag, tap, { tap = it }, filters::apply, filters::reset, filters::cancel) { FacetPanel(state.offers, draft, tap, tag, filters::edit, name = name) }
 }
 
-/** The body of a list's filter editor: every value on offer by facet, with what the draft says of it. */
+/** The body of a list's filter editor: every value of [offers] by facet, with what [draft] says of it. A tap stages what [tap] says through [onSet]. */
 @Composable
-private fun FacetFilterPanel(
-    state: FacetFilterState,
+fun FacetPanel(
+    offers: Map<FacetKind, List<FacetValue>>,
+    draft: FacetSelection,
+    tap: Polarity,
     tag: String,
     onSet: (FacetValue, Polarity?) -> Unit,
-    rowModifier: @Composable (FacetValue) -> Modifier,
+    chipModifier: @Composable (FacetValue) -> Modifier = { Modifier },
     name: @Composable (FacetValue) -> String,
-) {
-    val draft = state.draft ?: return
-    state.offers.forEach { (kind, values) ->
-        FacetHeader(facetTitle(kind))
+) = offers.forEach { (kind, values) ->
+    FacetGroup(facetTitle(kind)) {
         values.forEach { value ->
             val polarity = when (value) {
                 in draft.included[kind].orEmpty() -> Polarity.INCLUDE
                 in draft.excluded[kind].orEmpty() -> Polarity.EXCLUDE
                 else -> null
             }
-            FacetRow(name(value), polarity, "$tag-filter-${value.slug}", rowModifier(value)) { onSet(value, it) }
+            FacetValueChip(name(value), polarity, tap, "$tag-filter-${value.slug}", chipModifier(value)) { onSet(value, it) }
         }
     }
 }
@@ -144,18 +151,19 @@ fun NoMatchState(icon: ImageVector, onClear: () -> Unit, modifier: Modifier = Mo
 )
 
 /** What names this value in a test tag. */
-private val FacetValue.slug: String get() = "${kind.name.lowercase()}-$id"
+val FacetValue.slug: String get() = "${if (kind == FacetKind.WORK_TAG) "tag" else kind.name.lowercase()}-$id"
 
 /** What every list calls the facet [kind]. */
 @Composable
 private fun facetTitle(kind: FacetKind): String = stringResource(
     when (kind) {
-        FacetKind.MEDIA -> CoreRes.string.groups_content_types
-        FacetKind.GROUP -> CoreRes.string.groups_title
-        FacetKind.SOURCE -> CoreRes.string.filter_sources
+        FacetKind.MEDIA -> CoreRes.string.filter_type
+        FacetKind.GROUP -> CoreRes.string.filter_group
+        FacetKind.SOURCE -> CoreRes.string.filter_source
         FacetKind.FREQUENCY -> CoreRes.string.feed_frequency
         FacetKind.STATUS -> CoreRes.string.filter_status
-        else -> CoreRes.string.groups_categories
+        FacetKind.WORK_TAG -> CoreRes.string.filter_tag
+        else -> CoreRes.string.filter_category
     },
 )
 

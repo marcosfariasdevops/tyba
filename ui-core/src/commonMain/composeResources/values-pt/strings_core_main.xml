@@ -45,7 +45,6 @@
     <string name="common_clear">Limpar</string>
     <string name="common_include">Incluir</string>
     <string name="common_exclude_from_feed">Excluir do feed</string>
-    <string name="common_excluded">Excluído</string>
     <string name="common_expanded">Expandido</string>
     <string name="common_collapsed">Recolhido</string>
     <string name="nav_settings">Configurações</string>

@@ -6,7 +6,6 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.BookContent
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Detail
 import io.gitlab.marcosfariasdev.tyba.extensionapi.EntryRef
-import io.gitlab.marcosfariasdev.tyba.extensionapi.Item
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ItemKind
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Pages
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Streams
@@ -43,6 +42,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.playbackPrefs
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.reader.PagesUnsupported
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.reader.SkipReadPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.reader.WorkReaderSettings
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.series.EntriesAhead
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.series.SectionWalk
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.series.SeriesRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.series.openable
@@ -83,6 +83,9 @@ private const val WAKE_EVERY_MILLIS = 30_000L
 
 // why: evictions append to the list on every delete, so without a cap it grows for the life of the install
 private const val REMOVED_KEPT = 500
+
+/** Not finished and not going to run until it is resumed. */
+private val DownloadEntry.stopped: Boolean get() = status == DownloadStatus.PAUSED || status == DownloadStatus.FAILED || status == DownloadStatus.MISSING
 
 public class DownloadManager(
     private val db: TybaDatabase,
@@ -131,6 +134,9 @@ public class DownloadManager(
 
     public suspend fun currentLocation(): DownloadLocation = store.current()
 
+    /** What is still free where the downloads go, in bytes; null when the system does not say. */
+    public suspend fun freeBytes(): Long? = host.freeBytes(currentLocation().path.toPath())
+
     /**
      * True while a row runs or is queued, also waiting for its retry, but not an archive waiting for Wi-Fi (that one starts on a
      * network change, which makes it RUNNING); keeps the Android worker, and its notification, alive.
@@ -144,17 +150,24 @@ public class DownloadManager(
 
     private suspend fun defaultHeight(): Int? = (prefs.downloadQuality().first() as? Quality.Max)?.height
 
-    /** Manual download (grill §2): height from downloadQuality(); an archived row becomes manual (never evicted); live is ignored. Takes the item off the removed list. */
-    public suspend fun download(item: PlayItem, audioOnly: Boolean = false) {
+    /**
+     * Manual download (grill §2): height from downloadQuality(); an archived row becomes manual (never evicted); live is ignored. Takes the item off the removed list.
+     * [audioOnly] is the format picked, null when nothing was: a new row is then the full item, and a stopped row resumes in its own format. A
+     * stopped row of the other format switches to the one picked, unless it [keepsFormat]; a queued, running or finished row keeps its own.
+     */
+    public suspend fun download(item: PlayItem, audioOnly: Boolean? = null, keepsFormat: Boolean = false) {
         if (!item.type.downloadable || item.kind == ItemKind.SERIES) return
         prefs.restoreRemovedDownload(downloadKey(item.source, item.itemId))
+        // why: pages and an audiobook's chapters come in one format only
+        val picked = audioOnly?.takeUnless { item.type.readable || item.type.downloadsChapters }
         val e = dao.get(item.source, item.itemId)
         when {
-            e == null -> dao.upsert(item.toDownloadEntry(DownloadKind.MANUAL, audioOnly && !item.type.readable && !item.type.downloadsChapters, defaultHeight(), clock()))
+            e == null -> dao.upsert(item.toDownloadEntry(DownloadKind.MANUAL, picked == true, defaultHeight(), clock()))
 
             else -> {
                 if (e.kind == DownloadKind.ARCHIVE) dao.upsert(e.copy(kind = DownloadKind.MANUAL))
-                if (e.status == DownloadStatus.FAILED || e.status == DownloadStatus.MISSING || e.status == DownloadStatus.PAUSED) {
+                if (e.stopped) {
+                    if (!keepsFormat && picked != null && picked != e.audioOnly) switchFormat(item.source, item.itemId, picked)
                     resume(item.source, item.itemId)
                 } else if (e.kind != DownloadKind.ARCHIVE) {
                     return
@@ -162,6 +175,18 @@ public class DownloadManager(
             }
         }
         kick()
+    }
+
+    /** Turns a stopped row into one of the other format, without the partial files, progress and error of the old one. A file the row still points at stays until the new one is there ([process]). */
+    private suspend fun switchFormat(source: String, itemId: String, audioOnly: Boolean) {
+        // why: a paused download may still be writing its partial files; finished() takes the lock, so the wait is outside it
+        lock.withLock { running[downloadKey(source, itemId)] }?.join()
+        // why: nothing is claimed under the lock, so the partial files deleted are never those of a running download
+        lock.withLock {
+            val e = dao.get(source, itemId)?.takeIf { it.stopped } ?: return
+            store.deletePartials(fileBase(e))
+            dao.upsert(e.copy(audioOnly = audioOnly, downloadedBytes = 0, totalBytes = null, error = null))
+        }
     }
 
     /** Queues every openable chapter of the section [ref] names, walked to its end; unavailable entries are skipped and existing rows left alone. Returns how many were queued. */
@@ -204,8 +229,7 @@ public class DownloadManager(
 
     /** Resumes the PAUSED, FAILED and MISSING rows among [rows]. */
     public suspend fun resumeAll(rows: List<DownloadEntry>) {
-        rows.filter { it.status == DownloadStatus.PAUSED || it.status == DownloadStatus.FAILED || it.status == DownloadStatus.MISSING }
-            .forEach { resume(it.source, it.itemId) }
+        rows.filter { it.stopped }.forEach { resume(it.source, it.itemId) }
     }
 
     /** Cancels the unfinished rows among [rows]; DONE rows stay. */
@@ -263,7 +287,7 @@ public class DownloadManager(
         lock.withLock { running[downloadKey(source, itemId)] }?.cancelAndJoin()
         val e = dao.get(source, itemId) ?: return null
         if (keepFinished && e.status == DownloadStatus.DONE) return null
-        store.deleteFiles(e, fileBase(e), currentLocation().path.toPath())
+        store.deleteFiles(e, fileBase(e))
         dao.delete(source, itemId)
         return RemovedDownload(source, itemId, e.title, e.creatorName, clock())
     }
@@ -293,7 +317,8 @@ public class DownloadManager(
             for (e in rows) {
                 if (e.status == DownloadStatus.DONE) continue
                 if (e.status == DownloadStatus.RUNNING) dao.upsert(e.copy(status = DownloadStatus.QUEUED))
-                store.deleteFiles(e, fileBase(e), from.path.toPath())
+                // why: only what a new start can do without; a file found again (an SD card put back) stays until its replacement is there
+                store.deletePartials(fileBase(e))
             }
             moveFiles(rows.filter { it.status == DownloadStatus.DONE }, target)
             store.choose(to)
@@ -435,6 +460,7 @@ public class DownloadManager(
                 fetcher.discard(art)
                 return
             }
+            store.deleteReplaced(e, file, art.subtitles)
             if (e.kind == DownloadKind.ARCHIVE) evictArchive(skip = e.key)
         }.onFailure { t ->
             // why: what the source, the network or the disk throws is one failed attempt, recorded on the row, and an Error is too, so a row is
@@ -489,7 +515,7 @@ public class DownloadManager(
         check(temp.renameOver(folder)) { "cannot move ${temp.name} to ${folder.name}" }
         val size = names.sumOf { (folder / it).size() }
         // why: a pause after the check above still wins, and then the folder is not a download
-        if (dao.completeChapterIfRunning(e.source, e.itemId, folder.toString(), size, count, clock()) == 0) folder.deleteTree()
+        if (dao.completeChapterIfRunning(e.source, e.itemId, folder.toString(), size, count, clock()) == 0) folder.deleteTree() else store.deleteReplaced(e, folder)
     }
 
     // why: chapters go to `<base>.audiobook.part`, one file each, and the folder is renamed only when all are there, so a half book never looks finished (ADR 0010 and docs/library.md)
@@ -535,7 +561,7 @@ public class DownloadManager(
         check(temp.renameOver(folder)) { "cannot move ${temp.name} to ${folder.name}" }
         val size = (names + AUDIOBOOK_INDEX).sumOf { (folder / it).size() }
         // why: a pause after the check above still wins, and then the folder is not a download
-        if (dao.completeAudiobookIfRunning(e.source, e.itemId, folder.toString(), size, count, clock(), encodeDetail(detail)) == 0) folder.deleteTree()
+        if (dao.completeAudiobookIfRunning(e.source, e.itemId, folder.toString(), size, count, clock(), encodeDetail(detail)) == 0) folder.deleteTree() else store.deleteReplaced(e, folder)
     }
 
     // why: an EPUB goes to `<base>.epub.part` and an HTML book to `<base>.book.part`, renamed only when whole, so a half book never looks finished (ADR 0010 and docs/reader.md)
@@ -572,7 +598,7 @@ public class DownloadManager(
         val file = dir / "$base.epub"
         check(part.renameOver(file)) { "cannot move ${part.name} to ${file.name}" }
         // why: a pause after the fetch still wins, and then the file is not a download
-        if (dao.completeIfRunning(e.source, e.itemId, file.toString(), file.size(), clock(), null, null) == 0) file.deleteQuietly()
+        if (dao.completeIfRunning(e.source, e.itemId, file.toString(), file.size(), clock(), null, null) == 0) file.deleteQuietly() else store.deleteReplaced(e, file)
     }
 
     private suspend fun processHtmlBook(e: DownloadEntry, dir: Path, base: String, client: HttpClient, content: BookContent) {
@@ -587,7 +613,7 @@ public class DownloadManager(
         folder.deleteTree()
         check(temp.renameOver(folder)) { "cannot move ${temp.name} to ${folder.name}" }
         val count = folder.children().count { it.name.startsWith("img-") }
-        if (dao.completeChapterIfRunning(e.source, e.itemId, folder.toString(), size, count, clock()) == 0) folder.deleteTree()
+        if (dao.completeChapterIfRunning(e.source, e.itemId, folder.toString(), size, count, clock()) == 0) folder.deleteTree() else store.deleteReplaced(e, folder)
     }
 
     // why: the chapter this device opened last starts both; a history row sync brought from another device never does (ADR 0010)
@@ -613,13 +639,13 @@ public class DownloadManager(
         val count = prefs.prefValue(DownloadAheadPref)
         val deleteRead = prefs.prefValue(DeleteReadPref)
         if (count == 0 && !deleteRead) return
-        val ahead = if (count > 0) aheadOf(row.source, ref, row.itemId, count) else emptyList()
+        val (ahead, complete) = if (count > 0) aheadOf(row.source, ref, row.itemId, count) else EntriesAhead(emptyList(), complete = true)
         if (deleteRead) {
             val work = dao.list().filter { it.source == row.source && it.entry?.seriesId == ref.seriesId }
             val finished = readRows(work).map { it.key }.toSet()
             val keep = ahead.map { it.id }.toSet()
             // why: a chapter read on and deleted is not a removal, so it is not added to the removed list and can be downloaded again
-            readToDelete(work, row.source, ref.seriesId, row.itemId, finished).filter { it.itemId !in keep }.forEach { removeRow(it.source, it.itemId, keepFinished = false) }
+            readToDelete(work, row.source, ref.seriesId, row.itemId, finished).filter { it.itemId !in keep && (complete || it.isBefore(ref)) }.forEach { removeRow(it.source, it.itemId, keepFinished = false) }
         }
         if (ahead.isEmpty()) return
         val removed = prefs.prefValue(RemovedDownloadsPref).map { it.key }.toSet()
@@ -631,11 +657,16 @@ public class DownloadManager(
         kick()
     }
 
-    // why: the same walk as the reader's Next, with the work's "skip read chapters", so the chapters downloaded are the ones it opens
-    private suspend fun aheadOf(source: String, ref: EntryRef, currentId: String, count: Int): List<Item> {
-        val skipRead = workReader.setting(SkipReadPref, source, ref.seriesId).first()
-        return chaptersAhead(currentId, ref, count) { at, id -> if (skipRead) seriesRepository.nextUnreadEntry(source, at, id) else seriesRepository.nextEntry(source, at, id) }
+    // why: with some of the chapters ahead not known, only an earlier volume, or a lower number in the open one's, says that a chapter is not among them
+    private fun DownloadEntry.isBefore(open: EntryRef): Boolean {
+        val own = entry ?: return false
+        return if (own.sectionId == open.sectionId) isLess(own.number, open.number) else isLess(own.section, open.section)
     }
+
+    private fun <T : Comparable<T>> isLess(a: T?, b: T?): Boolean = a != null && b != null && a < b
+
+    // why: the same walk as the reader's Next, with the work's "skip read chapters", so the chapters downloaded are the ones it opens
+    private suspend fun aheadOf(source: String, ref: EntryRef, currentId: String, count: Int): EntriesAhead = seriesRepository.entriesAhead(source, ref, currentId, count, workReader.setting(SkipReadPref, source, ref.seriesId).first())
 
     internal suspend fun queueAlwaysArchive(feed: List<FeedItem>) {
         val subs = db.subscriptions().list()

@@ -33,6 +33,7 @@
     <string name="series_volume_done">已读</string>
     <string name="series_volume_progress">%1$d/%2$d</string>
     <string name="series_volume_finished_count">已读 %1$d</string>
+    <string name="series_volume_finished_of">已读 %1$d/%2$d</string>
     <string name="series_volume_download">下载本卷</string>
     <string name="series_volumes">卷</string>
     <string name="series_cover_view">查看封面</string>
@@ -65,6 +66,7 @@
     <string name="series_season_download_load_failed">无法加载剧集：%1$s</string>
     <string name="series_season_done">已看完</string>
     <string name="series_season_finished_count">已看 %1$d</string>
+    <string name="series_season_finished_of">已看 %1$d/%2$d</string>
     <string name="series_season_download">下载本季</string>
     <string name="series_seasons">季</string>
     <string name="series_season_new">新建季</string>
@@ -86,16 +88,37 @@
     <plurals name="series_season_download_summary">
         <item quantity="other">%1$d 集 · 第 %2$s 集</item>
     </plurals>
-    <string name="series_organize">分组方式…</string>
-    <string name="series_volume_organize_over_source">也替换来源的分卷</string>
-    <string name="series_season_organize_over_source">也替换来源的分季</string>
-    <string name="series_volume_organize_own">当前显示的是你自己的分卷。恢复来源分卷后才会使用这些分组。</string>
-    <string name="series_season_organize_own">当前显示的是你自己的分季。恢复来源分季后才会使用这些分组。</string>
     <string name="series_cover_change">更换封面…</string>
     <string name="series_cover_reset">恢复封面</string>
     <string name="series_cover_not_image">该文件不是图片（PNG、JPEG、WebP 或 GIF）。</string>
     <string name="series_cover_too_large">该图片超过 10 MB。</string>
-    <string name="series_organize_default">默认（%1$s）</string>
-    <string name="series_organize_over_source_hint">即使来源自带分组也使用这些分组</string>
     <string name="series_follow">关注</string>
+    <string name="series_volume_organize">整理卷</string>
+    <string name="series_volume_organize_source">来源的卷</string>
+    <string name="series_volume_organize_none">此来源没有提供分卷。</string>
+    <string name="series_volume_organize_ignores">忽略来源的分卷</string>
+    <string name="series_volume_organize_own">我的卷</string>
+    <plurals name="series_volume_count">
+        <item quantity="other">%1$d 卷</item>
+    </plurals>
+    <string name="series_season_organize">整理季</string>
+    <string name="series_season_organize_source">来源的季</string>
+    <string name="series_season_organize_none">此来源没有提供分季。</string>
+    <string name="series_season_organize_ignores">忽略来源的分季</string>
+    <string name="series_season_organize_own">我的季</string>
+    <plurals name="series_season_count">
+        <item quantity="other">%1$d 季</item>
+    </plurals>
+    <string name="series_organize">整理</string>
+    <string name="series_organize_only">仅用于此系列。</string>
+    <string name="series_organize_automatic">自动</string>
+    <string name="series_organize_default">默认 · %1$s</string>
+    <string name="series_organize_each">每组 %1$s</string>
+    <string name="series_organize_count_each">%1$s，每组 %2$s</string>
+    <string name="series_organize_same">相同数量</string>
+    <string name="series_organize_same_hint">每组包含的数量</string>
+    <string name="series_organize_own_hint">自行命名并选择每组的内容</string>
+    <string name="series_organize_other">其他</string>
+    <string name="series_organize_replace_title">删除你自己的分组？</string>
+    <string name="series_organize_replace_body">将删除你为此系列创建的分组。条目和你的进度会保留。</string>
 </resources>

@@ -1,5 +1,7 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.core
 
+import kotlin.time.TimeSource
+
 // why: a stored rule can arrive by backup or sync without validate(), so a catastrophic pattern must not stall a feed or a search; 50 ms is far above a normal match
 private const val REGEX_BUDGET_NANOS = 50_000_000L
 
@@ -11,13 +13,17 @@ private const val CHECK_EVERY = 256
 
 private val NESTED_QUANTIFIER = Regex("""\((?:[^()\\]|\\.)*[+*}](?:[^()\\]|\\.)*\)[+*{]""")
 
+private val clockStart = TimeSource.Monotonic.markNow()
+
+private fun monotonicNanos(): Long = clockStart.elapsedNow().inWholeNanoseconds
+
 private class RegexTimeout : RuntimeException()
 
 // why: a user-typed regex matches within a time budget, and a match that runs out counts as no match
 internal class UserRegex(
     val pattern: Regex,
     private val budgetNanos: Long = REGEX_BUDGET_NANOS,
-    private val nanoTime: () -> Long = System::nanoTime,
+    private val nanoTime: () -> Long = ::monotonicNanos,
 ) {
     private class Deadline(val at: Long, val nanoTime: () -> Long) {
         var reads = 0

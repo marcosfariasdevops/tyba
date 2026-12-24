@@ -7,6 +7,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.FeedDensity
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.LayoutScreen
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.pref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Subscription
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.ArchiveCapPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.DownloadsRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.history.HistoryPausedPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.history.HistoryRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.ItemActions
@@ -25,12 +27,15 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.SearchKeysUseCase
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.TitlesChangesUseCase
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.WorkArtUseCase
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberDensity
+import io.gitlab.marcosfariasdev.tyba.sharedui.downloads.DownloadsViewModel
 import io.gitlab.marcosfariasdev.tyba.sharedui.extension.ExtensionsViewModel
 import io.gitlab.marcosfariasdev.tyba.sharedui.history.HistoryPaused
 import io.gitlab.marcosfariasdev.tyba.sharedui.history.HistoryViewModel
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.AutoloadUseCase
 import io.gitlab.marcosfariasdev.tyba.sharedui.testItemActions
 import io.gitlab.marcosfariasdev.tyba.testing.TestGraph
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.emptyFlow
 
 // why: the library sections' ViewModels take the shared use cases of core, which Koin builds at the destination; a test builds them over the same in-memory library
@@ -74,6 +79,25 @@ internal fun sectionHistoryViewModel(
     WorkArtUseCase(graph.subscriptions, graph.artwork),
 )
 
+/** Downloads' ViewModel over [graph] and the downloads of [repo], as Koin builds it at the destination (docs/ui.md), with its work done inline by [default]. */
+internal fun sectionDownloadsViewModel(
+    graph: TestGraph,
+    repo: DownloadsRepository,
+    handle: SavedStateHandle = SavedStateHandle(),
+    default: CoroutineDispatcher = Dispatchers.Unconfined,
+): DownloadsViewModel = DownloadsViewModel(
+    repo,
+    { graph.prefs.pref(ArchiveCapPref) },
+    handle,
+    graph.prefs,
+    sectionItemStatus(graph),
+    sectionInstalledSources(graph),
+    sectionDensity(graph),
+    sectionContentGate(graph),
+    sectionItemActions(graph),
+    default,
+)
+
 /** Browse's ViewModel over [graph], as Koin builds it for App (docs/ui.md), with [handle] as its saved state. */
 internal fun sectionBrowseViewModel(graph: TestGraph, handle: SavedStateHandle = SavedStateHandle()): BrowseViewModel = BrowseViewModel(
     graph.browse,
@@ -97,9 +121,10 @@ internal fun shelfEnv(
     icons: Map<String, ByteArray> = emptyMap(),
     density: FeedDensity = FeedDensity.AUTO,
     prefs: PrefStore? = null,
+    languages: Map<String, List<String>> = emptyMap(),
     // why: last, so the tests' trailing lambda stays the subscribe action
     onSubscribe: (SubscribeRequest) -> Unit = {},
-): ShelfEnv = ShelfEnv(width, subs, names, icons, density, ItemMenuEvents({ _, _ -> emptyFlow() }, { _, _ -> emptyList() }, { _, _ -> null }, { _, _ -> }), {}, ItemStatuses(), onSubscribe, prefs)
+): ShelfEnv = ShelfEnv(width, subs, names, icons, density, ItemMenuEvents({ _, _ -> emptyFlow() }, { _, _ -> emptyList() }, { _, _ -> null }, { _, _ -> }), {}, ItemStatuses(), onSubscribe, prefs, languages)
 
 /** Settings › Sources & extensions' ViewModel over [graph], as Koin builds it (docs/ui.md), with [handle] as its saved state. */
 internal fun sectionExtensionsViewModel(graph: TestGraph, handle: SavedStateHandle = SavedStateHandle()): ExtensionsViewModel = ExtensionsViewModel(

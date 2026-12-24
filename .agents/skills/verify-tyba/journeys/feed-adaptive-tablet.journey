@@ -1,5 +1,5 @@
 size tablet
-# Feed on an expanded window: collapsed rail, filter panel with source rows, overflow with Refresh all
+# Feed on an expanded window: collapsed rail, filter editor with source chips, overflow with Refresh all
 expect Feed
 shot feed
 tag feed-filter-action

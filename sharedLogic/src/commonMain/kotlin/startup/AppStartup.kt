@@ -154,11 +154,20 @@ public class AppStartup internal constructor(
         }
     }
 
+    /** Marks the start-up as run, so [start] starts nothing: a hot run keeps its seeded library as it is and off the network. */
+    public fun skip() {
+        started.store(true)
+        prefs.prefsLoaded
+    }
+
     /** Keeps device sync running while it is on and the platform allows it. */
     internal suspend fun runDeviceSync() = coroutineScope {
         launch { syncHost.network.drop(1).collect { if (deviceSync.isRunning) deviceSync.networkChanged() } }
         val shouldRun = combine(prefs.pref(SyncOnPref), syncHost.deviceSyncAllowed, prefs.pref(SyncReachablePref), ::syncShouldRun)
-        combine(shouldRun, networkPolicy.syncNetworkVerdict()) { run, v -> if (run) v else NetworkVerdict.NONE }.distinctUntilChanged().collect { v ->
+        val verdict = combine(shouldRun, networkPolicy.syncNetworkVerdict()) { run, v -> if (run) v else NetworkVerdict.NONE }
+        // why: a start without a stored identity starts nothing, so sync starts again once the secret store has one; while sync is off that
+        // changes nothing, or it would stop the server a pairing dialog started
+        combine(verdict, deviceSync.storedIdentity) { v, identity -> v to identity.takeIf { v != NetworkVerdict.NONE } }.distinctUntilChanged().collect { (v, _) ->
             attempt {
                 if (v == NetworkVerdict.NONE) {
                     deviceSync.stop()

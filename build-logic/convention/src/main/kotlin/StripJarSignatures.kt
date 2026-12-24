@@ -3,12 +3,14 @@ import org.gradle.api.Task
 import org.gradle.api.file.Directory
 import org.gradle.api.provider.Provider
 import java.io.File
+import java.nio.file.Files
+import java.nio.file.StandardCopyOption
 import java.util.zip.ZipEntry
 import java.util.zip.ZipFile
 import java.util.zip.ZipOutputStream
 
 /**
- * Removes the signature files from the jars in [dir], as the last action of ProGuard's task.
+ * Removes the signature files from the jars in [dir], as an action after ProGuard.
  *
  * ProGuard rewrites every class, so a signed jar (BouncyCastle) no longer matches its signature and the JVM refuses to load it;
  * OpenJDK does not need a signed JCE provider, so the signature files go.
@@ -29,7 +31,8 @@ class StripJarSignatures(private val dir: Provider<Directory>) : Action<Task> {
                     }
                 }
             }
-            tmp.renameTo(jar)
+            // why: on Windows renameTo leaves a file that is there and only answers false, so the signatures stayed in the package (#1620)
+            Files.move(tmp.toPath(), jar.toPath(), StandardCopyOption.REPLACE_EXISTING)
         }
     }
 }

@@ -10,6 +10,9 @@ import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
+import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasScrollToIndexAction
 import androidx.compose.ui.test.hasTestTag
@@ -21,10 +24,13 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performCustomAccessibilityActionWithLabel
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.waitUntilAtLeastOneExists
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentRating
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
+import io.gitlab.marcosfariasdev.tyba.extensionapi.EntryRef
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.ChannelCacheEntry
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.FeedItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Subscription
@@ -33,6 +39,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ContentGate
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.SfwStyle
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.parseUnsignedExtension
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.FeedKind
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.medialink.asMember
 import io.gitlab.marcosfariasdev.tyba.sharedui.TestHost
 import io.gitlab.marcosfariasdev.tyba.sharedui.UiTest
@@ -40,6 +47,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.ChannelRoute
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalContentGate
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.MediaLinkRoute
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.NavState
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.SeriesRoute
 import io.gitlab.marcosfariasdev.tyba.sharedui.detail.ReopenedPage
 import io.gitlab.marcosfariasdev.tyba.sharedui.runComposeUiTest
 import io.gitlab.marcosfariasdev.tyba.sharedui.testGraph
@@ -56,6 +64,7 @@ class MediaLinkScreenTest : UiTest() {
     private val alpha = Subscription("rss", "https://h/alpha", "Alpha", description = "Films about lamps.")
     private val clips = Subscription("other", "clips", "Alpha clips", description = "Lamps, but shorter.")
     private val stack = NavState()
+    private val played = mutableListOf<PlayItem>()
 
     private var shownGate by mutableStateOf(ContentGate())
 
@@ -76,7 +85,7 @@ class MediaLinkScreenTest : UiTest() {
         setContent {
             TestHost(graph, shell = testShell(stack = stack)) {
                 CompositionLocalProvider(LocalContentGate provides shownGate) {
-                    MediaLinkScreen(MediaLinkRoute(id), {}, onBack = {}, viewModel = remember { viewModel })
+                    MediaLinkScreen(MediaLinkRoute(id), { played += it }, onBack = {}, viewModel = remember { viewModel })
                 }
             }
         }
@@ -90,7 +99,7 @@ class MediaLinkScreenTest : UiTest() {
 
     private fun ComposeUiTest.openMember(n: Int) {
         waitUntil(timeoutMillis = 5_000) { onAllNodesWithTag("link-tab-member").fetchSemanticsNodes().size > n }
-        onAllNodesWithTag("link-tab-member")[n].performClick()
+        onAllNodesWithTag("link-tab-member")[n].performScrollTo().performClick()
         waitUntilAtLeastOneExists(hasTestTag("link-member"), 5_000)
     }
 
@@ -107,7 +116,7 @@ class MediaLinkScreenTest : UiTest() {
         open { db.feed().upsertAll(listOf(FeedItem(clips.source, "c1", clips.creatorId, clips.name, ContentType.COMIC, "Lamp comic", "https://h/c1", publishedAtMillis = 2, fetchedAtMillis = 1))) }
         waitUntilAtLeastOneExists(hasTestTag("link-media-COMICS"), 5_000)
         onNodeWithTag("link-filter-action").performClick()
-        waitUntilAtLeastOneExists(hasTestTag("link-filter-source-other-include"), 5_000)
+        waitUntilAtLeastOneExists(hasTestTag("link-filter-source-other"), 5_000)
         viewModel.filters.cancel()
         waitForIdle()
         // why: a card draws its title without semantics and says it in its description
@@ -220,6 +229,7 @@ class MediaLinkScreenTest : UiTest() {
         // why: editing the link needs its members' names, avatars and sources, which are what the page masks
         onNodeWithText("Edit members").assertDoesNotExist()
         onNodeWithTag("detail-actions").assertDoesNotExist()
+        onNodeWithTag("detail-more").assertDoesNotExist()
     }
 
     @Test fun aDialogClosedByTheMaskStaysClosedOnceTheMaskGoes() = runComposeUiTest(420, 1000) {
@@ -279,11 +289,40 @@ class MediaLinkScreenTest : UiTest() {
         waitUntilAtLeastOneExists(entry("Upload 45"), 5_000)
     }
 
+    @Test fun aMembersTabIsBackAtItsRowAfterRecent() = runComposeUiTest(420, 1000) {
+        open { link ->
+            val code = """globalThis.extension = {
+  async creator(id) { return { id, name: "Pier films", url: "https://t.test/c" }; },
+  async uploads(id) { return { items: Array.from({ length: 60 }, (_, i) => ({ id: "u" + i, type: "video", title: "Upload " + (i + 10), url: "https://t.test/u" + i })) }; } };"""
+            install(code)
+            val pier = Subscription("t.ext", "pier", "Pier films")
+            db.subscriptions().insertIgnore(listOf(pier))
+            mediaLinkRepository.addToMediaLink(link, pier.asMember())
+        }
+        openMember(2)
+        waitUntilAtLeastOneExists(entry("Upload 10"), 10_000)
+        onNode(hasScrollToIndexAction()).performScrollToNode(entry("Upload 45"))
+        waitForIdle()
+        val top = onAllNodes(entry("Upload 45")).onFirst().getUnclippedBoundsInRoot().top.value
+        // why: the row of tabs is wider than the page, and a tab out of it takes no click
+        onNodeWithTag("link-tab-recent").performScrollTo().performClick()
+        waitUntil(timeoutMillis = 5_000) { onAllNodesWithTag("link-member").fetchSemanticsNodes().isEmpty() }
+        onNode(hasScrollToIndexAction()).performScrollToIndex(10)
+        onAllNodesWithTag("link-tab-member")[2].performScrollTo().performClick()
+        waitUntilAtLeastOneExists(entry("Upload 45"), 10_000)
+        waitForIdle()
+        assertEquals(top, onAllNodes(entry("Upload 45")).onFirst().getUnclippedBoundsInRoot().top.value, 1f)
+    }
+
+    private suspend fun TestGraph.install(code: String) {
+        val manifest = """{"id":"t.ext","name":"T","version":"1.0.0","minApi":"2.0.0","audience":"general","domains":["t.test"],"capabilities":["creator"]}"""
+        extensions.installUnsigned(parseUnsignedExtension(manifest.encodeToByteArray(), code.encodeToByteArray()), approved = setOf("t.test"))
+    }
+
     /** Adds a followed series of a general source to [link], whose own rating is known only once its source is asked. */
     private suspend fun TestGraph.addUnreadEroticSeries(link: Long) {
         val code = """globalThis.extension = { async series(id) { return { id, title: "Night lamps", url: "https://t.test/s", contentRating: "erotica", sections: [] }; } };"""
-        val manifest = """{"id":"t.ext","name":"T","version":"1.0.0","minApi":"2.0.0","audience":"general","domains":["t.test"],"capabilities":["creator"]}"""
-        extensions.installUnsigned(parseUnsignedExtension(manifest.encodeToByteArray(), code.encodeToByteArray()), approved = setOf("t.test"))
+        install(code)
         val night = Subscription("t.ext", "night", "Night lamps", kind = SubscriptionKind.SERIES)
         db.subscriptions().insertIgnore(listOf(night))
         mediaLinkRepository.addToMediaLink(link, night.asMember(ContentType.COMIC))
@@ -311,6 +350,44 @@ class MediaLinkScreenTest : UiTest() {
         waitForIdle()
         onNodeWithTag("link-tab-recent").assertIsSelected()
         listOf("Night lamps", "Alpha", "Lamps").forEach { assertNotTold(it) }
+    }
+
+    /** Adds a series of eight pages, an episode on each, to [link], with episode [n] finished last. */
+    private suspend fun TestGraph.addLongSeries(link: Long, n: Int) {
+        install(
+            """globalThis.extension = {
+  async series(id) { return { id, title: "Long lamps", url: "https://t.test/s", type: "video", sections: [{ id: "s1", title: "Season 1", number: 1 }] }; },
+  async section(seriesId, sectionId, cursor) {
+    const n = Number(cursor || 1);
+    const entry = { seriesId: "long", seriesTitle: "Long lamps", sectionId: "s1", section: 1, number: n };
+    return { items: [{ id: "e" + n, type: "video", title: "Episode " + n, url: "https://t.test/" + n, entry }], nextCursor: n < 8 ? String(n + 1) : undefined };
+  } };""",
+        )
+        val long = Subscription("t.ext", "long", "Long lamps", kind = SubscriptionKind.SERIES)
+        db.subscriptions().insertIgnore(listOf(long))
+        mediaLinkRepository.addToMediaLink(link, long.asMember(ContentType.VIDEO))
+        history.markWatched(PlayItem("t.ext", "e$n", ContentType.VIDEO, "Episode $n", "https://t.test/$n", entry = EntryRef("long", "Long lamps", "s1", 1, n.toDouble())))
+    }
+
+    private fun ComposeUiTest.pressContinue() {
+        val button = hasAnyAncestor(hasTestTag("link-continue")) and hasClickAction()
+        waitUntilAtLeastOneExists(button, 10_000)
+        onNode(button).performClick()
+    }
+
+    @Test fun continueLooksForTheEntryAfterAFinishedOneThatIsManyPagesAway() = runComposeUiTest(420, 1000) {
+        open { addLongSeries(it, 6) }
+        pressContinue()
+        waitUntil(timeoutMillis = 10_000) { played.isNotEmpty() }
+        assertEquals(listOf("e7"), played.map { it.itemId })
+    }
+
+    @Test fun continueOpensTheSeriesWhenNothingFollowsTheEntryFinishedLast() = runComposeUiTest(420, 1000) {
+        open { addLongSeries(it, 8) }
+        pressContinue()
+        waitUntil(timeoutMillis = 10_000) { stack.shown.lastOrNull() is SeriesRoute }
+        assertEquals("long", (stack.shown.last() as SeriesRoute).seriesId)
+        assertEquals(emptyList(), played)
     }
 
     private fun ComposeUiTest.assertNotTold(text: String) = onAllNodes(hasText(text, substring = true) or hasContentDescription(text, substring = true), useUnmergedTree = true).assertCountEquals(0)

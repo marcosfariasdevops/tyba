@@ -5,28 +5,18 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.FilterList
-import androidx.compose.material.icons.filled.Search
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
@@ -35,11 +25,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.dp
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.series.EntryOrder
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.series.EntryView
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.series.ShelfVolume
@@ -47,12 +35,10 @@ import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.common_all
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.dlmenu_badge
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.langrows_languages
-import io.gitlab.marcosfariasdev.tyba.uicore.resources.search_clear
-import io.gitlab.marcosfariasdev.tyba.uicore.resources.series_entries_clear
-import io.gitlab.marcosfariasdev.tyba.uicore.resources.series_entries_load_all
-import io.gitlab.marcosfariasdev.tyba.uicore.resources.series_entries_loaded
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.series_entries_default
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.series_entries_newest
-import io.gitlab.marcosfariasdev.tyba.uicore.resources.series_entries_no_match
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.series_entries_oldest
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.series_entries_reversed
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.series_entries_search
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.series_entry_new
 import org.jetbrains.compose.resources.stringResource
@@ -62,6 +48,16 @@ import org.jetbrains.compose.resources.stringResource
 class EntryTools(view: EntryView = EntryView(), open: Boolean = false) {
     var view by mutableStateOf(view)
     var open by mutableStateOf(open)
+    private var focuses = false
+
+    /** Opens the search and its filters, ready to type in, or closes them; what they leave out stays so. */
+    fun toggle() {
+        open = !open
+        focuses = open
+    }
+
+    /** Whether the search was just opened, once: one that comes back with the page must not open a keyboard. */
+    internal fun takeFocus(): Boolean = focuses.also { focuses = false }
 
     companion object {
         val Saver: Saver<EntryTools, Any> = listSaver<EntryTools, Any>(
@@ -76,53 +72,31 @@ class EntryTools(view: EntryView = EntryView(), open: Boolean = false) {
     }
 }
 
-/** The search field, the filters and the order of the entries of [v] (docs/ui.md). */
-@OptIn(ExperimentalLayoutApi::class)
+/** The search field of the entries of [b], which come in [languages], and, with [filters], the [EntryChips] under it (docs/ui.md). */
 @Composable
-internal fun EntryToolsPanel(b: SeriesBody, v: ShelfVolume, inset: Dp) {
+internal fun EntryToolsPanel(b: SeriesBody, languages: List<String>, inset: Dp, filters: Boolean) {
     val tools = b.tools
-    val view = tools.view
-    Column(Modifier.fillMaxWidth().padding(horizontal = inset).padding(bottom = Spacing.sm).testTag("entry-tools"), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-        OutlinedTextField(
-            view.query,
-            { tools.view = tools.view.copy(query = it) },
-            Modifier.widthIn(max = Sizes.textMax).fillMaxWidth().testTag("entry-search"),
-            label = { Text(stringResource(CoreRes.string.series_entries_search)) },
-            leadingIcon = { Icon(Icons.Default.Search, null) },
-            trailingIcon = if (view.query.isEmpty()) null else ({ IconAction(Icons.Default.Close, stringResource(CoreRes.string.search_clear), { tools.view = tools.view.copy(query = "") }) }),
-            singleLine = true,
-        )
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-            val newest = view.order == EntryOrder.NEWEST_FIRST
-            ToolChip(stringResource(CoreRes.string.series_entries_newest), newest, "entry-newest") { tools.view = view.copy(order = if (newest) EntryOrder.READING else EntryOrder.NEWEST_FIRST) }
-            ToolChip(stringResource(b.words.pickUnfinished), view.unfinished, "entry-unfinished") { tools.view = view.copy(unfinished = !view.unfinished) }
-            ToolChip(stringResource(CoreRes.string.dlmenu_badge), view.downloaded, "entry-downloaded") { tools.view = view.copy(downloaded = !view.downloaded) }
-            // why: nothing waits in the Inbox for most works, so the filter shows only where it can find something
-            if (b.pending.isNotEmpty() || view.pending) ToolChip(stringResource(CoreRes.string.series_entry_new), view.pending, "entry-pending") { tools.view = view.copy(pending = !view.pending) }
-            LanguageChip(v.entries.flatMap { it.languages }.distinctBy { it.lowercase() }, view.language) { tools.view = view.copy(language = it) }
-        }
+    Column(Modifier.fillMaxWidth().padding(horizontal = inset).padding(bottom = Spacing.xs).testTag("entry-tools"), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+        ListSearchField(tools.view.query, { tools.view = tools.view.copy(query = it) }, stringResource(CoreRes.string.series_entries_search), tools::takeFocus)
+        if (filters) EntryChips(b, languages)
     }
 }
 
-/** How much of [v] a search, filter or order covers while pages of it are left, with the way to load them; [loading] while they arrive. */
+/** The filters of the entries of [b], which [EntryTools.view] holds wherever they are drawn; one of them picks among [languages]. */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
-internal fun PartLoadedNote(b: SeriesBody, v: ShelfVolume, loading: Boolean, inset: Dp) = Row(
-    Modifier.fillMaxWidth().padding(horizontal = inset).padding(bottom = Spacing.sm).heightIn(min = 48.dp).testTag("entry-part-loaded"),
-    verticalAlignment = Alignment.CenterVertically,
-    horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
-) {
-    Text(
-        stringResource(CoreRes.string.series_entries_loaded, entryCountText(b.terms.entry, v.entries.size)),
-        Modifier.weight(1f, fill = false),
-        style = MaterialTheme.typography.bodyMedium,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-    )
-    if (loading) {
-        CircularProgressIndicator(Modifier.size(24.dp).testTag("entry-loading-all"), strokeWidth = 3.dp)
-    } else {
-        TextButton({ b.shelf?.rest(v.id) }, Modifier.testTag("entry-load-all")) { Text(stringResource(CoreRes.string.series_entries_load_all)) }
-    }
+internal fun EntryChips(b: SeriesBody, languages: List<String>, modifier: Modifier = Modifier) = FlowRow(modifier.testTag("entry-chips"), horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+    val tools = b.tools
+    val view = tools.view
+    ToolChip(stringResource(b.unfinishedLabel), view.unfinished, "entry-unfinished") { tools.view = view.copy(unfinished = !view.unfinished) }
+    ToolChip(stringResource(CoreRes.string.dlmenu_badge), view.downloaded, "entry-downloaded") { tools.view = view.copy(downloaded = !view.downloaded) }
+    // why: nothing waits in the Inbox for most works, so the filter shows only where it can find something
+    if (b.pending.isNotEmpty() || view.pending) ToolChip(stringResource(CoreRes.string.series_entry_new), view.pending, "entry-pending") { tools.view = view.copy(pending = !view.pending) }
+    LanguageChip(languages, view.language) { tools.view = view.copy(language = it) }
 }
+
+/** The languages the entries of [ShelfVolume] come in, each once. */
+internal val ShelfVolume.languages: List<String> get() = entries.flatMap { it.languages }.distinctBy { it.lowercase() }
 
 @Composable
 private fun ToolChip(label: String, selected: Boolean, tag: String, onClick: () -> Unit) = FilterChip(
@@ -162,12 +136,36 @@ private fun LanguageChip(languages: List<String>, picked: String?, onPick: (Stri
     }
 }
 
-/** What a volume lists when [EntryTools.view] leaves none of its loaded entries. */
+/** What a list of entries shows when [EntryTools.view] leaves none of the loaded ones. */
 @Composable
-internal fun NoEntryMatches(tools: EntryTools) = EmptyState(
-    Icons.Default.FilterList,
-    stringResource(CoreRes.string.series_entries_no_match),
-    Modifier.heightIn(max = 320.dp),
-    actionLabel = stringResource(CoreRes.string.series_entries_clear),
-    onAction = { tools.view = EntryView(order = tools.view.order) },
-)
+internal fun NoEntryMatches(tools: EntryTools) = NoListMatches { tools.view = EntryView(order = tools.view.order) }
+
+/** The search and the order of the entries of [b]; [onReveal] brings the top of the contents into view, where the search opens and a new order starts. */
+@Composable
+internal fun EntryListTools(b: SeriesBody, onReveal: () -> Unit) {
+    val tools = b.tools
+    ListSearchAction(
+        tools.view.filters,
+        {
+            tools.toggle()
+            tools.open
+        },
+        onReveal,
+    )
+    val turned = when {
+        // why: an own volume lists its entries as the person put them, which says nothing of their age
+        b.shelfState?.open?.custom != null -> CoreRes.string.series_entries_reversed
+
+        b.newestFirst -> CoreRes.string.series_entries_oldest
+
+        else -> CoreRes.string.series_entries_newest
+    }
+    val choices = listOf(
+        SortChoice(EntryOrder.READING, stringResource(CoreRes.string.series_entries_default), "entry-default"),
+        SortChoice(EntryOrder.NEWEST_FIRST, stringResource(turned), "entry-newest"),
+    )
+    SortAction(choices, tools.view.order) {
+        tools.view = tools.view.copy(order = it)
+        onReveal()
+    }
+}

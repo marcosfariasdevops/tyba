@@ -7,13 +7,16 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertContentDescriptionEquals
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.assertTouchHeightIsEqualTo
 import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasTestTag
@@ -21,13 +24,14 @@ import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isFocused
 import androidx.compose.ui.test.isPopup
 import androidx.compose.ui.test.onAllNodesWithTag
-import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performKeyInput
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.pressKey
 import androidx.compose.ui.test.requestFocus
@@ -40,10 +44,13 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Subscription
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.testDatabase
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.inbox.InboxGroupKey
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.toPlayItem
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.medialink.asMember
 import io.gitlab.marcosfariasdev.tyba.sharedui.TestApp
 import io.gitlab.marcosfariasdev.tyba.sharedui.TestHost
 import io.gitlab.marcosfariasdev.tyba.sharedui.UiTest
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ChannelRoute
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.KeyboardMode
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalNotices
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.NavState
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.NoticesHost
@@ -81,9 +88,11 @@ class FeedInboxTest : UiTest() {
 
     private fun pendingIds(lib: TestGraph): Set<String> = runBlocking { lib.db.inbox().list() }.filter { it.ackAtMillis == null }.mapTo(HashSet()) { it.itemId }
 
-    private fun group(creator: String) = "feed-inbox-group-publisher/rss/$creator"
+    private fun group(creator: String, source: String = "rss") = "feed-inbox-group-publisher/$source/$creator"
 
     private fun menu(id: String) = "feed-inbox-menu-$id"
+
+    private fun more(id: String) = "feed-inbox-more-$id"
 
     /** Opens the Inbox of [lib] with the app's snackbar over it, and waits for [first]. */
     private fun ComposeUiTest.openInbox(lib: TestGraph, first: String, shell: () -> Shell = { testShell() }, keyboard: KeyboardMode? = null, onPlay: (PlayItem) -> Unit = {}) {
@@ -120,9 +129,7 @@ class FeedInboxTest : UiTest() {
         val lib = library(item("a1", "alpha"), item("a2", "alpha", at = now - HOUR), item("b1", "beta"))
         val played = mutableListOf<String>()
         openInbox(lib, group("alpha")) { played += it.itemId }
-        onNodeWithTag(group("alpha")).performClick()
         waitUntilAtLeastOneExists(hasText("Title a2"))
-        assertEquals(setOf("a1", "a2", "b1"), pendingIds(lib))
 
         onNodeWithText("Title a2").performClick()
 
@@ -134,7 +141,6 @@ class FeedInboxTest : UiTest() {
     @Test fun anEntryMarkedSeenLeavesTheListAndUndoBringsItBack() = runComposeUiTest {
         val lib = library(item("a1", "alpha"), item("a2", "alpha", at = now - HOUR))
         openInbox(lib, group("alpha"))
-        onNodeWithTag(group("alpha")).performClick()
         waitUntilAtLeastOneExists(hasTestTag("feed-inbox-seen-rss/a1"))
         onNodeWithTag("feed-inbox-seen-rss/a1").assertTouchHeightIsEqualTo(48.dp).assertContentDescriptionEquals("Mark seen").performClick()
 
@@ -152,7 +158,7 @@ class FeedInboxTest : UiTest() {
         val lib = library(item("a1", "alpha"), item("a2", "alpha"), item("b1", "beta"))
         openInbox(lib, group("alpha"))
 
-        pick(menu("publisher/rss/alpha"), "Mark group seen")
+        pick(menu("publisher/rss/alpha"), "Mark all 2 seen")
 
         gone(group("alpha"))
         onNodeWithTag(group("beta")).assertExists()
@@ -165,10 +171,10 @@ class FeedInboxTest : UiTest() {
     @Test fun theUndoOnScreenIsTheLatestActs() = runComposeUiTest {
         val lib = library(item("a1", "alpha"), item("a2", "alpha"), item("b1", "beta"))
         openInbox(lib, group("alpha"))
-        pick(menu("publisher/rss/alpha"), "Mark group seen")
+        pick(menu("publisher/rss/alpha"), "Mark all 2 seen")
         waitUntilAtLeastOneExists(hasText("2 marked seen"))
 
-        pick(menu("publisher/rss/beta"), "Mark group seen")
+        pick(menu("publisher/rss/beta"), "Mark seen")
 
         waitUntilAtLeastOneExists(hasText("1 marked seen"))
         onNodeWithText("2 marked seen").assertDoesNotExist()
@@ -177,29 +183,29 @@ class FeedInboxTest : UiTest() {
     }
 
     @Test fun anOpenGroupStaysOpenThroughRecentAndAResize() = runComposeUiTest(500, 900) {
-        val lib = library(item("a1", "alpha"), item("b1", "beta"))
+        val lib = library(*listOf("alpha", "beta").flatMap { c -> (1..3).map { item("${c.first()}$it", c, at = now - it * HOUR) } }.toTypedArray())
         var shell by mutableStateOf(testShell())
         openInbox(lib, group("alpha"), shell = { shell })
-        onNodeWithTag(group("alpha")).performClick()
-        waitUntilAtLeastOneExists(hasTestTag("feed-inbox-seen-rss/a1"))
+        onNodeWithTag(more("publisher/rss/alpha")).performClick()
+        waitUntilAtLeastOneExists(hasTestTag("feed-inbox-seen-rss/a3"))
 
         onNodeWithTag("feed-mode-recent").performClick()
-        gone("feed-inbox-seen-rss/a1")
+        gone("feed-inbox-seen-rss/a3")
         onNodeWithTag("feed-mode-inbox").performClick()
 
-        waitUntilAtLeastOneExists(hasTestTag("feed-inbox-seen-rss/a1"))
-        onNodeWithTag("feed-inbox-seen-rss/b1").assertDoesNotExist()
+        waitUntilAtLeastOneExists(hasTestTag("feed-inbox-seen-rss/a3"))
+        onNodeWithTag("feed-inbox-seen-rss/b3").assertDoesNotExist()
 
         shell = testShell(rail = true)
         waitForIdle()
-        waitUntilAtLeastOneExists(hasTestTag("feed-inbox-seen-rss/a1"))
+        waitUntilAtLeastOneExists(hasTestTag("feed-inbox-seen-rss/a3"))
     }
 
     @Test fun anOpenGroupKeepsItsPlaceThroughRecent() = runComposeUiTest(500, 900) {
         val lib = library(*(10..49).map { item("a$it", "alpha", at = now - it * 1_000L) }.toTypedArray())
         openInbox(lib, group("alpha"))
-        onNodeWithTag(group("alpha")).performClick()
-        waitUntilAtLeastOneExists(hasTestTag("feed-inbox-seen-rss/a10"))
+        onNodeWithTag(more("publisher/rss/alpha")).performClick()
+        waitUntilAtLeastOneExists(hasTestTag("feed-inbox-seen-rss/a49"))
         onNodeWithTag("feed-inbox-list").performScrollToNode(hasTestTag("feed-inbox-seen-rss/a40"))
         waitForIdle()
 
@@ -268,8 +274,8 @@ class FeedInboxTest : UiTest() {
         onAllNodes(hasSetTextAction()).onLast().performTextInput("title A2")
 
         gone(group("beta"))
-        waitUntilAtLeastOneExists(hasText("1 new"))
-        pick(menu("publisher/rss/alpha"), "Mark group seen")
+        waitUntilAtLeastOneExists(hasText("1 new", substring = true))
+        pick(menu("publisher/rss/alpha"), "Mark seen")
 
         waitUntil { pendingIds(lib) == setOf("a1", "b1") }
     }
@@ -277,11 +283,11 @@ class FeedInboxTest : UiTest() {
     @Test fun aMixedGroupShowsCountsAndMarksOnlyThePickedMedium() = runComposeUiTest {
         val lib = library(item("a1", "alpha"), item("a2", "alpha", ContentType.COMIC), item("a3", "alpha", ContentType.COMIC))
         openInbox(lib, group("alpha"))
-        onNodeWithText("3 new").assertExists()
+        onNodeWithText("3 new", substring = true).assertExists()
         onNodeWithTag("feed-media-COMICS").performClick()
-        waitUntilAtLeastOneExists(hasText("2 new"))
+        waitUntilAtLeastOneExists(hasText("2 new", substring = true))
 
-        pick(menu("publisher/rss/alpha"), "Mark group seen")
+        pick(menu("publisher/rss/alpha"), "Mark all 2 seen")
 
         waitUntil { pendingIds(lib) == setOf("a1") }
     }
@@ -293,7 +299,8 @@ class FeedInboxTest : UiTest() {
             item("e1", "show").copy(entry = EntryRef("saga", "The Saga", number = 1.0)),
         )
         openInbox(lib, group("alpha"))
-        for (family in listOf("Video", "Podcast", "Series")) assertTrue(onAllNodesWithText(family, useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty(), family)
+        onNodeWithText("Video, Podcast · 2 new").assertExists()
+        onNodeWithText("Series · 1 new").assertExists()
 
         onNodeWithTag("feed-media-SERIES").performClick()
 
@@ -334,24 +341,212 @@ class FeedInboxTest : UiTest() {
         onNodeWithTag("feed-inbox-older-than").assertIsNotEnabled()
     }
 
-    @Test fun openFirstPendingFollowsTheReadingOrderOfAWork() = runComposeUiTest {
+    @Test fun theButtonOfAWorkOpensTheNextOneInReadingOrder() = runComposeUiTest {
         // why: the later chapter came out first, so the order of arrival is not the reading order
         val lib = library(chapter("ch3", 3.0, now - 3 * HOUR), chapter("ch2", 2.0, now - HOUR), chapter("ch4", 4.0, now))
         val played = mutableListOf<String>()
         openInbox(lib, "feed-inbox-group-series/rss/work") { played += it.itemId }
 
-        pick(menu("series/rss/work"), "Open first pending")
+        onNodeWithTag("feed-inbox-open-series/rss/work").assertTouchHeightIsEqualTo(48.dp).assertContentDescriptionEquals("Read chapter 2 · Title ch2").performClick()
 
         waitUntil { played.isNotEmpty() }
         assertEquals(listOf("ch2"), played)
         waitUntil { pendingIds(lib) == setOf("ch3", "ch4") }
     }
 
+    @Test fun theButtonOfAChannelOpensItsNewestAndTheMenuItsOldest() = runComposeUiTest {
+        val lib = library(item("a1", "alpha"), item("a2", "alpha", at = now - HOUR), item("a3", "alpha", at = now - 2 * HOUR), item("b1", "beta"))
+        val played = mutableListOf<String>()
+        openInbox(lib, group("alpha")) { played += it.itemId }
+        onNodeWithTag("feed-inbox-open-publisher/rss/beta").assertContentDescriptionEquals("Watch · Title b1")
+        onNodeWithTag("feed-inbox-open-publisher/rss/alpha").assertContentDescriptionEquals("Watch newest · Title a1").performClick()
+        waitUntil { pendingIds(lib) == setOf("a2", "a3", "b1") }
+
+        pick(menu("publisher/rss/alpha"), "Open the oldest one")
+
+        waitUntil { pendingIds(lib) == setOf("a2", "b1") }
+        assertEquals(listOf("a1", "a3"), played)
+    }
+
+    @Test fun aCardOpensInStepsAndClosesAgain() = runComposeUiTest(500, 900) {
+        val lib = library(*(10..69).map { item("a$it", "alpha", at = now - it * 1_000L) }.toTypedArray())
+        val card = "publisher/rss/alpha"
+        openInbox(lib, group("alpha"))
+        onNodeWithTag("feed-inbox-seen-rss/a12").assertDoesNotExist()
+        onNodeWithTag(more(card)).assertTextEquals("+58 more").performClick()
+
+        waitUntilAtLeastOneExists(hasTestTag("feed-inbox-seen-rss/a59"))
+        onNodeWithTag("feed-inbox-seen-rss/a60").assertDoesNotExist()
+        assertEquals(60, pendingIds(lib).size, "listing entries marks none of them")
+        onNodeWithTag("feed-inbox-list").performScrollToNode(hasTestTag(more(card)))
+        onNodeWithTag(more(card)).performScrollTo().assertTextEquals("+10 more").performClick()
+        waitUntilAtLeastOneExists(hasTestTag("feed-inbox-seen-rss/a69"))
+
+        onNodeWithTag(more(card)).performScrollTo().assertTextEquals("Show less").performClick()
+
+        gone("feed-inbox-seen-rss/a12")
+        onNodeWithTag("feed-inbox-open-$card").assertIsDisplayed()
+        onNodeWithTag(more(card)).assertTextEquals("+58 more")
+    }
+
+    @Test fun aCardKeepsItsPlaceWhenItsNewestEntryIsMarkedSeen() = runComposeUiTest(500, 900) {
+        val lib = library(item("a1", "alpha"), item("a2", "alpha", at = now - 2 * HOUR), item("b1", "beta", at = now - HOUR))
+        openInbox(lib, group("beta"))
+        waitUntilAtLeastOneExists(hasTestTag("feed-inbox-seen-rss/a1"))
+
+        onNodeWithTag("feed-inbox-seen-rss/a1").performClick()
+
+        gone("feed-inbox-seen-rss/a1")
+        assertTrue(isAbove(group("alpha"), group("beta")), "alpha moved below beta")
+    }
+
+    @Test fun aCardThatHoldsACopyOfTheOpenedEntryKeepsItsPlaceToo() = runComposeUiTest(500, 1400) {
+        val shared = item("a1", "alpha").copy(title = "The same video", durationSeconds = 600)
+        val lib = library(
+            shared,
+            item("a2", "alpha", at = now - 5 * HOUR),
+            shared.copy(source = "web", itemId = "b1", creatorId = "beta", creatorName = "Beta", publishedAtMillis = now - HOUR),
+            item("b2", "beta", at = now - 6 * HOUR).copy(source = "web"),
+            item("c1", "gamma", at = now - 2 * HOUR),
+        )
+        // why: linked after both were recorded, so the two copies keep a key each and are listed under both works
+        runBlocking {
+            val subs = lib.db.subscriptions().list().associateBy { it.creatorId }
+            lib.mediaLinkRepository.newMediaLink(subs.getValue("alpha").asMember(), subs.getValue("beta").asMember())
+        }
+        openInbox(lib, group("gamma"))
+        waitUntilAtLeastOneExists(hasTestTag("feed-inbox-seen-web/b1"))
+        assertTrue(isAbove(group("beta", "web"), group("gamma")))
+
+        onNodeWithTag("feed-inbox-open-publisher/rss/alpha").performClick()
+        waitUntil { "a1" !in pendingIds(lib) }
+        runBlocking { lib.history.recordProgress(shared.toPlayItem(), positionMillis = 60_000, durationMillis = 600_000, live = false) }
+
+        gone("feed-inbox-seen-web/b1")
+        assertTrue(isAbove(group("alpha"), group("beta", "web")), "alpha moved below beta")
+        assertTrue(isAbove(group("beta", "web"), group("gamma")), "beta moved below gamma")
+    }
+
+    private fun ComposeUiTest.isAbove(first: String, second: String): Boolean {
+        val (top, below) = listOf(first, second).map { onAllNodesWithTag(it).fetchSemanticsNodes().singleOrNull()?.positionInRoot?.y ?: return false }
+        return top < below
+    }
+
+    @Test fun aSearchOrdersTheCardsByWhatItFinds() = runComposeUiTest(500, 900) {
+        val lib = library(
+            item("a1", "alpha"),
+            item("a2", "alpha", at = now - 2 * HOUR).copy(title = "match a"),
+            item("b1", "beta", at = now - HOUR).copy(title = "match b"),
+        )
+        openInbox(lib, group("beta"))
+        waitUntil { isAbove(group("alpha"), group("beta")) }
+
+        onAllNodes(hasSetTextAction()).onLast().performTextInput("match")
+
+        gone("feed-inbox-seen-rss/a1")
+        waitUntil { isAbove(group("beta"), group("alpha")) }
+    }
+
+    @Test fun aChipOrdersTheCardsByWhatItLeavesAfterAMarkToo() = runComposeUiTest(500, 900) {
+        val lib = library(
+            item("a1", "alpha"),
+            item("a2", "alpha", ContentType.COMIC, at = now - 2 * HOUR),
+            item("b1", "beta", ContentType.COMIC, at = now - HOUR),
+        )
+        openInbox(lib, group("beta"))
+        waitUntilAtLeastOneExists(hasTestTag("feed-inbox-seen-rss/a1"))
+        onNodeWithTag("feed-media-COMICS").performClick()
+        gone("feed-inbox-seen-rss/a1")
+        waitUntil { isAbove(group("beta"), group("alpha")) }
+        onNodeWithTag("feed-media-all").performClick()
+        waitUntil { isAbove(group("alpha"), group("beta")) }
+
+        waitUntilAtLeastOneExists(hasTestTag("feed-inbox-seen-rss/a1"))
+        onNodeWithTag("feed-inbox-seen-rss/a1").performClick()
+        gone("feed-inbox-seen-rss/a1")
+        assertTrue(isAbove(group("alpha"), group("beta")), "a marked card keeps its place")
+        onNodeWithTag("feed-media-COMICS").performClick()
+
+        waitUntil { isAbove(group("beta"), group("alpha")) }
+    }
+
+    @Test fun aClearedWorkComesBackToItsPlaceWithUndo() = runComposeUiTest(500, 900) {
+        val lib = library(item("a1", "alpha"), item("a2", "alpha", at = now - 2 * HOUR), item("b1", "beta", at = now - HOUR))
+        openInbox(lib, group("beta"))
+        for (id in listOf("a1", "a2")) {
+            waitUntilAtLeastOneExists(hasTestTag("feed-inbox-seen-rss/$id"))
+            onNodeWithTag("feed-inbox-seen-rss/$id").performClick()
+            gone("feed-inbox-seen-rss/$id")
+        }
+        gone(group("alpha"))
+        waitUntil { pendingIds(lib) == setOf("b1") }
+
+        undo()
+
+        waitUntilAtLeastOneExists(hasTestTag("feed-inbox-seen-rss/a2"))
+        onNodeWithTag("feed-inbox-seen-rss/a1").assertDoesNotExist()
+        assertTrue(isAbove(group("alpha"), group("beta")), "the undo brought alpha back below beta")
+    }
+
+    @Test fun aNumberTheTitleLeavesOutIsNamedBeforeIt() = runComposeUiTest {
+        openInbox(library(chapter("ch2", 7.0, now), item("a1", "alpha")), "feed-inbox-group-series/rss/work")
+        onNodeWithText("Title a1").assertExists()
+        onNodeWithText("Ch. 7 · Title ch2").assertExists()
+    }
+
+    @Test fun keyboardFocusMovesToTheNextCardWhenOneLeaves() = runComposeUiTest(500, 900) {
+        val keyboard = KeyboardMode()
+        openInbox(library(item("a1", "alpha"), item("b1", "beta", at = now - HOUR)), group("beta"), keyboard = keyboard)
+        waitUntilAtLeastOneExists(hasTestTag("feed-inbox-seen-rss/a1"))
+        runOnIdle { keyboard.use() }
+        onNodeWithTag("feed-inbox-seen-rss/a1").requestFocus()
+        waitUntilAtLeastOneExists(hasTestTag("feed-inbox-seen-rss/a1") and isFocused())
+
+        onNodeWithTag("feed-inbox-seen-rss/a1").performKeyInput { pressKey(Key.Enter) }
+
+        gone(group("alpha"))
+        waitUntilAtLeastOneExists(isFocused() and hasAnyAncestor(hasTestTag(menu("publisher/rss/beta"))))
+    }
+
+    @Test fun keyboardFocusMovesToTheNextCardWhenAMenuClearsOne() = runComposeUiTest(500, 900) {
+        val keyboard = KeyboardMode()
+        openInbox(library(item("a1", "alpha"), item("a2", "alpha"), item("b1", "beta", at = now - HOUR)), group("beta"), keyboard = keyboard)
+        runOnIdle { keyboard.use() }
+        val button = hasClickAction() and hasAnyAncestor(hasTestTag(menu("publisher/rss/alpha")))
+        onNode(button).requestFocus()
+        waitUntilAtLeastOneExists(button and isFocused())
+        onNode(button).performKeyInput { pressKey(Key.Enter) }
+        val row = hasText("Mark all 2 seen") and hasAnyAncestor(isPopup())
+        waitUntilAtLeastOneExists(row)
+
+        // why: a click would switch to touch mode, where the menu's button gives up its focus
+        onNode(row).performSemanticsAction(SemanticsActions.OnClick)
+
+        gone(group("alpha"))
+        waitUntilAtLeastOneExists(isFocused() and hasAnyAncestor(hasTestTag(menu("publisher/rss/beta"))))
+    }
+
+    @Test fun keyboardFocusStaysOnTheCardThatCloses() = runComposeUiTest(500, 900) {
+        val keyboard = KeyboardMode()
+        val lib = library(*(10..69).map { item("a$it", "alpha", at = now - it * 1_000L) }.toTypedArray())
+        openInbox(lib, group("alpha"), keyboard = keyboard)
+        val less = "feed-inbox-less-publisher/rss/alpha"
+        onNodeWithTag(more("publisher/rss/alpha")).performClick()
+        waitUntilAtLeastOneExists(hasTestTag(less))
+        runOnIdle { keyboard.use() }
+        onNodeWithTag(less).requestFocus()
+        waitUntilAtLeastOneExists(hasTestTag(less) and isFocused())
+
+        onNodeWithTag(less).performKeyInput { pressKey(Key.Enter) }
+
+        gone(less)
+        waitUntilAtLeastOneExists(hasTestTag(more("publisher/rss/alpha")) and isFocused())
+    }
+
     @Test fun keyboardFocusStaysInTheListWhenARowLeaves() = runComposeUiTest {
         val lib = library(item("a1", "alpha"), item("a2", "alpha", at = now - HOUR))
         val keyboard = KeyboardMode()
         openInbox(lib, group("alpha"), keyboard = keyboard)
-        onNodeWithTag(group("alpha")).performClick()
         waitUntilAtLeastOneExists(hasTestTag("feed-inbox-seen-rss/a1"))
         // why: the click left touch mode on, where Android gives a button no focus, so only a keyboard user can be in this place
         runOnIdle { keyboard.use() }

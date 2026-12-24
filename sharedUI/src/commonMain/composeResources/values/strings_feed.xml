@@ -20,8 +20,10 @@
     <string name="feed_search_empty">Nothing in the feed matches “%1$s”.</string>
     <string name="feed_search_sources">Search your sources</string>
     <string name="feed_frequency_help">Subscriptions by the usual gap between their recent uploads, by media family; a gap shorter than a family's first bucket counts as that bucket. Videos: Daily (up to a day and a half), Few a week (up to 4 days), Weekly (up to 2 weeks), Rarely (longer, or too few uploads to tell). Comics, podcasts, books, audiobooks and series of videos: Weekly (up to 10 days, shorter gaps included), Biweekly (up to 20 days), Monthly (up to 45 days), Rarely (longer, or too few uploads to tell). Music (releases, not tracks): Monthly (up to 4 months, shorter gaps included), Rarely (longer, or too few uploads to tell).\n\nPicking more than one shows subscriptions of any picked frequency. Every feed offers only the frequencies its shown subscriptions fall in (Daily, Few a week, Weekly, Biweekly, Monthly, Rarely): Automatic and All count every subscription, and a type feed counts the subscriptions of its family. A frequency you picked keeps narrowing the list when no shown subscription falls in it any more; its chip stays, to remove it.</string>
-    <string name="feed_highlights_label">Highlights</string>
-    <string name="feed_also_new_label">Also new</string>
+    <string name="feed_also_new_subtitle">New from what you follow</string>
+    <string name="feed_also_new_hide">Hide Also new</string>
+    <string name="feed_also_new_show">Show Also new</string>
+    <string name="feed_also_new_open_inbox">Open the Inbox</string>
     <string name="feed_highlight_series">Series</string>
     <string name="feed_highlight_comics">Comics</string>
     <string name="feed_highlight_books">Books</string>
@@ -29,17 +31,32 @@
     <string name="feed_highlight_podcasts">Podcasts</string>
     <string name="feed_highlight_music">Music</string>
     <string name="feed_highlight_videos">Videos</string>
-    <plurals name="feed_highlight_works">
-        <item quantity="one">%1$d work</item>
-        <item quantity="other">%1$d works</item>
-    </plurals>
     <plurals name="feed_highlight_new">
         <item quantity="one">%1$d new</item>
         <item quantity="other">%1$d new</item>
     </plurals>
+    <plurals name="feed_new_episodes">
+        <item quantity="one">%1$d new episode</item>
+        <item quantity="other">%1$d new episodes</item>
+    </plurals>
+    <plurals name="feed_new_releases">
+        <item quantity="one">%1$d new release</item>
+        <item quantity="other">%1$d new releases</item>
+    </plurals>
+    <plurals name="feed_new_volumes">
+        <item quantity="one">%1$d new volume</item>
+        <item quantity="other">%1$d new volumes</item>
+    </plurals>
+    <plurals name="feed_new_parts">
+        <item quantity="one">%1$d new part</item>
+        <item quantity="other">%1$d new parts</item>
+    </plurals>
+    <plurals name="feed_new_videos">
+        <item quantity="one">%1$d new video</item>
+        <item quantity="other">%1$d new videos</item>
+    </plurals>
     <string name="feed_highlight_counts">%1$s · %2$s</string>
     <string name="feed_highlight_paused">Paused</string>
-    <string name="feed_highlight_see_all">See all (%1$d)</string>
     <string name="feed_highlight_see_all_named">See all %1$s (%2$d)</string>
     <string name="music_shelf_new_releases">New releases</string>
     <string name="music_shelf_new_tracks">New tracks</string>
@@ -69,16 +86,40 @@
         <item quantity="other">%1$d groups pending in the Inbox</item>
     </plurals>
     <string name="feed_inbox_caught_up">All caught up</string>
-    <string name="feed_inbox_show">Show new items</string>
-    <string name="feed_inbox_hide">Hide new items</string>
-    <string name="feed_inbox_dates">%1$s · oldest %2$s</string>
-    <string name="feed_inbox_open_first">Open first pending</string>
+    <plurals name="feed_inbox_works">
+        <item quantity="one">%1$d work</item>
+        <item quantity="other">%1$d works</item>
+    </plurals>
+    <plurals name="feed_inbox_works_new">
+        <item quantity="one">%1$d work with something new</item>
+        <item quantity="other">%1$d works with something new</item>
+    </plurals>
+    <string name="feed_inbox_more">+%1$d more</string>
+    <string name="feed_inbox_less">Show less</string>
+    <string name="feed_inbox_oldest">oldest %1$s</string>
+    <string name="feed_inbox_open_oldest">Open the oldest one</string>
+    <string name="feed_inbox_watch">Watch</string>
+    <string name="feed_inbox_watch_newest">Watch newest</string>
+    <string name="feed_inbox_read">Read</string>
+    <string name="feed_inbox_read_newest">Read newest</string>
+    <string name="feed_inbox_play">Play</string>
+    <string name="feed_inbox_play_newest">Play newest</string>
+    <string name="feed_inbox_watch_episode">Watch episode %1$s</string>
+    <string name="feed_inbox_play_episode">Play episode %1$s</string>
+    <string name="feed_inbox_play_chapter">Play chapter %1$s</string>
+    <string name="feed_inbox_play_track">Play track %1$s</string>
+    <string name="feed_inbox_read_chapter">Read chapter %1$s</string>
+    <string name="feed_inbox_read_volume">Read volume %1$d</string>
     <string name="feed_inbox_mark_entry">Mark seen</string>
-    <string name="feed_inbox_mark_group">Mark group seen</string>
+    <plurals name="feed_inbox_mark_group">
+        <item quantity="one">Mark seen</item>
+        <item quantity="other">Mark all %1$d seen</item>
+    </plurals>
     <string name="feed_inbox_mark_all">Mark all seen</string>
     <string name="feed_inbox_scope_search">“%1$s”</string>
     <string name="feed_inbox_mark_scope">Mark seen: %1$s</string>
     <string name="feed_inbox_mark_older">Mark seen older than…</string>
+    <string name="feed_inbox_mark_older_short">Older than…</string>
     <string name="feed_inbox_older_title">Mark seen older than</string>
     <plurals name="feed_inbox_older_days">
         <item quantity="one">%1$d day</item>

@@ -13,10 +13,12 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.pref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.DownloadEntry
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.InstalledExtension
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.DEFAULT_ARCHIVE_CAP_BYTES
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.DownloadLocationPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.DownloadsRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.SeriesDownloads
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.downloadKey
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.seriesDownloads
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.usedBytes
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.HiddenBy
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.SfwModePref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.StoredList
@@ -41,9 +43,12 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onEach
+import kotlinx.coroutines.flow.onStart
+import kotlinx.coroutines.flow.shareIn
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
@@ -53,15 +58,13 @@ internal fun interface ArchiveCap {
     fun observe(): Flow<Long>
 }
 
-/** The key of a series on the shelf and in [DownloadsUiState.selectedKey]. */
-internal val SeriesDownloads.key: String get() = "$source/$seriesId"
-
 /**
  * What Downloads draws (docs/ui.md). [rows] is null until the first query answers, so the first frame is a skeleton and not "nothing downloaded";
  * [selectedKey] is the series whose chapters are open, null once it has none left. The dialogs that are open hold what they would delete: one row
  * ([confirmDelete]), the read chapters of the open series ([confirmRead]) or all of its chapters ([confirmAll]). [items] is each row's item state by its
  * download key, [density] the layout of the list and [hiddenBy] the setting that hides every stored row, when one does. [shown] is what [filter] and the search
- * leave of the rows, in the order of [sort], and [narrowed] whether either of them is on; [installed] names the sources.
+ * leave of the rows, in the order of [sort], and [narrowed] whether either of them is on; [installed] names the sources. [free] is what is left where the
+ * downloads go, in bytes, null while that is not known.
  */
 @Immutable
 internal data class DownloadsUiState(
@@ -80,6 +83,7 @@ internal data class DownloadsUiState(
     val sort: DownloadSort = DownloadSort.RECENT,
     val narrowed: Boolean = false,
     val installed: List<InstalledExtension> = emptyList(),
+    val free: Long? = null,
 ) {
     val selected: SeriesDownloads? get() = series.firstOrNull { it.key == selectedKey }
 }
@@ -124,13 +128,20 @@ internal class DownloadsViewModel(
 
     private val dialogs = combine(deleting, reading, deletingAll) { one, read, all -> Dialogs(one, read.toSet(), all) }
     private val view = combine(filters.state, queryFlow, sort, selected, dialogs) { f, q, s, key, d -> View(f, q, sortOf(s), key, d) }
-    private val chrome = combine(items.statuses(), density, gate.hiddenBy(StoredList.Downloads), installed.sources(), ::Chrome)
     private val loaded = downloads.downloads().map { rows -> Loaded(rows, seriesDownloads(rows), FacetRows(rows, DownloadEntry::facets)) }
+        .flowOn(defaultDispatcher).shareIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_AFTER_MILLIS), replay = 1)
+
+    // why: a running download writes its progress many times a second, and a step is under what the card's tenth of a gigabyte shows, so the volume is asked again
+    // only once the files have grown by one, or once they have moved to another volume, which leaves their size as it was
+    private val free: Flow<Long?> = combine(loaded.map { usedBytes(it.rows) / FREE_STEP }.distinctUntilChanged(), prefs.pref(DownloadLocationPref).distinctUntilChanged()) { _, _ -> downloads.freeBytes() }
+        .onStart { emit(null) }
+    private val chrome = combine(items.statuses(), density, gate.hiddenBy(StoredList.Downloads), installed.sources(), free, ::Chrome)
 
     // why: no value until the rows and the cap have both answered, so uiState keeps its initial null rows until then and the cap never flashes its default
     val uiState: StateFlow<DownloadsUiState> = combine(loaded, archiveCap.observe(), view, chrome) { l, cap, v, c ->
         val rows = l.rows
-        val series = l.series
+        // why: an episode left alone is a row of its own in the list, but the page it is on stays open while it has any
+        val series = if (v.selected.isEmpty() || l.series.any { it.key == v.selected }) l.series else seriesDownloads(rows, open = v.selected)
         val open = series.firstOrNull { it.key == v.selected }
         val state = DownloadsUiState(
             rows,
@@ -148,6 +159,7 @@ internal class DownloadsViewModel(
             v.sort,
             v.filter.picks.activeCount > 0 || v.query.isNotBlank(),
             c.sources.installed.orEmpty(),
+            c.free,
         )
         Built(state, v.selected)
     }.flowOn(defaultDispatcher).onEach { b ->
@@ -161,12 +173,12 @@ internal class DownloadsViewModel(
         queryFlow.value = text
     }
 
-    /** Orders the shelf and each section by [s]; the download queue keeps its own order. */
+    /** Orders the list by [s]; the download queue keeps its own order. */
     fun sortBy(s: DownloadSort) {
         sort.value = s.name
     }
 
-    /** Opens the chapters of the series under [key], or closes them for null. */
+    /** Opens the downloads of the series under [key], or closes them for null. */
     fun select(key: String?) {
         selected.value = key.orEmpty()
         if (key == null) {
@@ -261,7 +273,7 @@ internal class DownloadsViewModel(
 
     private class Loaded(val rows: List<DownloadEntry>, val series: List<SeriesDownloads>, val facets: FacetRows<DownloadEntry>)
 
-    private class Chrome(val statuses: ItemStatuses, val density: FeedDensity, val hiddenBy: HiddenBy?, val sources: InstalledSources)
+    private class Chrome(val statuses: ItemStatuses, val density: FeedDensity, val hiddenBy: HiddenBy?, val sources: InstalledSources, val free: Long?)
 
     private class Dialogs(val deleting: String, val reading: Set<String>, val deletingAll: Boolean)
 
@@ -277,6 +289,9 @@ internal class DownloadsViewModel(
 
         // why: the list keeps running through a configuration change, then stops once nothing reads it
         const val STOP_AFTER_MILLIS = 5_000L
+
+        /** How much the files grow before the free space is read again, in bytes. */
+        const val FREE_STEP = 50_000_000L
 
         val StatusOrder = mapOf(FacetKind.STATUS to DownloadState.entries.map { it.name })
 

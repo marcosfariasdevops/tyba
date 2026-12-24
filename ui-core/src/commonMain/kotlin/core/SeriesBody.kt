@@ -18,6 +18,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -27,10 +28,12 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentRating
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
+import io.gitlab.marcosfariasdev.tyba.extensionapi.EntryTerm
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Section
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.HistoryEntry
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.key
@@ -49,12 +52,16 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.series.SeriesInfo
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.series.SeriesSections
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.series.SeriesShelf
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.series.ShelfState
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.series.ShelfVolume
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.series.VolumeKind
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.series.viewed
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.series_entries_played
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.series_entries_unplayed
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.series_failed
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.series_unavailable
 import kotlinx.coroutines.CoroutineScope
+import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
 
 /** A series' sections and entries as the series page lists them; the series page and a media link's series tab both use it. */
@@ -92,24 +99,41 @@ class SeriesBody(
     val tools: EntryTools = EntryTools(),
     /** The rating an entry without one of its own goes by: the series'. */
     val rating: ContentRating? = info?.series?.contentRating,
+    /** The entry the page's button carries on with, for a series without a shelf (a shelf has its own). */
+    val continuing: String? = null,
+    /** The sections whose pages left are all being loaded, which [rest] does. */
+    val loadingRest: Set<String> = emptySet(),
+    val rest: (String) -> Unit = {},
 ) {
     /** Its entries are listened to (music, a podcast, an audiobook), so they are rows with their number and length and never cards. */
     val audio: Boolean get() = entryShape == CardShape.SQUARE
 
+    /** The grid its entries list in on a column [width] wide, where the page has no layout of the user's for them: a shelf's, or that of a work to listen to. */
+    @Composable
+    @ReadOnlyComposable
+    fun layout(width: Dp): GridLayout = shelfLayout(width, episodes = shelved && !comic, chapters = shelved && comic)
+
+    /** Its entries are searched, filtered and ordered; the tracks of an album are few and play in their order. */
+    val searchable: Boolean get() = audio && terms.entry != EntryTerm.TRACK
+
+    /** The source lists the newest entry first, as podcasts do, so the other way round starts with the oldest. */
+    val newestFirst: Boolean get() {
+        val listed = page?.walk?.items?.takeIf { !shelved && it.size > 1 } ?: return false
+        val (first, last) = listed.first() to listed.last()
+        val dates = listOf(first, last).mapNotNull { it.publishedAtMillis }
+        if (dates.size == 2 && dates[0] != dates[1]) return dates[0] > dates[1]
+        return (first.entry?.number ?: return false) > (last.entry?.number ?: return false)
+    }
+
+    /** What the entries not finished yet are called, and the finished ones. */
+    val unfinishedLabel: StringResource get() = if (audio) CoreRes.string.series_entries_unplayed else words.pickUnfinished
+    val finishedLabel: StringResource get() = if (audio) CoreRes.string.series_entries_played else words.pickFinished
+
     /** What the shelf calls its volumes and entries. */
     val words: ShelfWords get() = ShelfWords.of(comic, terms.section)
 
-    /**
-     * The shelf draws covers: a comic's volumes always, a video series' seasons only when each has a picture the others do not, or one has a cover the
-     * user picked. Else it names them, since a row of the same poster tells nothing apart (docs/ui.md).
-     */
-    val showsCovers: Boolean get() {
-        val volumes = shelfState?.volumes.orEmpty()
-        if (comic || volumes.any { volumeOwnCover(this, it) != null }) return true
-        // why: a group the source did not make has only a frame of its first episode
-        val art = volumes.map { v -> v.art?.takeIf { v.volume.kind == VolumeKind.SOURCE } ?: info?.series?.poster }
-        return null !in art && art.distinct().size == art.size
-    }
+    /** The picture of group [v] without a cover the user picked: its own, else the series' poster. The only group of a work is the work, so there a frame of its first entry is no cover. */
+    fun artOf(v: ShelfVolume): String? = v.art?.takeIf { v.volume.kind == VolumeKind.SOURCE || shelfState?.volumes.orEmpty().size > 1 } ?: info?.series?.poster
 
     /** The open section's entries so far; null until they first load. */
     val page: SectionPage? get() = section?.let { pages[it.id] }
@@ -121,6 +145,17 @@ class SeriesBody(
         val view = tools.view
         val listed = if (view.changes) entries.viewed(view, { st.progress[it]?.finished == true }, { items.statuses.status(source, it).downloaded }, { it in pending }) else entries
         return listed.filter { gate.shows(source, it.shown.contentRating ?: rating) }
+    }
+
+    /** The loaded entries of [page] as [tools] shows them, without the ones [gate] hides. */
+    val listed: List<PlayItem> get() {
+        val page = page ?: return emptyList()
+        val view = tools.view
+        if (!searchable || !view.changes) return shown(page.items)
+        val entries = page.walk.items.map { EntryTranslations(it.id, listOf(it)) }
+        val ids = entries.viewed(view, { items.statuses.status(source, it).watched || progress[it]?.finished == true }, { items.statuses.status(source, it).downloaded }, { it in pending }).map { it.key }
+        val byId = page.items.associateBy { it.itemId }
+        return shown(ids.mapNotNull { byId[it] })
     }
 
     /** The picked entries, each as its row shows it, so an action takes the release the row opens. */
@@ -141,7 +176,7 @@ class SeriesBody(
     internal fun ratedBy(rating: ContentRating?): SeriesBody = if (rating == this.rating) {
         this
     } else {
-        SeriesBody(source, info, comic, shelved, sections, section, terms, pages, progress, select, more, retry, shelf, shelfState, selectable, gate, items, entryShape, pending, tools, rating)
+        SeriesBody(source, info, comic, shelved, sections, section, terms, pages, progress, select, more, retry, shelf, shelfState, selectable, gate, items, entryShape, pending, tools, rating, continuing, loadingRest, rest)
     }
 
     /** The first openable entry of the shelf or of the first section, what Play starts with nothing to continue (unavailable entries are passed over). */
@@ -215,7 +250,7 @@ fun rememberSeriesBody(
     val type = series?.type ?: fallbackType
     val comic = type?.readable == true
     val entryShape = type?.let { cardShape(it) } ?: CardShape.LANDSCAPE
-    return SeriesBody(source, info, comic, type?.shelved == true, st.sections, st.section, terms, st.pages, st.progress, holder::select, holder::more, holder::retry, st.shelf, shelfState, selectable, LocalContentGate.current, items, entryShape, pending, tools)
+    return SeriesBody(source, info, comic, type?.shelved == true, st.sections, st.section, terms, st.pages, st.progress, holder::select, holder::more, holder::retry, st.shelf, shelfState, selectable, LocalContentGate.current, items, entryShape, pending, tools, continuing = continuing, loadingRest = st.loadingRest, rest = holder::rest)
 }
 
 /**
@@ -234,7 +269,7 @@ class SeriesItemsUi(
 /**
  * [body]'s section tabs and entries, as items of a [MediaGrid]; a shelved series shows its shelf instead ([shelfVolumes]), [volumeActions] act on a
  * volume. An entry without a rating of its own goes by [rating]. A page that has the sections in its own tab row passes no [ownTabs]; under a media
- * link's member tabs they are secondary ones.
+ * link's member tabs they are secondary ones. With [barTools] the page draws the [ShelfTools] in its bar.
  */
 fun LazyGridScope.seriesBody(
     body: SeriesBody,
@@ -242,14 +277,16 @@ fun LazyGridScope.seriesBody(
     volumeActions: VolumeActions? = null,
     rating: ContentRating? = body.rating,
     ownTabs: Boolean = true,
+    barTools: Boolean = false,
     open: (PlayItem) -> Unit,
 ) {
     val b = body.ratedBy(rating)
-    if (b.shelved) return shelfVolumes(b, layout, open, volumeActions)
+    if (b.shelved) return shelfVolumes(b, layout, open, volumeActions, barTools)
     val section = b.section
     val page = b.page
     val terms = b.terms
     if (ownTabs && b.sections.size > 1) sectionTabs(b, layout)
+    if (b.audio) audioTools(b, layout, barTools, named = ownTabs || b.sections.size == 1)
     page?.error?.let { msg ->
         item(key = "error", span = { GridItemSpan(maxLineSpan) }) {
             Text(stringResource(CoreRes.string.series_failed, msg), Modifier.padding(horizontal = layout.inset, vertical = Spacing.sm), color = MaterialTheme.colorScheme.error)
@@ -260,7 +297,7 @@ fun LazyGridScope.seriesBody(
     when {
         // why: a refresh can bring a series without sections while the open one is still to load
         b.loadingEntries || (section != null && page == null) -> if (b.audio) {
-            items(6, key = { "audio-skeleton$it" }, span = { GridItemSpan(maxLineSpan) }, contentType = { "skeleton" }) { ChapterRowSkeleton() }
+            items(6, key = { "audio-skeleton$it" }, span = { GridItemSpan(maxLineSpan) }, contentType = { "skeleton" }) { AudioRowSkeleton(layout.inset) }
         } else {
             loadingSkeletons(layout, 6, shape = b.entryShape)
         }
@@ -278,12 +315,13 @@ fun LazyGridScope.seriesBody(
         else -> {
             checkNotNull(page)
             if (b.audio) {
-                audioEntries(b, page, open)
+                audioEntries(b, page, layout, open)
             } else {
                 mediaEntries(b, page, layout, open)
             }
             val more = page.next
-            if (more != null) {
+            // why: a filter that leaves few rows keeps the footer in view, which would load every page unasked; the note above the rows offers that instead
+            if (more != null && !(b.searchable && b.tools.view.changes)) {
                 item(key = "more", span = { GridItemSpan(maxLineSpan) }, contentType = "more") {
                     // why: coming into view pulls the next page, and again when it lands while the footer is still in view
                     DisposableEffect(more) {
@@ -323,7 +361,6 @@ private fun LazyGridScope.mediaEntries(b: SeriesBody, page: SectionPage, layout:
         meta = listOfNotNull(play.entry?.let { entryLabel(b.terms, it.section, it.number) }, pageProgress(seen)).joinToString(" · ").ifEmpty { null },
         status = entryStatus(play),
         statusColor = if (play.unavailable != null) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
-        progress = seen?.let { it.progress.fraction },
         creatorLink = false,
         badge = if (play.unavailable != null) stringResource(CoreRes.string.series_unavailable) else null,
     )

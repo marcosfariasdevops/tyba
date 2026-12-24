@@ -17,7 +17,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.errorText
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.history.HistoryRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.ItemActions
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.toPlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.reader.PagesUnsupported
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.reader.ReadingModePref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.reader.SkipReadPref
@@ -38,11 +37,9 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.debounce
-import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
-import kotlinx.coroutines.flow.mapLatest
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
@@ -54,8 +51,12 @@ sealed interface ChapterLoad {
     data class Failed(val message: String, val reason: LoadFailure, val error: Throwable) : ChapterLoad
 }
 
-/** The chapters on either side of the open one; [known] once both were looked up. */
-data class Around(val previous: PlayItem? = null, val next: PlayItem? = null, val known: Boolean = false)
+/** The chapters on either side of the open one, [before] and [after] it. */
+@Immutable
+data class Around(val before: Neighbour = Neighbour(), val after: Neighbour = Neighbour()) {
+    val previous: PlayItem? get() = before.item
+    val next: PlayItem? get() = after.item
+}
 
 /** The chapter [chapter] the reader opens, on [startPage] (null: where history left it); public, so the platform modules' Koin checks can name it. */
 data class ReaderOpen(val chapter: PlayItem, val startPage: Int?)
@@ -100,6 +101,7 @@ class ReaderViewModel(
     private val chapter = open.chapter
     private val startPage = open.startPage
     private val ref = chapter.entry
+    private val chapterWalk = ref?.let { ReaderChapterWalk(series, chapter, it) }
 
     /** The watch session this device takes part in, if any. */
     val session: StateFlow<SessionControl?> = watchTogether.session
@@ -116,17 +118,16 @@ class ReaderViewModel(
         if (ref == null) prefs.pref(ReadingModePref) else workReader.readingMode(chapter.source, ref.seriesId, s?.resolvedReadingMode())
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_AFTER_MILLIS), null)
 
-    private val around: StateFlow<Around> = if (ref == null) {
-        MutableStateFlow(Around(known = true))
-    } else {
-        workReader.setting(SkipReadPref, chapter.source, ref.seriesId).distinctUntilChanged().mapLatest { skipRead ->
-            Around(
-                previous = neighbour { series.readerPrevious(chapter.source, ref, chapter.itemId) }?.toPlayItem(chapter.source),
-                next = neighbour { series.readerNext(chapter.source, ref, chapter.itemId, skipRead) }?.toPlayItem(chapter.source),
-                known = true,
-            )
-        }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_AFTER_MILLIS), Around())
+    // why: a chapter with no work has none beside it
+    private val before = ref?.let { r -> NeighbourLookup(chapter.source, flowOf(Unit)) { _, further -> series.readerPrevious(chapter.source, r, chapter.itemId, further) } }
+    private val after = ref?.let { r ->
+        NeighbourLookup(chapter.source, workReader.setting(SkipReadPref, chapter.source, r.seriesId)) { skipRead, further ->
+            series.readerNext(chapter.source, r, chapter.itemId, skipRead, further)
+        }
     }
+
+    // why: uiState already waits before it stops, and a lookup can be many requests, so it ends as soon as uiState does
+    private val around: StateFlow<Around> = combine(before.orNone(), after.orNone(), ::Around).stateIn(viewModelScope, SharingStarted.WhileSubscribed(), Around())
 
     private val marks = bookmarks.of(chapter).stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_AFTER_MILLIS), emptyList())
     private val imagesBlocked = networkPolicy.networkImagesBlocked().stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_AFTER_MILLIS), true)
@@ -149,6 +150,16 @@ class ReaderViewModel(
     /** Loads the chapter's pages again, after a failure. */
     fun retry() = loadPages()
 
+    /** Goes on looking for the previous chapter, past the pages near this one or the page that failed. */
+    fun lookPrevious() {
+        before?.further()
+    }
+
+    /** Goes on looking for the next chapter, past the pages near this one or the page that failed. */
+    fun lookNext() {
+        after?.further()
+    }
+
     /** Adds or removes the bookmark on [page]. */
     fun toggleBookmark(page: Int) {
         viewModelScope.launch { bookmarks.toggleChapter(chapter, page) }
@@ -165,7 +176,18 @@ class ReaderViewModel(
     }
 
     /** The pages of [item], to fetch the first ones of the next chapter ahead; null when they cannot be had. */
-    suspend fun pagesOf(item: PlayItem): Pages? = neighbour { series.chapterPages(item.source, item.itemId) }
+    suspend fun pagesOf(item: PlayItem): Pages? = runCatchingExceptions {
+        series.chapterPages(item.source, item.itemId)
+    }.getOrElse { e ->
+        println("(tyba.reader) next chapter's pages failed: ${e.errorText()}")
+        null
+    }
+
+    /**
+     * The chapters of the volume the open one is in, loaded as far as the open one, or with [further] as far as another chapter than those there are
+     * (docs/reader.md). A chapter outside a volume has none.
+     */
+    suspend fun chapters(further: Boolean = false): ReaderChapterList = chapterWalk?.load(further) ?: ReaderChapterList(emptyList(), reached = false, ChapterListEnd.ALL)
 
     /** Drops the work's own reader settings, so it follows Settings › Reading again. */
     fun resetToDefaults() {
@@ -202,11 +224,4 @@ class ReaderViewModel(
         // why: the state keeps following through a configuration change, then stops once nothing reads it
         const val STOP_AFTER_MILLIS = 5_000L
     }
-}
-
-private suspend fun <T> neighbour(find: suspend () -> T?): T? = runCatchingExceptions {
-    find()
-}.getOrElse { e ->
-    println("(tyba.reader) chapter lookup failed: ${e.errorText()}")
-    null
 }

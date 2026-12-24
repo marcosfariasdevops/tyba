@@ -147,20 +147,20 @@ class RulesTest {
         assertEquals(QUEUED, nextStatus(FAILED, DownloadEvent.RESUME, error = "boom"))
     }
 
-    @Test fun keptBytesCountsManualAndPinned() {
+    @Test fun usedBytesCountsWhatHasArrivedOfAnUnfinishedDownload() {
         val all = listOf(
             dl("M", DownloadKind.MANUAL, size = 5),
-            dl("P", pinned = true, size = 7),
             dl("A", size = 100),
-            dl("Q", DownloadKind.MANUAL, status = QUEUED, size = 1000),
+            dl("R", status = DownloadStatus.RUNNING).copy(downloadedBytes = 30, totalBytes = 90),
+            dl("F", status = FAILED).copy(downloadedBytes = 2),
+            dl("G", status = DownloadStatus.MISSING, size = 1000),
         )
-        assertEquals(12, keptBytes(all))
+        assertEquals(137, usedBytes(all))
     }
 
     @Test fun aDownloadedChapterIsKeptAndNeverEvicted() {
         val chapter = DownloadEntry("s", "ch", ContentType.COMIC, "ch", "u", kind = DownloadKind.MANUAL, status = DONE, sizeBytes = 40, createdAtMillis = 1, completedAtMillis = 1)
         val old = dl("old", size = 60, completed = 10)
-        assertEquals(40, keptBytes(listOf(chapter)))
         assertEquals(listOf(old), evictionPlan(listOf(chapter, old), emptyMap(), 50))
     }
 }

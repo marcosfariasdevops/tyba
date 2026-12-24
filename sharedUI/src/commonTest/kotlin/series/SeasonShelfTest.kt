@@ -19,11 +19,15 @@ import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.longClick
+import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
@@ -61,9 +65,12 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.VolumeEvents
 import io.gitlab.marcosfariasdev.tyba.sharedui.runComposeUiTest
 import io.gitlab.marcosfariasdev.tyba.sharedui.testGraph
 import io.gitlab.marcosfariasdev.tyba.sharedui.testShell
+import io.gitlab.marcosfariasdev.tyba.sharedui.textDialogWidth
 import io.gitlab.marcosfariasdev.tyba.testing.TestGraph
 import kotlinx.coroutines.runBlocking
+import kotlin.math.abs
 import kotlin.test.Test
+import kotlin.test.assertTrue
 
 /** docs/library.md: a video series' seasons are a shelf like a comic's volumes, and only the chosen season's episodes are listed. */
 @OptIn(ExperimentalTestApi::class)
@@ -96,6 +103,13 @@ const ep = (n) => ({ id: "e1-" + n, type: "video", title: "Episode 1-" + n, url:
   entry: { seriesId: "a", seriesTitle: "Anime", sectionId: "s1", section: 1, number: n } });
 globalThis.extension = {
   async series(id) { return { id, title: "Anime", url: "https://v.test/a", type: "video", sections: [ { id: "s1", title: "", number: 1, entryCount: 3 } ] }; },
+  async section() { return { items: [ep(1), ep(2), ep(3)] }; } };"""
+
+    // why: the source says no season at all, so the app makes them
+    private val seasonlessCode = """
+const ep = (n) => ({ id: "e" + n, type: "video", title: "Episode " + n, url: "https://v.test/" + n, entry: { seriesId: "a", seriesTitle: "Anime", sectionId: "all", number: n } });
+globalThis.extension = {
+  async series(id) { return { id, title: "Anime", url: "https://v.test/a", type: "video", sections: [ { id: "all", title: "Episodes", entryCount: 3 } ] }; },
   async section() { return { items: [ep(1), ep(2), ep(3)] }; } };"""
 
     private fun seededGraph(code: String = this.code): TestGraph {
@@ -155,6 +169,11 @@ globalThis.extension = {
         }
     }
 
+    private fun ComposeUiTest.openOptions(description: String) {
+        waitUntilAtLeastOneExists(hasContentDescription(description), 5_000)
+        onNodeWithContentDescription(description).performClick()
+    }
+
     private fun watched(s: Int, n: Int, finished: Boolean, positionMillis: Long = 0) = watched("e$s-$n", EntryRef("a", "Anime", "s$s", s, n.toDouble()), finished, positionMillis, n.toLong())
 
     private fun watched(id: String, entry: EntryRef, finished: Boolean, positionMillis: Long, at: Long) = runBlocking {
@@ -169,10 +188,11 @@ globalThis.extension = {
         waitUntilAtLeastOneExists(hasContentDescription("Episode 1-2", substring = true), 5_000)
         onNodeWithTag("volume-s1").assertIsSelected()
         waitUntilAtLeastOneExists(hasText("Season 2"), 5_000)
-        waitUntilAtLeastOneExists(hasText("Download season"), 5_000)
         onNodeWithTag("volume-s2").performClick()
         waitUntilAtLeastOneExists(hasContentDescription("Episode 2-3", substring = true), 5_000)
         onNodeWithTag("volume-s2").assertIsSelected()
+        openOptions("Season options")
+        waitUntilAtLeastOneExists(hasText("Download season"), 5_000)
     }
 
     @Test fun itOpensOnTheSeasonBeingWatchedAndCountsWhatIsWatched() = runComposeUiTest(420, 2000) {
@@ -182,15 +202,75 @@ globalThis.extension = {
         setContent { TestHost(lib, shell = testShell()) { SeriesScreen(SeriesRoute("v.ext", "a"), {}, onBack = {}, viewModel = remember { testSeriesViewModel(lib, SeriesRoute("v.ext", "a")) }) } }
         waitUntilAtLeastOneExists(hasContentDescription("Episode 2-2", substring = true), 5_000)
         onNodeWithTag("volume-s2").assertIsSelected()
-        waitUntilAtLeastOneExists(hasText("1/3"), 5_000)
+        waitUntilAtLeastOneExists(hasText("1 of 3"), 5_000)
     }
 
-    @Test fun theOnlySeasonIsNamedByItsHeadingWithoutAShelf() = runComposeUiTest(420, 2000) {
+    @Test fun theOnlySeasonOfTheSourceIsAShelfOfOne() = runComposeUiTest(420, 2000) {
         val lib = seededGraph(oneSeasonCode)
         setContent { TestHost(lib, shell = testShell()) { SeriesScreen(SeriesRoute("v.ext", "a"), {}, onBack = {}, viewModel = remember { testSeriesViewModel(lib, SeriesRoute("v.ext", "a")) }) } }
         waitUntilAtLeastOneExists(hasContentDescription("Episode 1-3", substring = true), 5_000)
-        waitUntilAtLeastOneExists(hasText("Season 1"), 5_000)
-        onNodeWithTag("volume-shelf").assertDoesNotExist()
+        waitUntilAtLeastOneExists(hasTestTag("volume-volume:1") and hasText("Season 1"), 5_000)
+        onNodeWithTag("volume-volume:1").assertIsSelected()
+        onNodeWithTag("volume-new").assertDoesNotExist()
+    }
+
+    @Test fun aShowWithoutSeasonsIsSeasonOneAndOffersANewOne() = runComposeUiTest(420, 2000) {
+        show(seededGraph(seasonlessCode))
+        waitUntilAtLeastOneExists(hasTestTag("volume-block:1") and hasText("Season 1") and hasText("3 episodes"), 5_000)
+        waitUntilAtLeastOneExists(hasText("E1–3 · 3 episodes"), 5_000)
+        onNodeWithTag("volume-new").assertExists()
+    }
+
+    @Test fun theLastTileOfAShowWithoutSeasonsOpensTheFormOfANewOne() = runComposeUiTest(textDialogWidth, 2000) {
+        show(seededGraph(seasonlessCode))
+        waitUntilAtLeastOneExists(hasTestTag("volume-new"), 5_000)
+        onNodeWithTag("volume-new").performClick()
+        waitUntilAtLeastOneExists(hasTestTag("volume-title"), 5_000)
+    }
+
+    @Test fun theShelfTheHeadingAndTheEpisodesStartOnOneLine() = runComposeUiTest(1700, 1400) {
+        val lib = seededGraph()
+        var width by mutableIntStateOf(390)
+        setContent {
+            TestHost(lib, shell = testShell()) {
+                Box(Modifier.width(width.dp).fillMaxHeight()) { SeriesScreen(SeriesRoute("v.ext", "a"), {}, onBack = {}, viewModel = remember { testSeriesViewModel(lib, SeriesRoute("v.ext", "a")) }) }
+            }
+        }
+        waitUntilAtLeastOneExists(hasContentDescription("Episode 1-2", substring = true), 5_000)
+        for ((w, picture) in listOf(390 to "row-thumb", 700 to "card-thumb", 1700 to "card-thumb")) {
+            width = w
+            waitUntil(timeoutMillis = 5_000) { onAllNodesWithTag(picture, useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty() }
+            waitForIdle()
+            val cover = onNodeWithTag("volume-cover-s1", useUnmergedTree = true).getBoundsInRoot().left
+            val heading = onNodeWithTag("group-heading").getBoundsInRoot().left
+            val episode = onAllNodesWithTag(picture, useUnmergedTree = true).onFirst().getBoundsInRoot().left
+            assertTrue(abs((cover - heading).value) <= 1f && abs((cover - episode).value) <= 1f, "$w: $cover $heading $episode")
+        }
+    }
+
+    @Test fun theHeadingOrganizesAndDownloadsFromAMediumWidth() = runComposeUiTest(1300, 1400) {
+        val lib = seededGraph()
+        var width by mutableIntStateOf(420)
+        setContent {
+            TestHost(lib, shell = testShell()) {
+                Box(Modifier.width(width.dp).fillMaxHeight()) { SeriesScreen(SeriesRoute("v.ext", "a"), {}, onBack = {}, viewModel = remember { testSeriesViewModel(lib, SeriesRoute("v.ext", "a")) }) }
+            }
+        }
+        waitUntilAtLeastOneExists(hasContentDescription("Episode 1-2", substring = true), 5_000)
+        onNodeWithTag("group-organize").assertDoesNotExist()
+        for (w in listOf(620, 1300)) {
+            width = w
+            waitUntilAtLeastOneExists(hasTestTag("group-organize"), 5_000)
+            waitForIdle()
+            val name = onNodeWithTag("group-heading").getBoundsInRoot()
+            val organize = onNodeWithTag("group-organize").getBoundsInRoot()
+            val download = onNode(hasText("Download season") and hasClickAction()).getBoundsInRoot()
+            assertTrue(organize.right <= download.left && download.right <= w.dp, "$w: $organize $download")
+            assertTrue(name.right <= organize.left || name.bottom <= organize.top, "$w: $name $organize")
+            assertTrue(name.right - name.left >= 120.dp, "$w: $name")
+        }
+        onNodeWithTag("group-organize").performClick()
+        waitUntilAtLeastOneExists(hasText("Organize seasons"), 5_000)
     }
 
     @Test fun onAWidePageTheSeasonsAndTheEpisodesShareTheMainPane() = runComposeUiTest(1300, 900) {
@@ -200,11 +280,12 @@ globalThis.extension = {
         waitUntilAtLeastOneExists(hasTestTag("volume-s2") and hasAnyAncestor(hasTestTag("series-main-pane")), 5_000)
     }
 
-    @Test fun seasonsWithoutArtOfTheirOwnAreNamedAndNotDrawnAsCovers() = runComposeUiTest(420, 2000) {
+    @Test fun seasonsWithoutArtOfTheirOwnAreCoversToo() = runComposeUiTest(420, 2000) {
         show(seededGraph())
         waitUntilAtLeastOneExists(hasTestTag("volume-s2"), 5_000)
         onNodeWithTag("volume-shelf").assertExists()
-        onNodeWithTag("volume-cover-s1", useUnmergedTree = true).assertDoesNotExist()
+        onNodeWithTag("volume-cover-s1", useUnmergedTree = true).assertExists()
+        // why: the source sets the seasons, so a new one is in the menus alone
         onNodeWithTag("volume-new").assertDoesNotExist()
     }
 
@@ -212,9 +293,54 @@ globalThis.extension = {
         val lib = seededGraph()
         watched(2, 2, finished = false, positionMillis = 750_000)
         show(lib)
-        waitUntilAtLeastOneExists(hasText("Continue watching · S2 E2", substring = true), 5_000)
-        waitUntilAtLeastOneExists(hasText("Resumes at 12:30 of 24:00"), 5_000)
-        waitUntilAtLeastOneExists(hasContentDescription("Episode 2-2", substring = true) and hasContentDescription("12:30", substring = true), 5_000)
+        waitUntilAtLeastOneExists(hasText("Continue · S2 E2, 12:30"), 5_000)
+        waitUntilAtLeastOneExists(hasContentDescription("Episode 2-2", substring = true) and hasContentDescription("11 min left", substring = true), 5_000)
+    }
+
+    @Test fun theEpisodeBeingWatchedSaysWhatIsLeftOfIt() = runComposeUiTest(420, 2000) {
+        val lib = seededGraph()
+        watched(2, 2, finished = false, positionMillis = 750_000)
+        show(lib)
+        waitUntilAtLeastOneExists(hasTestTag("episode-current") and hasContentDescription("11 min left", substring = true), 5_000)
+        onNodeWithTag("card-progress", useUnmergedTree = true).assertExists()
+    }
+
+    @Test fun anEpisodeOpenedButNotBegunReadsAsNotStarted() = runComposeUiTest(420, 2000) {
+        val lib = seededGraph()
+        watched(2, 2, finished = false, positionMillis = 500)
+        show(lib)
+        waitUntilAtLeastOneExists(hasContentDescription("Episode 2-2", substring = true), 5_000)
+        onNodeWithTag("episode-current").assertDoesNotExist()
+        onNode(hasContentDescription("0:00 of", substring = true)).assertDoesNotExist()
+        onNode(hasContentDescription("min left", substring = true)).assertDoesNotExist()
+        onNodeWithTag("card-progress", useUnmergedTree = true).assertDoesNotExist()
+    }
+
+    @Test fun episodesAreRowsOnAPhoneAndAGridOnAWidePage() = runComposeUiTest(1300, 1400) {
+        val lib = seededGraph()
+        var width by mutableIntStateOf(390)
+        setContent {
+            TestHost(lib, shell = testShell()) {
+                Box(Modifier.width(width.dp).fillMaxHeight()) { SeriesScreen(SeriesRoute("v.ext", "a"), {}, onBack = {}, viewModel = remember { testSeriesViewModel(lib, SeriesRoute("v.ext", "a")) }) }
+            }
+        }
+        fun bounds(n: Int) = onNode(hasContentDescription("Episode 1-$n", substring = true)).getBoundsInRoot()
+        waitUntilAtLeastOneExists(hasContentDescription("Episode 1-2", substring = true), 5_000)
+        assertTrue(bounds(1).bottom <= bounds(2).top)
+        width = 1300
+        waitUntil(timeoutMillis = 5_000) { bounds(1).top == bounds(2).top }
+        assertTrue(bounds(1).right <= bounds(2).left)
+    }
+
+    @Test fun aPickedEpisodeIsSelectedInTheGrid() = runComposeUiTest(1300, 900) {
+        show(seededGraph())
+        val first = hasContentDescription("Episode 1-1", substring = true)
+        waitUntilAtLeastOneExists(first, 5_000)
+        onNode(first).performMouseInput { rightClick() }
+        waitUntilAtLeastOneExists(hasTestTag("chapter-selection"), 5_000)
+        onNode(first).assertIsSelected()
+        onNode(hasContentDescription("Episode 1-2", substring = true)).performClick()
+        waitUntilAtLeastOneExists(hasText("2 selected"), 5_000)
     }
 
     private val pilot = EntryRef("a", "Anime", "s1", 1, 1.0)
@@ -224,8 +350,8 @@ globalThis.extension = {
         watched("e1-1", pilot, finished = false, positionMillis = 300_000, at = 1)
         watched("e1-1b", pilot, finished = false, positionMillis = 750_000, at = 2)
         show(lib)
-        waitUntilAtLeastOneExists(hasText("Resumes at 12:30 of 24:00"), 5_000)
-        waitUntilAtLeastOneExists(hasContentDescription("Pilot", substring = true) and hasContentDescription("12:30", substring = true), 5_000)
+        waitUntilAtLeastOneExists(hasText("Continue · S1 E1, 12:30"), 5_000)
+        waitUntilAtLeastOneExists(hasContentDescription("Pilot", substring = true) and hasContentDescription("11 min left", substring = true), 5_000)
     }
 
     @Test fun anEpisodeWatchedInOneReleaseSaysNoTimeOfAnother() = runComposeUiTest(420, 2000) {
@@ -234,20 +360,25 @@ globalThis.extension = {
         watched("e1-1", pilot, finished = false, positionMillis = 750_000, at = 2)
         show(lib)
         waitUntilAtLeastOneExists(hasContentDescription("Pilot", substring = true) and hasContentDescription("Watched", substring = true), 5_000)
-        onNode(hasContentDescription("Pilot", substring = true) and hasContentDescription("12:30", substring = true)).assertDoesNotExist()
+        onNode(hasContentDescription("Pilot", substring = true) and hasContentDescription("11 min left", substring = true)).assertDoesNotExist()
+    }
+
+    @Test fun anEpisodeIsReadOutWithTheNumberItsTitleLeavesOut() = runComposeUiTest(420, 2000) {
+        show(seededGraph(releasesCode))
+        waitUntilAtLeastOneExists(hasTestTag("episode") and hasContentDescription("1. Pilot", substring = true), 5_000)
     }
 
     @Test fun aSpecialWithoutANumberIsOfferedByItsGroup() = runComposeUiTest(420, 2000) {
         val lib = seededGraph(releasesCode)
         watched("special", EntryRef("a", "Anime", "sp", null, null), finished = false, positionMillis = 750_000, at = 1)
         show(lib)
-        waitUntilAtLeastOneExists(hasText("Continue watching · Specials", substring = true), 5_000)
+        waitUntilAtLeastOneExists(hasText("Continue · Specials", substring = true), 5_000)
     }
 
     @Test fun oneSeasonIsChosenAndNoneWhileEpisodesArePicked() = runComposeUiTest(420, 2000) {
         show(seededGraph())
         waitUntilAtLeastOneExists(hasContentDescription("Episode 1-2", substring = true), 5_000)
-        onNodeWithTag("volume-s2").assert(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.RadioButton)).assertIsEnabled()
+        onNodeWithTag("volume-s2").assert(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Tab)).assertIsEnabled()
         onNode(hasContentDescription("Episode 1-2", substring = true)).performTouchInput { longClick() }
         waitUntilAtLeastOneExists(hasTestTag("chapter-selection"), 5_000)
         onNodeWithTag("volume-s2").assertIsNotEnabled()
@@ -275,7 +406,7 @@ globalThis.extension = {
         waitUntilAtLeastOneExists(hasText(numbered), 5_000)
         waitUntilAtLeastOneExists(hasContentDescription(options), 5_000)
         waitForIdle()
-        assertNowhere("The Drowned Choir", "1/3", "3 episodes", "3 chapters")
+        assertNowhere("The Drowned Choir", "1 of 3", "3 episodes", "3 chapters")
         onNodeWithTag("volume-s1").performMouseInput { rightClick() }
         waitUntilAtLeastOneExists(hasTestTag("volume-organize"), 5_000)
         onNodeWithTag("volume-view-cover").assertDoesNotExist()
@@ -287,13 +418,14 @@ globalThis.extension = {
         runBlocking { (1..7).forEach { lib.seriesRepository.addCustomVolume("v.ext", "a", "Private pile $it", itemIds = if (it == 1) listOf("e1-1", "e1-2") else emptyList()) } }
         watched(1, 1, finished = true)
         show(lib, blurredGate)
+        waitUntilAtLeastOneExists(hasTestTag("volume-shelf"), 5_000)
+        openOptions("Season options")
         waitUntilAtLeastOneExists(hasTestTag("volume-see-all"), 5_000)
-        waitForIdle()
-        assertNowhere("Private pile", "1/2")
+        assertNowhere("Private pile", "1 of 2")
         onNodeWithTag("volume-see-all").performClick()
         waitUntilAtLeastOneExists(hasTestTag("volume-picker-list"), 5_000)
         waitUntilAtLeastOneExists(hasText("••••••• ••••", substring = true) and hasAnyAncestor(hasTestTag("volume-picker-list")), 5_000)
-        assertNowhere("Private pile", "1/2")
+        assertNowhere("Private pile", "1 of 2")
     }
 
     @Test fun aBlurredShowsOwnSeasonHasNoFormThatOpensOnItsName() = runComposeUiTest(420, 2000) {
@@ -320,7 +452,7 @@ globalThis.extension = {
         )
         setContent {
             TestHost(lib, shell = testShell()) {
-                CompositionLocalProvider(LocalContentGate provides gate) { VolumeDialogs(VolumeEvents({ _, _, _, _, _ -> }, {}, { _, _ -> }, { _, _ -> }, {}), body, VolumeDialog.Move) {} }
+                CompositionLocalProvider(LocalContentGate provides gate) { VolumeDialogs(VolumeEvents({ _, _, _, _, _ -> }, {}, { _, _ -> }, { _, _ -> }, { _, _ -> }, {}), body, VolumeDialog.Move) {} }
             }
         }
     }
@@ -341,17 +473,19 @@ globalThis.extension = {
         lib.allow(sfw = false)
         runBlocking { lib.seriesRepository.setGrouping("v.ext", "a", 5, true) }
         show(lib, adult)
-        waitUntilAtLeastOneExists(hasText("The Drowned Choir E1–Season 2 E1"), 5_000)
-        waitUntilAtLeastOneExists(hasText("Season 2 E2–E4"), 5_000)
+        waitUntilAtLeastOneExists(hasText("The Drowned Choir E1–Season 2 E1 · 5 episodes"), 5_000)
+        waitUntilAtLeastOneExists(hasTestTag("volume-block:2") and hasText("Season 2"), 5_000)
+        onNodeWithTag("volume-block:2").performClick()
+        waitUntilAtLeastOneExists(hasText("Season 2 E2–E4 · 3 episodes"), 5_000)
     }
 
-    @Test fun aBlockNamedAfterAWrittenSectionIsMaskedOnABlurredPage() = runComposeUiTest(420, 2000) {
+    @Test fun aBlockOverAWrittenSectionTellsNothingOnABlurredPage() = runComposeUiTest(420, 2000) {
         val lib = seededGraph(numberlessCode)
         lib.allow(sfw = true)
         runBlocking { lib.seriesRepository.setGrouping("v.ext", "a", 5, true) }
         show(lib, blurredGate)
-        waitUntilAtLeastOneExists(hasText("Season 2 E2–E4"), 5_000)
-        assertNowhere("The Drowned Choir")
+        waitUntilAtLeastOneExists(hasTestTag("volume-block:2") and hasText("Season 2"), 5_000)
+        assertNowhere("The Drowned Choir", "E1–", "5 episodes")
     }
 
     @Test fun anEpisodeWithoutANumberIsNotOfferedByABlockOfTheApp() = runComposeUiTest(420, 2000) {
@@ -360,15 +494,14 @@ globalThis.extension = {
         watched("n6", EntryRef("a", "Anime", "s1", null, null), finished = false, positionMillis = 750_000, at = 1)
         show(lib)
         waitUntilAtLeastOneExists(hasTestTag("volume-block:2"), 5_000)
-        waitUntilAtLeastOneExists(hasText("Continue watching"), 5_000)
-        assertNowhere("Continue watching ·")
+        waitUntilAtLeastOneExists(hasText("Continue · 12:30"), 5_000)
     }
 
-    @Test fun blocksOverSeasonsAreNamedByTheirFirstAndLastEpisode() = runComposeUiTest(420, 2000) {
+    @Test fun blocksOverSeasonsSayTheirFirstAndLastEpisode() = runComposeUiTest(420, 2000) {
         val lib = seededGraph()
         runBlocking { lib.seriesRepository.setGrouping("v.ext", "a", 5, true) }
         show(lib)
-        waitUntilAtLeastOneExists(hasText("S1 E1–S2 E3"), 5_000)
+        waitUntilAtLeastOneExists(hasText("S1 E1–S2 E3 · 5 episodes"), 5_000)
     }
 
     @Test fun theGroupSizesCountInTheSourcesTerm() = runComposeUiTest(420, 2000) {
@@ -377,24 +510,24 @@ globalThis.extension = {
         onNode(hasContentDescription("Arc options")).performClick()
         waitUntilAtLeastOneExists(hasTestTag("volume-organize"), 5_000)
         onNodeWithTag("volume-organize").performClick()
-        waitUntilAtLeastOneExists(hasText("24 chapters"), 5_000)
+        waitUntilAtLeastOneExists(hasText("Organize arcs"), 5_000)
+        waitUntilAtLeastOneExists(hasText("Default · 2 arcs, 1 chapter each", substring = true), 5_000)
     }
 
     @Test fun anEpisodeWatchedToTheEndGoesOnToTheNextOneFromItsStart() = runComposeUiTest(420, 2000) {
         val lib = seededGraph()
         watched(2, 1, finished = true, positionMillis = 1_440_000)
         show(lib)
-        waitUntilAtLeastOneExists(hasText("Continue watching · S2 E2", substring = true), 5_000)
-        waitUntilAtLeastOneExists(hasText("Finished: 1 of 5 episodes"), 5_000)
-        onNode(hasText("Resumes at", substring = true)).assertDoesNotExist()
+        waitUntilAtLeastOneExists(hasText("Continue · S2 E2"), 5_000)
+        waitUntilAtLeastOneExists(hasText("1 of 5 episodes"), 5_000)
     }
 
     @Test fun aSourceThatNamesArcsIsShownInItsOwnWords() = runComposeUiTest(420, 2000) {
         show(seededGraph(arcsCode))
         waitUntilAtLeastOneExists(hasText("Arc 2"), 5_000)
-        waitUntilAtLeastOneExists(hasText("Download arc"), 5_000)
-        onNode(hasContentDescription("Arc options")).assertExists()
         waitUntilAtLeastOneExists(hasText("1 chapter", substring = true), 5_000)
+        openOptions("Arc options")
+        waitUntilAtLeastOneExists(hasText("Download arc"), 5_000)
         waitUntilAtLeastOneExists(hasContentDescription("Part 1-1", substring = true) and hasContentDescription("Harbor Subs", substring = true), 5_000)
     }
 

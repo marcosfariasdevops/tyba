@@ -37,6 +37,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.AdaptiveDialog
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ConfirmDialog
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.IconAction
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Spacing
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.TileInset
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.groupTile
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.sync_review_body
@@ -97,7 +98,7 @@ private fun ReviewNotice(type: SyncType, rows: List<ReviewRow>, deviceName: (Str
     val name = type.name.lowercase()
     val title = stringResource(type.setting.title)
     val devices = rows.map { deviceName(it.device) }.distinct().joinToString()
-    Column(Modifier.groupTile().padding(horizontal = Spacing.gutter, vertical = Spacing.md).testTag("sync-review-$name")) {
+    Column(Modifier.groupTile().padding(horizontal = TileInset, vertical = Spacing.md).testTag("sync-review-$name")) {
         Row(verticalAlignment = Alignment.Top) {
             Icon(Icons.Default.SyncProblem, null, Modifier.padding(end = Spacing.md), tint = MaterialTheme.colorScheme.tertiary)
             Column(Modifier.weight(1f)) {

@@ -19,7 +19,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.watch.WatchTogether
  * app (the expanded player, the readers). `App` hands it, or the parts a screen needs, down as parameters; [watch] decides whether a reader opens
  * on its own or follows a Watch together session.
  */
-class PlayerUi(private val watch: WatchTogether, val controller: PlayerController, val platform: PlayerPlatform, val downloads: DownloadManager) {
+class PlayerUi(internal val watch: WatchTogether, val controller: PlayerController, val platform: PlayerPlatform, val downloads: DownloadManager) {
     var expanded by mutableStateOf(false)
 
     /** How far the app's snackbar rises to clear the floating mini-player. */
@@ -48,12 +48,15 @@ class PlayerUi(private val watch: WatchTogether, val controller: PlayerControlle
         controller.unplayable = UnplayableSink { open(it) }
     }
 
-    /** The one way anything opens, as [Opening] decides: a chapter in the reader, a series card on its page, anything else in the player. */
-    fun open(item: PlayItem, startMillis: Long? = null) {
+    /**
+     * The one way anything opens, as [Opening] decides: a chapter in the reader, a series card on its page, anything else in the player,
+     * which covers the page unless [expand] is off.
+     */
+    fun open(item: PlayItem, startMillis: Long? = null, expand: Boolean = true) {
         when (val opening = Opening.of(item)) {
             Opening.Play -> {
                 controller.open(item, startMillis)
-                expanded = true
+                if (expand) expanded = true
             }
 
             Opening.Read, Opening.ReadBook -> {

@@ -12,14 +12,17 @@ import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
-import androidx.compose.ui.test.assertContentDescriptionEquals
 import androidx.compose.ui.test.assertIsNotSelected
+import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.getBoundsInRoot
+import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.onFirst
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -39,10 +42,10 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.SubscriptionKind
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.testDatabase
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.MaxContentRatingPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.SfwModePref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.AlsoNewPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.HighlightEntry
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.HighlightGroup
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.HighlightKind
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.UploadFrequency
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.inbox.InboxGroupKey
 import io.gitlab.marcosfariasdev.tyba.sharedui.TestHost
 import io.gitlab.marcosfariasdev.tyba.sharedui.UiTest
@@ -51,6 +54,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.testGraph
 import io.gitlab.marcosfariasdev.tyba.sharedui.testShell
 import io.gitlab.marcosfariasdev.tyba.testing.publish
 import kotlinx.coroutines.runBlocking
+import kotlin.math.roundToInt
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
@@ -59,7 +63,7 @@ import kotlin.test.assertTrue
 private const val HOUR = 3_600_000L
 private const val DAY = 24 * HOUR
 
-/** The Feed's highlights (docs/ui.md): the drowned subscriptions as cards above the grid below the expanded width class, a supporting pane beside it from there. */
+/** The Feed's highlights (docs/ui.md): the drowned subscriptions, a card per work: in a row above the grid below the expanded width class, in a supporting pane beside it from there. */
 @OptIn(ExperimentalTestApi::class)
 class FeedHighlightsTest : UiTest() {
     private val now = System.currentTimeMillis()
@@ -100,22 +104,17 @@ class FeedHighlightsTest : UiTest() {
         newItems: Int = 1,
         cover: String? = null,
         avatar: String? = null,
-        frequency: UploadFrequency = UploadFrequency.WEEKLY,
         paused: Boolean = false,
         blurred: Boolean = false,
-    ) = HighlightEntry(SubKey("rss", id), name, cover, newItems, newestMillis = 1, blurred = blurred, frequency = frequency, paused = paused, avatar = avatar)
+    ) = HighlightEntry(SubKey("rss", id), name, cover, newItems, newestMillis = 1, blurred = blurred, paused = paused, avatar = avatar)
 
-    private fun group(kind: HighlightKind, entries: List<HighlightEntry>) = HighlightGroup(kind, entries, entries.size, entries.sumOf { it.newItems }, entries.mapNotNull { it.cover }.take(3))
-
-    @Test fun theRowShowsACardPerGroupWithItsLabelAndCounts() = runComposeUiTest(500, 900) {
+    @Test fun theRowShowsACardPerWorkWithItsNameAndWhatIsNew() = runComposeUiTest(700, 900) {
         val lib = seeded(drowned = true)
         setContent { TestHost(lib) { FeedScreen({}, onOpenSubscriptions = {}) } }
-        waitUntilAtLeastOneExists(hasText("Videos"))
+        waitUntilAtLeastOneExists(hasText("Also new"))
         onNodeWithTag("feed-highlights").assertExists()
-        onNodeWithTag("feed-highlight-VIDEOS").assertExists()
-        onNodeWithTag("feed-highlight-PODCASTS").assertExists()
-        onNodeWithTag("feed-highlight-VIDEOS").assertTextEquals("Videos", "1 work · 1 new")
-        onNodeWithTag("feed-highlight-PODCASTS").assertTextEquals("Podcasts", "1 work · 1 new")
+        onNodeWithTag("feed-highlight-work-rss-weekly").assertTextEquals("Weekly", "1 new video")
+        onNodeWithTag("feed-highlight-work-rss-pod").assertTextEquals("Pod", "1 new episode")
     }
 
     private fun ComposeUiTest.awaitScope(shown: String, hidden: String) {
@@ -124,22 +123,22 @@ class FeedHighlightsTest : UiTest() {
         onNodeWithTag("feed-mode-inbox").assertIsSelected()
     }
 
-    @Test fun tappingACardOpensTheInboxOnItsWorksAndBackReturns() = runComposeUiTest(500, 900) {
+    @Test fun tappingACardOpensTheInboxOnItsWorkAndBackReturns() = runComposeUiTest(500, 900) {
         val lib = seeded(drowned = true)
         setContent { TestHost(lib) { SystemBack { FeedScreen({}, onOpenSubscriptions = {}) } } }
-        waitUntilAtLeastOneExists(hasText("Videos"))
-        onNodeWithTag("feed-highlight-VIDEOS").assert(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Button)).performClick()
+        waitUntilAtLeastOneExists(hasTestTag("feed-highlight-work-rss-weekly"))
+        onNodeWithTag("feed-highlight-work-rss-weekly").assert(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Button)).performClick()
 
         awaitScope("weekly", hidden = "pod")
         // why: the hourly channel is a video channel too, so the scope is not all of Videos and the row must not say so
         onNodeWithTag("feed-media-custom").assertIsSelected()
         onNodeWithTag("feed-media-all").assertIsNotSelected()
         onNodeWithTag("feed-highlights").assertDoesNotExist()
-        onNodeWithTag("feed-inbox-mark-all").assertTextEquals("Mark seen: Videos")
+        onNodeWithTag("feed-inbox-mark-all").assertTextEquals("Mark seen: Weekly")
 
         runOnIdle { systemBack() }
 
-        waitUntilAtLeastOneExists(hasTestTag("feed-highlight-VIDEOS"))
+        waitUntilAtLeastOneExists(hasTestTag("feed-highlight-work-rss-weekly"))
         onNodeWithTag("feed-media-all").assertIsSelected()
         onNodeWithTag("feed-media-custom").assertDoesNotExist()
         onNodeWithTag("feed-mode-recent").assertIsSelected()
@@ -149,8 +148,8 @@ class FeedHighlightsTest : UiTest() {
     @Test fun removingTheHighlightsChipShowsTheWholeInbox() = runComposeUiTest(500, 900) {
         val lib = seeded(drowned = true)
         setContent { TestHost(lib) { FeedScreen({}, onOpenSubscriptions = {}) } }
-        waitUntilAtLeastOneExists(hasText("Videos"))
-        onNodeWithTag("feed-highlight-VIDEOS").performClick()
+        waitUntilAtLeastOneExists(hasTestTag("feed-highlight-work-rss-weekly"))
+        onNodeWithTag("feed-highlight-work-rss-weekly").performClick()
         awaitScope("weekly", hidden = "pod")
 
         onNodeWithTag("feed-active-highlight-VIDEOS").performClick()
@@ -162,12 +161,12 @@ class FeedHighlightsTest : UiTest() {
     @Test fun aSeenHighlightLeavesTheRow() = runComposeUiTest(500, 900) {
         val lib = seeded(drowned = true)
         setContent { TestHost(lib) { FeedScreen({}, onOpenSubscriptions = {}) } }
-        waitUntilAtLeastOneExists(hasTestTag("feed-highlight-PODCASTS"))
+        waitUntilAtLeastOneExists(hasTestTag("feed-highlight-work-rss-pod"))
 
         runBlocking { lib.inbox.acknowledgeGroup(InboxGroupKey.Publisher("rss", "pod")) }
         // why: the highlights read a change a second after it, as the Feed does
-        waitUntil(timeoutMillis = 10_000) { onAllNodes(hasTestTag("feed-highlight-PODCASTS")).fetchSemanticsNodes().isEmpty() }
-        onNodeWithTag("feed-highlight-VIDEOS").assertExists()
+        waitUntil(timeoutMillis = 10_000) { onAllNodes(hasTestTag("feed-highlight-work-rss-pod")).fetchSemanticsNodes().isEmpty() }
+        onNodeWithTag("feed-highlight-work-rss-weekly").assertExists()
 
         runBlocking { lib.inbox.acknowledgeGroup(InboxGroupKey.Publisher("rss", "weekly")) }
         waitUntil(timeoutMillis = 10_000) { onAllNodes(hasTestTag("feed-highlights")).fetchSemanticsNodes().isEmpty() }
@@ -184,17 +183,75 @@ class FeedHighlightsTest : UiTest() {
         onNodeWithTag("feed-inbox-older").assertDoesNotExist()
     }
 
-    @Test fun thePaneListsEveryGroupWithItsWorksOnAnExpandedWindow() = runComposeUiTest(1300, 900) {
+    @Test fun thePaneShowsACardPerWorkOnAnExpandedWindow() = runComposeUiTest(1300, 900) {
         val lib = seeded(drowned = true)
         setContent { TestHost(lib, shell = testShell(rail = true)) { FeedScreen({}, onOpenSubscriptions = {}) } }
-        waitUntilAtLeastOneExists(hasTestTag("feed-highlight-section-VIDEOS"))
+        waitUntilAtLeastOneExists(hasTestTag("feed-highlight-work-rss-weekly"))
         onNodeWithTag("feed-highlights-pane").assertExists()
         onNodeWithTag("feed-highlights").assertDoesNotExist()
-        onNodeWithTag("feed-highlight-section-VIDEOS").assertTextEquals("Videos", "1 work · 1 new")
-        onNodeWithTag("feed-highlight-section-PODCASTS").assertTextEquals("Podcasts", "1 work · 1 new")
-        onNodeWithTag("feed-highlight-work-rss-weekly").assertTextEquals("Weekly", "1 new · Weekly")
-        onNodeWithTag("feed-highlight-work-rss-pod").assertTextEquals("Pod", "1 new · Rarely")
+        onNodeWithText("Also new").assertExists()
+        onNodeWithTag("feed-highlight-work-rss-weekly").assertTextEquals("Weekly", "1 new video")
+        onNodeWithTag("feed-highlight-work-rss-pod").assertTextEquals("Pod", "1 new episode")
         waitUntilAtLeastOneExists(hasContentDescription("Hourly upload", substring = true))
+    }
+
+    @Test fun thePaneLeadsToTheWholeInbox() = runComposeUiTest(1300, 900) {
+        val lib = seeded(drowned = true)
+        setContent { TestHost(lib, shell = testShell(rail = true)) { FeedScreen({}, onOpenSubscriptions = {}) } }
+        waitUntilAtLeastOneExists(hasTestTag("feed-highlights-inbox"))
+        onNodeWithTag("feed-highlights-inbox").performClick()
+
+        listOf("hourly", "weekly", "pod").forEach { waitUntilAtLeastOneExists(hasTestTag("feed-inbox-group-publisher/rss/$it")) }
+        onNodeWithTag("feed-mode-inbox").assertIsSelected()
+    }
+
+    @Test fun closingThePaneHidesItUntilTheOverflowBringsItBack() = runComposeUiTest(1300, 900) {
+        val lib = seeded(drowned = true)
+        setContent { TestHost(lib, shell = testShell(rail = true)) { FeedScreen({}, onOpenSubscriptions = {}) } }
+        waitUntilAtLeastOneExists(hasTestTag("feed-highlights-close"))
+        onNodeWithTag("feed-highlights-close").performClick()
+        waitUntil { onAllNodes(hasTestTag("feed-highlights-pane")).fetchSemanticsNodes().all { it.boundsInRoot.isEmpty } }
+        assertEquals(false, runBlocking { lib.prefs.prefValue(AlsoNewPref) })
+
+        onNodeWithContentDescription("More options").performClick()
+        waitUntilAtLeastOneExists(hasTestTag("feed-also-new-switch"))
+        onNodeWithTag("feed-also-new-switch").assertIsOff().performClick()
+
+        waitUntil { onAllNodes(hasTestTag("feed-highlight-work-rss-weekly")).fetchSemanticsNodes().any { !it.boundsInRoot.isEmpty } }
+        assertEquals(true, runBlocking { lib.prefs.prefValue(AlsoNewPref) })
+    }
+
+    @Test fun theOverflowTurnsSfwModeOn() = runComposeUiTest(1300, 900) {
+        val lib = seeded(drowned = false)
+        runBlocking { lib.prefs.set(MaxContentRatingPref, ContentRating.EROTICA) }
+        setContent { TestHost(lib, shell = testShell(rail = true)) { FeedScreen({}, onOpenSubscriptions = {}) } }
+        onNodeWithTag("sfw-toggle").assertDoesNotExist()
+        // why: a card has a menu of its own, under the bar's
+        onAllNodes(hasContentDescription("More options")).onFirst().performClick()
+        waitUntilAtLeastOneExists(hasTestTag("sfw-item"))
+        onNodeWithTag("sfw-item").performClick()
+        waitUntilAtLeastOneExists(hasTestTag("sfw-toggle"))
+        assertEquals(true, runBlocking { lib.prefs.prefValue(SfwModePref) })
+    }
+
+    @Test fun theInboxOffersNoAlsoNewInTheOverflow() = runComposeUiTest(1300, 900) {
+        val lib = seeded(drowned = true)
+        setContent { TestHost(lib, shell = testShell(rail = true)) { FeedScreen({}, onOpenSubscriptions = {}) } }
+        waitUntilAtLeastOneExists(hasTestTag("feed-mode-inbox"))
+        onNodeWithTag("feed-mode-inbox").performClick()
+        waitUntilAtLeastOneExists(hasTestTag("feed-inbox-group-publisher/rss/weekly"))
+        // why: every group's card has a menu of its own, under the bar's
+        onAllNodes(hasContentDescription("More options")).onFirst().performClick()
+        waitUntilAtLeastOneExists(hasText("Refresh all"))
+        onNodeWithTag("feed-also-new-switch").assertDoesNotExist()
+    }
+
+    @Test fun aHiddenAlsoNewLeavesNoRowOnANarrowWindow() = runComposeUiTest(500, 900) {
+        val lib = seeded(drowned = true)
+        runBlocking { lib.prefs.set(AlsoNewPref, false) }
+        setContent { TestHost(lib) { FeedScreen({}, onOpenSubscriptions = {}) } }
+        waitUntilAtLeastOneExists(hasContentDescription("Weekly upload", substring = true))
+        onNodeWithTag("feed-highlights").assertDoesNotExist()
     }
 
     @Test fun aWorkWhoseNewItemsAreAllBlurredShowsItsNameMaskedInThePane() = runComposeUiTest(1300, 900) {
@@ -207,20 +264,25 @@ class FeedHighlightsTest : UiTest() {
         }
         setContent { TestHost(lib, shell = testShell(rail = true)) { FeedScreen({}, onOpenSubscriptions = {}) } }
         waitUntilAtLeastOneExists(hasTestTag("feed-highlight-work-rss-comic"))
-        onNodeWithTag("feed-highlight-work-rss-comic").assertTextEquals("•••••", "1 new · Rarely")
+        onNodeWithTag("feed-highlight-work-rss-comic").assertTextEquals("•••••", "1 new chapter")
     }
 
-    @Test fun aSectionHeaderOpensTheInboxOnItsWorks() = runComposeUiTest(1300, 900) {
+    @Test fun seeAllOpensTheInboxOnEveryWorkOfItsKind() = runComposeUiTest(1300, 900) {
         val lib = seeded(drowned = true)
+        runBlocking {
+            lib.db.subscriptions().upsert(Subscription("rss", "monthly", "Monthly", uploadGapMillis = 30 * DAY))
+            lib.publish(listOf(upload("m1", "monthly")))
+        }
         setContent { TestHost(lib, shell = testShell(rail = true)) { FeedScreen({}, onOpenSubscriptions = {}) } }
-        waitUntilAtLeastOneExists(hasTestTag("feed-highlight-section-VIDEOS"))
-        onNodeWithTag("feed-highlight-section-VIDEOS").performClick()
+        waitUntilAtLeastOneExists(hasTestTag("feed-highlight-see-all-VIDEOS"))
+        onNodeWithTag("feed-highlight-see-all-VIDEOS").performClick()
 
         awaitScope("weekly", hidden = "pod")
+        onNodeWithTag("feed-inbox-group-publisher/rss/monthly").assertExists()
         waitUntil { onAllNodes(hasTestTag("feed-highlights-pane")).fetchSemanticsNodes().all { it.boundsInRoot.isEmpty } }
     }
 
-    @Test fun aTileOpensTheInboxOnItsOneWorkAndNamesIt() = runComposeUiTest(1300, 900) {
+    @Test fun aPaneCardOpensTheInboxOnItsOneWorkAndNamesIt() = runComposeUiTest(1300, 900) {
         val lib = seeded(drowned = true)
         runBlocking {
             lib.db.subscriptions().upsert(Subscription("rss", "monthly", "Monthly", uploadGapMillis = 30 * DAY))
@@ -258,44 +320,21 @@ class FeedHighlightsTest : UiTest() {
         onNodeWithTag("feed-highlights").assertDoesNotExist()
     }
 
-    @Test fun aSectionShowsAtMostSixEntriesAndSeeAll() = runComposeUiTest(400, 1200) {
+    @Test fun aKindShowsAtMostSixWorksAndSeeAll() = runComposeUiTest(400, 1200) {
         val entries = (1..7).map { entry("w$it") }
         var opened: Pair<HighlightKind, SubKey?>? = null
         setContent {
             TestHost(testGraph()) {
-                Box(Modifier.size(360.dp, 1200.dp)) { FeedHighlightsPane(listOf(group(HighlightKind.COMICS, entries)), { kind, work -> opened = kind to work }) }
+                Box(Modifier.size(360.dp, 1200.dp)) { FeedHighlightsPane(listOf(HighlightGroup(HighlightKind.COMICS, entries)), { kind, work -> opened = kind to work }, onOpenInbox = {}, onHide = {}) }
             }
         }
         waitUntilAtLeastOneExists(hasTestTag("feed-highlight-work-rss-w1"))
         (1..6).forEach { onNodeWithTag("feed-highlight-work-rss-w$it").assertExists() }
         onNodeWithTag("feed-highlight-work-rss-w7").assertDoesNotExist()
-        onNodeWithTag("feed-highlight-see-all-COMICS").assertExists()
-            .assertTextEquals("See all (7)")
-            .assertContentDescriptionEquals("See all Comics (7)")
-            .performClick()
+        onNodeWithTag("feed-highlight-see-all-COMICS").assertTextEquals("See all Comics (7)").performClick()
         assertEquals(HighlightKind.COMICS to null, opened)
         onNodeWithTag("feed-highlight-work-rss-w2").performClick()
         assertEquals(HighlightKind.COMICS to SubKey("rss", "w2"), opened)
-    }
-
-    @Test fun aNarrowPaneShowsAGridOfCoverCellsWithBadgesAndNames() = runComposeUiTest(400, 900) {
-        val entries = listOf(
-            entry("a", newItems = 2, frequency = UploadFrequency.WEEKLY),
-            entry("hidden", newItems = 1, frequency = UploadFrequency.WEEKLY, blurred = true),
-        )
-        setContent {
-            TestHost(testGraph()) {
-                Box(Modifier.size(260.dp, 900.dp)) { FeedHighlightsPane(listOf(group(HighlightKind.COMICS, entries)), { _, _ -> }) }
-            }
-        }
-        waitUntilAtLeastOneExists(hasTestTag("feed-highlight-work-rss-a"))
-        onNodeWithTag("feed-highlight-work-rss-a").assertContentDescriptionEquals("A, 2 new, Weekly")
-        onNodeWithTag("feed-highlight-work-rss-hidden").assertContentDescriptionEquals("••••••, 1 new, Weekly")
-        onNodeWithText("2 new").assertExists()
-        val first = onNodeWithTag("feed-highlight-art-rss-a", useUnmergedTree = true).getBoundsInRoot()
-        val second = onNodeWithTag("feed-highlight-art-rss-hidden", useUnmergedTree = true).getBoundsInRoot()
-        assertTrue(first.right - first.left >= 64.dp)
-        assertEquals(first.top, second.top)
     }
 
     @Test fun switchingToInboxHidesHighlightsAndRecentReturnsThem() = runComposeUiTest(500, 900) {
@@ -306,7 +345,8 @@ class FeedHighlightsTest : UiTest() {
         onNodeWithTag("feed-mode-inbox").performClick()
         waitUntil { onAllNodes(hasTestTag("feed-highlights")).fetchSemanticsNodes().isEmpty() }
         onNodeWithTag("feed-highlights").assertDoesNotExist()
-        waitUntil { onAllNodes(hasContentDescription("Hourly upload", substring = true)).fetchSemanticsNodes().isEmpty() }
+        // why: the Inbox names the same upload on its card's button, so only one outside its list would be Recent's
+        waitUntil { onAllNodes(hasContentDescription("Hourly upload", substring = true) and !hasAnyAncestor(hasTestTag("feed-inbox-list"))).fetchSemanticsNodes().isEmpty() }
 
         onNodeWithTag("feed-mode-recent").performClick()
         waitUntilAtLeastOneExists(hasTestTag("feed-highlights"))
@@ -314,36 +354,33 @@ class FeedHighlightsTest : UiTest() {
         waitUntilAtLeastOneExists(hasContentDescription("Hourly upload", substring = true))
     }
 
-    @Test fun eachKindDrawsItsTileShapeCadenceAndPausedState() = runComposeUiTest(420, 1800) {
+    @Test fun eachKindDrawsItsCoverShapeAndSaysWhatIsNew() = runComposeUiTest(420, 1800) {
         val groups = listOf(
-            group(HighlightKind.SERIES, listOf(entry("series", frequency = UploadFrequency.WEEKLY))),
-            group(HighlightKind.COMICS, listOf(entry("comic", frequency = UploadFrequency.BIWEEKLY))),
-            group(HighlightKind.MUSIC, listOf(entry("music", frequency = UploadFrequency.MONTHLY))),
-            group(HighlightKind.PODCASTS, listOf(entry("pod", frequency = UploadFrequency.WEEKLY))),
-            group(HighlightKind.BOOKS, listOf(entry("book", frequency = UploadFrequency.MONTHLY))),
-            group(HighlightKind.AUDIOBOOKS, listOf(entry("audiobook", frequency = UploadFrequency.MONTHLY))),
-            group(HighlightKind.VIDEOS, listOf(entry("video", frequency = UploadFrequency.WEEKLY, paused = true))),
+            HighlightGroup(HighlightKind.SERIES, listOf(entry("series", newItems = 2))),
+            HighlightGroup(HighlightKind.COMICS, listOf(entry("comic"))),
+            HighlightGroup(HighlightKind.MUSIC, listOf(entry("music"))),
+            HighlightGroup(HighlightKind.PODCASTS, listOf(entry("pod"))),
+            HighlightGroup(HighlightKind.BOOKS, listOf(entry("book"))),
+            HighlightGroup(HighlightKind.AUDIOBOOKS, listOf(entry("audiobook"))),
+            HighlightGroup(HighlightKind.VIDEOS, listOf(entry("video", paused = true))),
         )
         setContent {
             TestHost(testGraph()) {
-                Box(Modifier.size(360.dp, 1700.dp)) { FeedHighlightsPane(groups, { _, _ -> }) }
+                Box(Modifier.size(360.dp, 1700.dp)) { FeedHighlightsPane(groups, { _, _ -> }, onOpenInbox = {}, onHide = {}) }
             }
         }
         waitUntilAtLeastOneExists(hasTestTag("feed-highlight-work-rss-series"))
-        fun box(id: String) = onNodeWithTag("feed-highlight-art-rss-$id", useUnmergedTree = true).getBoundsInRoot()
-        fun assertSize(id: String, width: Int, height: Int) {
-            val b = box(id)
-            assertTrue(b.right - b.left >= (width - 1).dp && b.right - b.left <= (width + 1).dp, "$id width was ${b.right - b.left}")
-            assertTrue(b.bottom - b.top >= (height - 1).dp && b.bottom - b.top <= (height + 1).dp, "$id height was ${b.bottom - b.top}")
-        }
-        assertSize("comic", 56, 84)
-        assertSize("book", 56, 84)
-        assertSize("music", 56, 56)
-        assertSize("pod", 56, 56)
-        assertSize("series", 56, 84)
-        assertSize("audiobook", 56, 56)
-        assertSize("video", 48, 48)
-        onNodeWithTag("feed-highlight-work-rss-comic").assertContentDescriptionEquals("Comic, 1 new, Biweekly")
-        onNodeWithTag("feed-highlight-work-rss-video").assertContentDescriptionEquals("Video, 1 new, Paused")
+        fun size(id: String) = onNodeWithTag("feed-highlight-art-rss-$id", useUnmergedTree = true).getBoundsInRoot().let { (it.right - it.left).value.roundToInt() to (it.bottom - it.top).value.roundToInt() }
+        listOf("series", "comic", "book").forEach { assertEquals(56 to 80, size(it), it) }
+        listOf("music", "pod", "audiobook", "video").forEach { assertEquals(80 to 80, size(it), it) }
+        mapOf(
+            "series" to "2 new episodes",
+            "comic" to "1 new chapter",
+            "music" to "1 new release",
+            "pod" to "1 new episode",
+            "book" to "1 new volume",
+            "audiobook" to "1 new part",
+            "video" to "1 new video · Paused",
+        ).forEach { (id, fresh) -> onNodeWithTag("feed-highlight-work-rss-$id").assertTextEquals(id.replaceFirstChar { it.uppercase() }, fresh) }
     }
 }
