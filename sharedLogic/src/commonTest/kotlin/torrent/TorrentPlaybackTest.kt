@@ -1,14 +1,19 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.torrent
 
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.CacheDir
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.DefaultDispatcher
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.IoDispatcher
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.files.systemFileSystem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.ArrivalHold
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.ArrivingMedia
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.EngineState
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.FakeEngine
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.FakeFileServer
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.NowPlaying
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.PlayerController
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.starves
 import io.gitlab.marcosfariasdev.tyba.testing.TestThreads
 import io.gitlab.marcosfariasdev.tyba.testing.testGraph
 import kotlinx.coroutines.CoroutineScope
@@ -58,7 +63,7 @@ class TorrentPlaybackTest {
         systemFileSystem().deleteRecursively(folder)
     }
 
-    private fun playback(waits: TorrentWaits = TorrentWaits(linger = 0.seconds)) = TorrentPlayback(added(), graph.get(), graph.prefs, server, graph.scope, folder, systemFileSystem(), waits)
+    private fun playback(waits: TorrentWaits = TorrentWaits(linger = 0.seconds), free: () -> Long? = { null }) = TorrentPlayback(added(), graph.get(), graph.prefs, server, graph.scope, folder, systemFileSystem(), waits, graph.get(IoDispatcher), free)
 
     private fun added() = AddedTorrents(graph.db, graph.get(), { 5L }, graph.scope, graph.get(DefaultDispatcher))
 
@@ -122,6 +127,64 @@ class TorrentPlaybackTest {
         assertEquals(starts + 2, engine.starts)
     }
 
+    @Test fun anEpisodeThatDoesNotFitOnTheDiskTakesThePlaceOfTheLastOne() = test {
+        val playback = playback(TorrentWaits(linger = 1.minutes)) { 79 }
+        val starts = engine.starts
+        playback.media().close()
+        playback.media(SECOND).close()
+        assertEquals(starts + 2, engine.starts)
+        // why: what it fetched is there already, so the space left says nothing
+        playback.media(SECOND).close()
+        assertEquals(starts + 2, engine.starts)
+    }
+
+    @Test fun whatAClosedAppLeftBehindGoes() = test {
+        val left = graph.get<okio.Path>(CacheDir) / "torrents" / "left"
+        for (each in listOf(left, folder)) {
+            systemFileSystem().createDirectories(each)
+            systemFileSystem().write(each / "a") { writeUtf8("a") }
+        }
+        val playback = playback()
+        val media = playback.media(SECOND)
+        assertFalse(systemFileSystem().exists(left))
+        playback.tidy()
+        assertTrue(systemFileSystem().exists(folder / "a"))
+        media.close()
+        stopped()
+        systemFileSystem().createDirectories(left)
+        while (systemFileSystem().exists(folder)) {
+            playback.tidy()
+            delay(5)
+        }
+        assertFalse(systemFileSystem().exists(left))
+    }
+
+    // why: a player reads ahead while it plays from what it has, and while it is paused
+    @Test fun readingAheadIsNotAWait() = test {
+        engine.arrived.value = 10
+        val media = playback(TorrentWaits(patience = 50.milliseconds, linger = 0.seconds)).media()
+        media.starving(false)
+        val reading = launch { runCatching { server.files.value.values.single().open(0L until 100L).read(50, ByteArray(10)) } }
+        delay(200)
+        assertNull(media.arrival.value.failure)
+        media.starving(true)
+        assertIs<TorrentNobodyException>(media.arrival.first { it.failure != null }.failure)
+        media.close()
+        reading.cancel()
+    }
+
+    @Test fun aPlayerStarvesWhenItIsOutOfDataAndMeantToPlay() {
+        val np = NowPlaying(PlayItem(TORRENT_SOURCE, "a", ContentType.VIDEO, "a", ""))
+        val ready = np.copy(loading = false)
+        val playing = EngineState(loaded = true, started = true, playing = true)
+        assertTrue(np.starves(playing))
+        assertFalse(ready.starves(playing))
+        assertTrue(ready.starves(playing.copy(buffering = true)))
+        assertTrue(ready.starves(playing.copy(started = false)))
+        assertFalse(ready.starves(playing.copy(buffering = true, playing = false)))
+        assertTrue(ready.starves(playing.copy(buffering = true, playing = false, playWhenReady = true)))
+    }
+
     @Test fun nobodySharingEndsTheWait() = test {
         engine.arrived.value = 10
         val media = playback(TorrentWaits(patience = 50.milliseconds, linger = 0.seconds)).media()
@@ -170,7 +233,7 @@ class TorrentPlaybackTest {
             }
         }
         val graph = testGraph(db = graph.db, torrentEngine = full, fileServer = server)
-        val media = TorrentPlayback(graph.get(), graph.get(), graph.prefs, server, graph.scope, folder, systemFileSystem(), TorrentWaits(linger = 0.seconds)).media()
+        val media = TorrentPlayback(graph.get(), graph.get(), graph.prefs, server, graph.scope, folder, systemFileSystem(), TorrentWaits(linger = 0.seconds), graph.get(IoDispatcher), { null }).media()
         assertFailsWith<TorrentDiskException> { server.files.value.values.single().open(0L until 100L).read(0, ByteArray(10)) }
         assertIs<TorrentDiskException>(media.arrival.value.failure)
         media.close()
@@ -206,6 +269,24 @@ class TorrentPlaybackTest {
         engine.report(link.id, TorrentStatus(downloaded = 5))
         assertEquals(emptyList(), media.subtitles())
         media.close()
+    }
+
+    // why: the load it cancels had opened the torrent, and nobody else would close it
+    @Test fun nextWhileItWaitsLeavesNothingOpen() = test {
+        engine.arrived.value = 5
+        val scope = CoroutineScope(threads.dispatcher + Job())
+        threads.run {
+            val controller = PlayerController(graph, FakeEngine(), scope)
+            controller.open(PlayItem(TORRENT_SOURCE, "${link.id}/$FIRST", ContentType.VIDEO, "The first boat", ""))
+            val first = controller.nowPlaying.first { it?.arriving != null }?.arriving
+            val next = launch { controller.next() }
+            controller.nowPlaying.first { it?.arriving != null && it.arriving !== first }
+            assertEquals(1, server.files.value.size)
+            next.cancel()
+            controller.close()
+            assertEquals(emptyMap(), server.files.value)
+        }
+        scope.cancel()
     }
 
     @Test fun thePlayerStopsWithTheReasonAndTriesAgain() = test {

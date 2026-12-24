@@ -24,5 +24,7 @@ class ArrivalStatusTest : UiTest() {
 
     @Test fun oneSlowPersonShows() = shows(Arrival(people = 1, speed = 40_000), true, "Waiting for more of the file", "1 person · 40 KB/s")
 
+    @Test fun aFileThatNoPeopleSendShowsItsSpeedAlone() = shows(Arrival(people = null, speed = 3_100_000), false, "Starting", "3.1 MB/s")
+
     @Test fun aNetworkThatHoldsItUpComesFirst() = shows(Arrival(people = 3, hold = ArrivalHold.WIFI), true, "Waiting for Wi-Fi")
 }
