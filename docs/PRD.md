@@ -4,7 +4,7 @@ Status: kept current with the app. Decisions with trade-offs live in [adr/](adr/
 
 ## What it is
 
-A content aggregator for **video, live, podcasts, audiobooks, comics and books** (manga, webtoon, comics; EPUB books and HTML chapters, and FB2, Markdown and text files from the device), with the data model open to more types later. Releases ship an **Android APK**, a **Flatpak** and an **AppImage** for Linux, a **Windows** MSI and **macOS** DMGs ([ADR 0001](adr/0001-stack-and-platforms.md)). The UI is one adaptive Material 3 UI in Compose Multiplatform. "Native" here means not Electron/web, not a platform-specific look.
+A content aggregator for **video, live, podcasts, audiobooks, comics and books** (manga, webtoon, comics; EPUB books and HTML chapters, and FB2, Markdown and text files from the device), with the data model open to more types later. Releases ship an **Android APK**, an **iOS** `.ipa` the user signs, a **Flatpak** and an **AppImage** for Linux, a **Windows** MSI and **macOS** DMGs ([ADR 0001](adr/0001-stack-and-platforms.md)). The UI is one adaptive Material 3 UI in Compose Multiplatform. "Native" here means not Electron/web, not a platform-specific look.
 
 ## Principles
 
@@ -94,7 +94,7 @@ Out of scope: casting.
 
 ### Updates
 - Linux: a `.flatpak` bundle and an `.AppImage` from releases; there is no Flathub listing.
-- Windows and macOS: the packages from releases, updated by hand.
+- Windows, macOS and iOS: the packages from releases, updated by hand.
 - Android: the APK from releases (Obtainium works too); there is no in-app update check and no F-Droid listing ([docs/platforms.md](platforms.md)).
 - Extensions: a daily index check.
 - Background refresh (on by default): checks subscriptions every 30 min to 12 h on its own switch and interval, independent of new-upload notifications.
@@ -108,5 +108,5 @@ Out of scope: casting.
 
 ## Infrastructure
 - `tyba` is public on GitHub. The extension repository `tyba-official-extensions` is public and pre-added by the app ([docs/extensions.md](extensions.md)).
-- GitHub Actions runs the full check on every pull request and every push to `dev` and `master`, and a `v*` tag builds every package (APK, Flatpak, AppImage, Windows, macOS) and attaches it to the GitHub release. The APK signing key lives in a CI secret, with an offline backup.
+- GitHub Actions runs the full check on every pull request and every push to `dev` and `master`, and a `v*` tag builds every package (APK, iOS, Flatpak, AppImage, Windows, macOS) and attaches it to the GitHub release. The APK signing key lives in a CI secret, with an offline backup.
 - `tyba-official-extensions` builds, signs and publishes its `index.json` with its own release. Dev builds can load a repo from a local file or localhost.

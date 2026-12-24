@@ -2,7 +2,7 @@ name: release
 
 # A v* tag (scripts/release/tag.sh) builds every package on GitHub's runners and attaches it to the tag's GitHub release (ADR 0017): the
 # gate waits for ci.yml to pass on the tagged commit, then the packages job builds the signed APKs, desktop.yml the Windows MSI, the
-# Linux AppImages and the macOS DMGs (Compose's nativeDistributions, each on a runner of its own OS) and the flatpak jobs the Linux bundles (x64 and arm64).
+# Linux AppImages and the macOS DMGs (Compose's nativeDistributions, each on a runner of its own OS), ios.yml the iOS .ipa and the flatpak jobs the Linux bundles (x64 and arm64).
 on:
   push:
     tags: ['v*']
@@ -100,6 +100,16 @@ jobs:
     permissions:
       contents: write
     uses: ./.github/workflows/desktop.yml
+    with:
+      upload: true
+
+  # why: only macOS links the iOS app; called here, ios.yml builds the .ipa alone and uploads it to the release. No other job waits for it, so
+  # a failure keeps nothing else off the release
+  ios:
+    needs: gate
+    permissions:
+      contents: write
+    uses: ./.github/workflows/ios.yml
     with:
       upload: true
 
