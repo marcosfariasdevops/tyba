@@ -4,6 +4,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.crypto.secureRandom
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.files.systemFileSystem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.AppNetwork
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.LoopbackSocks
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.secrets.SecretVaultException
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.Pref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefStore
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
@@ -50,6 +52,9 @@ private const val STORAGE_KEY_BYTES = 32
 private val TELEGRAM_LINGER = 30.seconds
 private val TELEGRAM_SIGN_OUT_WAIT = 10.seconds
 
+// why: with no connection the library keeps a request until there is one, and a screen would wait without a word
+private val TELEGRAM_ANSWER_WAIT = 30.seconds
+
 /**
  * The one Telegram account of this device (ADR 0029). The library runs only during a sign-in and while something [use]s it, and follows the
  * app's network: it starts by the route the network has and moves with it, or stops.
@@ -65,6 +70,7 @@ public class Telegram(
     private val loopback: LoopbackSocks?,
     private val linger: Duration = TELEGRAM_LINGER,
     private val signOutWait: Duration = TELEGRAM_SIGN_OUT_WAIT,
+    private val answerWait: Duration = TELEGRAM_ANSWER_WAIT,
     private val fileSystem: FileSystem = systemFileSystem(),
 ) {
     /** One run of the library. */
@@ -80,6 +86,7 @@ public class Telegram(
     private val lock = Mutex()
     private var run: Run? = null
     private val signInLock = Mutex()
+    private val picksLock = Mutex()
     private val signing = MutableStateFlow<TelegramStep?>(null)
     private val endedElsewhere = MutableStateFlow(false)
 
@@ -93,18 +100,24 @@ public class Telegram(
         }
     }.distinctUntilChanged()
 
-    /** Stores the person's own API key, or removes it with null. Another key ends the sign-in made with the one before. */
-    public suspend fun setKey(key: TelegramKey?) {
-        if (key == prefs.prefValue(TelegramKeyPref)) return
-        signOut()
+    /** The channels the person picked in the account signed in, in the order they were picked; none with no account. */
+    public val picks: Flow<List<TelegramPick>> = combine(prefs.pref(TelegramSessionPref), prefs.pref(TelegramPicksPref)) { session, picks ->
+        picks?.takeIf { it.accountId == session?.account?.id }?.channels.orEmpty()
+    }.distinctUntilChanged()
+
+    /** Stores the person's own API key, or removes it with null. Another key ends the sign-in made with the one before; returns what [signOut] did. */
+    public suspend fun setKey(key: TelegramKey?): Boolean {
+        if (key == prefs.prefValue(TelegramKeyPref)) return true
+        val told = signOut()
         withContext(NonCancellable) {
             lock.withLock {
-                run?.let { end(it) }
+                run?.let { giveUp(it) }
                 // why: a sign-in may have finished since, and no session may outlive the key it was made with
                 if (prefs.prefValue(TelegramSessionPref) != null) forget(elsewhere = false)
-                prefs.set(TelegramKeyPref, key)
+                keep(TelegramKeyPref, key)
             }
         }
+        return told
     }
 
     /**
@@ -113,7 +126,6 @@ public class Telegram(
      */
     public suspend fun signIn(): TelegramAccount = signInLock.withLock {
         prefs.prefValue(TelegramSessionPref)?.let { return@withLock it.account }
-        val key = prefs.prefValue(TelegramKeyPref) ?: throw TelegramException(TelegramRefusal.Key)
         val storageKey = secureRandom().nextBytes(STORAGE_KEY_BYTES)
         var now: Run? = null
         var connected = false
@@ -123,6 +135,7 @@ public class Telegram(
                 run?.let { end(it) }
                 // why: a sign-in that a crash cut short leaves files whose key is gone
                 clear()
+                val key = prefs.prefValue(TelegramKeyPref) ?: throw TelegramException(TelegramRefusal.Key)
                 start(key, storageKey).also { now = it }
             }
             val last = started.client.step.onEach { signing.value = it }.first { it == TelegramStep.SignedIn || it.isLast }
@@ -132,7 +145,9 @@ public class Telegram(
                 lock.withLock {
                     // why: the key was changed or removed meanwhile, and no session may outlive the key it was made with
                     if (run !== started) throw TelegramSignedOutException()
-                    prefs.set(TelegramSessionPref, TelegramSession(account.id, account.name, Base64.encode(storageKey)))
+                    // why: another account's channels mean nothing to this one, and are not this person's to see
+                    picksLock.withLock { if (prefs.prefValue(TelegramPicksPref)?.accountId != account.id) prefs.set(TelegramPicksPref, null) }
+                    keep(TelegramSessionPref, TelegramSession(account.id, account.name, Base64.encode(storageKey)))
                     connected = true
                 }
                 account
@@ -157,17 +172,35 @@ public class Telegram(
     }
 
     /** Asks for the QR code another device of the person opens. */
-    public suspend fun askQrCode(): Unit = signingClient().askQrCode()
+    public suspend fun askQrCode(): Unit = answered { signingClient().askQrCode() }
 
     /** Sends the code to [number], written with its country code. */
-    public suspend fun sendPhoneNumber(number: String): Unit = signingClient().sendPhoneNumber(number)
+    public suspend fun sendPhoneNumber(number: String): Unit = answered { signingClient().sendPhoneNumber(number) }
 
     /** See [TelegramClient.sendCodeAgain]. */
-    public suspend fun sendCodeAgain(): Unit = signingClient().sendCodeAgain()
+    public suspend fun sendCodeAgain(): Unit = answered { signingClient().sendCodeAgain() }
 
-    public suspend fun checkCode(code: String): Unit = signingClient().checkCode(code)
+    public suspend fun checkCode(code: String): Unit = answered { signingClient().checkCode(code) }
 
-    public suspend fun checkPassword(password: String): Unit = signingClient().checkPassword(password)
+    public suspend fun checkPassword(password: String): Unit = answered { signingClient().checkPassword(password) }
+
+    /** Every channel the account follows, for the picker. */
+    public suspend fun channels(): List<TelegramChannel> = answered { use { it.channels() } }
+
+    public suspend fun channelDetails(id: Long): TelegramChannelDetails = use { it.channelDetails(id) }
+
+    /** Picks a channel, or changes how a picked one is shown. */
+    public suspend fun pick(channel: TelegramPick): Unit = changePicks { picks -> if (picks.any { it.id == channel.id }) picks.map { if (it.id == channel.id) channel else it } else picks + channel }
+
+    public suspend fun unpick(id: Long): Unit = changePicks { picks -> picks.filterNot { it.id == id } }
+
+    private suspend fun changePicks(change: (List<TelegramPick>) -> List<TelegramPick>) = picksLock.withLock {
+        val account = prefs.prefValue(TelegramSessionPref)?.account?.id ?: throw TelegramSignedOutException()
+        val now = prefs.prefValue(TelegramPicksPref)?.takeIf { it.accountId == account }?.channels.orEmpty()
+        prefs.set(TelegramPicksPref, TelegramPicks(account, change(now)))
+    }
+
+    private suspend fun <T : Any> answered(ask: suspend () -> T): T = withTimeoutOrNull(answerWait) { ask() } ?: throw TelegramException(TelegramRefusal.NoAnswer)
 
     private suspend fun signingClient(): TelegramClient = lock.withLock { run }?.client ?: throw TelegramSignedOutException()
 
@@ -181,8 +214,9 @@ public class Telegram(
             withTimeoutOrNull(signOutWait) {
                 val now = hold()
                 now.leaving = true
-                if (now.client.step.first { it != TelegramStep.Starting } == TelegramStep.SignedIn) now.client.signOut()
-                true
+                val step = now.client.step.first { it != TelegramStep.Starting }
+                if (step == TelegramStep.SignedIn) now.client.signOut()
+                step != TelegramStep.Stopped
             }
         } catch (_: IOException) {
             false
@@ -325,6 +359,12 @@ public class Telegram(
         } finally {
             loopback?.close()
         }
+    }
+
+    private suspend fun <T> keep(secret: Pref<T>, value: T) = try {
+        prefs.set(secret, value)
+    } catch (_: SecretVaultException) {
+        throw TelegramException(TelegramRefusal.SecretStore)
     }
 
     private suspend fun forget(elsewhere: Boolean) {

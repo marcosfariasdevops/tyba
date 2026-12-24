@@ -105,6 +105,7 @@ Você também pode baixar o APK direto nas [GitHub Releases](https://github.com/
 | Privacidade | Proxy e DNS-over-HTTPS | Proxy HTTP ou SOCKS5 para todas as requisições; presets de DNS-over-HTTPS (Cloudflare, Google, Quad9, AdGuard para anúncios e rastreadores, CleanBrowsing, OpenDNS) ou o seu próprio |
 | | WireGuard | Túnel integrado para o tráfego do próprio app, a partir de arquivos de configuração ou de uma conta Mullvad ou Windscribe; bloqueia o tráfego se cair |
 | | Bloqueio do app | Bloqueio opcional de toda a interface, com a credencial do aparelho no Android e PIN ou senha no desktop |
+| Telegram | Seus próprios canais | Conecte sua conta com a sua própria chave de API e escolha os canais que o Tyba pode ler; ele não envia nada nem marca nada como lido. O Tyba usa a API do Telegram e faz parte do ecossistema do Telegram; não é um aplicativo oficial do Telegram |
 | Em todo lugar | Idiomas | Inglês, português do Brasil e chinês simplificado; segue o sistema ou pode ser escolhido em **Configurações › Aparência e acessibilidade › Idioma do app** |
 
 <a id="extensions"></a>

@@ -17,7 +17,7 @@
     <string name="settings_cat_sources">来源与扩展</string>
     <string name="settings_cat_sources_hint">扩展、存储库、来源顺序、搜索关键字</string>
     <string name="settings_cat_integrations">集成与追踪服务</string>
-    <string name="settings_cat_integrations_hint">AniList、MyAnimeList、SponsorBlock、DeArrow、AniSkip</string>
+    <string name="settings_cat_integrations_hint">AniList、MyAnimeList、Telegram、SponsorBlock、DeArrow、AniSkip</string>
     <string name="settings_cat_downloads">下载与存储</string>
     <string name="settings_cat_downloads_hint">存档、位置、章节、图片、移动数据</string>
     <string name="settings_cat_devices">设备、同步与备份</string>
@@ -32,6 +32,9 @@
     <string name="settings_section_video_audio">视频与音频</string>
     <string name="settings_section_library">媒体库</string>
     <string name="settings_section_trackers">追踪服务</string>
+    <string name="settings_section_telegram">Telegram</string>
+    <string name="telegram_channels">Telegram 频道</string>
+    <string name="telegram_channels_hint">用你自己的账号观看、收听和阅读你关注的频道</string>
     <string name="settings_section_transfer">导入与导出</string>
     <string name="settings_transfer_hint">从其他应用导入订阅，或导出到其他应用</string>
     <string name="settings_backup_hint">创建、恢复、自动备份</string>
