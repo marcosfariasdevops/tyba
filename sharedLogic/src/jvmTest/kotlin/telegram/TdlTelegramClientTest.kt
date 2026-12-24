@@ -40,6 +40,13 @@ class TdlTelegramClientTest : TelegramClientContract() {
         ).forEach { (said, refusal) -> assertEquals(refusal, telegramRefusal(said.first, said.second).refusal, said.second) }
     }
 
+    @Test fun aDownloadThatFailsForWantOfRoomSaysSo() {
+        val said = "File download has failed or was canceled"
+        assertEquals(TelegramRefusal.Full, downloadRefusal(400, said, room = 1000, needed = 1001).refusal)
+        assertEquals(TelegramRefusal.Other, downloadRefusal(400, said, room = 1001, needed = 1001).refusal)
+        assertEquals(TelegramRefusal.Channel, downloadRefusal(400, "CHANNEL_PRIVATE", room = 0, needed = 1).refusal)
+    }
+
     @Test fun anErrorNeverCarriesASentenceThatCouldQuoteWhatWasSent() {
         assertEquals("Telegram refused: 400 PHONE_CODE_INVALID", telegramRefusal(400, "PHONE_CODE_INVALID").message)
         assertFalse("5511" in telegramRefusal(400, "Wrong phone number +5511999999999").message.orEmpty())

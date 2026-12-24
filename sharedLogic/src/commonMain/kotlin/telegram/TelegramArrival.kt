@@ -11,6 +11,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.getAndUpdate
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
@@ -39,27 +40,32 @@ internal class TelegramArrivalRules(
     val patience: Duration = 1.minutes,
 )
 
-/** Cuts the media kept on this device once nothing plays from it: what plays is as old as when it was last watched, and would go first. */
+/**
+ * Cuts the media kept on this device once nothing plays from it: what plays is as old as when it was last watched, and would go first. An item
+ * plays from [began] to [ended], also while it tries again after a failure.
+ */
 internal class TelegramLeftovers {
-    private val open = MutableStateFlow(0)
+    private val playing = MutableStateFlow(emptySet<TelegramArrival>())
     private val cutting = Mutex()
 
-    /** Runs [play] with the file [find] looks up in [client], kept until it ends. */
-    suspend fun <T> keep(client: TelegramClient, find: suspend () -> TelegramFile?, play: suspend (TelegramFile?) -> T): T {
-        cutting.withLock { open.update { it + 1 } }
-        try {
-            return play(find())
-        } finally {
-            open.update { it - 1 }
-            withContext(NonCancellable) {
-                // why: a library that closes meanwhile may never answer
-                withTimeoutOrNull(LAST_WORD) {
-                    try {
-                        cutting.withLock { if (open.value == 0) client.trimCache() }
-                    } catch (_: IOException) {
-                        // why: the next run cuts the cache too
-                    }
-                }
+    suspend fun began(item: TelegramArrival) = cutting.withLock { playing.update { it + item } }
+
+    /** Cuts with [client], if there is one; without one the next run does it. */
+    suspend fun ended(item: TelegramArrival, client: TelegramClient? = null) {
+        if (item !in playing.getAndUpdate { it - item } || client == null) return
+        lastWord { cutting.withLock { if (playing.value.isEmpty()) client.trimCache() } }
+    }
+}
+
+/** Runs [ask] also when what asks was cancelled, and lets it fail. */
+private suspend fun lastWord(ask: suspend () -> Unit) {
+    withContext(NonCancellable) {
+        // why: a library that closes meanwhile may never answer
+        withTimeoutOrNull(LAST_WORD) {
+            try {
+                ask()
+            } catch (_: IOException) {
+                // why: the run is over and its requests with it, and the next run cuts the cache too
             }
         }
     }
@@ -106,32 +112,53 @@ internal class TelegramArrival(
     private val starting = Mutex()
     private var keeping: Job? = null
 
+    /** Failures since something last arrived. */
+    @Volatile private var failures = 0
+
     override suspend fun open(range: LongRange): ArrivingReader {
         starting.withLock { if (keeping == null && !now.value.closed) keeping = scope.launch { keep() } }
+        // why: it may have closed in between, with nothing to cancel yet
+        if (now.value.closed) keeping?.cancel()
         return Reader(minOf(range.last + 1, size))
     }
 
     private fun wake() = now.update { it.copy(news = it.news + 1) }
 
     private suspend fun keep() {
-        var failures = 0
-        while (true) {
-            try {
-                telegram.use { client ->
-                    // why: looked up again in every run and after every failure, since what names a file to Telegram expires
-                    leftovers.keep(client, { client.file(channel, message, file) }) { here -> arrive(here) { failures = 0 } }
+        leftovers.began(this)
+        try {
+            while (true) {
+                val wait = try {
+                    telegram.use { client -> arriveIn(client) }
+                } catch (e: IOException) {
+                    pauseAfter(e)
                 }
-            } catch (e: IOException) {
-                now.update { it.copy(file = null) }
-                val wait = pauseAfter(e, ++failures)
-                if (wait == null) {
-                    _progress.update { it.copy(failure = e.told()) }
-                    wake()
-                    return
-                }
-                delay(wait)
+                delay(wait ?: return)
             }
+        } finally {
+            leftovers.ended(this)
         }
+    }
+
+    /** One try, until it fails; returns how long to wait before the next. If this was the last one, the cache is cut while [client] still runs. */
+    private suspend fun arriveIn(client: TelegramClient): Duration? = try {
+        // why: looked up again in every run and after every failure, since what names a file to Telegram expires
+        arrive(client, client.file(channel, message, file))
+    } catch (e: IOException) {
+        pauseAfter(e)
+    } finally {
+        if (now.value.closed || progress.value.failure != null) leftovers.ended(this, client)
+    }
+
+    /** Counts [e] and says how long to wait before the next try; null when it was the last one, which the readers then hear. */
+    private fun pauseAfter(e: IOException): Duration? {
+        now.update { it.copy(file = null) }
+        val wait = pauseAfter(e, ++failures)
+        if (wait == null) {
+            _progress.update { it.copy(failure = e.told()) }
+            wake()
+        }
+        return wait
     }
 
     /** How long to wait after the [failures]th failure in a row, [e]; null when trying again is no use. */
@@ -145,15 +172,21 @@ internal class TelegramArrival(
         }
     }
 
-    private suspend fun arrive(here: TelegramFile?, onProgress: () -> Unit): Nothing {
+    private suspend fun arrive(client: TelegramClient, here: TelegramFile?): Nothing {
         if (here == null || here.size != size) throw TelegramGoneException("This file is not in its Telegram channel any more")
         try {
             coroutineScope {
                 launch {
                     here.arrived.collect { bytes ->
+                        if (bytes > progress.value.arrived) failures = 0
                         _progress.update { it.copy(arrived = bytes) }
                         wake()
                     }
+                }
+                launch {
+                    client.step.first { it.isLast }
+                    // why: a request of a run that is over may never be answered
+                    throw IOException("The run of the library is over")
                 }
                 launch { throw lost.first { it?.file === here }?.error ?: IOException() }
                 now.update { it.copy(file = here) }
@@ -167,22 +200,12 @@ internal class TelegramArrival(
                     fetching = true
                     here.fetch(wanted.range)
                     if (here.ready(wanted.range.first) == 0L) throw IOException("Telegram left out a part of the file")
-                    onProgress()
                     aim.compareAndSet(wanted, null)
                     wake()
                 }
             }
         } finally {
-            withContext(NonCancellable) {
-                // why: a library that closes meanwhile may never answer
-                withTimeoutOrNull(LAST_WORD) {
-                    try {
-                        here.stop()
-                    } catch (_: IOException) {
-                        // why: the run is over, and its requests with it
-                    }
-                }
-            }
+            lastWord { here.stop() }
         }
     }
 
