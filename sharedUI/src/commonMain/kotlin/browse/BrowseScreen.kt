@@ -194,6 +194,8 @@ internal fun BrowseFrame(
         onSearch = { source, q ->
             session.clear()
             session.submit(q, if (source == null) BrowsePlace.Home else BrowsePlace.Source(source))
+            // why: the home asks the picked type's sources alone, and this row says all; after the submit, which narrows the search again when it changes the place
+            if (source == null) session.widened = true
             shell.nav.showBrowseSource(source)
         },
     )
@@ -313,7 +315,7 @@ internal fun BrowseScreen(session: BrowseViewModel, onPlay: (PlayItem) -> Unit) 
 
             else -> {
                 LoadingBar(view.state.loading)
-                TypeHome(view, type, homeGrid, env, shell.nav::showBrowseSource, { shell.nav.openBrowseSection(BrowseSectionRoute(it.sourceKey, it.sectionId)) }, extensions = extensions, device = device)
+                TypeHome(view, type, homeGrid, env, shell.nav::showBrowseSource, { shell.nav.openBrowseSection(BrowseSectionRoute(it.sourceKey, it.sectionId)) }, extensions = extensions, device = device, onManage = { managing = true }.takeIf { view.shelvesCanChange })
             }
         }
     }

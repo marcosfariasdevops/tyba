@@ -98,7 +98,7 @@ fun OfferRow(highlighted: Boolean, onClick: () -> Unit, minHeight: Dp = Sizes.to
         Modifier.bringIntoViewRequester(view).fillMaxWidth().padding(horizontal = Spacing.sm).clip(CircleShape)
             .background(if (highlighted) MaterialTheme.colorScheme.secondaryContainer else Color.Transparent)
             .clickable(onClickLabel = clickLabel, onClick = onClick)
-            .semantics { selected = highlighted }
+            .then(if (highlighted) Modifier.semantics { selected = true } else Modifier)
             .padding(start = Spacing.md).heightIn(min = minHeight),
         verticalAlignment = Alignment.CenterVertically,
     ) {

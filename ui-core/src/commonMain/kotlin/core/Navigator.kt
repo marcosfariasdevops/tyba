@@ -105,7 +105,8 @@ class Navigator(
 
     /** Shows the page of [source] picked from Browse's list of sources, or with null every source: it takes the place of the pages over Browse's own, so Back returns to all sources. */
     fun showBrowseSource(source: String?) = collapsing {
-        stack.switchTo(BrowseRoute)
+        // why: a place left for Browse drops its pushed pages, as when Browse is picked in the nav
+        if (stack.current != BrowseRoute) select(Destination.Browse)
         val page = source?.let(::BrowseSourceRoute)
         if (stack.top != (page ?: BrowseRoute)) {
             stack.popToRoot()

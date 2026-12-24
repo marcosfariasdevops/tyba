@@ -31,6 +31,7 @@ import androidx.compose.material.icons.filled.AutoStories
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.ExpandLess
 import androidx.compose.material.icons.filled.ExpandMore
+import androidx.compose.material.icons.filled.Explore
 import androidx.compose.material.icons.filled.Headphones
 import androidx.compose.material.icons.filled.LiveTv
 import androidx.compose.material.icons.filled.Mic
@@ -95,6 +96,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefStore
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.AdaptiveDialog
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ChipSegment
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.DragGrip
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.EmptyState
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ExtensionIcon
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.GridLayout
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.HorizontalScrollFrame
@@ -597,9 +599,14 @@ internal fun TypeHome(
     onOpenSection: (ShelfPin) -> Unit,
     extensions: ExtensionRepository? = null,
     device: DeviceState? = null,
+    onManage: (() -> Unit)? = null,
 ) {
     val shelves = view.state.shelvesOf(type, view.labels)
     val failed = typeFailedSources(type, view.state.sources)
+    if (onManage != null && shelves.isEmpty() && failed.isEmpty() && !view.state.loading) {
+        EmptyState(Icons.Default.Explore, stringResource(Res.string.browse_manage_hint), actionLabel = stringResource(Res.string.browse_manage), onAction = onManage)
+        return
+    }
     Box(Modifier.fillMaxWidth()) {
         LazyVerticalGrid(GridCells.Fixed(1), Modifier.fillMaxWidth(), grid, contentPadding = PaddingValues(bottom = Spacing.xxl)) {
             if (failed.isNotEmpty()) item(key = "errors", contentType = "errors") { SourceErrors(failed, env, onRetry = view.retrySource, extensions = extensions, device = device) }
