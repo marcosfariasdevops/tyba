@@ -93,6 +93,7 @@ public abstract class TelegramClientContract {
         assertFailsWith<TelegramException> { c.media(1, TelegramMediaKind.VIDEO, "", null, 1) }
         assertFailsWith<TelegramException> { c.media(1, 1) }
         assertFailsWith<TelegramException> { c.picture(1, null) }
+        assertFailsWith<TelegramException> { c.file(1, 1, TELEGRAM_SENT_FILE) }
         c.stop()
     }
 

@@ -87,6 +87,7 @@
     <string name="telegram_refused_wait">Tentativas demais. Tente de novo em %1$s.</string>
     <string name="telegram_refused_many">Tentativas demais. Tente de novo mais tarde.</string>
     <string name="telegram_refused_secret_store">O cofre de segredos deste aparelho não respondeu, então nada foi guardado. Desbloqueie-o e tente de novo.</string>
+    <string name="telegram_refused_full">Não há espaço neste aparelho. Libere espaço e tente de novo.</string>
     <string name="telegram_refused_storage">O que o Telegram guardou neste aparelho não abre. Entre de novo.</string>
     <string name="telegram_refused_no_answer">O Telegram não respondeu. Confira a conexão e tente de novo.</string>
     <string name="telegram_refused_library">O Telegram não abre neste sistema.</string>

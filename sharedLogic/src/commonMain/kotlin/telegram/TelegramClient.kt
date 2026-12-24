@@ -1,5 +1,6 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.telegram
 
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.StateFlow
 import okio.ByteString
 import okio.IOException
@@ -65,6 +66,9 @@ public sealed interface TelegramRefusal {
 
     /** The channel is private now, or the account is not in it. */
     public data object Channel : TelegramRefusal
+
+    /** This device has no room for what arrives. */
+    public data object Full : TelegramRefusal
 
     /** What is stored does not open with the key it was given. */
     public data object Storage : TelegramRefusal
@@ -158,6 +162,15 @@ public interface TelegramClient {
     /** The small picture of a message, or the channel's own without one; null when there is none. It may stay on the device. */
     public suspend fun picture(channel: Long, message: Long?): ByteString?
 
+    /**
+     * The file [file] of a message, one of [TelegramMedia.files], as this run has it; null when it is gone. It stays on the device until
+     * [trimCache] takes it.
+     */
+    public suspend fun file(channel: Long, message: Long, file: Long): TelegramFile?
+
+    /** Deletes the media kept on this device that is too old or too much, the least recently used first. */
+    public suspend fun trimCache()
+
     /** Ends the session at Telegram and returns once it has; the run is over then. */
     public suspend fun signOut()
 
@@ -168,6 +181,26 @@ public interface TelegramClient {
     public fun interface Factory {
         public fun create(): TelegramClient
     }
+}
+
+/** A file of a [TelegramClient]'s run, some of which is on this device. Every request throws [TelegramException] when it is refused or the run is over. */
+public interface TelegramFile {
+    public val size: Long
+
+    /** How many bytes of it are here, now and on each change. */
+    public val arrived: Flow<Long>
+
+    /** How many bytes are here from [position] on without a gap. */
+    public suspend fun ready(position: Long): Long
+
+    /** [count] bytes that are [ready] at [position]. When they are gone from the device after all, it throws and none count as [ready] any more. */
+    public suspend fun read(position: Long, count: Int): ByteArray
+
+    /** Downloads [range] in order and returns once it is here. It ends early, or throws, when another call or [stop] takes its place. It waits for a lost connection. */
+    public suspend fun fetch(range: LongRange)
+
+    /** Stops downloading; what is here stays. */
+    public suspend fun stop()
 }
 
 /** What the platform brings: the clients, how the device is listed, and the [folder] of the session, which no backup of the system may copy. */

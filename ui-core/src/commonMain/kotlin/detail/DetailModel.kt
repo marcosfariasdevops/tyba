@@ -77,6 +77,8 @@ class DetailIdentity(
     val art: DetailArt? = null,
     val rating: ContentRating? = null,
     val ratingPending: Boolean = false,
+    /** Who made it where the content gate also goes by them (`ContentGate.creatorRating`). */
+    val creatorId: String? = null,
     val sourceName: String? = null,
     val creators: List<DetailCreator> = emptyList(),
     val type: ContentType? = null,

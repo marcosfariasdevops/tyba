@@ -11,5 +11,5 @@ import org.koin.dsl.module
 // why: a getter, so each graph gets its own module (see repositoryModule)
 public val telegramModule: Module get() = module {
     single { Telegram(get(), get(), get(BackgroundScope), get(IoDispatcher), getOrNull(), getOrNull()) }
-    single { TelegramSources(get()) } bind BuiltInSources::class
+    single { TelegramSources(get(), getOrNull(), get(BackgroundScope)) } bind BuiltInSources::class
 }

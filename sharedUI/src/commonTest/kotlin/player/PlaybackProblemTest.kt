@@ -1,8 +1,13 @@
 package io.gitlab.marcosfariasdev.tyba.sharedui.player
 
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.telegram.TelegramException
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.telegram.TelegramGoneException
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.telegram.TelegramRefusal
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.telegram.TelegramSignedOutException
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.host
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertNull
 
 class PlaybackProblemTest {
     @Test fun aBotCheckReadsAsBotCheck() {
@@ -25,6 +30,16 @@ class PlaybackProblemTest {
     }
 
     @Test fun detailsDropTheScriptStackAndErrorPrefix() = assertEquals("Sign in to confirm\nyoutube: LOGIN_REQUIRED", errorDetails("Error: Sign in to confirm\nyoutube: LOGIN_REQUIRED\n    at streams (x.js:1:2)\n    at <eval> (call.js:1:17)"))
+
+    @Test fun whatTheAppKnowsIsToldByItsCause() {
+        assertEquals(PlaybackProblem.DISK, playbackProblem(TelegramException(TelegramRefusal.Full)))
+        assertEquals(PlaybackProblem.NETWORK, playbackProblem(TelegramException(TelegramRefusal.NoAnswer)))
+        assertEquals(PlaybackProblem.TELEGRAM_PAUSE, playbackProblem(TelegramException(TelegramRefusal.TooMany(null))))
+        assertEquals(PlaybackProblem.TELEGRAM_ACCOUNT, playbackProblem(TelegramSignedOutException()))
+        assertEquals(PlaybackProblem.UNAVAILABLE, playbackProblem(TelegramGoneException("gone")))
+        assertNull(playbackProblem(TelegramException(TelegramRefusal.Other)))
+        assertNull(playbackProblem(null))
+    }
 
     @Test fun anythingElseIsOther() = assertEquals(PlaybackProblem.OTHER, playbackProblem("extractor returned no streams"))
 }

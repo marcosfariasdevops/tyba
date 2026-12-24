@@ -119,9 +119,9 @@ import org.jetbrains.compose.resources.stringResource
 fun DetailIdentity.visibility(): ContentVisibility {
     val gate = LocalContentGate.current
     val key = source.orEmpty()
-    val now = gate.visibility(key, gate.ratingOf(this))
+    val now = gate.visibility(key, gate.ratingOf(this), creatorId)
     // why: a guess masks and never hides, or a safe page would flash the gate's empty state on every load
-    return if (now == ContentVisibility.HIDE && gate.visibility(key, rating) != ContentVisibility.HIDE) ContentVisibility.BLUR else now
+    return if (now == ContentVisibility.HIDE && gate.visibility(key, rating, creatorId) != ContentVisibility.HIDE) ContentVisibility.BLUR else now
 }
 
 /**

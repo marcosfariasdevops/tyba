@@ -53,19 +53,26 @@ import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import okio.ByteString
+import okio.Path
 import okio.Path.Companion.toPath
+import kotlin.concurrent.Volatile
 import kotlin.time.Duration.Companion.days
 import kotlin.time.Duration.Companion.seconds
 
@@ -88,6 +95,13 @@ private const val MESSAGES_AT_ONCE = 100
 
 // why: TDLib keeps the number a message has at Telegram above 20 bits of its own
 private const val SERVER_ID_SHIFT = 20
+
+// why: TDLib counts the parts of a file that its own cleanup deleted until it is told to forget them (TDLib, FileManager.cpp)
+private const val PARTS_GONE = "Failed to read the file"
+private const val H264 = "h264"
+
+// why: TDLib's highest, so what plays comes before the pictures of a list
+private const val PLAYING = 32
 private val NO_CHANNEL = setOf("Chat not found", "Can't access the chat")
 private val ERROR_NAME = Regex("[A-Z][A-Z0-9_]*")
 private val WAIT_SECONDS = Regex("""(?:retry after |FLOOD_WAIT_)(\d+)""")
@@ -95,12 +109,17 @@ private val WAIT_SECONDS = Regex("""(?:retry after |FLOOD_WAIT_)(\d+)""")
 /** [TelegramClient] on TDLib, through tdl-coroutines: the only file that knows either (ADR 0029). */
 public class TdlTelegramClient private constructor(
     private val client: TdlClient,
+    /** How many bytes still fit in a folder. */
+    private val room: (Path) -> Long,
     dispatcher: CoroutineDispatcher = Dispatchers.Default,
     private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
 ) : TelegramClient {
     private val scope = CoroutineScope(SupervisorJob() + dispatcher)
     override val step: MutableStateFlow<TelegramStep> = MutableStateFlow(TelegramStep.Starting)
     private var opened = false
+
+    /** Where TDLib keeps the media. */
+    @Volatile private var files = "".toPath()
 
     /** True once TDLib gives the session up, asked to or because Telegram ended it; it closes the same way when it only stops. */
     private var ending = false
@@ -124,10 +143,11 @@ public class TdlTelegramClient private constructor(
         // answers it first, so it goes before them and is not waited for: waiting never ends
         val offline = scope.async(start = CoroutineStart.UNDISPATCHED) { client.setNetworkType(NetworkTypeNone()) }
         opened = true
+        files = setup.folder / "files"
         client.setTdlibParameters(
             useTestDc = false,
             databaseDirectory = (setup.folder / "database").toString(),
-            filesDirectory = (setup.folder / "files").toString(),
+            filesDirectory = files.toString(),
             databaseEncryptionKey = setup.storageKey,
             useFileDatabase = true,
             // why: it would keep every chat of the account on this device, and only the picked channels may stay (ADR 0029)
@@ -149,18 +169,23 @@ public class TdlTelegramClient private constructor(
         client.setOption("use_storage_optimizer", OptionValueBoolean(true)).orThrow()
         changeRoute(route)
         scope.launch { stayBehindTheProxy() }
-        scope.launch { trimTheCache() }
+        firstTrim = scope.launch {
+            // why: TDLib does this by itself only some minutes into a run and once a day, and most runs here are shorter
+            step.first { it == TelegramStep.SignedIn }
+            trimCache()
+        }
     }
 
-    // why: TDLib does this by itself only some minutes into a run and once a day, and most runs here are shorter. It also spares pictures unless they are named
-    private suspend fun trimTheCache() {
-        step.first { it == TelegramStep.SignedIn }
+    /** The cut every run starts with. */
+    @Volatile private var firstTrim: Job? = null
+
+    override suspend fun trimCache() {
         client.optimizeStorage(
             size = CACHE_BYTES,
             ttl = CACHE_AGE.inWholeSeconds.toInt(),
             count = -1,
             immunityDelay = 0,
-            // why: TDLib counts a file that is still in parts as of no type
+            // why: TDLib spares pictures unless they are named, and counts a file that is still in parts as of no type
             fileTypes = arrayOf(FileTypeNone(), FileTypeVideo(), FileTypeAudio(), FileTypeDocument(), FileTypeThumbnail(), FileTypeProfilePhoto()),
             chatIds = LongArray(0),
             excludeChatIds = LongArray(0),
@@ -304,12 +329,58 @@ public class TdlTelegramClient private constructor(
             publishedAtMillis = message.date * 1000L,
             sensitive = sensitive || message.restrictionInfo?.hasSensitiveContent == true,
             hasPicture = pictureFile(message.content) != null,
+            files = filesOf(message.content).map { it.first },
         )
         return when (val content = message.content) {
             is MessageVideo -> content.video.run { base.copy(kind = TelegramMediaKind.VIDEO, caption = content.caption.text, fileName = fileName, mimeType = mimeType, durationSeconds = duration) }
             is MessageAudio -> content.audio.run { base.copy(kind = TelegramMediaKind.AUDIO, caption = content.caption.text, fileName = fileName, mimeType = mimeType, title = title, performer = performer, durationSeconds = duration) }
             is MessageDocument -> content.document.run { base.copy(caption = content.caption.text, fileName = fileName, mimeType = mimeType) }
             else -> null
+        }
+    }
+
+    /** The files [content] can be played from, each with TDLib's: as it was sent, then one for each other height. */
+    private fun filesOf(content: MessageContent): List<Pair<TelegramMediaFile, File>> = when (content) {
+        is MessageVideo -> {
+            val sent = content.video.run { TelegramMediaFile(TELEGRAM_SENT_FILE, video.size, minOf(width, height).takeIf { it > 0 }, mimeType) to video }
+            // why: the same height comes in several codecs, and every device decodes H.264
+            val others = content.alternativeVideos.sortedBy { it.codec != H264 }.map { TelegramMediaFile(it.id, it.video.size, minOf(it.width, it.height), "video/mp4") to it.video }
+            (listOf(sent) + others).distinctBy { it.first.height }
+        }
+
+        is MessageAudio -> listOf(content.audio.run { TelegramMediaFile(TELEGRAM_SENT_FILE, audio.size, mimeType = mimeType) to audio })
+
+        is MessageDocument -> listOf(content.document.run { TelegramMediaFile(TELEGRAM_SENT_FILE, document.size, mimeType = mimeType) to document })
+
+        else -> emptyList()
+    }.filter { it.first.size > 0 }
+
+    override suspend fun file(channel: Long, message: Long, file: Long): TelegramFile? {
+        // why: it could take a part of this file from an earlier watch while it is read
+        if (step.value == TelegramStep.SignedIn) firstTrim?.join()
+        chat(channel)
+        return message(channel, message)?.let { filesOf(it.content) }?.firstOrNull { it.first.id == file }?.let { TdlFile(it.second) }
+    }
+
+    private inner class TdlFile(private val found: File) : TelegramFile {
+        override val size: Long get() = found.size
+        override val arrived: Flow<Long> = client.fileUpdates.map { it.file }.filter { it.id == found.id }.map { it.local.downloadedSize }.onStart { emit(found.local.downloadedSize) }
+
+        override suspend fun ready(position: Long): Long = client.getFileDownloadedPrefixSize(found.id, position).orThrow().size
+
+        override suspend fun read(position: Long, count: Int): ByteArray = client.readFilePart(found.id, position, count.toLong()).let {
+            if (it is TdlResult.Failure && it.message == PARTS_GONE) forget(found)
+            it.orThrow().data
+        }
+
+        override suspend fun fetch(range: LongRange) {
+            val count = range.last - range.first + 1
+            val answer = client.downloadFile(found.id, priority = PLAYING, offset = range.first, limit = count, synchronous = true)
+            if (answer is TdlResult.Failure) throw downloadRefusal(answer.code, answer.message, withContext(ioDispatcher) { room(files) }, count)
+        }
+
+        override suspend fun stop() {
+            client.cancelDownloadFile(found.id, onlyIfPending = false)
         }
     }
 
@@ -338,10 +409,14 @@ public class TdlTelegramClient private constructor(
         withContext(NonCancellable) {
             // why: a library that closes meanwhile may never answer, and its files go with a sign-out
             withTimeoutOrNull(STOP_WAIT) {
-                client.cancelDownloadFile(file.id, onlyIfPending = false)
-                client.deleteFile(file.id)
+                forget(file)
             }
         }
+    }
+
+    private suspend fun forget(file: File) {
+        client.cancelDownloadFile(file.id, onlyIfPending = false)
+        client.deleteFile(file.id)
     }
 
     override suspend fun signOut() {
@@ -398,9 +473,10 @@ public class TdlTelegramClient private constructor(
         else -> 0
     }
 
-    public companion object Factory : TelegramClient.Factory {
+    /** Makes the clients; [room] says how many bytes still fit in a folder, which each platform asks in its own way. */
+    public class Factory(private val room: (Path) -> Long) : TelegramClient.Factory {
         override fun create(): TelegramClient = try {
-            TdlTelegramClient(TdlClient.create())
+            TdlTelegramClient(TdlClient.create(), room)
         } catch (e: LinkageError) {
             // why: a Linux without OpenSSL 3 or with an older glibc, or a system the library has no build for, must not take the app down
             throw TelegramException(TelegramRefusal.NoLibrary, name = e::class.simpleName.orEmpty())
@@ -413,6 +489,12 @@ public class TdlTelegramClient private constructor(
 private fun <T> TdlResult<T>.orThrow(): T = when (this) {
     is TdlResult.Success -> result
     is TdlResult.Failure -> throw telegramRefusal(code, message)
+}
+
+/** Why a download of [needed] bytes failed with [room] bytes left on the device: TDLib says the same whatever the cause. */
+internal fun downloadRefusal(code: Int, text: String, room: Long, needed: Long): TelegramException {
+    val said = telegramRefusal(code, text)
+    return if (said.refusal == TelegramRefusal.Other && room < needed) TelegramException(TelegramRefusal.Full, code) else said
 }
 
 /** TDLib's [code] and [text] in the app's words. Only an error's name goes on: a sentence of TDLib could quote what was sent. */

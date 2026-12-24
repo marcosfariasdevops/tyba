@@ -49,6 +49,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.SocketLoopbackProxies
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.Tunnel
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.TunnelControl
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.networkModule
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.FakeFileServer
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.FileServer
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.playlists.PlaylistRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.queue.QueueRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.reader.WorkReaderSettings
@@ -209,6 +211,7 @@ public fun TestGraph(
     loopbackProxies: LoopbackProxies? = null,
     telegramHost: TelegramHost? = null,
     loopbackSocks: LoopbackSocks? = null,
+    fileServer: FileServer = FakeFileServer(),
     builtInSources: List<BuiltInSources> = emptyList(),
 ): TestGraph {
     val prefs = PrefStore(db, scope, secretVault)
@@ -252,6 +255,7 @@ public fun TestGraph(
                     single<LoopbackProxies> { loopbackProxies ?: if (networkEngine === OkHttpNetworkEngine) SocketLoopbackProxies(get()) else FakeLoopbackProxies() }
                     telegramHost?.let { t -> single<TelegramHost> { t } }
                     loopbackSocks?.let { s -> single<LoopbackSocks> { s } }
+                    single<FileServer> { fileServer }
                     tunnel?.let { t -> single<Tunnel> { t } }
                     relayPeers?.let { r -> single<RelayPeers> { r } }
                     // why: named by their place, since the tests' providers share one type and a second definition of it would replace the first
@@ -282,6 +286,7 @@ public fun testGraph(
     loopbackProxies: LoopbackProxies? = null,
     telegramHost: TelegramHost? = null,
     loopbackSocks: LoopbackSocks? = null,
+    fileServer: FileServer = FakeFileServer(),
     builtInSources: List<BuiltInSources> = emptyList(),
 ): TestGraph = TestGraph(
     db,
@@ -301,5 +306,6 @@ public fun testGraph(
     loopbackProxies = loopbackProxies,
     telegramHost = telegramHost,
     loopbackSocks = loopbackSocks,
+    fileServer = fileServer,
     builtInSources = builtInSources,
 )

@@ -60,6 +60,12 @@ internal class ServedDataSource(private val files: Media3Files) : BaseDataSource
     private var reader: ArrivingReader? = null
     private var position = 0L
     private var remaining = 0L
+    private var started = false
+
+    /** What was read and not given yet: Media3 often asks for a few bytes at a time. */
+    private val chunk = ByteArray(CHUNK)
+    private var given = 0
+    private var held = 0
 
     override fun getUri(): Uri? = uri
 
@@ -72,7 +78,9 @@ internal class ServedDataSource(private val files: Media3Files) : BaseDataSource
         uri = dataSpec.uri
         position = dataSpec.position
         remaining = if (dataSpec.length == C.LENGTH_UNSET.toLong()) left else minOf(left, dataSpec.length)
-        if (remaining > 0) reader = waiting(found) { found.file.open(position until position + remaining) }
+        // why: kept inside, so a reader that came just as the wait was stopped is still closed
+        if (remaining > 0) waiting(found) { reader = found.file.open(position until position + remaining) }
+        started = true
         transferStarted(dataSpec)
         return remaining
     }
@@ -82,10 +90,15 @@ internal class ServedDataSource(private val files: Media3Files) : BaseDataSource
         val from = reader
         val now = item
         if (remaining == 0L || from == null || now == null) return C.RESULT_END_OF_INPUT
-        val chunk = ByteArray(minOf(length.toLong(), remaining, CHUNK.toLong()).toInt())
-        val read = waiting(now) { from.read(position, chunk) }
-        if (read <= 0) throw EOFException("the file ended before its size")
-        chunk.copyInto(buffer, offset, 0, read)
+        if (given == held) {
+            given = 0
+            held = 0
+            held = waiting(now) { from.read(position, chunk) }.coerceAtLeast(0)
+            if (held == 0) throw EOFException("the file ended before its size")
+        }
+        val read = minOf(length.toLong(), remaining, (held - given).toLong()).toInt()
+        chunk.copyInto(buffer, offset, given, given + read)
+        given += read
         position += read
         remaining -= read
         bytesTransferred(read)
@@ -102,11 +115,13 @@ internal class ServedDataSource(private val files: Media3Files) : BaseDataSource
     }
 
     override fun close() {
-        val open = item != null
         reader?.close()
         reader = null
         item = null
         uri = null
-        if (open) transferEnded()
+        given = 0
+        held = 0
+        if (started) transferEnded()
+        started = false
     }
 }
