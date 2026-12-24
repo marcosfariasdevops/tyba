@@ -58,6 +58,9 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.testBrowseViewModel
 import io.gitlab.marcosfariasdev.tyba.sharedui.testGraph
 import io.gitlab.marcosfariasdev.tyba.sharedui.testShell
 import io.gitlab.marcosfariasdev.tyba.testing.TestGraph
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -73,7 +76,6 @@ class BrowseSourcesTest : UiTest() {
     private val rows = SourceRows(
         listOf(SourceRow("p1", "Pinned one"), SourceRow("p2", "Pinned two"), SourceRow("p3", "Pinned three")),
         listOf(SourceRow("a", "Alpha"), SourceRow("s", "Setup", SourceTrouble.SETUP), SourceRow("f", "Failed", SourceTrouble.FAILED)),
-        count = 28,
     )
 
     // why: "gone" is a pin of a source that is not listed, which a move among the listed ones steps over
@@ -92,7 +94,7 @@ class BrowseSourcesTest : UiTest() {
 
     @Test fun allSourcesHasTheirNumberAndARowOpensItsSource() = runComposeUiTest(400, 900) {
         show()
-        onNode(hasText("All sources") and hasText("28")).assertIsSelected()
+        onNode(hasText("All sources") and hasText("6")).assertIsSelected()
         onNodeWithText("Alpha").assertIsNotSelected()
         onNodeWithText("Alpha").performClick()
         onNodeWithText("All sources").performClick()
@@ -194,10 +196,15 @@ class BrowseSourcesTest : UiTest() {
         waitForIdle()
         onAllNodes(hasSetTextAction()).onLast().performTextInput("cats")
         waitForIdle()
+        // why: the sources of the test do not run, so each round names the ones it asked in its failures
+        val rounds = mutableListOf<Set<String>>()
+        val listening = CoroutineScope(Dispatchers.Unconfined).launch { session.field.search.state.collect { s -> s.failedCauses.keys.takeIf { it.isNotEmpty() && it != rounds.lastOrNull() }?.let { rounds += it } } }
         onAllNodesWithText("All sources").onLast().performClick()
         waitForIdle()
+        listening.cancel()
         assertEquals("cats", session.field.submitted)
         assertTrue(session.field.widened)
+        assertEquals(listOf(setOf("one", "two")), rounds.toList(), "each source is asked once, in one round")
     }
 
     @Test fun thePaneStaysWhileTheSourcesPageOpensBesideIt() = runComposeUiTest(1000, 800) {

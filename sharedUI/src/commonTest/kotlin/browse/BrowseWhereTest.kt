@@ -120,39 +120,27 @@ class BrowseWhereTest {
 
     @Test fun theListOfSourcesHasThePinnedOnesInTheUsersOrderThenTheRestByName() {
         val called = mapOf("tube" to "tube", "manga" to "Zine", "mixed" to "Alpha", "blind" to "beta")
-        val rows = sourceRows(null, all + installed("blind"), state(emptyList()), called, listOf("tube", "gone", "manga"), open = null)
+        val rows = sourceRows(all + installed("blind"), state(emptyList()), called, listOf("tube", "gone", "manga"))
         assertEquals(listOf("tube", "Zine"), names(rows.pinned))
         assertEquals(listOf("Alpha", "beta"), names(rows.others))
         assertEquals(4, rows.count)
     }
 
-    @Test fun aPickedTypeListsItsSourcesAndTheOnesThatNeverSayWhatTheyOffer() {
-        val rows = sourceRows(ContentType.VIDEO, all + installed("blind", setOf(Capability.SEARCH)), state(emptyList()), emptyMap(), emptyList(), open = null)
-        assertEquals(listOf("blind", "mixed", "tube"), names(rows.others))
-        assertEquals(3, rows.count)
-    }
-
-    @Test fun aSourceStillLoadingWithNoTypeWaitsOutOfThePickedTypesList() {
-        val quiet = CatalogSource("quiet", emptySet(), null, null)
-        val loading = CatalogState(listOf(tube, quiet), listOf(ContentType.VIDEO), emptyList(), hidden = false, loading = true)
-        fun listed(s: CatalogState) = names(sourceRows(ContentType.VIDEO, listOf(installed("tube"), installed("quiet")), s, emptyMap(), emptyList(), null).others)
-        assertEquals(listOf("tube"), listed(loading))
-        assertEquals(listOf("quiet", "tube"), listed(loading.copy(loading = false)))
-    }
-
-    @Test fun theOpenSourceIsListedWhateverItOffersAndIsNotCounted() {
-        val rows = sourceRows(ContentType.VIDEO, all, state(emptyList()), emptyMap(), emptyList(), open = "manga")
-        assertEquals(listOf("manga", "mixed", "tube"), names(rows.others))
-        assertEquals(2, rows.count)
+    @Test fun aSourceIsListedWhateverItOffersAndWhileItsSectionsLoad() {
+        val loading = CatalogState(listOf(tube, CatalogSource("quiet", emptySet(), null, null)), listOf(ContentType.VIDEO), emptyList(), hidden = false, loading = true)
+        val rows = sourceRows(all + installed("quiet"), loading, emptyMap(), listOf("manga"))
+        assertEquals(listOf("manga"), names(rows.pinned))
+        assertEquals(listOf("mixed", "quiet", "tube"), names(rows.others))
+        assertEquals(4, rows.count)
     }
 
     @Test fun aSourceWithNeitherFeedsNorSearchIsNotListed() {
-        assertEquals(0, sourceRows(null, listOf(installed("silent", emptySet())), state(emptyList()), emptyMap(), emptyList(), null).count)
+        assertEquals(0, sourceRows(listOf(installed("silent", emptySet())), state(emptyList()), emptyMap(), emptyList()).count)
     }
 
     @Test fun aRowSaysWhetherItsSourceNeedsSetupOrFailed() {
         val sources = listOf(CatalogSource("setup", emptySet(), null, "not configured", needsSetup = true), CatalogSource("down", emptySet(), null, "HTTP 503"), tube)
-        val rows = sourceRows(null, sources.map { installed(it.key) }, CatalogState(sources, emptyList(), emptyList(), hidden = false), emptyMap(), emptyList(), null)
+        val rows = sourceRows(sources.map { installed(it.key) }, CatalogState(sources, emptyList(), emptyList(), hidden = false), emptyMap(), emptyList())
         assertEquals(listOf("down" to SourceTrouble.FAILED, "setup" to SourceTrouble.SETUP, "tube" to null), rows.others.map { it.name to it.trouble })
     }
 
