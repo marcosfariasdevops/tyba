@@ -8,10 +8,10 @@ import kotlin.time.Duration.Companion.seconds
 internal class MalTracker(private val api: (clientId: String) -> MalClient, private val clock: () -> Long) : Tracker {
     override val pace: Duration = 1.seconds
 
-    override fun signIn(client: TrackerClient): TrackerSignIn = object : TrackerSignIn {
+    override fun signIn(clientId: String): TrackerSignIn = object : TrackerSignIn {
         private val verifier = pkceVerifier()
         private val state = pkceVerifier()
-        override val page: String = malAuthorizeUrl(client.clientId, client.redirect, verifier, state)
+        override val page: String = malAuthorizeUrl(clientId, verifier, state)
 
         override fun answer(redirect: String): TrackerAnswer? {
             val query = Url(redirect).parameters
@@ -19,9 +19,9 @@ internal class MalTracker(private val api: (clientId: String) -> MalClient, priv
             if (query["code"] == null) return null
             val code = malCodeFrom(redirect, state) ?: return TrackerAnswer.Invalid("wrong state")
             return TrackerAnswer.Granted {
-                val mal = api(client.clientId)
-                val tokens = mal.exchange(code, verifier, client.redirect, clock())
-                TrackerAccount(tokens.access, tokens.refresh, tokens.expiresAtMillis, mal.userName(tokens.access), client.clientId)
+                val mal = api(clientId)
+                val tokens = mal.exchange(code, verifier, TRACKER_REDIRECT, clock())
+                TrackerAccount(tokens.access, tokens.refresh, tokens.expiresAtMillis, mal.userName(tokens.access), clientId)
             }
         }
     }

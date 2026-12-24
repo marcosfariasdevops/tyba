@@ -35,12 +35,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.TunnelState
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefStore
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.stream.StreamRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.subscriptions.SubscriptionRepository
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.LoopbackRedirect
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.TrackerClient
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.TrackerConfig
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.TrackerLogin
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.TrackerLoginResult
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.TrackerService
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.TrackerSignIns
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.updates.ChannelUpdate
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.updates.SourceOverview
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.PlayerPlatform
@@ -70,12 +65,11 @@ class SettingsViewModel(
     private val extensions: ExtensionRepository,
     private val history: HistoryRepository,
     private val tunnel: TunnelControl,
-    private val trackerLogin: TrackerLogin,
     device: DeviceState,
     override val networkPreferences: NetworkPreferences,
     override val tunnelProviders: TunnelProviders,
     override val lockSecrets: LockSecrets,
-    override val trackers: TrackerConfig,
+    override val trackerSignIns: TrackerSignIns,
     private val downloads: DownloadManager,
     private val books: LocalBookRepository,
     private val platform: PlayerPlatform,
@@ -131,14 +125,6 @@ class SettingsViewModel(
     override suspend fun unhide(key: SubKey) = channels.unhide(key)
 
     override suspend fun setLinkDomainTrusted(domain: String, trusted: Boolean) = gatekeeper.setLinkDomainTrusted(domain, trusted)
-
-    override fun cancelTrackerLogin(service: TrackerService) = trackerLogin.cancel(service)
-
-    override fun beginTrackerLogin(service: TrackerService, client: TrackerClient): String = trackerLogin.begin(service, client)
-
-    override fun openTrackerRedirect(): LoopbackRedirect = trackerLogin.openRedirect()
-
-    override suspend fun completeTrackerLogin(redirectUrl: String): TrackerLoginResult = trackerLogin.complete(redirectUrl)
 
     override suspend fun openFile(name: String, bytes: ByteArray): ImportOutcome = backup.openFile(name, bytes)
 

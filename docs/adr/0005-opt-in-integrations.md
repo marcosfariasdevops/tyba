@@ -10,15 +10,18 @@ Several public services help with media without being content sources: SponsorBl
 - The settings text states what each one sends.
 - Where an API offers a hash-prefix endpoint, only the prefix leaves the device; the one that cannot says so.
 - Trackers are write-only: nothing a tracker holds is read back, and tokens stay on the device.
+- Each person signs in to a tracker with a client of their own, whose id they paste once. The project registers none, and never asks for a client secret.
 
 The specification, with default servers and keys, is in [docs/extensions.md](../extensions.md).
 
 ## Alternatives
 - **One extension per service:** a new capability and settings UI for two calls.
 - **Always-on with an opt-out:** tells servers what the user watches before they chose.
+- **One client registered by the project:** both services tie a client to one redirect per platform and one owner, so every fork and self-built copy would share, or lack, the project's.
 - **Two-way tracker sync:** no clear owner of conflicting data.
 
 ## Consequences
 - Core holds YouTube URL parsing and small JSON clients; a server API change is an app release.
 - Turning an integration on tells its server what the user browses or watches.
-- A build without client ids has no tracker login.
+- The first sign-in to a tracker takes a visit to its developer page.
+- The sign-in comes back over plain HTTP on the loopback address. The app holds the port on both loopback addresses before the page opens and while it waits, so another program that has either makes the sign-in fail instead of receiving the answer. Once it stops waiting, a page still open in the browser reaches whoever holds the port then.

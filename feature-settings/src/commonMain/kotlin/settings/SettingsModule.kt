@@ -9,9 +9,10 @@ import org.koin.core.module.Module
 import org.koin.core.module.dsl.viewModel
 import org.koin.dsl.module
 
-/** Settings' Koin module (ADR 0002): the Settings destination's ViewModel and the tunnel providers it signs in to. */
+/** Settings' Koin module (ADR 0002): the ViewModels of the Settings destination and of a tracker's Client ID page, and the tunnel providers it signs in to. */
 val settingsModule: Module = module {
     factory { TunnelProviders(get(), get(), get(Clock), get<AppNetwork>().outsideTunnelHttp) }
+    viewModel { params -> TrackerKeyViewModel(params.get(), get(), get()) }
     // why: the background scope, the clock and the IO dispatcher are qualified definitions, which viewModelOf cannot tell apart
     viewModel {
         SettingsViewModel(
@@ -27,12 +28,11 @@ val settingsModule: Module = module {
             extensions = get(),
             history = get(),
             tunnel = get(),
-            trackerLogin = get(),
             device = get(),
             networkPreferences = get(),
             tunnelProviders = get(),
             lockSecrets = get(),
-            trackers = get(),
+            trackerSignIns = get(),
             downloads = get(),
             books = get(),
             platform = get(),
