@@ -93,7 +93,7 @@ public interface ExtensionRepository {
     public suspend fun removeGrant(extensionId: String, domain: String)
 
     /** The runtime of [extensionId] (one of its sources, [sourceId]); null when it is not installed. Throws [ExtensionUnloadable] when this app no longer loads it. */
-    public suspend fun openRuntime(extensionId: String, sourceId: String? = null): ExtensionRuntime?
+    public suspend fun openRuntime(extensionId: String, sourceId: String? = null): QuickJsRuntime?
 
     /** The pace set for [extensionId] on this device. */
     public suspend fun rateLimitOf(extensionId: String): RateLimit
@@ -299,7 +299,7 @@ public class RoomExtensionRepository(
 
     override suspend fun removeGrant(extensionId: String, domain: String): Unit = db.extensions().removeGrant(extensionId, normalizeDomain(domain))
 
-    override suspend fun openRuntime(extensionId: String, sourceId: String?): ExtensionRuntime? {
+    override suspend fun openRuntime(extensionId: String, sourceId: String?): QuickJsRuntime? {
         val dao = db.extensions()
         // why: a store's writes are fire-and-forget, so wait for them or a new runtime reads stale values
         storeWrites.await()

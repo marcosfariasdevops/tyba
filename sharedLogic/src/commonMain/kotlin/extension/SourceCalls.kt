@@ -2,6 +2,8 @@ package io.gitlab.marcosfariasdev.tyba.sharedlogic.extension
 
 import androidx.room.immediateTransaction
 import androidx.room.useWriterConnection
+import io.gitlab.marcosfariasdev.tyba.extensionapi.Audience
+import io.gitlab.marcosfariasdev.tyba.extensionapi.Capability
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Detail
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Item
 import io.gitlab.marcosfariasdev.tyba.extensionapi.LocalizedText
@@ -33,10 +35,11 @@ import kotlinx.coroutines.flow.Flow
 
 /**
  * Calls to a source's runtime (docs/extensions.md), the page cache in front of them (docs/network.md) and the source's refresh stats.
- * Koin holds one; the library builds it over its extensions, source relay and titles reload while the split from it goes on (#724).
+ * The source's id picks who answers: [builtIns] for one of the app's own ([isBuiltInSource]), else an installed extension. Koin holds one.
  */
 public class SourceCalls internal constructor(
-    @PublishedApi internal val extensions: ExtensionRepository,
+    private val extensions: ExtensionRepository,
+    private val builtIns: BuiltInSourceRegistry,
     @PublishedApi internal val relay: SourceRelay,
     private val cache: ChannelCacheDao,
     private val db: TybaDatabase,
@@ -47,32 +50,54 @@ public class SourceCalls internal constructor(
 ) {
     private val variants: TextVariantDao get() = db.textVariants()
 
+    /** The runtime of [source], one of its sources with [sourceId]; null when there is no such extension or built-in source. */
+    @PublishedApi
+    internal suspend fun open(source: String, sourceId: String?): ExtensionRuntime? = if (isBuiltInSource(source)) builtIns.open(source, sourceId) else extensions.openRuntime(source, sourceId)
+
     /**
-     * Hooks a runtime opened for [source] (under [sourceId]) to the host's text picking (ADR 0026): raw results are seeded into the variant
-     * cache and then passed through [chooseText] before any caller sees or stores them.
+     * [rt], opened for [source] (under [sourceId]), with the host's text picking (ADR 0026): raw results are seeded into the variant cache and
+     * then passed through [chooseText] before any caller sees or stores them. A built-in source gets the user's [ContentFilter] here too, which
+     * an extension's runtime has since it was loaded.
      */
     @PublishedApi
-    internal suspend fun prepare(rt: ExtensionRuntime, source: String, sourceId: String?) {
+    internal suspend fun prepare(rt: ExtensionRuntime, source: String, sourceId: String?): ExtensionRuntime {
         val appTag = deviceLanguageTag()
         val kept = keptLanguagesFor(prefs.prefValue(KeptLanguagesPref), appTag)
         val key = normalizedSourceKey(source, sourceId)
-        rt.onItems = { items -> pickItems(key, kept, items) }
-        rt.onDetail = { detail -> pickDetail(key, kept, detail) }
-        rt.onSeries = { series -> pickSeries(key, kept, series) }
+        val onItems: suspend (List<Item>) -> List<Item> = { items -> pickItems(key, kept, items) }
+        val onDetail: suspend (Detail) -> Detail = { detail -> pickDetail(key, kept, detail) }
+        val onSeries: suspend (Series) -> Series = { series -> pickSeries(key, kept, series) }
+        if (rt is QuickJsRuntime) {
+            rt.onItems = onItems
+            rt.onDetail = onDetail
+            rt.onSeries = onSeries
+            return rt
+        }
+        val filter = ContentFilter(
+            maxRating = prefs.prefValue(MaxContentRatingPref),
+            // why: a source taken away since it was opened counts as the strictest
+            audience = builtIns.of(source).pick(sourceId)?.audience ?: Audience.ADULT,
+            readingLanguages = readingLanguagesFor(prefs.prefValue(ReadingLanguagesPref), appTag),
+        )
+        return HostedBuiltIn(rt, filter, onItems, onDetail, onSeries)
+    }
+
+    /** What [source] says it offers, [sourceId] when it names one of its sources; empty when it is not there or its stored manifest no longer decodes. */
+    internal suspend fun capabilitiesOf(source: String, sourceId: String? = null): Set<Capability> = if (isBuiltInSource(source)) {
+        builtIns.of(source).filter { sourceId == null || it.sourceId == sourceId }.flatMapTo(HashSet()) { it.capabilities }
+    } else {
+        db.extensions().installed(source)?.manifestOrNull()?.capabilitiesOf(sourceId).orEmpty()
     }
 
     /**
-     * Runs [block] on [source]'s runtime, opened for this call and closed after (also on failure or cancellation). Not installed: throws [notInstalled].
+     * Runs [block] on [source]'s runtime, opened for this call and closed after (also on failure or cancellation). Not there: throws [notInstalled].
      * A failure that looks like a block runs [block] once more through a paired device ([SourceRelay.reroute]).
      */
     public suspend inline fun <T> callSource(source: String, sourceId: String? = null, block: (ExtensionRuntime) -> T): T {
         val watch = relay.watch(source)
         while (true) {
             runCatchingExceptions {
-                (extensions.openRuntime(source, sourceId) ?: throw notInstalled(source)).use { rt ->
-                    prepare(rt, source, sourceId)
-                    block(rt)
-                }.also { relay.succeeded(watch) }
+                (open(source, sourceId) ?: throw notInstalled(source)).use { rt -> block(prepare(rt, source, sourceId)) }.also { relay.succeeded(watch) }
             }.fold(
                 onSuccess = { return it },
                 // why: the failure is reported, never fatal here; a cancellation is not caught
@@ -81,15 +106,12 @@ public class SourceCalls internal constructor(
         }
     }
 
-    /** Like [callSource]; null when [source] is not installed or no longer loads ([ExtensionUnloadable]). Any other failure to open, or one inside [block], still throws. */
+    /** Like [callSource]; null when [source] is not there or no longer loads ([ExtensionUnloadable]). Any other failure to open, or one inside [block], still throws. */
     public suspend inline fun <T> callSourceOrNull(source: String, sourceId: String? = null, block: (ExtensionRuntime) -> T): T? {
         val watch = relay.watch(source)
         while (true) {
             runCatchingExceptions {
-                extensions.openRuntime(source, sourceId)?.use { rt ->
-                    prepare(rt, source, sourceId)
-                    block(rt)
-                }.also { relay.succeeded(watch) }
+                open(source, sourceId)?.use { rt -> block(prepare(rt, source, sourceId)) }.also { relay.succeeded(watch) }
             }.fold(
                 onSuccess = { return it },
                 onFailure = { e ->
@@ -117,7 +139,7 @@ public class SourceCalls internal constructor(
         each: suspend (ExtensionRuntime, K) -> Unit,
     ) {
         // why: a batch runs from the scheduled feed refresh, so what one item's script throws, an Error from the engine included (a stack overflow, a class that does not link), is that item's failure: an Error that left would end every refresh
-        val rt = runCatchingContained { extensions.openRuntime(source) }.getOrElse { e ->
+        val opened = runCatchingContained { open(source, null) }.getOrElse { e ->
             // why: the failure is reported, never fatal here; a cancellation is not caught
             CrashReports.error("extension", e)
             val failed = CallOutcome.Failed(e.errorText(), e)
@@ -125,12 +147,12 @@ public class SourceCalls internal constructor(
             if (e.isFatal()) throw e
             return
         }
-        if (rt == null) {
+        if (opened == null) {
             for (k in items) onOutcome(k, CallOutcome.NotInstalled)
             return
         }
-        rt.use {
-            prepare(rt, source, null)
+        opened.use {
+            val rt = prepare(opened, source, null)
             for (k in items) {
                 var fatal: Throwable? = null
                 val outcome = runCatchingContained<CallOutcome> {
