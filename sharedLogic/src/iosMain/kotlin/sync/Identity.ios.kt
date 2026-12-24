@@ -19,6 +19,13 @@ internal actual fun spkiOf(der: ByteArray): ByteArray = p256KeyOf(der).also { ec
 
 internal actual fun ecPrivateKeyPkcs8(pkcs8: ByteArray): ByteArray = ecdsa.privateKeyDecoder(EC.Curve.P256).decodeFromByteArrayBlocking(EC.PrivateKey.Format.DER, pkcs8).encodeToByteArrayBlocking(EC.PrivateKey.Format.DER)
 
+/** The private number of the P-256 key in [pkcs8]. */
+internal fun ecPrivateNumber(pkcs8: ByteArray): ByteArray = ecdsa.privateKeyDecoder(EC.Curve.P256).decodeFromByteArrayBlocking(EC.PrivateKey.Format.DER, pkcs8).encodeToByteArrayBlocking(EC.PrivateKey.Format.RAW)
+
+/** Whether [signature] over [signed] is of the P-256 key [spki], with SHA-256. Throws if [spki] is no such key. */
+internal fun isSignedBy(spki: ByteArray, signed: ByteArray, signature: ByteArray): Boolean = ecdsa.publicKeyDecoder(EC.Curve.P256).decodeFromByteArrayBlocking(EC.PublicKey.Format.DER, spki)
+    .signatureVerifier(SHA256, ECDSA.SignatureFormat.DER).tryVerifySignatureBlocking(signed, signature)
+
 internal actual fun generateDeviceIdentity(): DeviceIdentity {
     val pair = ecdsa.keyPairGenerator(EC.Curve.P256).generateKeyBlocking()
     val now = Clock.System.now()
