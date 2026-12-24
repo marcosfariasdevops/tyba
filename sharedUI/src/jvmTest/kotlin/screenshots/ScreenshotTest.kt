@@ -22,11 +22,9 @@ import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.click
-import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasAnyDescendant
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
-import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.hasScrollToNodeAction
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
@@ -157,7 +155,6 @@ import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.about_changelog
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.feed_view
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.layout_list
-import io.gitlab.marcosfariasdev.tyba.uicore.resources.nav_back
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.nav_settings
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.nav_subscriptions
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.net_doh_filter
@@ -360,13 +357,11 @@ class ScreenshotTest {
     }
 
     // why: on a phone the later families wait in the row's More menu
-    private fun ComposeUiTest.pickFamily(family: String, list: String = "feed") {
-        waitUntil(timeoutMillis = 10_000) { onAllNodesWithTag("$list-media-more").fetchSemanticsNodes().isNotEmpty() || onAllNodesWithTag("$list-media-$family").fetchSemanticsNodes().isNotEmpty() }
-        if (onAllNodesWithTag("$list-media-$family").fetchSemanticsNodes().isEmpty()) clickTag("$list-media-more")
-        waitUntil(timeoutMillis = 10_000) { onAllNodesWithTag("$list-media-$family").fetchSemanticsNodes().isNotEmpty() }
-        // why: beside the views' chip a phone's media chips scroll; a chip of the More menu has nothing to scroll
-        if (onAllNodes(hasTestTag("$list-media-$family") and hasAnyAncestor(hasScrollAction())).fetchSemanticsNodes().isNotEmpty()) onNodeWithTag("$list-media-$family").performScrollTo()
-        clickTag("$list-media-$family")
+    private fun ComposeUiTest.pickFamily(family: String) {
+        waitUntil(timeoutMillis = 10_000) { onAllNodesWithTag("feed-media-more").fetchSemanticsNodes().isNotEmpty() || onAllNodesWithTag("feed-media-$family").fetchSemanticsNodes().isNotEmpty() }
+        if (onAllNodesWithTag("feed-media-$family").fetchSemanticsNodes().isEmpty()) clickTag("feed-media-more")
+        waitUntil(timeoutMillis = 10_000) { onAllNodesWithTag("feed-media-$family").fetchSemanticsNodes().isNotEmpty() }
+        clickTag("feed-media-$family")
     }
 
     /** Every family in one list: the row's overflow, and each family's artwork shape and name. */
@@ -545,14 +540,22 @@ class ScreenshotTest {
         }
     }
 
-    private fun ComposeUiTest.openWork(title: String) {
+    /** Library's list of every saved work, which a phone keeps behind a tile. */
+    private fun ComposeUiTest.openAll() {
         open(s(Res.string.nav_library))
+        waitUntil(timeoutMillis = 10_000) { onAllNodesWithTag("library-tile-WORKS").fetchSemanticsNodes().isNotEmpty() || onAllNodesWithTag("tracked-card").fetchSemanticsNodes().isNotEmpty() }
+        if (onAllNodesWithTag("library-tile-WORKS").fetchSemanticsNodes().isNotEmpty()) clickTag("library-tile-WORKS")
+        waitForIdle()
+    }
+
+    private fun ComposeUiTest.openWork(title: String) {
+        openAll()
         waitUntil(timeoutMillis = 10_000) { onAllNodes(hasTestTag("tracked-card") and hasContentDescription(title)).fetchSemanticsNodes().isNotEmpty() }
         onNode(hasTestTag("tracked-card") and hasContentDescription(title)).performScrollTo().performClick()
         waitForIdle()
     }
 
-    /** All works: the Continue row, the filters and the grid. */
+    /** The types of media beside every work, or as tiles on a phone, with the Continue row. */
     @Test fun library() = everyClass("library", ::seedCollection) {
         open(s(Res.string.nav_library))
         waitUntil(timeoutMillis = 10_000) { onAllNodesWithTag("continue-row").fetchSemanticsNodes().isNotEmpty() }
@@ -567,20 +570,20 @@ class ScreenshotTest {
             graph.prefs.set(SfwModePref, true)
         }
         shot(Width.COMPACT, dark, "library-blurred", adult) {
-            open(s(Res.string.nav_library))
+            openAll()
             waitUntil(timeoutMillis = 10_000) { onAllNodesWithTag("continue-row").fetchSemanticsNodes().isNotEmpty() }
         }
     }
 
     @Test fun libraryNoMatches() = everyClass("library-no-matches", ::seedCollection) {
-        open(s(Res.string.nav_library))
+        openAll()
         filterCollection(shown = listOf("status-DROPPED", "tag-Cozy"))
         clickTag("collection-filter-apply")
     }
 
     /** What narrows the collection: a media family, a status left out and a tag. */
     @Test fun libraryFiltered() = everyClass("library-filtered", ::seedCollection) {
-        open(s(Res.string.nav_library))
+        openAll()
         filterCollection(shown = listOf("media-SERIES"), hidden = listOf("status-DROPPED", "tag-Cozy"))
         clickTag("collection-filter-apply")
     }
@@ -595,8 +598,9 @@ class ScreenshotTest {
         views.reorder(ViewSurface.COLLECTION, listOf(calm, old))
         views.setStartView(ViewSurface.COLLECTION, calm)
     }) {
-        open(s(Res.string.nav_library))
-        pickFamily("COMICS", list = "collection")
+        openAll()
+        clickTag("collection-status-CURRENT")
+        clickTag("collection-filter-action")
         clickTag("collection-views-action")
     }
 
@@ -623,7 +627,7 @@ class ScreenshotTest {
     }
 
     @Test fun libraryFilterEditor() = everyClass("library-filter-editor", ::seedCollection) {
-        open(s(Res.string.nav_library))
+        openAll()
         filterCollection(shown = listOf("media-SERIES"), hidden = listOf("status-DROPPED"))
     }
 
@@ -635,13 +639,8 @@ class ScreenshotTest {
         waitForIdle()
     }
 
-    /** The list of statuses, tags and sections, a pane of its own on a phone. */
-    @Test fun librarySections() = listOf(false, true).forEach { dark ->
-        shot(Width.COMPACT, dark, "library-sections", ::seedCollection) {
-            open(s(Res.string.nav_library))
-            open(s(CoreRes.string.nav_back), description = true)
-        }
-    }
+    /** Every saved work on a phone, behind its tile. */
+    @Test fun libraryAll() = listOf(false, true).forEach { dark -> shot(Width.COMPACT, dark, "library-all", ::seedCollection) { openAll() } }
 
     @Test fun libraryHistory() = every("library-history", seedMore = { graph, _ -> graph.prefs.set(StartSectionPref, LibrarySection.HISTORY) }) { open(s(Res.string.nav_library)) }
 

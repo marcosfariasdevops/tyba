@@ -2,7 +2,6 @@
 size phone
 seed showcase
 click Library
-desc Back
 expect All works
 shot library-empty-lists
 click Browse
@@ -36,7 +35,8 @@ shot dialog-watched
 click Save
 expect Watched
 click Library
-click Watched
+click All works
+click Completed
 expect-card Fixture Show
 shot library-watched
 tag collection-more

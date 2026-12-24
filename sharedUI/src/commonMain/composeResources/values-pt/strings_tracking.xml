@@ -1,5 +1,5 @@
 <resources>
-    <string name="tracking_library_heading">Biblioteca</string>
+    <string name="library_lists">Listas</string>
     <string name="tracking_planned">Planejado</string>
     <string name="tracking_completed">Concluído</string>
     <string name="tracking_paused">Pausado</string>
@@ -73,7 +73,7 @@
         <item quantity="other">Ela sai de %1$d obras, que continuam nas suas listas.</item>
     </plurals>
     <string name="tracking_tag_delete_body_uncounted">Ela sai de todas as obras que a têm, e as obras continuam nas suas listas.</string>
-    <string name="tracking_collection">Coleção</string>
+    <string name="library_media">Mídia</string>
     <string name="tracking_search">Buscar em %1$s</string>
     <string name="tracking_no_match">Nenhuma obra corresponde</string>
     <string name="tracking_continue">Continuar</string>
@@ -90,5 +90,29 @@
     <plurals name="tracking_card_heard">
         <item quantity="one">%1$d ouvido</item>
         <item quantity="other">%1$d ouvidos</item>
+    </plurals>
+    <plurals name="tracking_count_works">
+        <item quantity="one">%1$d obra</item>
+        <item quantity="other">%1$d obras</item>
+    </plurals>
+    <plurals name="tracking_count_series">
+        <item quantity="one">%1$d série</item>
+        <item quantity="other">%1$d séries</item>
+    </plurals>
+    <plurals name="tracking_count_comics">
+        <item quantity="one">%1$d quadrinho</item>
+        <item quantity="other">%1$d quadrinhos</item>
+    </plurals>
+    <plurals name="tracking_count_podcasts">
+        <item quantity="one">%1$d podcast</item>
+        <item quantity="other">%1$d podcasts</item>
+    </plurals>
+    <plurals name="tracking_count_books">
+        <item quantity="one">%1$d livro</item>
+        <item quantity="other">%1$d livros</item>
+    </plurals>
+    <plurals name="tracking_count_audiobooks">
+        <item quantity="one">%1$d audiolivro</item>
+        <item quantity="other">%1$d audiolivros</item>
     </plurals>
 </resources>

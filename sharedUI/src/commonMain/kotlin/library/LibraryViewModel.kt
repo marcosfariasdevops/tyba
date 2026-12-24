@@ -5,7 +5,6 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.LocalBookRepository
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TrackStatus
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.MaxContentRatingPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.SfwModePref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.sfwModeOffered
@@ -22,15 +21,14 @@ import kotlinx.coroutines.launch
 
 /**
  * What Library's two panes keep (docs/ui.md): [picked] is the section chosen since the app started (null shows the start section), [onSection] is whether the
- * detail pane is showing on a one-pane window (false is the list), and [trackStatus] and [trackTag] pick which list of the collection [LibrarySection.TRACKING] shows.
+ * detail pane is showing on a one-pane window (false is the list), and [tag] is the tag whose list [LibrarySection.TRACKING] shows, or null for the works in progress.
  * [start] is the section Library opens on and [sfw] the quick SFW switch of its bar.
  */
 @Immutable
 internal data class LibraryUiState(
     val picked: LibrarySection? = null,
-    val onSection: Boolean = true,
-    val trackStatus: TrackStatus = TrackStatus.CURRENT,
-    val trackTag: String? = null,
+    val onSection: Boolean = false,
+    val tag: String? = null,
     val start: LibrarySection = StartSectionPref.default,
     val sfw: SfwToggle = SfwToggle(),
 )
@@ -43,9 +41,8 @@ internal data class LibraryUiState(
 internal class LibraryViewModel(private val handle: SavedStateHandle, private val prefs: PrefStore, gate: ContentGateUseCase, private val books: LocalBookRepository) : ViewModel() {
     private val picked = handle.getMutableStateFlow<String?>(PICKED, null)
 
-    // why: Library opens on its start section, with the list one Back away
-    private val onSection = handle.getMutableStateFlow(ON_SECTION, true)
-    private val status = handle.getMutableStateFlow(STATUS, TrackStatus.CURRENT.name)
+    // why: null until the user goes to a section or back to the list, so the start section says which of the two a phone opens on
+    private val onSection = handle.getMutableStateFlow<Boolean?>(ON_SECTION, null)
     private val tag = handle.getMutableStateFlow<String?>(TAG, null)
 
     // why: prefState holds the stored values from the first frame, so Library opens on its start section with its SFW switch in one layout, with no empty bar first (#433)
@@ -53,17 +50,16 @@ internal class LibraryViewModel(private val handle: SavedStateHandle, private va
     private val maxRating = prefs.prefState(MaxContentRatingPref)
     private val sfwMode = prefs.prefState(SfwModePref)
 
-    private val nav = combine(picked, onSection, status, tag) { p, on, s, t -> Nav(sectionOf(p), on, TrackStatus.valueOf(s), t) }
+    private val nav = combine(picked, onSection, tag, ::Triple)
 
-    val uiState: StateFlow<LibraryUiState> = combine(nav, startState, gate.sfw()) { n, start, sfw ->
-        LibraryUiState(n.picked, n.onSection, n.trackStatus, n.trackTag, start, sfw)
+    val uiState: StateFlow<LibraryUiState> = combine(nav, startState, gate.sfw()) { (picked, on, tag), start, sfw ->
+        LibraryUiState(sectionOf(picked), on ?: opensOnSection(start), tag, start, sfw)
     }.stateIn(
         viewModelScope,
         SharingStarted.WhileSubscribed(STOP_AFTER_MILLIS),
         LibraryUiState(
             sectionOf(picked.value),
-            onSection.value,
-            TrackStatus.valueOf(status.value),
+            onSection.value ?: opensOnSection(startState.value),
             tag.value,
             startState.value,
             SfwToggle(sfwModeOffered(maxRating.value), sfwMode.value),
@@ -81,22 +77,16 @@ internal class LibraryViewModel(private val handle: SavedStateHandle, private va
         onSection.value = false
     }
 
-    /** Opens the tracking list of [status], with no tag. */
-    fun pickStatus(status: TrackStatus) {
-        this.status.value = status.name
-        tag.value = null
-        select(LibrarySection.TRACKING)
-    }
-
-    /** Opens the tracking list of [tag]. */
+    /** Opens the list of [tag]. */
     fun pickTag(tag: String) {
         this.tag.value = tag
         select(LibrarySection.TRACKING)
     }
 
-    /** Sets or clears the tag filter of the tracking list already open. */
+    /** Follows the tag of the open list to its new name [tag], or to every work once the tag is gone (null). */
     fun setTag(tag: String?) {
         this.tag.value = tag
+        if (tag == null) picked.value = LibrarySection.WORKS.name
     }
 
     /** Turns SFW mode [on] or off from the bar's switch. */
@@ -107,16 +97,16 @@ internal class LibraryViewModel(private val handle: SavedStateHandle, private va
     /** Imports the book file [bytes] (named [fileName]) into the local books and says how it went. */
     suspend fun importBook(bytes: ByteArray, fileName: String?): BookFileImport = importBookFile(books, bytes, fileName)
 
-    private class Nav(val picked: LibrarySection?, val onSection: Boolean, val trackStatus: TrackStatus, val trackTag: String?)
-
     private companion object {
         const val PICKED = "picked"
         const val ON_SECTION = "onSection"
-        const val STATUS = "status"
         const val TAG = "tag"
 
         // why: the state keeps running through a configuration change, then stops once nothing reads it
         const val STOP_AFTER_MILLIS = 5_000L
+
+        // why: the list with its tiles of media is where a phone starts, unless the user chose a section of their own to open on
+        fun opensOnSection(start: LibrarySection): Boolean = start != StartSectionPref.default
 
         // why: a saved state from before an update may name a section that is gone, which reads as none picked
         fun sectionOf(name: String?): LibrarySection? = LibrarySection.entries.firstOrNull { it.name == name }

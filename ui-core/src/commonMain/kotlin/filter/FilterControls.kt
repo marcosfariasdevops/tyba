@@ -1,19 +1,13 @@
 package io.gitlab.marcosfariasdev.tyba.sharedui.filter
 
-import androidx.compose.foundation.horizontalScroll
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.relocation.BringIntoViewRequester
-import androidx.compose.foundation.relocation.bringIntoViewRequester
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material.icons.filled.Check
@@ -34,38 +28,30 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.VerticalDivider
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.FeedKind
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ChipSegment
-import io.gitlab.marcosfariasdev.tyba.sharedui.core.HorizontalScrollFrame
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalGridMargin
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalShell
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.OverflowChipRow
@@ -100,9 +86,7 @@ import org.jetbrains.compose.resources.stringResource
 /**
  * The one quick row of a filtered list (docs/ui.md): the [MediaChips], with the Filters button fixed at the trailing end. [showMedia] is false for a list with no
  * media to choose between. The button is a tonal icon button on compact windows and a labelled
- * tonal button from medium width, and More drops its label with it, which leaves its room to a family; the button counts what is [applied], stays selected while the editor shows and takes the focus back when it closes.
- * [views], the chip of a list that has saved views, comes first with a divider after it. Beside [views] the row keeps two media chips: where they and More do not
- * fit, the media chips scroll instead. [tag] names the list in the test tags.
+ * tonal button from medium width, and More drops its label with it, which leaves its room to a family; the button counts what is [applied], stays selected while the editor shows and takes the focus back when it closes. [tag] names the list in the test tags.
  */
 @Composable
 fun FilterQuickRow(
@@ -117,29 +101,14 @@ fun FilterQuickRow(
     modifier: Modifier = Modifier,
     shownMedia: Int = 0,
     showMedia: Boolean = true,
-    views: (@Composable () -> Unit)? = null,
 ) {
     val margin = LocalGridMargin.current
-    val buttons: @Composable () -> Unit = { FilterButton(applied, filtersOpen, tag, onToggleFilters) }
-    if (views == null) {
-        Row(modifier.fillMaxWidth().padding(end = margin), verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.weight(1f)) {
-                // why: the button after the chips brings its own inset, and a grid margin before it costs the row a chip
-                if (showMedia) MediaChips(families, picked, custom, tag, onPick, onToggleFilters, shownMedia = shownMedia, startMargin = margin, endMargin = Spacing.xs)
-            }
-            buttons()
+    Row(modifier.fillMaxWidth().padding(end = margin), verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.weight(1f)) {
+            // why: the button after the chips brings its own inset, and a grid margin before it costs the row a chip
+            if (showMedia) MediaChips(families, picked, custom, tag, onPick, onToggleFilters, shownMedia = shownMedia, startMargin = margin, endMargin = Spacing.xs)
         }
-    } else {
-        val chips = if (showMedia) mediaChips(families, picked, custom, shownMedia, tag, onPick, onToggleFilters, keepsTwo = true) else emptyList()
-        val media: @Composable () -> Unit = { MediaChipRow(chips, tag, onPick, startMargin = 0.dp, endMargin = Spacing.xs, scrolls = true) }
-        // why: the same two whatever is picked, so the views' chip keeps its width; the check of the picked one is in them
-        val two: @Composable () -> Unit = {
-            if (showMedia) {
-                MediaChip(stringResource(CoreRes.string.feed_kind_all), true, "") {}
-                (families + listOfNotNull(picked)).firstOrNull()?.let { MediaChip(stringResource(it.label), false, "") {} }
-            }
-        }
-        ViewsRow(views, two, media, buttons, divided = showMedia, modifier)
+        FilterButton(applied, filtersOpen, tag, onToggleFilters)
     }
 }
 
@@ -160,101 +129,31 @@ fun MediaChips(
     startMargin: Dp = 0.dp,
     endMargin: Dp = 0.dp,
     moreLabelled: Boolean = LocalShell.current.window.atLeastMedium,
-) = MediaChipRow(mediaChips(families, picked, custom, shownMedia, tag, onPick, onCustom, keepsTwo = false), tag, onPick, startMargin, endMargin, scrolls = false, moreLabelled)
+) = OverflowChipRow(
+    listOf(ChipSegment(mediaChips(families, picked, custom, shownMedia, tag, onPick, onCustom), collapseRank = 0)),
+    startMargin = startMargin,
+    endMargin = endMargin,
+    more = { hidden -> MoreMediaChip(hidden.filterIsInstance<FeedKind>(), tag, moreLabelled, onPick) },
+)
 
-/** The chips of [MediaChips]; with [keepsTwo] the first family stays in the row beside All. */
-private fun mediaChips(families: List<FeedKind>, picked: FeedKind?, custom: Boolean, shownMedia: Int, tag: String, onPick: (FeedKind?) -> Unit, onCustom: () -> Unit, keepsTwo: Boolean): List<RowChip> {
+private fun mediaChips(families: List<FeedKind>, picked: FeedKind?, custom: Boolean, shownMedia: Int, tag: String, onPick: (FeedKind?) -> Unit, onCustom: () -> Unit): List<RowChip> {
     // why: a picked family the list holds nothing of any more still narrows it, so its chip stays until another is picked
     val offered = (families + listOfNotNull(picked)).distinct()
     val all = picked == null && !custom
-    // why: with All it makes the two media chips the row keeps beside the views' chip; another pick is one already
-    val kept = if (keepsTwo && all) offered.firstOrNull() else null
     return buildList {
         // why: a mix of media must not read as All; the chip leads to the editor
         if (custom) {
             add(
                 RowChip("custom", selected = true, pinned = true) {
                     val label = if (shownMedia > 0) pluralStringResource(CoreRes.plurals.filter_media_types, shownMedia, shownMedia) else stringResource(CoreRes.string.filter_media_custom)
-                    MediaChip(label, true, "$tag-media-custom", onCustom)
+                    ChoiceChip(label, true, "$tag-media-custom", onCustom)
                 },
             )
         }
-        add(RowChip("all", all, pinned = true) { MediaChip(stringResource(CoreRes.string.feed_kind_all), all, "$tag-media-all") { onPick(null) } })
+        add(RowChip("all", all, pinned = true) { ChoiceChip(stringResource(CoreRes.string.feed_kind_all), all, "$tag-media-all") { onPick(null) } })
         for (family in offered) {
             val on = family == picked
-            add(RowChip(family, on, pinned = family == kept) { MediaChip(stringResource(family.label), on, "$tag-media-${family.name}") { onPick(family) } })
-        }
-    }
-}
-
-/** The [chips] on one line, the ones without room behind More; with [scrolls], in a line that scrolls where even the ones that stay have no room. */
-@Composable
-private fun MediaChipRow(chips: List<RowChip>, tag: String, onPick: (FeedKind?) -> Unit, startMargin: Dp, endMargin: Dp, scrolls: Boolean, moreLabelled: Boolean = LocalShell.current.window.atLeastMedium) = OverflowChipRow(
-    listOf(ChipSegment(chips, collapseRank = 0)),
-    startMargin = startMargin,
-    endMargin = endMargin,
-    more = { hidden -> MoreMediaChip(hidden.filterIsInstance<FeedKind>(), tag, moreLabelled, onPick) },
-    cramped = if (scrolls) ({ ScrollingChips(chips) }) else null,
-)
-
-/** The widest a saved view's name makes its chip. */
-private val ViewsChipMax = 240.dp
-
-/** The narrowest the chip of the saved views gets for the media chips' sake, which still shows the start of a name. */
-private val ViewsChipMin = 96.dp
-
-/**
- * The quick row of a list with saved views: their chip, a divider, the [media] chips in what is left and the [buttons]. The chip of the [views] takes at most a
- * third of the row, and no more than leaves room for [two] media chips. The divider shows only while [divided]: a list with no media to choose between has nothing after it.
- */
-@Composable
-private fun ViewsRow(views: @Composable () -> Unit, two: @Composable () -> Unit, media: @Composable () -> Unit, buttons: @Composable () -> Unit, divided: Boolean, modifier: Modifier = Modifier) {
-    val roomy = LocalShell.current.window.atLeastMedium
-    val margin = LocalGridMargin.current
-    // why: a compact window's Filters is an icon button, whose touch target reaches past what it draws, and a phone's row needs that room
-    val padding = modifier.fillMaxWidth().padding(start = margin, end = if (roomy) margin else margin - Spacing.xs)
-    val divider: @Composable () -> Unit = { if (divided) VerticalDivider(Modifier.testTag("views-divider").padding(horizontal = if (roomy) Spacing.sm else Spacing.xs).height(Spacing.xl)) }
-    // why: measured and never placed, as OverflowChipRow measures its own chips
-    val probe: @Composable () -> Unit = { Row(Modifier.clearAndSetSemantics {}, Arrangement.spacedBy(Spacing.sm)) { two() } }
-    Layout(listOf(views, divider, probe, media, buttons), padding) { (first, line, kept, rest, end), constraints ->
-        val loose = constraints.copy(minWidth = 0, minHeight = 0)
-        val lines = line.map { it.measure(loose) }
-        val ends = end.map { it.measure(loose) }
-        val room = (constraints.maxWidth - (lines + ends).sumOf { it.width }).coerceAtLeast(0)
-        val widest = minOf(ViewsChipMax.roundToPx(), constraints.maxWidth / 3, maxOf(room - kept.sumOf { it.measure(loose.copy(maxWidth = Constraints.Infinity)).width }, ViewsChipMin.roundToPx())).coerceAtMost(room)
-        val name = first.map { it.measure(loose.copy(maxWidth = widest)) }
-        val left = room - name.sumOf { it.width }
-        val row = name + lines + rest.map { it.measure(loose.copy(minWidth = left, maxWidth = left)) } + ends
-        val height = row.maxOf { it.height }
-        layout(constraints.maxWidth, height) {
-            var x = 0
-            row.forEach {
-                it.placeRelative(x, (height - it.height) / 2)
-                x += it.width
-            }
-        }
-    }
-}
-
-/** The [chips] on one line that scrolls, which brings the selected one into sight. */
-@Composable
-private fun ScrollingChips(chips: List<RowChip>) {
-    val state = rememberScrollState()
-    // why: the room is about two chips, which the buttons at the edges would cover
-    HorizontalScrollFrame(state, buttons = false) {
-        Row(Modifier.horizontalScroll(state), Arrangement.spacedBy(Spacing.sm), Alignment.CenterVertically) {
-            chips.forEach { chip ->
-                key(chip.key) {
-                    val sight = remember { BringIntoViewRequester() }
-                    LaunchedEffect(chip.selected) {
-                        if (!chip.selected) return@LaunchedEffect
-                        // why: a chip has no place before the first layout, and its check makes it wider in the next
-                        withFrameNanos {}
-                        sight.bringIntoView()
-                    }
-                    Box(Modifier.bringIntoViewRequester(sight)) { chip.content() }
-                }
-            }
+            add(RowChip(family, on) { ChoiceChip(stringResource(family.label), on, "$tag-media-${family.name}") { onPick(family) } })
         }
     }
 }
@@ -328,9 +227,9 @@ val FeedKind.label: StringResource
         FeedKind.AUDIOBOOKS -> CoreRes.string.feed_kind_audiobooks
     }
 
-/** A single-select chip of a media family, with a check while it is [on]. */
+/** A single-select chip, with a check while it is [on]. */
 @Composable
-private fun MediaChip(label: String, on: Boolean, tag: String, onClick: () -> Unit) {
+internal fun ChoiceChip(label: String, on: Boolean, tag: String, onClick: () -> Unit) {
     FilterChip(
         on,
         onClick,
