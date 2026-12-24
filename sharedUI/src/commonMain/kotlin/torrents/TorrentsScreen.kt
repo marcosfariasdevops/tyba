@@ -117,20 +117,21 @@ import org.koin.compose.viewmodel.koinViewModel
 @Composable
 internal fun TorrentsScreen(width: Dp, bar: SectionBar, viewModel: TorrentsViewModel = koinViewModel()) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val query by viewModel.query.collectAsStateWithLifecycle()
     val nav = LocalShell.current.nav
     var adding by rememberSaveable { mutableStateOf(false) }
     val open = { id: String, title: String? -> nav.openSeries(SeriesRoute(TORRENT_SOURCE, id, title)) }
-    val on = state.on && viewModel.available
+    val on = state.on && state.available
     Box(Modifier.fillMaxSize()) {
         if (on && state.any) {
-            TorrentList(state, viewModel, width, bar) { open(it.id, it.title) }
+            TorrentList(state, query, viewModel.events, width, bar) { open(it.id, it.title) }
         } else {
             Column(Modifier.fillMaxSize()) {
                 AppBar(bar.title, bar.onBack)
                 when {
-                    !viewModel.available -> EmptyState(MagnetIcon, stringResource(CoreRes.string.torrents_unavailable))
+                    !state.available -> EmptyState(MagnetIcon, stringResource(CoreRes.string.torrents_unavailable))
 
-                    !on -> TorrentsIntro(viewModel)
+                    !on -> TorrentsIntro(viewModel.events)
 
                     state.shown != null -> Box(Modifier.fillMaxSize().verticalScroll(rememberScrollState()), contentAlignment = Alignment.Center) {
                         TorrentNote(MagnetIcon, stringResource(Res.string.torrents_empty), stringResource(Res.string.torrents_empty_text))
@@ -140,12 +141,12 @@ internal fun TorrentsScreen(width: Dp, bar: SectionBar, viewModel: TorrentsViewM
         }
         if (on) CreateExtendedFab(stringResource(Res.string.torrents_add), { adding = true })
     }
-    if (adding) AddTorrentDialog(viewModel, onAdded = open) { adding = false }
+    if (adding) AddTorrentDialog(state, viewModel.events, onAdded = open) { adding = false }
 }
 
 /** What the section shows while torrents are off: what they do and what they tell others, with the button that turns them on. */
 @Composable
-private fun TorrentsIntro(viewModel: TorrentsViewModel) = Column(
+private fun TorrentsIntro(events: TorrentsEvents) = Column(
     Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(Spacing.xl),
     verticalArrangement = Arrangement.spacedBy(Spacing.xl, Alignment.CenterVertically),
     horizontalAlignment = Alignment.CenterHorizontally,
@@ -154,8 +155,8 @@ private fun TorrentsIntro(viewModel: TorrentsViewModel) = Column(
     Box(Modifier.size(80.dp).background(colors.primaryContainer, MaterialTheme.shapes.extraLarge), contentAlignment = Alignment.Center) { Icon(MagnetIcon, null, Modifier.size(32.dp), tint = colors.onPrimaryContainer) }
     Text(stringResource(CoreRes.string.torrents_on), Modifier.semantics { heading() }, style = MaterialTheme.typography.headlineSmall, textAlign = TextAlign.Center)
     Column(Modifier.widthIn(max = INTRO)) {
-        TorrentsWarning(viewModel.settings)
-        Button(viewModel::turnOn, Modifier.padding(top = Spacing.xl).fillMaxWidth().heightIn(min = 56.dp).testTag("torrents-turn-on")) { Text(stringResource(Res.string.torrents_turn_on)) }
+        TorrentsWarning(events.settings)
+        Button(events.turnOn, Modifier.padding(top = Spacing.xl).fillMaxWidth().heightIn(min = 56.dp).testTag("torrents-turn-on")) { Text(stringResource(Res.string.torrents_turn_on)) }
     }
 }
 
@@ -180,35 +181,34 @@ private fun Point(icon: ImageVector, title: String, text: String) = Row(horizont
 }
 
 @Composable
-private fun TorrentList(state: TorrentsUiState, viewModel: TorrentsViewModel, width: Dp, bar: SectionBar, onOpen: (AddedTorrent) -> Unit) {
-    val query by viewModel.query.collectAsStateWithLifecycle()
+private fun TorrentList(state: TorrentsUiState, query: String, events: TorrentsEvents, width: Dp, bar: SectionBar, onOpen: (AddedTorrent) -> Unit) {
     val list = rememberLazyListState()
     ScrollToTopOnReselect(LibraryRoute, list)
     val scroll = rememberBarScroll(BarKind.Search, LibraryRoute)
-    val search = rememberBarSearch(query, viewModel::search)
+    val search = rememberBarSearch(query, events.search)
     var removing by remember { mutableStateOf<AddedTorrent?>(null) }
     val margin = LocalGridMargin.current
     val shown = state.shown.orEmpty()
     Column(Modifier.fillMaxSize()) {
         AppBar(bar.title, bar.onBack, search = search.spec(stringResource(Res.string.torrents_section_search)), scroll = scroll)
         Column(Modifier.fillMaxSize().barScroll(scroll)) {
-            if (state.shelves.size > 1) ShelfChips(state, Modifier.padding(horizontal = margin), viewModel::pick)
+            if (state.shelves.size > 1) ShelfChips(state, Modifier.padding(horizontal = margin), events.pick)
             if (shown.isEmpty()) {
                 NoMatchState(MagnetIcon, {
-                    viewModel.search("")
-                    viewModel.pick(null)
+                    events.search("")
+                    events.pick(null)
                 })
             } else {
                 // why: the last row scrolls clear of the button over it
                 LazyColumn(Modifier.fillMaxSize().testTag("torrents"), list, PaddingValues(start = margin, top = Spacing.sm, end = margin, bottom = 96.dp), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
                     items(shown, { it.id }) { torrent ->
-                        TorrentRow(torrent, paneSizeClass(width).atLeastMedium, { onOpen(torrent) }, { viewModel.lookAgain(torrent.id) }) { removing = torrent }
+                        TorrentRow(torrent, paneSizeClass(width).atLeastMedium, { onOpen(torrent) }, { events.lookAgain(torrent.id) }) { removing = torrent }
                     }
                 }
             }
         }
     }
-    removing?.let { torrent -> RemoveTorrentDialog(torrent.title.orEmpty(), { viewModel.remove(torrent.id) }) { removing = null } }
+    removing?.let { torrent -> RemoveTorrentDialog(torrent.title.orEmpty(), { events.remove(torrent.id) }) { removing = null } }
 }
 
 @Composable

@@ -33,9 +33,10 @@ internal val AddedTorrent.shelf: TorrentShelf? get() {
     }
 }
 
-/** The Torrents section: whether torrents are [on], the ones [shown] (null until they load), whether there is [any] at all, the [shelves] they are on and the one [picked]. */
+/** The Torrents section: whether this build can open torrents ([available]), whether they are [on], the ones [shown] (null until they load), whether there is [any] at all, the [shelves] they are on and the one [picked]. */
 @Immutable
 internal data class TorrentsUiState(
+    val available: Boolean = true,
     val on: Boolean = false,
     val shown: List<AddedTorrent>? = null,
     val any: Boolean = false,
@@ -43,10 +44,25 @@ internal data class TorrentsUiState(
     val picked: TorrentShelf? = null,
 )
 
+/** What the section and its dialogs ask for, as plain functions (docs/ui.md). [settings]: what the switches of the introduction are stored in. */
+internal class TorrentsEvents(
+    val settings: PrefStore,
+    val turnOn: () -> Unit,
+    val search: (String) -> Unit,
+    /** Shows only the torrents of a shelf, or all with null. */
+    val pick: (TorrentShelf?) -> Unit,
+    /** Adds the torrent of a link and returns its id. */
+    val addLink: suspend (TorrentLink) -> String,
+    /** Adds the torrent of a `.torrent` file and returns its id. Throws an IOException when it is not one. */
+    val addFile: suspend (ByteString) -> String,
+    /** Looks again for the list of files of a torrent. */
+    val lookAgain: (String) -> Unit,
+    val remove: (String) -> Unit,
+)
+
 /** Library › Torrents (docs/torrents.md): the torrents the user added, narrowed by a search and by what they hold. The search and the pick are kept in [handle]. */
 internal class TorrentsViewModel(private val torrents: AddedTorrents, layer: Torrents, private val prefs: PrefStore, private val handle: SavedStateHandle) : ViewModel() {
-    /** Whether this build can open torrents. */
-    val available: Boolean = layer.available
+    private val available = layer.available
 
     private val pick = handle.getMutableStateFlow<String?>(PICK, null)
 
@@ -59,39 +75,19 @@ internal class TorrentsViewModel(private val torrents: AddedTorrents, layer: Tor
         // why: the pick goes with the last torrent it matched, or nothing could take it off
         val picked = shelves.firstOrNull { it.name == name }
         val shown = all.filter { (picked == null || it.shelf == picked) && it.title.orEmpty().contains(q.trim(), ignoreCase = true) }
-        TorrentsUiState(on, shown, all.isNotEmpty(), shelves, picked)
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_AFTER_MILLIS), TorrentsUiState(onState.value))
+        TorrentsUiState(available, on, shown, all.isNotEmpty(), shelves, picked)
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_AFTER_MILLIS), TorrentsUiState(available, onState.value))
 
-    fun search(text: String) {
-        handle[QUERY] = text
-    }
-
-    /** Shows only the torrents of [shelf], or all with null. */
-    fun pick(shelf: TorrentShelf?) {
-        pick.value = shelf?.name
-    }
-
-    fun turnOn() {
-        viewModelScope.launch { prefs.set(TorrentsOnPref, true) }
-    }
-
-    /** What the switches of the introduction are stored in. */
-    val settings: PrefStore get() = prefs
-
-    /** Adds the torrent of [link] and returns its id. */
-    suspend fun add(link: TorrentLink): String = torrents.add(link)
-
-    /** Adds the torrent of a `.torrent` [file] and returns its id. Throws an IOException when it is not one. */
-    suspend fun add(file: ByteString): String = torrents.add(file)
-
-    /** Looks again for the list of files of [id]. */
-    fun lookAgain(id: String) {
-        viewModelScope.launch { torrents.search(id) }
-    }
-
-    fun remove(id: String) {
-        viewModelScope.launch { torrents.remove(id) }
-    }
+    val events = TorrentsEvents(
+        settings = prefs,
+        turnOn = { viewModelScope.launch { prefs.set(TorrentsOnPref, true) } },
+        search = { handle[QUERY] = it },
+        pick = { pick.value = it?.name },
+        addLink = torrents::add,
+        addFile = torrents::add,
+        lookAgain = { id -> viewModelScope.launch { torrents.search(id) } },
+        remove = { id -> viewModelScope.launch { torrents.remove(id) } },
+    )
 
     private companion object {
         const val PICK = "pick"

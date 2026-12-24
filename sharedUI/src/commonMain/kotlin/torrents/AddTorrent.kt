@@ -62,16 +62,16 @@ import io.gitlab.marcosfariasdev.tyba.uicore.resources.torrents_unavailable
 import okio.ByteString.Companion.toByteString
 import org.jetbrains.compose.resources.getString
 import org.jetbrains.compose.resources.stringResource
+import org.koin.compose.viewmodel.koinViewModel
 
 /**
  * Add torrent: a magnet link or a `.torrent` file, filled in with [opened] when another app sent it. While torrents are off it explains them and offers to
  * turn them on first. [onAdded] gets the id and the name of the torrent; nothing connects before that.
  */
 @Composable
-internal fun AddTorrentDialog(viewModel: TorrentsViewModel, opened: TorrentRequest? = null, onAdded: (id: String, title: String?) -> Unit, onDismiss: () -> Unit) {
-    val state by viewModel.uiState.collectAsStateWithLifecycle()
+internal fun AddTorrentDialog(state: TorrentsUiState, events: TorrentsEvents, opened: TorrentRequest? = null, onAdded: (id: String, title: String?) -> Unit, onDismiss: () -> Unit) {
     when {
-        !viewModel.available -> AlertDialog(
+        !state.available -> AlertDialog(
             onDismissRequest = onDismiss,
             title = { Text(stringResource(Res.string.torrents_add)) },
             text = { Text(stringResource(CoreRes.string.torrents_unavailable)) },
@@ -81,20 +81,27 @@ internal fun AddTorrentDialog(viewModel: TorrentsViewModel, opened: TorrentReque
         !state.on -> AlertDialog(
             onDismissRequest = onDismiss,
             title = { Text(stringResource(CoreRes.string.torrents_on)) },
-            text = { Column(Modifier.verticalScroll(rememberScrollState())) { TorrentsWarning(viewModel.settings) } },
-            confirmButton = { ConfirmButton(stringResource(Res.string.torrents_turn_on), Icons.Default.Check, viewModel::turnOn) },
+            text = { Column(Modifier.verticalScroll(rememberScrollState())) { TorrentsWarning(events.settings) } },
+            confirmButton = { ConfirmButton(stringResource(Res.string.torrents_turn_on), Icons.Default.Check, events.turnOn) },
             dismissButton = { TextButton(onDismiss) { Text(stringResource(CoreRes.string.common_cancel)) } },
         )
 
-        else -> AddDialog(viewModel, opened, onAdded, onDismiss)
+        else -> AddDialog(events, opened, onAdded, onDismiss)
     }
+}
+
+/** Add torrent for what came from outside the section: a link or a file another app sent, or a magnet link submitted as a search. */
+@Composable
+internal fun OpenedTorrentDialog(opened: TorrentRequest, viewModel: TorrentsViewModel = koinViewModel(), onAdded: (id: String, title: String?) -> Unit, onDismiss: () -> Unit) {
+    val state by viewModel.uiState.collectAsStateWithLifecycle()
+    AddTorrentDialog(state, viewModel.events, opened, onAdded, onDismiss)
 }
 
 // why: one more than a link may have, so a longer one still reads as wrong and a stranger's megabytes never reach the field
 private const val MOST_TYPED = MAX_TORRENT_LINK + 1
 
 @Composable
-private fun AddDialog(viewModel: TorrentsViewModel, opened: TorrentRequest?, onAdded: (id: String, title: String?) -> Unit, onDismiss: () -> Unit) {
+private fun AddDialog(events: TorrentsEvents, opened: TorrentRequest?, onAdded: (id: String, title: String?) -> Unit, onDismiss: () -> Unit) {
     var text by remember(opened) { mutableStateOf((opened as? TorrentRequest.Link)?.text.orEmpty().take(MOST_TYPED)) }
     var file by remember(opened) { mutableStateOf(opened as? TorrentRequest.File) }
     // why: what is wrong with a torrent could name what is in it, so the dialog only says that it is not one
@@ -140,7 +147,7 @@ private fun AddDialog(viewModel: TorrentsViewModel, opened: TorrentRequest?, onA
                 {
                     add.run {
                         val bytes = chosen?.bytes
-                        val id = if (bytes != null) viewModel.add(bytes) else viewModel.add(link ?: return@run)
+                        val id = if (bytes != null) events.addFile(bytes) else events.addLink(link ?: return@run)
                         onDismiss()
                         onAdded(id, link?.name.takeIf { bytes == null })
                     }

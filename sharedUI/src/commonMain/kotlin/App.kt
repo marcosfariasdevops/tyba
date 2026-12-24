@@ -228,7 +228,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.subscriptions.FailedSubscriptions
 import io.gitlab.marcosfariasdev.tyba.sharedui.subscriptions.GroupsScreen
 import io.gitlab.marcosfariasdev.tyba.sharedui.subscriptions.SubscriptionsScreen
 import io.gitlab.marcosfariasdev.tyba.sharedui.tag.TagScreen
-import io.gitlab.marcosfariasdev.tyba.sharedui.torrents.AddTorrentDialog
+import io.gitlab.marcosfariasdev.tyba.sharedui.torrents.OpenedTorrentDialog
 import io.gitlab.marcosfariasdev.tyba.sharedui.torrents.TorrentRequest
 import io.gitlab.marcosfariasdev.tyba.sharedui.watch.WatchNavigation
 import io.gitlab.marcosfariasdev.tyba.sharedui.watch.WatchNotices
@@ -451,10 +451,10 @@ fun App(modifier: Modifier = Modifier, desktop: DesktopUi? = null, lock: AppLock
                 }
                 // why: docs/torrents.md, a link or a file from another app only fills in the dialog, after the unlock; adding it is the user's own tap
                 torrentRequest?.collectAsStateWithLifecycle()?.value?.let { opened ->
-                    AddTorrentDialog(koinViewModel(), opened, onAdded = { id, title -> navigator.openSeries(SeriesRoute(TORRENT_SOURCE, id, title)) }) { torrentRequest.compareAndSet(opened, null) }
+                    OpenedTorrentDialog(opened, onAdded = { id, title -> navigator.openSeries(SeriesRoute(TORRENT_SOURCE, id, title)) }) { torrentRequest.compareAndSet(opened, null) }
                 }
                 search.field.torrentLink?.let { link ->
-                    AddTorrentDialog(koinViewModel(), remember(link) { TorrentRequest.Link(link) }, onAdded = { id, title -> navigator.openSeries(SeriesRoute(TORRENT_SOURCE, id, title)) }) { search.field.torrentLink = null }
+                    OpenedTorrentDialog(remember(link) { TorrentRequest.Link(link) }, onAdded = { id, title -> navigator.openSeries(SeriesRoute(TORRENT_SOURCE, id, title)) }) { search.field.torrentLink = null }
                 }
                 // why: its exporter reports through Notices, which the content below provides only further down
                 CompositionLocalProvider(LocalNotices provides notices) { CrashPrompt() }

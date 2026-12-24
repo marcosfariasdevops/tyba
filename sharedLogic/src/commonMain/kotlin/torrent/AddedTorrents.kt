@@ -22,6 +22,7 @@ import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import okio.ByteString
+import okio.ByteString.Companion.toByteString
 import okio.IOException
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.minutes
@@ -157,7 +158,7 @@ public class AddedTorrents(
     }
 }
 
-private fun TorrentRow.source() = magnet?.let(TorrentSource::Link) ?: file?.let { TorrentSource.File(ByteString.of(*it)) }
+private fun TorrentRow.source() = magnet?.let(TorrentSource::Link) ?: file?.let { TorrentSource.File(it.toByteString()) }
 
 // why: past the limit, what plays is kept before what does not
 private fun List<TorrentFile>.kept() = if (size <= MAX_FILES) this else sortedBy { !it.isUsed() }.take(MAX_FILES)
