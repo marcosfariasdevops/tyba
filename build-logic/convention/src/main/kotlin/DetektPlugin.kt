@@ -67,11 +67,18 @@ class DetektPlugin : Plugin<Project> {
                     dependsOn(typeResolved)
                 }
             // why: detekt resolves types only on the JVM, so an iOS source set has no type-resolved task and detektChecks reads none of its
-            // code; the ios job runs these with -Pios, without which there is no such source set and nothing to do (#1689)
+            // code; the ios job runs these with -Pios, without which there is no such source set and nothing to do (#1689). By name, so a detekt that
+            // renames them fails the job instead of leaving it green with nothing analysed
             tasks.register("detektIosChecks") {
                 group = "verification"
                 description = "Runs detekt over the iOS source sets, which a build has only with -Pios."
-                dependsOn(tasks.withType(Detekt::class.java).matching { it.name == "detektIosMainSourceSet" || it.name == "detektIosTestSourceSet" })
+                // why: a provider, since this task can be created before the module declares its targets
+                dependsOn(
+                    provider {
+                        val ios = project.extensions.findByType(KotlinMultiplatformExtension::class.java)?.targets?.findByName("iosArm64")
+                        if (ios == null) emptyList() else listOf("detektIosMainSourceSet", "detektIosTestSourceSet")
+                    },
+                )
             }
             // why: the plain detekt task skips every rule that needs types, and the type-resolved tasks run every rule on every source set, so in check it only repeated their work (#438)
             tasks.named("check") { setDependsOn(dependsOn.filterNot { it is TaskProvider<*> && it.name == "detekt" } + detektChecks) }
