@@ -8,7 +8,7 @@ A content aggregator for **video, live, podcasts, audiobooks, comics and books**
 
 ## Principles
 
-- **No built-in sources.** The app has no scraping code. It ships one repo pre-added, the official one, limited to own-server and public-domain sources; users add any other repo. RSS and the Telegram channels of the user's own account are read through their open protocols, not scraped. ([ADR 0003](adr/0003-extensions-are-sandboxed-scripts.md), [0004](adr/0004-extension-trust.md))
+- **No built-in scrapers.** The app has no scraping code. It ships one repo pre-added, the official one, limited to own-server and public-domain sources; users add any other repo. RSS and the Telegram channels of the user's own account are read through their open protocols, not scraped. ([ADR 0003](adr/0003-extensions-are-sandboxed-scripts.md), [0004](adr/0004-extension-trust.md))
 - **No required server.** All data stays on the user's devices unless the user turns on the optional media graph service ([ADR 0006](adr/0006-media-graph-service.md)): no telemetry, and an account only for that service. Device sync goes straight between them ([ADR 0007](adr/0007-device-sync.md)). Crashes are saved as reports on the device (the newest 20, plus a small error log) that the user can read, share or save from Settings > About & diagnostics; the app offers to share the last one after a crash and never sends anything itself.
 - **Own design.** FreeTube, Materialious, Grayjay and Mihon are studied for UX and architecture. Their code is never copied.
 - **License.** App GPL-3.0, extension API and SDK Apache-2.0.

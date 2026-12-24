@@ -13,20 +13,20 @@ Telegram channels carry videos, audio, comics and books. A channel is a content 
 - Read-only: the app never sends, joins, leaves, deletes or marks as read. Reporting that a sponsored message was seen or clicked is the exception.
 - Only the channels the person picks are listed, fetched or stored. One account, and channels only.
 - Telegram's sponsored messages are shown, inside videos too, and no setting hides them.
-- With a proxy or the tunnel on, the client connects only through it.
+- With a proxy, DNS-over-HTTPS or the tunnel on, the client connects only through SOCKS5.
 - Nothing from a channel goes to an AI feature.
 
 The specification is in [docs/telegram.md](../telegram.md).
 
 ## Alternatives
 - **An extension:** it would need raw connections and the account's session.
-- **One key for the project:** easier to start with, but it can be read out of the packages, and one person's abuse could cut everyone off.
+- **One key for the project:** easier to start with, but anyone can extract it, and one person's abuse could cut everyone off.
 - **Reading public channels from the web preview:** no large files or private channels, and it is scraping.
 - **A bot:** it sees only channels that add it.
 
 ## Consequences
-- Telegram's form for a key sometimes fails without a reason, so the app carries a guide.
-- Telegram's terms neither forbid nor name one key per person.
+- Telegram's form for a key can fail without a reason, so the app has a guide.
+- Telegram's terms neither forbid nor name one key per person, or a client that only reads.
 - A breach notice goes to the person who owns the key, not to the project, so the terms are tested, not only documented.
 - Telegram watches accounts in unofficial apps, and the app says so before sign-in.
 - Not marking messages as read could be taken for a "ghost mode", which the terms forbid. A channel shows its read state only to its reader, so the risk is accepted.
