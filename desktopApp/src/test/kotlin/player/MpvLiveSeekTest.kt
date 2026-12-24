@@ -74,8 +74,9 @@ class MpvLiveSeekTest {
 
     @Test fun aSeekOutsideTheCacheReopensThatFarBack() {
         openLive()
+        assertEquals(demuxerOptions(), mpv.loads.first().second)
         engine.seekTo(600_000)
-        assertEquals("live_start_index=-600", mpv.loads.last().second)
+        assertEquals(demuxerOptions(liveBack = 600), mpv.loads.last().second)
         assertEquals(600_000, engine.state.value.positionMillis)
         mpv.playing(0.5)
         engine.poll()
@@ -109,12 +110,12 @@ class MpvLiveSeekTest {
         mpv.playing(0.5)
         engine.poll()
         engine.seekToLiveEdge()
-        assertEquals("live_start_index=-3", mpv.loads.last().second)
+        assertEquals(demuxerOptions(liveBack = 3), mpv.loads.last().second)
     }
 
     @Test fun aSeekBeforeTheWindowStopsAtItsStart() {
         openLive()
         engine.seekTo(0)
-        assertEquals("live_start_index=-718", mpv.loads.last().second)
+        assertEquals(demuxerOptions(liveBack = 718), mpv.loads.last().second)
     }
 }

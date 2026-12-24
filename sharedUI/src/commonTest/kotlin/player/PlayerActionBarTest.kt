@@ -84,7 +84,7 @@ class PlayerActionBarTest : UiTest() {
         player()
         onNodeWithContentDescription("More options").performClick()
         waitForIdle()
-        onNodeWithContentDescription("Save to Watch later").assertExists()
+        onNodeWithText("Save to Watch later").assertExists()
     }
 
     @Test fun onAWidePageTheActionsAreBesideTheTitle() = runComposeUiTest(1300, 900) {

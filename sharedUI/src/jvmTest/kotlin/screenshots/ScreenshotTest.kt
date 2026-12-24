@@ -793,7 +793,7 @@ class ScreenshotTest {
     /** A comic page: what to continue, the shelf of volumes and the chosen one's chapters, read, part read and new. */
     @Test fun seriesVolumes() = everyClass("series-volumes", ::seedLongComic) { openWork("The Lighthouse Ledger") }
 
-    /** A show whose seasons have no art of their own: they are named in a row, over the episodes of the one being watched. */
+    /** A show whose seasons have no art of their own: each is the poster over its name, above the episodes of the one being watched. */
     @Test fun seriesSeasons() = everyClass("series-seasons", { graph, thumbs -> seedShow(graph, thumbs, art = false) }) { openWork("The Tidewatch Tapes") }
 
     /** The same show from a source that has a picture of each season. */
@@ -1062,11 +1062,19 @@ class ScreenshotTest {
         open(s(CoreRes.string.nav_settings))
         category(SettingsCategory.ABOUT)
         open(s(CoreRes.string.about_changelog))
+        parkPointer()
     }
 
     // why: the later categories are below the fold of the overview and the side list
     private fun ComposeUiTest.category(category: SettingsCategory) {
         onAllNodes(hasText(s(category.title)) and hasClickAction()).onFirst().performScrollTo().performClick()
+        waitForIdle()
+        parkPointer()
+    }
+
+    // why: the pointer stays where the last click was, and whether what comes under it shows as hovered is a matter of timing
+    private fun ComposeUiTest.parkPointer() {
+        onAllNodes(isRoot()).onFirst().performMouseInput { moveTo(Offset.Zero) }
         waitForIdle()
     }
 

@@ -16,6 +16,7 @@ import androidx.compose.ui.test.assertIsNotDisplayed
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isHeading
 import androidx.compose.ui.test.isSelectable
@@ -184,15 +185,16 @@ class SettingsListDetailTest : UiTest() {
         }
     }
 
-    @Test fun theOverviewListsTheCategoriesUnderTheTitlesOfTheirGroups() = runComposeUiTest(400, 1600) {
+    @Test fun theOverviewListsTheCategoriesAndWhatTheyHoldInTheirGroups() = runComposeUiTest(400, 1600) {
         val graph = testGraph()
         setContent { TestHost(graph, shell = testShell()) { SettingsScreen(null, {}, null, slots = rememberSettingsSlots(lock = null, onJoinWatch = {})) } }
         waitForIdle()
         // why: no page is beside the list, so a category is a button that opens one, not the picked one of a set
-        SettingsCategory.entries.forEach { onNode(hasText(s(it.title)) and hasRole(Role.Button) and hasClickAction()).assertExists() }
+        SettingsCategory.entries.forEach { onNode(hasText(s(it.title)) and hasText(s(it.hint)) and hasRole(Role.Button) and hasClickAction()).assertExists() }
         onAllNodes(isSelectable()).assertCountEquals(0)
         onAllNodes(isHeading()).assertCountEquals(CategoryGroup.entries.size)
-        CategoryGroup.entries.forEach { onNode(hasText(s(it.title)) and isHeading()).assertExists() }
+        // why: the groups' names are for a screen reader alone
+        CategoryGroup.entries.forEach { onNode(hasContentDescription(s(it.title)) and isHeading()).assertExists() }
     }
 
     @Test fun besideThePageTheOpenCategoryIsThePickedOneOfTheList() = runComposeUiTest(1300, 900) {
@@ -219,27 +221,30 @@ class SettingsListDetailTest : UiTest() {
         waitUntil { onAllNodesWithText(hint).fetchSemanticsNodes().isNotEmpty() }
     }
 
-    @Test fun whatACategoryHoldsShowsToThePersonMovingByKeyboardAndNotWhenTheListOpens() = runComposeUiTest(400, 1000) {
+    @Test fun whatACategoryHoldsShowsToThePersonMovingByKeyboardAndNotWhenTheListOpens() = runComposeUiTest(1300, 1000) {
         val graph = testGraph()
+        val shell = testShell(rail = true, large = true)
         val keyboard = KeyboardMode()
         setContent {
             keyboard.Capture()
-            TestHost(graph) { SettingsScreen(null, {}, null, slots = rememberSettingsSlots(lock = null, onJoinWatch = {})) }
+            TestHost(graph, shell = shell) { SettingsScreen(null, {}, null, slots = rememberSettingsSlots(lock = null, onJoinWatch = {})) }
         }
         runOnIdle { keyboard.use() }
         fun hint(c: SettingsCategory) = onAllNodesWithText(s(c.hint)).fetchSemanticsNodes()
-        onNodeWithText(s(SettingsCategory.APPEARANCE.title)).requestFocus()
-        onNodeWithText(s(SettingsCategory.APPEARANCE.title)).assertIsFocused()
+        val first = onNode(hasText(s(SettingsCategory.APPEARANCE.title)) and hasRole(Role.RadioButton))
+        first.requestFocus()
+        first.assertIsFocused()
         mainClock.advanceTimeBy(1_000)
         waitForIdle()
         assertTrue(hint(SettingsCategory.APPEARANCE).isEmpty())
-        onNodeWithText(s(SettingsCategory.APPEARANCE.title)).performKeyInput { pressKey(Key.Tab) }
+        first.performKeyInput { pressKey(Key.Tab) }
         waitUntil { hint(SettingsCategory.PLAYBACK).isNotEmpty() }
     }
 
-    @Test fun aLongPressShowsWhatTheFocusedCategoryHolds() = runComposeUiTest(400, 1000) {
+    @Test fun aLongPressShowsWhatTheFocusedCategoryHolds() = runComposeUiTest(1300, 1000) {
         val graph = testGraph()
-        setContent { TestHost(graph) { SettingsScreen(null, {}, null, slots = rememberSettingsSlots(lock = null, onJoinWatch = {})) } }
+        val shell = testShell(rail = true, large = true)
+        setContent { TestHost(graph, shell = shell) { SettingsScreen(null, {}, null, slots = rememberSettingsSlots(lock = null, onJoinWatch = {})) } }
         fun hint() = onAllNodesWithText(s(SettingsCategory.READING.hint)).fetchSemanticsNodes()
         val item = onNodeWithText(s(SettingsCategory.READING.title))
         item.requestFocus()
@@ -254,16 +259,10 @@ class SettingsListDetailTest : UiTest() {
         mainClock.autoAdvance = true
     }
 
-    @Test fun aScreenReaderReadsWhatACategoryHoldsWithItsName() {
-        val said = listOf(SettingsCategory.APPEARANCE, SettingsCategory.NETWORK).map { "${s(it.title)}, ${s(it.hint)}" }
-        listOf(400, 1300).forEach { width ->
-            runComposeUiTest(width, 1000) {
-                val graph = testGraph()
-                val shell = if (width == 400) testShell() else testShell(rail = true, large = true)
-                setContent { TestHost(graph, shell = shell) { SettingsScreen(null, {}, null, slots = rememberSettingsSlots(lock = null, onJoinWatch = {})) } }
-                said.forEach { onNodeWithContentDescription(it).assert(hasClickAction()) }
-            }
-        }
+    @Test fun aScreenReaderReadsWhatACategoryHoldsWithItsName() = runComposeUiTest(1300, 1000) {
+        val graph = testGraph()
+        setContent { TestHost(graph, shell = testShell(rail = true, large = true)) { SettingsScreen(null, {}, null, slots = rememberSettingsSlots(lock = null, onJoinWatch = {})) } }
+        listOf(SettingsCategory.APPEARANCE, SettingsCategory.NETWORK).forEach { onNodeWithContentDescription("${s(it.title)}, ${s(it.hint)}").assert(hasClickAction()) }
     }
 
     @Test fun theOpenCategoryLeavesTheNextOneFreeToClick() = runComposeUiTest(1300, 900) {
