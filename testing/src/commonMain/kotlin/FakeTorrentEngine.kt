@@ -114,21 +114,31 @@ public class FakeTorrentEngine(private val contents: List<FakeTorrentContent> = 
 
         override suspend fun reader(file: TorrentFile): TorrentReader = FakeReader(bytes(file), folder / file.path.toPath().name)
 
-        override suspend fun download(file: TorrentFile, target: Path) {
+        override suspend fun download(file: TorrentFile, target: Path, onProgress: (Long) -> Unit) {
             val bytes = bytes(file)
-            await(bytes.size.toLong())
+            val copy = folder / file.path.toPath().name
+            // why: what was fetched before, to watch or by a download that stopped, is there already
+            if (fileSystem.metadataOrNull(copy)?.size != bytes.size.toLong()) {
+                combine(running, arrived) { now, count ->
+                    if (now == null) throw IOException("The engine stopped")
+                    if (now.route != TorrentRoute.Blocked) onProgress(minOf(count, bytes.size.toLong()))
+                    now.route != TorrentRoute.Blocked && count >= bytes.size
+                }.first { it }
+                fileSystem.write(copy) { write(bytes) }
+                status.update { it.copy(downloaded = it.downloaded + bytes.size) }
+            }
+            onProgress(bytes.size.toLong())
             target.parent?.let(fileSystem::createDirectories)
-            fileSystem.write(target) { write(bytes) }
-            status.update { it.copy(downloaded = it.downloaded + bytes.size) }
+            fileSystem.copy(copy, target)
         }
 
         override suspend fun stopSharing() {
             sharing = false
         }
 
-        override suspend fun remove() {
+        override suspend fun remove(keepData: Boolean) {
             open -= id
-            fileSystem.deleteRecursively(folder)
+            if (!keepData) fileSystem.deleteRecursively(folder)
         }
     }
 

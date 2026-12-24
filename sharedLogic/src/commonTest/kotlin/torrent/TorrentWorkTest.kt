@@ -1,7 +1,6 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.torrent
 
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.downloadable
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.toPlayItem
 import io.gitlab.marcosfariasdev.tyba.testing.TestGraph
 import io.gitlab.marcosfariasdev.tyba.testing.testGraph
@@ -34,7 +33,6 @@ class TorrentWorkTest {
         assertEquals(listOf(1.0, 2.0), first.map { it.entry?.number })
         assertEquals("$id/Harbor Lights/Harbor.Lights.S01E01.mkv", first.first().id)
         assertEquals(setOf(id), first.map { it.entry?.seriesId }.toSet())
-        assertFalse(first.first().toPlayItem(TORRENT_SOURCE).downloadable)
     }
 
     @Test fun musicIsAWorkOfTracks() = with("Night Buses Live/01 Depot.flac", "Night Buses Live/02 Last Stop.flac", "Night Buses Live/cover.jpg") { graph ->

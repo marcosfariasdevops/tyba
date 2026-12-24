@@ -27,6 +27,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.series.SeriesRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.stream.StreamRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.subscriptions.SubscriptionRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.torrent.AddedTorrents
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.torrent.TorrentDownloads
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.torrent.Torrents
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.TrackerConfig
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.TrackingRepository
@@ -104,6 +105,7 @@ internal fun desktopTestAppModule(graph: TestGraph, player: PlayerUi, default: C
             single { graph.startup }
             single { graph.get<Torrents>() }
             single { graph.get<AddedTorrents>() }
+            single { graph.get<TorrentDownloads>() }
             single { graph.linkResolver }
             single { graph.titles }
             single { TrackerConfig(emptyMap(), loopback = false) }

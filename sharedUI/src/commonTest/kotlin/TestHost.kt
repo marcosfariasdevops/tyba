@@ -61,6 +61,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.JsseSyncSockets
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncSockets
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.torrent.AddedTorrents
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.torrent.FakeTorrentEngine
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.torrent.TorrentDownloads
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.torrent.TorrentEngine
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.torrent.Torrents
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.TrackerConfig
@@ -303,6 +304,7 @@ internal fun testAppModule(graph: TestGraph, player: PlayerUi, defaultDispatcher
     single { graph.trackerLogin }
     single { graph.get<Torrents>() }
     single { graph.get<AddedTorrents>() }
+    single { graph.get<TorrentDownloads>() }
     single { graph.device }
     single<() -> Long>(Clock) { graph.clock }
     single<GroupRepository> { graph.groups }

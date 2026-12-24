@@ -24,11 +24,14 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.EntryRef
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.HistoryEntry
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.DownloadManager
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.torrent.AddedTorrents
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.torrent.FakeTorrentContent
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.torrent.FakeTorrentEngine
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.torrent.TORRENT_SOURCE
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.torrent.TorrentSource
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.torrent.TorrentStatus
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.torrent.TorrentsOnPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.torrent.TorrentsRoutedOnlyPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.torrent.torrentLink
@@ -41,6 +44,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.series.SeriesScreen
 import io.gitlab.marcosfariasdev.tyba.sharedui.series.testSeriesViewModel
 import io.gitlab.marcosfariasdev.tyba.sharedui.testGraph
 import io.gitlab.marcosfariasdev.tyba.sharedui.testShell
+import io.gitlab.marcosfariasdev.tyba.testing.FakeDownloadHost
 import io.gitlab.marcosfariasdev.tyba.testing.TestGraph
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
@@ -66,7 +70,7 @@ class TorrentsUiTest : UiTest() {
 
     private fun library(on: Boolean = true): TestGraph = testGraph(torrentEngine = engine).also { runBlocking { it.prefs.set(TorrentsOnPref, on) } }
 
-    private fun model(lib: TestGraph) = TorrentsViewModel(lib.get(), lib.get(), lib.prefs, SavedStateHandle())
+    private fun model(lib: TestGraph) = TorrentsViewModel(lib.get(), lib.get(), lib.get(), lib.prefs, SavedStateHandle())
 
     private fun ComposeUiTest.section(lib: TestGraph) = setContent {
         TestHost(lib, shell = testShell()) { TorrentsScreen(420.dp, SectionBar("Torrents", null), remember { model(lib) }) }
@@ -194,15 +198,30 @@ class TorrentsUiTest : UiTest() {
         waitFor(hasText("readme", substring = true))
     }
 
-    @Test fun aWidePageOffersNoDownloadAndNoGroupingOfItsOwn() = runComposeUiTest(1200, 1600) {
+    @Test fun aWidePageOffersDownloadsAndNoGroupingOfItsOwn() = runComposeUiTest(1200, 1600) {
         val lib = library()
         runBlocking { lib.get<AddedTorrents>().add(link) }
         page(lib)
         waitFor(hasTestTag("group-heading"))
         waitFor(hasText("Other files"))
         assertTrue(!has(hasTestTag("group-organize")))
-        assertTrue(!has(hasTestTag("group-download")))
-        assertTrue(!has(hasContentDescription("Download")))
+        waitFor(hasTestTag("group-download"))
+    }
+
+    @Test fun whatIsSharedSaysHowFarAndStops() = runComposeUiTest(420, 900) {
+        val lib = library()
+        runBlocking { lib.get<AddedTorrents>().add(link) }
+        section(lib)
+        waitFor(hasTestTag("torrent-row"))
+        val downloads = DownloadManager(lib, FakeDownloadHost()).apply { start() }
+        runBlocking { downloads.download(PlayItem(TORRENT_SOURCE, "${link.id}/H/Harbor.Lights.S01E01.mkv", ContentType.VIDEO, "Harbor Lights", link.magnet)) }
+        waitFor(hasText("On this device · sharing 0.0 of 1.0", substring = true))
+        engine.report(link.id, TorrentStatus(uploaded = 12))
+        waitFor(hasText("On this device · sharing 0.6 of 1.0", substring = true))
+        onNode(hasContentDescription("More options") and hasAnyAncestor(hasTestTag("torrent-row"))).performClick()
+        onNode(hasText("Stop sharing")).performClick()
+        waitUntilDoesNotExist(hasText("sharing", substring = true), 10_000)
+        assertTrue(!engine.isRunning)
     }
 
     @Test fun thePageSaysThatTorrentsAreOff() = runComposeUiTest(420, 1200) {

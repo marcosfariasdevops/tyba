@@ -161,6 +161,38 @@ public abstract class TorrentEngineContract {
         }
     }
 
+    @Test fun aDownloadTellsHowMuchOfItIsThere(): TestResult = test {
+        val whole = first()
+        val heard = mutableListOf<Long>()
+        val torrent = started().open(file).also { it.files() }
+        torrent.download(whole, folder / "out") { heard += it }
+        assertEquals(heard.sorted(), heard)
+        assertEquals(whole.size, heard.last())
+    }
+
+    @Test fun whatWasKeptIsNotFetchedAgain(): TestResult = test {
+        val target = folder / "out"
+        val before = started()
+        before.open(file).also { it.files() }.run {
+            download(first(), target)
+            remove(keepData = true)
+        }
+        // why: what becomes of the copy changes nothing of what was kept
+        systemFileSystem().delete(target)
+        before.stop()
+        for (source in listOf(file, link)) {
+            val engine = started()
+            val torrent = engine.open(source).also { it.files() }
+            torrent.download(first(), target)
+            assertContentEquals(contents.values.first(), systemFileSystem().read(target) { readByteArray() })
+            // why: the engine counts what arrived some time later
+            delay(quiet)
+            assertEquals(0, torrent.status.value.downloaded)
+            torrent.remove(keepData = true)
+            engine.stop()
+        }
+    }
+
     @Test fun nothingArrivesWhileBlockedAndItGoesOnAfterwards(): TestResult = test {
         val engine = started(TorrentRoute.Blocked)
         val torrent = engine.open(file)

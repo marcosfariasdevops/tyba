@@ -24,6 +24,7 @@ public fun DownloadManager(
     seriesRepository = graph.seriesRepository,
     thisDevice = graph.thisDevice,
     workReader = graph.workReader,
+    torrents = graph.get(),
     clock = graph.clock,
     host = host,
     scope = scope,
