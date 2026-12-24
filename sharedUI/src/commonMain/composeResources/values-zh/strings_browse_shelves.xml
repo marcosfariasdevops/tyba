@@ -6,6 +6,12 @@
     <string name="browse_type_comic">漫画</string>
     <string name="browse_type_book">图书</string>
     <string name="browse_sources">来源</string>
+    <string name="browse_sources_all">所有来源</string>
+    <string name="browse_sources_pinned">已固定</string>
+    <string name="browse_sources_by_name">按名称排序</string>
+    <string name="browse_source_pin">固定来源</string>
+    <string name="browse_source_unpin">取消固定来源</string>
+    <string name="browse_source_no_sections">此来源没有可浏览的分区。请改用搜索。</string>
     <plurals name="browse_sections">
         <item quantity="one">%1$d 个分区</item>
         <item quantity="other">%1$d 个分区</item>
@@ -14,12 +20,14 @@
         <item quantity="one">%1$d 种语言</item>
         <item quantity="other">%1$d 种语言</item>
     </plurals>
-    <string name="browse_hint_type">搜索%1$s</string>
-    <plurals name="browse_hint_type_in">
-        <item quantity="one">在 %2$d 个来源中搜索%1$s</item>
-        <item quantity="other">在 %2$d 个来源中搜索%1$s</item>
-    </plurals>
-    <string name="browse_hint_source">搜索 %1$s</string>
+    <string name="browse_hint">搜索或前往来源</string>
+    <string name="browse_hint_type">搜索%1$s或前往来源</string>
+    <string name="browse_hint_source">在 %1$s 中搜索</string>
+    <string name="browse_hint_source_go">在 %1$s 中搜索或前往来源</string>
+    <string name="browse_go_to_source">前往来源</string>
+    <string name="browse_go_to_source_key">Enter</string>
+    <string name="browse_search_within">搜索“%1$s”的范围</string>
+    <string name="browse_home_empty">这里还没有书架。固定你想看到的分区。</string>
     <string name="browse_manage">管理书架</string>
     <string name="browse_manage_hint">固定你想在浏览中看到的分区。每种类型按此顺序显示其固定的书架。</string>
     <string name="browse_manage_empty">还没有可固定的分区</string>
@@ -31,7 +39,6 @@
     <string name="browse_open_source">打开 %1$s</string>
     <string name="browse_pin">固定书架</string>
     <string name="browse_unpin">取消固定书架</string>
-    <string name="browse_pin_hint">固定一个分区，让它保持在此处和%1$s中。</string>
     <string name="browse_more_sections_title">更多分区</string>
     <string name="browse_pair">%1$s · %2$s</string>
     <plurals name="browse_results_head">

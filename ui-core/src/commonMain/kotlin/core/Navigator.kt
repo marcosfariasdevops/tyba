@@ -31,7 +31,6 @@ class Navigator(
         private set
     var settingsSection by mutableStateOf(settingsSection)
     var groupsFocus by mutableStateOf<GroupsFocus?>(null)
-    private val here: NavKey get() = stack.top
 
     private val reselectedRoots = MutableSharedFlow<PlaceRoot>(extraBufferCapacity = 1)
 
@@ -40,7 +39,6 @@ class Navigator(
 
     // why: a page pushed over Settings (a channel from Failed subscriptions) keeps Settings the place showing
     val inSettings: Boolean get() = stack.current == SettingsRoute
-    val atBrowse: Boolean get() = here == BrowseRoute
     fun highlighted(d: Destination): Boolean = d == lastDestination && !inSettings
 
     // why: the place showing is the destination, whatever page tops its stack; Settings keeps the destination it was opened over selected
@@ -65,10 +63,8 @@ class Navigator(
     /** Brings the Feed up from outside the app (a notification, the tray). */
     fun showFeed() = collapsing { select(Destination.Feed) }
 
-    /** Shows search results in Browse, unless they are already on screen. */
-    fun showSearch() {
-        if (!atBrowse) select(Destination.Browse)
-    }
+    /** Shows Browse's own page, whose search asks the most, also when Browse was left on the page of a source. */
+    fun showSearch() = showBrowseSource(null)
 
     fun openSettings(category: SettingsCategory? = null) {
         if (category != settingsSection?.category) settingsSection = category?.sections?.first()
@@ -105,8 +101,20 @@ class Navigator(
     fun openTag(r: TagRoute) = open(r)
 
     // why: pushed over Browse, whose destination stays selected, so Back returns to it with its scroll
-    fun openBrowseSource(r: BrowseSourceRoute) = open(r)
     fun openBrowseSection(r: BrowseSectionRoute) = open(r)
+
+    /** Shows the page of [source] picked from Browse's list of sources, or with null every source: it takes the place of the pages over Browse's own, so Back returns to all sources. */
+    fun showBrowseSource(source: String?) = collapsing {
+        // why: a place left for Browse drops its pushed pages, as when Browse is picked in the nav
+        if (stack.current != BrowseRoute) select(Destination.Browse)
+        val page = source?.let(::BrowseSourceRoute)
+        if (stack.top != (page ?: BrowseRoute)) {
+            stack.popToRoot()
+            if (page != null) stack.push(page)
+        }
+        moved()
+    }
+
     fun openBrowseResults(r: BrowseResultsRoute) = open(r)
 
     /** Back on the stack: system back through `NavDisplay`, and the ← of a page. */

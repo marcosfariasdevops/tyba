@@ -99,4 +99,14 @@ class BrowseViewModelTest : UiTest() {
         vm.showResults(BrowseResultsRoute("ext", "dogs"))
         assertEquals("dogs", vm.resultsSearch.state.value.searched)
     }
+
+    @Test fun aSourceIsPinnedMovedAndUnpinned() = runTest {
+        val vm = viewModel()
+        for (key in listOf("a", "b", "c")) vm.toggleSourcePin(key)
+        vm.uiState.first { it.sourcePins == listOf("a", "b", "c") }
+        vm.moveSourcePin("c", -2)
+        vm.uiState.first { it.sourcePins == listOf("c", "a", "b") }
+        vm.toggleSourcePin("a")
+        assertEquals(listOf("c", "b"), vm.uiState.first { it.sourcePins.size == 2 }.sourcePins)
+    }
 }

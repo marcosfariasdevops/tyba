@@ -1,5 +1,6 @@
 package io.gitlab.marcosfariasdev.tyba.sharedui.browse
 
+import io.gitlab.marcosfariasdev.tyba.extensionapi.Capability
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.browse.BROWSE_TYPE_ORDER
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.browse.CatalogSection
@@ -14,8 +15,60 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.shows
 /** The type Browse shows: the [stored] one when a source still offers it, else the first of [types]. */
 internal fun pickedType(types: List<ContentType>, stored: ContentType?): ContentType? = stored?.takeIf { it in types } ?: types.firstOrNull()
 
-/** The sources a type's home has a card for: those that offer [type]. */
-internal fun typeSources(type: ContentType?, sources: List<CatalogSource>): List<CatalogSource> = if (type == null) emptyList() else sources.filter { type in it.types }
+/** Why a source shows nothing. */
+internal enum class SourceTrouble { SETUP, FAILED }
+
+/** One source as Browse's list and search show it. */
+internal data class SourceRow(val key: String, val name: String, val trouble: SourceTrouble? = null)
+
+/** Browse's list of sources: the [pinned] ones in the user's order and the [others] by name. */
+internal data class SourceRows(val pinned: List<SourceRow>, val others: List<SourceRow>) {
+    /** How many sources All sources stands for. */
+    val count: Int get() = pinned.size + others.size
+}
+
+/** The [sources] to list, called by [names], whatever type is picked. A source that has neither feeds nor a search has no page, so it is left out. */
+internal fun sourceRows(sources: List<BrowseSource>, state: CatalogState, names: Map<String, String>, pins: List<String>): SourceRows {
+    val catalog = state.sources.associateBy { it.key }
+    val rows = sources.filter { it.hasPage }.map { SourceRow(it.key, names[it.key] ?: it.name, catalog[it.key]?.trouble) }.sortedBy { it.name.lowercase() }
+    val byKey = rows.associateBy { it.key }
+    return SourceRows(pins.mapNotNull(byKey::get), rows.filter { it.key !in pins })
+}
+
+/** Whether the source has something to open: feeds to browse or a search. */
+internal val BrowseSource.hasPage: Boolean get() = Capability.FEED in capabilities || Capability.SEARCH in capabilities
+
+private val CatalogSource.trouble: SourceTrouble?
+    get() = when {
+        needsSetup -> SourceTrouble.SETUP
+        error != null -> SourceTrouble.FAILED
+        else -> null
+    }
+
+/** The [sources] that [query] may be the name of, best first: those whose name starts with it, then those with a later word that does; the first [GO_TO_ROWS] by name. */
+internal fun matchingSources(query: String, sources: List<SourceRow>): List<SourceRow> {
+    val q = query.trim()
+    if (q.isEmpty()) return emptyList()
+    val (named, rest) = sources.sortedBy { it.name.lowercase() }.partition { it.name.startsWith(q, ignoreCase = true) }
+    return (named + rest.filter { it.name.hasWord(q) }).take(GO_TO_ROWS)
+}
+
+private fun String.hasWord(start: String): Boolean = indices.any { i -> startsWord(i) && startsWith(start, i, ignoreCase = true) }
+
+// why: a name can run its words together (MangaDex), and a script without letter case, such as Chinese, puts nothing between them
+private fun String.startsWord(at: Int): Boolean = at == 0 || !this[at - 1].isLetterOrDigit() || this[at].category == CharCategory.OTHER_LETTER || (this[at].isUpperCase() && this[at - 1].isLowerCase())
+
+/** How many sources the open search offers to go to. */
+private const val GO_TO_ROWS = 4
+
+/** The [SEARCH_PLACES] sources the open search offers to ask alone, of the [searchable] ones: the [open] one, the pinned ones in the order of [pins], then the rest by name. */
+internal fun searchPlaces(open: String?, pins: List<String>, searchable: List<SourceRow>): List<SourceRow> {
+    if (searchable.size < 2) return emptyList()
+    val order = listOfNotNull(open) + pins
+    return searchable.sortedWith(compareBy({ s -> order.indexOf(s.key).takeIf { it >= 0 } ?: order.size }, { it.name.lowercase() })).take(SEARCH_PLACES)
+}
+
+private const val SEARCH_PLACES = 3
 
 /** The sources that failed to load and belong to [type] (or whose type is unknown because loading failed before any type was known). */
 internal fun typeFailedSources(type: ContentType?, sources: List<CatalogSource>): List<CatalogSource> = sources.filter { it.error != null && (type == null || it.types.isEmpty() || type in it.types) }
@@ -50,14 +103,11 @@ internal fun homeScope(type: ContentType?, searchable: List<BrowseSource>, state
 /** How many rows of each source the grouped results show: all of them when one source is in scope, else the first few. */
 internal fun rowsPerSource(sources: Int): Int = if (sources <= 1) Int.MAX_VALUE else 3
 
-// why: a page with a single pinned section shows two rows so it fills the page; else one each.
-internal fun shelfRows(pinCount: Int): Int = if (pinCount == 1) 2 else 1
-
 /**
- * The one change that turns [global] (every stored pin) into an order where [reordered] (the pins of one type) is in its new order:
- * which pin moved and by how many places in [global], for the catalog's `movePin`. Null when nothing moved.
+ * The one change that turns [global] (every stored pin) into an order where [reordered] (the pins on screen, such as those of one type) is in its new order:
+ * which pin moved and by how many places in [global], for `movePin`. Null when nothing moved.
  */
-internal fun reorderBy(global: List<ShelfPin>, reordered: List<ShelfPin>): Pair<ShelfPin, Int>? {
+internal fun <T : Any> reorderBy(global: List<T>, reordered: List<T>): Pair<T, Int>? {
     val old = global.filter { it in reordered }
     val moved = old.firstOrNull { x -> old != reordered && old - x == reordered - x && old.indexOf(x) != reordered.indexOf(x) } ?: return null
     val rest = global - moved

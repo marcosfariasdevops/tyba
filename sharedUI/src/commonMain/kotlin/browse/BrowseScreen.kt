@@ -1,10 +1,13 @@
 package io.gitlab.marcosfariasdev.tyba.sharedui.browse
 
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.grid.LazyGridScope
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
@@ -13,7 +16,6 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Explore
 import androidx.compose.material.icons.filled.Link
-import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material3.rememberSearchBarState
 import androidx.compose.runtime.Composable
@@ -22,27 +24,21 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.input.key.Key
-import androidx.compose.ui.input.key.KeyEvent
-import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.unit.Dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Capability
-import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.CreatorRef
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ItemKind
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.FeedDensity
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.LayoutScreen
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.browse.BrowseTypePref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.browse.parseSearchKey
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.browse.searching
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.browse.view
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.DeviceState
@@ -55,12 +51,10 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.readable
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.toPlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefStore
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.AppBar
-import io.gitlab.marcosfariasdev.tyba.sharedui.core.BarAction
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.BrowsePlace
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.BrowseResultsRoute
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.BrowseRoute
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.BrowseSectionRoute
-import io.gitlab.marcosfariasdev.tyba.sharedui.core.BrowseSourceRoute
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.CreatorAvatar
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.EmptyState
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.GridLayout
@@ -76,12 +70,12 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.MediaEntry
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.OverflowAction
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.OverflowItem
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ScrollToTopOnReselect
-import io.gitlab.marcosfariasdev.tyba.sharedui.core.SearchField
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SettingsCategory
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SfwAction
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SfwItem
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SfwToggle
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SourceBadge
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.Spacing
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ViewOptions
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.atLeastMedium
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.creatorLine
@@ -99,12 +93,12 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.filter.FacetFilters
 import io.gitlab.marcosfariasdev.tyba.sharedui.medialink.AddToMediaLinkScreen
 import io.gitlab.marcosfariasdev.tyba.sharedui.medialink.asMember
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.browse_hint_all
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.browse_hint
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.browse_hint_type
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.browse_hint_type_in
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.browse_manage
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.browse_no_extensions
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.browse_open_extensions
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.browse_sources_all
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.browse_subscribe
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.browse_subscribed
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.browse_where_all
@@ -113,8 +107,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.nav_browse
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.feed_view
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.media_link_menu
-import kotlinx.coroutines.CoroutineScope
-import org.jetbrains.compose.resources.pluralStringResource
+import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.koinInject
 
@@ -136,7 +129,7 @@ internal class BrowseFrameEvents(
 /**
  * The frame of every Browse page that searches: the search field [session] of [place] (its hint and the sources it asks, [scopeKeys]), [header] under it,
  * then [content] while no search is under way, or the results grouped by source. [where] names the place in "N results for “q” in …".
- * Without a search field (no source of the place can search) the bar is a plain one titled [title]. [ui] is Browse's state and [events] what its cards and results do.
+ * Without a search field (no source of the place can search) the bar is a plain one titled [title]; [onBack] puts a way back in either. [ui] is Browse's state and [events] what its cards and results do.
  */
 @OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
 @Composable
@@ -152,6 +145,7 @@ internal fun BrowseFrame(
     where: String,
     title: String,
     onPlay: (PlayItem) -> Unit,
+    onBack: (() -> Unit)? = null,
     actions: @Composable RowScope.(Dp) -> Unit = {},
     header: @Composable () -> Unit = {},
     extensions: ExtensionRepository? = null,
@@ -167,6 +161,7 @@ internal fun BrowseFrame(
     val st by session.search.state.collectAsStateWithLifecycle()
     val subscribe = rememberSubscribe(ui, events.subscribe)
     val shell = LocalShell.current
+    val texts = LocalExtensionTexts.current
     val ss = rememberSearchSources(ui.sources, ui.keys)
     val everything = ss.sources.map { it.key }
     val keys = searchedKeys(session.only, session.widened, scopeKeys, everything)
@@ -176,12 +171,38 @@ internal fun BrowseFrame(
         onDispose {}
     }
     val view = st.view(false)
-    val searching = view.searching
+    // why: a search made for another page is that page's to show, also while this one slides away
+    val searching = view.searching && session.place == place
     DisposableEffect(Unit) { onDispose { session.closeSuggestions() } }
     val bar = rememberSearchBarState()
-    LaunchedEffect(session.focusRequests) {
-        if (session.focusRequests > 0) bar.animateToExpanded()
+    if (place == BrowsePlace.Home) {
+        LaunchedEffect(session, bar) {
+            snapshotFlow { session.focusWanted }.collect { wanted ->
+                if (!wanted) return@collect
+                session.takeFocus()
+                launch { bar.animateToExpanded() }
+            }
+        }
     }
+    val open = (place as? BrowsePlace.Source)?.key
+    val named = ui.sources.browseSources.orEmpty().filter { it.hasPage && it.key != open }.map { SourceRow(it.key, texts.of(it.extensionId, it.name)) }
+    // why: a typed key prefix already chose the source, so the rest is what to search in it
+    val goTo = { text: String -> if (session.only == null) matchingSources(text, named) else emptyList() }
+    val places = SearchPlaces(
+        goTo(session.query),
+        searchPlaces(open, ui.sourcePins, ss.sources.map { SourceRow(it.key, ss.names.getValue(it.key)) }),
+        ui.sources.sourceIcons,
+        onGo = shell.nav::showBrowseSource,
+        onSearch = { source, q ->
+            session.clear()
+            // why: the place left had set its own sources, which a search would ask before the next place's round asks again
+            session.search.setScope(source?.let(::listOf) ?: everything)
+            session.submit(q, if (source == null) BrowsePlace.Home else BrowsePlace.Source(source))
+            // why: the home asks the picked type's sources alone, and this row says all; after the submit, which narrows the search again when it changes the place
+            if (source == null) session.widened = true
+            shell.nav.showBrowseSource(source)
+        },
+    )
     val margin = shell.window.windowMargin
     CompositionLocalProvider(LocalGridMargin provides margin) {
         BoxWithConstraints(Modifier.fillMaxSize()) {
@@ -189,7 +210,7 @@ internal fun BrowseFrame(
             val env = rememberShelfEnv(ui, events.menu, width, onPlay, subscribe, prefs)
             Column(Modifier.fillMaxSize()) {
                 if (installed == null || keys.isEmpty()) {
-                    AppBar(title) { actions(width) }
+                    AppBar(title, onBack = onBack) { actions(width) }
                 } else {
                     BrowseSearchBar(
                         session,
@@ -199,8 +220,12 @@ internal fun BrowseFrame(
                         onQuery = {
                             val text = session.onType(it, ss.trigger, ss.keys, everything, scopeKeys)
                             if (text.isBlank() && !st.loading) session.clear(keepOffers = true)
+                            // why: Enter goes to the source whose name is being typed; without one it searches the text
+                            if (goTo(text).isNotEmpty()) session.highlighted = 0
                         },
                         onSubmit = { q -> if (q.isNotBlank()) session.submit(q, place) },
+                        places,
+                        onBack = onBack,
                     ) { actions(width) }
                 }
                 if (installed == null) return@Column
@@ -217,7 +242,7 @@ internal fun BrowseFrame(
     }
 }
 
-/** Browse's home: the type bar, then the picked type's sources and pinned shelves; a search from it asks the type's sources. A card's tap goes to [onPlay]. */
+/** Browse's home, all sources: the type bar, then the picked type's pinned shelves; a search from it asks the type's sources. Without the list of sources beside it, a chip opens the list and another picks the type. A card's tap goes to [onPlay]. */
 @Composable
 internal fun BrowseScreen(session: BrowseViewModel, onPlay: (PlayItem) -> Unit) {
     val state by session.uiState.collectAsStateWithLifecycle()
@@ -245,14 +270,10 @@ internal fun BrowseScreen(session: BrowseViewModel, onPlay: (PlayItem) -> Unit) 
     val own = homeScope(type, searchable, view.state)
     val whole = own.isEmpty() || type == null
     val typeName = type?.let { browseTypeName(it).lowercase() }
-    val hint = when {
-        whole || typeName == null -> stringResource(Res.string.browse_hint_all)
-
-        // why: a phone's field has room for what is searched only
-        shell.window.atLeastMedium -> pluralStringResource(Res.plurals.browse_hint_type_in, own.size, typeName, own.size)
-
-        else -> stringResource(Res.string.browse_hint_type, typeName)
-    }
+    // why: a phone's field has no room for the type
+    val hint = if (typeName == null || !shell.window.atLeastMedium) stringResource(Res.string.browse_hint) else stringResource(Res.string.browse_hint_type, typeName)
+    val beside = LocalSourcesPane.current
+    val sources = rememberSourceList(session, state, view, null)
     BrowseFrame(
         session.field,
         state,
@@ -265,13 +286,17 @@ internal fun BrowseScreen(session: BrowseViewModel, onPlay: (PlayItem) -> Unit) 
         onPlay = onPlay,
         actions = { width ->
             SfwAction(state.sfw, session::setSfw)
-            val manage = if (!view.provisional && !view.state.hidden && type != null) ({ managing = true }) else null
-            BrowseActions(state.density, width, manage, state.sfw, session::setSfw) { session.setDensity(LayoutScreen.BROWSE, it) }
+            BrowseActions(state.density, width, { managing = true }.takeIf { view.shelvesCanChange }, state.sfw, session::setSfw) { session.setDensity(LayoutScreen.BROWSE, it) }
         },
         header = {
-            BrowseTypeBar(view.state.types, type, {
-                session.selectType(it)
-            })
+            if (beside) {
+                BrowseTypeBar(view.state.types, type, session::selectType)
+            } else if (browse.any { it.hasPage }) {
+                Row(Modifier.padding(horizontal = LocalGridMargin.current).padding(top = Spacing.xs), Arrangement.spacedBy(Spacing.sm)) {
+                    SourcesChip(sources, stringResource(Res.string.browse_sources_all))
+                    if (type != null && view.state.types.size > 1) BrowseTypeChip(view.state.types, type, session::selectType)
+                }
+            }
         },
         extensions = extensions,
         device = device,
@@ -294,29 +319,21 @@ internal fun BrowseScreen(session: BrowseViewModel, onPlay: (PlayItem) -> Unit) 
 
             else -> {
                 LoadingBar(view.state.loading)
-                TypeHome(view, type, homeGrid, env, { shell.nav.openBrowseSource(BrowseSourceRoute(it)) }, { shell.nav.openBrowseSection(BrowseSectionRoute(it.sourceKey, it.sectionId)) }, extensions = extensions, device = device)
+                TypeHome(view, type, homeGrid, env, shell.nav::showBrowseSource, { shell.nav.openBrowseSection(BrowseSectionRoute(it.sourceKey, it.sectionId)) }, extensions = extensions, device = device, onManage = { managing = true }.takeIf { view.shelvesCanChange })
             }
         }
     }
-    if (managing && !view.provisional) {
-        val icons = state.sources.sourceIcons
-        val texts = LocalExtensionTexts.current
-        val names = browse.associate { it.key to texts.of(it.extensionId, it.name) }
-        ManageShelves(view, names, icons, type) { managing = false }
-    }
+    if (managing) ManageShelves(state, view, type) { managing = false }
 }
 
-/** Browse's own actions: Manage shelves ([onManage], null while nothing can be pinned) beside the overflow that holds View; on a compact window the overflow has both, which leaves the bar to the search. */
+/** Browse's own actions: the overflow with Manage shelves ([onManage], null while nothing can be pinned) and View, which leaves the bar to the search. */
 @Composable
 internal fun BrowseActions(density: FeedDensity, width: Dp, onManage: (() -> Unit)?, sfw: SfwToggle = SfwToggle(), onSfw: (Boolean) -> Unit = {}, onDensity: (FeedDensity) -> Unit) {
     var view by remember { mutableStateOf(false) }
-    val beside = LocalShell.current.window.atLeastMedium
-    val manage = stringResource(Res.string.browse_manage)
-    if (beside && onManage != null) BarAction(Icons.Default.Tune, manage, onManage)
     Box {
         OverflowAction { close ->
-            if (!beside && onManage != null) {
-                OverflowItem(manage, Icons.Default.Tune) {
+            if (onManage != null) {
+                OverflowItem(stringResource(Res.string.browse_manage), Icons.Default.Tune) {
                     close()
                     onManage()
                 }

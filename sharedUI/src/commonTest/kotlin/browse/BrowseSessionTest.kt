@@ -44,4 +44,21 @@ class BrowseSessionTest {
         assertEquals(null, s.only)
         assertEquals(false, s.widened)
     }
+
+    @Test fun aSearchMadeForAnotherPlaceIsThereWhenItsPageOpens() {
+        val s = session()
+        s.only = "b"
+        s.submit("cats", BrowsePlace.Source("a"))
+        s.enter(BrowsePlace.Source("a"))
+        assertEquals("cats", s.submitted)
+        assertEquals(null, s.only)
+    }
+
+    @Test fun oneAskForTheFieldOpensItOnce() {
+        val s = session()
+        s.requestFocus()
+        assertEquals(true, s.focusWanted)
+        s.takeFocus()
+        assertEquals(false, s.focusWanted)
+    }
 }

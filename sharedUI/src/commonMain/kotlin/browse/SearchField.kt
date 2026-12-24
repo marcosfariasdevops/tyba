@@ -1,4 +1,4 @@
-package io.gitlab.marcosfariasdev.tyba.sharedui.core
+package io.gitlab.marcosfariasdev.tyba.sharedui.browse
 
 import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.runtime.getValue
@@ -13,6 +13,8 @@ import androidx.compose.ui.input.key.type
 import androidx.lifecycle.SavedStateHandle
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.browse.BrowseRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.browse.parseSearchKey
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.BrowsePlace
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.searchedKeys
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 
@@ -69,15 +71,20 @@ class SearchField(private val browse: BrowseRepository, private val handle: Save
     val search = browse.searchSession(scope)
     val suggestions = browse.suggestionsSession(scope)
 
-    /** Counts Ctrl+K presses; each one opens Browse's field and focuses it. */
-    var focusRequests by mutableIntStateOf(0)
+    /** Whether Ctrl+K asked for the field of Browse's own page, which has not taken the request ([takeFocus]) yet. */
+    var focusWanted by mutableStateOf(false)
         private set
 
     fun requestFocus() {
-        focusRequests++
+        focusWanted = true
     }
 
-    /** The suggestion row the arrow keys moved to (past searches, then the sources'); -1: none, Enter searches the typed text. */
+    /** The page opens its field: the request is spent, so a page shown later does not open its own. */
+    fun takeFocus() {
+        focusWanted = false
+    }
+
+    /** The row of the open search that Enter picks (the ones Browse puts first, then past searches, then the sources' suggestions); -1: none, Enter searches the typed text. */
     var highlighted by mutableIntStateOf(-1)
 
     /** A screen of Browse is shown at [at]: a search made somewhere else goes. */
@@ -127,12 +134,12 @@ class SearchField(private val browse: BrowseRepository, private val handle: Save
         suggestions.clear()
     }
 
-    /** A search for [q] from either field, made at [at] (the Feed's search box asks from Browse's home). */
+    /** A search for [q] from either field, made at [at] (the Feed's search box asks from Browse's home). A search made for another place than this one waits for that place's page to say what it asks. */
     fun submit(q: String, at: BrowsePlace = place) {
         if (place != at) {
             place = at
-            only = null
-            widened = false
+            clear()
+            search.setScope(emptyList())
         }
         query = q
         submitted = q
@@ -145,14 +152,12 @@ class SearchField(private val browse: BrowseRepository, private val handle: Save
         scope.launch { browse.removeSearch(q) }
     }
 
-    /** Up and Down move through the offered rows, Enter on one searches it with [pick]; true when the key was used. */
-    fun suggestionKey(e: KeyEvent, pick: (String) -> Unit): Boolean {
-        if (e.type != KeyEventType.KeyDown) return false
-        val rows = suggestions.state.value.let { it.history + it.sources }
-        if (rows.isEmpty()) return false
+    /** Up and Down move through the [count] rows the open search offers, Enter on one takes it with [pick]; true when the key was used. */
+    fun offerKey(e: KeyEvent, count: Int, pick: (Int) -> Unit): Boolean {
+        if (e.type != KeyEventType.KeyDown || count == 0) return false
         return when (e.key) {
             Key.DirectionDown -> {
-                highlighted = (highlighted + 1).coerceAtMost(rows.lastIndex)
+                highlighted = (highlighted + 1).coerceAtMost(count - 1)
                 true
             }
 
@@ -161,10 +166,7 @@ class SearchField(private val browse: BrowseRepository, private val handle: Save
                 true
             }
 
-            Key.Enter, Key.NumPadEnter -> rows.getOrNull(highlighted)?.let {
-                pick(it)
-                true
-            } ?: false
+            Key.Enter, Key.NumPadEnter -> (highlighted in 0..<count).also { on -> if (on) pick(highlighted) }
 
             else -> false
         }

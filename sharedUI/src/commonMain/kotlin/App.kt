@@ -92,11 +92,14 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.startup.AppStartup
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.HandoffEvent
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.watch.ActiveWatch
 import io.gitlab.marcosfariasdev.tyba.sharedui.book.BookReaderScreen
+import io.gitlab.marcosfariasdev.tyba.sharedui.browse.BrowseHomePage
 import io.gitlab.marcosfariasdev.tyba.sharedui.browse.BrowseResultsScreen
+import io.gitlab.marcosfariasdev.tyba.sharedui.browse.BrowseSceneStrategy
 import io.gitlab.marcosfariasdev.tyba.sharedui.browse.BrowseScreen
 import io.gitlab.marcosfariasdev.tyba.sharedui.browse.BrowseSectionScreen
 import io.gitlab.marcosfariasdev.tyba.sharedui.browse.BrowseSourceScreen
 import io.gitlab.marcosfariasdev.tyba.sharedui.browse.BrowseViewModel
+import io.gitlab.marcosfariasdev.tyba.sharedui.browse.browsePage
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Accessibility
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.AppLanguage
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.BackHandler
@@ -165,6 +168,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.atLeastMedium
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.badgeText
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.host
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.isRail
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.listDetailTwoPane
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.mediaCorrection
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.navEnter
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.navExit
@@ -453,7 +457,7 @@ fun App(modifier: Modifier = Modifier, desktop: DesktopUi? = null, lock: AppLock
                         // why: with no header, Ctrl+K is Browse's field: it opens Browse and focuses the field, even from another field
                         if (e.type == KeyEventType.KeyDown && e.key == Key.K && (e.isCtrlPressed || e.isMetaPressed)) {
                             overlays.closeAll()
-                            navigator.select(Destination.Browse)
+                            navigator.showSearch()
                             search.field.requestFocus()
                             return@onPreviewKeyEvent true
                         }
@@ -540,21 +544,22 @@ fun App(modifier: Modifier = Modifier, desktop: DesktopUi? = null, lock: AppLock
                         entry<SubscriptionsRoute> { SubscriptionsScreen(onManageGroups = { navigator.openGroups() }, onBack = back) }
                         entry<GroupsRoute> { GroupsScreen(onBack = back, focus = navigator.groupsFocus, onFocusConsumed = { navigator.groupsFocus = null }) }
                         entry<LibraryRoute> { Tab(tabs, LibraryRoute) { LibraryScreen(onPlay = player::open, onPlayFrom = player::open, onShowPlayer = { player.expanded = true }) } }
-                        entry<BrowseRoute> { Tab(tabs, BrowseRoute) { BrowseScreen(search, onPlay = player::open) } }
+                        entry<BrowseRoute>(metadata = BrowseHomePage) { Tab(tabs, BrowseRoute) { BrowseScreen(search, onPlay = player::open) } }
                         entry<ChannelRoute> { route -> ChannelScreen(route, onPlay = player::open, onBack = back, onOpenPlaylist = navigator::openPlaylist) }
                         entry<SeriesRoute> { route -> SeriesScreen(route, onPlay = player::open, onBack = back, onPlayFrom = player::open) }
                         entry<MediaLinkRoute> { route -> MediaLinkScreen(route, onPlay = player::open, onBack = back) }
                         entry<RemotePlaylistRoute> { route -> RemotePlaylistScreen(route, onPlay = player::open, onBack = back) }
                         entry<TagRoute> { route -> TagScreen(route, onPlay = player::open, onBack = back) }
-                        entry<BrowseSourceRoute> { route -> BrowseSourceScreen(search, route, onPlay = player::open, onBack = back) }
-                        entry<BrowseSectionRoute> { route -> BrowseSectionScreen(search, route, onPlay = player::open, onBack = back) }
-                        entry<BrowseResultsRoute> { route -> BrowseResultsScreen(search, route, onPlay = player::open, onBack = back) }
+                        entry<BrowseSourceRoute>(metadata = { browsePage(it.source) }) { route -> BrowseSourceScreen(search, route, onPlay = player::open, onBack = back) }
+                        entry<BrowseSectionRoute>(metadata = { browsePage(it.source) }) { route -> BrowseSectionScreen(search, route, onPlay = player::open, onBack = back) }
+                        entry<BrowseResultsRoute>(metadata = { browsePage(it.source) }) { route -> BrowseResultsScreen(search, route, onPlay = player::open, onBack = back) }
                         entry<FailedSubscriptionsRoute> { FailedSubscriptionsScreen(onBack = back) }
                         entry<TunnelInfoRoute> { TunnelInfoScreen(onBack = back) }
                         entry<SettingsRoute> { Tab(tabs, SettingsRoute) { SettingsScreen(navigator.settingsSection, { navigator.settingsSection = it }, onBack = null, slots = rememberSettingsSlots(lockUi) { watchUi.setEnteringLink(true) }) } }
                     }
                     // why: the entries' saved state lives with them here, outside the frame the rail and the bar swap
                     val shownEntries = rememberShownEntries(navState, pages)
+                    val browseScene = remember(search, adaptive, reduce) { BrowseSceneStrategy(listDetailTwoPane(adaptive), search, reduce) }
                     val content: @Composable () -> Unit = {
                         Column(Modifier.fillMaxSize()) {
                             Box(Modifier.weight(1f)) {
@@ -563,6 +568,7 @@ fun App(modifier: Modifier = Modifier, desktop: DesktopUi? = null, lock: AppLock
                                     NavDisplay(
                                         entries = shownEntries,
                                         onBack = back,
+                                        sceneStrategies = listOf(browseScene),
                                         transitionSpec = { navEnter(reduce) togetherWith navExit(reduce) },
                                         popTransitionSpec = { navEnter(reduce) togetherWith navExit(reduce) },
                                         predictivePopTransitionSpec = { navEnter(reduce) togetherWith navExit(reduce) },

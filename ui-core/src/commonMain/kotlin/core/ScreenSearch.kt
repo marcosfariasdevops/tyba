@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.material.icons.Icons
@@ -50,6 +51,7 @@ import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.semantics.isTraversalGroup
 import androidx.compose.ui.semantics.semantics
@@ -250,8 +252,19 @@ fun ScreenSearchBar(
     if (fullScreen) {
         ExpandedFullScreenSearchBar(state = state, inputField = inputField, content = panel)
     } else {
-        ExpandedDockedSearchBar(state = state, inputField = inputField, content = panel)
+        DockedSearchView(state, inputField, panel)
     }
+}
+
+/** The open search from medium width up: Material's docked dropdown, as wide as the bar it covers rather than Material's 360dp. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun DockedSearchView(state: SearchBarState, inputField: @Composable () -> Unit, content: @Composable ColumnScope.() -> Unit) {
+    val bar = state.collapsedCoords?.takeIf { it.isAttached }?.size?.width
+    val width = if (bar == null) Modifier else with(LocalDensity.current) { Modifier.width(bar.toDp()) }
+    // why: the dropdown lays its rows out to the field's width, so the width goes on the field
+    val field: @Composable () -> Unit = { Box(width, propagateMinConstraints = true) { inputField() } }
+    ExpandedDockedSearchBar(state = state, inputField = field, content = content)
 }
 
 /** A search field's placeholder: one line, cut short in a narrow bar rather than wrapped. */

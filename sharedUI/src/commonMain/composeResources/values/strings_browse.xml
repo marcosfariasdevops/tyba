@@ -1,6 +1,5 @@
 <resources>
     <string name="browse_no_extensions">No installed extension can search. Install one in Settings › Sources &amp; extensions.</string>
-    <string name="browse_hint_all">Search all sources</string>
     <string name="browse_no_results">No results</string>
     <string name="browse_subscribe">Follow %1$s</string>
     <string name="browse_subscribed">Following %1$s</string>
