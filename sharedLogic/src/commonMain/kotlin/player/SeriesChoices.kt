@@ -21,7 +21,10 @@ public fun seriesKey(item: PlayItem, detail: Detail?): SeriesKey? {
 // why: an unset pref and captions turned off are both empty, so off is stored as a word no language tag is
 private const val SUBTITLES_OFF = "off"
 
-private fun <T : Any> seriesPref(series: SeriesKey, name: String, encode: (T) -> String, decode: (String) -> T?): Pref<T?> = Pref("player.series.${series.source}.${series.seriesId}.$name", PrefScope.SYNCED, null, { it?.let(encode).orEmpty() }, decode)
+/** What the key of every choice kept for a series of [source] starts with. */
+internal fun seriesChoicesOf(source: String): String = "player.series.$source."
+
+private fun <T : Any> seriesPref(series: SeriesKey, name: String, encode: (T) -> String, decode: (String) -> T?): Pref<T?> = Pref("${seriesChoicesOf(series.source)}${series.seriesId}.$name", PrefScope.SYNCED, null, { it?.let(encode).orEmpty() }, decode)
 
 /** The quality picked in [series]; null (the default) follows [QualityPref]. */
 public fun seriesQualityPref(series: SeriesKey): Pref<Quality?> = seriesPref(series, "quality", Quality::encode) { decodeQuality(it) }

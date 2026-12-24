@@ -170,6 +170,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.PlayerController
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.SleepState
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.controlState
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.offersPicture
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.waitsForMedia
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.queue.upNext
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.BackHandler
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.IconAction
@@ -469,14 +470,12 @@ private fun AudioPage(
                 candidates, n.item.type, Modifier.fillMaxSize(), shape = MaterialTheme.shapes.extraLarge, aspect = CardShape.SQUARE.aspect, itemSource = n.item.source, decorative = true,
                 blurred = blurred, typeBadge = false, onLoaded = { loaded = it },
             )
-            if (n.error == null && (n.loading || es.buffering)) {
+            if (n.error == null && waitsForMedia(n, es)) {
                 val arrival = n.arriving?.arrival?.collectAsStateWithLifecycle()?.value
                 if (arrival == null) {
                     ContainedLoadingIndicator(Modifier.align(Alignment.Center).testTag("player-spinner"))
                 } else {
-                    Surface(Modifier.align(Alignment.Center), shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.surfaceContainerHigh) {
-                        ArrivalStatus(arrival, started = !n.loading && es.started, ink = MaterialTheme.colorScheme.onSurface)
-                    }
+                    ArrivalStatus(arrival, started = !n.loading && es.started, Modifier.align(Alignment.Center))
                 }
             }
         }
