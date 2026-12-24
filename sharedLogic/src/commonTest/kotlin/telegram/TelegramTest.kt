@@ -17,6 +17,7 @@ import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.supervisorScope
 import kotlinx.coroutines.test.TestResult
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.withContext
@@ -210,16 +211,16 @@ class TelegramTest {
         signedIn()
         val client = server.clients.single()
         val first = TelegramRoute.Socks("127.0.0.1", 40_000, "tyba", "fake")
-        assertEquals(listOf<TelegramRoute>(first), client.routes.toList())
+        assertEquals(listOf(TelegramRoute.Blocked, first), client.routes.toList())
         graph.network.apply(NetworkSettings(doh = DohProvider.CLOUDFLARE))
-        while (client.routes.size < 3) delay(5.milliseconds)
-        assertEquals(listOf(first, TelegramRoute.Blocked, first.copy(port = 40_001)), client.routes.toList())
+        while (client.routes.size < 4) delay(5.milliseconds)
+        assertEquals(listOf(TelegramRoute.Blocked, first, TelegramRoute.Blocked, first.copy(port = 40_001)), client.routes.toList())
         graph.network.apply(NetworkSettings(tunnel = TunnelRoute(null)))
-        while (client.routes.size < 5) delay(5.milliseconds)
+        while (client.routes.size < 6) delay(5.milliseconds)
         assertEquals(TelegramRoute.Blocked, client.routes.last())
         assertFalse(socks.isOpen)
         graph.network.apply(NetworkSettings(tunnel = TunnelRoute(9000, "u", "p")))
-        while (client.routes.size < 6) delay(5.milliseconds)
+        while (client.routes.size < 7) delay(5.milliseconds)
         assertEquals(TelegramRoute.Socks("127.0.0.1", 9000, "u", "p"), client.routes.last())
     }
 
@@ -232,6 +233,29 @@ class TelegramTest {
         assertIs<TelegramState.SignedIn>(telegram.state.first())
         server.routeRefusal = null
         assertEquals(server.account, telegram.use { it.account() })
+    }
+
+    @Test fun aSignInWhoseRouteFailsLeavesNothing() = onRealTime {
+        // why: a sign-in that fails must not end the test with it
+        supervisorScope {
+            val signIn = signingIn()
+            server.routeRefusal = TelegramRefusal.Other
+            graph.network.apply(NetworkSettings(tunnel = TunnelRoute(null)))
+            assertFailsWith<TelegramSignedOutException> { signIn.await() }
+            assertFalse(systemFileSystem().exists(folder))
+            assertEquals(TelegramState.SignedOut(endedElsewhere = false), telegram.state.first { it is TelegramState.SignedOut })
+        }
+    }
+
+    @Test fun aKeyRemovedDuringTheSignInEndsIt() = onRealTime {
+        // why: a sign-in that fails must not end the test with it
+        supervisorScope {
+            val signIn = signingIn()
+            telegram.setKey(null)
+            assertFailsWith<TelegramSignedOutException> { signIn.await() }
+            assertNull(graph.prefs.prefValue(TelegramSessionPref))
+            assertFalse(systemFileSystem().exists(folder))
+        }
     }
 
     @Test fun aStartThatFailsLeavesNoClientBehind() = onRealTime {

@@ -1,9 +1,19 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.telegram
 
+import kotlinx.coroutines.runBlocking
+import okio.Path.Companion.toOkioPath
+import java.io.DataInputStream
+import java.net.InetAddress
+import java.net.ServerSocket
+import java.nio.file.Files
+import kotlin.concurrent.thread
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertTrue
+import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
+import kotlin.time.measureTimedValue
 
 /** The real library, offline; a sign-in needs a person's account. */
 class TdlTelegramClientTest : TelegramClientContract() {
@@ -30,5 +40,50 @@ class TdlTelegramClientTest : TelegramClientContract() {
     @Test fun anErrorNeverCarriesASentenceThatCouldQuoteWhatWasSent() {
         assertEquals("Telegram refused: 400 PHONE_CODE_INVALID", telegramRefusal(400, "PHONE_CODE_INVALID").message)
         assertFalse("5511" in telegramRefusal(400, "Wrong phone number +5511999999999").message.orEmpty())
+    }
+
+    /** Accepts one SOCKS5 connection, says that it reached Telegram and then nothing more; returns how long the client kept it. */
+    private fun ServerSocket.keepOneSilent(): Duration = accept().use { socket ->
+        val input = DataInputStream(socket.getInputStream())
+        val output = socket.getOutputStream()
+        input.skipNBytes(1)
+        input.skipNBytes(input.readUnsignedByte().toLong())
+        output.write(byteArrayOf(5, 2))
+        input.skipNBytes(1)
+        input.skipNBytes(input.readUnsignedByte().toLong())
+        input.skipNBytes(input.readUnsignedByte().toLong())
+        output.write(byteArrayOf(1, 0))
+        input.skipNBytes(3)
+        input.skipNBytes((if (input.readUnsignedByte() == IPV4) 4L else 16L) + 2)
+        output.write(byteArrayOf(5, 0, 0, 1, 0, 0, 0, 0, 0, 0))
+        measureTimedValue { input.readAllBytes() }.duration
+    }
+
+    // why: past 5 seconds TDLib asks Google for Telegram's addresses, outside the proxy. The connections it makes there cannot be seen from here, but the restart that stops them can
+    @Test fun aProxyBehindWhichTelegramIsSilentIsTriedAgainBeforeTheLibraryLooksElsewhere() {
+        val folder = Files.createTempDirectory("tyba-telegram")
+        val client = TdlTelegramClient.create()
+        ServerSocket(0, 1, InetAddress.getLoopbackAddress()).use { server ->
+            server.soTimeout = 20_000
+            val kept = mutableListOf<Duration>()
+            val proxy = thread { runCatching { kept += server.keepOneSilent() } }
+            try {
+                runBlocking {
+                    client.start(
+                        TelegramSetup(checkNotNull(TelegramKey.of("12345", "0123456789abcdef".repeat(2))), folder.toOkioPath(), ByteArray(32), TelegramDevice("Test", "Test", "1")),
+                        TelegramRoute.Socks("127.0.0.1", server.localPort, "u", "p"),
+                    )
+                }
+                proxy.join(20_000)
+                assertTrue(kept.single() < 5.seconds, "$kept")
+            } finally {
+                runBlocking { client.stop() }
+                folder.toFile().deleteRecursively()
+            }
+        }
+    }
+
+    private companion object {
+        const val IPV4 = 1
     }
 }
