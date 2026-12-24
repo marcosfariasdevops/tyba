@@ -30,11 +30,11 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.viewinterop.UIKitView
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Spacing
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.CoreRes
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.common_cancel
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.scan_open_settings
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.scan_permission_denied
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.scan_preview_description
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.common_cancel
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.scan_open_settings
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.scan_permission_denied
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.scan_preview_description
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
 import platform.AVFoundation.AVCaptureDevice

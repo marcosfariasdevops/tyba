@@ -4,10 +4,10 @@ import androidx.compose.ui.window.ComposeUIViewController
 import io.gitlab.marcosfariasdev.tyba.ios.AppLinks
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.looksLikeWireGuardConfig
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.QrScanner
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.CoreRes
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.scan_hint
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.scan_hint_watch
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.scan_hint_wireguard
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.scan_hint
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.scan_hint_watch
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.scan_hint_wireguard
 import org.jetbrains.compose.resources.StringResource
 import platform.AVFoundation.AVCaptureDevice
 import platform.AVFoundation.AVMediaTypeVideo
