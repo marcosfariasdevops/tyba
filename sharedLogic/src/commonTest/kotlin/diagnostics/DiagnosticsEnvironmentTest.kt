@@ -2,11 +2,15 @@ package io.gitlab.marcosfariasdev.tyba.sharedlogic.diagnostics
 
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.tempDirectory
 import kotlin.test.AfterTest
+import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
 class DiagnosticsEnvironmentTest {
     private val dir = tempDirectory("diagnostics-env")
+
+    // why: a test class that ran before this one may have left a fact, as the mpv engine's does
+    @BeforeTest fun startEmpty() = Diagnostics.resetForTest()
 
     @AfterTest fun resetSingleton() = Diagnostics.resetForTest()
 
