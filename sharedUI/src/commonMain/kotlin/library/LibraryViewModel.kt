@@ -10,6 +10,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.MaxContentRatingPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.SfwModePref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.sfwModeOffered
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefStore
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.torrent.Torrents
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ContentGateUseCase
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LibrarySection
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SfwToggle
@@ -40,7 +41,7 @@ internal data class LibraryUiState(
  * the rememberSaveable it replaces: the handle belongs to the Library back stack entry, so the state persists while the entry is on the back stack (leaving
  * and returning to the tab) and resets when the entry is popped.
  */
-internal class LibraryViewModel(private val handle: SavedStateHandle, private val prefs: PrefStore, gate: ContentGateUseCase, private val books: LocalBookRepository) : ViewModel() {
+internal class LibraryViewModel(private val handle: SavedStateHandle, private val prefs: PrefStore, gate: ContentGateUseCase, private val books: LocalBookRepository, torrents: Torrents) : ViewModel() {
     private val picked = handle.getMutableStateFlow<String?>(PICKED, null)
 
     // why: Library opens on its start section, with the list one Back away
@@ -69,6 +70,9 @@ internal class LibraryViewModel(private val handle: SavedStateHandle, private va
             SfwToggle(sfwModeOffered(maxRating.value), sfwMode.value),
         ),
     )
+
+    /** The sections beside the collection; Torrents only where this build can open one. */
+    val sections: List<LibrarySection> = LibrarySection.entries.filter { it != LibrarySection.WORKS && it != LibrarySection.TRACKING && (it != LibrarySection.TORRENTS || torrents.available) }
 
     /** Shows [section]'s page. */
     fun select(section: LibrarySection) {

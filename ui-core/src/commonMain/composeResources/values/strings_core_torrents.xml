@@ -10,4 +10,12 @@
     <string name="torrents_space_hint">A larger file does not start, because it stays on this device while it plays.</string>
     <string name="torrents_ratio">Stop sharing a download</string>
     <string name="torrents_ratio_hint">What you only watch stops uploading when you stop watching.</string>
+    <string name="torrents_through_tunnel">WireGuard is on: it hides your address and leaves fewer people to connect to.</string>
+    <string name="torrents_through_proxy">The proxy is on: it hides your address and leaves fewer people to connect to.</string>
+    <string name="torrents_through_doh">DNS-over-HTTPS is on, which leaves fewer people to connect to.</string>
+    <string name="torrents_needs_wifi">Torrents are waiting for Wi-Fi.</string>
+    <string name="torrents_needs_route">Torrents are waiting for a proxy or the tunnel.</string>
+    <string name="torrents_route_down">The tunnel is down, so torrents are waiting.</string>
+    <string name="torrent_source_name">Torrent</string>
+    <string name="torrents_unavailable">This version of Tyba cannot open torrents.</string>
 </resources>

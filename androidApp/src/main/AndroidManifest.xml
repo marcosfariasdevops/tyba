@@ -72,6 +72,18 @@
                 <data android:host="anilist-auth" />
                 <data android:host="mal-auth" />
             </intent-filter>
+            <!-- why: docs/torrents.md, a magnet link or a .torrent file from another app fills in Add torrent; nothing is added until the user says so -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="magnet" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:scheme="content" android:mimeType="application/x-bittorrent" />
+            </intent-filter>
         </activity>
         <activity
             android:name=".scan.ScanActivity"

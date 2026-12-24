@@ -2,6 +2,16 @@
 
 How Tyba opens, plays, downloads and shares a torrent the person brings as a magnet link or a `.torrent` file. Why it is built this way: [ADR 0028](adr/0028-torrents-opt-in.md).
 
+## Adding a torrent
+
+- Library › Torrents lists the torrents the person added, above Downloads. While torrents are off it says what others can see and turns them on. A device without an engine has no such section.
+- *Add torrent* takes a magnet link of up to 64 KiB or a `.torrent` file of up to 10 MB. Nothing connects until the torrent's page opens.
+- A magnet link submitted in the search of the Feed or of Browse opens *Add torrent*. No source sees it, and it is not kept among past searches.
+- A link or a file from another app opens *Add torrent* filled in, after the app lock ([ADR 0012](adr/0012-app-lock-gates-ui.md)). Adding it is the person's own tap. Android takes `magnet:` links and `application/x-bittorrent` files; the Flatpak registers both.
+- On desktop an app that is already open gets the link over the socket `open.sock` in its data directory, and the second one closes.
+- A torrent's page is the page of a work: seasons are its sections and files are its entries, in the order their names give. Other files are listed below them. It has no Follow, no download and no volumes.
+- The page asks for the file list when it opens. After two minutes without anyone it says so and offers to try again; the torrent stays in the list.
+
 ## The layer and the engine
 
 - The app uses its own interfaces: open a link or a file, list its files, read a range that waits for its bytes, download, stop sharing, report people and speed.
@@ -45,4 +55,4 @@ flowchart LR
 
 ## Untrusted input
 
-A torrent's names and sizes come from strangers: sizes have limits, and names are cleaned before they reach the disk or the screen. A link another app opens shows the files and waits for the app lock ([ADR 0012](adr/0012-app-lock-gates-ui.md)).
+A torrent's names and sizes come from strangers: sizes have limits, and names are cleaned before they reach the disk or the screen. Neither a link nor a name reaches a log or a crash report.

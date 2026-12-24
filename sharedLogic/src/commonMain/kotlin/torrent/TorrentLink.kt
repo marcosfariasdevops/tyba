@@ -1,6 +1,7 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.torrent
 
 private const val SCHEME = "magnet:?"
+private const val PREFIX = "magnet:"
 private const val MAX_LINK = 64 * 1024
 private const val ID_LENGTH = 40
 private const val BASE32_LENGTH = 32
@@ -22,6 +23,9 @@ public class TorrentLink internal constructor(public val magnet: String, public 
     // why: the link never reaches a log or a crash report (ADR 0028)
     override fun toString(): String = "TorrentLink"
 }
+
+/** Whether [text] is meant as a magnet link, well formed or not. */
+public fun looksLikeTorrentLink(text: String): Boolean = text.trimStart().startsWith(PREFIX, ignoreCase = true)
 
 /** Reads [text] as one magnet link of a torrent; null when it is anything else. */
 public fun torrentLink(text: String): TorrentLink? {

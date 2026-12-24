@@ -90,6 +90,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.AppNetwork
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.AppShortcut
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.startup.AppStartup
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.HandoffEvent
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.torrent.TORRENT_SOURCE
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.watch.ActiveWatch
 import io.gitlab.marcosfariasdev.tyba.sharedui.book.BookReaderScreen
 import io.gitlab.marcosfariasdev.tyba.sharedui.browse.BrowseHomePage
@@ -227,6 +228,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.subscriptions.FailedSubscriptions
 import io.gitlab.marcosfariasdev.tyba.sharedui.subscriptions.GroupsScreen
 import io.gitlab.marcosfariasdev.tyba.sharedui.subscriptions.SubscriptionsScreen
 import io.gitlab.marcosfariasdev.tyba.sharedui.tag.TagScreen
+import io.gitlab.marcosfariasdev.tyba.sharedui.torrents.AddTorrentDialog
+import io.gitlab.marcosfariasdev.tyba.sharedui.torrents.TorrentRequest
 import io.gitlab.marcosfariasdev.tyba.sharedui.watch.WatchNavigation
 import io.gitlab.marcosfariasdev.tyba.sharedui.watch.WatchNotices
 import io.gitlab.marcosfariasdev.tyba.sharedui.watch.WatchTogetherUi
@@ -285,7 +288,7 @@ private val Destination.label: StringResource get() = when (this) {
 @Composable
 // why: pairLink is the inbox the platform code pushes a scanned or opened link into; App collects it and clears it once shown
 @Suppress("MutableParams")
-fun App(modifier: Modifier = Modifier, desktop: DesktopUi? = null, lock: AppLock? = null, osAuth: OsAuth? = null, pairLink: MutableStateFlow<PairRequest?>? = null, qrScanner: QrScanner? = null, backgroundReach: BackgroundReach? = null, watchLink: MutableStateFlow<String?>? = null, watchEnd: MutableStateFlow<ActiveWatch.Hosting?>? = null) {
+fun App(modifier: Modifier = Modifier, desktop: DesktopUi? = null, lock: AppLock? = null, osAuth: OsAuth? = null, pairLink: MutableStateFlow<PairRequest?>? = null, qrScanner: QrScanner? = null, backgroundReach: BackgroundReach? = null, watchLink: MutableStateFlow<String?>? = null, watchEnd: MutableStateFlow<ActiveWatch.Hosting?>? = null, torrentRequest: MutableStateFlow<TorrentRequest?>? = null) {
     // why: ADR 0002, the entry points start Koin and App is the destination that takes the graph from it; the screens below get it as parameters
     val player = koinInject<PlayerUi>()
     val startup = koinInject<AppStartup>()
@@ -445,6 +448,13 @@ fun App(modifier: Modifier = Modifier, desktop: DesktopUi? = null, lock: AppLock
                     }
                     val pairing by pairingUi.uiState.collectAsStateWithLifecycle()
                     PairDialog(pairing, pairingUi.events, request) { pairLink.value = null }
+                }
+                // why: docs/torrents.md, a link or a file from another app only fills in the dialog, after the unlock; adding it is the user's own tap
+                torrentRequest?.collectAsStateWithLifecycle()?.value?.let { opened ->
+                    AddTorrentDialog(koinViewModel(), opened, onAdded = { id, title -> navigator.openSeries(SeriesRoute(TORRENT_SOURCE, id, title)) }) { torrentRequest.compareAndSet(opened, null) }
+                }
+                search.field.torrentLink?.let { link ->
+                    AddTorrentDialog(koinViewModel(), remember(link) { TorrentRequest.Link(link) }, onAdded = { id, title -> navigator.openSeries(SeriesRoute(TORRENT_SOURCE, id, title)) }) { search.field.torrentLink = null }
                 }
                 // why: its exporter reports through Notices, which the content below provides only further down
                 CompositionLocalProvider(LocalNotices provides notices) { CrashPrompt() }
