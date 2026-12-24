@@ -39,6 +39,14 @@ class MpvSessionProxyTest {
     private val sessionHeaders = ExtensionRequestHeaders::class.java.constructors.first { it.parameterCount == 5 }
         .newInstance("test.ext", emptyMap<String, String>(), null, emptySet<String>(), emptyMap<String, String>()) as ExtensionRequestHeaders
 
+    @Test fun aServedFileLeavesMpvNoAddressButItsServer() {
+        engine.load(MediaSource("http://127.0.0.1:9/token", StreamKind.PROGRESSIVE, title = "t", servedBy = "http://127.0.0.1:9"))
+        assertEquals("http://127.0.0.1:9/token" to "http://127.0.0.1:9", loads.single())
+        engine.load(MediaSource("https://h.example/a.mp4", StreamKind.PROGRESSIVE, title = "t"))
+        assertEquals("http://tyba:pw@127.0.0.1:1", loads.last().second)
+        engine.release()
+    }
+
     @Test fun sessionMediaLeavesMpvNoAddressButTheBridge() {
         engine.load(MediaSource("https://h.example/a.mp4", StreamKind.PROGRESSIVE, headers = sessionHeaders, title = "t"))
         val (path, proxy) = loads.single()
