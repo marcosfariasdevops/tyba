@@ -178,6 +178,7 @@ export function access(H) {
     });
     return y + list.length * (h + 2);
   };
+  // The sections pane has since become the cards of sections.mjs, which replace the rows drawn here
   const wide = (name, x, on, none) => {
     const [f, l] = H.sx("Access · Library " + name + " · expanded", x, 0, 1, 264);
     l.name = "sections pane";
@@ -385,6 +386,21 @@ export function access(H) {
     cont(f, 302, 146, 274, "The Keeper", "Chapter 3", P[9], 0.6667, 0.5, "book");
     H.text(f, "14 comics", 16, 250, 14, 600, "primary", { lh: 20 });
     grid(f, 16, 278, 3, 12, 358, 9);
+    f.children.push(f.children.splice(f.children.findIndex((c) => c.name === "navigation bar"), 1)[0]);
+  }
+  // Drawn after the others were approved, from the parts of the phone's Music page
+  {
+    const f = phone("Videos", 14960, "Videos");
+    chips(f, 16, 68, 358, ["All", "Watch later", "Liked", "Channels"], 0);
+    quick(f, 16, 120, 175, ["clock", "Watch later", "17 videos", P[9]]);
+    quick(f, 199, 120, 175, ["heart", "Liked", "38 videos", P[4]]);
+    const WATCH = [
+      ["Rebuilding a computer", "Mountain Daily", 8, "1:02:05"],
+      ["Trail report: the Alps", "Weekly Changelog", 6, "18:07"],
+    ];
+    let y = shelf(f, 16, 212, 508, "Watch later", WATCH, { cols: 2, gap: 12, r: 1.7778, phone: true });
+    y = shelf(f, 16, y, 418, "Channels", [["Mountain Daily", "", 8], ["Linus Tech", "", 5], ["Speedrun Arena", "", 1], ["Daily Build", "", 6]], { cols: 4, gap: 16, round: true, phone: true });
+    shelf(f, 16, y, 418, "Playlists", LISTS_OF_MUSIC.slice(1, 4), { cols: 3, gap: 12, phone: true });
     f.children.push(f.children.splice(f.children.findIndex((c) => c.name === "navigation bar"), 1)[0]);
   }
   {
