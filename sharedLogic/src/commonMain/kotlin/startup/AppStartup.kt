@@ -165,8 +165,9 @@ public class AppStartup internal constructor(
         launch { syncHost.network.drop(1).collect { if (deviceSync.isRunning) deviceSync.networkChanged() } }
         val shouldRun = combine(prefs.pref(SyncOnPref), syncHost.deviceSyncAllowed, prefs.pref(SyncReachablePref), ::syncShouldRun)
         val verdict = combine(shouldRun, networkPolicy.syncNetworkVerdict()) { run, v -> if (run) v else NetworkVerdict.NONE }
-        // why: a start without a stored identity starts nothing, so sync starts again once the secret store has one
-        combine(verdict, deviceSync.storedIdentity) { v, identity -> v to identity }.distinctUntilChanged().collect { (v, _) ->
+        // why: a start without a stored identity starts nothing, so sync starts again once the secret store has one; while sync is off that
+        // changes nothing, or it would stop the server a pairing dialog started
+        combine(verdict, deviceSync.storedIdentity) { v, identity -> v to identity.takeIf { v != NetworkVerdict.NONE } }.distinctUntilChanged().collect { (v, _) ->
             attempt {
                 if (v == NetworkVerdict.NONE) {
                     deviceSync.stop()
