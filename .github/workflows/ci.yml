@@ -32,6 +32,7 @@ jobs:
       compile: ${{ steps.affected.outputs.compile }}
       android: ${{ steps.affected.outputs.android }}
       goldens: ${{ steps.affected.outputs.goldens }}
+      ios: ${{ steps.affected.outputs.ios }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -449,6 +450,49 @@ jobs:
       - if: ${{ success() }}
         uses: ./.github/actions/gradle-save
 
+  # why: only a build with -Pios has the iOS targets, so no other job compiles their code: a change to common code broke iOS unseen
+  # (#1689). Kotlin/Native compiles for iOS on Linux; linking and the simulator need macOS (ios.yml). It runs in the light gate too, where a
+  # break is cheapest to find
+  ios:
+    needs: checks
+    if: ${{ needs.checks.outputs.ios != '' }}
+    # why: gradle-save deletes the job's superseded cache entries on the same ref (#771, #803)
+    permissions:
+      contents: read
+      actions: write
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # why: a Gradle home is 1 GB or more of the repository's 10 GB of caches, so this job reads the tests job's, and its build cache, and
+      # saves neither; what only iOS needs (the compiler and the iOS libraries) is fetched on each run
+      - uses: ./.github/actions/gradle
+        with:
+          save-build-cache: 'false'
+          encryption-key: ${{ secrets.GRADLE_ENCRYPTION_KEY }}
+          fallback-job: tests
+      # why: Kotlin/Native compiles inside the Gradle daemon, which gradle.properties holds to 2 GB
+      - name: heap
+        run: echo 'org.gradle.jvmargs=-Xmx6g -XX:+UseG1GC -XX:+UseCompactObjectHeaders' >> "${GRADLE_USER_HOME:-$HOME/.gradle}/gradle.properties"
+      - name: gradle
+        env:
+          TASKS: ${{ needs.checks.outputs.ios }}
+        run: ./gradlew --continue $TASKS
+      - name: reports
+        if: ${{ failure() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: reports-ios
+          path: '*/build/reports'
+          if-no-files-found: ignore
+          retention-days: 7
+      - if: ${{ success() }}
+        uses: ./.github/actions/gradle-save
+        with:
+          home: 'false'
+
   # why: the dependency graph feeds Dependabot alerts, and only the integration branches' dependencies matter. GitHub's automatic
   # submission ran on every branch push and left about 570 MB of cache each (#560); this runs only on pushes to master (#803: a dev push
   # resolves every configuration of every project from Maven Central for a graph only the release branch needs), without a cache, and off
@@ -478,7 +522,7 @@ jobs:
   # why: the one check branch protection requires; a job skipped because the change does not affect it, or because the light gate
   # replaces it, counts as passed, and one skipped with work to do does not (scripts/ci/gate.sh)
   check:
-    needs: [checks, configure, static, tests, android-tests, goldens, lint, compile]
+    needs: [checks, configure, static, tests, android-tests, goldens, lint, compile, ios]
     if: ${{ always() }}
     runs-on: ubuntu-24.04
     timeout-minutes: 5
