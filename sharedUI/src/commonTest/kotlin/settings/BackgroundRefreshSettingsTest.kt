@@ -31,6 +31,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.Shell
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SubscriptionsRoute
 import io.gitlab.marcosfariasdev.tyba.sharedui.devices.BackgroundLimit
 import io.gitlab.marcosfariasdev.tyba.sharedui.devices.BackgroundReach
+import io.gitlab.marcosfariasdev.tyba.sharedui.devices.LocalBackgroundChecks
 import io.gitlab.marcosfariasdev.tyba.sharedui.devices.LocalBackgroundReach
 import io.gitlab.marcosfariasdev.tyba.sharedui.devices.backgroundLimit
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
@@ -40,6 +41,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.notify_desktop_tray
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.notify_refresh_off
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.notify_system_allowed
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.notify_system_blocked
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.notify_unavailable
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.refresh_background_unavailable
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.refresh_battery_delayed
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.refresh_battery_none
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.refresh_battery_stopped
@@ -99,9 +102,10 @@ class BackgroundRefreshSettingsTest : UiTest() {
         reach: BackgroundReach? = null,
         notifications: DesktopNotifications = DesktopNotifications.SERVICE,
         shell: Shell = testShell(expanded = true),
+        checks: Boolean = true,
     ) = setContent {
         TestHost(graph, shell = shell, desktop = desktop) {
-            CompositionLocalProvider(LocalBackgroundReach provides reach, LocalDesktopNotifications provides notifications) {
+            CompositionLocalProvider(LocalBackgroundReach provides reach, LocalDesktopNotifications provides notifications, LocalBackgroundChecks provides checks) {
                 SettingsScreen(section, {}, null, slots = rememberSettingsSlots(lock = null, onJoinWatch = {}))
             }
         }
@@ -138,6 +142,21 @@ class BackgroundRefreshSettingsTest : UiTest() {
         switch(refresh).performScrollTo().performClick()
         waitForIdle()
         interval.assertIsEnabled()
+    }
+
+    @Test
+    fun aPlatformWithoutBackgroundChecksSaysSoAndKeepsTheSwitchesOff() = runComposeUiTest {
+        // why: both settings sync, so the phone shows them off without turning them off for the other devices
+        val graph = graphWith(NewUploadsPref to true, BackgroundRefreshPref to true)
+        show(graph, checks = false)
+        onNodeWithText(s(Res.string.notify_unavailable), substring = true, useUnmergedTree = true).assertExists()
+        switch(Setting.notifyUploads).performScrollTo().assertIsOff().assertIsNotEnabled()
+        onNodeWithText(s(Setting.notifyFor.title)).assertDoesNotExist()
+        onNodeWithText(s(Res.string.refresh_background_unavailable), substring = true, useUnmergedTree = true).assertExists()
+        switch(refresh).performScrollTo().assertIsOff().assertIsNotEnabled()
+        onNode(hasText(s(every.title)) and hasClickAction()).performScrollTo().assertIsNotEnabled()
+        assertTrue(stored(graph, NewUploadsPref))
+        assertTrue(stored(graph, BackgroundRefreshPref))
     }
 
     @Test
