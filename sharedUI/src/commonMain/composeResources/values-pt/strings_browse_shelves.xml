@@ -27,6 +27,7 @@
     <string name="browse_go_to_source">Ir para a fonte</string>
     <string name="browse_go_to_source_key">Enter</string>
     <string name="browse_search_within">Buscar “%1$s” em</string>
+    <string name="browse_home_empty">Ainda não há prateleiras aqui. Fixe as seções que você quer ver.</string>
     <string name="browse_manage">Gerenciar prateleiras</string>
     <string name="browse_manage_hint">Fixe as seções que você quer no Explorar. Cada tipo mostra suas prateleiras fixadas nesta ordem.</string>
     <string name="browse_manage_empty">Ainda não há seções para fixar</string>

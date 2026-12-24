@@ -124,14 +124,14 @@ internal class SourceList(
     }
 }
 
-/** The list of sources of [ui] while the source [open] shows, null for all of them; [view] says what each one offers. */
+/** The list of sources of [ui] while the source [open] shows, null for all of them; [view] says which ones could not load. */
 @Composable
 internal fun rememberSourceList(session: BrowseViewModel, ui: BrowseUiState, view: CatalogView, open: String?): SourceList {
     val nav = LocalShell.current.nav
     val texts = LocalExtensionTexts.current
     val sources = ui.sources.browseSources.orEmpty()
     val names = sources.associate { it.key to texts.of(it.extensionId, it.name) }
-    val rows = sourceRows(pickedType(view.state.types, ui.type), sources, view.state, names, ui.sourcePins, open)
+    val rows = sourceRows(sources, view.state, names, ui.sourcePins)
     return SourceList(rows, open, ui.sources.sourceIcons, ui.sourcePins, nav::showBrowseSource, session::toggleSourcePin, session::moveSourcePin)
 }
 

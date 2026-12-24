@@ -193,6 +193,8 @@ internal fun BrowseFrame(
         onGo = shell.nav::showBrowseSource,
         onSearch = { source, q ->
             session.clear()
+            // why: the home had set its type's sources, which a search would ask before the wider round asks them again
+            if (source == null) session.search.setScope(everything)
             session.submit(q, if (source == null) BrowsePlace.Home else BrowsePlace.Source(source))
             // why: the home asks the picked type's sources alone, and this row says all; after the submit, which narrows the search again when it changes the place
             if (source == null) session.widened = true

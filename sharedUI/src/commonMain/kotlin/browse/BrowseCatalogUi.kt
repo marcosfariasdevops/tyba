@@ -133,6 +133,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.title
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.withoutHiddenSourced
 import io.gitlab.marcosfariasdev.tyba.sharedui.filter.MoreMediaMenu
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.browse_home_empty
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.browse_manage
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.browse_manage_collapse
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.browse_manage_empty
@@ -604,7 +605,7 @@ internal fun TypeHome(
     val shelves = view.state.shelvesOf(type, view.labels)
     val failed = typeFailedSources(type, view.state.sources)
     if (onManage != null && shelves.isEmpty() && failed.isEmpty() && !view.state.loading) {
-        EmptyState(Icons.Default.Explore, stringResource(Res.string.browse_manage_hint), actionLabel = stringResource(Res.string.browse_manage), onAction = onManage)
+        EmptyState(Icons.Default.Explore, stringResource(Res.string.browse_home_empty), actionLabel = stringResource(Res.string.browse_manage), onAction = onManage)
         return
     }
     Box(Modifier.fillMaxWidth()) {

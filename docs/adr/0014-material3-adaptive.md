@@ -8,7 +8,7 @@ The shell once chose its navigation by hand and every screen derived its own lay
 ## Decision
 - Follow the library's own way: window classes for screens that fill the window, the pane's own width for content in a pane.
 - Navigation is the navigation suite; there is no desktop header and no menu bar.
-- The back stacks are the app's own state, shown by Navigation 3's `NavDisplay`, one stack per place of the suite ([docs/ui.md](../ui.md#destinations-and-navigation)). A list and detail that are two destinations are one Navigation 3 scene: Browse's sources and their pages use its own `BrowseSceneStrategy` over the shared list-detail layout, since the list belongs to the scene, not to a destination, and is a sheet below expanded; the list-detail layouts inside one destination (Library's sections, Settings' categories, a bookmark's items) stay `ListDetailPaneScaffold`, whose bar and selection belong to that destination.
+- The back stacks are the app's own state, shown by Navigation 3's `NavDisplay`, one stack per place of the suite ([docs/ui.md](../ui.md#destinations-and-navigation)). A list beside pages that are destinations of their own is one Navigation 3 scene: Browse's sources and their pages use `BrowseSceneStrategy` over the shared list-detail layout, and the list is a sheet below expanded; the list-detail layouts inside one destination (Library's sections, Settings' categories, a bookmark's items) stay `ListDetailPaneScaffold`, whose bar and selection belong to that destination.
 - Use the canonical layouts (list-detail, supporting pane) where a screen fits one.
 - Use Material's components over hand-made ones; where Material has none, the app has exactly one shared component.
 - One pattern per concern across screens.
@@ -24,5 +24,5 @@ The shell once chose its navigation by hand and every screen derived its own lay
 ## Consequences
 - An Android tablet held upright gets the rail, as Material's rule says.
 - Wide desktop windows have no always-visible header search.
-- Medium windows show one pane in Settings and Library.
+- Medium windows show one pane in Settings, Library and Browse.
 - New screens are checked against the `m3-compliance` skill.

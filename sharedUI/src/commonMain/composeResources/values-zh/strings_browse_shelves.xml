@@ -27,6 +27,7 @@
     <string name="browse_go_to_source">前往来源</string>
     <string name="browse_go_to_source_key">Enter</string>
     <string name="browse_search_within">搜索“%1$s”的范围</string>
+    <string name="browse_home_empty">这里还没有书架。固定你想看到的分区。</string>
     <string name="browse_manage">管理书架</string>
     <string name="browse_manage_hint">固定你想在浏览中看到的分区。每种类型按此顺序显示其固定的书架。</string>
     <string name="browse_manage_empty">还没有可固定的分区</string>

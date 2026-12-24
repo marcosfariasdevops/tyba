@@ -21,26 +21,18 @@ internal enum class SourceTrouble { SETUP, FAILED }
 /** One source as Browse's list and search show it. */
 internal data class SourceRow(val key: String, val name: String, val trouble: SourceTrouble? = null)
 
-/** Browse's list of sources: the [pinned] ones in the user's order, the [others] by name, and how many of them All sources stands for ([count]). */
-internal data class SourceRows(val pinned: List<SourceRow>, val others: List<SourceRow>, val count: Int)
+/** Browse's list of sources: the [pinned] ones in the user's order and the [others] by name. */
+internal data class SourceRows(val pinned: List<SourceRow>, val others: List<SourceRow>) {
+    /** How many sources All sources stands for. */
+    val count: Int get() = pinned.size + others.size
+}
 
-/**
- * The [sources] to list while [type] is picked, called by [names]: the ones that offer it and the ones that never say what they offer, so none is out of reach. The [open]
- * one is listed whatever it offers, and is not counted then. A source that has neither feeds nor a search has no page, so it is left out.
- */
-internal fun sourceRows(type: ContentType?, sources: List<BrowseSource>, state: CatalogState, names: Map<String, String>, pins: List<String>, open: String?): SourceRows {
+/** The [sources] to list, called by [names], whatever type is picked. A source that has neither feeds nor a search has no page, so it is left out. */
+internal fun sourceRows(sources: List<BrowseSource>, state: CatalogState, names: Map<String, String>, pins: List<String>): SourceRows {
     val catalog = state.sources.associateBy { it.key }
-    fun offers(s: BrowseSource): Boolean {
-        val known = catalog[s.key]
-        val types = known?.types ?: s.types
-        // why: until its sections load, a source that declares no type may still turn out not to offer this one
-        return type == null || type in types || (types.isEmpty() && (known == null || known.error != null || !state.loading))
-    }
-    val offered = sources.filter { it.hasPage }.filter(::offers)
-    val listed = offered + sources.filter { it.key == open && it !in offered }
-    val rows = listed.map { SourceRow(it.key, names[it.key] ?: it.name, catalog[it.key]?.trouble) }.sortedBy { it.name.lowercase() }
+    val rows = sources.filter { it.hasPage }.map { SourceRow(it.key, names[it.key] ?: it.name, catalog[it.key]?.trouble) }.sortedBy { it.name.lowercase() }
     val byKey = rows.associateBy { it.key }
-    return SourceRows(pins.mapNotNull(byKey::get), rows.filter { it.key !in pins }, offered.size)
+    return SourceRows(pins.mapNotNull(byKey::get), rows.filter { it.key !in pins })
 }
 
 /** Whether the source has something to open: feeds to browse or a search. */
