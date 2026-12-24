@@ -27,12 +27,17 @@ interface Texts {
   get: {
     title: string;
     text: string;
-    needs: Record<"android" | "linux" | "windows" | "macos", string>;
+    needs: Record<"android" | "ios" | "linux" | "windows" | "macos", string>;
     installer: string;
     appleSilicon: string;
     obtainium: string;
     unsignedWindows: string;
     unsignedMac: string;
+    iosNote: string;
+    iosSteps: string;
+    iosComputer: string;
+    /** The README's installation steps in this language, from the repository's root. */
+    iosGuide: string;
     mpv: string;
   };
   footer: { license: string; source: string; docs: string; extensions: string; notes: string; security: string };
@@ -41,7 +46,7 @@ interface Texts {
 export const texts: Record<Lang, Texts> = {
   en: {
     title: "Tyba: everything you follow, in one feed",
-    description: "A free, open-source app for videos, live streams, podcasts, comics, books and audiobooks. For Android, Linux, Windows and macOS, with no account.",
+    description: "A free, open-source app for videos, live streams, podcasts, comics, books and audiobooks. For Android, iOS, Linux, Windows and macOS, with no account.",
     nav: { features: "Features", sources: "Sources", download: "Download" },
     language: "Language",
     headline: "Everything you follow, in one feed",
@@ -96,19 +101,23 @@ export const texts: Record<Lang, Texts> = {
     get: {
       title: "Download Tyba {version}",
       text: "Every file comes from the project's GitHub releases.",
-      needs: { android: "Android 10 or later", linux: "Flatpak, or AppImage on Ubuntu 24.04, Fedora 40, Debian 13 or later", windows: "Windows 10 or later, 64-bit", macos: "macOS 11 or later" },
+      needs: { android: "Android 10 or later", ios: "iPhone or iPad with iOS 17 or later", linux: "Flatpak, or AppImage on Ubuntu 24.04, Fedora 40, Debian 13 or later", windows: "Windows 10 or later, 64-bit", macos: "macOS 11 or later" },
       installer: "Installer",
       appleSilicon: "Apple silicon",
       obtainium: "keeps it updated",
       unsignedWindows: "Not signed yet, so Windows shows a warning the first time.",
       unsignedMac: "Not signed yet, so macOS shows a warning the first time.",
+      iosNote: "Not on the App Store. You install it from a computer and sign it with your own Apple account; with a free account, you repeat that every 7 days. Sync between devices, the WireGuard tunnel, and signing in to AniList and MyAnimeList are not on iOS yet.",
+      iosSteps: "How to install",
+      iosComputer: "from a computer",
+      iosGuide: "README.md#iphone-and-ipad-ios-17",
       mpv: "To play media, first install mpv with Homebrew:",
     },
     footer: { license: "Tyba is free software under the GPL-3.0 license.", source: "Source code", docs: "Documentation", extensions: "Extensions", notes: "Release notes", security: "Report a security problem" },
   },
   pt: {
     title: "Tyba: tudo o que você segue, num só feed",
-    description: "Um app gratuito e de código aberto para vídeos, lives, podcasts, quadrinhos, livros e audiolivros. Para Android, Linux, Windows e macOS, sem conta.",
+    description: "Um app gratuito e de código aberto para vídeos, lives, podcasts, quadrinhos, livros e audiolivros. Para Android, iOS, Linux, Windows e macOS, sem conta.",
     nav: { features: "Recursos", sources: "Fontes", download: "Baixar" },
     language: "Idioma",
     headline: "Tudo o que você segue, num só feed",
@@ -163,19 +172,23 @@ export const texts: Record<Lang, Texts> = {
     get: {
       title: "Baixe o Tyba {version}",
       text: "Todos os arquivos vêm das versões publicadas no GitHub do projeto.",
-      needs: { android: "Android 10 ou mais novo", linux: "Flatpak, ou AppImage no Ubuntu 24.04, Fedora 40, Debian 13 ou mais novo", windows: "Windows 10 ou mais novo, 64 bits", macos: "macOS 11 ou mais novo" },
+      needs: { android: "Android 10 ou mais novo", ios: "iPhone ou iPad com iOS 17 ou mais novo", linux: "Flatpak, ou AppImage no Ubuntu 24.04, Fedora 40, Debian 13 ou mais novo", windows: "Windows 10 ou mais novo, 64 bits", macos: "macOS 11 ou mais novo" },
       installer: "Instalador",
       appleSilicon: "Apple Silicon",
       obtainium: "mantém atualizado",
       unsignedWindows: "Ainda não é assinado, então o Windows mostra um aviso na primeira vez.",
       unsignedMac: "Ainda não é assinado, então o macOS mostra um aviso na primeira vez.",
+      iosNote: "Não está na App Store. Você instala pelo computador e assina com a sua própria conta Apple; com uma conta gratuita, repete isso a cada 7 dias. A sincronização entre aparelhos, o túnel WireGuard e o login no AniList e no MyAnimeList ainda não existem no iOS.",
+      iosSteps: "Como instalar",
+      iosComputer: "pelo computador",
+      iosGuide: "README.pt-BR.md#iphone-e-ipad-ios-17",
       mpv: "Para reproduzir mídia, instale antes o mpv pelo Homebrew:",
     },
     footer: { license: "O Tyba é software livre, com licença GPL-3.0.", source: "Código-fonte", docs: "Documentação", extensions: "Extensões", notes: "Notas de versão", security: "Relatar um problema de segurança" },
   },
   zh: {
     title: "Tyba：你关注的一切，汇成一个动态",
-    description: "免费开源应用，汇集视频、直播、播客、漫画、图书和有声书。支持 Android、Linux、Windows 和 macOS，无需账号。",
+    description: "免费开源应用，汇集视频、直播、播客、漫画、图书和有声书。支持 Android、iOS、Linux、Windows 和 macOS，无需账号。",
     nav: { features: "功能", sources: "来源", download: "下载" },
     language: "语言",
     headline: "你关注的一切，汇成一个动态",
@@ -230,12 +243,16 @@ export const texts: Record<Lang, Texts> = {
     get: {
       title: "下载 Tyba {version}",
       text: "所有文件均来自本项目的 GitHub Releases。",
-      needs: { android: "Android 10 或更高版本", linux: "Flatpak，或 AppImage（Ubuntu 24.04、Fedora 40、Debian 13 或更高版本）", windows: "Windows 10 或更高版本，64 位", macos: "macOS 11 或更高版本" },
+      needs: { android: "Android 10 或更高版本", ios: "iPhone 或 iPad，iOS 17 或更高版本", linux: "Flatpak，或 AppImage（Ubuntu 24.04、Fedora 40、Debian 13 或更高版本）", windows: "Windows 10 或更高版本，64 位", macos: "macOS 11 或更高版本" },
       installer: "安装程序",
       appleSilicon: "Apple 芯片",
       obtainium: "自动保持更新",
       unsignedWindows: "安装包尚未签名，首次打开时 Windows 会显示警告。",
       unsignedMac: "安装包尚未签名，首次打开时 macOS 会显示警告。",
+      iosNote: "未在 App Store 上架。需要在电脑上安装，并用你自己的 Apple 账户签名；使用免费账户时，每 7 天需重新安装一次。iOS 上暂不支持设备间同步、WireGuard 隧道，以及登录 AniList 和 MyAnimeList。",
+      iosSteps: "安装方法",
+      iosComputer: "需要电脑",
+      iosGuide: "README.zh-CN.md#iphone-与-ipadios-17",
       mpv: "播放媒体前，请先用 Homebrew 安装 mpv：",
     },
     footer: { license: "Tyba 是自由软件，采用 GPL-3.0 许可证。", source: "源代码", docs: "文档", extensions: "扩展", notes: "版本说明", security: "报告安全问题" },
