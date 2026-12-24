@@ -194,7 +194,7 @@ class JlibtorrentEngineTest {
     // why: libtorrent reports a full disk another way than other failures, and stays in that state by itself
     @Test fun aTorrentThatFilledTheDiskGoesOnOnceThereIsRoom() = session(TorrentRoute.Direct) { engine ->
         val full = Paths.get("/dev/full")
-        if (!Files.exists(full)) return@session
+        assumeTrue(Files.exists(full))
         val torrent = engine.open(link)
         val (one, two) = torrent.files()
         val place = folder.resolve("data/${torrent.id}/${one.path}")

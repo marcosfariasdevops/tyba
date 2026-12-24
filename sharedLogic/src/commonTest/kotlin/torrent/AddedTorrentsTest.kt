@@ -81,8 +81,8 @@ class AddedTorrentsTest {
             assertEquals(TorrentSearch.LOOKING, awaitItem()?.search)
             assertEquals(TorrentSearch.NOBODY, awaitItem()?.search)
             silent.answers = true
+            // why: the answer comes at once, so the state in between may never be seen
             added.search(link.id)
-            assertEquals(TorrentSearch.LOOKING, awaitItem()?.search)
             cancelAndIgnoreRemainingEvents()
         }
         assertNotNull(added.torrent(link.id).first { it?.content != null })
