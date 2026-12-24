@@ -2,6 +2,7 @@ package io.gitlab.marcosfariasdev.tyba
 
 import io.gitlab.marcosfariasdev.tyba.download.AndroidDownloadHost
 import io.gitlab.marcosfariasdev.tyba.player.AndroidPlayerPlatform
+import io.gitlab.marcosfariasdev.tyba.player.Media3Files
 import io.gitlab.marcosfariasdev.tyba.secrets.KeystoreVault
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.AppScope
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.BooksDir
@@ -17,6 +18,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.NetworkEngine
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.OkHttpNetworkEngine
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.SocketLoopbackProxies
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.Tunnel
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.FileServer
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.PlayerEngine
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.secrets.SecretVault
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.JsseSyncSockets
@@ -61,6 +63,7 @@ internal val androidModule: Module get() = module {
     single<LoopbackRedirects> { SocketLoopbackRedirects(get(IoDispatcher)) }
     single<NetworkEngine.Factory> { OkHttpNetworkEngine }
     single<LoopbackProxies> { SocketLoopbackProxies(get()) }
+    single<FileServer> { Media3Files() }
     single<Tunnel> { androidTunnel(androidContext(), get()) }
     single {
         AndroidStart(
