@@ -97,6 +97,22 @@ jobs:
     with:
       upload: true
 
+  # why: GitHub tells nightly-report.yml nothing about a run GITHUB_TOKEN started (#1770), so such a run asks it to watch. The actor is who
+  # started the first attempt, whoever starts another; a run a person started sends the event, and two watchers would repeat it twice
+  watch:
+    needs: gate
+    if: ${{ github.actor == 'github-actions[bot]' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      actions: write
+    steps:
+      - name: watch for jobs that get no runner
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: gh workflow run nightly-report.yml --ref "$GITHUB_REF_NAME" -f run-id="$GITHUB_RUN_ID"
+
   # why: only macOS links the iOS app, which takes over an hour; in a run of its own, since a job here that got no runner starts again only once
   # this whole run is over (nightly-report.yml), and site waits for those jobs. That run attaches the .ipa to the tag's release
   ios:

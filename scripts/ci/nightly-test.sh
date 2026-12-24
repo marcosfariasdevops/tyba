@@ -193,5 +193,14 @@ repeat conclusion=failure 0 "1=failure:$green,$red"
 repeat conclusion=failure 0 "1=failure:$stopped,$left_out"
 repeat conclusion=failure 0 "4=failure:$green,$lost"
 
+# why: GitHub sends no event for a run GITHUB_TOKEN started, so without these a release loses its repeat and nobody sees it (#1770)
+for workflow in release ios; do
+    grep -q 'gh workflow run nightly-report.yml --ref "$GITHUB_REF_NAME" -f run-id="$GITHUB_RUN_ID"' ".github/workflows/$workflow.yml" || {
+        echo "FAIL $workflow.yml does not ask nightly-report.yml to watch it"
+        failed=1
+    }
+done
+grep -q '^      run-id:$' .github/workflows/nightly-report.yml || { echo "FAIL nightly-report.yml takes no run-id"; failed=1; }
+
 [ $failed = 0 ] && echo "nightly.sh: all cases pass"
 exit $failed
