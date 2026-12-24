@@ -460,4 +460,163 @@ export function telegram(H) {
     H.text(f, "3 chosen. Only these appear in Tyba.", 16, 132, 14, 500, "onSurfaceVariant", { lh: 20 });
     picks(f, 16, 164, 358, true);
   }
+
+  // 8. The rest of the sign-in: the code, a wrong code, the two-step password
+  const field = (p, x, y, w, label, value, o = {}) => {
+    const b = H.box(p, "field/" + label, x, y, w, 56, null, 8);
+    b.strokes = [
+      { strokeColor: H.hex(o.error ? "error" : "primary"), strokeOpacity: 1, strokeWidth: 2, strokeAlignment: "inner", strokeStyle: "solid" },
+    ];
+    H.text(b, value || label, 16, 16, 16, 400, value ? "onSurface" : "onSurfaceVariant", { lh: 24 });
+    if (o.icon) H.icon(b, o.icon, w - 40, 16, 24, "onSurfaceVariant");
+    if (value) H.text(p, label, x, y - 24, 12, 600, o.error ? "error" : "primary", { lh: 16 });
+    H.text(p, o.note, x, y + 62, 12, 400, o.error ? "error" : "onSurfaceVariant", { w, lh: 16 });
+  };
+  const STEPS = [
+    [
+      "Telegram code",
+      "Enter the code",
+      "Telegram sent it to the app on your other devices, +55 11 90000-0000.",
+      ["Code", "48 2", { note: "5 digits" }],
+      "Continue",
+      "Send it by SMS",
+    ],
+    [
+      "Telegram code, wrong",
+      "Enter the code",
+      "Telegram sent it to the app on your other devices, +55 11 90000-0000.",
+      ["Code", "48 213", { error: true, note: "That code is not right. Check it and try again." }],
+      "Continue",
+      "Send it by SMS",
+    ],
+    [
+      "Telegram password",
+      "Two-step password",
+      "Your account asks for the password you made in Telegram. It is not your phone's PIN.",
+      ["Password", "••••••••", { icon: "eye", note: "Hint: first boat" }],
+      "Sign in",
+      "I forgot it",
+    ],
+  ];
+  STEPS.forEach(([name, title, text, fd, go, other], k) => {
+    const X = 10880 + k * 1360;
+    {
+      const [, m] = H.sx(name + " · expanded", X, 0, 3);
+      H.icon(m, "back", 24, 24, 24, "onSurface");
+      H.text(m, "Connect Telegram", 64, 18, 28, 600, "onSurface", { lh: 36 });
+      const c = H.box(m, "sign in", 364, 176, 448, 392, "surfaceContainer", 28);
+      H.text(c, title, 40, 40, 22, 600, "onSurface", { lh: 28 });
+      H.text(c, text, 40, 76, 14, 400, "onSurfaceVariant", { w: 368, lh: 20 });
+      field(c, 40, 156, 368, ...fd);
+      H.btn(c, go, 40, 256, 368, 56, "primary", "onPrimary");
+      H.btn(c, other, 40, 320, 368, 48, null, "primary");
+    }
+    {
+      const f = H.sc(name + " · compact", X, 900);
+      H.icon(f, "back", 16, 20, 24, "onSurface");
+      H.text(f, title, 56, 18, 22, 600, "onSurface", { lh: 28 });
+      H.text(f, text, 16, 72, 14, 400, "onSurfaceVariant", { w: 358, lh: 20 });
+      field(f, 16, 156, 358, ...fd);
+      H.btn(f, go, 16, 688, 358, 56, "primary", "onPrimary");
+      H.btn(f, other, 16, 756, 358, 48, null, "primary");
+    }
+  });
+
+  // 9. The account in Settings, once connected
+  const group = (p, x, y, w, rows) =>
+    rows.forEach(([t, d, end], i) => {
+      const first = i === 0,
+        last = i === rows.length - 1;
+      const c = H.box(p, "setting/" + t, x, y + i * 74, w, 72, "surfaceContainer", [first ? 20 : 4, first ? 20 : 4, last ? 20 : 4, last ? 20 : 4]);
+      H.text(c, t, 20, 14, 16, 500, end === "out" ? "error" : "onSurface", { lh: 24 });
+      H.text(c, d, 20, 40, 12, 400, "onSurfaceVariant", { lh: 16 });
+      if (end === "go") H.icon(c, "right", w - 44, 24, 24, "onSurfaceVariant");
+    });
+  const account = (p, x, y, w) => {
+    const c = H.box(p, "account", x, y, w, 88, "surfaceContainer", 20);
+    H.rect(c, "avatar", 16, 16, 56, 56, P[5], 28);
+    H.text(c, "Robin Pier", 88, 20, 16, 600, "onSurface", { lh: 24 });
+    H.text(c, "Connected on this device only", 88, 46, 12, 400, "onSurfaceVariant", { lh: 16 });
+    H.text(p, "Channels", x, y + 112, 14, 600, "primary", { lh: 20 });
+    group(p, x, y + 140, w, [
+      ["Choose channels", "3 of 24", "go"],
+      ["Temporary files", "412 MB of 2 GB", "go"],
+    ]);
+    H.text(p, "Account", x, y + 312, 14, 600, "primary", { lh: 20 });
+    group(p, x, y + 340, w, [
+      ["What Tyba reads and keeps", "Privacy, ads and the unofficial app", "go"],
+      ["Sign out", "Ends the session. Downloads and follows stay", "out"],
+    ]);
+  };
+  {
+    const [, m] = H.sx("Telegram account · expanded", 14960, 0, 3);
+    H.icon(m, "back", 24, 24, 24, "onSurface");
+    H.text(m, "Telegram", 64, 18, 28, 600, "onSurface", { lh: 36 });
+    account(m, 228, 88, 720);
+  }
+  {
+    const f = H.sc("Telegram account · compact", 14960, 900);
+    H.icon(f, "back", 16, 20, 24, "onSurface");
+    H.text(f, "Telegram", 56, 18, 22, 600, "onSurface", { lh: 28 });
+    account(f, 16, 72, 358);
+  }
+
+  // 10. Nothing to show, and no access
+  const nothing = (p, x, y, w, icon, t, d, act, actIcon) => {
+    H.rect(p, "icon bg", x + w / 2 - 40, y, 80, 80, "surfaceContainerHigh", 28);
+    H.icon(p, icon, x + w / 2 - 16, y + 24, 32, "primary");
+    H.text(p, t, x, y + 100, 18, 600, "onSurface", { w, lh: 24, align: "center" });
+    H.text(p, d, x + w / 2 - 160, y + 132, 14, 400, "onSurfaceVariant", { w: 320, lh: 20, align: "center" });
+    if (act) H.btn(p, act, x + w / 2 - 100, y + 196, 200, 48, "secondaryContainer", "onSecondaryContainer", actIcon);
+  };
+  const NONE = ["subs", "No channels in this account", "Follow a channel in Telegram, then come back and choose it here.", "Check again", "ref"];
+  {
+    const [, m] = H.sx("Telegram channels, empty · expanded", 16320, 0, 3);
+    H.icon(m, "back", 24, 24, 24, "onSurface");
+    H.text(m, "Choose channels", 64, 18, 28, 600, "onSurface", { lh: 36 });
+    nothing(m, 228, 244, 720, ...NONE);
+  }
+  {
+    const f = H.sc("Telegram channels, empty · compact", 16320, 900);
+    H.icon(f, "back", 16, 20, 24, "onSurface");
+    H.text(f, "Choose channels", 56, 18, 22, 600, "onSurface", { lh: 28 });
+    nothing(f, 16, 264, 358, ...NONE);
+  }
+  const BARE = ["stack", "Nothing to see yet", "This channel has only text so far. New pictures and videos appear here."];
+  {
+    const m = channel("Telegram media, empty · expanded", 17680);
+    H.tools(m, 816, 20, ["search"]);
+    nothing(m, 24, 264, 776, ...BARE);
+  }
+  {
+    const f = phoneChannel("Telegram media, empty · compact", 17680);
+    nothing(f, 16, 372, 358, ...BARE);
+    H.nav(f, true, 2);
+  }
+  const LOST = ["lock", "This channel is closed to you", "You left it, or it became private. What you downloaded is still in Library.", "Open Downloads", "dl"];
+  {
+    const m = channel("Telegram media, no access · expanded", 19040);
+    H.tools(m, 816, 20, ["search"]);
+    nothing(m, 24, 264, 776, ...LOST);
+  }
+  {
+    const f = phoneChannel("Telegram media, no access · compact", 19040);
+    nothing(f, 16, 372, 358, ...LOST);
+    H.nav(f, true, 2);
+  }
+
+  // 11. The viewer past the last item
+  const ended = (name, x, phone) => {
+    const W = phone ? 390 : 1280,
+      f = H.box(null, name, x, phone ? 900 : 0, W, phone ? 844 : 800, "#000000");
+    f.clipContent = true;
+    H.ib(f, "back", 8, 8, null);
+    H.text(f, NAME, 64, 20, 16, 600, "onSurface", { lh: 24 });
+    if (!phone) H.ib(f, "left", 24, 332, "surfaceContainerHigh", "onSurface", 56);
+    const y = phone ? 220 : 180;
+    nothing(f, 0, y, W, "check", "You have seen it all", "This was the first message of the channel.", "Back to the channel", "grid");
+    sponsored(f, phone ? 16 : 360, y + 284, phone ? 358 : 560);
+  };
+  ended("Telegram viewer, end · expanded", 20400, false);
+  ended("Telegram viewer, end · compact", 20400, true);
 }
