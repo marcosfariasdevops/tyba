@@ -4,12 +4,15 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.width
@@ -83,18 +86,27 @@ class CardProgressTest : UiTest() {
         }
     }
 
-    @Test fun aNarrowGroupsCountLineIsNeverCutByItsBar() {
-        for (cover in listOf(83, 121)) assertEquals(countLineWidth(cover, null), countLineWidth(cover, 0.5f), "the count line without and with a bar on $cover dp")
+    @Test fun aGroupsCountLineIsNeverCutByItsBar() {
+        for ((cover, fontScale) in listOf(83 to 1f, 121 to 1f, 184 to 1f, 184 to 2f)) {
+            assertEquals(countLineWidth(cover, fontScale, null), countLineWidth(cover, fontScale, 0.5f), "the count line without and with a bar on $cover dp at $fontScale")
+        }
     }
 
-    private fun countLineWidth(cover: Int, progress: Float?): Dp {
+    /** From 180 dp on a cover joins the numbers line to the count. */
+    private fun countLineWidth(cover: Int, fontScale: Float, progress: Float?): Dp {
         var width = 0.dp
         runComposeUiTest {
             val primary = MediaItemUi(PlayItem("s", "c1", ContentType.COMIC, "Chapter 1", "u"))
-            val group = WorkGroupUi("k", "Work", ContentType.COMIC, primary, "3 chapters", "", "Show entries", "Hide entries", progress = progress)
+            val group = WorkGroupUi("k", "Work", ContentType.COMIC, primary, "3 chapters", "Ch. 1–3", "Show entries", "Hide entries", progress = progress)
             val cell = JustifiedCell(cover.dp, 124.dp, 0.dp, 0f, 1f)
-            setContent { TestHost(testGraph()) { Box(Modifier.width(cell.width)) { WorkGroupCard(group, NoMenu, GridLayout(FeedDensity.AUTO, 200.dp), {}, expanded = false, onToggleExpanded = {}, cell = cell) } } }
-            width = onNodeWithText("3 chapters", useUnmergedTree = true).getBoundsInRoot().width
+            setContent {
+                TestHost(testGraph()) {
+                    CompositionLocalProvider(LocalDensity provides Density(1f, fontScale)) {
+                        Box(Modifier.width(cell.width)) { WorkGroupCard(group, NoMenu, GridLayout(FeedDensity.AUTO, 200.dp), {}, expanded = false, onToggleExpanded = {}, cell = cell) }
+                    }
+                }
+            }
+            width = onNodeWithText("3 chapters", substring = true, useUnmergedTree = true).getBoundsInRoot().width
         }
         return width
     }
