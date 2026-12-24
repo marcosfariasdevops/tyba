@@ -257,7 +257,9 @@ fun ChannelScreen(route: ChannelRoute, onPlay: (PlayItem) -> Unit, onBack: () ->
     val avatar = info?.avatar ?: sub?.avatar ?: route.avatar
     val density = state.density
     // why: DetailPage masks the page itself; a dialog opened over it has to mask the name too
-    val blurred = LocalContentGate.current.visibility(route.source, null) == ContentVisibility.BLUR
+    val gate = LocalContentGate.current
+    val rating = gate.creatorRating(route.source, route.creatorId)
+    val blurred = gate.visibility(route.source, rating) == ContentVisibility.BLUR
     val nav = LocalShell.current.nav
     val uri = LocalUriHandler.current
     val prefs = koinInject<PrefStore>()
@@ -311,6 +313,7 @@ fun ChannelScreen(route: ChannelRoute, onPlay: (PlayItem) -> Unit, onBack: () ->
             DetailArt.Portrait(avatar, banner = DetailBanner(info?.banner)),
             sourceName = sourceLabel(route.source, state.sources.installed.orEmpty()),
             summary = info?.subscribers?.let { stringResource(SubscriptionsRes.string.channel_subscribers, compactCount(it)) },
+            rating = rating,
         ),
         DetailActions(
             follow = DetailFollow(

@@ -41,7 +41,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.browse.SectionFeed
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.DeviceState
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ExtensionRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.HiddenBy
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.browseSources
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.parseSourceKey
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.cardShape
@@ -156,9 +155,9 @@ internal fun BrowseSourceScreen(session: BrowseViewModel, route: BrowseSourceRou
     if (managing) ManageShelves(ui, view, cat?.types.orEmpty().minByOrNull { it.ordinal }) { managing = false }
 }
 
-/** Why the installed source [key] is not among the listed ones: SFW mode where it is offered ([sfwOffered]), as the age limit then lets adult sources through, else the age limit; null while it is listed, or is not installed. */
+/** Why the source [key] is not among the listed ones: SFW mode where it is offered ([sfwOffered]), as the age limit then lets adult sources through, else the age limit; null while it is listed, or is not there. */
 internal fun InstalledSources.hiddenBy(key: String, sfwOffered: Boolean): HiddenBy? = when {
-    browseSources.orEmpty().any { it.key == key } || installed.orEmpty().none { ext -> ext.browseSources().any { it.key == key } } -> null
+    browseSources.orEmpty().any { it.key == key } || everySource.none { it.key == key } -> null
     sfwOffered -> HiddenBy.SFW_MODE
     else -> HiddenBy.AGE_LIMIT
 }

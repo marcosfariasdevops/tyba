@@ -90,6 +90,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.AppNetwork
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.AppShortcut
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.startup.AppStartup
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.HandoffEvent
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.telegram.Telegram
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.watch.ActiveWatch
 import io.gitlab.marcosfariasdev.tyba.sharedui.book.BookReaderScreen
 import io.gitlab.marcosfariasdev.tyba.sharedui.browse.BrowseHomePage
@@ -298,6 +299,7 @@ fun App(modifier: Modifier = Modifier, desktop: DesktopUi? = null, lock: AppLock
     val appNetwork = koinInject<AppNetwork>()
     val extensions = koinInject<ExtensionRepository>()
     val lockSecrets = koinInject<LockSecrets>()
+    val telegram = koinInject<Telegram>()
     val clock = koinInject<() -> Long>(Clock)
     val cacheDir = koinInject<Path>(CacheDir)
     val background = koinInject<CoroutineScope>(BackgroundScope)
@@ -310,7 +312,7 @@ fun App(modifier: Modifier = Modifier, desktop: DesktopUi? = null, lock: AppLock
     val manifests by shell.manifests.collectAsStateWithLifecycle()
     CompositionLocalProvider(LocalQrScanner provides qrScanner, LocalBackgroundReach provides backgroundReach, LocalBackgroundChecks provides backgroundChecks) {
         AppLanguage(language, manifests) {
-            DataSaverImageLoader(network, cacheDir, background, player.downloads, appNetwork, extensions)
+            DataSaverImageLoader(network, cacheDir, background, player.downloads, appNetwork, extensions, telegram)
             val shellState by shell.uiState.collectAsStateWithLifecycle()
             val look = shellState.look
             val wholeApp = wholeAppActive(look.correctionScope, systemColorCorrection(io))

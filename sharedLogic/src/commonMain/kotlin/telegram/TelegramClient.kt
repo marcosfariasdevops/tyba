@@ -1,6 +1,7 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.telegram
 
 import kotlinx.coroutines.flow.StateFlow
+import okio.ByteString
 import okio.IOException
 import okio.Path
 import kotlin.time.Duration
@@ -61,6 +62,9 @@ public sealed interface TelegramRefusal {
 
     /** Too many tries: the next one after [wait], or null when Telegram does not say. */
     public data class TooMany(val wait: Duration?) : TelegramRefusal
+
+    /** The channel is private now, or the account is not in it. */
+    public data object Channel : TelegramRefusal
 
     /** What is stored does not open with the key it was given. */
     public data object Storage : TelegramRefusal
@@ -141,6 +145,18 @@ public interface TelegramClient {
 
     /** Leaves no picture on the device, since the person may not pick the channel. */
     public suspend fun channelDetails(id: Long): TelegramChannelDetails
+
+    /**
+     * The newest messages of [channel] with media of [kind] that match [query], newest first and older than the message [before]. Fewer than
+     * [limit] means that there are no more. A channel that is not there for the account throws [TelegramRefusal.Channel], here and below.
+     */
+    public suspend fun media(channel: Long, kind: TelegramMediaKind, query: String, before: Long?, limit: Int): List<TelegramMedia>
+
+    /** One message, or null when it is gone or carries no media. */
+    public suspend fun media(channel: Long, message: Long): TelegramMedia?
+
+    /** The small picture of a message, or the channel's own without one; null when there is none. It may stay on the device. */
+    public suspend fun picture(channel: Long, message: Long?): ByteString?
 
     /** Ends the session at Telegram and returns once it has; the run is over then. */
     public suspend fun signOut()

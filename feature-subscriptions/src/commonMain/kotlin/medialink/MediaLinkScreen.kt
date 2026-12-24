@@ -286,7 +286,10 @@ fun MediaLinkScreen(route: MediaLinkRoute, onPlay: (PlayItem) -> Unit, onBack: (
 }
 
 /** The strictest of what [members] count as, each its own rating or else its source's default; null with no members. */
-private fun ContentGate.strictest(members: List<MemberState>): ContentRating? = members.maxOfOrNull { effective(it.view.key.source, it.rating) }
+private fun ContentGate.strictest(members: List<MemberState>): ContentRating? = members.maxOfOrNull { effective(it.view.key.source, ratingOf(it)) }
+
+/** The rating of [member]'s own page, or of its channel where that is a source of its own; null while neither says. */
+private fun ContentGate.ratingOf(member: MemberState): ContentRating? = member.rating ?: member.view.key.let { creatorRating(it.source, it.refId) }
 
 @Composable
 private fun MediaLinkContent(state: MediaLinkUiState, items: MediaLinkItems, filters: FacetFilters, events: MediaLinkEvents, route: MediaLinkRoute, onPlay: (PlayItem) -> Unit, onBack: () -> Unit, prefs: PrefStore? = null) {
@@ -294,7 +297,7 @@ private fun MediaLinkContent(state: MediaLinkUiState, items: MediaLinkItems, fil
     val link = page?.link
     val gate = LocalContentGate.current
     // why: the page passes its strictest member's rating, so a member the gate hides is left out rather than hiding the others with it
-    val members = remember(page, gate) { page?.members.orEmpty().filter { gate.shows(it.view.key.source, it.rating) } }
+    val members = remember(page, gate) { page?.members.orEmpty().filter { gate.shows(it.view.key.source, gate.ratingOf(it)) } }
     // why: while the open series' own rating loads, its source's default would pass for it and show what the header then masks
     val ratingPending = page == null || (state.ratingPending && members.any { it.view.tabKey == state.tabKey })
     val rating = if (ratingPending) null else gate.strictest(members.ifEmpty { page.members })

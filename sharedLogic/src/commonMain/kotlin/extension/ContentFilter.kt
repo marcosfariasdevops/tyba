@@ -104,7 +104,8 @@ public fun adultSourcesShown(max: ContentRating, sfwMode: Boolean): Boolean = ad
 
 /**
  * What every list applies to stored and listed rows (docs/library.md): the limit, SFW mode and its [style].
- * [adultSources] and [mixedSources] are the keys rows carry in [ItemRow.source] for installed adult and mixed sources.
+ * [adultSources] and [mixedSources] are the keys rows carry in [ItemRow.source] for installed adult and mixed sources; [builtInSources] are the
+ * keys of the app's own ones, whatever their audience.
  */
 public data class ContentGate(
     val max: ContentRating = ContentRating.PORNOGRAPHIC,
@@ -112,6 +113,7 @@ public data class ContentGate(
     val style: SfwStyle = SfwStyle.BLUR,
     val adultSources: Set<String> = emptySet(),
     val mixedSources: Set<String> = emptySet(),
+    val builtInSources: Set<String> = emptySet(),
 ) {
     /** What something of [source] counts as: its own [rating], else the source's default ([effectiveRating]). */
     public fun effective(source: String, rating: ContentRating?): ContentRating = effectiveRating(
@@ -122,6 +124,12 @@ public data class ContentGate(
             else -> Audience.GENERAL
         },
     )
+
+    /**
+     * What the creator [creatorId] of [source] counts as where it is a source of its own, as a channel of a built-in source is; null for any
+     * other creator, which goes by [source].
+     */
+    public fun creatorRating(source: String, creatorId: String): ContentRating? = sourceKey(source, creatorId).takeIf { it in builtInSources }?.let { effective(it, null) }
 
     public fun visibility(source: String, rating: ContentRating?): ContentVisibility = contentVisibility(effective(source, rating), max, sfwMode, style)
 
@@ -148,6 +156,7 @@ public fun contentGateOf(max: ContentRating, sfwMode: Boolean, style: SfwStyle, 
     style,
     adultSources = sources.filter { it.audience == Audience.ADULT }.mapTo(HashSet()) { it.key },
     mixedSources = sources.filter { it.audience == Audience.MIXED }.mapTo(HashSet()) { it.key },
+    builtInSources = sources.filter { it.sourceId != null && isBuiltInSource(it.extensionId) }.mapTo(HashSet()) { it.key },
 )
 
 /** What empties a list the gate hides every item of: SFW mode (the way out is turning it off) or the age limit (raising it). */

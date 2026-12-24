@@ -24,12 +24,24 @@ import dev.g000sha256.tdl.dto.ChatListMain
 import dev.g000sha256.tdl.dto.ChatTypeSupergroup
 import dev.g000sha256.tdl.dto.ConnectionStateConnecting
 import dev.g000sha256.tdl.dto.File
+import dev.g000sha256.tdl.dto.Message
+import dev.g000sha256.tdl.dto.MessageAudio
+import dev.g000sha256.tdl.dto.MessageContent
+import dev.g000sha256.tdl.dto.MessageDocument
+import dev.g000sha256.tdl.dto.MessageVideo
 import dev.g000sha256.tdl.dto.NetworkTypeNone
 import dev.g000sha256.tdl.dto.NetworkTypeOther
 import dev.g000sha256.tdl.dto.OptionValueBoolean
+import dev.g000sha256.tdl.dto.OptionValueInteger
 import dev.g000sha256.tdl.dto.Proxy
 import dev.g000sha256.tdl.dto.ProxyTypeSocks5
 import dev.g000sha256.tdl.dto.ResendCodeReasonUserRequest
+import dev.g000sha256.tdl.dto.SearchMessagesFilterAudio
+import dev.g000sha256.tdl.dto.SearchMessagesFilterDocument
+import dev.g000sha256.tdl.dto.SearchMessagesFilterVideo
+import dev.g000sha256.tdl.dto.ThumbnailFormatJpeg
+import dev.g000sha256.tdl.dto.ThumbnailFormatPng
+import dev.g000sha256.tdl.dto.ThumbnailFormatWebp
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.files.systemFileSystem
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
@@ -58,7 +70,13 @@ private val OFFLINE_WAIT = 5.seconds
 private const val UNAUTHORIZED = 401
 private const val NOT_FOUND = 404
 private const val FLOOD = 429
+private const val CACHE_BYTES = 1024L * 1024 * 1024
 private const val CHATS_AT_ONCE = 100
+private const val MESSAGES_AT_ONCE = 100
+
+// why: TDLib keeps the number a message has at Telegram above 20 bits of its own
+private const val SERVER_ID_SHIFT = 20
+private val NO_CHANNEL = setOf("Chat not found", "Can't access the chat")
 private val ERROR_NAME = Regex("[A-Z][A-Z0-9_]*")
 private val WAIT_SECONDS = Regex("""(?:retry after |FLOOD_WAIT_)(\d+)""")
 
@@ -113,6 +131,9 @@ public class TdlTelegramClient private constructor(
         offline.await().orThrow()
         // why: reading a channel here must not show the person as online
         client.setOption("online", OptionValueBoolean(false)).orThrow()
+        // why: TDLib does not encrypt the media it caches, so it may keep only so much of it
+        client.setOption("storage_max_files_size", OptionValueInteger(CACHE_BYTES)).orThrow()
+        client.setOption("use_storage_optimizer", OptionValueBoolean(true)).orThrow()
         changeRoute(route)
         scope.launch { stayBehindTheProxy() }
     }
@@ -205,14 +226,84 @@ public class TdlTelegramClient private constructor(
         val chat = chat(id)
         val channel = chat.channelId ?: throw TelegramException(TelegramRefusal.Other)
         // why: the count of the short form is 0 for a channel not opened in this run
-        val subscribers = client.getSupergroupFullInfo(channel).orThrow().memberCount.takeIf { it > 0 }
-        return TelegramChannelDetails(subscribers, chat.photo?.small?.let { picture(it) })
+        val full = client.getSupergroupFullInfo(channel).orThrow()
+        val handle = client.getSupergroup(channel).orThrow().usernames?.activeUsernames?.firstOrNull()
+        return TelegramChannelDetails(full.memberCount.takeIf { it > 0 }, chat.photo?.small?.let { pictureOnce(it) }, full.description, handle)
+    }
+
+    override suspend fun media(channel: Long, kind: TelegramMediaKind, query: String, before: Long?, limit: Int): List<TelegramMedia> {
+        val sensitive = isSensitive(chat(channel))
+        val filter = when (kind) {
+            TelegramMediaKind.VIDEO -> SearchMessagesFilterVideo()
+            TelegramMediaKind.AUDIO -> SearchMessagesFilterAudio()
+            TelegramMediaKind.DOCUMENT -> SearchMessagesFilterDocument()
+        }
+        val found = mutableListOf<TelegramMedia>()
+        var from = before?.let { it shl SERVER_ID_SHIFT } ?: 0
+        do {
+            val page = client.searchChatMessages(channel, query = query, fromMessageId = from, offset = 0, limit = MESSAGES_AT_ONCE, filter = filter).orThrow()
+            // why: TDLib may start with the message asked from
+            found += page.messages.mapNotNull { mediaOf(it, sensitive) }.filter { before == null || it.message < before }
+            // why: a page may be short with more behind it
+            val next = page.nextFromMessageId.takeIf { it != from } ?: 0
+            from = next
+        } while (next != 0L && found.size < limit)
+        return found.distinctBy { it.message }.take(limit)
+    }
+
+    private suspend fun isSensitive(chat: Chat): Boolean {
+        val channel = chat.channelId ?: throw TelegramException(TelegramRefusal.Channel)
+        return client.getSupergroup(channel).orThrow().restrictionInfo?.hasSensitiveContent == true
+    }
+
+    override suspend fun media(channel: Long, message: Long): TelegramMedia? {
+        val sensitive = isSensitive(chat(channel))
+        return message(channel, message)?.let { mediaOf(it, sensitive) }
+    }
+
+    private suspend fun message(channel: Long, message: Long): Message? {
+        val answer = client.getMessage(channel, message shl SERVER_ID_SHIFT)
+        return if (answer is TdlResult.Failure && answer.code == NOT_FOUND) null else answer.orThrow()
+    }
+
+    private fun mediaOf(message: Message, sensitive: Boolean): TelegramMedia? {
+        val base = TelegramMedia(
+            message.chatId,
+            message.id shr SERVER_ID_SHIFT,
+            TelegramMediaKind.DOCUMENT,
+            publishedAtMillis = message.date * 1000L,
+            sensitive = sensitive || message.restrictionInfo?.hasSensitiveContent == true,
+            hasPicture = pictureFile(message.content) != null,
+        )
+        return when (val content = message.content) {
+            is MessageVideo -> content.video.run { base.copy(kind = TelegramMediaKind.VIDEO, caption = content.caption.text, fileName = fileName, mimeType = mimeType, durationSeconds = duration) }
+            is MessageAudio -> content.audio.run { base.copy(kind = TelegramMediaKind.AUDIO, caption = content.caption.text, fileName = fileName, mimeType = mimeType, title = title, performer = performer, durationSeconds = duration) }
+            is MessageDocument -> content.document.run { base.copy(caption = content.caption.text, fileName = fileName, mimeType = mimeType) }
+            else -> null
+        }
+    }
+
+    private fun pictureFile(content: MessageContent): File? = when (content) {
+        is MessageVideo -> content.video.thumbnail
+        is MessageAudio -> content.audio.albumCoverThumbnail
+        is MessageDocument -> content.document.thumbnail
+        else -> null
+    }?.takeIf { it.format is ThumbnailFormatJpeg || it.format is ThumbnailFormatPng || it.format is ThumbnailFormatWebp }?.file
+
+    override suspend fun picture(channel: Long, message: Long?): ByteString? {
+        val chat = chat(channel)
+        val file = if (message == null) chat.photo?.small else message(channel, message)?.let { pictureFile(it.content) }
+        return file?.let { bytes(it) }
+    }
+
+    private suspend fun bytes(file: File): ByteString? {
+        val here = client.downloadFile(file.id, priority = 1, offset = 0, limit = 0, synchronous = true).orThrow().local
+        return if (here.isDownloadingCompleted) withContext(ioDispatcher) { systemFileSystem().read(here.path.toPath()) { readByteString() } } else null
     }
 
     /** The bytes of [file], which TDLib only downloads to its folder: it goes again at once, also when the row that asked is gone. */
-    private suspend fun picture(file: File): ByteString? = try {
-        val here = client.downloadFile(file.id, priority = 1, offset = 0, limit = 0, synchronous = true).orThrow().local
-        if (here.isDownloadingCompleted) withContext(ioDispatcher) { systemFileSystem().read(here.path.toPath()) { readByteString() } } else null
+    private suspend fun pictureOnce(file: File): ByteString? = try {
+        bytes(file)
     } finally {
         withContext(NonCancellable) {
             // why: a library that closes meanwhile may never answer, and its files go with a sign-out
@@ -300,6 +391,7 @@ internal fun telegramRefusal(code: Int, text: String): TelegramException {
     val wait = WAIT_SECONDS.find(text)?.groupValues?.get(1)?.toLongOrNull()?.seconds
     val refusal = when {
         wait != null || code == FLOOD || name == "PHONE_NUMBER_FLOOD" || name == "PHONE_PASSWORD_FLOOD" -> TelegramRefusal.TooMany(wait)
+        name.startsWith("CHANNEL_") || text in NO_CHANNEL -> TelegramRefusal.Channel
         name.startsWith("API_ID_") -> TelegramRefusal.Key
         name.startsWith("PHONE_NUMBER_") -> TelegramRefusal.PhoneNumber
         name == "PHONE_CODE_EXPIRED" -> TelegramRefusal.CodeExpired
