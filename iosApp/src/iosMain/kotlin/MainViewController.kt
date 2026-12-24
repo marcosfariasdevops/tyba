@@ -7,6 +7,7 @@ import io.gitlab.marcosfariasdev.tyba.ios.player.IosPlayerPlatform
 import io.gitlab.marcosfariasdev.tyba.ios.player.PlaybackSession
 import io.gitlab.marcosfariasdev.tyba.ios.player.proofScreen
 import io.gitlab.marcosfariasdev.tyba.ios.scan.CameraScanner
+import io.gitlab.marcosfariasdev.tyba.ios.webview.IosWebViewBackend
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.Clock
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.DeviceState
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.crash.CrashEnvironment
@@ -113,6 +114,7 @@ private fun start(): AppLock {
     val device = UIDevice.currentDevice
     reportUncaught(CrashReports.open(dataDir()) { CrashEnvironment(knownVersion, "${device.systemName} ${device.systemVersion}", device.model) })
     val koin = startKoin { modules(listOf(iosModule(scope, network) { version.await() }) + sharedLogicModules + uiModule) }.koin
+    koin.get<DeviceState>().webView = IosWebViewBackend
     val syncHost = koin.get<SyncHost>()
     followNetwork(koin.get(), syncHost)
     // why: the stored proxy and resolver apply before the first request (each request waits for them)

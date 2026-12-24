@@ -56,13 +56,16 @@ private val PLAIN_IPV4 = Regex("""(0|[1-9]\d{0,2})(\.(0|[1-9]\d{0,2})){3}""")
 private val NUMBER = Regex("""\d+|0[xX][0-9a-fA-F]*""")
 
 /**
- * False for a [host] that a peer refuses whatever its lookup says: a local name, an address outside the public internet, or an IPv4 address written
- * in a way that systems read differently. A name may still resolve to such an address, which only the peer sees ([relayTarget]).
+ * False for a [host] that is not on the public internet by its name alone: a local name, an address outside the public internet, or an IPv4 address written
+ * in a way that systems read differently. A name may still resolve to such an address, which only who looks it up sees ([relayTarget]).
  */
 internal fun isRelayableHost(host: String): Boolean {
     val name = host.removeSuffix(".")
     return when {
         ':' in name || PLAIN_IPV4.matches(name) -> isIpLiteral(name) && runCatching { isPublicAddress(resolveLiteral(name.removeSurrounding("[", "]"))) }.getOrDefault(false)
+
+        // why: a name holds none of these, and an engine that decodes or trims them could still read an address
+        name.isEmpty() || name.split('.').any(String::isEmpty) || name.any { it in "[]%@/\\" || it.isWhitespace() } -> false
 
         // why: the URL standard reads any host that ends in a number as an IPv4 address, so 127.1 and 0x7f.0.0.1 are this device
         else -> !NUMBER.matches(name.substringAfterLast('.')) && !isLocalName(name)
