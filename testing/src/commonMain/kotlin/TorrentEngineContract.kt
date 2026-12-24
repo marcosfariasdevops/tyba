@@ -109,6 +109,13 @@ public abstract class TorrentEngineContract {
         assertFailsWith<IOException> { engine().details(TorrentSource.File(ByteString.EMPTY)) }
     }
 
+    @Test fun theRoomOnTheDiskIsKnownBeforeItsFolderIs(): TestResult = test {
+        val engine = engine()
+        val there = engine.freeBytes(folder)
+        assertEquals(there == null, engine.freeBytes(folder / "later" / "torrents") == null)
+        assertTrue(there == null || there > 0)
+    }
+
     @Test fun openingAnOpenTorrentReturnsIt(): TestResult = test {
         val engine = started()
         val torrent = engine.open(link)

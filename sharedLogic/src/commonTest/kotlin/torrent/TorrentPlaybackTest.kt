@@ -63,7 +63,7 @@ class TorrentPlaybackTest {
         systemFileSystem().deleteRecursively(folder)
     }
 
-    private fun playback(waits: TorrentWaits = TorrentWaits(linger = 0.seconds), free: () -> Long? = { null }) = TorrentPlayback(added(), graph.get(), graph.prefs, server, graph.scope, folder, systemFileSystem(), waits, graph.get(IoDispatcher), free)
+    private fun playback(waits: TorrentWaits = TorrentWaits(linger = 0.seconds)) = TorrentPlayback(added(), graph.get(), graph.prefs, server, graph.scope, folder, systemFileSystem(), waits, graph.get(IoDispatcher))
 
     private fun added() = AddedTorrents(graph.db, graph.get(), { 5L }, graph.scope, graph.get(DefaultDispatcher))
 
@@ -128,7 +128,8 @@ class TorrentPlaybackTest {
     }
 
     @Test fun anEpisodeThatDoesNotFitOnTheDiskTakesThePlaceOfTheLastOne() = test {
-        val playback = playback(TorrentWaits(linger = 1.minutes)) { 79 }
+        val playback = playback(TorrentWaits(linger = 1.minutes))
+        engine.free = 79
         val starts = engine.starts
         playback.media().close()
         playback.media(SECOND).close()
@@ -233,7 +234,7 @@ class TorrentPlaybackTest {
             }
         }
         val graph = testGraph(db = graph.db, torrentEngine = full, fileServer = server)
-        val media = TorrentPlayback(graph.get(), graph.get(), graph.prefs, server, graph.scope, folder, systemFileSystem(), TorrentWaits(linger = 0.seconds), graph.get(IoDispatcher), { null }).media()
+        val media = TorrentPlayback(graph.get(), graph.get(), graph.prefs, server, graph.scope, folder, systemFileSystem(), TorrentWaits(linger = 0.seconds), graph.get(IoDispatcher)).media()
         assertFailsWith<TorrentDiskException> { server.files.value.values.single().open(0L until 100L).read(0, ByteArray(10)) }
         assertIs<TorrentDiskException>(media.arrival.value.failure)
         media.close()
