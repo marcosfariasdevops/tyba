@@ -12,7 +12,6 @@ import kotlin.concurrent.thread
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlin.test.assertFails
 import kotlin.test.assertFalse
 import kotlin.test.assertNotEquals
 
@@ -44,7 +43,8 @@ class SocketLoopbackSocksTest {
         fun login(password: String = route.password): Int {
             send(5, 1, 2)
             assertEquals(listOf(5, 2), read(2))
-            send(1, route.user.length, *route.user.map { it.code }.toIntArray(), password.length, *password.map { it.code }.toIntArray())
+            val login = byteArrayOf(1, route.user.length.toByte()) + route.user.encodeToByteArray() + password.length.toByte() + password.encodeToByteArray()
+            socket.getOutputStream().write(login)
             return read(2)[1]
         }
 
@@ -114,11 +114,21 @@ class SocketLoopbackSocksTest {
         c.send(5, 1, 0, 1, 192, 0, 2, 1, 0, 80)
         c.read(10)
         runBlocking { socks.close() }
-        // why: an end or a reset is a cut; a timeout, which is an IOException too, means the connection is still open
-        val end = runCatching { c.input.read() }
+        assertCut { c.input.read() }
+        // why: the system may still complete a connection for a moment after the close, but nothing answers it
+        assertCut {
+            Client(c.route).use {
+                it.send(5, 1, 2)
+                it.input.read()
+            }
+        }
+        assertNotEquals(c.route.password, runBlocking { socks.open() }.password)
+    }
+
+    /** An end or a reset; a timeout, which is an IOException too, means the connection is still open. */
+    private fun assertCut(read: () -> Int) {
+        val end = runCatching(read)
         assertFalse(end.exceptionOrNull() is SocketTimeoutException, "still open")
         assertEquals(-1, end.getOrDefault(-1))
-        assertFails { Socket(c.route.host, c.route.port).close() }
-        assertNotEquals(c.route.password, runBlocking { socks.open() }.password)
     }
 }
