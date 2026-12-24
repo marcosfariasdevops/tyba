@@ -20,13 +20,19 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.CommentSurfaces
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.CommentThreads
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.CommentsMode
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.CommentsModePref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.EngineState
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.NowPlaying
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.PlayerPanelWidthPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.SubtitlesLanguagePref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.Surface
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.stream.StreamRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.stream.TranscriptCue
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.torrent.AddedTorrents
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.torrent.TORRENT_SOURCE
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.torrent.TorrentLink
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.torrent.torrentLink
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LinkTrustUseCase
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.Screenshots
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.TitleLanguagesUseCase
 import io.gitlab.marcosfariasdev.tyba.sharedui.joinViewModels
 import io.gitlab.marcosfariasdev.tyba.sharedui.testGraph
@@ -38,18 +44,21 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.time.Duration.Companion.hours
 
@@ -234,5 +243,30 @@ class PlayerViewModelTest {
         graph.prefs.pref(PlayerPanelWidthPref).first { it == 1 }
         graph.prefs.pref(CommentsModePref).first { it == CommentsMode.OVERLAY }
         assertEquals(CommentsMode.OVERLAY, vm.uiState.first { it.settings.commentsMode == CommentsMode.OVERLAY }.settings.commentsMode)
+    }
+
+    @Test fun aTorrentsCoverComesFromItsOwnVideo() = runTest {
+        val graph = testGraph()
+        val (one, two) = listOf("a", "b").map { checkNotNull(torrentLink("magnet:?xt=urn:btih:${it.repeat(40)}")) }
+        listOf(one, two).forEach { graph.get<AddedTorrents>().add(it) }
+        val vm = viewModel(graph)
+        val screen = object : Screenshots {
+            var pictures = 0
+
+            override suspend fun save(): String? = null
+
+            override suspend fun picture(): ByteArray = (byteArrayOf(0xFF.toByte(), 0xD8.toByte(), 0xFF.toByte()) + ByteArray(13)).also { pictures++ }
+        }
+        val engine = MutableStateFlow(EngineState(playing = true, rendered = true, positionMillis = 1_000))
+        fun show(link: TorrentLink) = vm.show(NowPlaying(PlayItem(TORRENT_SOURCE, "${link.id}/H.mkv", ContentType.VIDEO, "H", link.magnet), loading = false))
+        show(one)
+        val keeping = backgroundScope.launch { vm.keepCovers(engine, screen) }
+        runCurrent()
+        show(two)
+        engine.value = engine.value.copy(positionMillis = 400_000)
+        assertNotNull(graph.artwork.customCover(TORRENT_SOURCE, two.id).first { it != null })
+        assertNull(graph.artwork.customCover(TORRENT_SOURCE, one.id).first())
+        assertEquals(1, screen.pictures)
+        keeping.cancel()
     }
 }

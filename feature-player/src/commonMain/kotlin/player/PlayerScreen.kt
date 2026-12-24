@@ -115,7 +115,10 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.intl.Locale
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.repeatOnLifecycle
 import coil3.compose.AsyncImage
 import coil3.compose.LocalPlatformContext
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
@@ -228,7 +231,11 @@ fun PlayerScreen(player: PlayerUi, onCollapse: () -> Unit, modifier: Modifier = 
     val keptStored by viewModel.keptLanguages.collectAsStateWithLifecycle()
     val kept = keptLanguagesFor(keptStored, Locale.current.toLanguageTag())
     SideEffect { viewModel.show(np) }
-    LaunchedEffect(viewModel, platform) { viewModel.keepCovers(engine.state, platform.screenshots) }
+    val owner = LocalLifecycleOwner.current
+    LaunchedEffect(viewModel, platform, owner) {
+        // why: off the screen nothing is drawn, and the item shown does not follow what plays
+        owner.repeatOnLifecycle(Lifecycle.State.STARTED) { viewModel.keepCovers(engine.state, platform.screenshots) }
+    }
     val settings = state.settings
     val gestures = settings.gestures
     val levels = platform.levels

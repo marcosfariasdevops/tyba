@@ -7,16 +7,21 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.NowPlaying
 import io.gitlab.marcosfariasdev.tyba.testing.TestGraph
 import io.gitlab.marcosfariasdev.tyba.testing.testGraph
 import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import kotlinx.coroutines.yield
+import okio.IOException
 import kotlin.test.Test
 import kotlin.test.assertContentEquals
+import kotlin.test.assertEquals
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
 
 /** docs/torrents.md: a torrent gets a frame of its video as its cover. */
@@ -31,7 +36,9 @@ class TorrentCoversTest {
     /** The first bytes of a JPEG, which is all the covers look at. */
     private fun picture(last: Byte) = byteArrayOf(0xFF.toByte(), 0xD8.toByte(), 0xFF.toByte(), last) + ByteArray(12)
 
-    private suspend fun TestGraph.keep(state: EngineState = far) = get<TorrentCovers>().keep(id, playing, MutableStateFlow(state)) { frame }
+    private val TestGraph.covers get() = TorrentCovers(db, artwork, Duration.ZERO)
+
+    private suspend fun TestGraph.keep(state: EngineState = far) = covers.keep(id, playing, MutableStateFlow(state)) { frame }
 
     private suspend fun TestGraph.cover() = artwork.customCover(TORRENT_SOURCE, id).first()
 
@@ -42,9 +49,9 @@ class TorrentCoversTest {
     @Test fun aFrameFromWellIntoTheVideoIsTheCover() = test {
         val engine = MutableStateFlow(EngineState())
         runBlocking {
-            val keeping = launch(start = CoroutineStart.UNDISPATCHED) { get<TorrentCovers>().keep(id, playing, engine) { frame } }
-            // Each lacks one thing: the time, the first picture, playing
-            for (early in listOf(far.copy(positionMillis = 239_999), far.copy(rendered = false), far.copy(playing = false))) {
+            val keeping = launch(start = CoroutineStart.UNDISPATCHED) { covers.keep(id, playing, engine) { frame } }
+            // Each lacks one thing: the time, the first picture, playing, the picture of the place a seek went to
+            for (early in listOf(far.copy(positionMillis = 239_999), far.copy(rendered = false), far.copy(playing = false), far.copy(buffering = true))) {
                 engine.value = early
                 repeat(20) { yield() }
                 assertTrue(keeping.isActive)
@@ -70,7 +77,7 @@ class TorrentCoversTest {
     }
 
     @Test fun aCoverChosenWhileItWasTakenStays() = test {
-        get<TorrentCovers>().keep(id, playing, MutableStateFlow(far)) {
+        covers.keep(id, playing, MutableStateFlow(far)) {
             artwork.setCustomCover(TORRENT_SOURCE, id, chosen)
             frame
         }
@@ -93,7 +100,35 @@ class TorrentCoversTest {
     }
 
     @Test fun aPictureThatIsNoneLeavesThePlaceholder() = test {
-        get<TorrentCovers>().keep(id, playing, MutableStateFlow(far)) { byteArrayOf(1, 2, 3) }
+        covers.keep(id, playing, MutableStateFlow(far)) { byteArrayOf(1, 2, 3) }
         assertNull(cover())
+    }
+
+    @Test fun aSeekWhileItSettlesStartsTheWaitAgain() = test {
+        val engine = MutableStateFlow(far)
+        var pictures = 0
+        runBlocking {
+            val keeping = launch(start = CoroutineStart.UNDISPATCHED) {
+                TorrentCovers(db, artwork, 200.milliseconds).keep(id, playing, engine) {
+                    pictures++
+                    frame
+                }
+            }
+            delay(50)
+            engine.value = far.copy(buffering = true)
+            delay(400)
+            assertEquals(0, pictures)
+            engine.value = far
+            keeping.join()
+        }
+        assertEquals(1, pictures)
+        assertContentEquals(frame, cover())
+    }
+
+    @Test fun aPictureThatCannotBeTakenOrKeptEndsNothing() = test {
+        covers.keep(id, playing, MutableStateFlow(far)) { throw IOException("The disk is full") }
+        assertNull(cover())
+        keep()
+        assertContentEquals(frame, cover())
     }
 }
