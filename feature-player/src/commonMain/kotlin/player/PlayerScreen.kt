@@ -105,6 +105,7 @@ import androidx.compose.ui.input.pointer.PointerType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.contentDescription
@@ -379,6 +380,9 @@ fun PlayerScreen(player: PlayerUi, onCollapse: () -> Unit, modifier: Modifier = 
     }
     LaunchedEffect(s) { s.snacks.collect { scope.launch { snackbar.show(it) } } }
 
+    var focusInPanel by remember { mutableStateOf(false) }
+    // why: the control that had the focus goes with its panel, and without one the player's keys would reach nothing
+    LaunchedEffect(s.drawerTab) { if (s.drawerTab == null && focusInPanel) focus.requestFocus() }
     val keys = modifier
         .onFocusChanged { focusInPage = it.hasFocus }
         .focusRequester(focus)
@@ -400,7 +404,7 @@ fun PlayerScreen(player: PlayerUi, onCollapse: () -> Unit, modifier: Modifier = 
                 false
             }
         }
-        .playerShortcuts(LocalKeymap.current, s::perform)
+        .playerShortcuts(LocalKeymap.current, inPanel = { focusInPanel }, s::perform)
 
     if (inPip) {
         platform.VideoSurface(modifier.fillMaxSize().mediaCorrection())
@@ -560,6 +564,8 @@ fun PlayerScreen(player: PlayerUi, onCollapse: () -> Unit, modifier: Modifier = 
                                                 onShoot = s::shoot,
                                                 onStats = s::toggleStats,
                                                 onFocusWithin = { s.controlsFocused = it },
+                                                onFocusInPanel = { focusInPanel = it },
+                                                shortWindow = window.compactHeight,
                                                 controller = controller,
                                                 queue = queue,
                                                 segmentColors = state.segmentColors,
@@ -814,6 +820,9 @@ private fun Controls(
     onShoot: () -> Unit,
     onStats: () -> Unit,
     onFocusWithin: (Boolean) -> Unit,
+    onFocusInPanel: (Boolean) -> Unit,
+    /** The window, not the video, is as low as a phone on its side. */
+    shortWindow: Boolean,
     controller: PlayerController,
     queue: PlayerQueue,
     segmentColors: Map<SegmentCategory, Long>,
@@ -849,7 +858,10 @@ private fun Controls(
             val videoClass = paneSizeClass(maxWidth)
             val narrow = !videoClass.atLeastMedium
             val roomy = videoClass.atLeastExpanded
-            val sideways = !narrow && touch && maxHeight < SIDEWAYS_HEIGHT
+            val sideways = !narrow && touch && shortWindow
+            val inset = if (fullscreen && !sideways) HUD_INSET_FULLSCREEN else HUD_INSET
+            val density = LocalDensity.current
+            var barHeight by remember { mutableStateOf(HUD_BAR) }
             val optionGroups = videoOptions(
                 n, es, c, controller, comments, onCommentsMode,
                 // why: these have no button in a phone's controls
@@ -885,14 +897,15 @@ private fun Controls(
             val togglePanel = { if (lists) onToggleDrawer(lastDrawerTab.takeIf { it != PlayerDrawerTab.CHAPTERS || chapters.isNotEmpty() } ?: PlayerDrawerTab.QUEUE) else onPanel() }
             val scales = VideoScaleMode.entries.associateWith { scaleModeLabel(it) }
             HudTopChrome(
-                n, c.videoScaleMode, fullscreen, narrow, sideways, roomy, failed, showLock,
+                n, c.videoScaleMode, fullscreen, narrow, sideways, failed, showLock,
                 panelOpen = listOpen,
                 on = HudTopActions(onCollapse, onLock, onCycleScale = { onFeedback(scales.getValue(controller.cycleVideoScaleMode())) }, onPip, togglePanel),
                 pickers = pickers,
                 modifier = Modifier.align(Alignment.TopStart),
             )
             // why: a phone's bar has no room for the transport, so it stands over the picture, where the thumbs are
-            if ((narrow || sideways) && !failed && !n.loading && !es.buffering && drawerTab == null) {
+            val busy = n.loading || es.buffering
+            if ((narrow || sideways) && !failed && !busy && drawerTab == null) {
                 if (narrow) HudCenterTransport(es.playing, c.live, controller, Modifier.matchParentSize()) else HudJoinedTransport(es.playing, !c.live, hudGround(), controller, Modifier.align(Alignment.Center).testTag("player-hud-center-transport"))
             }
             if (!failed) {
@@ -902,17 +915,14 @@ private fun Controls(
                 if (narrow) {
                     HudUprightBar(n, es, c, marks, timer, timeSwapped, fullscreen, listOpen, controller, actions, Modifier.align(Alignment.BottomCenter))
                 } else {
-                    HudBar(n, es, c, marks, timer, timeSwapped, sideways, roomy, touch, fullscreen, controller, actions, pickers, Modifier.align(Alignment.BottomCenter))
+                    HudBar(n, es, c, marks, timer, timeSwapped, sideways, transport = !sideways || busy, roomy, touch, fullscreen, controller, actions, pickers, Modifier.align(Alignment.BottomCenter).onSizeChanged { barHeight = with(density) { it.height.toDp() } - inset * 2 })
                 }
             }
-            HudPanel(drawerTab, panels, sheet = narrow, maxWidth, maxHeight, if (fullscreen && !sideways) HUD_INSET_FULLSCREEN else HUD_INSET, onOpenDrawer, onCloseDrawer)
+            HudPanel(drawerTab, panels, sheet = narrow, maxWidth, maxHeight, inset, barHeight, onOpenDrawer, onCloseDrawer, Modifier.onFocusChanged { onFocusInPanel(it.hasFocus) })
             TranslateMenu(translating, { onTranslating(false) }, c.translations, n.subtitleTranslation, controller::translateSubtitles)
         }
     }
 }
-
-/** A wide touch video lower than this is a phone on its side. */
-private val SIDEWAYS_HEIGHT = 480.dp
 
 /** The video's options by what they change (docs/player.md). A null action has no row here: another control has it, or the window cannot do it. */
 @Composable

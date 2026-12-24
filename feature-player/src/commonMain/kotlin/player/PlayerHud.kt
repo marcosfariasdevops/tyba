@@ -200,7 +200,7 @@ fun hudDarkColorScheme(): ColorScheme {
 internal val HUD_INSET = 12.dp
 internal val HUD_INSET_FULLSCREEN = 24.dp
 
-/** The control bar's height, which grows with the text. */
+/** The control bar's height until it is measured. */
 internal val HUD_BAR = 112.dp
 private val HUD_BAR_MAX = 1040.dp
 private const val GROUND_ALPHA = 0.92f
@@ -234,7 +234,6 @@ fun HudTopChrome(
     narrow: Boolean,
     /** A phone on its side, which has no room for the item's actions and picture-in-picture. */
     sideways: Boolean,
-    roomy: Boolean,
     failed: Boolean,
     showLock: Boolean,
     panelOpen: Boolean,
@@ -271,7 +270,7 @@ fun HudTopChrome(
                 if (!failed) pickers()
             } else if (!failed) {
                 Row(Modifier.floats(CircleShape).padding(Spacing.xs), verticalAlignment = Alignment.CenterVertically) {
-                    if (fullscreen && roomy && !sideways) PlayerActions(n, compact = true)
+                    if (fullscreen && !sideways) PlayerActions(n, compact = true)
                     if (lockShown) lock()
                     if (fullscreen && !n.audioOnly) AspectRatioButton(scale, on.onCycleScale)
                     if (!sideways && !n.audioOnly) BarButton(Icons.Default.PictureInPictureAlt, stringResource(PlayerRes.string.player_pip), on.onPip)
@@ -388,16 +387,16 @@ private fun HudSeekBar(n: NowPlaying, es: EngineState, live: Boolean, marks: Hud
 
 /** The sleep timer's time left and the A-B loop, while they are on. */
 @Composable
-private fun HudRunning(timer: HudTimer, loop: AbLoop, onClearLoop: () -> Unit) {
+private fun HudRunning(timer: HudTimer, loop: AbLoop, onClearLoop: () -> Unit, ground: Modifier = Modifier) {
     if (timer.state != SleepState.Off) {
-        Text(timer.label, Modifier.padding(start = Spacing.sm).semantics { contentDescription = timer.description }, maxLines = 1, style = MaterialTheme.typography.labelMedium)
+        Text(timer.label, Modifier.padding(start = Spacing.sm).then(ground).semantics { contentDescription = timer.description }, maxLines = 1, style = MaterialTheme.typography.labelMedium)
     }
     AbLoopChip(loop, onClearLoop, Modifier.padding(start = Spacing.xs))
 }
 
 /**
  * The floating control bar: the times at the ends of the seek bar, and under them the volume and the chapter, the transport, and the pickers. [sideways], on
- * a phone on its side, leaves the transport to the picture and the volume to the phone's keys. [toggled] swaps the time left with the length and when it ends.
+ * a phone on its side, leaves the volume to the phone's keys, and without [transport] the picture has that. [toggled] swaps the time left with the length and when it ends.
  */
 @Composable
 fun HudBar(
@@ -408,6 +407,7 @@ fun HudBar(
     timer: HudTimer,
     toggled: Boolean,
     sideways: Boolean,
+    transport: Boolean,
     /** A bar from the expanded width class: it has the 10 s skips and the volume's slider. */
     roomy: Boolean,
     /** The last input was a finger, which cannot hover, so the volume's slider stays out. */
@@ -441,7 +441,7 @@ fun HudBar(
                 HudRunning(timer, marks.abLoop, controller::clearAbLoop)
             }
         },
-        center = { if (!sideways) HudJoinedTransport(es.playing, roomy && !c.live, onBar(), controller, Modifier.testTag("hud-zone-center")) },
+        center = { if (transport) HudJoinedTransport(es.playing, roomy && !c.live, onBar(), controller, Modifier.testTag("hud-zone-center")) },
         right = {
             Row(Modifier.testTag("hud-zone-right"), verticalAlignment = Alignment.CenterVertically) {
                 pickers()
@@ -482,7 +482,7 @@ fun HudUprightBar(
         Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
             // why: on the page the chapters are a tap away under the video, in fullscreen nothing else leads to them
             if (fullscreen) HudChapter(es, marks.chapters, on.onChapters)
-            HudRunning(timer, marks.abLoop, controller::clearAbLoop)
+            HudRunning(timer, marks.abLoop, controller::clearAbLoop, Modifier.background(hudGround(), CircleShape).padding(horizontal = Spacing.sm, vertical = Spacing.xs))
         }
         Box(Modifier.floats(CircleShape)) { PanelButton(panelOpen, on.onPanel) }
         Box(Modifier.floats(CircleShape)) { FullscreenButton(fullscreen, on.onFullscreen) }

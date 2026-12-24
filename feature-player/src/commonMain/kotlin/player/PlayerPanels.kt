@@ -57,6 +57,7 @@ import androidx.compose.material3.RadioButton
 import androidx.compose.material3.SegmentedListItem
 import androidx.compose.material3.SheetValue
 import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -67,6 +68,7 @@ import androidx.compose.material3.ToggleButtonShapes
 import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -184,11 +186,11 @@ val PlayerDrawerTab.isList: Boolean get() = this == PlayerDrawerTab.CHAPTERS || 
 
 /**
  * The one panel over the video, showing [tab]: a card at the end of the picture over the control bar, or a bottom sheet with [sheet]. [inset] is the space
- * the bar keeps from the picture's edge.
+ * the bar, [bar] tall, keeps from the picture's edge.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun BoxScope.HudPanel(tab: PlayerDrawerTab?, panels: HudPanels, sheet: Boolean, maxWidth: Dp, maxHeight: Dp, inset: Dp, onTab: (PlayerDrawerTab) -> Unit, onClose: () -> Unit) {
+fun BoxScope.HudPanel(tab: PlayerDrawerTab?, panels: HudPanels, sheet: Boolean, maxWidth: Dp, maxHeight: Dp, inset: Dp, bar: Dp, onTab: (PlayerDrawerTab) -> Unit, onClose: () -> Unit, modifier: Modifier = Modifier) {
     val shown = tab?.let { if (it == PlayerDrawerTab.CHAPTERS && panels.chapters == null) PlayerDrawerTab.QUEUE else it }
     if (sheet) {
         if (shown == null) return
@@ -199,7 +201,7 @@ fun BoxScope.HudPanel(tab: PlayerDrawerTab?, panels: HudPanels, sheet: Boolean, 
         return
     }
     val reduce = reduceMotion()
-    val over = maxHeight - inset * 2 - HUD_BAR - Spacing.sm
+    val over = maxHeight - inset * 2 - bar - Spacing.sm
     val height = minOf(PANEL_HEIGHT, if (over < PANEL_LEAST) maxHeight - HUD_INSET * 2 else over)
     val room = maxWidth - inset * 2
     // why: a panel that leaves keeps what it showed until it is gone
@@ -208,13 +210,13 @@ fun BoxScope.HudPanel(tab: PlayerDrawerTab?, panels: HudPanels, sheet: Boolean, 
     val lists = panels.tracks.c.audioMenu && panels.tracks.c.subtitlesMenu && room >= TWO_LISTS
     AnimatedVisibility(
         shown != null,
-        Modifier.align(Alignment.BottomEnd).padding(end = inset, bottom = if (over < PANEL_LEAST) HUD_INSET else inset + HUD_BAR + Spacing.sm),
+        Modifier.align(Alignment.BottomEnd).padding(end = inset, bottom = if (over < PANEL_LEAST) HUD_INSET else inset + bar + Spacing.sm),
         enter = if (reduce) EnterTransition.None else fadeIn() + slideInHorizontally { it / 8 },
         exit = if (reduce) ExitTransition.None else slideOutHorizontally { it / 8 } + fadeOut(),
     ) {
         val wide = last == PlayerDrawerTab.TRACKS && lists
         Surface(
-            Modifier.width(minOf(room, if (wide) PANEL_WIDE else PANEL)).heightIn(max = height).testTag("player-hud-drawer").pointerHoverIcon(PointerIcon.Default).pointerInput(Unit) { detectTapGestures {} },
+            modifier.width(minOf(room, if (wide) PANEL_WIDE else PANEL)).heightIn(max = height).testTag("player-hud-drawer").pointerHoverIcon(PointerIcon.Default).pointerInput(Unit) { detectTapGestures {} },
             shape = MaterialTheme.shapes.extraLarge,
             color = MaterialTheme.colorScheme.surfaceContainer,
             contentColor = MaterialTheme.colorScheme.onSurface,
@@ -232,7 +234,7 @@ private fun PanelContent(tab: PlayerDrawerTab, panels: HudPanels, onTab: (Player
 
             PlayerDrawerTab.SPEED -> {
                 PanelHeader(stringResource(PlayerRes.string.player_speed), onClose)
-                Column(Modifier.padding(horizontal = Spacing.sm).padding(bottom = Spacing.lg)) { ExpressiveSpeedPanel(panels.speed, panels.onSpeed) }
+                Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()).padding(horizontal = Spacing.sm).padding(bottom = Spacing.lg)) { ExpressiveSpeedPanel(panels.speed, panels.onSpeed) }
             }
 
             PlayerDrawerTab.OPTIONS -> OptionsPanel(panels.options, onClose, onDone)
@@ -280,7 +282,10 @@ private val TITLE_INSET = 36.dp
 @Composable
 private fun ColumnScope.TracksPanel(lists: TrackLists, style: SubtitleStyle, wide: Boolean, onClose: (() -> Unit)?) {
     var styling by remember { mutableStateOf(false) }
+    var audioPicked by remember { mutableStateOf(false) }
     val c = lists.c
+    // why: the next episode may have only one of the two
+    val audio = c.audioMenu && (!c.subtitlesMenu || audioPicked)
     val tune = @Composable {
         if (c.subtitlesMenu) IconAction(Icons.Default.Tune, stringResource(PlayerRes.string.player_subtitle_style), { styling = true }, Modifier.testTag("hud-subtitle-style"))
     }
@@ -293,12 +298,11 @@ private fun ColumnScope.TracksPanel(lists: TrackLists, style: SubtitleStyle, wid
         TwoLists(lists, tune, onClose)
         return
     }
-    var audio by remember { mutableStateOf(!c.subtitlesMenu) }
     if (c.audioMenu && c.subtitlesMenu) {
         Row(Modifier.fillMaxWidth().padding(start = LIST_INSET, end = Spacing.md, top = Spacing.md, bottom = Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
             Row(Modifier.weight(1f).selectableGroup(), Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween)) {
-                ListButton(!audio, stringResource(CoreRes.string.player_subtitles), ButtonGroupDefaults.connectedLeadingButtonShapes()) { audio = false }
-                ListButton(audio, stringResource(PlayerRes.string.player_audio), ButtonGroupDefaults.connectedTrailingButtonShapes()) { audio = true }
+                ListButton(!audio, stringResource(CoreRes.string.player_subtitles), ButtonGroupDefaults.connectedLeadingButtonShapes()) { audioPicked = false }
+                ListButton(audio, stringResource(PlayerRes.string.player_audio), ButtonGroupDefaults.connectedTrailingButtonShapes()) { audioPicked = true }
             }
             tune()
             CloseButton(onClose)
@@ -443,7 +447,10 @@ private fun ColumnScope.OptionsPanel(options: PlayerOptionGroups, onClose: (() -
     val page = options.groups.flatMap { it.rows }.filterIsInstance<OptRow.Drillable>().firstOrNull { it.label == sub }
     // why: a sheet needs no title over its tiles, it was opened from the button that names it
     if (page != null || onClose != null) PanelHeader(page?.label ?: stringResource(PlayerRes.string.player_options), onClose, onBack = page?.let { { sub = null } })
-    Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()).padding(bottom = Spacing.lg)) {
+    // why: a page starts at its top, and the way back finds the options where they were
+    val place = rememberScrollState()
+    val scroll = if (page == null) place else key(page.label) { rememberScrollState() }
+    Column(Modifier.weight(1f, fill = false).verticalScroll(scroll).padding(bottom = Spacing.lg)) {
         if (page != null) {
             PlayerOptionPage(page, onDone)
         } else {
@@ -572,5 +579,8 @@ private fun StyleSlider(label: String, value: Float, range: ClosedFloatingPointR
         { onValue((it / STYLE_STEP).roundToInt() * STYLE_STEP) },
         Modifier.fillMaxWidth().testTag(tag).semantics { contentDescription = label },
         valueRange = range,
+        // why: an arrow key moves a slider by one step, and by a hundredth of the range without them, which the rounding would undo
+        steps = ((range.endInclusive - range.start) / STYLE_STEP).roundToInt() - 1,
+        colors = SliderDefaults.colors(activeTickColor = Color.Transparent, inactiveTickColor = Color.Transparent),
     )
 }
