@@ -28,7 +28,10 @@
       "Read(./.claude/settings.local.json)",
       "Read(./.claude/worktrees/**)",
       "Read(./androidApp/src/release/generated/**)",
-      "Read(./gradle/wrapper/gradle-wrapper.jar)"
+      "Read(./gradle/wrapper/gradle-wrapper.jar)",
+      "Read(./site/.astro/**)",
+      "Read(./site/dist/**)",
+      "Read(./site/node_modules/**)"
     ]
   },
   "hooks": {

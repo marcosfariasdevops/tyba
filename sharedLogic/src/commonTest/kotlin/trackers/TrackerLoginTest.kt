@@ -50,7 +50,7 @@ class TrackerLoginTest {
         assertEquals(1_000_000L + 31_536_000_000L, a.expiresAtMillis)
     }
 
-    @Test fun anAniListRedirectWithAWrongOrMissingStateIsRefused() = runBlocking {
+    @Test fun anAniListRedirectWithAWrongOrMissingStateIsRefused() = runBlocking<Unit> {
         val lib = graph()
         val state = Url(lib.trackerLogin.begin(TrackerService.ANILIST, desktop)).parameters["state"]
         for (tail in listOf("&state=other", "")) {
@@ -95,6 +95,23 @@ class TrackerLoginTest {
         lib.trackerLogin.begin(TrackerService.MAL, desktop)
         assertIs<TrackerLoginResult.Failed>(lib.trackerLogin.complete("http://localhost:47615/callback?error=access_denied"))
         assertNull(lib.prefs.prefValue(trackerAccountPref(TrackerService.MAL)))
+    }
+
+    @Test fun aRefusalEndsOnlyTheSignInWhoseStateItCarries() = runBlocking {
+        val lib = graph()
+        val anilist = Url(lib.trackerLogin.begin(TrackerService.ANILIST, desktop)).parameters["state"]
+        val mal = Url(lib.trackerLogin.begin(TrackerService.MAL, desktop)).parameters["state"]
+        assertEquals(TrackerLoginResult.Failed(null, "refused"), lib.trackerLogin.complete("http://localhost:47615/callback?error=access_denied"))
+        assertEquals(TrackerLoginResult.Failed(TrackerService.MAL, "refused"), lib.trackerLogin.complete("http://localhost:47615/callback?error=access_denied&state=$mal"))
+        assertEquals(TrackerLoginResult.Failed(null, "no sign-in waits for this redirect"), lib.trackerLogin.complete("http://localhost:47615/callback?code=c&state=$mal"))
+        assertEquals(TrackerLoginResult.SignedIn(TrackerService.ANILIST, "Ann"), lib.trackerLogin.complete("http://localhost:47615/callback#access_token=tok&expires_in=5&state=$anilist"))
+    }
+
+    @Test fun anAppLinkRedirectIsItsServices() = runBlocking {
+        val lib = graph()
+        val state = Url(lib.trackerLogin.begin(TrackerService.ANILIST, TrackerClient("id", TrackerRedirects.ANILIST_ANDROID))).parameters["state"]
+        lib.trackerLogin.begin(TrackerService.MAL, TrackerClient("id", TrackerRedirects.MAL_ANDROID))
+        assertEquals(TrackerLoginResult.SignedIn(TrackerService.ANILIST, "Ann"), lib.trackerLogin.complete("tyba://anilist-auth#access_token=tok&expires_in=5&state=$state"))
     }
 
     @Test fun disconnectForgetsTheAccount() = runBlocking {

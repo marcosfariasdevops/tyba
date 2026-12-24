@@ -24,12 +24,11 @@ jobs:
         with:
           persist-credentials: false
       # why: the same JDK, Gradle and JVM setup as ci.yml's tests job, whose verifyScreenshots must accept what this records
-      # why: no job saves a record Gradle home, so it starts from the tests job's (the same tasks' dependencies)
+      # why: it starts from the build cache of the job that verifies the same goldens. It saves nothing: a dispatch runs on a branch, whose
+      # entries (up to 1.5 GB each) no other run reads and only push dev's out (#1505)
       - uses: ./.github/actions/gradle
         with:
-          fallback-job: tests
-          # why: a dispatch runs on a branch, whose entries (up to 1.5 GB each) no other run reads and only push dev's out (#1505)
-          save-build-cache: 'false'
+          fallback-job: goldens
       # why: the screenshot tests load AWT and Skia, which need these X11 and OpenGL libraries (as in ci.yml's tests job)
       - name: desktop-libs
         env:

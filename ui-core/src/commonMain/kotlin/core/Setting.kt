@@ -647,6 +647,12 @@ class Setting private constructor(
         /** Every setting. */
         val all: List<Setting> get() = registry
 
+        /** The row of [service] in Settings. */
+        fun tracker(service: TrackerService): Setting = when (service) {
+            TrackerService.ANILIST -> trackersAnilist
+            TrackerService.MAL -> trackersMal
+        }
+
         /** The entry for [section]'s own header, when the catalogue has one. */
         fun header(section: SettingsSection): Setting? = registry.firstOrNull { it.section == section && it.title == section.title }
 

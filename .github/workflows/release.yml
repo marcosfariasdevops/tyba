@@ -152,3 +152,18 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
         run: sh scripts/release/github.sh "$CI_COMMIT_TAG" dist/*
+
+  # why: the home page reads its version and download links when it is built, and a release published with GITHUB_TOKEN starts no other
+  # workflow, so this one asks for a new build once every file is attached (#1715)
+  site:
+    needs: [packages, desktop, flatpak]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      actions: write
+    steps:
+      - name: rebuild the home page
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: gh workflow run site.yml --ref dev

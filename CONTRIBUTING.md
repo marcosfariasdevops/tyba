@@ -65,6 +65,7 @@ flowchart TD
     gate --> flatpak["flatpak-x64 and flatpak-arm64"]
     packages --> release["GitHub release<br/>scripts/release/github.sh"]
     flatpak --> release
+    release --> site["site.yml<br/>home page with the new version"]
 ```
 
 ## Licence

@@ -45,6 +45,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.history.RoomHistoryRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.inbox.InboxRecorder
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.inbox.InboxRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.inbox.RoomInboxRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.integrations.AniSkip
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.integrations.SponsorBlock
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.integrations.integrationsModule
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.lock.lockModule
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.medialink.Copies
@@ -152,14 +154,14 @@ public val repositoryModule: Module get() = module {
         RoomStreamRepository(
             feedDao = get(),
             extensionDao = get(),
-            mediaLinkDao = get(),
             downloads = get(),
             prefs = get(),
             sourceCalls = get(),
             history = get(),
-            tracking = get(),
             channels = get(),
             extensions = get(),
+            segmentProviders = listOf(get<SponsorBlock>(), get<AniSkip>()),
+            votes = get(),
             http = get(),
             ioDispatcher = get(IoDispatcher),
             cacheDir = get(CacheDir),
