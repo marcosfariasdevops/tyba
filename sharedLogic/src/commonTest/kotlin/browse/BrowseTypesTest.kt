@@ -99,6 +99,16 @@ class BrowseTypesTest {
         assertEquals(PrefScope.SYNCED, BrowseShelvesPref.scope)
     }
 
+    @Test fun sourcePinsPrefKeepsItsOrderAndSyncs() = runTest {
+        val lib = testGraph()
+        assertEquals(emptyList(), lib.prefs.pref(BrowseSourcePinsPref).first())
+        lib.prefs.set(BrowseSourcePinsPref, listOf("b#en", "a"))
+        assertEquals(listOf("b#en", "a"), lib.prefs.pref(BrowseSourcePinsPref).first())
+        lib.db.settings().put(Setting(BrowseSourcePinsPref.key, "not json"))
+        assertEquals(emptyList(), lib.prefs.pref(BrowseSourcePinsPref).first())
+        assertEquals(PrefScope.SYNCED, BrowseSourcePinsPref.scope)
+    }
+
     @Test fun typePrefRoundTrips() = runTest {
         val lib = testGraph()
         assertNull(lib.prefs.pref(BrowseTypePref).first())

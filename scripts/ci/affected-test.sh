@@ -23,18 +23,24 @@ expect "docs/testing.md" ""
 expect "README.md
 AGENTS.md
 sharedUI/AGENTS.md
+iosApp/AGENTS.md
 build-logic/AGENTS.md
 .codex/agents/reviewer.toml
 .codex/hooks.json
 docs/adr/0001-stack-and-platforms.md" ""
 expect "scripts/check/docs.sh
+design/README.md
 scripts/release/tag.sh
 packaging/flatpak/x.yml
 .github/workflows/nightly.yml
+.github/workflows/nightly-report.yml
+.github/workflows/ios.yml
 .github/workflows/release.yml
+.github/workflows/tag-release.yml
 .github/workflows/pr-agent.yml
 .github/workflows/review.yml
 .github/workflows/record-screenshots.yml
+.github/workflows/benchmark.yml
 .pr_agent.toml
 .antigravityignore
 .agents/skills/a/SKILL.md
@@ -66,6 +72,7 @@ gradle/libs.versions.toml" "$bl"
 
 # A module, the modules that depend on it, and :architecture for ArchitectureTest
 expect "desktopApp/src/main/kotlin/Main.kt" ":architecture:check :desktopApp:check coverageRatchet"
+expect "iosApp/src/iosMain/kotlin/MainViewController.kt" ":architecture:check coverageRatchet"
 expect "harness/src/main/kotlin/A.kt" ":architecture:check :harness:check coverageRatchet"
 expect "harness/fixtures/fake-channel/manifest.json" ":architecture:check :desktopApp:check :harness:check coverageRatchet"
 expect "androidApp/src/main/AndroidManifest.xml" ":architecture:check :androidApp:check :baselineprofile:check coverageRatchet"
@@ -89,20 +96,20 @@ expect "desktopApp/x.kt
 docs/a.md" ":architecture:check :desktopApp:check coverageRatchet"
 
 # Files one root task reads: the floors only coverageRatchet, the detekt config only the detekt tasks
-out=$(printf 'settings.gradle.kts\nconfig/detekt/detekt.yml\n' | sh scripts/ci/affected.sh - | grep -v -e '^compile=' -e '^android=' -e '^goldens=' | tr '\n' '|')
+out=$(printf 'settings.gradle.kts\nconfig/detekt/detekt.yml\n' | sh scripts/ci/affected.sh - | grep -v -e '^compile=' -e '^android=' -e '^goldens=' -e '^ios=' | tr '\n' '|')
 [ "$out" = "spotless=spotlessCheck :build-logic:convention:spotlessCheck|static=detektChecks :build-logic:convention:detektChecks|check=$bl|lint=lint|" ] || { echo "FAIL detekt config and a global file: $out"; failed=1; }
 expect "config/coverage/floors.properties" "coverageRatchet"
 expect "config/coverage/floors.properties
 desktopApp/x.kt" ":architecture:check :desktopApp:check coverageRatchet"
-out=$(printf 'config/detekt/detekt.yml\n' | sh scripts/ci/affected.sh - | grep -v -e '^compile=' -e '^android=' -e '^goldens=' | tr '\n' '|')
+out=$(printf 'config/detekt/detekt.yml\n' | sh scripts/ci/affected.sh - | grep -v -e '^compile=' -e '^android=' -e '^goldens=' -e '^ios=' | tr '\n' '|')
 [ "$out" = "spotless=|static=detektChecks :build-logic:convention:detektChecks|check=|lint=|" ] || { echo "FAIL detekt config: $out"; failed=1; }
-out=$(printf 'config/detekt/detekt.yml\nconfig/coverage/floors.properties\n' | sh scripts/ci/affected.sh - | grep -v -e '^compile=' -e '^android=' -e '^goldens=' | tr '\n' '|')
+out=$(printf 'config/detekt/detekt.yml\nconfig/coverage/floors.properties\n' | sh scripts/ci/affected.sh - | grep -v -e '^compile=' -e '^android=' -e '^goldens=' -e '^ios=' | tr '\n' '|')
 [ "$out" = "spotless=|static=detektChecks :build-logic:convention:detektChecks|check=coverageRatchet|lint=|" ] || { echo "FAIL detekt config and floors: $out"; failed=1; }
-out=$(printf 'config/detekt/detekt.yml\ndesktopApp/x.kt\n' | sh scripts/ci/affected.sh - | grep -v -e '^compile=' -e '^android=' -e '^goldens=' | tr '\n' '|')
+out=$(printf 'config/detekt/detekt.yml\ndesktopApp/x.kt\n' | sh scripts/ci/affected.sh - | grep -v -e '^compile=' -e '^android=' -e '^goldens=' -e '^ios=' | tr '\n' '|')
 [ "$out" = "spotless=:architecture:spotlessCheck :desktopApp:spotlessCheck|static=detektChecks :build-logic:convention:detektChecks|check=:architecture:check :desktopApp:check coverageRatchet|lint=|" ] || { echo "FAIL detekt config and a module: $out"; failed=1; }
 
 # Unconditional --all (push to master, or fallback when dev's base commit is unavailable)
-out=$(sh scripts/ci/affected.sh --all | grep -v -e '^compile=' -e '^android=' -e '^goldens=' | tr '\n' '|')
+out=$(sh scripts/ci/affected.sh --all | grep -v -e '^compile=' -e '^android=' -e '^goldens=' -e '^ios=' | tr '\n' '|')
 [ "$out" = "spotless=spotlessCheck :build-logic:convention:spotlessCheck|static=detektChecks :build-logic:convention:detektChecks|check=check coverageRatchet :build-logic:convention:test|lint=lint|" ] || { echo "FAIL --all: $out"; failed=1; }
 
 # A path with a space is one path
@@ -118,12 +125,14 @@ rm -rf "$tmp"
 [ "$moved" = ":architecture:check :desktopApp:check :harness:check coverageRatchet" ] || { echo "FAIL move: $moved"; failed=1; }
 
 # The spotless and static steps name the same modules
-out=$(printf 'desktopApp/x.kt\n' | sh scripts/ci/affected.sh - | grep -v -e '^check=' -e '^compile=' -e '^android=' -e '^goldens=' | tr '\n' '|')
+out=$(printf 'desktopApp/x.kt\n' | sh scripts/ci/affected.sh - | grep -v -e '^check=' -e '^compile=' -e '^android=' -e '^goldens=' -e '^ios=' | tr '\n' '|')
 [ "$out" = "spotless=:architecture:spotlessCheck :desktopApp:spotlessCheck|static=:architecture:detektChecks :desktopApp:detektChecks|lint=|" ] || { echo "FAIL static: $out"; failed=1; }
-out=$(printf 'build.gradle.kts\n' | sh scripts/ci/affected.sh - | grep -v -e '^check=' -e '^compile=' -e '^android=' -e '^goldens=' | tr '\n' '|')
+out=$(printf 'build.gradle.kts\n' | sh scripts/ci/affected.sh - | grep -v -e '^check=' -e '^compile=' -e '^android=' -e '^goldens=' -e '^ios=' | tr '\n' '|')
 [ "$out" = "spotless=spotlessCheck :build-logic:convention:spotlessCheck|static=detektChecks :build-logic:convention:detektChecks|lint=lint|" ] || { echo "FAIL static all: $out"; failed=1; }
-out=$(printf 'docs/a.md\n' | sh scripts/ci/affected.sh - | grep -v -e '^compile=' -e '^android=' -e '^goldens=' | tr '\n' '|')
+out=$(printf 'docs/a.md\n' | sh scripts/ci/affected.sh - | grep -v -e '^compile=' -e '^android=' -e '^goldens=' -e '^ios=' | tr '\n' '|')
 [ "$out" = "spotless=|static=|check=|lint=|" ] || { echo "FAIL none: $out"; failed=1; }
+out=$(printf 'site/src/pages/index.astro\nsite/package-lock.json\n.github/workflows/site.yml\n' | sh scripts/ci/affected.sh - | tr '\n' '|')
+[ "$out" = "spotless=|static=|check=|lint=|compile=|android=|goldens=|ios=|" ] || { echo "FAIL site: $out"; failed=1; }
 
 # Android lint only for the affected modules that have it (the Android library and app conventions)
 out=$(printf 'sharedLogic/src/commonMain/kotlin/A.kt\n' | sh scripts/ci/affected.sh - | sed -n 's/^lint=//p')
@@ -164,15 +173,57 @@ split "androidApp/src/main/AndroidManifest.xml" ":androidApp:test" ""
 split "desktopApp/x.kt" "" ""
 split "config/coverage/floors.properties" "" ""
 split "docs/a.md" "" ""
+split "site/src/pages/index.astro" "" ""
 split "build.gradle.kts" ":sharedLogic:testAndroidHostTest :sharedUI:testAndroidHostTest :androidApp:test" ":sharedUI:verifyScreenshots"
 out=$(sh scripts/ci/affected.sh --all | grep -e '^android=' -e '^goldens=' | tr '\n' ' ')
 for f in $(git grep -l -e 'enableAndroidHostTest(' -- '*/build.gradle.kts'); do
     case $out in *":${f%%/*}:testAndroidHostTest "*) ;; *) echo "FAIL split --all misses $f"; failed=1 ;; esac
 done
 
+# ios <changed path> <work|detekt|none>: the iOS check runs for iosApp and every module it is built from, its detekt alone for the detekt
+# config, and nothing for any other
+ios() {
+    got=$(printf '%s\n' "$1" | sh scripts/ci/affected.sh - | sed -n 's/^ios=//p')
+    case $2 in
+        work) want="-Pios :iosApp:spotlessCheck detektIosChecks :iosApp:compileKotlinIosArm64" ;;
+        detekt) want="-Pios detektIosChecks" ;;
+        *) want= ;;
+    esac
+    [ "$got" = "$want" ] || { echo "FAIL ios $1: $got"; failed=1; }
+}
+ios "iosApp/src/iosMain/kotlin/MainViewController.kt" work
+ios "iosApp/build.gradle.kts" work
+ios "sharedLogic/src/commonMain/kotlin/A.kt" work
+ios "sharedLogic/src/iosMain/kotlin/A.kt" work
+ios "extension-api/src/commonMain/kotlin/A.kt" work
+ios "feature-reader/src/commonMain/kotlin/A.kt" work
+ios "sharedUI/src/commonMain/kotlin/A.kt" work
+ios "gradle/libs.versions.toml" work
+ios "config/detekt/detekt.yml" detekt
+ios "config/detekt/detekt.yml
+desktopApp/x.kt" detekt
+ios "config/detekt/detekt.yml
+iosApp/x.kt" work
+ios "desktopApp/x.kt" none
+ios "androidApp/src/main/AndroidManifest.xml" none
+ios "config/coverage/floors.properties" none
+ios "iosApp/AGENTS.md" none
+ios "docs/a.md" none
+
+# A tree from before iosApp, as the benchmark's fixed commits are, has none of the ios job's tasks
+old=$(mktemp -d)
+trap 'rm -rf "$old"' EXIT
+git ls-files '*.gradle.kts' scripts/ci | grep -v '^iosApp/' | tar -cf - -T - | tar -xf - -C "$old"
+for paths in "sharedUI/x.kt" "iosApp/x.kt" "config/detekt/detekt.yml"; do
+    got=$(cd "$old" && printf '%s\n' "$paths" | sh scripts/ci/affected.sh - | grep '^ios=')
+    [ "$got" = "ios=" ] || { echo "FAIL ios without iosApp, $paths: $got"; failed=1; }
+done
+got=$(cd "$old" && sh scripts/ci/affected.sh --all | grep '^ios=')
+[ "$got" = "ios=" ] || { echo "FAIL ios without iosApp, --all: $got"; failed=1; }
+
 # A push to dev (--all-if-affected): non-Gradle paths or empty diff skip Gradle (including compile=); any Gradle-relevant path expands to --all (#1265)
 all_out=$(sh scripts/ci/affected.sh --all | tr '\n' '|')
-empty_out="spotless=|static=|check=|lint=|compile=|android=|goldens=|"
+empty_out="spotless=|static=|check=|lint=|compile=|android=|goldens=|ios=|"
 out=$(printf '' | sh scripts/ci/affected.sh --all-if-affected - | tr '\n' '|')
 [ "$out" = "$empty_out" ] || { echo "FAIL --all-if-affected empty: $out"; failed=1; }
 out=$(printf 'docs/testing.md\n.github/workflows/review.yml\nscripts/check/scopes.py\n' | sh scripts/ci/affected.sh --all-if-affected - | tr '\n' '|')

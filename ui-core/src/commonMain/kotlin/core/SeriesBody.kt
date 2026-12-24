@@ -52,6 +52,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.series.SeriesInfo
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.series.SeriesSections
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.series.SeriesShelf
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.series.ShelfState
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.series.ShelfVolume
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.series.VolumeKind
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.series.viewed
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
@@ -110,7 +111,7 @@ class SeriesBody(
     /** The grid its entries list in on a column [width] wide, where the page has no layout of the user's for them: a shelf's, or that of a work to listen to. */
     @Composable
     @ReadOnlyComposable
-    fun layout(width: Dp): GridLayout = shelfLayout(width, episodes = shelved && !comic)
+    fun layout(width: Dp): GridLayout = shelfLayout(width, episodes = shelved && !comic, chapters = shelved && comic)
 
     /** Its entries are searched, filtered and ordered; the tracks of an album are few and play in their order. */
     val searchable: Boolean get() = audio && terms.entry != EntryTerm.TRACK
@@ -131,17 +132,8 @@ class SeriesBody(
     /** What the shelf calls its volumes and entries. */
     val words: ShelfWords get() = ShelfWords.of(comic, terms.section)
 
-    /**
-     * The shelf draws covers: a comic's volumes always, a video series' seasons only when each has a picture the others do not, or one has a cover the
-     * user picked. Else it names them, since a row of the same poster tells nothing apart (docs/ui.md).
-     */
-    val showsCovers: Boolean get() {
-        val volumes = shelfState?.volumes.orEmpty()
-        if (comic || volumes.any { volumeOwnCover(this, it) != null }) return true
-        // why: a group the source did not make has only a frame of its first episode
-        val art = volumes.map { v -> v.art?.takeIf { v.volume.kind == VolumeKind.SOURCE } ?: info?.series?.poster }
-        return null !in art && art.distinct().size == art.size
-    }
+    /** The picture of group [v] without a cover the user picked: its own, else the series' poster. The only group of a work is the work, so there a frame of its first entry is no cover. */
+    fun artOf(v: ShelfVolume): String? = v.art?.takeIf { v.volume.kind == VolumeKind.SOURCE || shelfState?.volumes.orEmpty().size > 1 } ?: info?.series?.poster
 
     /** The open section's entries so far; null until they first load. */
     val page: SectionPage? get() = section?.let { pages[it.id] }
@@ -369,7 +361,6 @@ private fun LazyGridScope.mediaEntries(b: SeriesBody, page: SectionPage, layout:
         meta = listOfNotNull(play.entry?.let { entryLabel(b.terms, it.section, it.number) }, pageProgress(seen)).joinToString(" · ").ifEmpty { null },
         status = entryStatus(play),
         statusColor = if (play.unavailable != null) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
-        progress = seen?.let { it.progress.fraction },
         creatorLink = false,
         badge = if (play.unavailable != null) stringResource(CoreRes.string.series_unavailable) else null,
     )

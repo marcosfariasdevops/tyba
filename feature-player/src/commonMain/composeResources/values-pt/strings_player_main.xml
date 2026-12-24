@@ -30,6 +30,7 @@
     <string name="watch_reject_invalid">Esta ação não está disponível para o item atual.</string>
     <string name="watch_reject_not_participant">Você não faz mais parte desta sessão.</string>
     <string name="watch_network_error">Não foi possível abrir a conexão da sessão.</string>
+    <string name="watch_unavailable">Assistir junto ainda não está disponível neste dispositivo</string>
     <string name="watch_ended">Sessão encerrada</string>
     <string name="watch_join_request">Solicitação de entrada</string>
     <string name="watch_accept">Aceitar</string>

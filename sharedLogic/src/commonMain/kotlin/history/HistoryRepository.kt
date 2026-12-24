@@ -391,7 +391,7 @@ public class RoomHistoryRepository(
     }
 
     override fun deviceChoices(): Flow<List<DeviceChoice>> = flow {
-        val me = deviceSync.identity().id
+        val me = deviceSync.deviceId()
         emitAll(combine(db.sync().observeDevices(), db.history().observeDevices()) { paired, seen -> deviceChoices(me, paired.map { it.id to it.name }, seen) })
     }
 

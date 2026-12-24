@@ -163,6 +163,9 @@ public interface SeriesRepository {
     /** Deletes every own volume of the series ("Restore source volumes"). */
     public suspend fun clearCustomVolumes(source: String, seriesId: String)
 
+    /** Deletes every own volume of the series for groups of [blockSize] ([setGrouping]), or for the source's or automatic ones when null ([clearGrouping]): both or neither. */
+    public suspend fun replaceCustomVolumes(source: String, seriesId: String, blockSize: Int?, overSource: Boolean)
+
     /** Every chapter of [series]: each section in order, walked to its end ([SectionWalk.toEnd]). Source errors propagate. */
     public suspend fun allChapters(source: String, series: Series): List<Item>
 
@@ -245,7 +248,7 @@ internal class RoomSeriesRepository(
             val languages = workLanguages(source, seriesId, cached?.value?.languages)
             val s = sourceCalls.callSource(source) { it.series(seriesId, languages) }
             sourceCalls.write(entry, s)
-            if (sub != null || db.mediaLinks().membersFor(source, seriesId).any { it.kind == SubscriptionKind.SERIES }) db.rememberSeriesIds(clock, source, s, seriesId)
+            if (sub != null || db.mediaLinks().membersFor(source, seriesId).any { it.kind == SubscriptionKind.SERIES }) rememberSeriesIds(db, clock, source, s, seriesId)
             SeriesInfo(source, s, sub != null)
         }.getOrElse { e ->
             SeriesInfo(source, cached?.value ?: sub?.toSeries() ?: Series(seriesId, seriesId, ""), sub != null, e.errorText(), e)
@@ -365,7 +368,7 @@ internal class RoomSeriesRepository(
         )
         val created = groups.addSubscription(row, groupIds, newGroups)
         val sub = db.subscriptions().get(source, series.id) ?: return created
-        db.rememberSeriesIds(clock, source, series)
+        rememberSeriesIds(db, clock, source, series)
         val now = clock()
         val error = runCatchingExceptions {
             sourceCalls.callSource(source) { rt -> feedWrites.store(seriesFeed.items(rt, sub, now, series), at = now, checked = setOf(sub.key)) }
@@ -536,6 +539,14 @@ internal class RoomSeriesRepository(
     override suspend fun deleteCustomVolume(source: String, seriesId: String, id: String): Unit = db.customVolumes().delete(source, seriesId, id)
 
     override suspend fun clearCustomVolumes(source: String, seriesId: String): Unit = db.customVolumes().deleteSeries(source, seriesId)
+
+    // why: one transaction, so a page left half way cannot lose the volumes without storing what takes their place
+    override suspend fun replaceCustomVolumes(source: String, seriesId: String, blockSize: Int?, overSource: Boolean): Unit = db.useWriterConnection { tx ->
+        tx.immediateTransaction {
+            if (blockSize == null) clearGrouping(source, seriesId) else setGrouping(source, seriesId, blockSize, overSource)
+            clearCustomVolumes(source, seriesId)
+        }
+    }
 
     override suspend fun allChapters(source: String, series: Series): List<Item> = series.sections.flatMap { s ->
         SectionWalk(this, source, EntryRef(series.id, series.title, s.id, s.number), series = series).toEnd().items

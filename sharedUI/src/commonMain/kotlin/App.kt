@@ -92,11 +92,14 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.startup.AppStartup
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.HandoffEvent
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.watch.ActiveWatch
 import io.gitlab.marcosfariasdev.tyba.sharedui.book.BookReaderScreen
+import io.gitlab.marcosfariasdev.tyba.sharedui.browse.BrowseHomePage
 import io.gitlab.marcosfariasdev.tyba.sharedui.browse.BrowseResultsScreen
+import io.gitlab.marcosfariasdev.tyba.sharedui.browse.BrowseSceneStrategy
 import io.gitlab.marcosfariasdev.tyba.sharedui.browse.BrowseScreen
 import io.gitlab.marcosfariasdev.tyba.sharedui.browse.BrowseSectionScreen
 import io.gitlab.marcosfariasdev.tyba.sharedui.browse.BrowseSourceScreen
 import io.gitlab.marcosfariasdev.tyba.sharedui.browse.BrowseViewModel
+import io.gitlab.marcosfariasdev.tyba.sharedui.browse.browsePage
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Accessibility
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.AppLanguage
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.BackHandler
@@ -116,6 +119,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.FloatingPlayer
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.GroupsRoute
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.KeyRecording
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LibraryRoute
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalBackgroundChecks
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalBranding
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalCompactWindow
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalContentGate
@@ -165,6 +169,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.atLeastMedium
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.badgeText
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.host
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.isRail
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.listDetailTwoPane
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.mediaCorrection
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.navEnter
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.navExit
@@ -281,7 +286,7 @@ private val Destination.label: StringResource get() = when (this) {
 @Composable
 // why: pairLink is the inbox the platform code pushes a scanned or opened link into; App collects it and clears it once shown
 @Suppress("MutableParams")
-fun App(modifier: Modifier = Modifier, desktop: DesktopUi? = null, lock: AppLock? = null, osAuth: OsAuth? = null, pairLink: MutableStateFlow<PairRequest?>? = null, qrScanner: QrScanner? = null, backgroundReach: BackgroundReach? = null, watchLink: MutableStateFlow<String?>? = null, watchEnd: MutableStateFlow<ActiveWatch.Hosting?>? = null) {
+fun App(modifier: Modifier = Modifier, desktop: DesktopUi? = null, lock: AppLock? = null, osAuth: OsAuth? = null, pairLink: MutableStateFlow<PairRequest?>? = null, qrScanner: QrScanner? = null, backgroundReach: BackgroundReach? = null, watchLink: MutableStateFlow<String?>? = null, watchEnd: MutableStateFlow<ActiveWatch.Hosting?>? = null, backgroundChecks: Boolean = true) {
     // why: ADR 0002, the entry points start Koin and App is the destination that takes the graph from it; the screens below get it as parameters
     val player = koinInject<PlayerUi>()
     val startup = koinInject<AppStartup>()
@@ -299,7 +304,7 @@ fun App(modifier: Modifier = Modifier, desktop: DesktopUi? = null, lock: AppLock
     val hasBookCopy: suspend (String) -> Boolean = remember(books, io) { { id -> withContext(io) { books.hasCopy(id) } } }
     val language by shell.language.collectAsStateWithLifecycle()
     val manifests by shell.manifests.collectAsStateWithLifecycle()
-    CompositionLocalProvider(LocalQrScanner provides qrScanner, LocalBackgroundReach provides backgroundReach) {
+    CompositionLocalProvider(LocalQrScanner provides qrScanner, LocalBackgroundReach provides backgroundReach, LocalBackgroundChecks provides backgroundChecks) {
         AppLanguage(language, manifests) {
             DataSaverImageLoader(network, cacheDir, background, player.downloads, appNetwork, extensions)
             val shellState by shell.uiState.collectAsStateWithLifecycle()
@@ -453,7 +458,7 @@ fun App(modifier: Modifier = Modifier, desktop: DesktopUi? = null, lock: AppLock
                         // why: with no header, Ctrl+K is Browse's field: it opens Browse and focuses the field, even from another field
                         if (e.type == KeyEventType.KeyDown && e.key == Key.K && (e.isCtrlPressed || e.isMetaPressed)) {
                             overlays.closeAll()
-                            navigator.select(Destination.Browse)
+                            navigator.showSearch()
                             search.field.requestFocus()
                             return@onPreviewKeyEvent true
                         }
@@ -540,21 +545,22 @@ fun App(modifier: Modifier = Modifier, desktop: DesktopUi? = null, lock: AppLock
                         entry<SubscriptionsRoute> { SubscriptionsScreen(onManageGroups = { navigator.openGroups() }, onBack = back) }
                         entry<GroupsRoute> { GroupsScreen(onBack = back, focus = navigator.groupsFocus, onFocusConsumed = { navigator.groupsFocus = null }) }
                         entry<LibraryRoute> { Tab(tabs, LibraryRoute) { LibraryScreen(onPlay = player::open, onPlayFrom = player::open, onShowPlayer = { player.expanded = true }) } }
-                        entry<BrowseRoute> { Tab(tabs, BrowseRoute) { BrowseScreen(search, onPlay = player::open) } }
+                        entry<BrowseRoute>(metadata = BrowseHomePage) { Tab(tabs, BrowseRoute) { BrowseScreen(search, onPlay = player::open) } }
                         entry<ChannelRoute> { route -> ChannelScreen(route, onPlay = player::open, onBack = back, onOpenPlaylist = navigator::openPlaylist) }
                         entry<SeriesRoute> { route -> SeriesScreen(route, onPlay = player::open, onBack = back, onPlayFrom = player::open) }
                         entry<MediaLinkRoute> { route -> MediaLinkScreen(route, onPlay = player::open, onBack = back) }
                         entry<RemotePlaylistRoute> { route -> RemotePlaylistScreen(route, onPlay = player::open, onBack = back) }
                         entry<TagRoute> { route -> TagScreen(route, onPlay = player::open, onBack = back) }
-                        entry<BrowseSourceRoute> { route -> BrowseSourceScreen(search, route, onPlay = player::open, onBack = back) }
-                        entry<BrowseSectionRoute> { route -> BrowseSectionScreen(search, route, onPlay = player::open, onBack = back) }
-                        entry<BrowseResultsRoute> { route -> BrowseResultsScreen(search, route, onPlay = player::open, onBack = back) }
+                        entry<BrowseSourceRoute>(metadata = { browsePage(it.source) }) { route -> BrowseSourceScreen(search, route, onPlay = player::open, onBack = back) }
+                        entry<BrowseSectionRoute>(metadata = { browsePage(it.source) }) { route -> BrowseSectionScreen(search, route, onPlay = player::open, onBack = back) }
+                        entry<BrowseResultsRoute>(metadata = { browsePage(it.source) }) { route -> BrowseResultsScreen(search, route, onPlay = player::open, onBack = back) }
                         entry<FailedSubscriptionsRoute> { FailedSubscriptionsScreen(onBack = back) }
                         entry<TunnelInfoRoute> { TunnelInfoScreen(onBack = back) }
                         entry<SettingsRoute> { Tab(tabs, SettingsRoute) { SettingsScreen(navigator.settingsSection, { navigator.settingsSection = it }, onBack = null, slots = rememberSettingsSlots(lockUi) { watchUi.setEnteringLink(true) }) } }
                     }
                     // why: the entries' saved state lives with them here, outside the frame the rail and the bar swap
                     val shownEntries = rememberShownEntries(navState, pages)
+                    val browseScene = remember(search, adaptive, reduce) { BrowseSceneStrategy(listDetailTwoPane(adaptive), search, reduce) }
                     val content: @Composable () -> Unit = {
                         Column(Modifier.fillMaxSize()) {
                             Box(Modifier.weight(1f)) {
@@ -563,6 +569,7 @@ fun App(modifier: Modifier = Modifier, desktop: DesktopUi? = null, lock: AppLock
                                     NavDisplay(
                                         entries = shownEntries,
                                         onBack = back,
+                                        sceneStrategies = listOf(browseScene),
                                         transitionSpec = { navEnter(reduce) togetherWith navExit(reduce) },
                                         popTransitionSpec = { navEnter(reduce) togetherWith navExit(reduce) },
                                         predictivePopTransitionSpec = { navEnter(reduce) togetherWith navExit(reduce) },

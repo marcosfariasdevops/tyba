@@ -8,6 +8,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.Pref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefScope
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.builtins.ListSerializer
+import kotlinx.serialization.builtins.serializer
 import kotlinx.serialization.json.Json
 
 /** The content types Browse offers, in the order its type bar lists them. */
@@ -36,10 +37,10 @@ public data class ShelfPin(val sourceKey: String, val sectionId: String)
 public fun defaultPins(sections: List<Pair<String, List<FeedSection>>>): List<ShelfPin> = sections.mapNotNull { (source, list) -> list.firstOrNull()?.let { ShelfPin(source, it.id) } }
 
 /** Adds [pin] at the end, or removes it when it is already there. */
-public fun List<ShelfPin>.togglePin(pin: ShelfPin): List<ShelfPin> = if (pin in this) this - pin else this + pin
+public fun <T> List<T>.togglePin(pin: T): List<T> = if (pin in this) this - pin else this + pin
 
 /** Moves [pin] by [by] places (negative: earlier), stopping at either end; the list is unchanged when [pin] is not in it. */
-public fun List<ShelfPin>.movePin(pin: ShelfPin, by: Int): List<ShelfPin> {
+public fun <T> List<T>.movePin(pin: T, by: Int): List<T> {
     val from = indexOf(pin)
     if (from < 0) return this
     val to = (from + by).coerceIn(0, lastIndex)
@@ -71,6 +72,17 @@ public val BrowseShelvesPref: Pref<List<ShelfPin>?> = Pref(
     null,
     { pinJson.encodeToString(pinList, it.orEmpty()) },
     { s -> runCatching { pinJson.decodeFromString(pinList, s) }.getOrNull() },
+)
+
+private val sourceKeyList = ListSerializer(String.serializer())
+
+/** The keys of the sources the user pinned, in the order Browse's list has them; one whose source is not installed here stays stored. */
+public val BrowseSourcePinsPref: Pref<List<String>> = Pref(
+    "browse.sourcePins",
+    PrefScope.SYNCED,
+    emptyList(),
+    { pinJson.encodeToString(sourceKeyList, it) },
+    { s -> runCatching { pinJson.decodeFromString(sourceKeyList, s) }.getOrNull() },
 )
 
 /** The content type Browse was last on; null shows the first one there is. */

@@ -6,6 +6,12 @@
     <string name="browse_type_comic">Comics</string>
     <string name="browse_type_book">Books</string>
     <string name="browse_sources">Sources</string>
+    <string name="browse_sources_all">All sources</string>
+    <string name="browse_sources_pinned">Pinned</string>
+    <string name="browse_sources_by_name">A to Z</string>
+    <string name="browse_source_pin">Pin source</string>
+    <string name="browse_source_unpin">Unpin source</string>
+    <string name="browse_source_no_sections">This source has no sections to browse. Search it instead.</string>
     <plurals name="browse_sections">
         <item quantity="one">%1$d section</item>
         <item quantity="other">%1$d sections</item>
@@ -14,12 +20,14 @@
         <item quantity="one">%1$d language</item>
         <item quantity="other">%1$d languages</item>
     </plurals>
-    <string name="browse_hint_type">Search %1$s</string>
-    <plurals name="browse_hint_type_in">
-        <item quantity="one">Search %1$s in %2$d source</item>
-        <item quantity="other">Search %1$s in %2$d sources</item>
-    </plurals>
-    <string name="browse_hint_source">Search %1$s</string>
+    <string name="browse_hint">Search or go to a source</string>
+    <string name="browse_hint_type">Search %1$s or go to a source</string>
+    <string name="browse_hint_source">Search in %1$s</string>
+    <string name="browse_hint_source_go">Search in %1$s or go to a source</string>
+    <string name="browse_go_to_source">Go to source</string>
+    <string name="browse_go_to_source_key">Enter</string>
+    <string name="browse_search_within">Search “%1$s” in</string>
+    <string name="browse_home_empty">No shelves here yet. Pin the sections you want to see.</string>
     <string name="browse_manage">Manage shelves</string>
     <string name="browse_manage_hint">Pin the sections you want on Browse. Each type shows its pinned shelves in this order.</string>
     <string name="browse_manage_empty">No sections to pin yet</string>
@@ -31,7 +39,6 @@
     <string name="browse_open_source">Open %1$s</string>
     <string name="browse_pin">Pin shelf</string>
     <string name="browse_unpin">Unpin shelf</string>
-    <string name="browse_pin_hint">Pin a section to keep it open here and on %1$s.</string>
     <string name="browse_more_sections_title">More sections</string>
     <string name="browse_pair">%1$s · %2$s</string>
     <plurals name="browse_results_head">

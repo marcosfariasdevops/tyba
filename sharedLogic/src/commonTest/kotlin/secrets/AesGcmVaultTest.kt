@@ -30,7 +30,8 @@ class AesGcmVaultTest {
 
     @Test fun anotherKeyDoesNotOpen() = runTest {
         val sealed = vault.seal(plain, aad)
-        assertFailsWith<SecretVaultException> { AesGcmVault(SecretBackend.SYSTEM_KEYRING) { ByteArray(32) }.open(sealed, aad) }
+        val refused = assertFailsWith<SecretVaultException> { AesGcmVault(SecretBackend.SYSTEM_KEYRING) { ByteArray(32) }.open(sealed, aad) }
+        assertEquals(SecretFailure.DOES_NOT_OPEN, refused.reason)
     }
 
     @Test fun reportsItsStore() {
@@ -40,7 +41,16 @@ class AesGcmVaultTest {
     @Test fun aChangedOrShortValueDoesNotOpen() = runTest {
         val sealed = vault.seal(plain, aad)
         assertFailsWith<SecretVaultException> { vault.open(sealed.copyOf().also { it[it.size - 1] = (it[it.size - 1].toInt() xor 1).toByte() }, aad) }
-        assertFailsWith<SecretVaultException> { vault.open(sealed.copyOf(20), aad) }
+        assertEquals(SecretFailure.DOES_NOT_OPEN, assertFailsWith<SecretVaultException> { vault.open(sealed.copyOf(20), aad) }.reason)
+    }
+
+    // why: only a store that answered can say that a value is lost; anything else must leave the value for later
+    @Test fun aStoreThatCannotGiveItsKeySaysWhyInsteadOfThatTheValueIsLost() = runTest {
+        val sealed = vault.seal(plain, aad)
+        val locked = AesGcmVault(SecretBackend.KEYCHAIN) { throw SecretVaultException("locked", reason = SecretFailure.LOCKED) }
+        assertEquals(SecretFailure.LOCKED, assertFailsWith<SecretVaultException> { locked.open(sealed, aad) }.reason)
+        val broken = AesGcmVault(SecretBackend.KEYCHAIN) { throw SecretVaultException("no reply") }
+        assertEquals(SecretFailure.STORE_FAILED, assertFailsWith<SecretVaultException> { broken.open(sealed, aad) }.reason)
     }
 
     @Test fun aKeyThatIsNotAes256IsRefused() = runTest {

@@ -4,13 +4,13 @@
 # Usage: sh scripts/ci/affected.sh [--all-if-affected] <git range> | - | --all
 #   --all: every module (push to master, or push to dev with no reachable base)
 #   --all-if-affected <git range | ->: emit empty outputs when every changed path maps to none, otherwise expand to --all (push to dev, #1265)
-# Prints seven lines for $GITHUB_OUTPUT: spotless=, static=, check= and lint=, the Gradle tasks of the static, tests and lint jobs
+# Prints eight lines for $GITHUB_OUTPUT: spotless=, static=, check= and lint=, the Gradle tasks of the static, tests and lint jobs
 # (#546), compile=, the compile tasks of the light gate on a pull request into a milestone branch (#964, ADR 0024), and android= and
-# goldens=, the tasks of check the tests job leaves to the android-tests and goldens jobs (#1505); all are empty
+# goldens=, the tasks of check the tests job leaves to the android-tests and goldens jobs (#1505), and ios=, the arguments of the ios job (#1689); all are empty
 # when Gradle need not run. build-logic's own tasks (spotlessCheck, detektChecks, test: #756) join them whenever
 # a path it reads is in the change. The tests job runs check without detekt and Android lint, which the other two
 # run. Two files are read by one root task only (#545): the coverage floors by coverageRatchet, the detekt config by the detekt
-# tasks, so each adds that task alone.
+# tasks (detektIosChecks in the ios job), so each adds those tasks alone.
 set -euf
 cd "$(dirname "$0")/../.."
 all_if_affected=0
@@ -32,6 +32,11 @@ touches() {
         harness/fixtures/*) echo harness desktopApp ;;
         # why: a directory's AGENTS.md holds agent rules for work there; no Gradle task reads it (#983)
         */AGENTS.md) echo none ;;
+        # why: only a build with -Pios includes it, so the other jobs read only its Kotlin, in :architecture's Konsist rules, and the ios
+        # job checks it (#1689)
+        iosApp/*) echo architecture ios ;;
+        # why: the home page is an Astro project that .github/workflows/site.yml builds and tests (#1715)
+        site/* | .github/workflows/site.yml) echo none ;;
         # why: the CI job's own scripts decide what runs, so a change to them runs everything
         scripts/ci/*) echo all ;;
         # why: build-logic is its own build, so the module tasks never reach it. Its tests also read the root build script (the copy of
@@ -42,7 +47,7 @@ touches() {
         # why: only coverageRatchet reads the floors, and only detekt (build-logic's too, #756) reads its config (#545)
         config/coverage/floors.properties) echo ratchet ;;
         config/detekt/*) echo detekt ;;
-        scripts/* | docs/* | packaging/* | .agents/* | .claude/* | .codex/* | .github/workflows/nightly.yml | .github/workflows/release.yml | .github/workflows/pr-agent.yml | .github/workflows/review.yml | .github/workflows/record-screenshots.yml) echo none ;;
+        scripts/* | docs/* | design/* | packaging/* | .agents/* | .claude/* | .codex/* | .github/workflows/nightly.yml | .github/workflows/nightly-report.yml | .github/workflows/ios.yml | .github/workflows/release.yml | .github/workflows/tag-release.yml | .github/workflows/pr-agent.yml | .github/workflows/review.yml | .github/workflows/record-screenshots.yml | .github/workflows/benchmark.yml) echo none ;;
         # why: GitHub's own files: the issue templates and any Markdown under .github (pull request template, an action's README); no
         # workflow reads them (#545)
         .github/ISSUE_TEMPLATE/* | .github/*.md) echo none ;;
@@ -107,6 +112,13 @@ golden_tasks() {
     if grep -q '"verifyScreenshots"' "$1/build.gradle.kts"; then echo " :$1:verifyScreenshots"; fi
 }
 
+# why: what the ios job runs, on Linux: iosApp is built from every shared module, so its compilation compiles them all for iOS; linking
+# needs macOS (.github/workflows/ios.yml). The other modules' formatting is in spotless= already (#1689)
+ios_work="-Pios :iosApp:spotlessCheck detektIosChecks :iosApp:compileKotlinIosArm64"
+ios_detekt="-Pios detektIosChecks"
+# why: the benchmark runs this script on commits from before iosApp, where Gradle knows none of these tasks (scripts/ci/fixed-commit.sh)
+[ -f iosApp/build.gradle.kts ] || { ios_work=; ios_detekt=; }
+
 # why: --no-renames lists both sides of a move, so the module a file leaves is checked too
 case $1 in
     -) changed=$(cat) ;;
@@ -152,12 +164,14 @@ case " $hit " in
         echo "compile=${compile# }"
         echo "android=${android# }"
         echo "goldens=${goldens# }"
+        echo "ios=$ios_work"
         exit 0
         ;;
 esac
 case " $hit " in *" ratchet "*) ratchet=1 ;; *) ratchet=0 ;; esac
 case " $hit " in *" detekt "*) detekt=1 ;; *) detekt=0 ;; esac
-touched=$(echo "$hit" | tr ' ' '\n' | grep -vx -e none -e ratchet -e detekt -e buildlogic -e '' | sort -u | tr '\n' ' ' || true)
+case " $hit " in *" ios "*) ios=$ios_work ;; *" detekt "*) ios=$ios_detekt ;; *) ios= ;; esac
+touched=$(echo "$hit" | tr ' ' '\n' | grep -vx -e none -e ratchet -e detekt -e buildlogic -e ios -e '' | sort -u | tr '\n' ' ' || true)
 if [ -z "$touched" ]; then
     echo "spotless="
     if [ $detekt = 1 ]; then echo "static=detektChecks :build-logic:convention:detektChecks"; else echo "static="; fi
@@ -166,6 +180,7 @@ if [ -z "$touched" ]; then
     echo "compile="
     echo "android="
     echo "goldens="
+    echo "ios=$ios"
     exit 0
 fi
 
@@ -181,6 +196,9 @@ while [ $grew = 1 ]; do
         done
     done
 done
+
+# why: iosApp is no module of the list above, so the closure cannot name it; every module it is built from reaches it through sharedUI
+case $affected in *" sharedUI "*) ios=$ios_work ;; esac
 
 # why: ArchitectureTest (Konsist, in :architecture) reads every module's sources, so :architecture always runs; it joins after the
 # closure, since no module's build file names it
@@ -208,3 +226,4 @@ echo "lint=${lint# }"
 echo "compile=${compile# }"
 echo "android=${android# }"
 echo "goldens=${goldens# }"
+echo "ios=$ios"

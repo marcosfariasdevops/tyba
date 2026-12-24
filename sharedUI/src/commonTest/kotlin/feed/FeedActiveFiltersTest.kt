@@ -308,6 +308,8 @@ class FeedActiveFiltersTest : UiTest() {
         setContent { TestHost(lib, shell = testShell(rail = true)) { FeedScreen({}, onOpenSubscriptions = {}) } }
         waitUntilAtLeastOneExists(hasText(empty))
         onNodeWithTag("feed-filter-action").assertDoesNotExist()
+        onNodeWithTag("feed-views-action").assertDoesNotExist()
+        onNode(hasContentDescription("View")).assertDoesNotExist()
         onNodeWithTag("feed-active-filters").assertDoesNotExist()
         onNodeWithTag("feed-active-hide-watched").assertDoesNotExist()
     }

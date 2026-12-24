@@ -157,7 +157,7 @@ private class TileShape(val tiles: GroupTiles?, val key: Any, val outer: CornerB
 /** The segmented shape of this tile and the modifier that reports its place; outside a group a tile keeps the small corners and reports nothing. */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-private fun rememberTileShape(): Pair<Shape, Modifier> {
+internal fun rememberTileShape(): Pair<Shape, Modifier> {
     val tiles = LocalGroupTiles.current
     val key = remember { Any() }
     val shapes = MaterialTheme.shapes
@@ -173,7 +173,11 @@ private fun rememberTileShape(): Pair<Shape, Modifier> {
 fun SettingsGroup(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) = Column(
     modifier.fillMaxWidth().padding(horizontal = GroupInset, vertical = Spacing.xs).clip(MaterialTheme.shapes.largeIncreased),
     verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap),
-) { CompositionLocalProvider(LocalInGroup provides true, LocalGroupTiles provides remember { GroupTiles() }) { content() } }
+) { CompositionLocalProvider(LocalInGroup provides true) { SegmentedTiles { content() } } }
+
+/** Lets each tile of [content] know its place in the group, for [rememberTileShape]. */
+@Composable
+internal fun SegmentedTiles(content: @Composable () -> Unit) = CompositionLocalProvider(LocalGroupTiles provides remember { GroupTiles() }, content = content)
 
 // why: the group clips the outer corners, so a tile rounds only its inner ones a little; outside a group a row stays flat
 @Composable

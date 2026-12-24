@@ -19,7 +19,6 @@ import androidx.compose.ui.test.hasAnyDescendant
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasScrollToIndexAction
-import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
@@ -49,6 +48,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.CardShape
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.SourcedItem
 import io.gitlab.marcosfariasdev.tyba.sharedui.TestHost
 import io.gitlab.marcosfariasdev.tyba.sharedui.UiTest
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.SfwToggle
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Shell
 import io.gitlab.marcosfariasdev.tyba.sharedui.filter.FacetFilters
 import io.gitlab.marcosfariasdev.tyba.sharedui.library.shelfEnv
@@ -61,7 +61,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
-/** A type's home in Browse (docs/ui.md): the type chips, a card per source, the shelves' headers and cards, and the bar's own actions. */
+/** A type's home in Browse (docs/ui.md): the type chips, the shelves' headers and cards, and the bar's own actions. */
 @OptIn(ExperimentalTestApi::class)
 class BrowseHomeTest : UiTest() {
     private fun near(expected: Float, actual: Float) = assertTrue(kotlin.math.abs(expected - actual) < 0.6f, "expected about $expected, was $actual")
@@ -75,7 +75,7 @@ class BrowseHomeTest : UiTest() {
         { _, _ -> },
     )
 
-    private fun env(names: Map<String, String>, languages: Map<String, List<String>> = emptyMap()) = shelfEnv(400.dp, names = names, languages = languages) {}
+    private fun env(names: Map<String, String>) = shelfEnv(400.dp, names = names) {}
 
     // why: a card's title is in its merged content description, and a shelf's row holds the cards
     private fun shelfOf(card: String): SemanticsMatcher = hasScrollToIndexAction() and hasAnyDescendant(hasContentDescription(card, substring = true)) and hasAnyAncestor(hasScrollToIndexAction())
@@ -103,38 +103,12 @@ class BrowseHomeTest : UiTest() {
 
     @Test fun aPaneWithNoWidthStillGivesCardsAWidth() {
         for (shape in CardShape.entries) for (columns in listOf(null, 1, 3)) assertTrue(shelfCardWidth(shape, columns, (-48).dp, 16.dp, compactWindow = false) > 0.dp)
-        assertTrue(sourceCardWidth(4, (-48).dp, 16.dp) >= 0.dp)
-    }
-
-    @Test fun sourceCardsFillTheLineWhileTheyAllFitElseTheRowScrolls() {
-        near(270f, sourceCardWidth(4, 1128.dp, 16.dp).value)
-        near(270f, sourceCardWidth(2, 1128.dp, 16.dp).value)
-        near(220f, sourceCardWidth(5, 1128.dp, 16.dp).value)
-        near(220f, sourceCardWidth(4, 358.dp, 12.dp).value)
     }
 
     @Test fun aLanguageCountsOnceHoweverManyOfItsRegionsAreListed() {
         assertEquals(listOf("English", "Português"), sourceLanguages(listOf("en", "pt-BR", "pt_PT", "EN")))
         assertEquals(1, sourceLanguages(listOf("iw", "he")).size, "the withdrawn code names the same language")
         assertEquals(emptyList(), sourceLanguages(emptyList()))
-    }
-
-    @Test fun aSourceCardSaysItsLanguagesElseItsSectionsAndFirstOfAllWhatIsWrong() = runComposeUiTest(400, 1200) {
-        val sources = listOf(source("two", "A"), source("many", "A"), source("none", "A", "B"), source("down", error = "HTTP 503"), source("setup", error = "not configured", setup = true))
-        val langs = mapOf("two" to listOf("en", "pt"), "many" to listOf("en", "pt", "es", "fr"), "down" to listOf("en"), "setup" to listOf("en"))
-        setContent { TestHost(testGraph()) { TypeHome(view(sources, emptyList()), ContentType.COMIC, rememberLazyGridState(), env(sources.associate { it.key to it.key }, langs), {}, {}) } }
-        val lines = listOf("two" to "English, Português", "many" to "4 languages", "none" to "2 sections", "down" to "Could not load", "setup" to "Needs setup")
-        lines.forEachIndexed { i, (key, line) ->
-            onNode(hasScrollToIndexAction() and hasContentDescription("Sources")).performScrollToIndex(i)
-            onNode(hasTestTag("source-card-$key") and hasText(line)).assertExists()
-        }
-    }
-
-    @Test fun aSourceCardOpensItsSource() = runComposeUiTest(400, 800) {
-        val opened = mutableListOf<String>()
-        setContent { TestHost(testGraph()) { TypeHome(view(listOf(source("a", "Popular")), emptyList()), ContentType.COMIC, rememberLazyGridState(), env(mapOf("a" to "Alpha")), { opened += it }, {}) } }
-        onNodeWithTag("source-card-a").performClick()
-        assertEquals(listOf("a"), opened)
     }
 
     @Test fun typesThatDoNotFitWaitInTheMoreChipAndThePickedOneStaysInTheRow() = runComposeUiTest(390, 800) {
@@ -189,13 +163,6 @@ class BrowseHomeTest : UiTest() {
         assertEquals(1, opened)
     }
 
-    @Test fun onTheSourcesOwnPageItsNameIsNoLink() = runComposeUiTest(400, 800) {
-        val pin = ShelfPin("a", "s0")
-        setContent { TestHost(testGraph()) { Shelf(view(listOf(source("a", "")), listOf(pin)), pin, env(mapOf("a" to "Alpha")), {}, showSource = false) } }
-        onNode(hasText("Alpha") and hasClickAction()).assertDoesNotExist()
-        onNodeWithText("Alpha").assertExists()
-    }
-
     private fun series(id: String, type: ContentType) = SourcedItem("a", Item(id, type, "Work $id", "https://x/$id", kind = ItemKind.SERIES))
 
     private fun feedView(feed: MutableStateFlow<FeedState>) = CatalogView(CatalogState(listOf(source("a", "Popular")), listOf(ContentType.COMIC), listOf(ShelfPin("a", "s0")), hidden = false), { feed }, {}, { _, _ -> })
@@ -246,7 +213,7 @@ class BrowseHomeTest : UiTest() {
         setContent {
             TestHost(testGraph()) {
                 Column {
-                    Shelf(feedView(feed), pin, shelfEnv(400.dp) {}, {}, rows = 2)
+                    Shelf(feedView(feed), pin, shelfEnv(400.dp) {}, {})
                     Text("Below")
                 }
             }
@@ -270,9 +237,9 @@ class BrowseHomeTest : UiTest() {
         waitUntil(timeoutMillis = 5_000) { onAllNodesWithText(hint, useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty() }
     }
 
-    @Test fun theSearchFieldSaysHowManySourcesItAsks() = hintOf(1000, testShell(rail = true), "Search comics in 2 sources")
+    @Test fun theSearchFieldNamesTheTypeAndSaysItGoesToASource() = hintOf(1000, testShell(rail = true), "Search comics or go to a source")
 
-    @Test fun aPhonesSearchFieldNamesTheTypeAlone() = hintOf(400, testShell(), "Search comics")
+    @Test fun aPhonesSearchFieldLeavesTheTypeToItsChip() = hintOf(400, testShell(), "Search or go to a source")
 
     @Test fun aCoverLeavesItsMenuButtonOutHoweverLargeTheFont() = runComposeUiTest(1000, 900) {
         val pin = ShelfPin("a", "s0")
@@ -297,11 +264,18 @@ class BrowseHomeTest : UiTest() {
         assertEquals(before, onNodeWithText("New").getBoundsInRoot().top)
     }
 
+    @Test fun aTypeWithNoPinnedShelfLeadsToManageShelves() = runComposeUiTest(400, 800) {
+        var managed = 0
+        setContent { TestHost(testGraph()) { TypeHome(view(listOf(source("a", "Popular")), emptyList()), ContentType.COMIC, rememberLazyGridState(), env(mapOf("a" to "Alpha")), {}, {}, onManage = { managed++ }) } }
+        onNodeWithText("Manage shelves").performClick()
+        assertEquals(1, managed)
+    }
+
     private fun ComposeUiTest.openMore() = onNode(hasContentDescription("More options") and hasClickAction()).performClick()
 
-    @Test fun onAPhoneTheOverflowHoldsManageShelvesAndView() = runComposeUiTest(400, 800) {
+    private fun theOverflowHoldsManageShelvesAndView(width: Int, shell: Shell) = runComposeUiTest(width, 800) {
         var managed = 0
-        setContent { TestHost(testGraph()) { BrowseActions(FeedDensity.AUTO, 400.dp, { managed++ }) {} } }
+        setContent { TestHost(testGraph(), shell = shell) { Row { BrowseActions(FeedDensity.AUTO, width.dp, { managed++ }) {} } } }
         onNode(hasContentDescription("Manage shelves")).assertDoesNotExist()
         openMore()
         onNodeWithText("Manage shelves").performClick()
@@ -311,15 +285,18 @@ class BrowseHomeTest : UiTest() {
         onNodeWithTag("view-options").assertExists()
     }
 
-    @Test fun fromMediumManageShelvesIsAButtonAndTheOverflowHoldsView() = runComposeUiTest(1000, 800) {
-        var managed = 0
-        setContent { TestHost(testGraph(), shell = testShell(rail = true)) { Row { BrowseActions(FeedDensity.AUTO, 900.dp, { managed++ }) {} } } }
-        onNode(hasContentDescription("Manage shelves") and hasClickAction()).performClick()
-        assertEquals(1, managed)
+    @Test fun onAPhoneTheOverflowHoldsManageShelvesAndView() = theOverflowHoldsManageShelvesAndView(400, testShell())
+
+    @Test fun fromMediumTheOverflowHoldsManageShelvesAndViewToo() = theOverflowHoldsManageShelvesAndView(1000, testShell(rail = true))
+
+    @Test fun sfwModeIsTurnedOnFromTheOverflow() = runComposeUiTest {
+        val asked = mutableListOf<Boolean>()
+        setContent { TestHost(testGraph()) { BrowseActions(FeedDensity.AUTO, 400.dp, null, SfwToggle(offered = true), { asked += it }) {} } }
         openMore()
-        onNodeWithText("Manage shelves").assertDoesNotExist()
-        onNodeWithText("View").performClick()
-        onNodeWithTag("view-options").assertExists()
+        onNodeWithTag("sfw-item").performClick()
+        waitForIdle()
+        assertEquals(listOf(true), asked)
+        onNodeWithTag("sfw-item").assertDoesNotExist()
     }
 
     @Test fun withNothingToPinOnlyViewIsOffered() = runComposeUiTest(400, 800) {

@@ -11,16 +11,22 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusManager
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.click
+import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasAnyDescendant
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.hasScrollToNodeAction
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
@@ -165,7 +171,9 @@ import okio.Path.Companion.toOkioPath
 import org.jetbrains.compose.resources.getString
 import java.io.File
 import java.nio.file.Files
+import javax.imageio.ImageIO
 import kotlin.test.Test
+import kotlin.time.Duration.Companion.seconds
 
 private const val NOW = 1_760_000_000_000L
 
@@ -191,6 +199,8 @@ class ScreenshotTest {
 
     private fun ComposeUiTest.open(label: String, description: Boolean = false) {
         val matcher = if (description) hasContentDescription(label) else hasText(label)
+        // why: a bar draws its buttons once the settings are read, off the main thread
+        waitUntil(timeoutMillis = 10_000) { onAllNodes(matcher and hasClickAction()).fetchSemanticsNodes().isNotEmpty() }
         onAllNodes(matcher and hasClickAction()).onFirst().performClick()
         waitForIdle()
     }
@@ -202,29 +212,37 @@ class ScreenshotTest {
         (0 until 8).flatMap { listOf(thumbs.thumb(it), thumbs.square(it)) }.forEach { loader.execute(ImageRequest.Builder(PlatformContext.INSTANCE).data(it).build()) }
     }
 
+    // why: the compare image of a failed run needs a download, and a screen that differs only now and then is gone by the next run
+    private fun ComposeUiTest.compareToGolden(name: String) {
+        val file = File(golden, name)
+        try {
+            onAllNodes(isRoot()).onFirst().captureRoboImage(file.path, tolerance)
+        } catch (e: AssertionError) {
+            throw AssertionError("${e.message}\n${differenceTo(file)}\nOn the screen: ${textsOnScreen()}", e)
+        }
+    }
+
+    private fun ComposeUiTest.differenceTo(file: File): String {
+        val shot = onAllNodes(isRoot()).onFirst().captureToImage().toPixelMap()
+        val kept = ImageIO.read(file) ?: return "No golden to compare to."
+        if (kept.width != shot.width || kept.height != shot.height) return "It is ${shot.width} x ${shot.height}, the golden ${kept.width} x ${kept.height}."
+        val changed = (0 until shot.height).flatMap { y -> (0 until shot.width).filter { x -> shot[x, y].toArgb() != kept.getRGB(x, y) }.map { x -> x to y } }
+        if (changed.isEmpty()) return "A second look finds no difference."
+        val (xs, ys) = changed.unzip()
+        return "${changed.size} of ${shot.width * shot.height} pixels differ, within (${xs.min()}, ${ys.min()}) to (${xs.max()}, ${ys.max()})."
+    }
+
+    private fun ComposeUiTest.textsOnScreen(): String = onAllNodes(hasAnyText).fetchSemanticsNodes().joinToString(" | ") { node ->
+        val texts = node.config.getOrNull(SemanticsProperties.Text).orEmpty().map { it.text } + node.config.getOrNull(SemanticsProperties.ContentDescription).orEmpty()
+        texts.joinToString(" ")
+    }
+
+    private val hasAnyText = SemanticsMatcher.keyIsDefined(SemanticsProperties.Text) or SemanticsMatcher.keyIsDefined(SemanticsProperties.ContentDescription)
+
     private var focus: FocusManager? = null
 
-    // why: thumbnails load on IO threads and then cross-fade on the real clock, and a frame still waiting for an image looks settled, so a
-    // screen is taken only after a floor of real time and then once eight frames in a row are the same.
-    private fun ComposeUiTest.settle(what: String = "") {
-        var last = 0
-        var same = 0
-        val floor = System.nanoTime() + 1_000_000_000L
-        val end = System.nanoTime() + 12_000_000_000L
-        while ((same < 8 || System.nanoTime() < floor) && System.nanoTime() < end) {
-            Thread.sleep(100)
-            // why: a focused search field blinks its caret on the animation clock, so no two frames match
-            runOnUiThread { focus?.clearFocus(force = true) }
-            mainClock.advanceTimeBy(300)
-            waitForIdle()
-            val img = onAllNodes(isRoot()).onFirst().captureToImage()
-            val pixels = IntArray(img.width * img.height).also { img.readPixels(it) }
-            val sig = pixels.contentHashCode()
-            if (sig == last) same++ else same = 0
-            last = sig
-        }
-        check(same >= 8) { "the screen $what never stopped changing" }
-    }
+    // why: a focused search field blinks its caret on the animation clock, so no two frames match
+    private fun ComposeUiTest.settle(what: String = "") = settle(what, 12.seconds) { focus?.clearFocus(force = true) }
 
     private fun shot(width: Width, dark: Boolean, name: String, seedMore: suspend (TestGraph, Thumbs) -> Unit = { _, _ -> }, dp: Int = width.dp, steps: ComposeUiTest.() -> Unit = {}) {
         val thumbs = Thumbs(File(work, "thumbs"))
@@ -249,7 +267,7 @@ class ScreenshotTest {
             warmThumbnails(thumbs)
             steps()
             settle("$name ${width.label} dark=$dark")
-            onAllNodes(isRoot()).onFirst().captureRoboImage(File(golden, "${width.label}-${if (dark) "dark" else "light"}-$name.png").path, tolerance)
+            compareToGolden("${width.label}-${if (dark) "dark" else "light"}-$name.png")
         }
         runBlocking { fixture.close() }
     }
@@ -347,13 +365,16 @@ class ScreenshotTest {
     private fun ComposeUiTest.pickFamily(family: String, list: String = "feed") {
         waitUntil(timeoutMillis = 10_000) { onAllNodesWithTag("$list-media-more").fetchSemanticsNodes().isNotEmpty() || onAllNodesWithTag("$list-media-$family").fetchSemanticsNodes().isNotEmpty() }
         if (onAllNodesWithTag("$list-media-$family").fetchSemanticsNodes().isEmpty()) clickTag("$list-media-more")
+        waitUntil(timeoutMillis = 10_000) { onAllNodesWithTag("$list-media-$family").fetchSemanticsNodes().isNotEmpty() }
+        // why: beside the views' chip a phone's media chips scroll; a chip of the More menu has nothing to scroll
+        if (onAllNodes(hasTestTag("$list-media-$family") and hasAnyAncestor(hasScrollAction())).fetchSemanticsNodes().isNotEmpty()) onNodeWithTag("$list-media-$family").performScrollTo()
         clickTag("$list-media-$family")
     }
 
     /** Every family in one list: the row's overflow, and each family's artwork shape and name. */
     @Test fun feedFamilies() = everyClass("feed-families", ::seedFamilies) { waitUntil(timeoutMillis = 10_000) { onAllNodesWithTag("feed-media-SERIES").fetchSemanticsNodes().isNotEmpty() || onAllNodesWithTag("feed-media-more").fetchSemanticsNodes().isNotEmpty() } }
 
-    @Test fun feedFamiliesMore() = listOf(false, true).forEach { shot(Width.COMPACT, it, "feed-families-more", ::seedFamilies) { clickTag("feed-media-more") } }
+    @Test fun feedFamiliesMore() = listOf(false, true).forEach { shot(Width.MEDIUM, it, "feed-families-more", ::seedFamilies, 700) { clickTag("feed-media-more") } }
 
     @Test fun feedMediaSeries() = everyClass("feed-media-series", ::seedFamilies) { pickFamily("SERIES") }
 
@@ -574,18 +595,16 @@ class ScreenshotTest {
         val old = views.create(ViewSurface.COLLECTION, "Old reading list", ViewQuery(listOf(ViewFacet(FacetKind.WORK_TAG.name, "Reading club"))))
         // why: the fixed clock makes both the same age, and then their random ids would order them
         views.reorder(ViewSurface.COLLECTION, listOf(calm, old))
-        // why: the button that picks a view is not on a compact window
         views.setStartView(ViewSurface.COLLECTION, calm)
     }) {
         open(s(Res.string.nav_library))
         pickFamily("COMICS", list = "collection")
-        clickTag("collection-views-active")
+        clickTag("collection-views-action")
     }
 
     /** The Feed's saved views in their dialog: one pinned to open first, one whose source is gone. */
     @Test fun feedManageViews() = everyClass("feed-manage-views", { graph, _ -> seedFeedViews(graph) }) {
-        // why: the shown view's chip opens the same menu at every width, while the button is not on a compact window
-        clickTag("feed-views-active")
+        clickTag("feed-views-action")
         open(s(CoreRes.string.views_manage))
     }
 
@@ -793,7 +812,7 @@ class ScreenshotTest {
     /** A comic page: what to continue, the shelf of volumes and the chosen one's chapters, read, part read and new. */
     @Test fun seriesVolumes() = everyClass("series-volumes", ::seedLongComic) { openWork("The Lighthouse Ledger") }
 
-    /** A show whose seasons have no art of their own: they are named in a row, over the episodes of the one being watched. */
+    /** A show whose seasons have no art of their own: each is the poster over its name, above the episodes of the one being watched. */
     @Test fun seriesSeasons() = everyClass("series-seasons", { graph, thumbs -> seedShow(graph, thumbs, art = false) }) { openWork("The Tidewatch Tapes") }
 
     /** The same show from a source that has a picture of each season. */
@@ -920,7 +939,7 @@ class ScreenshotTest {
                 warmThumbnails(thumbs)
                 steps()
                 settle("$name ${w.label} dark=$dark")
-                onAllNodes(isRoot()).onFirst().captureRoboImage(File(golden, "${w.label}-${if (dark) "dark" else "light"}-$name.png").path, tolerance)
+                compareToGolden("${w.label}-${if (dark) "dark" else "light"}-$name.png")
             }
             runBlocking { fixture.close() }
         }
@@ -1062,11 +1081,19 @@ class ScreenshotTest {
         open(s(CoreRes.string.nav_settings))
         category(SettingsCategory.ABOUT)
         open(s(CoreRes.string.about_changelog))
+        parkPointer()
     }
 
     // why: the later categories are below the fold of the overview and the side list
     private fun ComposeUiTest.category(category: SettingsCategory) {
         onAllNodes(hasText(s(category.title)) and hasClickAction()).onFirst().performScrollTo().performClick()
+        waitForIdle()
+        parkPointer()
+    }
+
+    // why: the pointer stays where the last click was, and whether what comes under it shows as hovered is a matter of timing
+    private fun ComposeUiTest.parkPointer() {
+        onAllNodes(isRoot()).onFirst().performMouseInput { moveTo(Offset.Zero) }
         waitForIdle()
     }
 
@@ -1121,7 +1148,7 @@ class ScreenshotTest {
             }
             waitUntil(timeoutMillis = 10_000) { onAllNodes(hasText(s(CoreRes.string.net_doh_filter)) and hasClickAction()).fetchSemanticsNodes().isNotEmpty() }
             settle("settings-search dark=$dark")
-            onAllNodes(isRoot()).onFirst().captureRoboImage(File(golden, "${Width.COMPACT.label}-${if (dark) "dark" else "light"}-settings-search.png").path, tolerance)
+            compareToGolden("${Width.COMPACT.label}-${if (dark) "dark" else "light"}-settings-search.png")
         }
         runBlocking { fixture.close() }
     }

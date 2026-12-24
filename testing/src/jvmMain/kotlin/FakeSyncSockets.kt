@@ -11,9 +11,9 @@ import java.util.concurrent.CountDownLatch
 /**
  * [SyncSockets] without a network: a listener takes the port it was asked for ([port] for 0) and accepts nothing until it is closed, a
  * dial fails, a probe finds no route and a splice closes both ends. It records the ports listened on, the addresses probed and the device
- * ids it was asked to present, in order.
+ * ids it was asked to present, in order. Not [available], it stands for a platform that has no such sockets.
  */
-public class FakeSyncSockets(private val port: Int = 47_999) : SyncSockets {
+public class FakeSyncSockets(private val port: Int = 47_999, override val available: Boolean = true) : SyncSockets {
     /** The ports asked for by each listener, in order. */
     public val listened: MutableList<Int> = copyOnWriteList()
 

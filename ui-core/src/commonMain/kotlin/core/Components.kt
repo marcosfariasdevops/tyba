@@ -99,12 +99,16 @@ import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.isTraversalGroup
 import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.toggleableState
+import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -200,6 +204,9 @@ fun NoticesHost(state: SnackbarHostState, modifier: Modifier = Modifier) {
 
 /** True when the app runs with a mouse and keyboard (the desktop build). */
 val LocalDesktop = staticCompositionLocalOf { false }
+
+/** Whether this platform checks for new releases in the background and posts them; without it (iOS, #1695) their switches and bells say so instead. */
+val LocalBackgroundChecks = staticCompositionLocalOf { true }
 
 /** The desktop has a system tray the app can stay in. */
 val LocalTray = staticCompositionLocalOf { false }
@@ -338,6 +345,19 @@ fun OverflowAction(round: Boolean = false, colors: IconButtonColors = pageAction
 /** One row of an [OverflowAction] menu. */
 @Composable
 fun OverflowItem(label: String, icon: ImageVector, enabled: Boolean = true, onClick: () -> Unit) = DropdownMenuItem({ Text(label) }, onClick, leadingIcon = { Icon(icon, null) }, enabled = enabled)
+
+/** A row of an [OverflowAction] menu that turns something on or off: a check at its end while it is [on]. [modifier] is the row's. */
+@Composable
+fun OverflowToggle(label: String, icon: ImageVector, on: Boolean, modifier: Modifier = Modifier, onChange: (Boolean) -> Unit) = DropdownMenuItem(
+    { Text(label) },
+    { onChange(!on) },
+    modifier.semantics {
+        role = Role.Checkbox
+        toggleableState = ToggleableState(on)
+    },
+    leadingIcon = { Icon(icon, null) },
+    trailingIcon = if (on) ({ Icon(Icons.Default.Check, null) }) else null,
+)
 
 /**
  * The space above every top bar, title or search (docs/ui.md): Material's system-bar insets, with at least [BarTopGap] at the top.
@@ -524,7 +544,7 @@ fun SkeletonCard(large: Boolean = false, shape: CardShape = CardShape.LANDSCAPE,
     }
 }
 
-/** Measures like the Feed's quick row (scrolling media chips, then a fixed filter action); keep in step when it changes. */
+/** Measures like the Feed's quick row (the views' chip, media chips, then the View and Filters buttons); keep in step when it changes. */
 @Composable
 fun ChipBarSkeleton(modifier: Modifier = Modifier) = Row(
     modifier.fillMaxWidth().padding(end = LocalGridMargin.current),
@@ -535,10 +555,12 @@ fun ChipBarSkeleton(modifier: Modifier = Modifier) = Row(
         Arrangement.spacedBy(Spacing.sm),
         Alignment.CenterVertically,
     ) {
+        SkeletonBlock(Modifier.minimumInteractiveComponentSize().size(width = 120.dp, height = 32.dp))
         // why: real chips take the 48dp touch height, so the row keeps the same height when they replace the skeletons
         repeat(3) { SkeletonBlock(Modifier.minimumInteractiveComponentSize().size(width = 72.dp, height = 32.dp)) }
     }
-    // why: docs/ui.md, the filter action stays fixed at the trailing end while the media chips scroll beside it
+    // why: docs/ui.md, View and Filters stay fixed at the trailing end, whatever the chips before them do
+    SkeletonBlock(Modifier.minimumInteractiveComponentSize().size(width = 32.dp, height = 32.dp))
     SkeletonBlock(Modifier.minimumInteractiveComponentSize().size(width = 48.dp, height = 32.dp))
 }
 

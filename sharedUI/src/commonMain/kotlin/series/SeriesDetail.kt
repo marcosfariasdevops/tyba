@@ -9,7 +9,7 @@ import androidx.compose.material.icons.filled.Link
 import androidx.compose.material.icons.filled.Restore
 import androidx.compose.material.icons.filled.Shuffle
 import androidx.compose.material.icons.filled.Translate
-import androidx.compose.material.icons.filled.Tune
+import androidx.compose.material.icons.outlined.Folder
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -74,10 +74,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.local_remove
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.playlists_shuffle
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.series_download_pick
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracker_link_anilist
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracker_link_mal
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracker_linked_anilist
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracker_linked_mal
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracker_link_to
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracker_linked_to
 import io.gitlab.marcosfariasdev.tyba.sharedui.tracking.LibraryEntry
 import io.gitlab.marcosfariasdev.tyba.sharedui.tracking.trackStatusLabel
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
@@ -329,12 +327,14 @@ private fun overflow(state: SeriesUiState, body: SeriesBody, isLocal: Boolean, e
     val loaded = state.info != null
     // why: a book on this device is one entry, so there is nothing in it to group
     val volumes = body.shelved && !isLocal
+    // why: the dialog starts from the groups the source sets, and a size chosen without knowing them may be one they override
+    val groupsKnown = body.shelfState?.groupsKnown == true
     return listOfNotNull(
         events.moreLanguages?.let { DetailAction(stringResource(CoreRes.string.title_language_more), Icons.Default.Translate, onClick = it) },
         if (isLocal && state.hasCopy) DetailAction(stringResource(Res.string.local_remove), Icons.Default.Delete, loaded) { events.show(SeriesDialog.REMOVE_COPY) } else null,
         if (isLocal && state.hasCopy) body.first?.let { markBook(it, body, events.mark) } else null,
         if (volumes) DetailAction(stringResource(body.words.new), Icons.Default.Add, loaded) { events.volume(VolumeDialog.Create()) } else null,
-        if (volumes) DetailAction(stringResource(CoreRes.string.series_organize), Icons.Default.Tune, loaded) { events.volume(VolumeDialog.Organize) } else null,
+        if (volumes) DetailAction(stringResource(CoreRes.string.series_organize), Icons.Outlined.Folder, loaded && groupsKnown) { events.volume(VolumeDialog.Organize) } else null,
         if (volumes && body.shelfState?.custom?.isNotEmpty() == true) DetailAction(stringResource(body.words.restore), Icons.Default.Restore) { events.volume(VolumeDialog.Restore) } else null,
         DetailAction(stringResource(CoreRes.string.series_cover_change), Icons.Default.Image, onClick = events.pickCover),
     )
@@ -350,7 +350,7 @@ private fun links(state: SeriesUiState, events: SeriesDetailEvents): List<Detail
 @Composable
 private fun markBook(book: PlayItem, body: SeriesBody, mark: (PlayItem, Boolean) -> Unit): DetailAction {
     val read = body.shelfState?.progress?.get(book.itemId)?.finished == true
-    val (label, icon) = offerLook(ItemOffer.Watched(read), paged = true)
+    val (label, icon) = offerLook(ItemOffer.Watched(read), book.type)
     return DetailAction(stringResource(label), icon) { mark(book, !read) }
 }
 
@@ -359,12 +359,8 @@ private val TRACKER_TYPES = setOf(ContentType.VIDEO, ContentType.LIVE, ContentTy
 // why: linking is the user's choice (docs/library.md), so each tracker the user is signed in to gets an item, worded as a change when the work is already linked.
 @Composable
 private fun trackerLinks(items: SeriesItems, onPick: (TrackerService) -> Unit): List<DetailAction> = items.trackers.map { service ->
-    val anilist = service == TrackerService.ANILIST
-    val label = when {
-        service in items.trackerLinks -> if (anilist) Res.string.tracker_linked_anilist else Res.string.tracker_linked_mal
-        else -> if (anilist) Res.string.tracker_link_anilist else Res.string.tracker_link_mal
-    }
-    DetailAction(stringResource(label), Icons.Default.Link) { onPick(service) }
+    val label = if (service in items.trackerLinks) Res.string.tracker_linked_to else Res.string.tracker_link_to
+    DetailAction(stringResource(label, service.title), Icons.Default.Link) { onPick(service) }
 }
 
 /** A failed load of the series itself, as the header says it. */

@@ -8,6 +8,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Setting
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.SettingsDao
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TybaDatabase
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.secrets.SecretBackend
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.secrets.SecretFailure
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.secrets.SecretVault
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.secrets.SecretVaultException
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.secrets.isSecretKey
@@ -38,8 +39,24 @@ public enum class SecretStore {
     UNAVAILABLE,
 }
 
-/** [store], and the secret settings whose sealed value does not open (a lost key): they read as unset until the user signs in or imports again. */
-public data class SecretState(val store: SecretStore, val unreadable: Set<String> = emptySet())
+/**
+ * [store], and the secret settings whose sealed value does not open (a lost key): they read as unset until the user signs in or imports again.
+ * [failure] is what the store last failed with, while it is [SecretStore.UNAVAILABLE] and this device has one.
+ */
+public data class SecretState(val store: SecretStore, val unreadable: Set<String> = emptySet(), val failure: SecretFailure? = null)
+
+/** What a secret setting's row holds, for a caller that must not take a value the store withholds for one that is not there. */
+internal sealed interface SecretRead {
+    data object Unset : SecretRead
+
+    class Value(val text: String) : SecretRead
+
+    /** Sealed, and no key opens it any more. */
+    data object Lost : SecretRead
+
+    /** Sealed, and the store cannot be asked now: the value may open later. */
+    data object Withheld : SecretRead
+}
 
 /** Where this device keeps its secret settings, for a screen to show. */
 public val PrefStore.secretState: Flow<SecretState> get() = secrets.state()
@@ -54,12 +71,14 @@ public val PrefStore.secretStore: SecretBackend? get() = secrets.store
 internal class SecretSettings(private val dao: SettingsDao, private val vault: SecretVault?) {
     val store: SecretBackend? get() = vault?.store
 
-    private val failed = MutableStateFlow(false)
+    private val failed = MutableStateFlow<SecretFailure?>(null)
 
     // why: prefRows opens every sealed row on each settings change and a store call can be slow, so an opened value is kept by its key and sealed text
     private val opened = MutableStateFlow<Map<String, String>>(emptyMap())
 
     suspend fun get(key: String): String? = reveal(key, dao.get(key))
+
+    suspend fun read(key: String): SecretRead = read(key, dao.get(key))
 
     fun observe(key: String): Flow<String?> = dao.observe(key).map { reveal(key, it) }
 
@@ -69,14 +88,17 @@ internal class SecretSettings(private val dao: SettingsDao, private val vault: S
 
     suspend fun put(key: String, value: String) = dao.put(Setting(key, conceal(key, value)))
 
-    fun state(): Flow<SecretState> = combine(dao.observeAll(), failed) { rows, sealFailed ->
+    fun state(): Flow<SecretState> = combine(dao.observeAll(), failed) { rows, _ ->
         val sealed = rows.filter { it.value.startsWith(SEALED_PREFIX) }
+        val unreadable = sealed.filter { reveal(it.key, it.value) == null }.map { it.key }.toSet()
+        // why: read after the rows, whose opening is what tells whether the store answers
+        val failure = failed.value
         val store = when {
             vault == null -> if (sealed.isEmpty()) SecretStore.PLAIN else SecretStore.UNAVAILABLE
-            sealFailed -> SecretStore.UNAVAILABLE
+            failure != null -> SecretStore.UNAVAILABLE
             else -> SecretStore.SEALED
         }
-        SecretState(store, sealed.filter { open(it.key, it.value) == null }.map { it.key }.toSet())
+        SecretState(store, unreadable, failure)
     }
 
     /** Seals the plain secret rows and marks the scrub pending, in one write transaction; how many it sealed. None without a vault. */
@@ -92,22 +114,30 @@ internal class SecretSettings(private val dao: SettingsDao, private val vault: S
         }
     }
 
-    private suspend fun reveal(key: String, stored: String?): String? = if (stored == null || !stored.startsWith(SEALED_PREFIX)) stored else open(key, stored)
+    private suspend fun reveal(key: String, stored: String?): String? = (read(key, stored) as? SecretRead.Value)?.text
 
-    private suspend fun open(key: String, stored: String): String? {
-        val v = vault ?: return null
+    private suspend fun read(key: String, stored: String?): SecretRead = when {
+        stored == null -> SecretRead.Unset
+        stored.startsWith(SEALED_PREFIX) -> open(key, stored)
+        else -> SecretRead.Value(stored)
+    }
+
+    private suspend fun open(key: String, stored: String): SecretRead {
+        val v = vault ?: return SecretRead.Withheld
         val id = "$key $stored"
-        opened.value[id]?.let { return it }
-        val bytes = runCatching { Base64.decode(stored.removePrefix(SEALED_PREFIX)) }.getOrNull() ?: return null
+        opened.value[id]?.let { return SecretRead.Value(it) }
+        val bytes = runCatching { Base64.decode(stored.removePrefix(SEALED_PREFIX)) }.getOrNull() ?: return SecretRead.Lost
         val plain = try {
             v.open(bytes, key.encodeToByteArray()).decodeToString()
-        } catch (_: SecretVaultException) {
-            return null
+        } catch (e: SecretVaultException) {
+            if (e.reason == SecretFailure.DOES_NOT_OPEN) return SecretRead.Lost
+            failed.value = e.reason
+            return SecretRead.Withheld
         }
-        // why: the store answered, so a seal that failed before no longer says it is unavailable
-        failed.value = false
+        // why: the store answered, so what failed before no longer says it is unavailable
+        failed.value = null
         remember(id, plain)
-        return plain
+        return SecretRead.Value(plain)
     }
 
     private suspend fun conceal(key: String, value: String): String {
@@ -120,10 +150,10 @@ internal class SecretSettings(private val dao: SettingsDao, private val vault: S
         val sealed = try {
             v.seal(value.encodeToByteArray(), key.encodeToByteArray())
         } catch (e: SecretVaultException) {
-            failed.value = true
+            failed.value = e.reason
             throw e
         }
-        failed.value = false
+        failed.value = null
         return SEALED_PREFIX + Base64.encode(sealed)
     }
 

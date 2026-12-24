@@ -1,6 +1,5 @@
 <resources>
     <string name="browse_no_extensions">Nenhuma extensão instalada pode buscar. Instale uma em Configurações › Fontes e extensões.</string>
-    <string name="browse_hint_all">Buscar em todas as fontes</string>
     <string name="browse_no_results">Nenhum resultado</string>
     <string name="browse_subscribe">Seguir %1$s</string>
     <string name="browse_subscribed">Seguindo %1$s</string>

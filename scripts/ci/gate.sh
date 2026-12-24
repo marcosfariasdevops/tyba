@@ -33,10 +33,13 @@ r=$(result checks)
 echo "checks: $r"
 [ "$r" = success ] || bad=1
 job configure spotless static check lint compile
+job ios ios
 case ${BASE_REF:-} in
     milestone/*)
-        job compile compile spotless
-        for j in static tests android-tests goldens lint; do idle "$j"; done
+        job compile compile
+        job static static spotless
+        job lint lint
+        for j in tests android-tests goldens; do idle "$j"; done
         ;;
     *)
         job static static spotless
@@ -50,7 +53,7 @@ esac
 # why: a job added to the check job's needs and not to the lists above would otherwise fail behind a green check
 for j in $(printf '%s' "$NEEDS" | jq -r 'keys_unsorted[]'); do
     case $j in
-        checks | configure | static | tests | android-tests | goldens | lint | compile) ;;
+        checks | configure | static | tests | android-tests | goldens | lint | compile | ios) ;;
         *) echo "$j: gate.sh does not know this job"; bad=1 ;;
     esac
 done

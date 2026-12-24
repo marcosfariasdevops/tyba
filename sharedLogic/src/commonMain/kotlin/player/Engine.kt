@@ -32,6 +32,11 @@ public data class MediaSource(
     val artworkUrl: String? = null,
     /** The paired device's loopback proxy this source loads through (ADR 0007); null: the app's network. */
     val relay: RelayProxy? = null,
+    /**
+     * The server that has the file at [url], which is then progressive; null for media on the web. The engine reads it without a proxy, a
+     * cache or a time limit, and opens nothing else: the file may be a playlist that names an address (ADR 0009).
+     */
+    val servedBy: FileServer? = null,
 )
 
 /** An audio or subtitle track the engine can select. [id] is engine-specific. */
@@ -130,6 +135,9 @@ public interface PlayerEngine {
     public fun setSpeed(speed: Float)
     public fun setVolume(volume: Float)
     public fun setMuted(muted: Boolean)
+
+    /** Whether [setSkipSilence] and [setNormalizeVolume] do anything; the UI offers neither when not. */
+    public val audioFilters: Boolean get() = true
 
     /** Skips quiet stretches; stays set across [load]. */
     public fun setSkipSilence(enabled: Boolean)

@@ -18,6 +18,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.lock.LockTimeoutPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.ProxyPasswordPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.ProxyPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.ProxyUserPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.DeviceIdPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.IdentityPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.relayRoutePref
 import io.gitlab.marcosfariasdev.tyba.testing.testGraph
@@ -46,7 +47,7 @@ class PrefRoutingTest {
         assertEquals(BackupSection.PERSONALIZATION, backupSectionOf(ThemeModePref.key))
         assertEquals(BackupSection.NETWORK, backupSectionOf(ProxyPref.key))
         assertEquals(BackupSection.NETWORK, backupSectionOf(relayRoutePref(SAMPLE_ID).key))
-        val never = listOf(LockFailuresPref, LockRetryAtPref, IdentityPref, AutoBackupFolderPref, DownloadLocationPref)
+        val never = listOf(LockFailuresPref, LockRetryAtPref, IdentityPref, DeviceIdPref, AutoBackupFolderPref, DownloadLocationPref)
         for (p in never) assertNull(backupSectionOf(p.key), p.key)
     }
 

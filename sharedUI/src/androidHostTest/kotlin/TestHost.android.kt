@@ -1,5 +1,6 @@
 package io.gitlab.marcosfariasdev.tyba.sharedui
 
+import android.content.pm.ApplicationInfo
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import org.junit.runner.RunWith
@@ -12,6 +13,8 @@ import androidx.compose.ui.test.v2.runComposeUiTest as runV2ComposeUiTest
 @OptIn(ExperimentalTestApi::class)
 internal actual fun runPlatformComposeUiTest(width: Int, height: Int, block: suspend ComposeUiTest.() -> Unit) {
     RuntimeEnvironment.setQualifiers("w${width}dp-h${height}dp-mdpi")
+    // why: androidApp's manifest supports right to left and a library's test has none; without it a popup or a dialog, a window of its own, stays left to right
+    RuntimeEnvironment.getApplication().applicationInfo.run { flags = flags or ApplicationInfo.FLAG_SUPPORTS_RTL }
     runV2ComposeUiTest(block = block)
 }
 

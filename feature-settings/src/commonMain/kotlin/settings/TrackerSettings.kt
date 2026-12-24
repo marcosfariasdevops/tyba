@@ -63,8 +63,7 @@ import org.jetbrains.compose.resources.stringResource
 fun TrackerRows(model: SettingsModel) {
     val unreadable = rememberSecretState(model.prefs).unreadable
     SettingNote(stringResource(SettingsRes.string.trackers_privacy))
-    TrackerRow(model, TrackerService.ANILIST, Setting.trackersAnilist, unreadable)
-    TrackerRow(model, TrackerService.MAL, Setting.trackersMal, unreadable)
+    TrackerService.entries.forEach { TrackerRow(model, it, Setting.tracker(it), unreadable) }
 }
 
 @Composable
@@ -140,7 +139,7 @@ private fun TrackerRow(model: SettingsModel, service: TrackerService, setting: S
     }
 }
 
-/** Integrations & trackers › Trackers: the AniList and MyAnimeList accounts. */
+/** Integrations & trackers › Trackers: the account of each service. */
 @Composable
 fun TrackersSection(model: SettingsModel, shown: SettingsSection?) = Section(SettingsSection.TRACKERS, shown) { TrackerRows(model) }
 

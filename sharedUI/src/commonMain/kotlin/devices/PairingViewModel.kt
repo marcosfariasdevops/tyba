@@ -76,7 +76,7 @@ internal class PairingViewModel(private val sync: SyncService) : ViewModel() {
     private val devices = sync.devices()
 
     // why: null until this device's identity is read, as the dialog's first frame had it
-    private val me = flow<String?> { emit(sync.identity().id) }.onStart { emit(null) }
+    private val me = flow<String?> { emit(sync.deviceId()) }.onStart { emit(null) }
 
     private val link = sync.boundPort.mapLatest { sync.pairLink() }.onStart<PairLink?> { emit(null) }
 

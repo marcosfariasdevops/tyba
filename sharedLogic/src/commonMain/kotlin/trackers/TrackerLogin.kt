@@ -3,20 +3,15 @@ package io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.concurrent.concurrentMap
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.runCatchingExceptions
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefStore
-import io.ktor.client.HttpClient
 import io.ktor.http.Url
-import io.ktor.http.parseQueryString
 
 /** A service's OAuth client id and the redirect registered for it in this build. */
 public data class TrackerClient(val clientId: String, val redirect: String)
 
-/** The clients this build has (null: none, the service is not available) and whether the sign-in returns on a loopback port. */
-public data class TrackerConfig(val anilist: TrackerClient?, val mal: TrackerClient?, val loopback: Boolean) {
+/** The [clients] this build has (a service without one, or with a blank id, is not available) and whether the sign-in returns on a loopback port. */
+public data class TrackerConfig(val clients: Map<TrackerService, TrackerClient>, val loopback: Boolean) {
     /** The client for [s], or null when the build has none. */
-    public fun of(s: TrackerService): TrackerClient? = when (s) {
-        TrackerService.ANILIST -> anilist
-        TrackerService.MAL -> mal
-    }
+    public fun of(s: TrackerService): TrackerClient? = clients[s]?.takeIf { it.clientId.isNotBlank() }
 }
 
 /** How a sign-in ended. */
@@ -27,33 +22,20 @@ public sealed interface TrackerLoginResult {
     public data class Failed(val service: TrackerService?, val reason: String) : TrackerLoginResult
 }
 
-private class Pending(val client: TrackerClient, val verifier: String?, val state: String?)
-
-/** Signs in to AniList and MyAnimeList (ADR 0005): [begin] gives the page to open, [complete] takes the redirect back. */
+/** Signs in to the trackers (ADR 0005): [begin] gives the page to open, [complete] takes the redirect back. */
 public class TrackerLogin internal constructor(
-    private val http: HttpClient,
+    private val trackers: Trackers,
     private val prefs: PrefStore,
-    /** [Clock][io.gitlab.marcosfariasdev.tyba.sharedlogic.core.Clock]. */
-    private val clock: () -> Long,
     /** The platform's receivers for a loopback client's redirect. */
     private val redirects: LoopbackRedirects,
 ) {
-    private val pending = concurrentMap<TrackerService, Pending>()
+    private val pending = concurrentMap<TrackerService, TrackerSignIn>()
 
     /** Starts a sign-in to [service] (replacing one that waits) and returns the authorize URL to open. */
-    public fun begin(service: TrackerService, client: TrackerClient): String = when (service) {
-        TrackerService.ANILIST -> {
-            val state = pkceVerifier()
-            pending[service] = Pending(client, null, state)
-            aniListAuthorizeUrl(client.clientId, state)
-        }
-
-        TrackerService.MAL -> {
-            val verifier = pkceVerifier()
-            val state = pkceVerifier()
-            pending[service] = Pending(client, verifier, state)
-            malAuthorizeUrl(client.clientId, client.redirect, verifier, state)
-        }
+    public fun begin(service: TrackerService, client: TrackerClient): String {
+        val signIn = trackers[service].signIn(client)
+        pending[service] = signIn
+        return signIn.page
     }
 
     /**
@@ -70,41 +52,22 @@ public class TrackerLogin internal constructor(
     /** Finishes the sign-in the [redirectUrl] belongs to and stores the account. */
     public suspend fun complete(redirectUrl: String): TrackerLoginResult {
         val url = runCatching { Url(redirectUrl) }.getOrNull() ?: return TrackerLoginResult.Failed(null, "bad redirect")
-        val query = url.parameters
-        val fragment = parseQueryString(url.fragment)
-        val anilist = pending[TrackerService.ANILIST]
-        val mal = pending[TrackerService.MAL]
-        return when {
-            anilist != null && redirectUrl.startsWith(anilist.client.redirect) && url.fragment.isNotEmpty() -> {
-                if (fragment["error"] != null) {
-                    pending.remove(TrackerService.ANILIST)
-                    return TrackerLoginResult.Failed(TrackerService.ANILIST, "refused")
-                }
-                if (aniListStateFrom(redirectUrl) != anilist.state) return TrackerLoginResult.Failed(TrackerService.ANILIST, "wrong state")
-                val (token, seconds) = aniListTokenFrom(redirectUrl) ?: return TrackerLoginResult.Failed(TrackerService.ANILIST, "no token")
-                guarded(TrackerService.ANILIST) {
-                    val name = AniListClient(http).viewerName(token)
-                    TrackerAccount(token, null, clock() + seconds * 1000, name, anilist.client.clientId)
-                }
+        for (service in TrackerService.entries) {
+            when (val answer = pending[service]?.answer(redirectUrl)) {
+                null -> continue
+                TrackerAnswer.Refused -> return refused(service)
+                is TrackerAnswer.Invalid -> return TrackerLoginResult.Failed(service, answer.reason)
+                is TrackerAnswer.Granted -> return guarded(service, answer.account)
             }
-
-            query["error"] != null -> {
-                val service = if (mal != null && query["state"] == mal.state) TrackerService.MAL else pending.keys.singleOrNull()
-                service?.let { pending.remove(it) }
-                TrackerLoginResult.Failed(service, "refused")
-            }
-
-            mal != null && query["code"] != null -> {
-                val code = malCodeFrom(redirectUrl, mal.state.orEmpty()) ?: return TrackerLoginResult.Failed(TrackerService.MAL, "wrong state")
-                guarded(TrackerService.MAL) {
-                    val tokens = MalClient(http, mal.client.clientId).exchange(code, mal.verifier.orEmpty(), mal.client.redirect, clock())
-                    val name = MalClient(http, mal.client.clientId).userName(tokens.access)
-                    TrackerAccount(tokens.access, tokens.refresh, tokens.expiresAtMillis, name, mal.client.clientId)
-                }
-            }
-
-            else -> TrackerLoginResult.Failed(null, "no sign-in waits for this redirect")
         }
+        // why: a service can refuse without echoing the state; with one sign-in waiting there is no doubt whose refusal it is
+        if (url.parameters["error"] != null) return refused(pending.keys.singleOrNull())
+        return TrackerLoginResult.Failed(null, "no sign-in waits for this redirect")
+    }
+
+    private fun refused(service: TrackerService?): TrackerLoginResult {
+        service?.let { pending.remove(it) }
+        return TrackerLoginResult.Failed(service, "refused")
     }
 
     private suspend fun guarded(service: TrackerService, account: suspend () -> TrackerAccount): TrackerLoginResult = runCatchingExceptions {

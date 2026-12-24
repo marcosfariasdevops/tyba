@@ -4,7 +4,7 @@ Each record states a decision that holds now, and why. When a decision changes, 
 
 | ADR | Decision | Status |
 |---|---|---|
-| [0001](0001-stack-and-platforms.md) | One Kotlin and Compose Multiplatform app for Android, Linux, Windows and macOS | Accepted |
+| [0001](0001-stack-and-platforms.md) | One Kotlin and Compose Multiplatform app for Android, iOS, Linux, Windows and macOS | Accepted |
 | [0002](0002-module-layout-and-di.md) | Modules follow the recommended KMP layout, with Koin for dependency injection | Accepted |
 | [0003](0003-extensions-are-sandboxed-scripts.md) | Sources are sandboxed JavaScript extensions with a versioned API | Accepted |
 | [0004](0004-extension-trust.md) | No default scrapers; repos are signed, trusted on first use, and the user controls domains | Accepted |
@@ -29,3 +29,4 @@ Each record states a decision that holds now, and why. When a decision changes, 
 | [0024](0024-milestone-integration-branches.md) | A milestone's work merges through its own integration branch under a light gate | Accepted |
 | [0025](0025-settings-are-room-rows.md) | Settings are rows of the Room database, not a DataStore file | Accepted |
 | [0026](0026-title-languages.md) | Titles stay in the languages the user reads; the host picks, the source supplies | Accepted |
+| [0027](0027-outside-tools-behind-adapters.md) | Outside tools and services sit behind an interface of our own | Accepted |

@@ -133,14 +133,14 @@ public data class RestoreRepo(val url: String, val fingerprint: String, val stat
     val trustedByDefault: Boolean get() = status == RepoRestore.SAME_KEY
 }
 
-internal suspend fun TybaDatabase.compareRepos(repos: List<BRepo>): List<RestoreRepo> = repos.mapNotNull { r ->
+internal suspend fun compareRepos(db: TybaDatabase, repos: List<BRepo>): List<RestoreRepo> = repos.mapNotNull { r ->
     if (r.url == LOCAL_REPO) return@mapNotNull null
     // why: a backup is untrusted input; an http or odd-shaped url must not be pinned by "trusted by default"
     if (runCatching { normalizeRepoUrl(r.url) }.getOrNull() != r.url) return@mapNotNull null
     val presented = runCatching { decodeKey(r.publicKey) }.getOrNull() ?: return@mapNotNull null
     // why: a backup is untrusted input and must not pin another key for the official URL
     if (r.url == OFFICIAL_REPO_URL && !presented.contentEquals(decodeKey(OFFICIAL_REPO_KEY))) return@mapNotNull null
-    val pinned = extensions().repo(r.url)?.publicKey?.let(::decodeKey)
+    val pinned = db.extensions().repo(r.url)?.publicKey?.let(::decodeKey)
     val status = when (checkRepoKey(pinned, presented)) {
         is KeyCheck.FirstUse -> RepoRestore.NEW
         KeyCheck.Trusted -> RepoRestore.SAME_KEY
@@ -150,9 +150,9 @@ internal suspend fun TybaDatabase.compareRepos(repos: List<BRepo>): List<Restore
 }
 
 /** Inside the restore transaction. Returns how many backup grants were dropped. [replace]: the local grants go first (ADR 0008). */
-internal suspend fun TybaDatabase.restoreTrust(repos: List<BRepo>, grants: List<BGrant>, trusted: Set<String>, addedAtMillis: Long, replace: Boolean = true): Int {
-    val dao = extensions()
-    val offered = compareRepos(repos).associateBy { it.url }
+internal suspend fun restoreTrust(db: TybaDatabase, repos: List<BRepo>, grants: List<BGrant>, trusted: Set<String>, addedAtMillis: Long, replace: Boolean = true): Int {
+    val dao = db.extensions()
+    val offered = compareRepos(db, repos).associateBy { it.url }
     val keys = repos.associate { it.url to it.publicKey }
     for ((url, r) in offered) {
         if (url !in trusted) continue

@@ -15,7 +15,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefScope
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefStore
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.LocalKeys
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.TrackingRepository
-import io.ktor.client.HttpClient
 import io.ktor.client.plugins.ResponseException
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.NonCancellable
@@ -31,7 +30,6 @@ import kotlin.time.Duration.Companion.days
 import kotlin.time.Duration.Companion.hours
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.minutes
-import kotlin.time.Duration.Companion.seconds
 
 /** What was last sent per work to [service]: LocalKeys.tracked key to TrackerEntry.fingerprint(). Device-only (ADR 0005). */
 public fun trackerPushedPref(service: TrackerService): Pref<Map<String, String>> = Pref(
@@ -50,11 +48,6 @@ private const val PUSHED_FLUSH_EVERY = 20
 private const val TOO_MANY_REQUESTS = 429
 private const val SERVER_ERROR = 500
 
-private fun TrackerService.defaultPace(): Duration = when (this) {
-    TrackerService.ANILIST -> 2.seconds
-    TrackerService.MAL -> 1.seconds
-}
-
 private class PushWork(val key: String, val work: TrackedWork, val remoteId: String, val comic: Boolean)
 
 private enum class Sent { OK, AUTH, STOP, SKIP }
@@ -67,11 +60,11 @@ private fun Throwable.stopsPass(): Boolean = when (this) {
     else -> false
 }
 
-/** Sends the tracked works linked to AniList and MyAnimeList to those services (ADR 0005), each work again only when its entry changed. */
+/** Sends the tracked works linked to a tracker to that service (ADR 0005), each work again only when its entry changed. */
 internal class TrackerPush(
     private val db: TybaDatabase,
     private val prefs: PrefStore,
-    private val http: HttpClient,
+    private val trackers: Trackers,
     /** [Clock]. */
     private val clock: () -> Long,
     private val tracking: TrackingRepository,
@@ -88,7 +81,7 @@ internal class TrackerPush(
                 continue
             }
             if (account.needsLogin) continue
-            val outcome = pushService(service, account, pushedPref, pace ?: service.defaultPace())
+            val outcome = pushService(service, account, pushedPref, pace ?: trackers[service].pace)
             sent[service] = outcome.first
             if (!outcome.second) failed += service
         }
@@ -96,6 +89,7 @@ internal class TrackerPush(
     }
 
     private suspend fun pushService(service: TrackerService, signedIn: TrackerAccount, pushedPref: Pref<Map<String, String>>, pace: Duration): Pair<Int, Boolean> {
+        val tracker = trackers[service]
         val accountPref = trackerAccountPref(service)
         var stored = signedIn
         var account = signedIn
@@ -120,9 +114,8 @@ internal class TrackerPush(
         }
 
         suspend fun refresh(): Boolean {
-            val refresh = account.refreshToken ?: return false
-            val tokens = MalClient(http, account.clientId).refresh(refresh, clock())
-            if (!store(account.copy(token = tokens.access, refreshToken = tokens.refresh, expiresAtMillis = tokens.expiresAtMillis, needsLogin = false))) return false
+            val renewed = tracker.renew(account) ?: return false
+            if (!store(renewed)) return false
             refreshed = true
             return true
         }
@@ -139,10 +132,10 @@ internal class TrackerPush(
         }
 
         suspend fun trySend(w: PushWork, entry: TrackerEntry): Sent = runCatchingContained {
-            sendEntry(service, account.token, account.clientId, w, entry)
+            tracker.save(account, w.remoteId, w.comic, entry)
             Sent.OK
         }.getOrElse { e ->
-            // why: an Error out of one work's send (a stack overflow in a reply) belongs to that work: it is logged and skipped like a refusal, so it does not end the pass or the MAL pass after it; a VM failure leaves
+            // why: an Error out of one work's send (a stack overflow in a reply) belongs to that work: it is logged and skipped like a refusal, so it does not end the pass or the next service's after it; a VM failure leaves
             if (e.isFatal()) throw e
             if (e !is Exception) CrashReports.error("trackers", e)
             // why: only a refusal of this one work is skipped; overload and network errors end the pass so the runner backs off
@@ -155,7 +148,7 @@ internal class TrackerPush(
 
         try {
             runCatchingExceptions {
-                if (service == TrackerService.MAL && account.refreshToken != null && account.expiresAtMillis - clock() < refreshWithin.inWholeMilliseconds) refresh()
+                if (account.refreshToken != null && account.expiresAtMillis - clock() < refreshWithin.inWholeMilliseconds) refresh()
                 if (superseded) return sent to true
                 for (w in works) {
                     val record = if (w.key !in pushed) db.trackerRecords().forWork(w.work.source, w.work.seriesId).firstOrNull { it.service == service.scheme } else null
@@ -165,8 +158,8 @@ internal class TrackerPush(
                     if (attempted++ > 0) delay(pace)
                     var outcome = trySend(w, entry)
                     if (outcome == Sent.AUTH) {
-                        // why: a MAL token can die before its stated expiry; one refresh and one retry tell that from a revoked sign-in
-                        if (service != TrackerService.MAL || refreshed || !refresh()) return signInAgain()
+                        // why: a token can die before its stated expiry; one refresh and one retry tell that from a revoked sign-in
+                        if (refreshed || !refresh()) return signInAgain()
                         outcome = trySend(w, entry)
                         if (outcome == Sent.AUTH) return signInAgain()
                     }
@@ -187,13 +180,6 @@ internal class TrackerPush(
             if (!superseded) withContext(NonCancellable) { flush() }
         }
         return sent to true
-    }
-
-    private suspend fun sendEntry(service: TrackerService, token: String, clientId: String, w: PushWork, entry: TrackerEntry) {
-        when (service) {
-            TrackerService.ANILIST -> AniListClient(http).save(token, w.remoteId, entry)
-            TrackerService.MAL -> MalClient(http, clientId).save(token, w.remoteId, w.comic, entry)
-        }
     }
 
     private suspend fun trackerPushWorks(service: TrackerService): List<PushWork> {

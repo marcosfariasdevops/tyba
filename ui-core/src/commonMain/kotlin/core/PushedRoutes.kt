@@ -2,7 +2,7 @@ package io.gitlab.marcosfariasdev.tyba.sharedui.core
 
 import kotlinx.serialization.Serializable
 
-/** One source's page over Browse (docs/library.md): its pinned sections as shelves, the rest as chips. [source] is the source key. */
+/** One source's page over Browse (docs/library.md): one of its sections at a time as a paged grid, picked from chips. [source] is the source key. */
 @Serializable
 data class BrowseSourceRoute(val source: String) : PushedRoute
 

@@ -6,15 +6,47 @@ on:
   pull_request:
   push:
     branches: [dev, master]
+  # why: benchmark.yml measures these jobs, not a copy of them (#1543). Called, they report as "gate / check", so a benchmark never writes
+  # the required check of a commit, which a workflow_dispatch here would
+  workflow_call:
+    inputs:
+      commit:
+        description: The commit whose tree the jobs build, with the workflows and scripts/ci of the calling branch
+        type: string
+        required: true
+      base:
+        description: The commit it is compared with to find the affected modules
+        type: string
+        required: true
+      base-ref:
+        description: The branch name base stands for; one under milestone/ runs the light gate
+        type: string
+        required: true
+      cold:
+        description: Restore no cache
+        type: boolean
+        default: false
+    secrets:
+      GRADLE_ENCRYPTION_KEY:
+        required: false
 
 # why: a newer push to a pull request makes the running job's result stale. A push to dev or master runs to the end: the release
-# gate waits for the run of the tagged commit, which a later push must not cancel
+# gate waits for the run of the tagged commit, which a later push must not cancel. Nor does a merge into a milestone's branch cancel its
+# pull request's gate: cancelled at every merge, it hardly ever finished (#1546). GitHub keeps only the newest waiting run, which covers
+# every merge since
+# why: benchmarks of one branch run side by side, so each gets a group of its own
 concurrency:
-  group: ci-${{ github.event.pull_request.number || github.sha }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+  group: ci-${{ inputs.commit && github.run_id || github.event.pull_request.number || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' && !startsWith(github.head_ref, 'milestone/') }}
 
 permissions:
   contents: read
+
+# scripts/ci/fixed-commit.sh reads these; empty unless benchmark.yml calls this workflow
+env:
+  FIXED_COMMIT: ${{ inputs.commit }}
+  FIXED_BASE: ${{ inputs.base }}
+  FIXED_BASE_REF: ${{ inputs.base-ref }}
 
 # why: the Gradle jobs run in parallel on separate 4-core runners, after checks (ADR 0016, #546). The old sequential job took 12 to
 # 21 min, and the goldens and Android tests inside the tests job made it 20 to 29 min again (#1505). Branch protection requires the
@@ -32,6 +64,7 @@ jobs:
       compile: ${{ steps.affected.outputs.compile }}
       android: ${{ steps.affected.outputs.android }}
       goldens: ${{ steps.affected.outputs.goldens }}
+      ios: ${{ steps.affected.outputs.ios }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -39,6 +72,9 @@ jobs:
           # older commits
           fetch-depth: 0
           persist-credentials: false
+      # why: a benchmark (#1543) runs the jobs on a fixed commit, with this branch's workflows; empty on a pull request and a push
+      - if: ${{ env.FIXED_COMMIT != '' }}
+        run: sh scripts/ci/fixed-commit.sh
       # why: a push to dev or master carries commits its pull request linted already
       - name: commits
         if: ${{ github.event_name == 'pull_request' }}
@@ -82,17 +118,21 @@ jobs:
         run: '"$RUNNER_TEMP/gitleaks" git --no-banner --redact .'
       # why: on a pull request each of these passes at once when it changes nothing they read (ADR 0016); a push runs them in full
       - name: docs
+        # why: in a benchmark these read an old tree with this branch's CI files, so one may fail; the jobs must be measured all the same
+        continue-on-error: ${{ env.FIXED_COMMIT != '' }}
         env:
-          BASE_REF: ${{ github.base_ref }}
+          BASE_REF: ${{ inputs.base-ref || github.base_ref }}
         run: sh scripts/check/docs.sh ${BASE_REF:+"origin/$BASE_REF"}
       - name: agents
+        continue-on-error: ${{ env.FIXED_COMMIT != '' }}
         run: sh scripts/check/agents.sh
       # why: scripts/check/fast.sh (the pre-push hook) pins the ktlint jar by checksum; a ktlint bump that misses the pin fails here
       - name: ktlint pin
         run: sh scripts/check/fast.sh --pin
       - name: affected-test
+        continue-on-error: ${{ env.FIXED_COMMIT != '' }}
         env:
-          BASE_REF: ${{ github.base_ref }}
+          BASE_REF: ${{ inputs.base-ref || github.base_ref }}
         run: |
           if [ -n "$BASE_REF" ] && git diff --quiet "origin/$BASE_REF...HEAD" -- scripts/ci/affected.sh scripts/ci/affected-test.sh '*.gradle.kts'; then
             echo "affected-test.sh: nothing it reads changed, skipped"
@@ -102,13 +142,20 @@ jobs:
       # why: the required check's own verdict, which must never pass a job that was skipped or cancelled with work to do (#1505)
       - name: gate-test
         run: sh scripts/ci/gate-test.sh
+      - name: fixed-commit-test
+        run: sh scripts/ci/fixed-commit-test.sh
       - name: pr-agent-trigger-test
         run: sh scripts/ci/pr-agent-trigger-test.sh
+      - name: cache-tests
+        run: |
+          sh scripts/ci/build-cache-test.sh
+          sh scripts/ci/caches-test.sh
       - name: desktop-paths-test
         run: sh scripts/ci/desktop-paths-test.sh
       - name: nightly-test
+        continue-on-error: ${{ env.FIXED_COMMIT != '' }}
         env:
-          BASE_REF: ${{ github.base_ref }}
+          BASE_REF: ${{ inputs.base-ref || github.base_ref }}
         run: |
           if [ -n "$BASE_REF" ] && git diff --quiet "origin/$BASE_REF...HEAD" -- scripts/ci/nightly.sh scripts/ci/nightly-test.sh scripts/ci/affected.sh '*.gradle.kts'; then
             echo "nightly-test.sh: nothing it reads changed, skipped"
@@ -116,8 +163,9 @@ jobs:
             sh scripts/ci/nightly-test.sh
           fi
       - name: dev-scripts-test
+        continue-on-error: ${{ env.FIXED_COMMIT != '' }}
         env:
-          BASE_REF: ${{ github.base_ref }}
+          BASE_REF: ${{ inputs.base-ref || github.base_ref }}
         run: |
           if [ -n "$BASE_REF" ] && git diff --quiet "origin/$BASE_REF...HEAD" -- scripts/dev scripts/check scripts/hooks scripts/release .claude/hooks .claude/settings.json .github/workflows/cache-cleanup.yml .github/workflows/review.yml; then
             echo "scripts/dev/tests: nothing they read changed, skipped"
@@ -132,7 +180,7 @@ jobs:
         id: affected
         shell: bash
         env:
-          BASE_REF: ${{ github.base_ref }}
+          BASE_REF: ${{ inputs.base-ref || github.base_ref }}
           REF_NAME: ${{ github.ref_name }}
           BEFORE: ${{ github.event.before }}
           SHA: ${{ github.sha }}
@@ -148,6 +196,8 @@ jobs:
   # why: a Gradle invocation can miss violations in lazily configured tasks outside its graph. A dry run of every project's
   # check task covers those graphs under Isolated Projects without executing their task actions (docs/build-performance.md).
   configure:
+    outputs:
+      home-hit: ${{ steps.gradle.outputs.home-hit }}
     needs: checks
     if: ${{ needs.checks.outputs.spotless != '' || needs.checks.outputs.static != '' || needs.checks.outputs.check != '' || needs.checks.outputs.lint != '' || needs.checks.outputs.compile != '' }}
     # why: gradle-save deletes the job's superseded cache entries on the same ref (#771, #803)
@@ -160,19 +210,24 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      - if: ${{ env.FIXED_COMMIT != '' }}
+        run: sh scripts/ci/fixed-commit.sh
       - uses: ./.github/actions/gradle
+        id: gradle
         with:
           encryption-key: ${{ secrets.GRADLE_ENCRYPTION_KEY }}
+          cache: ${{ inputs.cold && 'false' || 'true' }}
       - name: isolated-projects
         run: ./gradlew --dry-run check coverageRatchet
       - if: ${{ success() }}
         uses: ./.github/actions/gradle-save
 
-  # why: formatting fails in seconds, before detekt compiles for type resolution (#482). A pull request into a milestone branch runs the
-  # light gate (compile, below) instead of static, tests and lint; its way into dev runs them all (ADR 0024)
+  # why: formatting fails in seconds, before detekt compiles for type resolution (#482). A pull request into a milestone branch runs this
+  # and lint too, beside its compile job (ADR 0024): on runners of their own they add no waiting, and their findings came only with the
+  # milestone's pull request into dev (#1546)
   static:
     needs: checks
-    if: ${{ !startsWith(github.base_ref, 'milestone/') && (needs.checks.outputs.static != '' || needs.checks.outputs.spotless != '') }}
+    if: ${{ needs.checks.outputs.static != '' || needs.checks.outputs.spotless != '' }}
     # why: gradle-save deletes the job's superseded cache entries on the same ref (#771, #803)
     permissions:
       contents: read
@@ -183,9 +238,12 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      - if: ${{ env.FIXED_COMMIT != '' }}
+        run: sh scripts/ci/fixed-commit.sh
       - uses: ./.github/actions/gradle
         with:
           encryption-key: ${{ secrets.GRADLE_ENCRYPTION_KEY }}
+          cache: ${{ inputs.cold && 'false' || 'true' }}
       - name: spotless
         if: ${{ needs.checks.outputs.spotless != '' }}
         env:
@@ -216,7 +274,7 @@ jobs:
   # goldens are a test task of their own
   tests:
     needs: checks
-    if: ${{ !startsWith(github.base_ref, 'milestone/') && needs.checks.outputs.check != '' }}
+    if: ${{ !startsWith(inputs.base-ref || github.base_ref, 'milestone/') && needs.checks.outputs.check != '' }}
     # why: gradle-save deletes the job's superseded cache entries on the same ref (#771, #803)
     permissions:
       contents: read
@@ -227,9 +285,12 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      - if: ${{ env.FIXED_COMMIT != '' }}
+        run: sh scripts/ci/fixed-commit.sh
       - uses: ./.github/actions/gradle
         with:
           encryption-key: ${{ secrets.GRADLE_ENCRYPTION_KEY }}
+          cache: ${{ inputs.cold && 'false' || 'true' }}
       # why: the desktop tests load AWT and Skia, which need these X11 and OpenGL libraries. The runner image usually has them, and
       # the apt-get update alone took about 20 s of every job (#541)
       - name: desktop-libs
@@ -267,7 +328,7 @@ jobs:
   # why: the Android unit tests of check, off the tests job's critical path (#1505)
   android-tests:
     needs: checks
-    if: ${{ !startsWith(github.base_ref, 'milestone/') && needs.checks.outputs.android != '' }}
+    if: ${{ !startsWith(inputs.base-ref || github.base_ref, 'milestone/') && needs.checks.outputs.android != '' }}
     # why: gradle-save deletes the job's superseded cache entries on the same ref (#771, #803)
     permissions:
       contents: read
@@ -278,11 +339,12 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      # why: a Gradle home is 1 GB or more of the repository's 10 GB of caches, so this job reads the tests job's and saves none
+      - if: ${{ env.FIXED_COMMIT != '' }}
+        run: sh scripts/ci/fixed-commit.sh
       - uses: ./.github/actions/gradle
         with:
           encryption-key: ${{ secrets.GRADLE_ENCRYPTION_KEY }}
-          fallback-job: tests
+          cache: ${{ inputs.cold && 'false' || 'true' }}
       - name: gradle
         env:
           TASKS: ${{ needs.checks.outputs.android }}
@@ -298,13 +360,11 @@ jobs:
           retention-days: 7
       - if: ${{ success() }}
         uses: ./.github/actions/gradle-save
-        with:
-          home: 'false'
 
   # why: the golden verification of check ran after every other test, 6 to 10 min at the end of the tests job (#1505)
   goldens:
     needs: checks
-    if: ${{ !startsWith(github.base_ref, 'milestone/') && needs.checks.outputs.goldens != '' }}
+    if: ${{ !startsWith(inputs.base-ref || github.base_ref, 'milestone/') && needs.checks.outputs.goldens != '' }}
     # why: gradle-save deletes the job's superseded cache entries on the same ref (#771, #803)
     permissions:
       contents: read
@@ -315,11 +375,12 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      # why: a Gradle home is 1 GB or more of the repository's 10 GB of caches, so this job reads the tests job's and saves none
+      - if: ${{ env.FIXED_COMMIT != '' }}
+        run: sh scripts/ci/fixed-commit.sh
       - uses: ./.github/actions/gradle
         with:
           encryption-key: ${{ secrets.GRADLE_ENCRYPTION_KEY }}
-          fallback-job: tests
+          cache: ${{ inputs.cold && 'false' || 'true' }}
       # why: the goldens render with AWT and Skia, which need these X11 and OpenGL libraries (the tests job's step, #541)
       - name: desktop-libs
         env:
@@ -350,12 +411,10 @@ jobs:
           retention-days: 7
       - if: ${{ success() }}
         uses: ./.github/actions/gradle-save
-        with:
-          home: 'false'
 
   lint:
     needs: checks
-    if: ${{ !startsWith(github.base_ref, 'milestone/') && needs.checks.outputs.lint != '' }}
+    if: ${{ needs.checks.outputs.lint != '' }}
     # why: gradle-save deletes the job's superseded cache entries on the same ref (#771, #803)
     permissions:
       contents: read
@@ -366,9 +425,12 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      - if: ${{ env.FIXED_COMMIT != '' }}
+        run: sh scripts/ci/fixed-commit.sh
       - uses: ./.github/actions/gradle
         with:
           encryption-key: ${{ secrets.GRADLE_ENCRYPTION_KEY }}
+          cache: ${{ inputs.cold && 'false' || 'true' }}
       - name: android-lint
         env:
           TASKS: ${{ needs.checks.outputs.lint }}
@@ -387,15 +449,14 @@ jobs:
       - if: ${{ success() }}
         uses: ./.github/actions/gradle-save
 
-  # why: the light gate of a pull request into a milestone branch (ADR 0024, #964): formatting, the main and test Kotlin of the
-  # affected modules for the JVM and Android, and their JVM tests (#1450: a test broken by a milestone's pull request otherwise surfaced
-  # only on its pull request into dev), not linted, measured or tested on Android; the milestone's pull request into dev runs
-  # static, tests, android-tests, goldens and lint on all of it. No push runs this job, so its Gradle home is never saved under its own
-  # key: it starts from the tests job's home and build cache on dev, which hold the JVM side. It fetches what only the Android host tests
-  # and the app need and compiles that again: a second home for them costs 1 GB or more of the 10 GB (#1505)
+  # why: the light gate of a pull request into a milestone branch (ADR 0024, #964), beside static and lint: the main and test
+  # Kotlin of the affected modules for the JVM and Android, and their JVM tests (#1450: a test broken by a milestone's pull request
+  # otherwise surfaced only on its pull request into dev), not measured or tested on Android; the milestone's pull request into dev runs
+  # static, tests, android-tests, goldens and lint on all of it. No push runs this job, so dev holds no build cache of its own for it: it
+  # starts from the tests job's, which holds the JVM side, and compiles what only the Android host tests and the app need
   compile:
     needs: checks
-    if: ${{ startsWith(github.base_ref, 'milestone/') && (needs.checks.outputs.compile != '' || needs.checks.outputs.spotless != '') }}
+    if: ${{ startsWith(inputs.base-ref || github.base_ref, 'milestone/') && needs.checks.outputs.compile != '' }}
     # why: gradle-save deletes the job's superseded cache entries on the same ref (#771, #803)
     permissions:
       contents: read
@@ -406,13 +467,15 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      - if: ${{ env.FIXED_COMMIT != '' }}
+        run: sh scripts/ci/fixed-commit.sh
       - uses: ./.github/actions/gradle
         with:
           encryption-key: ${{ secrets.GRADLE_ENCRYPTION_KEY }}
+          cache: ${{ inputs.cold && 'false' || 'true' }}
           fallback-job: tests
       # why: the desktop tests load AWT and Skia, which need these X11 and OpenGL libraries (the tests job's step, #541)
       - name: desktop-libs
-        if: ${{ needs.checks.outputs.compile != '' }}
         env:
           LIBS: libgl1 libx11-6 libxext6 libxrender1 libxtst6 libxi6
         run: |
@@ -423,17 +486,11 @@ jobs:
             sudo apt-get update -qq
             sudo apt-get install -y -qq --no-install-recommends $LIBS >/dev/null
           fi
-      - name: spotless
-        if: ${{ needs.checks.outputs.spotless != '' }}
-        env:
-          TASKS: ${{ needs.checks.outputs.spotless }}
-        run: ./gradlew --continue $TASKS
       - name: compile
-        if: ${{ needs.checks.outputs.compile != '' }}
         env:
           TASKS: ${{ needs.checks.outputs.compile }}
         # why: each JVM test compilation names its module's JVM test task (jvmTest in a KMP module, test in a JVM one); Android host
-        # tests, lint and coverage stay on the milestone's pull request into dev (#1450)
+        # tests and coverage stay on the milestone's pull request into dev (#1450)
         run: |
           tests=$(printf '%s\n' $TASKS | sed -n 's/:compileTestKotlinJvm$/:jvmTest/p; s/:compileTestKotlin$/:test/p')
           ./gradlew --continue $TASKS $tests
@@ -448,6 +505,94 @@ jobs:
           retention-days: 7
       - if: ${{ success() }}
         uses: ./.github/actions/gradle-save
+
+  # why: only a build with -Pios has the iOS targets, so no other job compiles their code: a change to common code broke iOS unseen
+  # (#1689). Kotlin/Native compiles for iOS on Linux; linking and the simulator need macOS (ios.yml). It runs in the light gate too, where a
+  # break is cheapest to find
+  ios:
+    needs: checks
+    if: ${{ needs.checks.outputs.ios != '' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - if: ${{ env.FIXED_COMMIT != '' }}
+        run: sh scripts/ci/fixed-commit.sh
+      # why: it reads the shared Gradle home and the tests job's build cache and saves neither, for the 10 GB of caches the jobs share; what
+      # only iOS needs (the compiler and the iOS libraries) is fetched on each run
+      - uses: ./.github/actions/gradle
+        with:
+          encryption-key: ${{ secrets.GRADLE_ENCRYPTION_KEY }}
+          cache: ${{ inputs.cold && 'false' || 'true' }}
+          fallback-job: tests
+      # why: Kotlin/Native compiles inside the Gradle daemon, which gradle.properties holds to 2 GB
+      - name: heap
+        run: echo 'org.gradle.jvmargs=-Xmx6g -XX:+UseG1GC -XX:+UseCompactObjectHeaders' >> "${GRADLE_USER_HOME:-$HOME/.gradle}/gradle.properties"
+      - name: gradle
+        env:
+          TASKS: ${{ needs.checks.outputs.ios }}
+        run: ./gradlew --continue $TASKS
+      - name: reports
+        if: ${{ failure() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: reports-ios
+          path: '*/build/reports'
+          if-no-files-found: ignore
+          retention-days: 7
+
+  # why: the one Gradle home every job restores (#1544). It is built from nothing, in one Gradle call with the tasks of all the jobs, so it
+  # holds what they use and nothing of older versions; their build caches, saved a moment ago, leave it to download and transform (2.5 min in
+  # run 51062362782; the jobs then ran with no download, their build cache on and, but for configure, off). Only when the build files changed
+  # since the last one, only on dev, and off the critical path (the check job does not wait for it). With a failed job there is none, and the
+  # last home stays
+  gradle-home:
+    needs: [checks, configure, static, tests, android-tests, goldens, lint]
+    if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/dev' && needs.configure.outputs.home-hit != 'true' }}
+    # why: gradle-save deletes the superseded home (#771)
+    permissions:
+      contents: read
+      actions: write
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/gradle
+        with:
+          home: 'false'
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.gradle/caches/build-cache-1
+          key: gradle-build-static-${{ github.sha }}
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.gradle/caches/build-cache-1
+          key: gradle-build-tests-${{ github.sha }}
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.gradle/caches/build-cache-1
+          key: gradle-build-android-tests-${{ github.sha }}
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.gradle/caches/build-cache-1
+          key: gradle-build-goldens-${{ github.sha }}
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.gradle/caches/build-cache-1
+          key: gradle-build-lint-${{ github.sha }}
+      - name: gradle
+        env:
+          TASKS: >-
+            ${{ needs.checks.outputs.spotless }} ${{ needs.checks.outputs.static }} ${{ needs.checks.outputs.check }}
+            ${{ needs.checks.outputs.lint }} ${{ needs.checks.outputs.compile }}
+        run: ./gradlew $TASKS
+      - uses: ./.github/actions/gradle-save
+        with:
+          home: 'true'
 
   # why: the dependency graph feeds Dependabot alerts, and only the integration branches' dependencies matter. GitHub's automatic
   # submission ran on every branch push and left about 570 MB of cache each (#560); this runs only on pushes to master (#803: a dev push
@@ -478,7 +623,7 @@ jobs:
   # why: the one check branch protection requires; a job skipped because the change does not affect it, or because the light gate
   # replaces it, counts as passed, and one skipped with work to do does not (scripts/ci/gate.sh)
   check:
-    needs: [checks, configure, static, tests, android-tests, goldens, lint, compile]
+    needs: [checks, configure, static, tests, android-tests, goldens, lint, compile, ios]
     if: ${{ always() }}
     runs-on: ubuntu-24.04
     timeout-minutes: 5
@@ -489,5 +634,5 @@ jobs:
       - name: result
         env:
           NEEDS: ${{ toJSON(needs) }}
-          BASE_REF: ${{ github.base_ref }}
+          BASE_REF: ${{ inputs.base-ref || github.base_ref }}
         run: sh scripts/ci/gate.sh

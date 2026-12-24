@@ -3,6 +3,8 @@
     <string name="secrets_no_store">No secure store on this device. Sign-ins are saved as plain text, protected only by this device's file permissions.</string>
     <string name="secrets_store_unavailable">%1$s is not available. Sign-ins can't be saved until it is.</string>
     <string name="secrets_store_unavailable_unknown">The secure store is not available. Sign-ins can't be saved until it is.</string>
+    <string name="secrets_store_locked">%1$s stays locked until you unlock this device once after a restart. Sign-ins can't be read or saved until then.</string>
+    <string name="secrets_store_not_entitled">%1$s refuses this app, because it was installed with a signature that gives no access to it. Sign-ins can't be saved until the app is signed with that access.</string>
     <string name="secrets_store_android_keystore">Android Keystore</string>
     <string name="secrets_store_system_keyring">System keyring</string>
     <string name="secrets_store_keychain">Keychain</string>

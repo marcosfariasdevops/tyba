@@ -169,17 +169,14 @@ class CollectionScreenTest : UiTest() {
         val gone = saved("Old list", "Gone")
         open(graph, wide = false)
         fun pick(id: String) {
-            // why: a phone's quick row has no room for the button
-            onNodeWithTag("collection-views-action").assertDoesNotExist()
-            onNodeWithTag("collection-more").performClick()
-            onNode(hasText("Saved views") and hasClickAction()).performClick()
+            onNodeWithTag("collection-views-action").performClick()
             waitUntilAtLeastOneExists(hasTestTag("collection-view-$id"), 10_000)
             onNodeWithTag("collection-view-$id").performClick()
         }
         pick(cozy)
         waitUntilDoesNotExist(card("Beta"), 10_000)
         onNode(card("Alpha")).assertExists()
-        onNode(hasTestTag("collection-views-active") and hasContentDescription("Saved view: Calm nights")).assertExists()
+        onNode(hasTestTag("collection-views-action") and hasContentDescription("Saved view: Calm nights")).assertExists()
 
         pick(gone)
         waitUntilAtLeastOneExists(hasTestTag("collection-views-blocked"), 10_000)
@@ -191,24 +188,40 @@ class CollectionScreenTest : UiTest() {
         waitForIdle()
         onNode(hasText("Open the default") and hasClickAction()).performClick()
         waitUntilAtLeastOneExists(card("Beta"), 10_000)
-        onNodeWithTag("collection-views-active").assertDoesNotExist()
+        onNode(hasTestTag("collection-views-action") and hasContentDescription("Saved view: Default")).assertExists()
     }
 
-    @Test fun aWiderWindowHasTheSavedViewsBesideTheFiltersAlone() = runComposeUiTest(1300, 900) {
+    @Test fun theSavedViewsAreTheFirstChipAndNotInTheOverflow() = runComposeUiTest(1300, 900) {
         open(library())
-        onNodeWithTag("collection-views-action").assertExists()
+        val chip = onNodeWithTag("collection-views-action").getUnclippedBoundsInRoot()
+        assertTrue(chip.right < onNodeWithTag("collection-media-all").getUnclippedBoundsInRoot().left)
+        onNodeWithTag("views-divider").assertExists()
         onNodeWithTag("collection-more").performClick()
         onNode(hasText("Statistics") and hasClickAction()).assertExists()
         onNode(hasText("Saved views") and hasClickAction()).assertDoesNotExist()
     }
 
-    @Test fun onlyAllWorksHasSavedViewsInItsOverflow() = runComposeUiTest(400, 900) {
+    @Test fun worksOfOneMediaTypeHaveNoDividerAfterTheViewsChip() = runComposeUiTest(1300, 900) {
+        val graph = testGraph().also { graph ->
+            runBlocking {
+                graph.tracking.save(work("a", "Alpha", TrackStatus.CURRENT))
+                graph.tracking.save(work("b", "Beta", TrackStatus.PLANNED))
+            }
+        }
+        open(graph)
+        waitUntilAtLeastOneExists(hasTestTag("collection-views-action"), 5_000)
+        onNodeWithTag("collection-media-all").assertDoesNotExist()
+        onNodeWithTag("views-divider").assertDoesNotExist()
+        // why: Filters stays at the end of the row, away from the chip
+        assertTrue(onNodeWithTag("collection-filter-action").getUnclippedBoundsInRoot().left - onNodeWithTag("collection-views-action").getUnclippedBoundsInRoot().right > 200.dp)
+    }
+
+    @Test fun onlyAllWorksHasSavedViews() = runComposeUiTest(400, 900) {
         val bar = SectionBar("In progress", null)
         setContent { TestHost(library(), shell = testShell()) { TrackingScreen(CollectionList(TrackStatus.CURRENT), 400.dp, bar, {}, {}) } }
         waitUntilAtLeastOneExists(card("Alpha"), 10_000)
-        onNodeWithTag("collection-more").performClick()
-        onNode(hasText("Statistics") and hasClickAction()).assertExists()
-        onNode(hasText("Saved views")).assertDoesNotExist()
+        onNodeWithTag("collection-filter-action").assertExists()
+        onNodeWithTag("collection-views-action").assertDoesNotExist()
     }
 
     @Test fun theSearchFiltersTheWorksInPlace() = runComposeUiTest(1300, 900) {
@@ -242,6 +255,18 @@ class CollectionScreenTest : UiTest() {
         waitUntilAtLeastOneExists(hasTestTag("continue-card"), 10_000)
         val button = onNodeWithTag("continue-action", useUnmergedTree = true).getUnclippedBoundsInRoot()
         assertTrue(button.right <= 390.dp, "$button")
+    }
+
+    @Test fun aBookLeftOpenSaysThePercentAndNoTime() = runComposeUiTest(400, 400) {
+        val last = HistoryEntry("x", "a-3", ContentType.BOOK, "Third", "https://x.test/a/3", lastWatchedAtMillis = 5, positionMillis = 100_000, durationMillis = 500_000, entry = EntryRef("a", "a", null, null, 3.0))
+        val item = ContinueItem(last, work("a", "Alpha", TrackStatus.CURRENT, ContentType.BOOK))
+        setContent {
+            TestHost(testGraph(), shell = testShell()) {
+                WorkGrid(rememberLazyGridState()) { item { ContinueRow(listOf(item), Covers(emptyMap()), { false }, null, 16.dp) {} } }
+            }
+        }
+        waitUntilAtLeastOneExists(hasText("20%", substring = true), 10_000)
+        onNode(hasText("left", substring = true)).assertDoesNotExist()
     }
 
     @Test fun aPaneWithNoWidthLeftStillDraws() = runComposeUiTest(390, 844) {
@@ -419,6 +444,6 @@ class CollectionScreenTest : UiTest() {
     @Test fun theCardWaitingForItsNextEntryShowsIt() = runComposeUiTest(400, 300) {
         val item = ContinueItem(opened("a", finished = true), work("a", "Alpha", TrackStatus.CURRENT))
         setContent { TestHost(testGraph()) { ContinueRow(listOf(item), Covers(emptyMap()), { false }, item.id, 0.dp) {} } }
-        onNodeWithTag("continue-busy").assertExists()
+        onNodeWithTag("continue-busy", useUnmergedTree = true).assertExists()
     }
 }

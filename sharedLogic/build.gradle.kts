@@ -9,6 +9,9 @@ plugins {
     alias(libs.plugins.room)
 }
 
+// why: only -Pios turns the iOS target on (KmpLibraryPlugin)
+val ios = providers.gradleProperty("ios").isPresent
+
 kotlin {
     enableAndroidHostTest()
     // why: Room KMP needs TybaDatabaseConstructor as an expect object whose actuals KSP generates, and expect/actual classes are still Beta
@@ -46,6 +49,15 @@ kotlin {
             implementation(libs.okhttp)
             implementation(libs.okhttp.doh)
             implementation(libs.ktor.client.okhttp)
+        }
+        if (ios) {
+            iosMain.dependencies {
+                // why: CryptoKit is Swift only; this library ships the Swift bridge to it already compiled
+                implementation(libs.cryptography.provider.cryptokit)
+                implementation(libs.ktor.client.darwin)
+                // why: the loopback proxy's sockets, which the JVM and Android have in java.net
+                implementation(libs.ktor.network)
+            }
         }
         commonTest.dependencies {
             implementation(projects.testing)
@@ -124,4 +136,8 @@ room { schemaDirectory("$projectDir/schemas") }
 dependencies {
     add("kspJvm", libs.room.compiler)
     add("kspAndroid", libs.room.compiler)
+    if (ios) {
+        add("kspIosArm64", libs.room.compiler)
+        add("kspIosSimulatorArm64", libs.room.compiler)
+    }
 }

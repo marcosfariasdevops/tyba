@@ -4,7 +4,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.AppNetwork
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.LoopbackProxies
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.Upstream
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.RelayProxy
-import okio.Closeable
 import okio.IOException
 
 /**
@@ -27,7 +26,7 @@ public class WebViewProxy(
     public val policy: WebViewPolicy,
     proxies: LoopbackProxies,
     dial: suspend (String, Int) -> Upstream,
-) : Closeable {
+) : AutoCloseable {
     private val proxy = proxies.open(
         dial = { host, port ->
             if (!policy.isHostAllowed(host)) throw IOException("blocked host: $host")

@@ -182,6 +182,44 @@ globalThis.extension = {
         assertTrue(s.noEntries)
     }
 
+    @Test fun theSourcesGroupsAreKnownWhateverIsShownInTheirPlace() = run(sectionsCode()) { lib, _, make ->
+        val shelf = make(null, false)
+        assertEquals(SourceGroups(2, null), shelf.until { it.volumes.isNotEmpty() }.sourceGroups)
+        lib.seriesRepository.setGrouping(SRC, "m", 5, true)
+        assertEquals(SourceGroups(2, null), shelf.until { it.volumes.all { v -> v.volume.kind == VolumeKind.BLOCK } }.sourceGroups)
+        lib.seriesRepository.addCustomVolume(SRC, "m", "Mine", 1.0, 2.0)
+        assertEquals(SourceGroups(2, null), shelf.until { it.custom.isNotEmpty() && it.walk == ShelfWalk.DONE }.sourceGroups)
+    }
+
+    @Test fun aSourceOfOneSectionSetsGroupsOnlyWhenItsEntriesSaySo() {
+        run(pagedCode(12, sectionOf = "n <= 6 ? 1 : 2")) { _, _, make ->
+            assertEquals(SourceGroups(2, 6), make(null, false).until { it.walk == ShelfWalk.DONE }.sourceGroups)
+        }
+        run(pagedCode(12)) { _, _, make ->
+            val none = make(null, false).until { it.walk == ShelfWalk.DONE }
+            assertEquals(null to true, none.sourceGroups to none.groupsKnown)
+        }
+    }
+
+    // why: a source out of reach says nothing, which is not the same as setting no groups
+    @Test fun theGroupsOfASourceOfOneSectionAreUnknownUntilItsWalkEnds() = run(pagedCode(12, sectionOf = "n <= 6 ? 1 : 2")) { lib, scope, _ ->
+        val asked = mutableListOf<String?>()
+        var down = true
+        val shelf = recorded(lib, scope, asked) { down && asked.last() != null }
+        val failed = shelf.until { it.walk == ShelfWalk.FAILED }
+        assertEquals(null to false, failed.sourceGroups to failed.groupsKnown)
+        down = false
+        on(scope) { shelf.retryWalk() }
+        val done = shelf.until { it.walk == ShelfWalk.DONE }
+        assertEquals(SourceGroups(2, 6) to true, done.sourceGroups to done.groupsKnown)
+    }
+
+    @Test fun severalSectionsAreTheSourcesGroupsThoughAWalkFails() = run(pagedSectionsCode.replace("if (cursor", "if (cursor) throw new Error('down');\n    if (cursor")) { lib, _, make ->
+        lib.seriesRepository.addCustomVolume(SRC, "m", "Mine", 1.0, 2.0)
+        val failed = make(null, false).until { it.walk == ShelfWalk.FAILED }
+        assertEquals(SourceGroups(2, null) to true, failed.sourceGroups to failed.groupsKnown)
+    }
+
     @Test fun oneBlockIsStillAVolume() = run(pagedCode(8)) { _, _, make ->
         val s = make(null, false).until { it.walk == ShelfWalk.DONE && it.volumes.isNotEmpty() }
         assertEquals(listOf(VolumeKind.BLOCK), s.volumes.map { it.volume.kind })
@@ -276,7 +314,8 @@ globalThis.extension = {
         }
         run(pagedCode(25)) { _, _, make ->
             val s = make(null, false).until { it.walk == ShelfWalk.DONE }
-            assertEquals(VolumeTitle.Range(chapterRanges((1..10).map { it.toDouble() })), s.volumes.first().title)
+            assertEquals(listOf(VolumeTitle.Numbered(1), VolumeTitle.Numbered(2), VolumeTitle.Numbered(3)), s.volumes.map { it.title })
+            assertEquals(chapterRanges((1..10).map { it.toDouble() }), s.volumes.first().numbers)
         }
         run(sectionsCode(secondTitle = "")) { _, _, make ->
             assertEquals(VolumeTitle.Numbered(2), make(null, false).until { it.volumes.size == 2 }.volumes.last().title)
@@ -299,11 +338,13 @@ globalThis.extension = {
         }
     }
 
-    @Test fun blocksOfAShowNumberedPerSeasonAreNamedByTheirFirstAndLastEntry() = run(seasonsCode("""{ id: "s1", title: "", number: 1 }""", """{ id: "s2", title: "", number: 2 }""")) { lib, _, make ->
+    @Test fun blocksOfAShowNumberedPerSeasonSayTheirFirstAndLastEntry() = run(seasonsCode("""{ id: "s1", title: "", number: 1 }""", """{ id: "s2", title: "", number: 2 }""")) { lib, _, make ->
         lib.seriesRepository.setGrouping(SRC, "m", 5, true)
         val s = make(null, false).until { it.walk == ShelfWalk.DONE && it.volumes.all { v -> v.volume.kind == VolumeKind.BLOCK } }
-        val ends = s.volumes.map { v -> (v.title as VolumeTitle.Span).let { listOf(it.first.section to it.first.number, it.last.section to it.last.number) } }
+        val ends = s.volumes.mapNotNull { it.span }.map { listOf(it.first.section to it.first.number, it.last.section to it.last.number) }
         assertEquals(listOf(listOf(1 to 1.0, 2 to 1.0), listOf(2 to 2.0, 2 to 4.0)), ends)
+        assertEquals(listOf(VolumeTitle.Numbered(1), VolumeTitle.Numbered(2)), s.volumes.map { it.title })
+        assertEquals(listOf(null, null), s.volumes.map { it.numbers }, "a number alone does not say the season")
     }
 
     @Test fun namelessSectionsBesideNumberedOnesAreToldApart() = run(seasonsCode("""{ id: "a", title: "" }""", """{ id: "s1", title: "", number: 1 }""", """{ id: "b", title: "" }""")) { _, _, make ->
@@ -313,7 +354,7 @@ globalThis.extension = {
     @Test fun aBlockOverSectionsWithoutANumberSaysWhichSection() = run(seasonsCode("""{ id: "a", title: "The Drowned Choir" }""", """{ id: "b", title: "" }""")) { lib, _, make ->
         lib.seriesRepository.setGrouping(SRC, "m", 5, true)
         val s = make(null, false).until { it.walk == ShelfWalk.DONE && it.volumes.all { v -> v.volume.kind == VolumeKind.BLOCK } }
-        val sections = s.volumes.map { v -> (v.title as VolumeTitle.Span).let { it.firstIn to it.lastIn } }
+        val sections = s.volumes.mapNotNull { it.span }.map { it.firstIn to it.lastIn }
         assertEquals(listOf<Pair<VolumeTitle?, VolumeTitle?>>(VolumeTitle.Named("The Drowned Choir") to VolumeTitle.Numbered(2), VolumeTitle.Numbered(2) to null), sections)
     }
 

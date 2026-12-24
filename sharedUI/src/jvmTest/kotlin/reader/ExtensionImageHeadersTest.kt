@@ -11,6 +11,7 @@ import coil3.memory.MemoryCache
 import coil3.network.ConnectivityChecker
 import coil3.network.NetworkFetcher
 import coil3.network.NetworkHeaders
+import coil3.network.NetworkRequest
 import coil3.network.httpHeaders
 import coil3.request.ErrorResult
 import coil3.request.ImageRequest
@@ -27,6 +28,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.addPlatformDecoders
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.extensionSource
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.fixture
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.sourceImageModel
+import io.gitlab.marcosfariasdev.tyba.testing.brokenBodyEngine
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.respond
@@ -36,10 +38,13 @@ import io.ktor.http.headersOf
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.runTest
+import okio.Buffer
+import okio.IOException
 import okio.Path.Companion.toOkioPath
 import kotlin.io.path.createTempDirectory
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertIs
 import kotlin.test.assertNotEquals
 import kotlin.test.assertNotNull
@@ -285,5 +290,11 @@ class ExtensionImageHeadersTest {
         assertEquals("https://example.org/", seen.getValue("https://evil.org/c.png")["Referer"])
         assertTrue(lookups.isNotEmpty())
         assertTrue(lookups.none { names -> names.any { it.equals("Cookie", true) || it.equals("User-Agent", true) } })
+    }
+
+    // why: Coil keeps what it reads in its disk cache, where half a picture would stay
+    @Test fun aPictureThatBrokeOffIsNotKept() = runTest {
+        val client = SessionSafeNetworkClient(HttpClient(brokenBodyEngine())) { _, _, _ -> emptyMap() }
+        assertFailsWith<IOException> { client.executeRequest(NetworkRequest("https://example.org/a.gif")) { it.body?.writeTo(Buffer()) } }
     }
 }
