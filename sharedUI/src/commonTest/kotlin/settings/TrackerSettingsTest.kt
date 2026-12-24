@@ -45,7 +45,7 @@ class TrackerSettingsTest : UiTest() {
     private fun ComposeUiTest.screen(config: TrackerConfig?, opened: Opened, graph: TestGraph) = setContent {
         TestHost(graph, shell = testShell(expanded = true)) {
             CompositionLocalProvider(LocalUriHandler provides opened) {
-                SettingsScreen(SettingsSection.TRACKERS, {}, null, slots = rememberSettingsSlots(lock = null, onJoinWatch = {}), settingsViewModel = remember { testSettingsViewModel(graph, trackers = config ?: TrackerConfig(null, null, loopback = false)) })
+                SettingsScreen(SettingsSection.TRACKERS, {}, null, slots = rememberSettingsSlots(lock = null, onJoinWatch = {}), settingsViewModel = remember { testSettingsViewModel(graph, trackers = config ?: TrackerConfig(emptyMap(), loopback = false)) })
             }
         }
     }
@@ -59,7 +59,7 @@ class TrackerSettingsTest : UiTest() {
 
     @Test fun connectOpensTheAuthorizePage() = runComposeUiTest {
         val opened = Opened()
-        screen(TrackerConfig(TrackerClient("id", TrackerRedirects.ANILIST_ANDROID), null, loopback = false), opened, testGraph())
+        screen(TrackerConfig(mapOf(TrackerService.ANILIST to TrackerClient("id", TrackerRedirects.ANILIST_ANDROID)), loopback = false), opened, testGraph())
         onNodeWithTag("tracker-connect-anilist").performScrollTo().performClick()
         assertTrue(opened.urls.single().startsWith("https://anilist.co/api/v2/oauth/authorize"))
         onNodeWithTag("tracker-connect-mal").assertDoesNotExist()
@@ -68,7 +68,7 @@ class TrackerSettingsTest : UiTest() {
     @Test fun aRevokedSignInAsksToSignInAgain() = runComposeUiTest {
         val graph = testGraph()
         runBlocking { graph.prefs.set(trackerAccountPref(TrackerService.ANILIST), TrackerAccount("t", null, 9, "Ann", "id", needsLogin = true)) }
-        screen(TrackerConfig(TrackerClient("id", TrackerRedirects.ANILIST_ANDROID), null, loopback = false), Opened(), graph)
+        screen(TrackerConfig(mapOf(TrackerService.ANILIST to TrackerClient("id", TrackerRedirects.ANILIST_ANDROID)), loopback = false), Opened(), graph)
         onNodeWithText("Signed out by AniList. Connect again to keep sending changes.").assertExists()
         onNodeWithTag("tracker-connect-anilist").assertExists()
         onNodeWithTag("tracker-disconnect-anilist").assertDoesNotExist()

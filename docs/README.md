@@ -32,6 +32,10 @@ How Tyba works today, one doc per area. What it is for: [PRD](PRD.md). Why it is
 - [Backup and restore](backup.md): the backup format, restore and the Mihon import
 - [Network and cache](network.md): proxy, DNS-over-HTTPS, the WireGuard tunnel and the cache
 
+## Home page
+
+- [Home page](site.md): the site in `site/`, its languages, downloads and publishing
+
 ## Quality and speed
 
 - [Testing and bug hunting](testing.md): the checks, the CI jobs and the coverage floors

@@ -3,7 +3,6 @@ package io.gitlab.marcosfariasdev.tyba.desktop
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.di.sharedLogicModules
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.secrets.FakeSecretVault
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.secrets.SecretVault
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.TrackerClient
 import io.gitlab.marcosfariasdev.tyba.sharedui.uiModule
 import io.gitlab.marcosfariasdev.tyba.sharedui.uiParameterTypes
 import io.ktor.client.engine.HttpClientEngine
@@ -30,7 +29,7 @@ class DesktopModuleTest {
             // (from the build's ids) and loopback (the literal true), and Torrents' file system (systemFileSystem()). DownloadManager,
             // PlayerController and PlayerUi take only graph types, the interface definitions have no constructor, and parameters with defaults are skipped.
             // uiParameterTypes are what the shared destinations pass to Koin.
-            extraTypes = listOf(HttpClientEngine::class, Function0::class, TrackerClient::class, Boolean::class, FileSystem::class) + uiParameterTypes,
+            extraTypes = listOf(HttpClientEngine::class, Function0::class, Map::class, Boolean::class, FileSystem::class) + uiParameterTypes,
         )
     }
 

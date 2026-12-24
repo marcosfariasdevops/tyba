@@ -104,7 +104,7 @@ internal fun desktopTestAppModule(graph: TestGraph, player: PlayerUi, default: C
             single { graph.get<Torrents>() }
             single { graph.linkResolver }
             single { graph.titles }
-            single { TrackerConfig(null, null, loopback = false) }
+            single { TrackerConfig(emptyMap(), loopback = false) }
         },
     )
 }

@@ -1,7 +1,6 @@
 package io.gitlab.marcosfariasdev.tyba.desktop
 
 import androidx.compose.ui.window.WindowState
-import com.sun.jna.Platform
 import io.gitlab.marcosfariasdev.tyba.desktop.download.DesktopDownloadHost
 import io.gitlab.marcosfariasdev.tyba.desktop.player.DesktopPlayerPlatform
 import io.gitlab.marcosfariasdev.tyba.desktop.secrets.desktopSecretVault
@@ -38,6 +37,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.TrackerClient
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.TrackerClientIds
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.TrackerConfig
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.TrackerRedirects
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.TrackerService
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.PlayerPlatform
 import kotlinx.coroutines.CoroutineScope
 import okio.Path
@@ -68,11 +68,19 @@ internal fun desktopModule(scope: CoroutineScope, appVersion: suspend () -> Stri
     single<LoopbackProxies> { SocketLoopbackProxies(get()) }
     single<Tunnel> { desktopTunnel(get()) }
     // why: jlibtorrent has no build for Windows on ARM; without an engine the app says torrents are unavailable
-    if (!Platform.isWindows() || !Platform.isARM()) single<TorrentEngine> { JlibtorrentEngine() }
+    if (!System.getProperty("os.name").startsWith("Windows") || System.getProperty("os.arch") != "aarch64") single<TorrentEngine> { JlibtorrentEngine(get(IoDispatcher)) }
     single<TorrentBridge> { SocksBridge(get<AppNetwork>()::dialLikeApp) }
     single { ProxyBridge(get(), get()) }
     single { DesktopPlayerPlatform(scope, window = window, network = get(), proxy = get<ProxyBridge>()::url) } bind PlayerPlatform::class
     single<PlayerEngine> { get<DesktopPlayerPlatform>().engine }
     single<DownloadHost> { DesktopDownloadHost(desktopDataDir(), get<DeviceState>().metered, get<AppNetwork>()) }
-    single { TrackerConfig(TrackerClientIds.ANILIST_DESKTOP.takeIf { it.isNotBlank() }?.let { TrackerClient(it, TrackerRedirects.DESKTOP) }, TrackerClientIds.MAL_DESKTOP.takeIf { it.isNotBlank() }?.let { TrackerClient(it, TrackerRedirects.DESKTOP) }, loopback = true) }
+    single {
+        TrackerConfig(
+            mapOf(
+                TrackerService.ANILIST to TrackerClient(TrackerClientIds.ANILIST_DESKTOP, TrackerRedirects.DESKTOP),
+                TrackerService.MAL to TrackerClient(TrackerClientIds.MAL_DESKTOP, TrackerRedirects.DESKTOP),
+            ),
+            loopback = true,
+        )
+    }
 }
