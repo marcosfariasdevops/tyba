@@ -619,4 +619,102 @@ export function telegram(H) {
   };
   ended("Telegram viewer, end · expanded", 20400, false);
   ended("Telegram viewer, end · compact", 20400, true);
+
+  // 12. The person's own API key, asked for once, before the sign-in
+  const GUIDE = [
+    ["Open my.telegram.org", "Sign in with your phone number. The code arrives in your Telegram app."],
+    ["Choose API development tools", "Already made a key there? Use the same one. Each number has only one."],
+    ["Fill in the short form", "Any title without the word Telegram, a short name of letters and digits, and Desktop."],
+    ["Copy the two values here", "They are called api_id and api_hash."],
+  ];
+  const guide = (p, x, y, w, rh) =>
+    GUIDE.forEach(([t, d], i) => {
+      H.rect(p, "step", x, y + i * rh, 32, 32, "secondaryContainer", 16);
+      H.text(p, String(i + 1), x, y + i * rh + 6, 14, 600, "onSecondaryContainer", { w: 32, lh: 20, align: "center" });
+      H.text(p, t, x + 48, y + i * rh, 14, 600, "onSurface", { w: w - 48, lh: 20 });
+      H.text(p, d, x + 48, y + i * rh + 22, 12, 400, "onSurfaceVariant", { w: w - 48, lh: 16 });
+    });
+  const keyField = (p, x, y, w, label, value, note, icon, error) => {
+    const b = H.box(p, "field/" + label, x, y + 24, w, 56, null, 8);
+    line(b, error ? "error" : "outline");
+    H.text(p, label, x, y, 12, 600, error ? "error" : "primary", { lh: 16 });
+    H.text(b, value || "Paste it here", 16, 16, 16, 400, value ? "onSurface" : "onSurfaceVariant", { lh: 24 });
+    H.icon(b, icon, w - 40, 16, 24, "onSurfaceVariant");
+    H.text(p, note, x, y + 86, 12, 400, error ? "error" : "onSurfaceVariant", { w, lh: 16 });
+  };
+  H.I.paste = "M8 5H5v16h14V5h-3M9 3h6v4H9z";
+  H.I.key = "M9 11a4 4 0 1 0 0 8a4 4 0 0 0 0-8zM12 12l8-8M16 8l3 3";
+  const keyForm = (p, x, y, w, state) => {
+    const bad = state === "rejected";
+    keyField(p, x, y, w, "api_id", bad ? "20481234" : "", "Only digits", "paste");
+    const hash = bad ? "Telegram did not accept this pair. Copy both values again." : "32 letters and digits. Treat it like a password.";
+    keyField(p, x, y + 116, w, "api_hash", bad ? "••••••••••••••••" : "", hash, bad ? "eye" : "paste", bad);
+  };
+  const ABOUT = "Tyba uses the Telegram API but is not an official app. The key is yours: it stays on this device, locked, and never syncs.";
+  const TROUBLE = [
+    ["Turn off the VPN and the ad blocker", "The site often refuses a connection from another country than your number."],
+    ["Change the title and the short name", "No spaces or symbols in the short name, 5 to 32 characters."],
+    ["Try another browser, or later", "New accounts may have to wait a few days."],
+  ];
+  const trouble = (p, x, y, w) => {
+    const c = H.box(p, "help", x, y, w, 296, "surfaceContainerHigh", 20);
+    H.text(c, "If the site only says ERROR", 20, 20, 16, 600, "onSurface", { lh: 24 });
+    H.icon(c, "x", w - 44, 20, 24, "onSurfaceVariant");
+    TROUBLE.forEach(([t, d], i) => {
+      H.text(c, t, 20, 60 + i * 76, 14, 600, "onSurface", { w: w - 40, lh: 20 });
+      H.text(c, d, 20, 82 + i * 76, 12, 400, "onSurfaceVariant", { w: w - 40, lh: 16 });
+    });
+  };
+  [
+    ["Telegram key", ""],
+    ["Telegram key, rejected", "rejected"],
+    ["Telegram key, help", "help"],
+  ].forEach(([name, state], k) => {
+    const X = 21760 + k * 1360;
+    {
+      const [, m] = H.sx(name + " · expanded", X, 0, 3);
+      H.icon(m, "back", 24, 24, 24, "onSurface");
+      H.text(m, "Connect Telegram", 64, 18, 28, 600, "onSurface", { lh: 36 });
+      H.text(m, "First, your own Telegram key", 88, 112, 22, 600, "onSurface", { lh: 28 });
+      H.text(m, "You do this once. It is free.", 88, 146, 14, 400, "onSurfaceVariant", { lh: 20 });
+      if (state === "help") trouble(m, 88, 200, 440);
+      else guide(m, 88, 200, 440, 76);
+      H.btn(m, "Open my.telegram.org", 88, 520, 232, 48, "secondaryContainer", "onSecondaryContainer", "open");
+      if (state !== "help") H.btn(m, "The site says ERROR", 328, 520, 184, 48, null, "primary");
+      const c = H.box(m, "key", 640, 112, 448, 456, "surfaceContainer", 28);
+      keyForm(c, 40, 40, 368, state);
+      H.text(c, ABOUT, 40, 284, 12, 400, "onSurfaceVariant", { w: 368, lh: 16 });
+      H.btn(c, "Continue", 40, 360, 368, 56, state === "rejected" ? "primary" : "surfaceContainerHighest", state === "rejected" ? "onPrimary" : "onSurfaceVariant");
+    }
+    {
+      const f = H.sc(name + " · compact", X, 900);
+      H.icon(f, "back", 16, 20, 24, "onSurface");
+      H.text(f, "Your Telegram key", 56, 18, 22, 600, "onSurface", { lh: 28 });
+      if (state === "help") trouble(f, 16, 72, 358);
+      else guide(f, 16, 72, 358, 72);
+      H.btn(f, "Open my.telegram.org", 16, state === "help" ? 380 : 364, 358, 48, "secondaryContainer", "onSecondaryContainer", "open");
+      if (state !== "help") H.btn(f, "The site says ERROR", 16, 412, 358, 40, null, "primary");
+      keyForm(f, 16, 464, 358, state);
+      H.text(f, ABOUT, 16, 700, 12, 400, "onSurfaceVariant", { w: 358, lh: 16 });
+      H.btn(f, "Continue", 16, 772, 358, 56, state === "rejected" ? "primary" : "surfaceContainerHighest", state === "rejected" ? "onPrimary" : "onSurfaceVariant");
+    }
+  });
+  // The connected account, with the key in it
+  const withKey = (p, x, y, w) => {
+    account(p, x, y, w);
+    H.text(p, "API key", x, y + 512, 14, 600, "primary", { lh: 20 });
+    group(p, x, y + 540, w, [["Your Telegram key", "api_id 20481234 · Change or remove", "go"]]);
+  };
+  {
+    const [, m] = H.sx("Telegram account, key · expanded", 25840, 0, 3);
+    H.icon(m, "back", 24, 24, 24, "onSurface");
+    H.text(m, "Telegram", 64, 18, 28, 600, "onSurface", { lh: 36 });
+    withKey(m, 228, 88, 720);
+  }
+  {
+    const f = H.sc("Telegram account, key · compact", 25840, 900);
+    H.icon(f, "back", 16, 20, 24, "onSurface");
+    H.text(f, "Telegram", 56, 18, 22, 600, "onSurface", { lh: 28 });
+    withKey(f, 16, 72, 358);
+  }
 }
