@@ -6,7 +6,7 @@ For sessions with other people, see [Watch together](watch-together.md).
 
 ## Trust
 - Each device has an EC P-256 key and a self-signed certificate; its id is the SHA-256 fingerprint of the public key.
-- On iOS common code writes the identity's certificate (`selfSignedCertificate`) and CryptoKit signs it. The system gets the identity in memory, so its key is in no Keychain item. iOS finds no device by itself yet: a pairing there takes a typed address, a pasted link or the other device's side.
+- On iOS common code writes the identity's certificate (`selfSignedCertificate`) and CryptoKit signs it. The system gets the identity in memory, so its key is in no Keychain item. iOS finds and announces devices through the system's Bonjour daemon (`BonjourDiscovery`), since a multicast socket of its own needs an entitlement Apple grants. `Info.plist` names the service, and iOS asks the person at the first search; after a no, the connection check says so.
 - While the secret store fails ([network.md](network.md#secrets-at-rest)), `OwnIdentity` keeps an identity in memory for the run: its key is never stored in the open, and a sealed identity the store withholds is not replaced. Sync does not start and pairing fails as `PairingFailure.SECRET_STORE`, since a peer would keep a key that is gone after the run; the device card says why. Each use asks the store again, and sync starts once the identity is stored. History, handoff and the refresh lease go on under `device.sync.id`, the public id, which stays in plain text. An identity whose key is lost is replaced.
 - Pairing runs a commit-then-reveal nonce exchange bound to both certificates, and both users confirm the same 6-digit code, so a man in the middle cannot match a code it learns after committing.
 - Pairing with one member joins the whole group: the member list is the `sync_devices` table, and removals are recorded in `sync_removed`.
@@ -93,7 +93,7 @@ sequenceDiagram
     Note over A,B: sync_devices is synced, so the whole group learns of the new device
 ```
 - The pairing dialog shows a QR code of a `tyba://pair` link with every address of this device. Another device pairs by scanning it or by pasting the link into the address field. A scanned link pins the device: pairing succeeds only with the device whose certificate fingerprint is the link's id. The codes are still compared.
-- Android has a Scan QR button in the pairing dialog (CameraX to read frames, ZXing core to decode them; no ML Kit, no Play Services). The camera permission is asked only when the button is tapped, and the camera runs only while the scan screen is open. The button is hidden on a device without a camera and on the desktop. Android also registers the `tyba://pair` link, so a system camera can open it.
+- Android has a Scan QR button in the pairing dialog (CameraX to read frames, ZXing core to decode them; no ML Kit, no Play Services). The camera permission is asked only when the button is tapped, and the camera runs only while the scan screen is open. iOS has the same button and rules, with the system's own code reader (AVFoundation). The button is hidden on a device without a camera and on the desktop. Android and iOS register the `tyba://pair` link, so a system camera can open it.
 - A `tyba://pair` link opened from outside the app shows "Pair with <name> at <address>?" and dials only after the user agrees. A link from the in-app scanner or the address field pairs at once.
 
 How the app treats a link:
@@ -121,7 +121,7 @@ flowchart TD
 Settings > Devices, sync & backup > Check the connection lists, each marked working, warning or failing:
 - whether this device listens, and on which port;
 - its LAN and VPN addresses (a VPN gets a warning that discovery rarely crosses it);
-- whether mDNS runs and how many devices it found;
+- whether mDNS runs, how many devices it found, and on iOS whether the person refused the local network;
 - for each paired device, every address it is dialed at (manual, found, last) with a TLS test: reachable (with ms), refused, timed out, no route, leads back here, another device, or not tyba.
 
 Any typed address can be tested too.
@@ -152,7 +152,7 @@ flowchart TD
 - Failed dials back off per member from 15 s, doubling to 15 min. The backoff resets on a network change, a new mDNS find of that member, a member-list change and Sync now. A dialed session that ends within 30 s in a `Bye` or an error counts as a failed dial; a restart (`Bye("restart")`) does not.
 - While idle (app off screen and nothing playing) pings go every 4 min instead of 30 s and local changes go out every 2 min, or at once when the app becomes active. The desktop never idles.
 - The Android keep-reachable service (see Android below) holds no Wi-Fi lock; the multicast lock is held for 60 s after start and after each network change.
-- Network policy (`device.sync.network`, Android UI): Automatic (default: unmetered networks; over a VPN only members with a manual address are dialed), Only these Wi-Fi networks (a list of names, "Also over VPN" on by default; reading the name needs the location permission, asked only when this choice is picked), or Always. Outside the policy, sync stops: no socket, no mDNS, no locks.
+- Network policy (`device.sync.network`, chosen on Android; iOS follows Automatic): Automatic (default: unmetered networks; over a VPN only members with a manual address are dialed), Only these Wi-Fi networks (a list of names, "Also over VPN" on by default; reading the name needs the location permission, asked only when this choice is picked), or Always. Outside the policy, sync stops: no socket, no mDNS, no locks.
 - Battery saver pauses sync unless the app is on screen.
 - Feed refresh is coordinated by a synced one-row `refresh_lease`: one device refreshes the feed for the group and the others skip their background round. The rule and its diagram are in [Library > Feed refresh](library.md#feed-refresh).
 
@@ -181,6 +181,11 @@ stateDiagram-v2
 - Sync runs while the app is on screen (and a minute after) and before each background new-upload check.
 - The service type is `connectedDevice`, not `dataSync`, which Android 15 limits to 6 hours a day.
 - "Keep this device reachable" (`device.sync.reachable`, off by default) runs a foreground service (`SyncKeepAliveService`, type `connectedDevice`) with a low-priority notification and a Stop action. Turning it on asks the system for the battery-optimisation exemption; settings shows whether it is granted and links to dontkillmyapp.com. The service restarts after a reboot while the switch is on. Outside the network policy it stays with a "Paused" notification.
+
+## iOS
+- Sync and watch together run while the app is on screen or plays, and 20 s after (`OffScreenSync`). Then both close with a goodbye, before iOS suspends the app: it is not reachable until it is opened again, when it listens and dials at once. A peer's dials fail meanwhile and back off.
+- There is no "Keep this device reachable" and no choice of networks: iOS lets no app stay up for it, and gives the Wi-Fi's name only with the location. Settings and their search leave out what only Android can honour (`Setting.androidOnly`).
+- Mobile data and a personal hotspot count as metered, and Low Power Mode as battery saver.
 
 ## Stream relay
 - A paired device can relay one source's traffic when a source blocks this device's address. The relaying device opts in with "Let my devices stream through this one" (`device.sync.relay`, off by default).

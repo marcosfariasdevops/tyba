@@ -8,6 +8,7 @@ struct TybaApp: App {
         WindowGroup {
             // why: Compose lays out around the notch, the home indicator and the keyboard by itself
             ComposeScreen().ignoresSafeArea()
+                .onOpenURL { url in MainViewControllerKt.openLink(link: url.absoluteString) }
         }
     }
 }

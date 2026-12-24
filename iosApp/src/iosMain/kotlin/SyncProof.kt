@@ -10,7 +10,9 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.runCatchingExceptions
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.di.sharedLogicModules
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.DarwinNetworkEngine
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefStore
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.BonjourDiscovery
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.DeviceIdentity
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.Found
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.IosSyncSockets
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.PairingState
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.PeerAddress
@@ -19,6 +21,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.RelayOnPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncService
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.TlsSocket
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.deviceIdOf
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.PairRequest
 import io.ktor.client.request.get
 import kotlin.experimental.ExperimentalNativeApi
 import kotlin.time.Duration.Companion.seconds
@@ -35,6 +38,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.mapNotNull
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
+import kotlinx.coroutines.withTimeoutOrNull
 import okio.IOException
 import okio.Path
 import okio.use
@@ -46,6 +50,12 @@ import platform.UIKit.UIViewController
 private const val HOST = "127.0.0.1"
 private const val TIMEOUT_MILLIS = 5_000
 private const val SHORT_MILLIS = 300
+
+/** What this device announces; the script announces the next one. Nothing listens there. */
+private const val ANNOUNCED_PORT = 49_876
+
+/** The grace, the closing and the script's own pace. */
+private val AWAY = 90.seconds
 
 /** More than a TLS record and a socket buffer hold. */
 private const val LARGE = 3_000_000
@@ -59,24 +69,53 @@ private val WAIT = 60.seconds
 internal class SyncProofPeers(val silent: Int, val java: Int)
 
 /**
- * Proves the TLS sockets of device sync (ADR 0007) between two identities in this process and against Java's, and that two device sync
- * services pair over them, pass a setting and carry each other's requests, for the simulator job of `ios.yml`, which reads the lines it prints.
+ * Proves that the app's links reach it, that Bonjour finds and announces a device, the TLS sockets of device sync (ADR 0007) between two identities in this process and against Java's, and that two device sync
+ * services pair over them, pass a setting and carry each other's requests, and that sync closes off the screen, for the simulator job of `ios.yml`, which reads the lines it prints.
  */
 internal fun syncProofScreen(koin: Koin, peers: SyncProofPeers): UIViewController {
     check(Platform.isDebugBinary) { "only a debug build proves device sync" }
     return ComposeUIViewController {
         LaunchedEffect(Unit) {
             withContext(Dispatchers.IO) {
+                prove("links") { proveLinks() }
+                prove("discovery") { proveDiscovery() }
                 prove("sockets") { proveSockets() }
                 prove("limits") { proveLimits() }
                 prove("probe") { proveProbe(peers.silent) }
                 prove("dial-java") { proveDialsJava(peers.java) }
                 prove("pairing") { provePairing(koin, peers.java) }
-                // why: last, since the script's clients take the listener it leaves open
+                // why: after the rest, since the script's clients take the listener it leaves open
                 prove("java-dials") { proveTakesJava() }
+                // why: last, since the script takes the app off the screen for it
+                prove("off-screen") { proveOffScreen(koin.get()) }
             }
             println("proof: done")
         }
+    }
+}
+
+/** The script opens each link as another app would. */
+private suspend fun proveLinks() {
+    println("proof: waiting for links")
+    val pair = withTimeout(WAIT) { links.pair.first { it != null } }
+    check(pair == PairRequest("tyba://pair?proof=1", scanned = false)) { "the pairing link arrived as $pair" }
+    val watch = withTimeout(WAIT) { links.watch.first { it != null } }
+    check(watch == "tyba://watch?proof=2") { "the watch link arrived as $watch" }
+}
+
+/** The script announces a device at an address of the documentation (RFC 5737), and reads what this one announces. */
+private suspend fun proveDiscovery() {
+    val discovery = BonjourDiscovery()
+    discovery.start("proof-ios", "iOS proof", ANNOUNCED_PORT)
+    try {
+        val found = withTimeoutOrNull(WAIT) { discovery.found.first { l -> l.any { it.deviceId == "proof-mac" } } }.orEmpty()
+        val mac = found.firstOrNull { it.deviceId == "proof-mac" } ?: error("nothing found, refused=${discovery.refused.value}")
+        check(mac == Found("proof-mac", "Mac proof", listOf("192.0.2.7"), ANNOUNCED_PORT + 1)) { "found $mac" }
+        check(found.none { it.deviceId == "proof-ios" }) { "this device found itself" }
+        println("proof: found the announced device")
+        withTimeout(WAIT) { discovery.found.first { l -> l.none { it.deviceId == "proof-mac" } } }
+    } finally {
+        discovery.stop()
     }
 }
 
@@ -175,6 +214,20 @@ private fun proveTakesJava() = IosSyncSockets().tls(DeviceIdentity.generate()).s
     println("proof: java served")
     repeat(2) {
         listener.accept().use { check(runCatching { shakeHands(it) }.isFailure) { "a client with no certificate or an old TLS got in" } }
+    }
+}
+
+/** The script opens another app and, once this one says that it closed, comes back to it. */
+private suspend fun proveOffScreen(sync: SyncService) {
+    sync.start()
+    try {
+        withTimeout(WAIT) { sync.boundPort.first { it != null } }
+        println("proof: listening until it leaves")
+        withTimeout(AWAY) { sync.boundPort.first { it == null } }
+        println("proof: closed off the screen")
+        withTimeout(AWAY) { sync.boundPort.first { it != null } }
+    } finally {
+        sync.stop()
     }
 }
 

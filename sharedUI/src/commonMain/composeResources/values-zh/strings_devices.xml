@@ -72,6 +72,8 @@
     <string name="check_qemu_nat_hint">这看起来是 QEMU 用户模式网络。其他设备无法连接此地址。请从本设备发起配对，或为虚拟机使用桥接网络。</string>
     <string name="check_discovery_off">设备发现未运行</string>
     <string name="check_discovery_off_hint">此网络不允许，请改为输入地址。</string>
+    <string name="check_local_network_refused">Tyba 无权使用本地网络</string>
+    <string name="check_local_network_refused_hint">请在“设置”›“隐私与安全性”›“本地网络”中允许。在此之前，此设备找不到其他设备，也无法在你的网络中连接它们。</string>
     <string name="check_discovery_none">尚未在此网络上找到设备</string>
     <string name="check_discovery_none_hint">VPN、访客网络或阻止组播的路由器会让设备互相不可见。输入地址仍然有效。</string>
     <string name="check_discovery_found">设备发现正常：找到 %1$s 台</string>
