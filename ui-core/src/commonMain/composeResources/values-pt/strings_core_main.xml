@@ -26,6 +26,7 @@
     <string name="layout_grid">Grade</string>
     <string name="layout_columns_title">Colunas</string>
     <string name="layout_fit">Ajusta à largura da janela</string>
+    <string name="layout_title">Layout</string>
     <string name="layout_list">Lista</string>
     <string name="common_move_up">Mover para cima</string>
     <string name="common_move_down">Mover para baixo</string>

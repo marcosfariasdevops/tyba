@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -50,6 +51,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.movableContentOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -69,6 +71,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ItemKind
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.FeedDensity
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.LayoutScreen
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.DeviceState
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.FeedItem
@@ -144,7 +147,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.Sizes
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SourceRecovery
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Spacing
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Terms
-import io.gitlab.marcosfariasdev.tyba.sharedui.core.ViewAction
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.WorkGroupCard
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.WorkGroupUi
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.atLeastExpanded
@@ -164,6 +166,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.metaLine
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.pagedTail
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberBarScroll
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberBarSearch
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberSearchToggle
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberSkeletonDelay
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.rowRule
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.sectionHeader
@@ -238,6 +241,14 @@ private const val LOAD_AHEAD = 40
 
 private const val LOADING_CARDS = 12
 
+/** The narrowest pane whose bar holds the media chips beside Recent and Inbox. */
+private val OneLineBar = 1000.dp
+
+/** The widest pane, at the normal font size, whose bar has room for no more than three icons after Recent and Inbox. */
+private val TightBar = 480.dp
+
+private const val LARGE_FONT = 1.5f
+
 /**
  * The Feed destination (docs/ui.md): the subscriptions' items by day, filtered by the media chips, the filter editor and the search,
  * beside the Inbox of pending groups, all [viewModel]'s; an item's tap
@@ -251,6 +262,7 @@ internal fun FeedScreen(onPlay: (PlayItem) -> Unit, onOpenSubscriptions: () -> U
     val extensions = koinInject<ExtensionRepository>()
     val device = koinInject<DeviceState>()
     val search = rememberBarSearch(viewModel.query, viewModel::search)
+    val searching = rememberSearchToggle(search)
     val pending by viewModel.inboxBadge.collectAsStateWithLifecycle(0)
     val inbox = state.mode == FeedMode.INBOX
     val saved by viewModel.savedViews.collectAsStateWithLifecycle()
@@ -412,6 +424,24 @@ internal fun FeedScreen(onPlay: (PlayItem) -> Unit, onOpenSubscriptions: () -> U
     )
     val showTypes = !state.kind.isFamily
     var tap by rememberFilterTap(filtersOpen)
+    // why: staged like the filters beside it; a media chip picked meanwhile can change which of the two layouts the panel sets
+    var layoutDraft by remember(filtersOpen, comics) { mutableStateOf<FeedDensity?>(null) }
+    var listWidth by remember { mutableStateOf(0.dp) }
+    val applyEditor: () -> Unit = {
+        layoutDraft?.let { if (comics) viewModel.setComicsDensity(it) else viewModel.setDensity(it) }
+        viewModel.applyDraft()
+    }
+    val resetEditor: () -> Unit = {
+        layoutDraft = FeedDensity.AUTO
+        viewModel.resetDraft()
+    }
+    // why: the pane that opens narrows the list and moves the icon to the second line, and one icon is what takes the focus back when it closes
+    val filterAction = remember { movableContentOf<Int, Boolean, () -> Unit> { count, open, toggle -> FeedFilterAction(count, open, toggle) } }
+    val viewPanel: @Composable ColumnScope.() -> Unit = {
+        // why: the Inbox is a list of its own, so the layouts belong to Recent
+        val layout = if (inbox) null else FeedLayoutChoice(if (comics) LayoutScreen.FEED_COMICS else LayoutScreen.FEED, layoutDraft ?: density, listWidth) { layoutDraft = it }
+        FeedViewPanel(views, layout, applyEditor)
+    }
     val editor: @Composable () -> Unit = { FeedFilterPanel(staged, narrowing, tap, showTypes, frequencies, viewModel::inspect, ::edit) }
     val margin = LocalShell.current.window.windowMargin
     // why: only the pane beside the list has edges of its own; alone, the list fills the card the shell draws
@@ -421,41 +451,57 @@ internal fun FeedScreen(onPlay: (PlayItem) -> Unit, onOpenSubscriptions: () -> U
         BoxWithConstraints(Modifier.fillMaxSize()) {
             // why: the bar, the chips and the grid sit in the main pane, so their layout follows the pane's own width
             val width = maxWidth
-            val scroll = rememberBarScroll(BarKind.Search, FeedRoute)
+            SideEffect(width) { listWidth = width }
+            val scroll = rememberBarScroll(if (searching.open) BarKind.Search else BarKind.Small, FeedRoute)
+            // why: the bar holds the media chips while the pane has room for both, and an open search takes their place in it
+            val roomy = width >= OneLineBar
+            val chipsInBar = roomy && !searching.open
+            val fontScale = LocalDensity.current.fontScale
+            // why: Recent, Inbox and three icons are what a phone's bar has room for, so what is rarer waits in the overflow
+            val tight = width < TightBar * fontScale
+            val toggleEditor = { if (filtersOpen) viewModel.cancelDraft() else viewModel.openEditor() }
+            val chips: @Composable (Dp) -> Unit = { start ->
+                FeedMediaChips(
+                    choices = state.mediaChoices,
+                    chip = typedFamily?.let { MediaChipState.Single(it) } ?: state.mediaChip,
+                    onPickMedia = viewModel::pickMedia,
+                    onEdit = toggleEditor,
+                    // why: a highlight's scope is a mix of its own, whatever the picks it stands in for
+                    shownMedia = if (state.highlight != null && inbox) 0 else state.selection.toFacetSelection().shownMedia,
+                    startMargin = start,
+                )
+            }
             Column(Modifier.fillMaxSize()) {
                 val toSources = stringResource(Res.string.feed_search_sources)
                 AppBar(
                     stringResource(CoreRes.string.nav_feed),
                     scroll = scroll,
+                    lead = {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            FeedModeButtons(state.mode, pending, viewModel::selectMode)
+                            if (chipsInBar) {
+                                Box(Modifier.weight(1f).padding(horizontal = Spacing.lg)) {
+                                    if (subs == null) {
+                                        ChipBarSkeleton(icon = false)
+                                    } else if (subs.isNotEmpty()) {
+                                        chips(0.dp)
+                                    }
+                                }
+                            }
+                        }
+                    },
                     filters = {
                         Column {
-                            FeedModeTabs(state.mode, pending, viewModel::selectMode)
-                            if (subs == null) {
-                                ChipBarSkeleton()
-                            } else if (subs.isNotEmpty()) {
-                                FeedQuickRow(
-                                    choices = state.mediaChoices,
-                                    chip = typedFamily?.let { MediaChipState.Single(it) } ?: state.mediaChip,
-                                    onPickMedia = viewModel::pickMedia,
-                                    // why: a highlight's scope is a mix of its own, whatever the picks it stands in for
-                                    shownMedia = if (state.highlight != null && inbox) 0 else state.selection.toFacetSelection().shownMedia,
-                                    applied = applied.size,
-                                    filtersOpen = filtersOpen,
-                                    onToggleFilters = { if (filtersOpen) viewModel.cancelDraft() else viewModel.openEditor() },
-                                    views = views,
-                                    // why: the Inbox is a list of its own, so the View button's layouts belong to Recent
-                                    layout = if (inbox) {
-                                        null
-                                    } else {
-                                        {
-                                            if (comics) {
-                                                ViewAction(LayoutScreen.FEED_COMICS, density, width, viewModel::setComicsDensity)
-                                            } else {
-                                                ViewAction(LayoutScreen.FEED, density, width, viewModel::setDensity)
-                                            }
-                                        }
-                                    },
-                                )
+                            if (!chipsInBar && subs == null) {
+                                ChipBarSkeleton(icon = !roomy, Modifier.fillMaxWidth().padding(horizontal = margin))
+                            } else if (!chipsInBar && !subs.isNullOrEmpty()) {
+                                // why: an icon button is 48dp around a 24dp icon, so this puts the icon under the last one of the bar
+                                Row(Modifier.fillMaxWidth().padding(end = (margin - 12.dp).coerceAtLeast(0.dp)), verticalAlignment = Alignment.CenterVertically) {
+                                    Box(Modifier.weight(1f)) { chips(margin) }
+                                    if (!roomy) filterAction(applied.size, filtersOpen, toggleEditor)
+                                }
+                            }
+                            if (!subs.isNullOrEmpty()) {
                                 FeedActiveFilters(
                                     applied = applied,
                                     installed = installed,
@@ -463,6 +509,7 @@ internal fun FeedScreen(onPlay: (PlayItem) -> Unit, onOpenSubscriptions: () -> U
                                     subscriptions = subs,
                                     onRemove = viewModel::removeApplied,
                                     onClear = viewModel::clearApplied,
+                                    view = views,
                                 )
                                 SavedViewNotice(saved)
                             }
@@ -471,12 +518,27 @@ internal fun FeedScreen(onPlay: (PlayItem) -> Unit, onOpenSubscriptions: () -> U
                     search = search.spec(
                         stringResource(Res.string.feed_search),
                         trailing = if (searched.isEmpty()) null else ({ IconAction(Icons.Default.TravelExplore, toSources, { onSearchSources(searched) }, tint = MaterialTheme.colorScheme.primary) }),
+                        toggle = searching,
                     ),
                 ) {
+                    if (roomy && !subs.isNullOrEmpty()) filterAction(applied.size, filtersOpen, toggleEditor)
                     SfwAction(state.sfw, viewModel::setSfw)
-                    BarAction(Icons.Outlined.Subscriptions, stringResource(CoreRes.string.nav_subscriptions), onOpenSubscriptions)
-                    if (refreshing) BarAction(Icons.Default.Stop, stringResource(Res.string.feed_stop), viewModel::stopRefresh)
+                    val subscriptionsWait = tight && (state.sfw.on || fontScale >= LARGE_FONT)
+                    if (!subscriptionsWait) BarAction(Icons.Outlined.Subscriptions, stringResource(CoreRes.string.nav_subscriptions), onOpenSubscriptions)
+                    if (refreshing && !tight) BarAction(Icons.Default.Stop, stringResource(Res.string.feed_stop), viewModel::stopRefresh)
                     OverflowAction { close ->
+                        if (subscriptionsWait) {
+                            OverflowItem(stringResource(CoreRes.string.nav_subscriptions), Icons.Outlined.Subscriptions) {
+                                close()
+                                onOpenSubscriptions()
+                            }
+                        }
+                        if (refreshing && tight) {
+                            OverflowItem(stringResource(Res.string.feed_stop), Icons.Default.Stop) {
+                                close()
+                                viewModel.stopRefresh()
+                            }
+                        }
                         // why: a pull refreshes what is due, and a mouse cannot pull; the desktop's shortcut refreshes all
                         if (LocalDesktop.current) {
                             OverflowItem(stringResource(Res.string.feed_refresh), Icons.Default.Refresh, enabled = !refreshing) {
@@ -813,11 +875,12 @@ internal fun FeedScreen(onPlay: (PlayItem) -> Unit, onOpenSubscriptions: () -> U
                     "feed",
                     tap,
                     { tap = it },
-                    onApply = viewModel::applyDraft,
-                    onReset = viewModel::resetDraft,
+                    onApply = applyEditor,
+                    onReset = resetEditor,
                     onCancel = viewModel::cancelDraft,
                     margin = PaddingValues(),
                     shape = paneShape,
+                    intro = viewPanel,
                 ) { editor() }
             } else {
                 Surface(Modifier.fillMaxSize(), shape = paneShape) {
@@ -839,9 +902,10 @@ internal fun FeedScreen(onPlay: (PlayItem) -> Unit, onOpenSubscriptions: () -> U
             "feed",
             tap,
             { tap = it },
-            onApply = viewModel::applyDraft,
-            onReset = viewModel::resetDraft,
+            onApply = applyEditor,
+            onReset = resetEditor,
             onCancel = viewModel::cancelDraft,
+            intro = viewPanel,
         ) { editor() }
     }
     state.inspecting?.let { target ->

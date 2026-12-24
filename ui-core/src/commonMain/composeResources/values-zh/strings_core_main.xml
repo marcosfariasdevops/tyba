@@ -26,6 +26,7 @@
     <string name="layout_grid">网格</string>
     <string name="layout_columns_title">列数</string>
     <string name="layout_fit">随窗口宽度调整</string>
+    <string name="layout_title">布局</string>
     <string name="layout_list">列表</string>
     <string name="common_move_up">上移</string>
     <string name="common_move_down">下移</string>
