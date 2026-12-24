@@ -79,6 +79,9 @@ class TorrentContentTest {
         // The same name in two seasons: the one in the subtitle's folder
         val seasons = content("S1/01.mkv", "S2/01.mkv", "S2/01.en.srt")
         assertEquals(listOf("S2/01.mkv"), seasons.entries.filter { it.subtitles.isNotEmpty() }.map { it.file.path })
+        // Two videos of one name: the first in the list
+        val twins = content("film.mkv", "film.mp4", "film.srt")
+        assertEquals(listOf("film.mkv"), twins.entries.filter { it.subtitles.isNotEmpty() }.map { it.file.path })
         // why: with one video there is nothing to confuse a subtitle with
         assertEquals(1, content("Film/film.mkv", "Film/Subs/English.srt").entries.single().subtitles.size)
     }

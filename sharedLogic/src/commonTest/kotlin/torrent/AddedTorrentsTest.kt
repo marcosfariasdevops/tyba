@@ -1,9 +1,9 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.torrent
 
 import app.cash.turbine.test
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.DefaultDispatcher
 import io.gitlab.marcosfariasdev.tyba.testing.testGraph
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
@@ -31,7 +31,7 @@ class AddedTorrentsTest {
     )
     private val graph = testGraph(torrentEngine = engine)
 
-    private fun added(patience: Duration = 1.minutes) = AddedTorrents(graph.db, graph.get(), { 5L }, graph.scope, Dispatchers.Default, patience)
+    private fun added(patience: Duration = 1.minutes) = AddedTorrents(graph.db, graph.get(), { 5L }, graph.scope, graph.get(DefaultDispatcher), patience)
 
     private fun test(on: Boolean = true, block: suspend CoroutineScope.() -> Unit): Unit = runBlocking {
         graph.prefs.set(TorrentsOnPref, on)
@@ -73,7 +73,7 @@ class AddedTorrentsTest {
         }
         val graph = testGraph(torrentEngine = silent)
         graph.prefs.set(TorrentsOnPref, true)
-        val added = AddedTorrents(graph.db, graph.get(), { 5L }, graph.scope, Dispatchers.Default, 50.milliseconds)
+        val added = AddedTorrents(graph.db, graph.get(), { 5L }, graph.scope, graph.get(DefaultDispatcher), 50.milliseconds)
         added.add(link)
         added.torrent(link.id).test {
             assertEquals(TorrentSearch.IDLE, awaitItem()?.search)
@@ -148,7 +148,7 @@ class AddedTorrentsTest {
         val files = (1..10_050).associate { "x/$it.jpg" to ByteArray(0) } + ("x/film.mkv" to ByteArray(1))
         val graph = testGraph(torrentEngine = FakeTorrentEngine(listOf(FakeTorrentContent(link.id, setOf(TorrentSource.File(many)), files))))
         graph.prefs.set(TorrentsOnPref, true)
-        val added = AddedTorrents(graph.db, graph.get(), { 5L }, graph.scope, Dispatchers.Default)
+        val added = AddedTorrents(graph.db, graph.get(), { 5L }, graph.scope, graph.get(DefaultDispatcher))
         added.add(many)
         val content = assertNotNull(added.torrent(link.id).first()?.content)
         assertEquals("x/film.mkv", content.entries.single().file.path)
