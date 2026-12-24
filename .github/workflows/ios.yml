@@ -2,17 +2,11 @@ name: ios
 
 # Builds the iOS app: the Kotlin framework of :iosApp, which only links on macOS, the Swift app around it for the simulator and for a device,
 # and a start on a simulator with a screenshot. The .ipa is not signed, so it installs only through a tool that signs it with the user's own
-# certificate and profile; the simulator's app is signed ad hoc, which takes no certificate. release.yml calls it with upload, which builds the
-# .ipa alone and attaches it to the tag's GitHub release. A pull request into dev that changes iOS code or what this workflow runs starts it,
+# certificate and profile; the simulator's app is signed ad hoc, which takes no certificate. release.yml starts it on the tag with upload, which
+# builds the .ipa alone and attaches it to the tag's GitHub release. A pull request into dev that changes iOS code or what this workflow runs starts it,
 # and so does each night on which something the iOS app is built from changed on dev; it also runs by hand (`gh workflow run ios.yml --ref
 # <branch>`). No gate waits for it, since macOS runners are few; the gate's ios job compiles the Kotlin on Linux.
 on:
-  workflow_call:
-    inputs:
-      upload:
-        description: Build the .ipa alone and attach it to the GitHub release of the tag that runs the caller
-        type: boolean
-        default: false
   # why: only what no other check covers: common code compiles for iOS in the gate and is proved at night. A pull request into a milestone branch
   # runs the light gate (ADR 0024), and the milestone's pull request into dev runs this. GitHub matches paths against
   # the first 300 changed files alone, so a larger one can miss it, and the night after its merge runs this then
@@ -29,6 +23,11 @@ on:
   schedule:
     - cron: '30 6 * * *'
   workflow_dispatch:
+    inputs:
+      upload:
+        description: On a tag, build the .ipa alone and attach it to the tag's GitHub release
+        type: boolean
+        default: false
 
 # why: macOS runners are few, and a newer push makes the older app moot; a run on a tag, which is a release's, is never cancelled
 concurrency:
@@ -241,7 +240,7 @@ jobs:
   upload:
     needs: app
     # why: plan is skipped in a release, and without a status function that would skip this job as well
-    if: ${{ !cancelled() && inputs.upload && needs.app.result == 'success' }}
+    if: ${{ !cancelled() && inputs.upload && github.ref_type == 'tag' && needs.app.result == 'success' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     permissions:
