@@ -24,7 +24,9 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.OkHttpNetworkEngine
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.SocketLoopbackProxies
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.SocketLoopbackSocks
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.Tunnel
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.FileServer
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.PlayerEngine
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.SocketFileServer
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.secrets.SecretVault
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.JsseSyncSockets
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncHost
@@ -66,6 +68,7 @@ internal fun desktopModule(scope: CoroutineScope, appVersion: suspend () -> Stri
     single<LoopbackProxies> { SocketLoopbackProxies(get()) }
     // why: a factory, since who opens one also closes it with its connections, and torrents and Telegram do not share a run
     factory<LoopbackSocks> { SocketLoopbackSocks(get<AppNetwork>()::dialLikeApp) }
+    single<FileServer> { SocketFileServer() }
     single<Tunnel> { desktopTunnel(get()) }
     single { ProxyBridge(get(), get()) }
     single { DesktopPlayerPlatform(scope, window = window, network = get(), proxy = get<ProxyBridge>()::url) } bind PlayerPlatform::class
