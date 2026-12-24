@@ -155,9 +155,9 @@ class PlayerPanesTest : UiTest() {
     @Test fun theaterHidesThePanelAndLeavingItBringsItBack() = runComposeUiTest(1300, 900) {
         player()
         onNodeWithTag("player-panel").assertExists()
-        // Theater is a switch in the options menu (docs/player.md), which stays open after a switch flips
+        // Theater is a switch in the options panel (docs/player.md), which stays open after a switch flips
         fun theater() {
-            if (onAllNodesWithText("Theater").fetchSemanticsNodes().isEmpty()) onNodeWithContentDescription("Settings").performClick()
+            if (onAllNodesWithText("Theater").fetchSemanticsNodes().isEmpty()) onNodeWithContentDescription("Options").performClick()
             waitForIdle()
             onNodeWithText("Theater").performClick()
             waitForIdle()
