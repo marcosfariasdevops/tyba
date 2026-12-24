@@ -173,6 +173,7 @@ import java.io.File
 import java.nio.file.Files
 import javax.imageio.ImageIO
 import kotlin.test.Test
+import kotlin.time.Duration.Companion.seconds
 
 private const val NOW = 1_760_000_000_000L
 
@@ -240,27 +241,8 @@ class ScreenshotTest {
 
     private var focus: FocusManager? = null
 
-    // why: thumbnails load on IO threads and then cross-fade on the real clock, and a frame still waiting for an image looks settled, so a
-    // screen is taken only after a floor of real time and then once eight frames in a row are the same.
-    private fun ComposeUiTest.settle(what: String = "") {
-        var last = 0
-        var same = 0
-        val floor = System.nanoTime() + 1_000_000_000L
-        val end = System.nanoTime() + 12_000_000_000L
-        while ((same < 8 || System.nanoTime() < floor) && System.nanoTime() < end) {
-            Thread.sleep(100)
-            // why: a focused search field blinks its caret on the animation clock, so no two frames match
-            runOnUiThread { focus?.clearFocus(force = true) }
-            mainClock.advanceTimeBy(300)
-            waitForIdle()
-            val img = onAllNodes(isRoot()).onFirst().captureToImage()
-            val pixels = IntArray(img.width * img.height).also { img.readPixels(it) }
-            val sig = pixels.contentHashCode()
-            if (sig == last) same++ else same = 0
-            last = sig
-        }
-        check(same >= 8) { "the screen $what never stopped changing" }
-    }
+    // why: a focused search field blinks its caret on the animation clock, so no two frames match
+    private fun ComposeUiTest.settle(what: String = "") = settle(what, 12.seconds) { focus?.clearFocus(force = true) }
 
     private fun shot(width: Width, dark: Boolean, name: String, seedMore: suspend (TestGraph, Thumbs) -> Unit = { _, _ -> }, dp: Int = width.dp, steps: ComposeUiTest.() -> Unit = {}) {
         val thumbs = Thumbs(File(work, "thumbs"))
