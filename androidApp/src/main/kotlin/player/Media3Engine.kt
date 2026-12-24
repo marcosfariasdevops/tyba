@@ -60,6 +60,8 @@ import okhttp3.Interceptor
 import okhttp3.OkHttpClient
 import okhttp3.Response
 import java.io.File
+import java.net.Proxy
+import java.time.Duration
 import kotlin.math.roundToInt
 
 private const val NORMALIZE_GAIN_MILLIBELS = 600
@@ -102,6 +104,19 @@ private class WebViewSessionRedirectInterceptor(
         }
     }
 }
+
+/** The client for what the app's file server at [origin] serves: straight to it, and to no other address. */
+internal fun servedClient(origin: String): OkHttpClient = OkHttpClient.Builder()
+    .proxy(Proxy.NO_PROXY)
+    .followRedirects(false)
+    // why: the bytes of a file that is still arriving can take minutes
+    .readTimeout(Duration.ZERO)
+    .addInterceptor { chain ->
+        val url = chain.request().url.toString()
+        if (!url.startsWith("$origin/")) throw java.io.IOException("a served file names another address")
+        chain.proceed(chain.request())
+    }
+    .build()
 
 /** The Android engine on Media3, fetching through [network] or the stream's relay. */
 @OptIn(UnstableApi::class)
@@ -321,16 +336,19 @@ class Media3Engine(private val context: Context, private val network: AppNetwork
         cueGeneration++
         _cues.value = emptyList()
         val explicit = explicitRequestHeaders(source.headers)
-        val http = OkHttpDataSource.Factory(sessionMediaClient(network.okHttp(source.relay), source.headers)).setDefaultRequestProperties(explicit)
+        val client = source.servedBy?.let(::servedClient) ?: sessionMediaClient(network.okHttp(source.relay), source.headers)
+        val http = OkHttpDataSource.Factory(client).setDefaultRequestProperties(explicit)
         explicit.entries.firstOrNull { it.key.equals("User-Agent", true) }?.let { http.setUserAgent(it.value) }
         val upstream = mediaUpstream(context, http)
         val factory = DefaultMediaSourceFactory(upstream)
         val video = !source.live && !source.audioOnly
         val progressive = video && source.kind == StreamKind.PROGRESSIVE
         segmented = video && (source.kind == StreamKind.HLS || source.kind == StreamKind.DASH) && isWebUrl(source.url)
-        preview = if (progressive) PreviewSource.Stream(source.url) else null
+        // why: a served file is on the disk already, so it does not go through the playback cache, which the preview reads
+        val cached = progressive && source.servedBy == null
+        preview = if (cached) PreviewSource.Stream(source.url) else null
         val videoFactory = when {
-            progressive && isWebUrl(source.url) -> DefaultMediaSourceFactory(
+            cached && isWebUrl(source.url) -> DefaultMediaSourceFactory(
                 CacheDataSource.Factory().setCache(cache).setUpstreamDataSourceFactory(upstream).setFlags(CacheDataSource.FLAG_IGNORE_CACHE_ON_ERROR),
             )
 

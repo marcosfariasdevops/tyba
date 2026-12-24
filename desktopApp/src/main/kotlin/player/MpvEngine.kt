@@ -223,7 +223,8 @@ class MpvEngine internal constructor(
         val mpvHeaders = if (sessionBridge == null) explicitRequestHeaders(source.headers) else emptyMap()
         val (ua, others) = headerArgs(mpvHeaders)
         // why: mpv opens the entries of the playlists it reads itself (PLS and others the bridge does not rewrite), so the bridge is its proxy too
-        set("http-proxy", sessionBridge?.origin ?: source.relay?.url ?: proxy().orEmpty())
+        // The app's file server is one for the same reason
+        set("http-proxy", sessionBridge?.origin ?: source.servedBy ?: source.relay?.url ?: proxy().orEmpty())
         set("user-agent", ua ?: "")
         cmd("change-list http-header-fields clr \"\"")
         others.forEach { cmd("change-list http-header-fields append ${quoted(it)}") }
