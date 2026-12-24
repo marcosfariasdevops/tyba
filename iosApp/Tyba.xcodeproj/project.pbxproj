@@ -14,6 +14,7 @@
 		7B0000000000000000000020 /* Tyba.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Tyba.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		7B0000000000000000000021 /* TybaApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TybaApp.swift; sourceTree = "<group>"; };
 		7B0000000000000000000022 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
+		7B0000000000000000000024 /* Simulator.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = Simulator.entitlements; sourceTree = "<group>"; };
 		7B0000000000000000000023 /* libmpv.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = libmpv.xcconfig; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
@@ -41,6 +42,7 @@
 			children = (
 				7B0000000000000000000021 /* TybaApp.swift */,
 				7B0000000000000000000022 /* Info.plist */,
+				7B0000000000000000000024 /* Simulator.entitlements */,
 				7B0000000000000000000023 /* libmpv.xcconfig */,
 			);
 			path = Tyba;

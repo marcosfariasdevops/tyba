@@ -1,8 +1,8 @@
 name: ios
 
 # Builds the iOS prototype (#1625): the Kotlin framework of :iosApp, which only links on macOS, the Swift app around it for the simulator and
-# for a device, and a start on a simulator with a screenshot. Nothing is signed, so the .ipa installs only through a tool that signs it with the
-# user's own certificate. No gate waits for it: it runs by hand, and on a pull request that changes the shell or this file.
+# for a device, and a start on a simulator with a screenshot. The .ipa is not signed, so it installs only through a tool that signs it with the
+# user's own certificate and profile; the simulator's app is signed ad hoc, which takes no certificate. No gate waits for it: it runs by hand, and on a pull request that changes the shell or this file.
 on:
   workflow_dispatch:
   pull_request:
@@ -74,8 +74,14 @@ jobs:
         env:
           SDK: ${{ matrix.sdk }}
         run: |
+          signing=(CODE_SIGNING_ALLOWED=NO)
+          # why: the Keychain asks for an access group (-34018 without one). A device's app gets one from the profile it is signed with; the
+          # simulator's reads it from its binary, where Xcode links it only when it signs, and an ad hoc signature needs no team
+          if [ "$SDK" = iphonesimulator ]; then
+            signing=(CODE_SIGN_STYLE=Manual CODE_SIGN_IDENTITY=- CODE_SIGN_ENTITLEMENTS=Tyba/Simulator.entitlements)
+          fi
           xcodebuild build -project iosApp/Tyba.xcodeproj -target Tyba -configuration Debug -sdk "$SDK" \
-            SYMROOT="$RUNNER_TEMP/xcode" OBJROOT="$RUNNER_TEMP/xcode/obj" CODE_SIGNING_ALLOWED=NO
+            SYMROOT="$RUNNER_TEMP/xcode" OBJROOT="$RUNNER_TEMP/xcode/obj" "${signing[@]}"
           mkdir -p dist
           app=$RUNNER_TEMP/xcode/Debug-$SDK/Tyba.app
           ls -la "$app"
@@ -91,8 +97,14 @@ jobs:
           cp -R "$APP" "$RUNNER_TEMP/ipa/Payload/"
           (cd "$RUNNER_TEMP/ipa" && zip -qry "$GITHUB_WORKSPACE/dist/tyba-unsigned.ipa" Payload)
           ls -la dist
-      - name: simulator
+      # why: a step of its own that stops nothing: without the group the app still starts and plays, and only its secrets fail
+      - name: entitlements
         if: ${{ matrix.sdk == 'iphonesimulator' }}
+        run: |
+          codesign -d -vv "$APP" || echo "the app carries no signature"
+          python3 scripts/ios/entitlements.py "$APP/Tyba" "$BUNDLE_ID"
+      - name: simulator
+        if: ${{ !cancelled() && matrix.sdk == 'iphonesimulator' && env.APP != '' }}
         run: |
           xcrun simctl list runtimes
           udid=$(xcrun simctl list devices available -j | jq -r '[.devices | to_entries[] | select(.key | test("SimRuntime.iOS-")) | .key as $os
@@ -102,8 +114,11 @@ jobs:
           xcrun simctl boot "$udid"
           xcrun simctl bootstatus "$udid"
           xcrun simctl install "$udid" "$APP"
+          echo "INSTALLED=true" >> "$GITHUB_ENV"
+      # why: macOS runs are long, so start, playback and extension each run and report once the app is installed, whatever the others said;
+      # the job fails when any of them does
       - name: start
-        if: ${{ matrix.sdk == 'iphonesimulator' }}
+        if: ${{ !cancelled() && env.INSTALLED == 'true' }}
         run: |
           launched=$(xcrun simctl launch --stdout="$GITHUB_WORKSPACE/dist/stdout.log" --stderr="$GITHUB_WORKSPACE/dist/stderr.log" "$UDID" "$BUNDLE_ID")
           echo "$launched"
@@ -116,11 +131,11 @@ jobs:
           if grep -n -A 12 '^tyba: uncaught' dist/stdout.log; then echo "the app started with an error nobody caught" >&2; exit 1; fi
       # why: after the start, whose app it replaces; it prints its own output when it fails
       - name: playback
-        if: ${{ matrix.sdk == 'iphonesimulator' }}
+        if: ${{ !cancelled() && env.INSTALLED == 'true' }}
         run: sh scripts/ios/proof.sh "$UDID" "$BUNDLE_ID" "$GITHUB_WORKSPACE/dist"
       # why: the address filter lets names such as localhost through, so its proof needs names that look public and lead to this machine
       - name: extension
-        if: ${{ !cancelled() && matrix.sdk == 'iphonesimulator' && env.UDID != '' }}
+        if: ${{ !cancelled() && env.INSTALLED == 'true' }}
         run: |
           address=$(ipconfig getifaddr en0)
           printf '127.0.0.1 loopback.tyba-proof.example\n%s private.tyba-proof.example\n' "$address" | sudo tee -a /etc/hosts
