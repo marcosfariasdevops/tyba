@@ -68,6 +68,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.ThisDevice
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.syncModule
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.titles.TitlesReload
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.titles.titlesModule
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.torrent.torrentModule
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.LoopbackRedirects
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.SocketLoopbackRedirects
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.TrackerLogin
@@ -214,6 +215,7 @@ public fun TestGraph(
                 syncModule,
                 watchModule,
                 networkModule,
+                torrentModule,
                 trackersModule,
                 integrationsModule,
                 titlesModule,

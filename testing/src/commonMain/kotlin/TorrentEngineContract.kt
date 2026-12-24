@@ -2,12 +2,15 @@ package io.gitlab.marcosfariasdev.tyba.sharedlogic.torrent
 
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.files.systemFileSystem
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.runBlocking
-import kotlinx.coroutines.withTimeout
+import kotlinx.coroutines.test.TestResult
+import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import okio.ByteString
 import okio.FileSystem
@@ -15,7 +18,6 @@ import okio.IOException
 import okio.Path
 import kotlin.random.Random
 import kotlin.random.nextULong
-import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
@@ -51,12 +53,21 @@ public abstract class TorrentEngineContract {
     /** How long a blocked engine is watched for bytes that must not come. */
     protected open val quiet: Duration = 200.milliseconds
 
-    @AfterTest fun stopAndClean(): Unit = runBlocking {
-        started.forEach { it.stop() }
-        systemFileSystem().deleteRecursively(folder)
-    }
+    /** Runs after each test, once its engines stopped. */
+    protected open fun cleanUp(): Unit = Unit
 
-    private fun test(block: suspend () -> Unit) = runBlocking { withTimeout(60.seconds) { block() } }
+    // why: on Dispatchers.Default the delays and timeouts are real, not the virtual ones of runTest, since the engine's threads do not follow those
+    private fun test(block: suspend () -> Unit): TestResult = runTest(timeout = 60.seconds) {
+        withContext(Dispatchers.Default) {
+            try {
+                block()
+            } finally {
+                withContext(NonCancellable) { started.forEach { it.stop() } }
+                systemFileSystem().deleteRecursively(folder)
+                cleanUp()
+            }
+        }
+    }
 
     private suspend fun started(route: TorrentRoute = TorrentRoute.Direct): TorrentEngine = engine().also {
         started += it
@@ -79,7 +90,7 @@ public abstract class TorrentEngineContract {
         return into.copyOf(got)
     }
 
-    @Test fun aLinkAndAFileOpenTheSameTorrent(): Unit = test {
+    @Test fun aLinkAndAFileOpenTheSameTorrent(): TestResult = test {
         for (source in listOf(link, file)) {
             val engine = started()
             val torrent = engine.open(source)
@@ -89,20 +100,20 @@ public abstract class TorrentEngineContract {
         }
     }
 
-    @Test fun openingAnOpenTorrentReturnsIt(): Unit = test {
+    @Test fun openingAnOpenTorrentReturnsIt(): TestResult = test {
         val engine = started()
         val torrent = engine.open(link)
         assertSame(torrent, engine.open(link))
         assertSame(torrent, engine.open(file))
     }
 
-    @Test fun whatIsNotATorrentFailsAsIo(): Unit = test {
+    @Test fun whatIsNotATorrentFailsAsIo(): TestResult = test {
         val engine = started()
         assertFailsWith<IOException> { engine.open(TorrentSource.Link("magnet:?xt=urn:btih:nothing")) }
         assertFailsWith<IOException> { engine.open(TorrentSource.File(ByteString.EMPTY)) }
     }
 
-    @Test fun readsGiveTheFilesBytesInAnyOrder(): Unit = test {
+    @Test fun readsGiveTheFilesBytesInAnyOrder(): TestResult = test {
         val bytes = contents.values.first()
         started().open(link).also { it.files() }.reader(first()).use { reader ->
             assertEquals(bytes.size.toLong(), reader.size)
@@ -114,7 +125,7 @@ public abstract class TorrentEngineContract {
         }
     }
 
-    @Test fun twoReadersOfOneFileDoNotDisturbEachOther(): Unit = test {
+    @Test fun twoReadersOfOneFileDoNotDisturbEachOther(): TestResult = test {
         val bytes = contents.values.first()
         val torrent = started().open(link).also { it.files() }
         coroutineScope {
@@ -124,7 +135,7 @@ public abstract class TorrentEngineContract {
         }
     }
 
-    @Test fun aDownloadIsTheWholeFileAndTheNextOneWorksToo(): Unit = test {
+    @Test fun aDownloadIsTheWholeFileAndTheNextOneWorksToo(): TestResult = test {
         val torrent = started().open(file)
         for (file in torrent.files()) {
             val target = folder / "out" / file.path.substringAfterLast('/')
@@ -133,7 +144,7 @@ public abstract class TorrentEngineContract {
         }
     }
 
-    @Test fun nothingArrivesWhileBlockedAndItGoesOnAfterwards(): Unit = test {
+    @Test fun nothingArrivesWhileBlockedAndItGoesOnAfterwards(): TestResult = test {
         val engine = started(TorrentRoute.Blocked)
         val torrent = engine.open(file)
         val got = CompletableDeferred<ByteArray>()
@@ -145,7 +156,7 @@ public abstract class TorrentEngineContract {
         }
     }
 
-    @Test fun stoppingFailsAReadThatWaits(): Unit = test {
+    @Test fun stoppingFailsAReadThatWaits(): TestResult = test {
         val engine = started(TorrentRoute.Blocked)
         val torrent = engine.open(link)
         coroutineScope {
@@ -156,7 +167,7 @@ public abstract class TorrentEngineContract {
         }
     }
 
-    @Test fun removingDeletesTheTemporaryData(): Unit = test {
+    @Test fun removingDeletesTheTemporaryData(): TestResult = test {
         val torrent = started().open(link).also { it.files() }
         torrent.reader(first()).use { it.readAt(0, 1000) }
         torrent.remove()
@@ -166,7 +177,7 @@ public abstract class TorrentEngineContract {
 
     private fun left(): List<Path> = systemFileSystem().listRecursively(folder / "data").filterNot { systemFileSystem().metadata(it).isDirectory }.toList()
 
-    @Test fun itStartsAgainAfterItStoppedAndAStopTwiceIsFine(): Unit = test {
+    @Test fun itStartsAgainAfterItStoppedAndAStopTwiceIsFine(): TestResult = test {
         val engine = started()
         engine.stop()
         engine.stop()
