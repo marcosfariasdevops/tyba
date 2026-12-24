@@ -53,6 +53,9 @@ private const val SHORT_MILLIS = 300
 /** What this device announces; the script announces the next one. Nothing listens there. */
 private const val ANNOUNCED_PORT = 49_876
 
+/** The grace, the closing and the script's own pace. */
+private val AWAY = 90.seconds
+
 /** More than a TLS record and a socket buffer hold. */
 private const val LARGE = 3_000_000
 
@@ -66,7 +69,7 @@ internal class SyncProofPeers(val silent: Int, val java: Int)
 
 /**
  * Proves that Bonjour finds and announces a device, the TLS sockets of device sync (ADR 0007) between two identities in this process and against Java's, and that two device sync
- * services pair over them, pass a setting and carry each other's requests, for the simulator job of `ios.yml`, which reads the lines it prints.
+ * services pair over them, pass a setting and carry each other's requests, and that sync closes off the screen, for the simulator job of `ios.yml`, which reads the lines it prints.
  */
 internal fun syncProofScreen(koin: Koin, peers: SyncProofPeers): UIViewController {
     check(Platform.isDebugBinary) { "only a debug build proves device sync" }
@@ -79,8 +82,10 @@ internal fun syncProofScreen(koin: Koin, peers: SyncProofPeers): UIViewControlle
                 prove("probe") { proveProbe(peers.silent) }
                 prove("dial-java") { proveDialsJava(peers.java) }
                 prove("pairing") { provePairing(koin, peers.java) }
-                // why: last, since the script's clients take the listener it leaves open
+                // why: after the rest, since the script's clients take the listener it leaves open
                 prove("java-dials") { proveTakesJava() }
+                // why: last, since the script takes the app off the screen for it
+                prove("off-screen") { proveOffScreen(koin.get()) }
             }
             println("proof: done")
         }
@@ -198,6 +203,20 @@ private fun proveTakesJava() = IosSyncSockets().tls(DeviceIdentity.generate()).s
     println("proof: java served")
     repeat(2) {
         listener.accept().use { check(runCatching { shakeHands(it) }.isFailure) { "a client with no certificate or an old TLS got in" } }
+    }
+}
+
+/** The script opens another app and, once this one says that it closed, comes back to it. */
+private suspend fun proveOffScreen(sync: SyncService) {
+    sync.start()
+    try {
+        withTimeout(WAIT) { sync.boundPort.first { it != null } }
+        println("proof: listening until it leaves")
+        withTimeout(AWAY) { sync.boundPort.first { it == null } }
+        println("proof: closed off the screen")
+        withTimeout(AWAY) { sync.boundPort.first { it != null } }
+    } finally {
+        sync.stop()
     }
 }
 

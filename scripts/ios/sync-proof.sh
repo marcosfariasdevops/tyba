@@ -3,7 +3,8 @@
 # finds a device the Mac announces with Bonjour, loses it when it goes, and announces itself; two
 # identities in the app exchange bytes, time out and close as the other platforms' sockets do; the app dials Java's TLS, which Android and the
 # desktop use, and takes a connection from it; a client with no certificate or with TLS 1.2 alone is refused; and two device sync services pair
-# and pass a setting each way, and one carries the other's requests to a public server while its relay is on, and to nothing else. The app prints each part (iosApp's SyncProof.kt); the log and a screenshot are left in <out dir>.
+# and pass a setting each way, and one carries the other's requests to a public server while its relay is on, and to nothing else.
+# Last, sync closes some seconds after another app takes the screen and listens again when this one is back. The app prints each part (iosApp's SyncProof.kt); the log and a screenshot are left in <out dir>.
 # Needs macOS with Xcode, a JDK, openssl, python3 and the internet.
 # Usage: sh scripts/ios/sync-proof.sh <simulator udid> <bundle id> <out dir>
 set -eu
@@ -86,12 +87,17 @@ if await '^proof: listening=' 240; then
         openssl s_client -tls1_2 -cert "$keys/cert" -key "$keys/key" -connect "127.0.0.1:$port" < /dev/null > "$out/proof-sync.old" 2>&1 || true
     fi
 fi
+if await '^proof: listening until it leaves' 30; then
+    xcrun simctl launch "$udid" com.apple.Preferences
+    await '^proof: closed off the screen' 90 || miss "sync did not close off the screen"
+    xcrun simctl launch "$udid" "$bundle"
+fi
 await '^proof: done' 60 || miss "the app did not finish"
 xcrun simctl io "$udid" screenshot "$out/proof-sync.png" || true
 
 grep '^proof: ' "$log" || true
 cat "$out/proof-sync.java"
-for part in discovery sockets limits probe dial-java relay pairing java-dials; do
+for part in discovery sockets limits probe dial-java relay pairing java-dials off-screen; do
     grep -q "^proof: passed=$part\$" "$log" || miss "$part"
 done
 ! grep -q '^tyba: uncaught' "$log" || miss "an error nobody caught"
@@ -101,4 +107,4 @@ if [ "$failures" -gt 0 ]; then
     tail -n 60 "$log" "$out/proof-sync.err" >&2 || true
     exit 1
 fi
-echo "sync-proof.sh: the sockets, Java both ways, the refusals, the pairing and the relay passed"
+echo "sync-proof.sh: the sockets, Java both ways, the refusals, the pairing, the relay and leaving the screen passed"

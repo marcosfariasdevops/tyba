@@ -240,6 +240,7 @@ internal fun DevicesSettings(
             ReachableRows(state, events, it)
             NetworkPolicyRows(state, events, it)
         }
+        NetworkPauseNote(state.net)
         RelaySwitch(state, events)
     }
     Section(SettingsSection.PAIRED_DEVICES, shown) { PairedDeviceRows(overview, events.onOpen) }
@@ -377,7 +378,6 @@ private fun NetworkPolicyRows(state: DevicesUiState, events: DevicesEvents, reac
     val networks = state.net.wifiNetworks
     val allowed by reach.wifiNameAllowed.collectAsStateWithLifecycle()
     val current = state.net.network
-    val verdict = state.net.verdict
     val options = listOf(
         SyncNetworkPolicy.AUTOMATIC to stringResource(Res.string.devices_network_automatic),
         SyncNetworkPolicy.WIFI_LIST to stringResource(Res.string.devices_network_wifi_list),
@@ -410,8 +410,13 @@ private fun NetworkPolicyRows(state: DevicesUiState, events: DevicesEvents, reac
         }
         SwitchRow(Setting.devicesNetworkVpn, state.net.vpn, onChange = events.onVpn)
     }
-    val state = when (verdict) {
-        NetworkVerdict.NONE -> if (current.powerSave) Res.string.devices_network_paused_saver else Res.string.devices_network_paused
+}
+
+/** Says why sync waits on this network; also on iOS, which follows the automatic policy and offers no choice of it. */
+@Composable
+private fun NetworkPauseNote(net: NetworkUiState) {
+    val state = when (net.verdict) {
+        NetworkVerdict.NONE -> if (net.network.powerSave) Res.string.devices_network_paused_saver else Res.string.devices_network_paused
         NetworkVerdict.MANUAL_ONLY -> Res.string.devices_network_vpn_only
         NetworkVerdict.ALL -> null
     }
