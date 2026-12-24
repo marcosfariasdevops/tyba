@@ -105,7 +105,10 @@ configurations.matching { it.name.startsWith("jvmTest") }.configureEach { exclud
 
 // why: ADR 0015, the screen goldens: ScreenshotTest renders the main destinations per window size class and theme. Kept out of jvmTest so a
 // golden run never rides on the other tests' load; `check` runs verifyScreenshots, `recordScreenshots` rewrites the goldens.
-tasks.named<Test>("jvmTest") { filter.excludeTestsMatching("*.screenshots.*") }
+tasks.named<Test>("jvmTest") {
+    filter.excludeTestsMatching("*.screenshots.*")
+    filter.excludeTestsMatching("*.captures.*")
+}
 
 // why: one JVM runs all of this module's UI tests, and Gradle's default heap of 512 MB ran out at about 1800 of them: the worker then hung
 // on an OutOfMemoryError until the job's timeout, with no test named
@@ -155,6 +158,33 @@ tasks.withType<Test>().named { it.startsWith("recordScreenshots") }.configureEac
     outputs.cacheIf { false }
 }
 val verifyScreenshots = screenshotTasks("verifyScreenshots", "verify")
+
+// why: the captures the home page and the README show (docs/site.md). Every release records them from its own code (release.yml), in each
+// of the page's languages, so the language is the JVM's
+val captures = mapOf("en" to "US", "pt" to "BR", "zh" to "CN").mapValues { (language, country) ->
+    tasks.register<Test>("recordCaptures${language.replaceFirstChar(Char::uppercase)}") {
+        val compilation = kotlin.targets.getByName("jvm").compilations.getByName("test")
+        classpath = files(compilation.output.allOutputs, compilation.runtimeDependencyFiles)
+        testClassesDirs = compilation.output.classesDirs
+        filter.includeTestsMatching("*.captures.*")
+        val dir = layout.projectDirectory.dir("src/jvmTest/captures")
+        inputs.dir(dir)
+        val recorded = layout.buildDirectory.dir("captures/$language")
+        outputs.dir(recorded)
+        environment("FONTCONFIG_FILE", dir.file("fonts.conf").asFile.path)
+        jvmArgs("-Duser.timezone=UTC", "-Duser.language=$language", "-Duser.country=$country", "-Dfile.encoding=UTF-8")
+        systemProperty("roborazzi.test.record", "true")
+        systemProperty("captures.dir", recorded.get().asFile.path)
+        systemProperty("captures.covers", dir.dir("covers").asFile.path)
+        maxHeapSize = "2g"
+    }
+}
+tasks.register("recordCaptures") {
+    group = "documentation"
+    dependsOn(captures.values)
+}
+// why: a screen change that breaks a capture shows on its pull request, not in the middle of a release; one language is enough for that
+verifyScreenshots.configure { dependsOn(captures.getValue("en")) }
 tasks.named("check") { dependsOn(verifyScreenshots) }
 
 compose.resources {
