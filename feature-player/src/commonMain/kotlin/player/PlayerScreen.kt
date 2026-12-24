@@ -172,6 +172,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.SubtitleAppearance
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.VideoScaleMode
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.controlState
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.showsAudioPage
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.waitsForMedia
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.AudioOnlyBadge
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.BackHandler
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.BookmarkNoteDialog
@@ -606,7 +607,7 @@ fun PlayerScreen(player: PlayerUi, onCollapse: () -> Unit, modifier: Modifier = 
                             }
                         }
                         // why: drawn over the controls' scrim, so a slow open or seek never looks like a frozen frame
-                        if (n != null && n.error == null && (n.loading || es.buffering || (n.arriving != null && !es.started && !es.prepared))) PlayerWait(n, started = !n.loading && es.started)
+                        if (n != null && n.error == null && waitsForMedia(n, es)) PlayerWait(n, started = !n.loading && es.started)
                         if (n != null) PlaybackFailure(n, controller, extensions, device, Modifier.fillMaxSize())
                     }
                 }
@@ -920,7 +921,7 @@ private fun Controls(
                 modifier = Modifier.align(Alignment.TopStart),
             )
             // why: a phone's bar has no room for the transport, so it stands over the picture, where the thumbs are
-            val busy = n.loading || es.buffering
+            val busy = waitsForMedia(n, es)
             if ((narrow || sideways) && !failed && !busy && drawerTab == null) {
                 if (narrow) HudCenterTransport(es.playing, c.live, controller, Modifier.matchParentSize()) else HudJoinedTransport(es.playing, !c.live, hudGround(), controller, Modifier.align(Alignment.Center).testTag("player-hud-center-transport"))
             }
