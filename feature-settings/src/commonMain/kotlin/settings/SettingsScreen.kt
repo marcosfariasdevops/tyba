@@ -290,9 +290,10 @@ private fun CategoryList(picked: SettingsCategory?, scroll: ScrollState, end: Dp
             false
         },
     ) {
-        Column(Modifier.fillMaxSize().verticalScroll(scroll).padding(start = Spacing.lg, top = Spacing.sm, end = end, bottom = Spacing.lg).then(if (picked == null) Modifier else Modifier.selectableGroup()), Arrangement.spacedBy(Spacing.md)) {
+        Column(Modifier.fillMaxSize().verticalScroll(scroll).padding(start = Spacing.lg, top = Spacing.sm, end = end, bottom = Spacing.lg), Arrangement.spacedBy(Spacing.md)) {
             CategoryGroup.entries.forEach { group ->
-                SectionGroup(label = stringResource(group.title)) {
+                // why: a radio's place in its group is counted from the node right above it, which is the named group
+                SectionGroup(if (picked == null) Modifier else Modifier.selectableGroup(), stringResource(group.title)) {
                     SettingsCategory.entries.filter { it.group == group }.forEach { c ->
                         // why: a list with the window to itself has the room to say what a category holds, so a setting is found without opening them all
                         if (picked == null) SectionButton(stringResource(c.title), c.icon, { onPick(c) }, stringResource(c.hint)) else CategoryItem(c, c == picked, keyboard) { onPick(c) }

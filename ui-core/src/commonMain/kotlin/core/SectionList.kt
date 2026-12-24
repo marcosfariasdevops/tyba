@@ -27,7 +27,6 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.isTraversalGroup
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.dp
 
 /**
@@ -111,9 +110,9 @@ private fun SectionLine(icon: ImageVector, tint: Color, content: @Composable Row
 
 /** The name of a group of a list pane's sections, over its items. */
 @Composable
-fun SectionListHeading(text: String, modifier: Modifier = Modifier, style: TextStyle = MaterialTheme.typography.labelLarge) = Text(
+fun SectionListHeading(text: String, modifier: Modifier = Modifier) = Text(
     text,
     modifier.padding(start = Spacing.lg, bottom = Spacing.xs).semantics { heading() },
-    style = style,
+    style = MaterialTheme.typography.labelLarge,
     color = MaterialTheme.colorScheme.primary,
 )
