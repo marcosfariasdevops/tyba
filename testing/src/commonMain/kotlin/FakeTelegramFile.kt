@@ -44,13 +44,13 @@ public class FakeTelegramFile(public val size: Long) {
     /** The next request is refused, as when what names the file expired; a new lookup helps. */
     public fun expire(): Unit = expired.update { it + 1 }
 
-    /** What is here goes from the device unnoticed, as when a cut takes a file in parts: it still counts as ready until a read fails. */
-    public fun lose() {
-        lost.value = true
+    /** What is here goes from the device unnoticed, as when a cut takes a file in parts: it still counts as ready until a read fails. It happens [times] times. */
+    public fun lose(times: Int = 1) {
+        lost.value = times
     }
 
     private val expired = MutableStateFlow(0)
-    private val lost = MutableStateFlow(false)
+    private val lost = MutableStateFlow(0)
 
     internal fun inRun(): TelegramFile {
         lookups.update { it + 1 }
@@ -72,7 +72,8 @@ public class FakeTelegramFile(public val size: Long) {
 
         override suspend fun read(position: Long, count: Int): ByteArray {
             check(ready(position) >= count) { "not ready" }
-            if (lost.compareAndSet(expect = true, update = false)) {
+            if (lost.value > 0) {
+                lost.update { it - 1 }
                 parts.value = emptyList()
                 throw TelegramException(TelegramRefusal.Other, 400)
             }

@@ -185,6 +185,12 @@ class TelegramPlaybackTest {
         assertEquals(2, sent.fetches.count { it.first == 0L })
     }
 
+    @Test fun aFileThatNeverReadsIsNotFetchedForEver() = signedIn {
+        sent.lose(times = 100)
+        assertFailsWith<TelegramException> { served(resolve()).open(0 until sent.size).read(0, ByteArray(10)) }
+        assertEquals(4, sent.lookups.value)
+    }
+
     @Test fun aSlowLineIsNoReasonToGiveUp() = signedIn {
         val reader = served(resolve()).open(0 until sent.size)
         repeat(5) { sent.breaks += 1 * MB }
