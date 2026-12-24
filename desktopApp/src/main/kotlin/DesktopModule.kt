@@ -18,9 +18,11 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.desktopTunnel
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.DownloadHost
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.AppNetwork
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.LoopbackProxies
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.LoopbackSocks
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.NetworkEngine
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.OkHttpNetworkEngine
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.SocketLoopbackProxies
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.SocketLoopbackSocks
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.Tunnel
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.FileServer
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.PlayerEngine
@@ -68,6 +70,8 @@ internal fun desktopModule(scope: CoroutineScope, appVersion: suspend () -> Stri
     single<LoopbackRedirects> { SocketLoopbackRedirects(get(IoDispatcher)) }
     single<NetworkEngine.Factory> { OkHttpNetworkEngine }
     single<LoopbackProxies> { SocketLoopbackProxies(get()) }
+    // why: a factory, since who opens one also closes it with its connections, and torrents and Telegram do not share a run
+    factory<LoopbackSocks> { SocketLoopbackSocks(get<AppNetwork>()::dialLikeApp) }
     single<FileServer> { SocketFileServer() }
     single<Tunnel> { desktopTunnel(get()) }
     // why: jlibtorrent has no build for Windows on ARM; without an engine the app says torrents are unavailable

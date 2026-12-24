@@ -22,6 +22,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.IoDispatcher
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.MediaHttpClient
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.coreModule
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.DownloadManager
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.BuiltInSourceRegistry
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.BuiltInSources
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ContentGatekeeper
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ExtensionRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.LinkResolver
@@ -170,9 +172,10 @@ public val repositoryModule: Module get() = module {
         )
     }
     single<ArtworkRepository> { RoomArtworkRepository(get(), get(), get(), get(Clock)) }
-    single<SourceCalls> { SourceCalls(get(), get(), get(), get(), get(), get(), get(Clock)) }
+    single<SourceCalls> { SourceCalls(get(), get(), get(), get(), get(), get(), get(), get(Clock)) }
+    single { BuiltInSourceRegistry(lazy { getAll<BuiltInSources>() }) }
     // why: lazy, since the feed's reads go through the channels, which read the gate
-    single<ContentGatekeeper> { ContentGatekeeper(get(), get(), inject()) }
+    single<ContentGatekeeper> { ContentGatekeeper(get(), get(), inject(), get()) }
     single { WorkLanguages(get(), get()) }
     single { Copies(get(), get(), get()) }
     single { InboxRecorder(get()) }

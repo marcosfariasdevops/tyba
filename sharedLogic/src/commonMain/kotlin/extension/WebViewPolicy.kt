@@ -91,7 +91,7 @@ public data class WebViewPolicy(
     }
 }
 
-/** Builds the policy ExtensionRepository and ExtensionRuntime enforce: manifest domains, usable user grants and server hosts (ADR 0003). */
+/** Builds the policy ExtensionRepository and QuickJsRuntime enforce: manifest domains, usable user grants and server hosts (ADR 0003). */
 internal fun webViewPolicyFor(manifest: Manifest, grantedDomains: List<String>, settings: Map<String, String>): WebViewPolicy {
     val grants = usableGrants(manifest, grantedDomains)
     val picked = normalizedSettings(manifest, settings)
