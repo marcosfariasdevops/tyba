@@ -1,15 +1,22 @@
 package io.gitlab.marcosfariasdev.tyba.sharedui.settings
 
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.height
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.toPixelMap
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertTextEquals
+import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
@@ -21,6 +28,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.unit.dp
 import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.SettingsRes
 import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.net_off
 import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.torrents_needs_route
@@ -32,9 +40,6 @@ import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.torrents_through
 import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.torrents_through_proxy
 import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.torrents_through_tunnel
 import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.torrents_unavailable
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.ProxyPref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.ProxySetting
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.ProxyType
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.TunnelOnPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.torrent.TorrentAccess
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.torrent.TorrentRatioPref
@@ -42,9 +47,12 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.torrent.TorrentSpacePref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.torrent.TorrentsOnPref
 import io.gitlab.marcosfariasdev.tyba.sharedui.TestHost
 import io.gitlab.marcosfariasdev.tyba.sharedui.UiTest
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.Setting
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SettingsCategory
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.SettingsGroup
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SettingsModel
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SettingsSection
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.SwitchRow
 import io.gitlab.marcosfariasdev.tyba.sharedui.runComposeUiTest
 import io.gitlab.marcosfariasdev.tyba.sharedui.shell.rememberSettingsSlots
 import io.gitlab.marcosfariasdev.tyba.sharedui.testGraph
@@ -61,6 +69,7 @@ import kotlinx.coroutines.runBlocking
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.getString
 import kotlin.test.Test
+import kotlin.test.assertEquals
 
 /** Downloads & storage › Torrents (ADR 0028). */
 @OptIn(ExperimentalTestApi::class)
@@ -87,6 +96,25 @@ class TorrentSettingsTest : UiTest() {
         waitUntil { runBlocking { graph.prefs.pref(TorrentsOnPref).first() } }
         onNodeWithText(str(CoreRes.string.torrents_space)).assertIsEnabled()
         onNodeWithTag("torrents-note").assertDoesNotExist()
+    }
+
+    // why: the rows that turning torrents on enables were drawn without their tile
+    @Test fun aRowThatIsTurnedOnKeepsItsTile() = runComposeUiTest {
+        val graph = testGraph()
+        var enabled by mutableStateOf(false)
+        setContent {
+            TestHost(graph) {
+                Column {
+                    if (!enabled) Spacer(Modifier.height(40.dp))
+                    SettingsGroup(Modifier.testTag("group")) { SwitchRow(Setting.torrentsWifi, graph.prefs, enabled = enabled) }
+                }
+            }
+        }
+        fun tile() = onNodeWithTag("group").captureToImage().toPixelMap().let { it[it.width / 2, it.height / 8] }
+        val off = tile()
+        enabled = true
+        waitForIdle()
+        assertEquals(off, tile())
     }
 
     @Test fun theSpaceAndTheRatioWriteTheirSettings() = runComposeUiTest {
@@ -116,12 +144,14 @@ class TorrentSettingsTest : UiTest() {
         says(SettingsRes.string.torrents_needs_route)
         access.value = TorrentAccess.ROUTE_DOWN
         says(SettingsRes.string.torrents_route_down)
-        access.value = TorrentAccess.FEWER_PEOPLE
-        says(SettingsRes.string.torrents_through_doh)
-        runBlocking { graph.prefs.set(ProxyPref, ProxySetting(ProxyType.SOCKS, "10.0.0.1", 1080)) }
+        access.value = TorrentAccess.THROUGH_PROXY
         says(SettingsRes.string.torrents_through_proxy)
-        runBlocking { graph.prefs.set(TunnelOnPref, true) }
+        access.value = TorrentAccess.THROUGH_TUNNEL
         says(SettingsRes.string.torrents_through_tunnel)
+        // why: the tunnel's switch can be on with no server to use, and the page must not say that the address is hidden then
+        runBlocking { graph.prefs.set(TunnelOnPref, true) }
+        access.value = TorrentAccess.THROUGH_RESOLVER
+        says(SettingsRes.string.torrents_through_doh)
     }
 
     @Test fun aBuildWithoutAnEngineSaysSo() = runComposeUiTest {

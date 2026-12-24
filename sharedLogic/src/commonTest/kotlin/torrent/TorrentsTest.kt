@@ -282,7 +282,7 @@ class TorrentsTest {
             prefs.set(TorrentsRoutedOnlyPref, true)
             assertEquals(TorrentAccess.NEEDS_ROUTE, awaitItem())
             network.apply(NetworkSettings(tunnel = TunnelRoute(4000)))
-            assertEquals(TorrentAccess.FEWER_PEOPLE, awaitItem())
+            assertEquals(TorrentAccess.THROUGH_TUNNEL, awaitItem())
         }
         assertEquals(0, engine.starts)
     }

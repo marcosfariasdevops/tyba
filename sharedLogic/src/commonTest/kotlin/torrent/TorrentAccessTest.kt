@@ -27,14 +27,13 @@ class TorrentAccessTest {
     }
 
     @Test fun aResolverIsNoRouteThatHidesTheAddress() {
-        assertEquals(TorrentAccess.FEWER_PEOPLE, access(resolver))
+        assertEquals(TorrentAccess.THROUGH_RESOLVER, access(resolver))
         assertEquals(TorrentAccess.NEEDS_ROUTE, access(resolver, routedOnly = true))
     }
 
-    @Test fun aProxyOrATunnelLeavesFewerPeople() {
-        for (network in listOf(socks, http, tunnel)) {
-            assertEquals(TorrentAccess.FEWER_PEOPLE, access(network, routedOnly = true))
-        }
+    @Test fun aProxyOrATunnelIsNamedByWhatCarriesTheTraffic() {
+        for (network in listOf(socks, http)) assertEquals(TorrentAccess.THROUGH_PROXY, access(network, routedOnly = true))
+        assertEquals(TorrentAccess.THROUGH_TUNNEL, access(tunnel, routedOnly = true))
     }
 
     @Test fun aTunnelThatIsDownBlocksEvenWithAProxySet() {
@@ -49,7 +48,7 @@ class TorrentAccessTest {
 
     @Test fun everyBlockedAccessBlocksTheWay() {
         for (access in TorrentAccess.entries.filter { it.blocked }) assertEquals(TorrentWay.By(TorrentRoute.Blocked), torrentWay(access, direct))
-        assertEquals(setOf(TorrentAccess.OPEN, TorrentAccess.FEWER_PEOPLE), TorrentAccess.entries.filterNot { it.blocked }.toSet())
+        assertEquals(setOf(TorrentAccess.OPEN, TorrentAccess.THROUGH_TUNNEL, TorrentAccess.THROUGH_PROXY, TorrentAccess.THROUGH_RESOLVER), TorrentAccess.entries.filterNot { it.blocked }.toSet())
     }
 
     @Test fun eachNetworkHasItsWay() {
