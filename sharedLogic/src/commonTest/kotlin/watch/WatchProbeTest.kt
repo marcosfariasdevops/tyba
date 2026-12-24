@@ -60,7 +60,7 @@ class WatchProbeTest {
     @Test
     fun theRepositoryProbeReportsAMissingExtensionFromTheRealGraph() = runTest {
         val graph = testGraph()
-        val probe = RepositoryWatchProbe(graph.streams, graph.seriesRepository, graph.localBooks)
+        val probe = RepositoryWatchProbe(graph.streams, graph.seriesRepository, graph.localBooks, graph.get())
         assertEquals(LoadFailure.EXTENSION_MISSING, probe.probe(item(ContentType.VIDEO, source = "missing-source")))
     }
 }

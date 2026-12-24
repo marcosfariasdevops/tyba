@@ -8,6 +8,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.toPlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.stream.StreamRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncStore
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.toWire
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.watch.LoadFailure
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.watch.WatchProbe
 import io.gitlab.marcosfariasdev.tyba.testing.TestGraph
 import io.gitlab.marcosfariasdev.tyba.testing.testGraph
 import kotlinx.coroutines.flow.first
@@ -122,5 +124,50 @@ class TorrentHistoryTest {
         assertTrue(episode.url.isNotEmpty())
         assertEquals("", episode.toWire().url)
         assertEquals("https://h.example", episode.copy(source = "yt", url = "https://h.example").toWire().url)
+    }
+
+    @Test fun aLinkFromAnotherPersonIsDroppedAndTheirSuggestionOpensNothing() = test {
+        val engine = engine()
+        val here = device(engine)
+        val episode = here.run {
+            get<AddedTorrents>().add(file)
+            episodes().first().also { get<AddedTorrents>().remove(id) }
+        }
+        val sent = episode.toWire().copy(url = found)
+        assertEquals("", sent.toPlayItem().url)
+        assertEquals(LoadFailure.NOT_FOUND, here.get<WatchProbe>().probe(sent))
+        assertEquals(emptyList(), here.get<AddedTorrents>().all.first())
+        // One that is here can play, and saying so starts nothing
+        here.get<AddedTorrents>().add(file)
+        assertNull(here.get<WatchProbe>().probe(sent))
+        assertEquals(0, engine.starts)
+    }
+
+    @Test fun watchingTogetherUsesAndKeepsTheLinkOfThisDevice() = test {
+        val here = device()
+        here.get<AddedTorrents>().add(file)
+        val (first, second) = here.episodes()
+        val streams = here.get<StreamRepository>()
+        assertEquals(found, streams.located(first.toWire().toPlayItem()).url)
+        here.history.recordProgress(first, 600_000, 2_400_000, live = false)
+        // Opened when this device had no link of it
+        here.history.recordProgress(second.copy(url = ""), 600_000, 2_400_000, live = false)
+        here.get<AddedTorrents>().remove(id)
+        assertEquals(found, here.get<AddedTorrents>().kept(id).first()?.magnet)
+        assertEquals(found, streams.located(second.toWire().toPlayItem()).url)
+        here.history.clear()
+        assertEquals("", streams.located(second.toWire().toPlayItem()).url)
+    }
+
+    @Test fun aWorkThatOnlyTheHistoryKnowsIsSavedWithItsNameAndLink() = test {
+        val here = device()
+        here.get<AddedTorrents>().add(file)
+        val episode = here.episodes().first()
+        here.history.recordProgress(episode, 600_000, 2_400_000, live = false)
+        here.get<AddedTorrents>().remove(id)
+        val work = here.seriesRepository.info(TORRENT_SOURCE, id).series
+        assertEquals(checkNotNull(episode.entry).seriesTitle, work.title)
+        assertTrue(work.title.isNotEmpty())
+        assertEquals(found, work.url)
     }
 }
