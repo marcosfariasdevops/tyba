@@ -1,6 +1,7 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.player.mpv
 
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.isWebUrl
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.primary
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.shortLanguage
 
 // why: mpv's ytdl_hook joins separate YouTube video/audio streams the same way; %len% quoting keeps URLs with ';' or ',' intact.
@@ -53,7 +54,7 @@ internal fun pickAudioTrack(tracks: List<MpvTrack>, language: String?, maxBitsPe
     return (under.maxByOrNull { it.second } ?: pool.minBy { it.second }).first.id
 }
 
-private fun sameLanguage(a: String?, b: String) = a?.substringBefore('-').equals(b.substringBefore('-'), ignoreCase = true)
+private fun sameLanguage(a: String?, b: String) = primary(a) == primary(b)
 
 /** One entry of an HLS master playlist. */
 internal data class HlsVariant(val bandwidth: Long, val height: Int?)

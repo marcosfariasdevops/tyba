@@ -772,8 +772,8 @@ public class PlayerController internal constructor(
         scope.launch { prefs.set(AudioLanguagePref, remember.orEmpty()) }
         keepForSeries(::seriesAudioPref, remember)
         if (np.streams?.let(::hasAdaptive) == true) {
-            val p = lang?.substringBefore('-')?.lowercase()
-            engine.state.value.audioTracks.firstOrNull { p != null && it.language?.substringBefore('-')?.lowercase() == p }
+            val p = primary(lang)
+            engine.state.value.audioTracks.firstOrNull { p != null && primary(it.language) == p }
                 ?.let { engine.selectAudio(it.id) }
         } else {
             reload()
@@ -891,7 +891,11 @@ public class PlayerController internal constructor(
         scope.launch { prefs.set(SubtitlesLanguagePref, language) }
         // why: "" keeps captions off in every episode, so it takes someone turning them off: a track without a language, or an episode without captions, is not that
         val turnedOff = trackId == null && tracks.isNotEmpty()
-        if (language.isNotEmpty() || turnedOff) keepForSeries(::seriesSubtitlesPref, language)
+        if (language.isNotEmpty() || turnedOff) {
+            keepForSeries(::seriesSubtitlesPref, language)
+        } else if (trackId != null) {
+            keepForSeries(::seriesSubtitlesPref, null)
+        }
     }
 
     /**
