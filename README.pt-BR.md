@@ -4,11 +4,11 @@
   <p>
     Um app de código aberto para vídeos, lives, podcasts, quadrinhos, livros e audiolivros.<br />
     As fontes vêm de extensões assinadas, a começar por um repositório oficial de acervos em domínio público e dos seus próprios servidores de mídia.<br />
-    Sem algoritmo de recomendação, sem conta, sem servidor obrigatório — feito em Kotlin com Compose Multiplatform para Android, Linux, Windows e macOS.
+    Sem algoritmo de recomendação, sem conta, sem servidor obrigatório — feito em Kotlin com Compose Multiplatform para Android, iOS, Linux, Windows e macOS.
   </p>
   <p>
     <a href="https://github.com/marcosfariasdevops/tyba/releases"><img src="https://img.shields.io/github/v/release/marcosfariasdevops/tyba?label=release" alt="Release" /></a>
-    <img src="https://img.shields.io/badge/platforms-Android%20%7C%20Linux%20%7C%20Windows%20%7C%20macOS-7B2FF7" alt="Plataformas" />
+    <img src="https://img.shields.io/badge/platforms-Android%20%7C%20iOS%20%7C%20Linux%20%7C%20Windows%20%7C%20macOS-7B2FF7" alt="Plataformas" />
     <a href="LICENSE"><img src="https://img.shields.io/badge/license-GPL--3.0%20%2F%20API%20Apache--2.0-blue" alt="Licença" /></a>
   </p>
   <p>
@@ -42,6 +42,7 @@ Os pacotes prontos para todas as plataformas suportadas ficam disponíveis nas [
 | Plataforma | Requisitos | Arquiteturas | Interface |
 |---|---|---|---|
 | Android | 10 ou superior | arm64-v8a, armeabi-v7a, x86_64, x86 | Material 3 |
+| iOS | 17 ou superior | iPhone, iPad (arm64) | Material 3 |
 | Linux | Flatpak | x64, arm64 | Material 3 |
 | Linux, sem Flatpak | glibc 2.39 ou superior (Ubuntu 24.04, Fedora 40, Debian 13) | x64, arm64 | Material 3 |
 | Windows | 10 ou superior | x64 | Material 3 |
@@ -56,6 +57,12 @@ Builds, assinatura e como a interface muda entre as plataformas: [Plataformas](d
 </a>
 
 Você também pode baixar o APK direto nas [GitHub Releases](https://github.com/marcosfariasdevops/tyba/releases): escolha o universal `tyba-<versão>-android.apk` ou o APK menor específico para a ABI do seu aparelho (`arm64-v8a`, `armeabi-v7a`, `x86_64` ou `x86`).
+
+### iPhone e iPad (iOS 17+)
+
+Baixe `tyba-<versão>-ios.ipa` nas [GitHub Releases](https://github.com/marcosfariasdevops/tyba/releases) e instale pelo computador com uma ferramenta que assine o arquivo com a sua própria conta Apple, como o [iloader](https://github.com/nab138/iloader). O Tyba não está na App Store. Com uma conta Apple gratuita a assinatura dura 7 dias, e instalar de novo a renova.
+
+Alguns recursos ainda não existem no iOS, como a sincronização entre aparelhos e o túnel WireGuard: a lista está em [Plataformas](docs/platforms.md).
 
 ### Desktop
 
