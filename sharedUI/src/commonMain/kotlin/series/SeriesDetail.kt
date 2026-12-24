@@ -9,7 +9,7 @@ import androidx.compose.material.icons.filled.Link
 import androidx.compose.material.icons.filled.Restore
 import androidx.compose.material.icons.filled.Shuffle
 import androidx.compose.material.icons.filled.Translate
-import androidx.compose.material.icons.filled.Tune
+import androidx.compose.material.icons.outlined.Folder
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -329,12 +329,14 @@ private fun overflow(state: SeriesUiState, body: SeriesBody, isLocal: Boolean, e
     val loaded = state.info != null
     // why: a book on this device is one entry, so there is nothing in it to group
     val volumes = body.shelved && !isLocal
+    // why: the dialog starts from the groups the source sets, and a size chosen without knowing them may be one they override
+    val groupsKnown = body.shelfState?.groupsKnown == true
     return listOfNotNull(
         events.moreLanguages?.let { DetailAction(stringResource(CoreRes.string.title_language_more), Icons.Default.Translate, onClick = it) },
         if (isLocal && state.hasCopy) DetailAction(stringResource(Res.string.local_remove), Icons.Default.Delete, loaded) { events.show(SeriesDialog.REMOVE_COPY) } else null,
         if (isLocal && state.hasCopy) body.first?.let { markBook(it, body, events.mark) } else null,
         if (volumes) DetailAction(stringResource(body.words.new), Icons.Default.Add, loaded) { events.volume(VolumeDialog.Create()) } else null,
-        if (volumes) DetailAction(stringResource(CoreRes.string.series_organize), Icons.Default.Tune, loaded) { events.volume(VolumeDialog.Organize) } else null,
+        if (volumes) DetailAction(stringResource(CoreRes.string.series_organize), Icons.Outlined.Folder, loaded && groupsKnown) { events.volume(VolumeDialog.Organize) } else null,
         if (volumes && body.shelfState?.custom?.isNotEmpty() == true) DetailAction(stringResource(body.words.restore), Icons.Default.Restore) { events.volume(VolumeDialog.Restore) } else null,
         DetailAction(stringResource(CoreRes.string.series_cover_change), Icons.Default.Image, onClick = events.pickCover),
     )

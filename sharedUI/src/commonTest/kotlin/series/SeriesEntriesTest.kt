@@ -1,8 +1,15 @@
 package io.gitlab.marcosfariasdev.tyba.sharedui.series
 
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsMatcher
@@ -51,6 +58,7 @@ import io.gitlab.marcosfariasdev.tyba.testing.TestGraph
 import io.gitlab.marcosfariasdev.tyba.testing.publish
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
+import kotlin.math.abs
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
@@ -268,6 +276,28 @@ globalThis.extension = {
         waitFor(hasTestTag("entry-search"))
         onAllNodesWithTag("entry-unfinished").assertCountEquals(1)
         onNodeWithTag("entry-unfinished").assertIsSelected()
+    }
+
+    @Test fun theShelfTheHeadingAndTheChaptersStartOnOneLineAndAWidePaneHasTwoColumns() = runComposeUiTest(1700, 1400) {
+        val lib = seededGraph()
+        var width by mutableIntStateOf(390)
+        setContent {
+            TestHost(lib, shell = testShell()) {
+                Box(Modifier.width(width.dp).fillMaxHeight()) { SeriesScreen(SeriesRoute(SRC, "m"), {}, onBack = {}, viewModel = remember { testSeriesViewModel(lib, SeriesRoute(SRC, "m")) }) }
+            }
+        }
+        waitFor(chapter(2))
+        for ((w, columns) in listOf(390 to 1, 700 to 1, 1150 to 1, 1700 to 2)) {
+            width = w
+            val (first, second) = (chapter(1) and hasTestTag("chapter-row")) to (chapter(2) and hasTestTag("chapter-row"))
+            waitUntil(timeoutMillis = 10_000) { (onNode(first).getBoundsInRoot().top == onNode(second).getBoundsInRoot().top) == (columns == 2) }
+            waitForIdle()
+            val cover = onNodeWithTag("volume-cover-v1", useUnmergedTree = true).getBoundsInRoot().left
+            val heading = onNodeWithTag("group-heading").getBoundsInRoot().left
+            val row = onNode(first).getBoundsInRoot()
+            assertTrue(abs((cover - heading).value) <= 1f && abs((cover - row.left).value) <= 1f, "$w: $cover $heading $row")
+            if (columns == 2) assertTrue(row.right < onNode(second).getBoundsInRoot().left)
+        }
     }
 
     @Test fun aRowsButtonsDoNotOverlap() = runComposeUiTest(390, 2000) {

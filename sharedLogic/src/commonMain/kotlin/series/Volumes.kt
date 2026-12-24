@@ -74,6 +74,15 @@ public fun volumesOf(sections: List<Section>, chapters: List<Item>, custom: List
     return entries.chunked(blockSize.coerceAtLeast(1)).mapIndexed { i, c -> Volume("block:${i + 1}", VolumeKind.BLOCK, null, i + 1, c.flatMap { g -> g.map { it.id } }) }
 }
 
+/** The groups the source sets: how many ([count]), and how many entries each holds ([each]) when that is known and the same for all. */
+public data class SourceGroups(val count: Int, val each: Int?)
+
+/** The groups the source of a series sets, whatever its page shows in their place: its [sections], or the volume or season numbers its [chapters] carry; null when it sets none, as far as is known. */
+public fun sourceGroupsOf(sections: List<Section>, chapters: List<Item>): SourceGroups? {
+    val sizes = if (sections.size > 1) sections.map { it.entryCount } else chapters.filter { it.entry?.section != null }.groupBy { it.entry?.section }.values.map { g -> g.distinctBy { it.entryKey() }.size }
+    return if (sizes.isEmpty()) null else SourceGroups(sizes.size, sizes.distinct().singleOrNull())
+}
+
 /** Two sections hold an entry of the same number, as in a show numbered per season, so a number alone does not say which entry it is. */
 internal fun List<Item>.numbersRepeat(): Boolean {
     val sectionOf = HashMap<Double, String>()

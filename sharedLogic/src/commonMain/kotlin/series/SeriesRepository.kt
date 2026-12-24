@@ -163,6 +163,9 @@ public interface SeriesRepository {
     /** Deletes every own volume of the series ("Restore source volumes"). */
     public suspend fun clearCustomVolumes(source: String, seriesId: String)
 
+    /** Deletes every own volume of the series for groups of [blockSize] ([setGrouping]), or for the source's or automatic ones when null ([clearGrouping]): both or neither. */
+    public suspend fun replaceCustomVolumes(source: String, seriesId: String, blockSize: Int?, overSource: Boolean)
+
     /** Every chapter of [series]: each section in order, walked to its end ([SectionWalk.toEnd]). Source errors propagate. */
     public suspend fun allChapters(source: String, series: Series): List<Item>
 
@@ -536,6 +539,14 @@ internal class RoomSeriesRepository(
     override suspend fun deleteCustomVolume(source: String, seriesId: String, id: String): Unit = db.customVolumes().delete(source, seriesId, id)
 
     override suspend fun clearCustomVolumes(source: String, seriesId: String): Unit = db.customVolumes().deleteSeries(source, seriesId)
+
+    // why: one transaction, so a page left half way cannot lose the volumes without storing what takes their place
+    override suspend fun replaceCustomVolumes(source: String, seriesId: String, blockSize: Int?, overSource: Boolean): Unit = db.useWriterConnection { tx ->
+        tx.immediateTransaction {
+            if (blockSize == null) clearGrouping(source, seriesId) else setGrouping(source, seriesId, blockSize, overSource)
+            clearCustomVolumes(source, seriesId)
+        }
+    }
 
     override suspend fun allChapters(source: String, series: Series): List<Item> = series.sections.flatMap { s ->
         SectionWalk(this, source, EntryRef(series.id, series.title, s.id, s.number), series = series).toEnd().items

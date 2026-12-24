@@ -107,10 +107,12 @@ fun GroupSizeDialog(title: String, presets: List<Int>, value: Int, onPick: (Int)
     )
 }
 
+/** One choice of a dialog about groups: [label] over what it does ([supporting]), if that needs saying. */
 @Composable
-fun GroupSizeOption(label: String, selected: Boolean, modifier: Modifier = Modifier, onClick: () -> Unit) {
+fun GroupSizeOption(label: String, selected: Boolean, modifier: Modifier = Modifier, supporting: String? = null, onClick: () -> Unit) {
     ListItem(
         headlineContent = { Text(label) },
+        supportingContent = supporting?.let { { Text(it) } },
         modifier = modifier.fillMaxWidth().clip(MaterialTheme.shapes.small).selectable(selected, role = Role.RadioButton, onClick = onClick),
         leadingContent = { RadioButton(selected, null) },
         colors = ListItemDefaults.colors(containerColor = Color.Transparent),
