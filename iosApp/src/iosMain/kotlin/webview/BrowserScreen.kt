@@ -19,6 +19,7 @@ import platform.UIKit.UIBarButtonSystemItem
 import platform.UIKit.UIImage
 import platform.UIKit.UIModalPresentationFullScreen
 import platform.UIKit.UINavigationController
+import platform.UIKit.UIView
 import platform.UIKit.UIViewController
 import platform.UIKit.navigationItem
 import platform.UIKit.setToolbarItems
@@ -27,7 +28,7 @@ import kotlin.coroutines.resume
 /** The sign-in window of an extension: its [page] under a bar with the system's own buttons. */
 internal class BrowserScreen(private val page: WebPage, private val title: String) {
     private val answer = CompletableDeferred<Boolean>()
-    private val blocked = Channel<String?>(Channel.CONFLATED)
+    private val notices = Channel<suspend () -> String?>(Channel.CONFLATED)
     private val back = symbol("chevron.backward") { page.view.goBack() }
     private val forward = symbol("chevron.forward") { page.view.goForward() }
     private val content = UIViewController().apply {
@@ -46,16 +47,30 @@ internal class BrowserScreen(private val page: WebPage, private val title: Strin
         val screen = UINavigationController(rootViewController = content)
         screen.modalPresentationStyle = UIModalPresentationFullScreen
         screen.setToolbarHidden(false)
-        page.watch(onBlocked = { blocked.trySend(it) }, onChange = ::refresh)
+        page.watch(
+            onBlocked = { url -> notices.trySend { url?.let { getString(CoreRes.string.webview_blocked, NSURL.URLWithString(it)?.host ?: it) } } },
+            onFailed = { reason -> notices.trySend { reason } },
+            onChange = ::refresh,
+        )
         refresh()
-        val notices = launch { for (url in blocked) content.navigationItem.prompt = url?.let { getString(CoreRes.string.webview_blocked, NSURL.URLWithString(it)?.host ?: it) } }
-        suspendCancellableCoroutine { shown -> presenter.presentViewController(screen, animated = true) { shown.resume(Unit) } }
+        val notes = launch { for (notice in notices) content.navigationItem.prompt = notice() }
         try {
+            // why: UIKit ignores the dismissal of a screen that is still coming in, which would leave this one with nobody to close it
+            withContext(NonCancellable) { suspendCancellableCoroutine { shown -> presenter.presentViewController(screen, animated = true) { shown.resume(Unit) } } }
             answer.await()
         } finally {
-            notices.cancel()
+            notes.cancel()
             withContext(NonCancellable) { suspendCancellableCoroutine { gone -> presenter.dismissViewControllerAnimated(true) { gone.resume(Unit) } } }
+            letGo()
         }
+    }
+
+    // why: the buttons hold this screen and it holds them, a circle through UIKit that Kotlin never frees, and the page would go on running in it
+    private fun letGo() {
+        content.navigationItem.leftBarButtonItem = null
+        content.navigationItem.rightBarButtonItem = null
+        content.setToolbarItems(null)
+        content.view = UIView()
     }
 
     private fun refresh() {

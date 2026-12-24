@@ -64,8 +64,9 @@ internal fun isRelayableHost(host: String): Boolean {
     return when {
         ':' in name || PLAIN_IPV4.matches(name) -> isIpLiteral(name) && runCatching { isPublicAddress(resolveLiteral(name.removeSurrounding("[", "]"))) }.getOrDefault(false)
 
-        // why: a name holds none of these, and an engine that decodes or trims them could still read an address
-        name.isEmpty() || name.split('.').any(String::isEmpty) || name.any { it in "[]%@/\\" || it.isWhitespace() } -> false
+        // why: a name holds none of these, and an engine that decodes, trims or maps them (full-width digits) could still read an address. A name in
+        // another script comes here in its ASCII form
+        name.isEmpty() || name.split('.').any(String::isEmpty) || name.any { it in "[]%@/\\" || it.isWhitespace() || it > '~' } -> false
 
         // why: the URL standard reads any host that ends in a number as an IPv4 address, so 127.1 and 0x7f.0.0.1 are this device
         else -> !NUMBER.matches(name.substringAfterLast('.')) && !isLocalName(name)

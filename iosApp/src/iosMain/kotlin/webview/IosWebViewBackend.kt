@@ -24,6 +24,9 @@ import platform.CoreGraphics.CGRectMake
 import platform.UIKit.accessibilityElementsHidden
 
 private const val LOAD_MILLIS = 30_000L
+
+// why: a page stuck in a script never answers
+private const val READ_MILLIS = 5_000L
 private const val WIDTH = 1024.0
 private const val HEIGHT = 720.0
 
@@ -36,12 +39,13 @@ internal object IosWebViewBackend : WebViewBackend {
             page.hideUnderTheApp()
             page.start(request.url, sanitizeWebViewRequestHeaders(request.headers))
             val payload = withTimeoutOrNull(request.timeoutMillis ?: LOAD_MILLIS) { page.settle(request) } ?: throw ExtensionRejected("webview load timed out for ${request.url}")
+            val seen = withContext(Dispatchers.Default) { boundedInterceptedRequests(payload.intercepted, policy, request.intercept, request.captureResponseBody) }
             WebViewLoadOutcome(
                 WebViewResult(
                     url = page.address(payload) ?: request.url,
                     html = payload.html,
                     scriptResult = payload.scriptResult,
-                    intercepted = boundedInterceptedRequests(payload.intercepted, policy, request.intercept, request.captureResponseBody),
+                    intercepted = seen,
                     userAgent = payload.userAgent,
                 ),
                 cookies = page.cookies(),
@@ -57,7 +61,7 @@ internal object IosWebViewBackend : WebViewBackend {
         try {
             page.start(url)
             val done = BrowserScreen(page, title).show()
-            if (done) WebViewSessionSnapshot(page.cookies(), page.read().userAgent) else WebViewSessionSnapshot(cancelled = true)
+            if (done) WebViewSessionSnapshot(page.cookies(), withTimeoutOrNull(READ_MILLIS) { page.read().userAgent }) else WebViewSessionSnapshot(cancelled = true)
         } finally {
             page.close()
         }
