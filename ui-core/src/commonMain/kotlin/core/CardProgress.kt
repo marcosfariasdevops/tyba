@@ -62,13 +62,14 @@ fun ProgressLine(fraction: Float?, modifier: Modifier = Modifier, indeterminate:
     // why: the indicator stays by the first line of a text that takes two
     val line = with(LocalDensity.current) { MaterialTheme.typography.bodySmall.lineHeight.toDp() }
     Row(modifier, horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-        Box(Modifier.height(line), contentAlignment = Alignment.Center) { CardIndicator(fraction, indeterminate) }
+        Box(Modifier.height(line), contentAlignment = Alignment.Center) { CardIndicator(fraction, Modifier.lineWide(), indeterminate) }
         if (text != null) Box(Modifier.weight(1f, fill = false)) { text() }
     }
 }
 
+/** The indicator of a [ProgressLine], for a card whose text needs its line whole: [modifier] gives it a line of its own. */
 @Composable
-private fun CardIndicator(fraction: Float?, indeterminate: Boolean) {
+fun CardIndicator(fraction: Float?, modifier: Modifier = Modifier, indeterminate: Boolean = false) {
     val scheme = MaterialTheme.colorScheme
     // why: on a lit row the usual track is the row's own colour
     val lit = LocalContentColor.current == scheme.onSecondaryContainer
@@ -83,10 +84,10 @@ private fun CardIndicator(fraction: Float?, indeterminate: Boolean) {
     }
     if (indeterminate || fraction == null) {
         // why: nothing else says that the wait goes on, so this one keeps its semantics
-        LinearProgressIndicator(Modifier.lineWide().testTag("card-progress"), color = color, trackColor = track)
+        LinearProgressIndicator(modifier.testTag("card-progress"), color = color, trackColor = track)
     } else {
         // why: the card says how far it is in its words and description, so the bar is not said again
-        LinearProgressIndicator({ fraction }, Modifier.lineWide().clearAndSetSemantics { testTag = "card-progress" }, color = color, trackColor = track)
+        LinearProgressIndicator({ fraction }, modifier.clearAndSetSemantics { testTag = "card-progress" }, color = color, trackColor = track)
     }
 }
 

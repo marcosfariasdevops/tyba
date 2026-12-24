@@ -43,8 +43,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.progress
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.readable
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.toPlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.ContinueItem
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.CardIndicator
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.HorizontalScrollFrame
-import io.gitlab.marcosfariasdev.tyba.sharedui.core.ProgressLine
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Spacing
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Terms
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Thumbnail
@@ -98,7 +98,7 @@ internal fun ContinueRow(items: List<ContinueItem>, covers: Covers, blurred: (Co
     }
 }
 
-/** One card: the work's poster, or the item's own square art, then its name, where it stopped, behind a bar of how far that is, and the button that goes on, which a tap anywhere on the card does too. */
+/** One card: the work's poster, or the item's own square art, then its name, where it stopped, how far that is and the button that goes on, which a tap anywhere on the card does too. */
 @Composable
 private fun ContinueCard(c: ContinueItem, custom: ByteArray?, blurred: Boolean, opening: Boolean, modifier: Modifier, onClick: () -> Unit) {
     val work = c.work
@@ -125,16 +125,20 @@ private fun ContinueCard(c: ContinueItem, custom: ByteArray?, blurred: Boolean, 
             }
             Column(Modifier.weight(1f).padding(start = Spacing.lg, end = Spacing.md), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(if (blurred) title.masked() else title, Modifier.sfwBlur(blurred), style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                // why: while the entry is looked up the bar is the one that waits
-                ProgressLine(begunFraction(c.last.progress.fraction, c.last.finished), if (opening) Modifier.testTag("continue-busy") else Modifier, indeterminate = opening) {
-                    Text(
-                        if (blurred) line.masked() else line,
-                        Modifier.sfwBlur(blurred),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
+                Text(
+                    if (blurred) line.masked() else line,
+                    Modifier.sfwBlur(blurred),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                // why: beside the button a bar would leave the text no room; while the entry is looked up the bar is the one that waits
+                val fraction = begunFraction(c.last.progress.fraction, c.last.finished)
+                if (opening || fraction != null) {
+                    Box(Modifier.padding(top = Spacing.md).then(if (opening) Modifier.testTag("continue-busy") else Modifier)) {
+                        CardIndicator(fraction, Modifier.fillMaxWidth().height(4.dp), indeterminate = opening)
+                    }
                 }
             }
             // why: the card is the one control for a keyboard and a screen reader, since the button does the same
