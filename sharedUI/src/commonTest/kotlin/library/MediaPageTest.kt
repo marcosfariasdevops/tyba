@@ -23,6 +23,7 @@ import androidx.compose.ui.test.waitUntilDoesNotExist
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.browse.BrowseTypePref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.BuiltinPlaylist
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.HistoryEntry
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Subscription
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ContentGate
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.SfwStyle
@@ -138,6 +139,19 @@ class MediaPageTest : UiTest() {
         waitUntilAtLeastOneExists(hasTestTag("media-creator"), 10_000)
         runOnIdle { gate = gate.copy(sfwMode = true, style = SfwStyle.HIDE) }
         waitUntilDoesNotExist(hasTestTag("media-creator"), 10_000)
+    }
+
+    @Test fun theRecentCardMasksATitleTheGateBlurs() = runComposeUiTest(1300, 900) {
+        val graph = seeded(LibrarySection.MUSIC)
+        runBlocking { graph.db.history().upsert(HistoryEntry("x", "heard", ContentType.MUSIC, "Secret song", "https://x.test/heard", lastWatchedAtMillis = 1)) }
+        var gate by mutableStateOf(ContentGate(adultSources = setOf("x")))
+        setContent {
+            TestHost(graph, shell = testShell(rail = true, large = true)) { CompositionLocalProvider(LocalContentGate provides gate) { LibraryScreen(onPlay = {}, onPlayFrom = { _, _ -> }, onShowPlayer = {}) } }
+        }
+        waitUntilAtLeastOneExists(hasText("Secret song"), 10_000)
+        runOnIdle { gate = gate.copy(sfwMode = true, style = SfwStyle.BLUR) }
+        waitUntilDoesNotExist(hasText("Secret song"), 10_000)
+        onNodeWithTag("quick-RECENT").assertExists()
     }
 
     @Test fun anEmptyPageLeadsToBrowseOnItsType() = runComposeUiTest(1300, 900) {
