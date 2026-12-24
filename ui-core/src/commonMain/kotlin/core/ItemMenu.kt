@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
@@ -42,6 +43,7 @@ import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.ReadOnlyComposable
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -51,18 +53,21 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.focusTarget
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.InputMode
+import androidx.compose.ui.input.InputModeManager
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalInputModeManager
@@ -183,15 +188,14 @@ fun ItemMenu(
         val extras = MenuExtras(extra.size, menuSection != null, titles?.showOriginal == true, titles?.showTranslation == true, thumbnail = !masked, creator = channel != null)
         val groups = itemMenuGroups(item.type, offered, extras)
         val creator = remember(targets, item.creatorName) { targets.map { it.creator }.channelLabel().ifEmpty { item.creatorName.orEmpty() }.ifEmpty { null } }
+        // why: a menu is a window of its own, whose input mode does not say how it was opened
+        val opener = LocalInputModeManager.current
         if (menusAreSheets()) {
             ModalBottomSheet(onDismiss, sheetState = rememberBottomSheetState(SheetValue.Hidden, setOf(SheetValue.Hidden, SheetValue.Expanded))) {
-                Column(
-                    Modifier.verticalScroll(rememberScrollState()).padding(start = Spacing.sm, end = Spacing.sm, bottom = Spacing.xxl),
-                    verticalArrangement = Arrangement.spacedBy(MenuDefaults.GroupSpacing),
-                ) { ItemMenuBody(item, creator, masked, groups, actions) }
+                MenuColumn(opener, onDismiss, padding = PaddingValues(start = Spacing.sm, end = Spacing.sm, bottom = Spacing.xxl)) { ItemMenuBody(item, creator, masked, groups, actions) }
             }
         } else {
-            DropdownMenuPopup(true, onDismiss) { MenuColumn(onDismiss, Modifier.width(MENU_WIDTH)) { ItemMenuBody(item, creator, masked, groups, actions) } }
+            DropdownMenuPopup(true, onDismiss) { MenuColumn(opener, onDismiss, Modifier.width(MENU_WIDTH)) { ItemMenuBody(item, creator, masked, groups, actions) } }
         }
     }
     if (saving) SaveToPlaylistScreen(item) { saving = false }
@@ -366,10 +370,11 @@ internal fun MenuItem(
 internal fun Submenu(label: String, icon: ImageVector, shape: Shape, modifier: Modifier = Modifier, detail: String? = null, content: @Composable ColumnScope.() -> Unit) {
     var open by remember { mutableStateOf(false) }
     val sheet = menusAreSheets()
+    val opener = LocalInputModeManager.current
     val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
     val opens = if (rtl) Key.DirectionLeft else Key.DirectionRight
     val closes = if (rtl) Key.DirectionRight else Key.DirectionLeft
-    val opener = @Composable {
+    val item = @Composable {
         MenuItem(
             label,
             icon,
@@ -403,42 +408,56 @@ internal fun Submenu(label: String, icon: ImageVector, shape: Shape, modifier: M
     }
     if (sheet) {
         Column {
-            opener()
+            item()
             if (open) Column(Modifier.padding(start = Spacing.xl), content = content)
         }
     } else {
         Box {
-            opener()
+            item()
             DropdownMenuPopup(open, { open = false }, popupPositionProvider = MenuDefaults.rememberDropdownMenuPopupPositionProvider(MenuAnchorPosition.End)) {
                 // why: the gap is on both sides, as the submenu opens on the other one where the window ends
-                MenuColumn({ open = false }, Modifier.padding(horizontal = Spacing.xs).width(MENU_WIDTH), closes) { MenuGroup(0, 1, content) }
+                MenuColumn(opener, { open = false }, Modifier.padding(horizontal = Spacing.xs).width(MENU_WIDTH), closes) { MenuGroup(0, 1, content) }
             }
         }
     }
 }
 
-/** The groups of an open menu: they scroll where the window is shorter, Up and Down walk their items, and Escape closes it, as does [back], which leads to the menu it opened from. */
-// why: M3's popup of groups leaves scrolling and the keys to its content
+/**
+ * The groups of a menu or sheet opened from the window of [opener]: they scroll where the window is shorter, Up and Down walk their items, and Escape
+ * closes it, as does [back], which leads to the menu it opened from.
+ */
+// why: M3's popup of groups and its sheet leave the keys to their content
 @Composable
-private fun MenuColumn(onClose: () -> Unit, modifier: Modifier = Modifier, back: Key? = null, content: @Composable ColumnScope.() -> Unit) {
+private fun MenuColumn(opener: InputModeManager, onClose: () -> Unit, modifier: Modifier = Modifier, back: Key? = null, padding: PaddingValues = PaddingValues(), content: @Composable ColumnScope.() -> Unit) {
     val focus = LocalFocusManager.current
     val input = LocalInputModeManager.current
     val menu = remember { FocusRequester() }
-    var resting by remember { mutableStateOf(false) }
+    var placed by remember { mutableStateOf(false) }
+    var focused by remember { mutableStateOf(false) }
+    var onItem by remember { mutableStateOf(false) }
 
     fun step(direction: FocusDirection) {
         input.requestInputMode(InputMode.Keyboard)
         focus.moveFocus(direction)
-        // why: the menu itself holds the focus until a key is pressed, and is no stop between its last and its first item
-        if (resting) focus.moveFocus(direction)
+        if (!focused) {
+            // why: a sheet has a handle beside its items, where the arrow keys would end
+            menu.requestFocus()
+            focus.moveFocus(FocusDirection.Next)
+        } else if (!onItem) {
+            // why: the menu itself is between its last item and its first one
+            focus.moveFocus(direction)
+        }
     }
-    LaunchedEffect(menu) {
-        menu.requestFocus()
-        // why: a menu opened by mouse lights no item, and one opened by key starts at its first (MENU-11)
-        if (input.inputMode == InputMode.Keyboard) focus.moveFocus(FocusDirection.Next)
+    // why: the window of a menu refuses the focus before its first layout, and the first key would then do nothing
+    SideEffect(placed) {
+        if (placed) {
+            menu.requestFocus()
+            // why: a menu opened by mouse or touch lights no item, and one opened by key starts at its first (MENU-11)
+            if (opener.inputMode == InputMode.Keyboard) step(FocusDirection.Next)
+        }
     }
     Column(
-        modifier.onKeyEvent {
+        modifier.onPlaced { placed = true }.onKeyEvent {
             if (it.type != KeyEventType.KeyDown) return@onKeyEvent false
             when (it.key) {
                 Key.DirectionDown -> step(FocusDirection.Next)
@@ -447,7 +466,12 @@ private fun MenuColumn(onClose: () -> Unit, modifier: Modifier = Modifier, back:
                 else -> return@onKeyEvent false
             }
             true
-        }.focusRequester(menu).onFocusChanged { resting = it.isFocused }.focusTarget().verticalScroll(rememberScrollState()),
+        }.focusRequester(menu).onFocusChanged {
+            focused = it.hasFocus
+            onItem = it.hasFocus && !it.isFocused
+        }
+            // why: the menu holds the focus until a key is pressed, and is no stop among its items after that
+            .focusProperties { canFocus = !onItem }.focusTarget().verticalScroll(rememberScrollState()).padding(padding),
         verticalArrangement = Arrangement.spacedBy(MenuDefaults.GroupSpacing),
         content = content,
     )
