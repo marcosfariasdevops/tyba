@@ -35,6 +35,18 @@ class MpvArgsTest {
         assertEquals(emptyList(), parseTracks { null })
     }
 
+    @Test fun readsThreeLetterLanguagesAsTheirTwoLetterCode() {
+        fun read(lang: String) = parseTracks { mapOf("track-list/count" to "1", "track-list/0/id" to "1", "track-list/0/type" to "sub", "track-list/0/lang" to lang)[it] }.single().lang
+        assertEquals(listOf("pt", "en", "ja"), listOf("por", "eng", "JPN").map(::read))
+        // the bibliographic codes, which Matroska files use, next to the terminological ones
+        assertEquals(listOf("de", "de", "fr", "fr", "zh", "cs", "mi"), listOf("ger", "deu", "fre", "fra", "chi", "cze", "mao").map(::read))
+        // the current codes, not the withdrawn ones Java lists beside them
+        assertEquals(listOf("he", "id", "yi"), listOf("heb", "ind", "yid").map(::read))
+        assertEquals(listOf("pt-BR", "zh_TW"), listOf("por-BR", "zho_TW").map(::read))
+        // a two-letter code, a language without one and an unknown language stay as they came
+        assertEquals(listOf("pt-BR", "fil", "und"), listOf("pt-BR", "fil", "und").map(::read))
+    }
+
     @Test fun readsHlsVariants() {
         val master = """
             #EXTM3U

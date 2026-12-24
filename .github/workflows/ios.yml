@@ -65,6 +65,21 @@ jobs:
         id: changed
         run: sh scripts/ci/nightly.sh changed ios >> "$GITHUB_OUTPUT"
 
+  # why: GitHub tells nightly-report.yml nothing about a run GITHUB_TOKEN started (#1770), so such a run asks it to watch. The actor is who
+  # started the first attempt, whoever starts another; a run a person started sends the event, and two watchers would repeat it twice
+  watch:
+    if: ${{ github.event_name == 'workflow_dispatch' && github.actor == 'github-actions[bot]' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      actions: write
+    steps:
+      - name: watch for jobs that get no runner
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: gh workflow run nightly-report.yml --ref "$GITHUB_REF_NAME" -f run-id="$GITHUB_RUN_ID"
+
   app:
     needs: plan
     # why: plan runs only at night, and a skipped job in needs would skip this one too
@@ -269,3 +284,18 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
         run: sh scripts/release/github.sh "$CI_COMMIT_TAG" dist/*.ipa
+
+  # why: the home page was built before this file was there (release.yml's site job), and a file attached with GITHUB_TOKEN starts no workflow
+  site:
+    needs: upload
+    if: ${{ !cancelled() && needs.upload.result == 'success' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      actions: write
+    steps:
+      - name: rebuild the home page
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: gh workflow run site.yml --ref dev

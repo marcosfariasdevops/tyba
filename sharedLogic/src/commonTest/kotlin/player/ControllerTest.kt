@@ -11,6 +11,7 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.SegmentCategory
 import io.gitlab.marcosfariasdev.tyba.extensionapi.SourceSpec
 import io.gitlab.marcosfariasdev.tyba.extensionapi.StreamKind
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Subtitle
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.MeteredQualityPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.DownloadEntry
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.DownloadKind
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.DownloadStatus
@@ -25,6 +26,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.encodeSubtitles
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.writeText
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.HttpFetcher
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.HttpResponse
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.KeptLanguagesPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.Keys
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.lenientJson
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.manifest
@@ -882,6 +884,16 @@ class ControllerTest {
         assertNull(e.state.value.selectedSubtitle)
     }
 
+    @Test fun subtitlesFollowTheLanguagesReadAsTheyChange() = runTest {
+        val (l, e, c) = setup()
+        l.prefs.set(KeptLanguagesPref, "pt,de")
+        c.play(rss("a"))
+        e.state.value = EngineState(loaded = true, subtitleTracks = listOf(Track("1", null, "en"), Track("2", null, "de-DE"), Track("3", null, "pt-BR")))
+        c.controls.await { it?.subtitles?.map { t -> t.id } == listOf("3", "2", "1") }
+        l.prefs.set(KeptLanguagesPref, "de")
+        c.controls.await { it?.subtitles?.map { t -> t.id } == listOf("2", "1", "3") }
+    }
+
     private suspend fun TestGraph.insertDownload(file: Path, sub: Path) = db.downloads().upsert(
         DownloadEntry(
             source = "ext.none", itemId = "v1", type = ContentType.VIDEO, title = "T", url = "https://e/v1", kind = DownloadKind.MANUAL,
@@ -1212,6 +1224,124 @@ class ControllerTest {
         } finally {
             realScope.cancel()
         }
+    }
+
+    private val captions = listOf(Track("1", "English", "en"), Track("2", "Deutsch", "de"))
+
+    /** Plays [item] and gives the engine its captions, as a loaded one reports them. */
+    private suspend fun FakeEngine.opened(c: PlayerController, item: PlayItem) {
+        c.play(item)
+        state.update { it.copy(loaded = true, subtitleTracks = captions, selectedSubtitle = null) }
+        c.onState(state.value)
+    }
+
+    private suspend fun TestGraph.stored(suffix: String, value: String) = db.settings().observe("player.series.se.ext.sr.$suffix").await { it == value }
+
+    private val otherSeries = entry("e11", 1).copy(entry = EntryRef("other", "Other", "s1", 1, 1.0))
+
+    @Test fun aSeriesKeepsTheQualityAndCaptionsPickedInOneOfItsEpisodes() = runTest {
+        withSeries { l, e, c ->
+            e.opened(c, entry("e11", 1))
+            c.selectSubtitle("2")
+            l.stored("subtitles", "de")
+            c.setQuality(Quality.Max(480))
+            l.stored("quality", "480")
+            e.opened(c, entry("e12", 1))
+            assertEquals(Quality.Max(480), c.nowPlaying.value!!.quality)
+            assertEquals("2", e.state.value.selectedSubtitle)
+            e.opened(c, otherSeries)
+            assertEquals(DEFAULT_QUALITY, c.nowPlaying.value!!.quality)
+        }
+    }
+
+    @Test fun aSeriesKeepsItsCaptionsSpeedAndAudioWhateverIsPickedElsewhere() = runTest {
+        withSeries { l, e, c ->
+            e.opened(c, entry("e11", 1))
+            c.selectSubtitle("2")
+            c.setSpeed(1.5f)
+            c.setAudioLanguage("ja")
+            l.stored("subtitles", "de")
+            l.stored("speed", "1.5")
+            l.stored("audio", "ja")
+            e.opened(c, otherSeries)
+            c.selectSubtitle(null)
+            c.setSpeed(1f)
+            l.db.settings().observe(SPEED_SETTING).await { it == null }
+            l.db.settings().observe(SUBTITLES_SETTING).await { it == null }
+            e.opened(c, entry("e12", 1))
+            assertEquals("2", e.state.value.selectedSubtitle)
+            assertEquals(1.5f, e.state.value.speed)
+        }
+    }
+
+    @Test fun captionsTurnedOffInASeriesStayOffInItWhateverTheSettingSays() = runTest {
+        withSeries { l, e, c ->
+            l.db.settings().put(Setting(SUBTITLES_SETTING, "de"))
+            e.opened(c, entry("e11", 1))
+            assertEquals("2", e.state.value.selectedSubtitle)
+            c.selectSubtitle(null)
+            l.stored("subtitles", "off")
+            l.db.settings().put(Setting(SUBTITLES_SETTING, "de"))
+            e.opened(c, entry("e12", 1))
+            assertNull(e.state.value.selectedSubtitle)
+            e.opened(c, otherSeries)
+            assertEquals("2", e.state.value.selectedSubtitle)
+        }
+    }
+
+    @Test fun captionsNobodyTurnedOffAreNotKeptOffForTheSeries() = runTest {
+        withSeries { l, e, c ->
+            e.opened(c, entry("e11", 1))
+            c.selectSubtitle("2")
+            l.stored("subtitles", "de")
+            // the key pressed in an episode without captions says nothing about the others
+            e.state.update { it.copy(subtitleTracks = emptyList(), selectedSubtitle = null) }
+            c.toggleSubtitles()
+            // why: the store is written in order, so once the speed is there the picks before it would be too
+            c.setSpeed(1.5f)
+            l.stored("speed", "1.5")
+            assertEquals("de", l.db.settings().get("player.series.se.ext.sr.subtitles"))
+            // a track that names no language cannot be asked of the others, but it ends an off
+            e.state.update { it.copy(subtitleTracks = listOf(Track("9", "Signs", null))) }
+            c.selectSubtitle(null)
+            l.stored("subtitles", "off")
+            c.selectSubtitle("9")
+            l.db.settings().observe("player.series.se.ext.sr.subtitles").await { it == null }
+        }
+    }
+
+    @Test fun aSeriesKeepsTheAudioPickedInOneOfItsEpisodes() = runTest {
+        withSeries(LANG_BUNDLE) { l, e, c ->
+            e.opened(c, entry("e11", 1))
+            c.setAudioLanguage("pt")
+            l.stored("audio", "pt")
+            l.prefs.set(AudioLanguagePref, "en")
+            e.opened(c, entry("e12", 1))
+            assertEquals("https://e/pt.m4a", e.loaded.last().audioUrl)
+            e.opened(c, otherSeries)
+            assertEquals("https://e/en.m4a", e.loaded.last().audioUrl)
+        }
+    }
+
+    @Test fun anAudioWithoutALanguageDropsTheOneKeptForTheSeries() = runTest {
+        withSeries(LANG_BUNDLE) { l, e, c ->
+            e.opened(c, entry("e11", 1))
+            c.setAudioLanguage("pt")
+            l.stored("audio", "pt")
+            c.setAudioLanguage(null)
+            l.db.settings().observe("player.series.se.ext.sr.audio").await { it == null }
+        }
+    }
+
+    @Test fun onAMeteredNetworkTheDataSaverQualityWinsOverTheSeries() = runTest {
+        val l = testGraph()
+        l.prefs.set(QualityPref, Quality.Max(720))
+        l.db.settings().put(Setting("player.series.se.ext.sr.quality", "2160"))
+        assertEquals(Quality.Max(2160), l.prefs.playbackPrefs(false, SeriesKey("se.ext", "sr")).quality)
+        assertEquals(Quality.Max(2160), l.prefs.playbackPrefs(true, SeriesKey("se.ext", "sr")).quality)
+        l.prefs.set(MeteredQualityPref, Quality.Max(360))
+        assertEquals(Quality.Max(360), l.prefs.playbackPrefs(true, SeriesKey("se.ext", "sr")).quality)
+        assertEquals(Quality.Max(720), l.prefs.playbackPrefs(false, null).quality)
     }
 
     private fun FakeEngine.end() = state.update { it.copy(loaded = true, positionMillis = 100_000, durationMillis = 100_000) }

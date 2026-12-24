@@ -18,6 +18,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.coreModule
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TybaDatabase
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.testDatabase
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.di.repositoryModule
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.BuiltInSources
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ChatConnector
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ContentGatekeeper
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ExtensionRepository
@@ -91,6 +92,7 @@ import okio.FileSystem
 import okio.Path
 import org.koin.core.Koin
 import org.koin.core.qualifier.Qualifier
+import org.koin.core.qualifier.named
 import org.koin.dsl.koinApplication
 import org.koin.dsl.module
 import kotlin.random.Random
@@ -204,6 +206,7 @@ public fun TestGraph(
     loopbackRedirects: LoopbackRedirects = SocketLoopbackRedirects(ioDispatcher),
     networkEngine: NetworkEngine.Factory = OkHttpNetworkEngine,
     loopbackProxies: LoopbackProxies? = null,
+    builtInSources: List<BuiltInSources> = emptyList(),
 ): TestGraph {
     val prefs = PrefStore(db, scope, secretVault)
     val device = DeviceState().apply { this.webView = webView }
@@ -245,6 +248,8 @@ public fun TestGraph(
                     single<LoopbackProxies> { loopbackProxies ?: if (networkEngine === OkHttpNetworkEngine) SocketLoopbackProxies(get()) else FakeLoopbackProxies() }
                     tunnel?.let { t -> single<Tunnel> { t } }
                     relayPeers?.let { r -> single<RelayPeers> { r } }
+                    // why: named by their place, since the tests' providers share one type and a second definition of it would replace the first
+                    builtInSources.forEachIndexed { i, b -> single<BuiltInSources>(named("built-in-$i")) { b } }
                 },
             )
         }.koin,
@@ -269,6 +274,7 @@ public fun testGraph(
     loopbackRedirects: LoopbackRedirects = SocketLoopbackRedirects(Dispatchers.IO),
     networkEngine: NetworkEngine.Factory = OkHttpNetworkEngine,
     loopbackProxies: LoopbackProxies? = null,
+    builtInSources: List<BuiltInSources> = emptyList(),
 ): TestGraph = TestGraph(
     db,
     http,
@@ -285,4 +291,5 @@ public fun testGraph(
     loopbackRedirects = loopbackRedirects,
     networkEngine = networkEngine,
     loopbackProxies = loopbackProxies,
+    builtInSources = builtInSources,
 )

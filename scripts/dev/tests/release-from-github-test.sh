@@ -19,12 +19,14 @@ release_repo() {
     git push -q origin master v0.9.0
     gh_rule 0 'api *environments/release*' "echo $1"
     gh_rule 0 'workflow run *' ':'
+    gh_rule 0 'api *workflows/ci.yml/runs*' 'sed -n 1p "$FAKE_GH/ci"; [ "$(wc -l < "$FAKE_GH/ci")" -le 1 ] || sed -i 1d "$FAKE_GH/ci"'
+    printf 'in_progress null\ncompleted success\n' > "$FAKE_GH/ci"
     : > "$tmp/summary"
     : > "$tmp/output"
 }
 
 run() {
-    GITHUB_REPOSITORY=o/r GITHUB_REF=${ref:-refs/heads/master} GITHUB_STEP_SUMMARY="$tmp/summary" GITHUB_OUTPUT="$tmp/output" \
+    CI_INTERVAL=0 GITHUB_REPOSITORY=o/r GITHUB_REF=${ref:-refs/heads/master} GITHUB_STEP_SUMMARY="$tmp/summary" GITHUB_OUTPUT="$tmp/output" \
         sh scripts/release/from-github.sh "$@" > "$tmp/log" 2>&1
 }
 
@@ -35,6 +37,7 @@ expect "the preview passes" run preview
 expect "the preview names the tag for the next job" has "$(cat "$tmp/output")" "tag=v0.10.0"
 expect "the preview shows the notes" has "$(cat "$tmp/summary")" "resume where you stopped"
 expect "the preview tags nothing" ! pushed v0.10.0
+expect "the preview waits for ci.yml on the commit" [ "$(grep -c "ci.yml/runs?head_sha=$(git rev-parse HEAD)&event=push" "$FAKE_GH/calls")" = 2 ]
 expect "the tag step passes" run tag v0.10.0
 expect "the tag is on origin" pushed v0.10.0
 expect "the tag holds the notes" has "$(git tag -l v0.10.0 --format='%(contents:body)')" "## Features"
@@ -45,6 +48,12 @@ expect "a rerun after the tag exists passes" run tag v0.10.0
 expect "a rerun starts the release again" gh_called 'workflow run release.yml --ref v0.10.0'
 
 expect "nothing to release stops the preview" ! run preview
+
+release_repo 1
+echo 'completed failure' > "$FAKE_GH/ci"
+expect "a commit whose ci.yml failed stops the preview" ! run preview
+expect "the log says why" has "$(cat "$tmp/log")" "ci.yml did not pass on $(git rev-parse HEAD)"
+expect "nobody is asked to approve it" ! has "$(cat "$tmp/output")" "tag="
 
 release_repo 0
 expect "an environment without a required reviewer stops the preview" ! run preview
