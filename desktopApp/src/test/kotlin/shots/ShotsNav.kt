@@ -90,7 +90,7 @@ internal fun ComposeUiTest.openGroups() {
 internal fun ComposeUiTest.library(section: String) {
     click("Library")
     waitForIdle()
-    // why: on one pane Library opens on its start section, with the section list one Back away (#107)
+    // why: on one pane a section opened before still shows, with the section list one Back away (#107)
     if (onAllNodes(hasTestTag("library-list-pane")).fetchSemanticsNodes().isEmpty()) clickDesc("Back")
     click(section)
 }
