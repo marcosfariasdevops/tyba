@@ -11,7 +11,9 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.FORBIDDEN_ERROR
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.fileBase
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.files.systemFileSystem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.ArrivingFile
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.FakeFileServer
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.ResolvedMedia
 import io.gitlab.marcosfariasdev.tyba.testing.FakeDownloadHost
 import io.gitlab.marcosfariasdev.tyba.testing.TestThreads
 import io.gitlab.marcosfariasdev.tyba.testing.testGraph
@@ -45,7 +47,8 @@ class TelegramDownloadTest {
     private val disk = systemFileSystem()
     private val server = FakeTelegram().apply { channels = mapOf(TelegramChannel(CLIPS, "Harbor Clips") to TelegramChannelDetails(null, null)) }
     private val threads = TestThreads()
-    private val graph = testGraph(telegramHost = TelegramHost(server, folder / "session") { TelegramDevice("Test", "Test", "1") }, fileServer = FakeFileServer())
+    private val fileServer = FakeFileServer()
+    private val graph = testGraph(telegramHost = TelegramHost(server, folder / "session") { TelegramDevice("Test", "Test", "1") }, fileServer = fileServer)
     private val telegram: Telegram = graph.get()
     private val downloads = DownloadManager(graph, FakeDownloadHost(listOf(DownloadLocation((folder / "downloads").toString()))))
     private val sent = FakeTelegramFile(70 * MB)
@@ -92,6 +95,7 @@ class TelegramDownloadTest {
     }
 
     private fun item(message: Long, type: ContentType = ContentType.VIDEO) = PlayItem(TELEGRAM_SOURCE, "$CLIPS:$message", type, "Low tide", "https://t.me/c/1001234/$message")
+    private fun served(media: ResolvedMedia, quality: Int = 0): ArrivingFile = fileServer.files.value.getValue(media.streams.streams[quality].url)
     private suspend fun row(message: Long = 1): DownloadEntry = assertNotNull(graph.db.downloads().get(TELEGRAM_SOURCE, "$CLIPS:$message"))
 
     private fun DownloadEntry.checkBytes(size: Long) {
@@ -144,6 +148,97 @@ class TelegramDownloadTest {
         disk.write(folder / "downloads" / "$base.part.total") { writeUtf8("5000") }
         downloads.runNext()
         row().checkBytes(sent.size)
+    }
+
+    @Test fun aRestartGoesOnFromTheLastByte() = signedIn {
+        downloads.download(item(1))
+        val base = fileBase(row())
+        disk.createDirectories(folder / "downloads")
+        disk.write(folder / "downloads" / "$base.part") { for (at in 0 until 5 * MB) writeByte(FakeTelegramFile.byteAt(at).toInt()) }
+        disk.write(folder / "downloads" / "$base.part.total") { writeUtf8("${sent.size}") }
+        // why: as the app left it when it was closed in the middle
+        graph.db.downloads().upsert(row().copy(status = DownloadStatus.RUNNING))
+        downloads.start()
+        graph.db.downloads().observe().first { all -> all.single().status == DownloadStatus.DONE }
+        row().checkBytes(sent.size)
+        assertEquals(5 * MB, sent.fetches.minOf { it.first })
+    }
+
+    @Test fun aMessageDeletedInTheMiddleFails() = signedIn {
+        sent.breaks += 4 * MB
+        sent.online.value = false
+        downloads.download(item(1))
+        val running = async { downloads.runNext() }
+        while (sent.fetches.isEmpty()) delay(5)
+        server.media = emptyList()
+        server.files = emptyMap()
+        sent.online.value = true
+        running.await()
+        assertEquals(DownloadStatus.QUEUED, row().status)
+        assertEquals(1, row().attempts)
+    }
+
+    @Test fun aChannelThatForbidsSavingMeanwhileLeavesNothing() = signedIn {
+        downloads.download(item(1))
+        val base = fileBase(row())
+        disk.createDirectories(folder / "downloads")
+        disk.write(folder / "downloads" / "$base.part") { write(ByteArray(1000)) }
+        disk.write(folder / "downloads" / "$base.part.total") { writeUtf8("${sent.size}") }
+        server.media = listOf(video.copy(canBeSaved = false))
+        downloads.runNext()
+        assertEquals(FORBIDDEN_ERROR, row().error)
+        assertEquals(emptyList(), disk.list(folder / "downloads"))
+    }
+
+    @Test fun aSeekTakesTheFetchFromADownload() = signedIn {
+        val media = graph.streams.resolveMedia(item(1))
+        val file = served(media)
+        sent.online.value = false
+        downloads.download(item(1))
+        val saving = async { downloads.runNext() }
+        while (sent.fetches.isEmpty()) delay(5)
+        val player = file.open(50 * MB until file.size)
+        val read = async { player.read(50 * MB, ByteArray(10)) }
+        while (sent.fetches.last().first != 50 * MB) delay(5)
+        // why: as when the download starts its next part, and wakes with every byte that arrives
+        val asked = sent.fetches.size
+        delay(200)
+        assertEquals(asked, sent.fetches.size)
+        sent.online.value = true
+        assertEquals(10, read.await())
+        assertTrue(saving.await())
+        row().checkBytes(sent.size)
+        assertNotNull(media.arriving).close()
+    }
+
+    @Test fun aDownloadNeverTakesTheFetchOfWhoPlays() = signedIn {
+        val media = graph.streams.resolveMedia(item(1))
+        val file = served(media)
+        sent.online.value = false
+        val first = file.open(50 * MB until file.size)
+        val waiting = async { first.read(50 * MB, ByteArray(10)) }
+        while (sent.fetches.isEmpty()) delay(5)
+        downloads.download(item(1))
+        val saving = async { downloads.runNext() }
+        delay(200)
+        assertEquals(50 * MB, sent.fetches.last().first)
+        sent.online.value = true
+        assertEquals(10, waiting.await())
+        assertTrue(saving.await())
+        assertNotNull(media.arriving).close()
+    }
+
+    @Test fun aFailedDownloadOfAnotherQualityLeavesThePlayerAlone() = signedIn {
+        val media = graph.streams.resolveMedia(item(1))
+        val player = served(media, 1).open(0 until small.size)
+        assertTrue(player.read(0, ByteArray(10)) > 0)
+        sent.refusals += TelegramRefusal.Full
+        downloads.download(item(1))
+        downloads.runNext()
+        assertEquals(1, row().attempts)
+        delay(100)
+        assertNull(assertNotNull(media.arriving).arrival.value.failure)
+        assertNotNull(media.arriving).close()
     }
 
     @Test fun aDeletedMessageFailsAndSaysSo() = signedIn {
