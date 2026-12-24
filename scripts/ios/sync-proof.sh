@@ -1,5 +1,6 @@
 #!/bin/sh
 # Proves on a booted simulator that the installed debug app's device sync works over its own TLS sockets (docs/sync.md, ADR 0007): the app
+# takes its links from outside,
 # finds a device the Mac announces with Bonjour, loses it when it goes, and announces itself; two
 # identities in the app exchange bytes, time out and close as the other platforms' sockets do; the app dials Java's TLS, which Android and the
 # desktop use, and takes a connection from it; a client with no certificate or with TLS 1.2 alone is refused; and two device sync services pair
@@ -62,9 +63,16 @@ until grep -q '^listening' "$out/proof-sync.java"; do
 done
 
 : > "$log"
+# why: iOS asks before a link opens an app, and nobody is there to answer
+xcrun simctl spawn "$udid" defaults write com.apple.launchservices.schemeapproval 'com.apple.CoreSimulator.CoreSimulatorBridge-->tyba' "$bundle"
 xcrun simctl terminate "$udid" "$bundle" 2>/dev/null || true
 launched=$(xcrun simctl launch --stdout="$log" --stderr="$out/proof-sync.err" "$udid" "$bundle" -proof-sync "$silent" "$java_port")
 echo "$launched"
+
+if await '^proof: waiting for links' 60; then
+    xcrun simctl openurl "$udid" 'tyba://pair?proof=1'
+    xcrun simctl openurl "$udid" 'tyba://watch?proof=2'
+fi
 
 if await '^proof: found the announced device' 90; then
     tries=0
@@ -91,7 +99,7 @@ xcrun simctl io "$udid" screenshot "$out/proof-sync.png" || true
 
 grep '^proof: ' "$log" || true
 cat "$out/proof-sync.java"
-for part in discovery sockets limits probe dial-java relay pairing java-dials; do
+for part in links discovery sockets limits probe dial-java relay pairing java-dials; do
     grep -q "^proof: passed=$part\$" "$log" || miss "$part"
 done
 ! grep -q '^tyba: uncaught' "$log" || miss "an error nobody caught"
@@ -101,4 +109,4 @@ if [ "$failures" -gt 0 ]; then
     tail -n 60 "$log" "$out/proof-sync.err" >&2 || true
     exit 1
 fi
-echo "sync-proof.sh: the sockets, Java both ways, the refusals, the pairing and the relay passed"
+echo "sync-proof.sh: the links, the sockets, Java both ways, the refusals, the pairing and the relay passed"

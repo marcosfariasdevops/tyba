@@ -51,4 +51,10 @@
     <string name="devices_network_vpn">Also over VPN</string>
     <string name="devices_network_vpn_hint">Sync with devices you added by address while a VPN is on, even on other networks.</string>
     <string name="pair_scan">Scan a QR code</string>
+    <string name="scan_hint">Point the camera at the pairing QR code</string>
+    <string name="scan_hint_watch">Point the camera at the watch invite QR code</string>
+    <string name="scan_hint_wireguard">Point the camera at the WireGuard config QR code</string>
+    <string name="scan_permission_denied">Camera permission is needed to scan a QR code</string>
+    <string name="scan_preview_description">Camera view for scanning a QR code</string>
+    <string name="scan_open_settings">Open Settings</string>
 </resources>

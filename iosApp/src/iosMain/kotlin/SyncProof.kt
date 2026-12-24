@@ -21,6 +21,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.RelayOnPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncService
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.TlsSocket
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.deviceIdOf
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.PairRequest
 import io.ktor.client.request.get
 import kotlin.experimental.ExperimentalNativeApi
 import kotlin.time.Duration.Companion.seconds
@@ -65,7 +66,7 @@ private val WAIT = 60.seconds
 internal class SyncProofPeers(val silent: Int, val java: Int)
 
 /**
- * Proves that Bonjour finds and announces a device, the TLS sockets of device sync (ADR 0007) between two identities in this process and against Java's, and that two device sync
+ * Proves that the app's links reach it, that Bonjour finds and announces a device, the TLS sockets of device sync (ADR 0007) between two identities in this process and against Java's, and that two device sync
  * services pair over them, pass a setting and carry each other's requests, for the simulator job of `ios.yml`, which reads the lines it prints.
  */
 internal fun syncProofScreen(koin: Koin, peers: SyncProofPeers): UIViewController {
@@ -73,6 +74,7 @@ internal fun syncProofScreen(koin: Koin, peers: SyncProofPeers): UIViewControlle
     return ComposeUIViewController {
         LaunchedEffect(Unit) {
             withContext(Dispatchers.IO) {
+                prove("links") { proveLinks() }
                 prove("discovery") { proveDiscovery() }
                 prove("sockets") { proveSockets() }
                 prove("limits") { proveLimits() }
@@ -85,6 +87,15 @@ internal fun syncProofScreen(koin: Koin, peers: SyncProofPeers): UIViewControlle
             println("proof: done")
         }
     }
+}
+
+/** The script opens each link as another app would. */
+private suspend fun proveLinks() {
+    println("proof: waiting for links")
+    val pair = withTimeout(WAIT) { links.pair.first { it != null } }
+    check(pair == PairRequest("tyba://pair?proof=1", scanned = false)) { "the pairing link arrived as $pair" }
+    val watch = withTimeout(WAIT) { links.watch.first { it != null } }
+    check(watch == "tyba://watch?proof=2") { "the watch link arrived as $watch" }
 }
 
 /** The script announces a device at an address of the documentation (RFC 5737), and reads what this one announces. */
