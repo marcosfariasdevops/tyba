@@ -127,23 +127,23 @@ class LibraryPanesTest : UiTest() {
         assertTrue(rows.all { it.right <= handle.center.x - 24f }, "$rows reach under $handle")
     }
 
-    @Test fun withAMouseEverySectionIsInTheList() = runComposeUiTest(1176, 784) {
+    @Test fun withAMouseEverySectionIsInTheList() = runComposeUiTest(1176, 1000) {
         setContent { TestHost(testGraph(), shell = testShell(rail = true, large = true), desktop = true) { LibraryScreen(onPlay = {}, onPlayFrom = { _, _ -> }, onShowPlayer = {}) } }
         waitForIdle()
         val rows = rows()
         assertEquals(13, rows.size)
-        assertTrue(rows.all { it.height >= 44f }, "$rows")
+        assertTrue(rows.all { it.height >= 56f }, "$rows")
         val handle = onNodeWithTag("library-pane-handle").fetchSemanticsNode().boundsInRoot
         assertEquals(24f, handle.width)
         assertTrue(rows.all { it.right <= handle.left }, "$rows reach under $handle")
     }
 
-    @Test fun theTwoPanesAreCardsWithAGapBetweenThem() = runComposeUiTest(1176, 784) {
+    @Test fun theListIsAGapAwayFromTheCardOfItsSection() = runComposeUiTest(1176, 784) {
         sections(wide = true)
         waitForIdle()
         val list = onNodeWithTag("library-list-pane").fetchSemanticsNode().boundsInRoot
         val detail = onNodeWithTag("library-detail-pane").fetchSemanticsNode().boundsInRoot
-        assertEquals(264f, list.width)
+        assertEquals(320f, list.width)
         assertEquals(8f, detail.left - list.right)
     }
 
