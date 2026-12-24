@@ -12,6 +12,14 @@ How Tyba opens, plays, downloads and shares a torrent the person brings as a mag
 - A torrent's page is the page of a work: seasons are its sections and files are its entries, in the order their names give. Other files are listed below them. It has no Follow, no download and no volumes. *Add to library* saves its name and id like any work, so they sync and go into backups; the list of torrents itself stays on the device, and another device says that the torrent is not there.
 - The page asks for the file list when it opens. After two minutes without anyone it says so and offers to try again; the torrent stays in the list.
 
+## Playing while it arrives
+
+- `TorrentPlayback` gives the players the address of a file from the app's `FileServer` ([player](player.md)). The place being watched comes first, and a seek moves it.
+- While it waits, the player says for what: people who share it, Wi-Fi, a proxy or the tunnel; then how many people send it and how fast.
+- Two minutes of waiting without a byte end in "Nobody is sharing this now", not counting the time without a network that torrents may use. Retry starts at the same place.
+- Subtitles inside the torrent are tracks. They come before the video, for at most 10 seconds from the first bytes.
+- A file that cannot be stored, or torrents turned off, stops the player with the reason.
+
 ## The layer and the engine
 
 - The app uses its own interfaces: open a link or a file, list its files, read a range that waits for its bytes, download, stop sharing, report people and speed.
@@ -49,9 +57,9 @@ flowchart LR
 ## Sharing and temporary data
 
 - Sharing follows the ratio of a downloaded file, 1.0 at first. On Android a notification shows it and stops it.
-- A watched file goes when playback ends, with its upload. The link stays in History.
+- A watched file goes, with its upload, ten seconds after playback leaves the torrent, so the next episode finds the people still there. The episodes watched before go sooner when the next one needs their space. The link stays in History.
 - *Wi-Fi only* is on at first.
-- A file that does not fit in the space for temporary data does not start, and the page says so.
+- A file that does not fit in the space for temporary data, or on the disk, does not start, and the player says so.
 
 ## Untrusted input
 

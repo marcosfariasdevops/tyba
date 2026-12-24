@@ -1,0 +1,267 @@
+package io.gitlab.marcosfariasdev.tyba.sharedlogic.torrent
+
+import io.gitlab.marcosfariasdev.tyba.extensionapi.Stream
+import io.gitlab.marcosfariasdev.tyba.extensionapi.StreamKind
+import io.gitlab.marcosfariasdev.tyba.extensionapi.Streams
+import io.gitlab.marcosfariasdev.tyba.extensionapi.Subtitle
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.decodeText
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.crypto.sha1Of
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.Arrival
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.ArrivalHold
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.ArrivingFile
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.ArrivingMedia
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.ArrivingReader
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.FileServer
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.ResolvedMedia
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefStore
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
+import okio.FileSystem
+import okio.IOException
+import okio.Path
+import kotlin.concurrent.Volatile
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.minutes
+import kotlin.time.Duration.Companion.seconds
+
+/** Nobody sent anything of the file for a while. */
+public class TorrentNobodyException : IOException("Nobody is sharing this now")
+
+private const val MAX_SUBTITLES = 20
+private const val MAX_SUBTITLE_BYTES = 5_000_000L
+
+/** How long, and with what, [TorrentPlayback] waits. */
+internal class TorrentWaits(
+    /** Without a byte while the player waits for one; the time without a network that torrents may use does not count. */
+    val patience: Duration = 2.minutes,
+    /** For the subtitles, from the first bytes of the torrent on. */
+    val subtitles: Duration = 10.seconds,
+    /** Before a torrent the player let go of closes, so the next episode or a retry finds the people still there. */
+    val linger: Duration = 10.seconds,
+)
+
+/** Plays a file of an added torrent while it arrives (docs/torrents.md): each open gets an address of [server] for the players, until it is closed. */
+public class TorrentPlayback internal constructor(
+    private val added: AddedTorrents,
+    private val torrents: Torrents,
+    private val prefs: PrefStore,
+    /** Null where the platform has none. */
+    private val server: FileServer?,
+    /** [BackgroundScope][io.gitlab.marcosfariasdev.tyba.sharedlogic.core.BackgroundScope]. */
+    private val scope: CoroutineScope,
+    /** Holds the subtitles of what is being watched. */
+    private val folder: Path,
+    private val fileSystem: FileSystem,
+    private val waits: TorrentWaits,
+) {
+    private val lock = Mutex()
+
+    /** What is open, the ones that linger included. */
+    private val sessions = mutableListOf<Session>()
+
+    /** The sizes of the files watched of each open torrent: their data stays until it closes. */
+    private val watched = mutableMapOf<String, MutableMap<String, Long>>()
+
+    /** Opens [itemId], an entry of [entries]. Throws [TorrentsOffException] while torrents are off and [TorrentSpaceException] for a file that does not fit. */
+    public suspend fun open(itemId: String): ResolvedMedia {
+        val id = itemId.substringBefore('/')
+        val path = itemId.substringAfter('/')
+        val entry = added.torrent(id).first()?.content?.entries?.firstOrNull { it.file.path == path }
+        val source = added.source(id)
+        if (server == null || entry == null || source == null) throw IOException("This torrent is not on this device")
+        val session = lock.withLock {
+            makeRoom(id, entry.file)
+            val torrent = torrents.open(source)
+            watched.getOrPut(id, ::mutableMapOf)[path] = entry.file.size
+            Session(id, entry, torrent, server).also { sessions += it }
+        }
+        return ResolvedMedia(null, Streams(listOf(Stream(session.url, StreamKind.PROGRESSIVE))), null, null, arriving = session)
+    }
+
+    /** Closes what lingers when [file] of torrent [id] does not fit beside it, and fails when it does not fit at all. */
+    private suspend fun makeRoom(id: String, file: TorrentFile) {
+        val allowed = prefs.prefValue(TorrentSpacePref)
+        if (file.size > allowed) throw TorrentSpaceException(file.size, allowed)
+        val others = watched.flatMap { (torrent, files) -> files.filterKeys { torrent != id || it != file.path }.values }.sum()
+        if (others + file.size > allowed) sessions.filter { it.closed }.forEach { release(it) }
+    }
+
+    // why: the caller holds the lock; a torrent that was let go of must close even when its caller is cancelled
+    private suspend fun release(session: Session) = withContext(NonCancellable) {
+        if (!sessions.remove(session)) return@withContext
+        if (sessions.none { it.id == session.id }) watched -= session.id
+        session.end()
+    }
+
+    private inner class Session(val id: String, private val entry: TorrentEntry, private val torrent: OpenTorrent, override val server: FileServer) :
+        ArrivingMedia,
+        ArrivingFile {
+        /** How many reads wait for their bytes. */
+        private val waiting = MutableStateFlow(0)
+        private val _arrival = MutableStateFlow(Arrival())
+        override val arrival: StateFlow<Arrival> = _arrival
+
+        @Volatile
+        var closed = false
+            private set
+
+        /** The subtitles it wrote. */
+        @Volatile
+        private var files = emptyList<Path>()
+        private val served = server.serve(this)
+        private val following: Job = scope.launch { follow() }
+
+        val url: String get() = served.url
+        override val size: Long get() = entry.file.size
+
+        private suspend fun follow() = coroutineScope {
+            launch {
+                combine(torrent.status, torrents.access, ::Pair).collect { (status, access) ->
+                    _arrival.update { it.copy(people = status.people, speed = status.downloadSpeed, hold = access.hold) }
+                }
+            }
+            launch {
+                torrent.ended.first { it }
+                fail(IOException("The torrent was closed"))
+            }
+            combine(waiting.map { it > 0 }, torrents.access.map { it.blocked }, torrent.status.map { it.downloaded }, ::Triple).distinctUntilChanged().collectLatest { (waits, blocked, _) ->
+                if (waits && !blocked) {
+                    delay(this@TorrentPlayback.waits.patience)
+                    fail(TorrentNobodyException())
+                }
+            }
+        }
+
+        private suspend fun fail(cause: IOException) {
+            if (closed) return
+            val told = if (prefs.prefValue(TorrentsOnPref)) cause else TorrentsOffException()
+            _arrival.update { if (it.failure == null) it.copy(failure = told) else it }
+        }
+
+        private suspend fun <T> waitingFor(over: () -> Boolean = { false }, block: suspend () -> T): T {
+            waiting.update { it + 1 }
+            try {
+                return block()
+            } catch (e: IOException) {
+                // why: a seek closes a reader that waits, which is no failure of the torrent
+                if (!over()) fail(e)
+                throw e
+            } finally {
+                waiting.update { it - 1 }
+            }
+        }
+
+        override suspend fun open(range: LongRange): ArrivingReader {
+            val reader = waitingFor { torrent.reader(entry.file) }
+            return object : ArrivingReader {
+                @Volatile private var done = false
+
+                override suspend fun read(position: Long, into: ByteArray): Int = waitingFor({ done }) { reader.read(position, into) }
+
+                override fun close() {
+                    done = true
+                    reader.close()
+                }
+            }
+        }
+
+        override suspend fun subtitles(): List<Subtitle> {
+            val wanted = entry.subtitles.filter { it.file.size <= MAX_SUBTITLE_BYTES }.take(MAX_SUBTITLES)
+            val got = MutableStateFlow(emptyList<Subtitle>())
+            if (wanted.isEmpty()) return got.value
+            coroutineScope {
+                val reading = launch {
+                    for (subtitle in wanted) {
+                        val kept = keep(subtitle) ?: break
+                        got.update { it + kept }
+                    }
+                }
+                val limit = launch {
+                    torrent.status.first { it.downloaded > 0 }
+                    delay(waits.subtitles)
+                    reading.cancel()
+                }
+                val failing = launch {
+                    arrival.first { it.failure != null }
+                    reading.cancel()
+                }
+                reading.join()
+                limit.cancelAndJoin()
+                failing.cancelAndJoin()
+            }
+            return got.value
+        }
+
+        /** Reads all of [subtitle] into [folder]; null when it cannot be read. */
+        private suspend fun keep(subtitle: TorrentSubtitle): Subtitle? = try {
+            val bytes = ByteArray(subtitle.file.size.toInt())
+            var at = 0
+            waitingFor { torrent.reader(subtitle.file) }.use { reader ->
+                while (at < bytes.size) {
+                    val part = ByteArray(bytes.size - at)
+                    val read = waitingFor { reader.read(at.toLong(), part) }
+                    if (read <= 0) throw IOException("The subtitles ended before their size")
+                    part.copyInto(bytes, at, 0, read)
+                    at += read
+                }
+            }
+            val format = subtitle.file.path.substringAfterLast('.').lowercase()
+            val target = folder / "${sha1Of("$id/${subtitle.file.path}".encodeToByteArray()).toHexString()}.$format"
+            fileSystem.createDirectories(folder)
+            files += target
+            fileSystem.write(target) { writeUtf8(decodeText(bytes)) }
+            val name = cleanTorrentName(subtitle.file.path.substringAfterLast('/').substringBeforeLast('.'))
+            Subtitle(target.toString(), subtitle.language ?: "und", name, format = format)
+        } catch (_: IOException) {
+            // why: the video plays without them, and the message could name the file (ADR 0028)
+            null
+        }
+
+        override fun close() {
+            if (closed) return
+            closed = true
+            served.close()
+            following.cancel()
+            scope.launch {
+                delay(waits.linger)
+                lock.withLock { release(this@Session) }
+            }
+        }
+
+        suspend fun end() {
+            // why: a retry of the same video writes the same files while this one lingers
+            for (file in files.filter { file -> sessions.none { file in it.files } }) {
+                try {
+                    fileSystem.delete(file)
+                } catch (_: IOException) {
+                    // why: Windows keeps a file the player still has open; the next one of the same name takes its place
+                }
+            }
+            torrent.close()
+        }
+    }
+}
+
+private val TorrentAccess.hold: ArrivalHold?
+    get() = when (this) {
+        TorrentAccess.NEEDS_WIFI -> ArrivalHold.WIFI
+        TorrentAccess.NEEDS_ROUTE -> ArrivalHold.ROUTE
+        TorrentAccess.ROUTE_DOWN -> ArrivalHold.TUNNEL
+        TorrentAccess.OPEN, TorrentAccess.THROUGH_TUNNEL, TorrentAccess.THROUGH_PROXY, TorrentAccess.THROUGH_RESOLVER -> null
+    }

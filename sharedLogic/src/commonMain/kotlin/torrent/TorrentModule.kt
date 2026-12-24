@@ -12,5 +12,6 @@ import org.koin.dsl.module
 // why: a getter, so each graph gets its own module (see repositoryModule)
 public val torrentModule: Module get() = module {
     single { Torrents(get(), get(), get(), get(BackgroundScope), get<okio.Path>(CacheDir) / "torrents", systemFileSystem(), getOrNull(), getOrNull()) }
+    single { TorrentPlayback(get(), get(), get(), getOrNull(), get(BackgroundScope), get<okio.Path>(CacheDir) / "torrent-subtitles", systemFileSystem(), TorrentWaits()) }
     single { AddedTorrents(get(), get(), get(Clock), get(BackgroundScope), get(DefaultDispatcher)) }
 }

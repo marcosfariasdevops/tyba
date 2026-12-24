@@ -586,7 +586,7 @@ fun PlayerScreen(player: PlayerUi, onCollapse: () -> Unit, modifier: Modifier = 
                             }
                         }
                         // why: drawn over the controls' scrim, so a slow open or seek never looks like a frozen frame
-                        if (n != null && n.error == null && (n.loading || es.buffering)) PlayerLoading()
+                        if (n != null && n.error == null && (n.loading || es.buffering || (n.arriving != null && !es.started))) PlayerWait(n, started = !n.loading && es.started)
                         if (n != null) PlaybackFailure(n, controller, extensions, device, Modifier.fillMaxSize())
                     }
                 }
@@ -721,6 +721,14 @@ fun PlayerScreen(player: PlayerUi, onCollapse: () -> Unit, modifier: Modifier = 
     }
 }
 
+/** The wait for [n]: how its file arrives when it still does, else the plain indicator. */
+@Composable
+private fun PlayerWait(n: NowPlaying, started: Boolean) {
+    val arriving = n.arriving ?: return PlayerLoading()
+    val arrival by arriving.arrival.collectAsStateWithLifecycle()
+    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { ArrivalStatus(arrival, started) }
+}
+
 /** What went wrong with [n]: how to recover its source, or the failure itself in [ink]. */
 @Composable
 private fun PlaybackFailure(n: NowPlaying, controller: PlayerController, extensions: ExtensionRepository, device: DeviceState, modifier: Modifier = Modifier, ink: Color = Color.White) {
@@ -729,7 +737,7 @@ private fun PlaybackFailure(n: NowPlaying, controller: PlayerController, extensi
     if (cause != null && diagnoseSourceError(cause) != SourceErrorKind.OTHER) {
         Box(modifier, contentAlignment = Alignment.Center) { SourceRecovery(cause, { controller.retry(cause) }, extensions, device) }
     } else {
-        PlaybackError(err, n.item.membersOnly, n.item.url, { controller.retry(cause) }, modifier, ink)
+        PlaybackError(err, n.item.membersOnly, n.item.url, { controller.retry(cause) }, modifier, ink, cause)
     }
 }
 

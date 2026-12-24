@@ -163,6 +163,7 @@ public val repositoryModule: Module get() = module {
             segmentProviders = listOf(get<SponsorBlock>(), get<AniSkip>()),
             votes = get(),
             http = get(),
+            torrents = get(),
             ioDispatcher = get(IoDispatcher),
             cacheDir = get(CacheDir),
             clock = get(Clock),

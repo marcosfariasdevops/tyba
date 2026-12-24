@@ -6,8 +6,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.LocalMedia
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ExtensionRejected
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.stream.TranscriptCue
 
-/** What an item plays. [streams] subtitles are not prepared yet. */
-public data class ResolvedMedia(val detail: Detail?, val streams: Streams, val partIndex: Int?, val local: LocalMedia?, val transcript: List<TranscriptCue> = emptyList())
+/** What an item plays. [streams] subtitles are not prepared yet. Who asked for it closes [arriving], which is null unless the file is still arriving. */
+public data class ResolvedMedia(val detail: Detail?, val streams: Streams, val partIndex: Int?, val local: LocalMedia?, val transcript: List<TranscriptCue> = emptyList(), val arriving: ArrivingMedia? = null)
 
 private val WEB_URL = Regex("^(?i)https?://[^/?#\\s]+")
 

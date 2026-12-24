@@ -1,0 +1,72 @@
+package io.gitlab.marcosfariasdev.tyba.sharedui.player
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.People
+import androidx.compose.material3.ContainedLoadingIndicator
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import io.gitlab.marcosfariasdev.tyba.featureplayer.resources.PlayerRes
+import io.gitlab.marcosfariasdev.tyba.featureplayer.resources.player_arrival_looking
+import io.gitlab.marcosfariasdev.tyba.featureplayer.resources.player_arrival_people
+import io.gitlab.marcosfariasdev.tyba.featureplayer.resources.player_arrival_people_speed
+import io.gitlab.marcosfariasdev.tyba.featureplayer.resources.player_arrival_route
+import io.gitlab.marcosfariasdev.tyba.featureplayer.resources.player_arrival_starting
+import io.gitlab.marcosfariasdev.tyba.featureplayer.resources.player_arrival_tunnel
+import io.gitlab.marcosfariasdev.tyba.featureplayer.resources.player_arrival_waiting
+import io.gitlab.marcosfariasdev.tyba.featureplayer.resources.player_arrival_wifi
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.Arrival
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.ArrivalHold
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.Spacing
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.localized
+import org.jetbrains.compose.resources.pluralStringResource
+import org.jetbrains.compose.resources.stringResource
+
+/** A speed in the unit people read it in: "640 KB/s", "3.1 MB/s". */
+internal fun speedText(bytesPerSecond: Long): String = if (bytesPerSecond >= 1_000_000) localized("%.1f MB/s", bytesPerSecond / 1e6) else localized("%.0f KB/s", bytesPerSecond / 1e3)
+
+/** Why the player waits for a file that is still arriving, in [ink]: whom it waits for, and how fast it comes; [started] once it has played. */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+fun ArrivalStatus(arrival: Arrival, started: Boolean, modifier: Modifier = Modifier, ink: Color = Color.White) {
+    val people = arrival.people > 0 && arrival.hold == null
+    val title = when (arrival.hold) {
+        ArrivalHold.WIFI -> PlayerRes.string.player_arrival_wifi
+        ArrivalHold.ROUTE -> PlayerRes.string.player_arrival_route
+        ArrivalHold.TUNNEL -> PlayerRes.string.player_arrival_tunnel
+        null if !people -> PlayerRes.string.player_arrival_looking
+        null -> if (started) PlayerRes.string.player_arrival_waiting else PlayerRes.string.player_arrival_starting
+    }
+    Column(modifier.testTag("player-arrival").padding(Spacing.md), Arrangement.spacedBy(Spacing.sm), Alignment.CenterHorizontally) {
+        ContainedLoadingIndicator(Modifier.testTag("player-spinner"))
+        // why: only what it waits for is read out; the speed changes every second
+        Text(stringResource(title), Modifier.semantics { liveRegion = LiveRegionMode.Polite }, style = MaterialTheme.typography.titleMedium, color = ink, textAlign = TextAlign.Center)
+        if (people) {
+            Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
+                Icon(Icons.Outlined.People, null, Modifier.size(20.dp), tint = ink)
+                val count = pluralStringResource(PlayerRes.plurals.player_arrival_people, arrival.people, arrival.people)
+                Text(
+                    if (arrival.speed > 0) stringResource(PlayerRes.string.player_arrival_people_speed, count, speedText(arrival.speed)) else count,
+                    style = MaterialTheme.typography.labelLarge,
+                    color = ink,
+                )
+            }
+        }
+    }
+}

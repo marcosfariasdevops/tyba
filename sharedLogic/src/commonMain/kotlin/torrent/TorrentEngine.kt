@@ -2,11 +2,12 @@ package io.gitlab.marcosfariasdev.tyba.sharedlogic.torrent
 
 import kotlinx.coroutines.flow.StateFlow
 import okio.ByteString
+import okio.IOException
 import okio.Path
 
 /**
  * What the app knows of a program that fetches torrents (ADR 0028). Nothing here names one, or an idea only one of them has: an adapter
- * speaks to it, and changing the program changes the adapter alone. Every failure is an okio [okio.IOException].
+ * speaks to it, and changing the program changes the adapter alone. Every failure is an okio [IOException].
  */
 public interface TorrentEngine {
     /** Starts with [setup]. Until then, and after [stop], nothing runs and no port is open. */
@@ -27,6 +28,9 @@ public interface TorrentEngine {
 
 /** [temporaryData]: the folder for what is being watched; [route]: how the first connection may already leave. */
 public data class TorrentSetup(val temporaryData: Path, val route: TorrentRoute)
+
+/** The device has no room for what arrives, or cannot write it. */
+public class TorrentDiskException : IOException("The device could not store the file")
 
 /** How torrent traffic may leave the device. What cannot go through [Proxy] is not sent at all (ADR 0009). */
 public sealed interface TorrentRoute {
@@ -68,7 +72,7 @@ public interface Torrent {
     /** The files, once their list has arrived from other people. Those that only pad the torrent are left out. */
     public suspend fun files(): List<TorrentFile>
 
-    /** Reads [file] while it arrives. The reader that moved last says what to fetch first. */
+    /** Reads [file] while it arrives. The reader that moved last says what to fetch first. Fails with [TorrentDiskException] when the device cannot store it, as a read does. */
     public suspend fun reader(file: TorrentFile): TorrentReader
 
     /** Fetches all of [file] and returns once it is whole at [target]. */

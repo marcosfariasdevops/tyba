@@ -130,6 +130,8 @@ public data class NowPlaying(
     val entriesFailed: Boolean = false,
     /** Chapters a comment gave this item for this playback only; every new load of an item starts without them. */
     val commentChapters: CommentChapters? = null,
+    /** The file that is still arriving while it plays; null for everything else. */
+    val arriving: ArrivingMedia? = null,
 ) {
     /** What the seek bar, the controls and the chapters tab show: the comment's chapters while one is in use, else the item's own. */
     val chapters: List<Chapter> get() = commentChapters?.chapters ?: detail?.chapters.orEmpty()
@@ -220,12 +222,16 @@ public class PlayerController internal constructor(
 
     private class FailedStart(
         val start: Start,
-        /** Null for an item that failed while it played, as [NowPlaying.errorCause] is. */
+        /** Null for an item that failed while it played, as [NowPlaying.errorCause] is, unless its file stopped arriving. */
         val error: Throwable?,
     )
     private var failedStart: FailedStart? = null
     private var loadJob: Job? = null
     private var entriesJob: Job? = null
+
+    /** What the engine reads while it arrives, let go of when playback moves on; [arrivingJob] stops the item when it fails. */
+    private var arriving: ArrivingMedia? = null
+    private var arrivingJob: Job? = null
 
     /** Whether the item being loaded plays once it is ready: as it was opened, or as [setPlaying] asked since. A failed start keeps it for its retry. */
     private var playWhenLoaded = true
@@ -498,6 +504,7 @@ public class PlayerController internal constructor(
         }
         // why: the previous item must not keep playing under this item's loading state or error
         engine.pause()
+        letGo()
         _abLoop.value = AbLoop()
         abLoopWaitingForReturn = false
         engine.setSubtitleDelay(0L)
@@ -522,7 +529,9 @@ public class PlayerController internal constructor(
         runCatchingExceptions {
             val r = streamRepository.resolveMedia(item, from.partIndex, from.reuse)
             index = r.partIndex
-            val streams = r.streams.copy(subtitles = prepared(r.streams.subtitles, r.streams.playerHeaders))
+            r.arriving?.let(::follow)
+            val streams = r.streams.copy(subtitles = prepared(r.streams.subtitles + r.arriving?.subtitles().orEmpty(), r.streams.playerHeaders))
+            r.arriving?.arrival?.value?.failure?.let { throw it }
             val playback = prefs.playbackPrefs(device.metered.value)
             val part = r.detail?.parts?.getOrNull(index ?: -1)
             val start = from.startMillis ?: if (part != null) history.resumePartPosition(item, part.id) else history.resumePosition(item)
@@ -530,7 +539,7 @@ public class PlayerController internal constructor(
             s.subtitleLanguage = p.subtitleLanguage
             val translation = p.translation?.let { prepared(listOf(it), streams.playerHeaders).single() }
             s.translation = translation
-            val relay = if (r.local != null || item.source == RSS_SOURCE) null else sourceRelay.proxyFor(item.source)
+            val relay = if (r.local != null || r.arriving != null || item.source == RSS_SOURCE) null else sourceRelay.proxyFor(item.source)
             val source = (if (translation == null) p.source else p.source.copy(subtitles = p.source.subtitles.dropLast(1) + translation))
             s.relay = relay
             s.speed = p.speed
@@ -542,7 +551,7 @@ public class PlayerController internal constructor(
             _nowPlaying.value = NowPlaying(
                 item = shown, loading = false, error = null, errorCause = null, detail = r.detail, streams = streams, live = p.live,
                 quality = p.quality, audioLanguage = p.audioLanguage, audioOnly = p.audioOnly, offline = r.local != null,
-                subtitleTranslation = translation?.language, partIndex = index, audioQuality = p.audioQuality, transcript = r.transcript, relay = relay, entryRef = entry,
+                subtitleTranslation = translation?.language, partIndex = index, audioQuality = p.audioQuality, transcript = r.transcript, relay = relay, entryRef = entry, arriving = r.arriving,
             )
             updateNavigation()
             if (r.partIndex == null && item.source != RSS_SOURCE) loadSegments(item)
@@ -553,9 +562,30 @@ public class PlayerController internal constructor(
             val msg = e.errorText()
             failedStart = FailedStart(from, e)
             session = null
-            _nowPlaying.update { it?.copy(loading = false, error = msg, errorCause = e) }
+            letGo()
+            _nowPlaying.update { it?.copy(loading = false, error = msg, errorCause = e, arriving = null) }
             _notices.emit(PlayerNotice.Failed(msg))
         }
+    }
+
+    /** Shows how [media] arrives, and stops the item once it fails while it plays; a failure before that ends the load. */
+    private fun follow(media: ArrivingMedia) {
+        arriving = media
+        _nowPlaying.update { it?.copy(arriving = media) }
+        arrivingJob = scope.launch {
+            val (np, failure) = combine(nowPlaying, media.arrival) { np, arrival -> np to arrival.failure }
+                .first { (np, failure) -> failure != null && np?.arriving === media && !np.loading && np.error == null }
+            // why: stopping lets go of the media, which must not cancel this
+            arrivingJob = null
+            if (np != null && failure != null) guarded { stopped(np, engine.state.value, failure.errorText()) }
+        }
+    }
+
+    private fun letGo() {
+        arrivingJob?.cancel()
+        arrivingJob = null
+        arriving?.close()
+        arriving = null
     }
 
     /** Loads [source] for [s]: through its relay, at its speed, its captions pick applied anew once the tracks arrive; playing when [play]. */
@@ -563,7 +593,7 @@ public class PlayerController internal constructor(
         val following = watchControl != null
         if (following) engine.pause()
         s.loaded(source.startMillis)
-        engine.load(source.copy(relay = s.relay))
+        engine.load(source.copy(relay = s.relay, servedBy = arriving?.server))
         engine.setSpeed(s.speed)
         if (play && !following) engine.play() else engine.pause()
     }
@@ -1032,6 +1062,7 @@ public class PlayerController internal constructor(
         abLoopWaitingForReturn = false
         engine.setSubtitleDelay(0L)
         engine.stop()
+        letGo()
         _nowPlaying.value = null
     }
 
@@ -1086,11 +1117,16 @@ public class PlayerController internal constructor(
             !es.started -> session?.startMillis
             else -> es.positionMillis.takeIf { at -> es.durationMillis?.let { at < it - PREMATURE_END_MILLIS } != false }
         }
-        failedStart = FailedStart(Start(np.item, np.partIndex, np.detail.takeIf { np.partIndex != null }, left), error = null)
+        // why: the engine only knows that its connection ended, and the file knows why
+        val cause = np.arriving?.arrival?.value?.failure
+        failedStart = FailedStart(Start(np.item, np.partIndex, np.detail.takeIf { np.partIndex != null }, left), cause)
         // why: it played, however it was opened
         playWhenLoaded = true
-        _nowPlaying.value = np.copy(error = message, errorCause = null)
-        _notices.emit(PlayerNotice.Failed(message))
+        if (np.arriving != null) engine.pause()
+        letGo()
+        val told = cause?.errorText() ?: message
+        _nowPlaying.value = np.copy(error = told, errorCause = cause, arriving = null)
+        _notices.emit(PlayerNotice.Failed(told))
     }
 
     internal suspend fun onEvent(e: EngineEvent) {

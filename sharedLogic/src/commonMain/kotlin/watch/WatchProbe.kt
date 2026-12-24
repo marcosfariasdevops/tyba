@@ -24,7 +24,7 @@ public class RepositoryWatchProbe(
 ) : WatchProbe {
     override suspend fun probe(item: ItemRow): LoadFailure? = probeWatchItem(
         item = item,
-        resolveMedia = { play -> streams.resolveMedia(play) },
+        resolveMedia = { play -> streams.resolveMedia(play).arriving?.close() },
         chapterPages = { source, itemId -> series.chapterPages(source, itemId) },
         bookContent = { source, itemId -> streams.bookContent(source, itemId) },
         openLocalBook = { local -> books.open(local.source, local.itemId, local.title).close() },
