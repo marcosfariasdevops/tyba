@@ -67,7 +67,7 @@ if changed scripts/dev scripts/check scripts/hooks scripts/release .claude/hooks
     for t in scripts/dev/tests/*-test.sh; do [ -f "$t" ] && run "$(basename "$t" .sh)" quiet sh "$t"; done
 fi
 if changed scripts/ci/affected.sh scripts/ci/affected-test.sh '*.gradle.kts'; then run affected-test quiet sh scripts/ci/affected-test.sh; fi
-if changed scripts/ci/nightly.sh scripts/ci/nightly-test.sh scripts/ci/affected.sh '*.gradle.kts'; then run nightly-test quiet sh scripts/ci/nightly-test.sh; fi
+if changed scripts/ci/nightly.sh scripts/ci/nightly-test.sh scripts/ci/affected.sh .github/workflows/release.yml .github/workflows/ios.yml .github/workflows/nightly-report.yml '*.gradle.kts'; then run nightly-test quiet sh scripts/ci/nightly-test.sh; fi
 if changed scripts/ci .github; then
     run gate-test quiet sh scripts/ci/gate-test.sh
     run fixed-commit-test quiet sh scripts/ci/fixed-commit-test.sh

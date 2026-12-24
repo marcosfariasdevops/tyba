@@ -1,6 +1,7 @@
 #!/bin/sh
 # The two steps of .github/workflows/tag-release.yml, which tags a release on GitHub's runner once the owner approved its notes.
-#   sh scripts/release/from-github.sh preview     puts the next version and its notes in the run's summary, and tag=<tag> in its outputs
+#   sh scripts/release/from-github.sh preview     waits for a green ci.yml on the commit, then puts the next version and its notes in
+#                                                 the run's summary, and tag=<tag> in its outputs
 #   sh scripts/release/from-github.sh tag <tag>   tags the checked-out commit of master, pushes the tag and starts release.yml on it
 # gh takes the token from GH_TOKEN and the repository from GH_REPO; git needs a credential that may push the tag.
 set -eu
@@ -24,6 +25,7 @@ case ${1:-} in
     plan=$(sh scripts/release/tag.sh --dry-run)
     tag=$(next "$plan")
     [ -n "$tag" ] || { printf '%s\n' "$plan" >&2; exit 1; }
+    sh scripts/release/ci-passed.sh "$(git rev-parse HEAD)"
     printf '# %s\n' "$plan" >> "$GITHUB_STEP_SUMMARY"
     echo "tag=$tag" >> "$GITHUB_OUTPUT"
     echo "$tag waits for approval; its notes are in the run's summary"

@@ -838,7 +838,7 @@ private fun VolumePanel(c: ControlState, controller: PlayerController, modifier:
 /** How the comments show on a page with no picture to draw them over: in the panel, whichever of the two the setting is. */
 private fun CommentsMode.withoutPicture() = if (this == CommentsMode.OVERLAY) CommentsMode.PANEL else this
 
-/** The settings of the playback that applies to sound, open on the row [start] names; the same surface as the video's Options. */
+/** The settings of the playback that applies to sound, open on the row [start] names. */
 @Composable
 private fun AudioOptions(player: PlayerUi, n: NowPlaying, es: EngineState, data: AudioPanelData, events: AudioPlayerEvents, sheet: Boolean, start: AudioMenu?, onDismiss: () -> Unit) {
     val controller = player.controller

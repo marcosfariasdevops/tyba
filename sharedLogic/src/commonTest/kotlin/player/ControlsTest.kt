@@ -55,6 +55,22 @@ class ControlsTest {
         assertEquals(listOf(AudioChoice("", null, null, false)), controlState(np, s.copy(audioTracks = listOf(Track("1", null, null)))).audio)
     }
 
+    @Test fun theLanguagesReadComeFirstInTheirOrder() {
+        val tracks = listOf("de", "en", "pt-BR", "fr", "en-US", null).mapIndexed { i, tag -> Track("$i", null, tag) }
+        fun order(vararg read: String) = controlState(np, s.copy(subtitleTracks = tracks), read.toList()).subtitles.map { it.language }
+        assertEquals(listOf("pt-BR", "en", "en-US", "de", "fr", null), order("pt", "en"))
+        assertEquals(listOf("en", "en-US", "pt-BR", "de", "fr", null), order("en-GB", "pt_PT"))
+        assertEquals(tracks.map { it.language }, order("ja"))
+        assertEquals(tracks.map { it.language }, order())
+    }
+
+    @Test fun audioFollowsTheLanguagesReadAndKeepsItsOriginal() {
+        val streams = Streams(listOf(audio("en", original = true), audio("es"), audio("pt-BR")))
+        val c = controlState(np.copy(streams = streams), s, listOf("pt"))
+        assertEquals(listOf("pt-BR", "en", "es"), c.audio.map { it.id })
+        assertEquals("en", c.audio.single { it.original }.id)
+    }
+
     @Test fun translationsAndSubtitles() {
         val plain = Streams(emptyList(), listOf(Subtitle("u", "en")), translations = listOf("pt"))
         assertEquals(emptyList(), controlState(np.copy(streams = plain), s).translations)
@@ -64,6 +80,12 @@ class ControlsTest {
         assertEquals(listOf("pt"), c.translations)
         assertTrue(c.subtitlesMenu)
         assertTrue(controlState(np, s.copy(subtitleTracks = listOf(Track("1", null, "en")))).subtitlesMenu)
+    }
+
+    @Test fun aLanguageIsReadByItsPrimarySubtag() {
+        val c = controlState(NowPlaying(PlayItem("s", "i", ContentType.VIDEO, "t", "u")), EngineState(), listOf("pt-BR", "en"))
+        assertTrue(c.reads("pt") && c.reads("en-US"))
+        assertFalse(c.reads("es") || c.reads(null))
     }
 
     @Test fun speedLabels() {

@@ -1,6 +1,7 @@
 package io.gitlab.marcosfariasdev.tyba.desktop.player
 
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.isWebUrl
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.shortLanguage
 
 // why: mpv's ytdl_hook joins separate YouTube video/audio streams the same way; %len% quoting keeps URLs with ';' or ',' intact.
 internal fun edlOf(vararg urls: String) = "edl://" + urls.joinToString(";") { "!new_stream;!no_clip;!no_chapters;%${it.toByteArray().size}%$it" }
@@ -30,7 +31,7 @@ internal fun parseTracks(get: (String) -> String?): List<MpvTrack> {
         MpvTrack(
             id,
             get(p + "type") ?: "",
-            get(p + "lang"),
+            get(p + "lang")?.let(::shortLanguage),
             get(p + "title"),
             get(p + "demux-h")?.toIntOrNull(),
             get(p + "external-filename"),
@@ -49,7 +50,7 @@ internal fun pickVideoTrack(tracks: List<MpvTrack>, maxHeight: Int?): String? {
 // why: mpv picks the first track of the wanted language whatever its size; null keeps that pick (one size, or sizes unknown)
 internal fun pickAudioTrack(tracks: List<MpvTrack>, language: String?, maxBitsPerSecond: Long?): String? {
     val audio = tracks.filter { it.type == "audio" }
-    val p = language?.substringBefore('-')?.lowercase()
+    val p = language?.let(::shortLanguage)?.substringBefore('-')?.lowercase()
     val pool = audio.filter { p != null && it.lang?.substringBefore('-')?.lowercase() == p }.ifEmpty { audio }
         .mapNotNull { track -> track.bitsPerSecond?.let { track to it } }
     if (pool.map { it.second }.distinct().size < 2) return null
