@@ -26,7 +26,7 @@ on:
     # why: ready_for_review builds what the draft of a milestone left out (the package job's condition)
     types: [opened, synchronize, reopened, ready_for_review]
     # why: only what decides how a package is made. macOS runners are scarce, none of the first 32 red runs came from a Kotlin change, and
-    # the nightly run builds the rest (#1549)
+    # the nightly run builds the rest (#1549). The AppImages take the Flatpak's launcher, icon, desktop file and metainfo, not its manifest
     paths:
       - 'desktopApp/build.gradle.kts'
       - 'desktopApp/proguard-rules.pro'
@@ -41,8 +41,9 @@ on:
       - 'scripts/package/VerifyJars.java'
       - 'scripts/package/appimage*.sh'
       - 'scripts/package/libmpv.sh'
+      - 'scripts/package/metainfo.sh'
       - '.github/workflows/desktop.yml'
-      - '!packaging/flatpak/**'
+      - '!packaging/flatpak/*.yml'
       - '!build-logic/convention/src/test/**'
       - '!**/AGENTS.md'
   push:
@@ -62,8 +63,9 @@ on:
       - 'scripts/package/VerifyJars.java'
       - 'scripts/package/appimage*.sh'
       - 'scripts/package/libmpv.sh'
+      - 'scripts/package/metainfo.sh'
       - '.github/workflows/desktop.yml'
-      - '!packaging/flatpak/**'
+      - '!packaging/flatpak/*.yml'
       - '!build-logic/convention/src/test/**'
       - '!**/AGENTS.md'
 

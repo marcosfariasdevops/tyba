@@ -11,7 +11,7 @@ Checks that nobody runs locally and a gate that takes 20 minutes both fail: cont
 - `check` passes when every job passed or had nothing to do; a job skipped or cancelled with tasks to run fails it (`scripts/ci/gate.sh`).
 - A pull request into a milestone's integration branch (`milestone/*`) runs a light gate: `checks`, static analysis, Android lint and a compile job with JVM tests ([ADR 0024](0024-milestone-integration-branches.md)). The branch's pull request into `dev` runs the full gate, which a later merge does not cancel.
 - On a pull request only affected modules are built, mapped from changed files by a tested script; an unknown path runs everything. A push to `master` runs every module; a push to `dev` skips Gradle when no Gradle-read path changed, and runs every module otherwise.
-- Gradle state is cached in the Actions cache; slow checks (fuzzing, mutation testing, release builds, Windows and macOS packages) run nightly instead of in the gate.
+- Gradle state is cached in the Actions cache; slow checks (fuzzing, mutation testing, release builds, desktop packages) run nightly instead of in the gate.
 - The jobs, the mapping, caching, the nightly workflow and the measurements are in [docs/testing.md](../testing.md) and [docs/build-performance.md](../build-performance.md).
 
 ## Alternatives

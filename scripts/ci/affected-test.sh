@@ -29,6 +29,7 @@ build-logic/AGENTS.md
 .codex/hooks.json
 docs/adr/0001-stack-and-platforms.md" ""
 expect "scripts/check/docs.sh
+design/README.md
 scripts/release/tag.sh
 packaging/flatpak/x.yml
 .github/workflows/nightly.yml
