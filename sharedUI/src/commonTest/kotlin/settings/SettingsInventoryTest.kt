@@ -56,6 +56,8 @@ internal val conditionalSettings = setOf(
     Setting.netDohFilter, Setting.netDohUrl,
     // the tunnel has an account or servers
     Setting.netTunnelSource, Setting.netTunnelProvider, Setting.netTunnelCountry, Setting.netTunnelCity, Setting.netTunnelFreePlan, Setting.netTunnelServers,
+    // the service has a Client ID
+    Setting.trackersAnilistId, Setting.trackersMalId,
     // the lock is on
     Setting.lockTimeout, Setting.lockChange, Setting.lockNow,
 )
