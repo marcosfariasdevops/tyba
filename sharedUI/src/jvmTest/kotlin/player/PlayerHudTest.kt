@@ -39,6 +39,7 @@ import androidx.compose.ui.unit.Density
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Chapter
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.RSS_SOURCE
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.KeptLanguagesPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.AbLoop
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.FakeEngine
@@ -55,6 +56,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.formatRemainingTime
 import io.gitlab.marcosfariasdev.tyba.sharedui.runComposeUiTest
 import io.gitlab.marcosfariasdev.tyba.sharedui.testGraph
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.runBlocking
 import kotlin.math.abs
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -76,9 +78,11 @@ class PlayerHudTest {
         withFrames: Boolean = false,
         durationMillis: Long = 600_000L,
         fontScale: Float = 1f,
+        languages: String = "",
         block: ComposeUiTest.() -> Unit,
     ) = runComposeUiTest(widthDp, heightDp) {
         val graph = testGraph()
+        runBlocking { graph.prefs.set(KeptLanguagesPref, languages) }
         setContent {
             CompositionLocalProvider(LocalDensity provides Density(1f, fontScale)) {
                 PlayerTestHost(graph, desktop = true) { base ->
@@ -450,5 +454,25 @@ class PlayerHudTest {
         val frame = onNodeWithTag("seek-frame-image", useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
         assertTrue(frame.bottom <= seekBounds.top, "frame preview bottom ${frame.bottom} should float above seek bar top ${seekBounds.top}")
         assertTrue(frame.height > 40f, "frame preview should not be clipped by bottom scrim")
+    }
+
+    private fun ComposeUiTest.assertPortugueseIsFirstWithItsFlag() {
+        waitUntil { onAllNodesWithText("Portuguese").fetchSemanticsNodes().isNotEmpty() }
+        val portuguese = onNodeWithText("Portuguese").fetchSemanticsNode().boundsInRoot
+        val english = onNodeWithText("English").fetchSemanticsNode().boundsInRoot
+        assertTrue(portuguese.bottom <= english.top + 1f, "Portuguese at $portuguese should sit over English at $english")
+        val flag = onNodeWithTag("language-flag-BR", useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
+        assertTrue(flag.top >= portuguese.top && flag.bottom <= portuguese.bottom, "the flag at $flag should be in the row at $portuguese")
+        onNodeWithTag("language-flag-US", useUnmergedTree = true).assertExists()
+    }
+
+    @Test fun theSubtitlesMenuHasFlagsAndTheLanguagesReadFirst() = openPlayer(1300, 900, languages = "pt") {
+        onNodeWithContentDescription("Subtitles").performClick()
+        assertPortugueseIsFirstWithItsFlag()
+    }
+
+    @Test fun theSubtitlesTabHasFlagsAndTheLanguagesReadFirst() = openPlayer(1300, 900, fullscreen = true, languages = "pt") {
+        onNodeWithContentDescription("Subtitles").performClick()
+        assertPortugueseIsFirstWithItsFlag()
     }
 }
