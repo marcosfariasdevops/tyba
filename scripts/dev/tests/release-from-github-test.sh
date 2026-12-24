@@ -49,6 +49,8 @@ expect "nothing to release stops the preview" ! run preview
 release_repo 0
 expect "an environment without a required reviewer stops the preview" ! run preview
 expect "it names no tag" ! has "$(cat "$tmp/output")" "tag="
+expect "it stops a rerun of the tag step alone" ! run tag v0.10.0
+expect "that rerun pushes no tag" ! pushed v0.10.0
 
 release_repo 1
 ref=refs/heads/dev
