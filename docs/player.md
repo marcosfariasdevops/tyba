@@ -182,7 +182,7 @@ flowchart LR
 ## Live rewind
 
 - On the desktop, a live HLS stream without a separate audio track can be rewound. The engine reads the media playlist (following a master's first variant) and takes the window as the segment count times the mean segment length. The seek range is that window up to the live edge.
-- A seek inside mpv's demuxer cache seeks in place; otherwise mpv reopens the stream with `demuxer-lavf-o=live_start_index=-N`, N segments back (at least 3, at most the window minus one), and the position is kept on the stream's own timeline. Going to the live edge reopens 3 segments back.
+- A seek inside mpv's demuxer cache seeks in place; otherwise mpv reopens the stream with `live_start_index=-N` in `demuxer-lavf-o`, N segments back (at least 3, at most the window minus one), and the position is kept on the stream's own timeline. Going to the live edge reopens 3 segments back.
 - Media3 (Android) plays a live stream with its default live configuration and has no rewind beyond what the playlist offers.
 
 ## iOS
