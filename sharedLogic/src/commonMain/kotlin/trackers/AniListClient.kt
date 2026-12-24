@@ -26,15 +26,15 @@ import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
 
 /** AniList's GraphQL API (ADR 0005): the signed-in name, title search and writing one list entry. Never reads the user's list. [http] is the app's client. */
-public class AniListClient(private val http: HttpClient, private val endpoint: String = "https://graphql.anilist.co") {
+internal class AniListClient(private val http: HttpClient, private val endpoint: String = "https://graphql.anilist.co") {
     /** The name of the user [token] belongs to. */
-    public suspend fun viewerName(token: String): String {
+    suspend fun viewerName(token: String): String {
         val data = call(token, "query { Viewer { name } }", JsonObject(emptyMap()))
         return data.getValue("Viewer").jsonObject.getValue("name").jsonPrimitive.content
     }
 
     /** Up to 10 titles matching [query], anime or (for [comic]) manga. [token] is optional for a search. */
-    public suspend fun search(query: String, comic: Boolean, token: String?): List<TrackerMatch> {
+    suspend fun search(query: String, comic: Boolean, token: String?): List<TrackerMatch> {
         val vars = buildJsonObject {
             put("q", query)
             put("type", if (comic) "MANGA" else "ANIME")
@@ -59,14 +59,14 @@ public class AniListClient(private val http: HttpClient, private val endpoint: S
     }
 
     /** The MyAnimeList id of AniList anime [anilistId], or null when AniList has none or [anilistId] is not a number. No token needed. */
-    public suspend fun malId(anilistId: String): String? {
+    suspend fun malId(anilistId: String): String? {
         val id = anilistId.toIntOrNull() ?: return null
         val data = call(null, MAL_ID, buildJsonObject { put("id", id) })
         return (data["Media"] as? JsonObject).intText("idMal")
     }
 
     /** Writes [entry] to the list entry of media [mediaId] (a number as text), creating it when absent. */
-    public suspend fun save(token: String, mediaId: String, entry: TrackerEntry) {
+    suspend fun save(token: String, mediaId: String, entry: TrackerEntry) {
         val id = mediaId.toIntOrNull() ?: throw IllegalArgumentException("AniList media id is not a number: $mediaId")
         val vars = buildJsonObject {
             put("mediaId", id)
