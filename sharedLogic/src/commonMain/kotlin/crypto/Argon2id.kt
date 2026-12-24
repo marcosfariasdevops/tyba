@@ -25,11 +25,22 @@ internal class Argon2Cost(val iterations: Int, val memoryKiB: Int, val lanes: In
  */
 internal fun argon2id(password: ByteArray, salt: ByteArray, cost: Argon2Cost, size: Int): ByteArray {
     require(size > 0) { "a key has at least 1 byte, not $size" }
-    val seed = Buffer().writeIntLe(cost.lanes).writeIntLe(size).writeIntLe(cost.memoryKiB).writeIntLe(cost.iterations).writeIntLe(VERSION).writeIntLe(TYPE_ID)
-        .writeIntLe(password.size).write(password).writeIntLe(salt.size).write(salt)
-        // why: neither a secret nor associated data
-        .writeIntLe(0).writeIntLe(0).readByteArray()
-    return longDigest(Argon2Memory(cost).fill(blake2b(seed, BLAKE2B_MAX_BYTES)), size).also { seed.fill(0) }
+    val fields = Buffer().writeIntLe(cost.lanes).writeIntLe(size).writeIntLe(cost.memoryKiB).writeIntLe(cost.iterations).writeIntLe(VERSION).writeIntLe(TYPE_ID)
+        .writeIntLe(password.size).readByteArray()
+    // why: neither a secret nor associated data
+    val rest = Buffer().writeIntLe(salt.size).write(salt).writeIntLe(0).writeIntLe(0).readByteArray()
+    // why: one array of the exact size, so no copy of the password stays behind in a buffer
+    val seed = ByteArray(fields.size + password.size + rest.size)
+    val memory = Argon2Memory(cost)
+    return try {
+        fields.copyInto(seed)
+        password.copyInto(seed, fields.size)
+        rest.copyInto(seed, fields.size + password.size)
+        longDigest(memory.fill(blake2b(seed, BLAKE2B_MAX_BYTES)), size)
+    } finally {
+        seed.fill(0)
+        memory.clear()
+    }
 }
 
 /** RFC 9106's H': a BLAKE2b digest of any [size]. */
@@ -71,6 +82,8 @@ private class Argon2Memory(private val cost: Argon2Cost) {
         for (lane in 0 until cost.lanes) for (i in last.indices) last[i] = last[i] xor words[at(lane, row - 1) + i]
         return ByteArray(BLOCK_BYTES).also { out -> last.forEachIndexed { i, word -> out.putLongLe(i * Long.SIZE_BYTES, word) } }
     }
+
+    fun clear() = words.fill(0)
 
     private fun at(lane: Int, column: Int) = (lane * row + column) * BLOCK_WORDS
 

@@ -10,11 +10,14 @@ log=$out/proof-accounts.log
 
 xcrun simctl terminate "$udid" "$bundle" 2>/dev/null || true
 : > "$log"
-xcrun simctl launch --stdout="$log" --stderr="$out/proof-accounts.err" "$udid" "$bundle" -proof-accounts
+launched=$(xcrun simctl launch --stdout="$log" --stderr="$out/proof-accounts.err" "$udid" "$bundle" -proof-accounts)
+echo "$launched"
 tries=0
 # why: a debug binary derives each key many times slower than the release build
 until grep -q '^proof: done' "$log" || [ "$tries" -ge 300 ]; do
     tries=$((tries + 1))
+    # why: a simulator's app is a process of the Mac, and one that ended by itself says nothing more
+    kill -0 "${launched##*: }" 2>/dev/null || break
     sleep 2
 done
 xcrun simctl io "$udid" screenshot "$out/proof-accounts.png" || true

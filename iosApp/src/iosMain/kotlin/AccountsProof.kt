@@ -41,7 +41,7 @@ private suspend fun proveBackup(backups: BackupRepository) {
     println("proof: opened a backup in ${asked.elapsedNow()}")
     check(foreign.createdAtMillis == MADE_AT) { "made at ${foreign.createdAtMillis}" }
     val own = backups.export(setOf(BackupSection.TITLES, BackupSection.SECRETS), PASSWORD)
-    check(BackupSection.SECRETS in backups.previewRestore(own, PASSWORD).sections) { "the secrets are not in it" }
+    check(BackupSection.SECRETS in backups.previewRestore(own, PASSWORD).sections) { "its secrets section is missing" }
     val refusal = refusalOf { backups.previewRestore(own, PASSWORD + "x") }
     check(refusal is WrongBackupPassword) { "a wrong password gave $refusal" }
 }
