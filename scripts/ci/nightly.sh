@@ -3,7 +3,7 @@
 # stops within a time budget (#459, ADRs 0016, 0017). The state is the commit each job and each PIT group last passed; the nightly
 # workflow keeps it between nights with actions/cache.
 # Usage:
-#   sh scripts/ci/nightly.sh changed <job> <module>...  prints run=true|false: whether a module changed since <job> last passed
+#   sh scripts/ci/nightly.sh changed <job> [<module>...]  prints run=true|false: whether a module changed since <job> last passed
 #   sh scripts/ci/nightly.sh passed <job>               records HEAD as the commit <job> last passed
 #   sh scripts/ci/nightly.sh pitest                     runs the PIT groups that changed, the longest waiting first, within the budget
 # NIGHTLY_STATE (default $RUNNER_TEMP/tyba-nightly) holds the state; NIGHTLY_FORCE=1 runs every job and group whatever changed;
@@ -41,6 +41,11 @@ changed() {
         outputs=$(printf '%s\n' "$paths" | sh scripts/ci/affected.sh -) || exit 1
     else
         outputs=$(sh scripts/ci/affected.sh "$range") || exit 1
+    fi
+    # why: iosApp is no module of affected.sh, which names what the iOS app is built from in a line of its own (#1689, #1690)
+    if [ "$job" = ios ]; then
+        [ -n "$(printf '%s\n' "$outputs" | sed -n 's/^ios=//p')" ]
+        return
     fi
     tasks=$(printf '%s\n' "$outputs" | sed -n 's/^check=//p')
     case " $tasks " in *" check "*) return 0 ;; esac
