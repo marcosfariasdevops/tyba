@@ -125,13 +125,27 @@ public class Telegram(
             if (last == TelegramStep.Over) throw TelegramSignedOutException()
             withContext(NonCancellable) {
                 val account = started.client.account()
-                prefs.set(TelegramSessionPref, TelegramSession(account.id, account.name, Base64.encode(storageKey)))
-                connected = true
+                lock.withLock {
+                    // why: the key was changed or removed meanwhile, and no session may outlive the key it was made with
+                    if (run !== started) throw TelegramSignedOutException()
+                    prefs.set(TelegramSessionPref, TelegramSession(account.id, account.name, Base64.encode(storageKey)))
+                    connected = true
+                }
                 account
             }
         } finally {
             withContext(NonCancellable) {
-                lock.withLock { now?.takeIf { run === it }?.let { if (connected) lingerOn(it) else giveUp(it) } }
+                lock.withLock {
+                    val mine = now?.takeIf { run === it }
+                    when {
+                        connected -> mine?.let(::lingerOn)
+
+                        mine != null -> giveUp(mine)
+
+                        // why: the run ended by itself, and what it stored is of no use
+                        run == null -> clear()
+                    }
+                }
                 endedElsewhere.value = false
                 signing.value = null
             }
@@ -182,7 +196,8 @@ public class Telegram(
         try {
             if (now.client.step.first { it != TelegramStep.Starting } != TelegramStep.SignedIn) {
                 lose(now)
-                throw TelegramSignedOutException()
+                // why: a run can also stop because it could not change its route, and the account is still connected then
+                throw if (prefs.prefValue(TelegramSessionPref) == null) TelegramSignedOutException() else TelegramException(TelegramRefusal.Other)
             }
             return block(now.client)
         } finally {
@@ -213,12 +228,18 @@ public class Telegram(
         val here = host ?: throw TelegramSignedOutException()
         // why: the stored proxy or tunnel applies in a start-up coroutine, and the first connection must not leave before it (ADR 0009)
         network.awaitStored()
-        val way = telegramWay(network.settings)
-        withContext(ioDispatcher) { fileSystem.createDirectories(here.folder) }
-        val next = Run(here.clients.create(), way)
+        // why: the first client of a process loads the library, which takes a second or two
+        val client = withContext(ioDispatcher) {
+            fileSystem.createDirectories(here.folder)
+            here.clients.create()
+        }
+        val next = Run(client, TelegramWay.By(TelegramRoute.Blocked))
         var started = false
         try {
-            next.client.start(TelegramSetup(key, here.folder, storageKey, here.device()), route(way))
+            next.client.start(TelegramSetup(key, here.folder, storageKey, here.device()), TelegramRoute.Blocked)
+            // why: read only now, since a proxy or tunnel may have been turned on while the library started
+            next.way = telegramWay(network.settings)
+            next.client.changeRoute(route(next.way))
             started = true
         } finally {
             if (!started) end(next)
@@ -308,7 +329,7 @@ public class Telegram(
         try {
             host?.let { fileSystem.deleteRecursively(it.folder) }
         } catch (_: IOException) {
-            // why: a file still open on Windows; the next sign-in tries again, and what is left does not open without its key
+            // why: a file still open on Windows; the next sign-in tries again. The database left behind does not open without its key
         }
     }
 }

@@ -17,6 +17,7 @@ import dev.g000sha256.tdl.dto.AuthorizationStateWaitOtherDeviceConfirmation
 import dev.g000sha256.tdl.dto.AuthorizationStateWaitPassword
 import dev.g000sha256.tdl.dto.AuthorizationStateWaitPhoneNumber
 import dev.g000sha256.tdl.dto.AuthorizationStateWaitTdlibParameters
+import dev.g000sha256.tdl.dto.ConnectionStateConnecting
 import dev.g000sha256.tdl.dto.NetworkTypeNone
 import dev.g000sha256.tdl.dto.NetworkTypeOther
 import dev.g000sha256.tdl.dto.OptionValueBoolean
@@ -33,10 +34,16 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.time.Duration.Companion.seconds
 
 private val STOP_WAIT = 5.seconds
+
+// why: TDLib looks for Telegram's addresses at Google and others by itself, past the proxy, once it has been connecting for 5 seconds (measured with tdl-coroutines 20.0.0)
+private val PROXY_PATIENCE = 4.seconds
+private val OFFLINE_WAIT = 5.seconds
 private const val UNAUTHORIZED = 401
 private const val FLOOD = 429
 private val ERROR_NAME = Regex("[A-Z][A-Z0-9_]*")
@@ -47,11 +54,21 @@ public class TdlTelegramClient private constructor(private val client: TdlClient
     private val scope = CoroutineScope(SupervisorJob() + dispatcher)
     override val step: MutableStateFlow<TelegramStep> = MutableStateFlow(TelegramStep.Starting)
     private var opened = false
+    private val routing = Mutex()
+    private var behindProxy = false
+
+    /** Whether TDLib has reached the proxy, or the network when there is none, and waits for Telegram behind it. */
+    private val connecting = MutableStateFlow(false)
 
     override suspend fun start(setup: TelegramSetup, route: TelegramRoute) {
         scope.launch(start = CoroutineStart.UNDISPATCHED) {
             client.authorizationStateUpdates.collect { step.value = stepOf(it.authorizationState) }
         }
+        scope.launch(start = CoroutineStart.UNDISPATCHED) {
+            client.connectionStateUpdates.collect { connecting.value = it.state is ConnectionStateConnecting }
+        }
+        // why: the first request of a process starts the library's receiver, and those sent meanwhile may go in any order. This one is answered at once
+        client.getAuthorizationState().orThrow()
         // why: TDLib takes a proxy only once it has its parameters, and connects as soon as it has them. It holds this request until then and
         // answers it first, so it goes before them and is not waited for: waiting never ends
         val offline = scope.async(start = CoroutineStart.UNDISPATCHED) { client.setNetworkType(NetworkTypeNone()) }
@@ -62,7 +79,8 @@ public class TdlTelegramClient private constructor(private val client: TdlClient
             filesDirectory = (setup.folder / "files").toString(),
             databaseEncryptionKey = setup.storageKey,
             useFileDatabase = true,
-            useChatInfoDatabase = true,
+            // why: it would keep every chat of the account on this device, and only the picked channels may stay (ADR 0029)
+            useChatInfoDatabase = false,
             useMessageDatabase = false,
             useSecretChats = false,
             apiId = setup.key.id,
@@ -76,18 +94,45 @@ public class TdlTelegramClient private constructor(private val client: TdlClient
         // why: reading a channel here must not show the person as online
         client.setOption("online", OptionValueBoolean(false)).orThrow()
         changeRoute(route)
+        scope.launch { stayBehindTheProxy() }
     }
 
-    override suspend fun changeRoute(route: TelegramRoute) {
-        client.setNetworkType(NetworkTypeNone()).orThrow()
+    override suspend fun changeRoute(route: TelegramRoute): Unit = routing.withLock {
+        goOffline()
+        behindProxy = route is TelegramRoute.Socks
         // why: TDLib keeps every proxy it was given in its files, and the login of a loopback server is new each time
         client.disableProxy().orThrow()
         client.getProxies().orThrow().proxies.forEach { client.removeProxy(it.id).orThrow() }
         when (route) {
-            TelegramRoute.Blocked -> return
+            TelegramRoute.Blocked -> return@withLock
             TelegramRoute.Direct -> Unit
             is TelegramRoute.Socks -> client.addProxy(Proxy(route.host, route.port, ProxyTypeSocks5(route.user, route.password)), enable = true, comment = "").orThrow()
         }
+        client.setNetworkType(NetworkTypeOther()).orThrow()
+    }
+
+    private suspend fun goOffline() {
+        client.setNetworkType(NetworkTypeNone()).orThrow()
+        // why: offline and online again in one breath is no change to TDLib, which then goes on counting the time it has been connecting
+        withTimeoutOrNull(OFFLINE_WAIT) { connecting.first { !it } } ?: throw TelegramException(TelegramRefusal.Other)
+    }
+
+    /** Starts the connection over each time Telegram does not answer behind the proxy, before TDLib looks for another way (ADR 0009). */
+    private suspend fun stayBehindTheProxy() {
+        try {
+            while (true) {
+                connecting.first { it }
+                if (withTimeoutOrNull(PROXY_PATIENCE) { connecting.first { !it } } == null) startOver()
+            }
+        } catch (_: TelegramException) {
+            // why: a client that cannot be taken offline must not go on
+            client.close()
+        }
+    }
+
+    private suspend fun startOver() = routing.withLock {
+        if (!behindProxy || !connecting.value) return@withLock
+        goOffline()
         client.setNetworkType(NetworkTypeOther()).orThrow()
     }
 

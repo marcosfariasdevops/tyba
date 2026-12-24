@@ -51,6 +51,7 @@ stateDiagram-v2
 - Removing the key signs out. Changing it asks for a new sign-in.
 - Neither enters a log, a crash report or diagnostics, and nor do phone numbers, codes, channel names or messages.
 - On a device with no secret store both keys are plain text, and the app says so before sign-in ([ADR 0023](adr/0023-secrets-sealed-at-rest.md)).
+- TDLib keeps no list of the account's chats between runs, since it would hold the channels the person did not pick.
 - TDLib does not encrypt the media it caches. The cache has a size limit, and signing out clears it.
 
 ## Network
@@ -63,7 +64,8 @@ stateDiagram-v2
 | Proxy or tunnel down, or an invalid resolver | Not at all |
 
 - TDLib takes a proxy only after it has started, and connects at once by itself. So it starts with no network, gets the route, and only then goes online. A change of route goes offline first too, and drops the proxies TDLib had stored. A client that cannot change its route stops.
-- With no proxy it asks the system's DNS, which is why DNS-over-HTTPS needs the loopback server.
+- Once TDLib has been connecting for 5 seconds behind a proxy that answers, it looks for Telegram's addresses at Google and other hosts, past the proxy. No option stops this, so the adapter takes it offline and online again after 4 seconds. A proxy too slow for Telegram to answer in that time does not connect.
+- With no proxy it asks the system's DNS, which is why DNS-over-HTTPS needs the loopback server. When it cannot connect it also asks Google for Telegram's addresses.
 
 ## Telegram's terms
 
