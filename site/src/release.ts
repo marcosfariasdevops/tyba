@@ -26,6 +26,8 @@ export type FileKey = keyof typeof endings;
 export interface Release {
   version: string;
   files: Record<FileKey, { url: string; size: string }>;
+  /** The app captures release.yml recorded from this release's code; releases up to 0.16.0 have none. */
+  captures?: string;
 }
 
 export const sizeLabel = (bytes: number) => `${Math.round(bytes / 1_000_000)} MB`;
@@ -35,11 +37,15 @@ export function newestComplete(releases: GitHubRelease[]): Release {
   for (const release of releases) {
     if (release.draft || release.prerelease) continue;
     const version = release.tag_name.replace(/^v/, "");
+    const file = (ending: string) => release.assets.find((a) => a.state === "uploaded" && a.name === `tyba-${version}-${ending}`);
     const found = Object.entries(endings).map(([key, ending]) => {
-      const asset = release.assets.find((a) => a.state === "uploaded" && a.name === `tyba-${version}-${ending}`);
+      const asset = file(ending);
       return asset && [key, { url: asset.browser_download_url, size: sizeLabel(asset.size) }];
     });
-    if (found.every(Boolean)) return { version, files: Object.fromEntries(found as [string, object][]) as Release["files"] };
+    if (found.every(Boolean)) {
+      const files = Object.fromEntries(found as [string, object][]) as Release["files"];
+      return { version, files, captures: file("captures.zip")?.browser_download_url };
+    }
     console.warn(`${release.tag_name} misses a file the page offers, so the page takes an older release`);
   }
   throw new Error("no release on GitHub has every file the page offers");

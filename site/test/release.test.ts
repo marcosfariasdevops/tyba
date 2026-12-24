@@ -47,6 +47,12 @@ test("fails when no release is complete, so a page without downloads is never pu
   assert.throws(() => newestComplete([release("0.17.0", {}, [])]), /no release/);
 });
 
+test("takes the captures a release has, and offers one that has none", () => {
+  const name = "tyba-0.17.0-captures.zip";
+  assert.equal(newestComplete([release("0.17.0", {}, [...names("0.17.0"), name])]).captures, `https://example.com/${name}`);
+  assert.equal(newestComplete([release("0.16.0")]).captures, undefined);
+});
+
 test("writes sizes in whole megabytes", () => {
   assert.equal(sizeLabel(39_861_776), "40 MB");
 });
