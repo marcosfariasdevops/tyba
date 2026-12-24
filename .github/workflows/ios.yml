@@ -30,16 +30,17 @@ env:
 jobs:
   app:
     name: app-${{ matrix.sdk }}
-    runs-on: macos-15
+    runs-on: ${{ matrix.runner }}
     timeout-minutes: 120
     strategy:
       # why: a failed start on the simulator must not cost the device's .ipa, nor the other way round
       fail-fast: false
       matrix:
         # why: a release needs the device's .ipa alone, and the proofs run only in a debug build, so the .ipa is the release configuration and
-        # the simulator's app the debug one
-        include: ${{ fromJSON(inputs.upload && '[{"sdk":"iphoneos","target":"IosArm64","configuration":"Release"}]'
-          || '[{"sdk":"iphonesimulator","target":"IosSimulatorArm64","configuration":"Debug"},{"sdk":"iphoneos","target":"IosArm64","configuration":"Release"}]') }}
+        # the simulator's app the debug one. A release link optimises the whole program, which ran out of a heap of 5 GB (#1691), so the device's
+        # build takes the Intel runner, with 14 GB of memory to the Apple silicon one's 7; the simulator's app is arm64 and needs the latter
+        include: ${{ fromJSON(inputs.upload && '[{"sdk":"iphoneos","target":"IosArm64","configuration":"Release","runner":"macos-15-intel","heap":"11g"}]'
+          || '[{"sdk":"iphonesimulator","target":"IosSimulatorArm64","configuration":"Debug","runner":"macos-15","heap":"5g"},{"sdk":"iphoneos","target":"IosArm64","configuration":"Release","runner":"macos-15-intel","heap":"11g"}]') }}
     defaults:
       run:
         shell: bash
@@ -71,10 +72,12 @@ jobs:
         with:
           cache: 'false'
           android-sdk: 'false'
-      # why: Kotlin/Native compiles and links inside the Gradle daemon, which gradle.properties holds to 2 GB; the runner has 7 GB, and no
-      # Kotlin daemon of 4 GB runs beside it, since these tasks compile nothing for the JVM besides build-logic
+      # why: Kotlin/Native compiles and links inside the Gradle daemon, which gradle.properties holds to 2 GB; the heap leaves the runner
+      # (7 GB, or 14 GB on Intel) the rest, and no Kotlin daemon of 4 GB runs beside it, since these tasks compile nothing for the JVM besides build-logic
       - name: heap
-        run: echo 'org.gradle.jvmargs=-Xmx5g -XX:+UseG1GC -XX:+UseCompactObjectHeaders' >> "${GRADLE_USER_HOME:-$HOME/.gradle}/gradle.properties"
+        env:
+          HEAP: ${{ matrix.heap }}
+        run: echo "org.gradle.jvmargs=-Xmx$HEAP -XX:+UseG1GC -XX:+UseCompactObjectHeaders" >> "${GRADLE_USER_HOME:-$HOME/.gradle}/gradle.properties"
       - name: compile
         env:
           TARGET: ${{ matrix.target }}
