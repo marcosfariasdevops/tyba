@@ -45,7 +45,7 @@ jobs:
     timeout-minutes: 10
     environment: release
     permissions:
-      # why: starting release.yml, which a tag pushed with this token does not
+      # why: starting release.yml, which a tag pushed with this token does not, and reading the environment again
       actions: write
       contents: write
     steps:

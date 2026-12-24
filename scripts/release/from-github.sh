@@ -9,12 +9,17 @@ cd "$(dirname "$0")/../.."
 # why: `next release v1.2.3 (previous v1.2.2)` is the first line tag.sh prints; with nothing to release it prints another line
 next() { printf '%s\n' "$1" | sed -n '1s/^next release \(v[0-9.]*\) .*/\1/p'; }
 
+# why: GitHub runs a job whose environment has no required reviewer, or does not exist, without waiting for anyone. Both steps check it,
+# since the tag job can be rerun alone
+needs_reviewer() {
+  reviewers=$(gh api "repos/$GITHUB_REPOSITORY/environments/release" \
+    --jq '[.protection_rules[] | select(.type == "required_reviewers") | .reviewers[]] | length')
+  [ "$reviewers" -gt 0 ] || { echo "the release environment has no required reviewer (Settings > Environments > release)" >&2; exit 1; }
+}
+
 case ${1:-} in
   preview)
-    # why: GitHub runs a job whose environment has no required reviewer, or does not exist, without waiting for anyone
-    reviewers=$(gh api "repos/$GITHUB_REPOSITORY/environments/release" \
-      --jq '[.protection_rules[] | select(.type == "required_reviewers") | .reviewers[]] | length')
-    [ "$reviewers" -gt 0 ] || { echo "the release environment has no required reviewer (Settings > Environments > release)" >&2; exit 1; }
+    needs_reviewer
     [ "$GITHUB_REF" = refs/heads/master ] || { echo "release from master, not $GITHUB_REF" >&2; exit 1; }
     plan=$(sh scripts/release/tag.sh --dry-run)
     tag=$(next "$plan")
@@ -25,6 +30,7 @@ case ${1:-} in
     ;;
   tag)
     tag=${2:?usage: from-github.sh tag <tag>}
+    needs_reviewer
     if tagged=$(git rev-parse -q --verify "refs/tags/$tag^{commit}"); then
       # why: a rerun after the push, when only starting release.yml failed
       [ "$tagged" = "$(git rev-parse HEAD)" ] || { echo "$tag already points at another commit" >&2; exit 1; }
