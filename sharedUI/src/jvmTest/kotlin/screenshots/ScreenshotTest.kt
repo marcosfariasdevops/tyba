@@ -1068,6 +1068,9 @@ class ScreenshotTest {
     private fun ComposeUiTest.category(category: SettingsCategory) {
         onAllNodes(hasText(s(category.title)) and hasClickAction()).onFirst().performScrollTo().performClick()
         waitForIdle()
+        // why: the pointer stays where the category was, and the page's row under it would show as hovered
+        onAllNodes(isRoot()).onFirst().performMouseInput { moveTo(Offset.Zero) }
+        waitForIdle()
     }
 
     @Test fun settingsLibrary() = everyClass("settings-library") {
