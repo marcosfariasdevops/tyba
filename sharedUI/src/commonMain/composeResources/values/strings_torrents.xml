@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="torrents_section_search">Search torrents</string>
+    <string name="torrents_intro">Add a magnet link or a .torrent file, pick what to watch and start before it has all arrived.</string>
+    <string name="torrents_intro_address">Others can see your IP address</string>
+    <string name="torrents_intro_address_text">Everyone who shares the same torrent can.</string>
+    <string name="torrents_intro_upload">Watching also uploads</string>
+    <string name="torrents_intro_upload_text">It ends when you stop watching. A download ends after sending as much as you got.</string>
+    <string name="torrents_turn_on">Turn on torrents</string>
+    <string name="torrents_empty">No torrents yet</string>
+    <string name="torrents_empty_text">Paste a magnet link or choose a .torrent file. It stays here so you can come back to it.</string>
+    <string name="torrents_add">Add torrent</string>
+    <string name="torrents_add_action">Add</string>
+    <string name="torrents_add_link">Magnet link</string>
+    <string name="torrents_add_link_bad">This is not a magnet link</string>
+    <string name="torrents_add_file">Choose a .torrent file</string>
+    <string name="torrents_add_file_bad">This file is not a torrent, or it is too large</string>
+    <string name="torrents_add_note">Nothing downloads until you pick a file to watch or keep.</string>
+    <string name="torrents_looking">Looking for the file list</string>
+    <string name="torrents_looking_text">It comes from the people who share this torrent and can take a minute. You can leave: it goes on in Torrents.</string>
+    <string name="torrents_nobody">Nobody is sharing it right now</string>
+    <string name="torrents_nobody_text">The link stays in Torrents. Try again later, when someone who has the files may be online.</string>
+    <string name="torrents_failed">The file list could not be opened</string>
+    <string name="torrents_failed_text">The link stays in Torrents, so you can try again.</string>
+    <string name="torrents_gone">This torrent is not on this device</string>
+    <string name="torrents_gone_text">To open it here, add its link or its .torrent file in Library, under Torrents.</string>
+    <string name="torrents_waiting">Waiting for the network</string>
+    <string name="torrents_off">Torrents are off</string>
+    <string name="torrents_off_text">Turn them on in Library, under Torrents, to open this one.</string>
+    <string name="torrents_not_known">File list not known yet</string>
+    <string name="torrents_try_again">Try again</string>
+    <string name="torrents_unnamed">Unnamed torrent</string>
+    <string name="torrents_kind_all">All</string>
+    <string name="torrents_kind_series">Series</string>
+    <string name="torrents_kind_videos">Videos</string>
+    <string name="torrents_kind_music">Music</string>
+    <string name="torrents_added">Added: %1$s</string>
+    <string name="torrents_files">Files</string>
+    <string name="torrents_other_files">Other files</string>
+    <string name="torrents_remove">Remove torrent</string>
+    <string name="torrents_remove_text">Remove “%1$s” from Torrents? To open it again you need the link or the file.</string>
+</resources>

@@ -177,7 +177,7 @@ public val repositoryModule: Module get() = module {
     single { InboxRecorder(get()) }
     single<InboxRepository> { RoomInboxRepository(get(), get(), get(), get(BackgroundScope), get(DefaultDispatcher), get(Clock)) }
     single { SeriesFeed(get(), get(Clock), get(), get(), get(), get(), get()) }
-    single<SeriesRepository> { RoomSeriesRepository(get(), get(Clock), get(), get(), get(), get(), get(), get(), get(), get()) }
+    single<SeriesRepository> { RoomSeriesRepository(get(), get(Clock), get(), get(), get(), get(), get(), get(), get(), get(), get()) }
     single<MediaLinkRepository> { RoomMediaLinkRepository(get(), get(Clock), get(), get(), get(), get(), get(), get(), get(DefaultDispatcher)) }
     single<BackupRepository> { RoomBackupRepository(get(), get(Clock), get(), get(), get(), get(), get(DefaultDispatcher), get()) }
     single { RefreshState() }

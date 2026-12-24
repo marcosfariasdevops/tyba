@@ -4,6 +4,7 @@ import com.frostwire.jlibtorrent.AddTorrentParams
 import com.frostwire.jlibtorrent.AlertListener
 import com.frostwire.jlibtorrent.AnnounceEntry
 import com.frostwire.jlibtorrent.ErrorCode
+import com.frostwire.jlibtorrent.InfoHash
 import com.frostwire.jlibtorrent.Priority
 import com.frostwire.jlibtorrent.ProxyType
 import com.frostwire.jlibtorrent.SessionHandle
@@ -88,8 +89,9 @@ public class JlibtorrentEngine(
         val next = Session(setup, ioDispatcher)
         session = next
         val params = SessionParams(pack(setup.route))
-        // why: the default maps files into memory, and a full disk then kills the process instead of failing a write
-        params.setPreadDiskIO()
+        // why: the default maps files into memory, and a full disk then kills the process instead of failing a write; the pread one says that a piece is there
+        // some milliseconds before it is on the disk, and a reader then gets zeros
+        params.setPosixDiskIO()
         next.manager.addListener(object : AlertListener {
             override fun types() = intArrayOf(AlertType.PIECE_FINISHED.swig(), AlertType.METADATA_RECEIVED.swig(), AlertType.TORRENT_FINISHED.swig())
 
@@ -117,7 +119,7 @@ public class JlibtorrentEngine(
             is TorrentSource.File -> AddTorrentParams().apply { torrentInfo(TorrentInfo(source.bytes.toByteArray())) }
         }
         val hashes = params.torrentInfo()?.infoHashes() ?: params.infoHashes
-        val id = if (hashes.hasV1()) hashes.v1.toHex() else hashes.best.toHex()
+        val id = hashes.id()
         now.open.getOrPut(id) {
             val folder = now.setup.temporaryData / id
             if (!folder.toFile().isDirectory && !folder.toFile().mkdirs()) throw EngineException("No folder for the torrent")
@@ -136,6 +138,11 @@ public class JlibtorrentEngine(
         }
     }
 
+    override suspend fun details(file: TorrentSource.File): TorrentDetails = native {
+        val info = TorrentInfo(file.bytes.toByteArray())
+        TorrentDetails(info.infoHashes().id(), info.name(), info.list())
+    }
+
     override suspend fun stop(): Unit = native { endSession() }
 
     private fun endSession() {
@@ -146,6 +153,12 @@ public class JlibtorrentEngine(
         now.manager.stop()
         now.news.update { it + 1 }
     }
+
+    private fun InfoHash.id() = if (hasV1()) v1.toHex() else best.toHex()
+
+    private fun TorrentInfo.path(index: Int) = files().filePath(index).replace(File.separatorChar, '/')
+
+    private fun TorrentInfo.list() = (0 until numFiles()).filterNot(files()::padFileAt).map { TorrentFile(path(it), files().fileSize(it)) }
 
     private fun running() = session ?: throw EngineException("The engine is not running")
 
@@ -249,11 +262,7 @@ public class JlibtorrentEngine(
 
         private fun open() = handle.takeIf { it.isValid } ?: throw EngineException("The torrent is closed")
 
-        private fun TorrentInfo.path(index: Int) = files().filePath(index).replace(File.separatorChar, '/')
-
-        override suspend fun files(): List<TorrentFile> = details { info ->
-            (0 until info.numFiles()).filterNot(info.files()::padFileAt).map { TorrentFile(info.path(it), info.files().fileSize(it)) }
-        }
+        override suspend fun files(): List<TorrentFile> = details { it.list() }
 
         /** Where [file] is in the torrent's pieces. */
         private suspend fun place(file: TorrentFile): Place = details { info ->

@@ -1,0 +1,99 @@
+package io.gitlab.marcosfariasdev.tyba.sharedui.torrents
+
+import androidx.compose.runtime.Immutable
+import androidx.lifecycle.SavedStateHandle
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefStore
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.torrent.AddedTorrent
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.torrent.AddedTorrents
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.torrent.TorrentKind
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.torrent.TorrentLink
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.torrent.Torrents
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.torrent.TorrentsOnPref
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
+import okio.ByteString
+
+/** What a torrent holds, as the list is narrowed by it. */
+internal enum class TorrentShelf { SERIES, VIDEOS, MUSIC }
+
+/** The shelf of a torrent; null while its list of files is not known, or when nothing in it plays. */
+internal val AddedTorrent.shelf: TorrentShelf? get() {
+    val entries = content?.entries.orEmpty()
+    val videos = entries.count { it.kind == TorrentKind.VIDEO }
+    return when {
+        entries.isEmpty() -> null
+        videos == 0 -> TorrentShelf.MUSIC
+        videos == 1 -> TorrentShelf.VIDEOS
+        else -> TorrentShelf.SERIES
+    }
+}
+
+/** The Torrents section: whether this build can open torrents ([available]), whether they are [on], the ones [shown] (null until they load), whether there is [any] at all, the [shelves] they are on and the one [picked]. */
+@Immutable
+internal data class TorrentsUiState(
+    val available: Boolean = true,
+    val on: Boolean = false,
+    val shown: List<AddedTorrent>? = null,
+    val any: Boolean = false,
+    val shelves: List<TorrentShelf> = emptyList(),
+    val picked: TorrentShelf? = null,
+)
+
+/** What the section and its dialogs ask for, as plain functions (docs/ui.md). [settings]: what the switches of the introduction are stored in. */
+internal class TorrentsEvents(
+    val settings: PrefStore,
+    val turnOn: () -> Unit,
+    val search: (String) -> Unit,
+    /** Shows only the torrents of a shelf, or all with null. */
+    val pick: (TorrentShelf?) -> Unit,
+    /** Adds the torrent of a link and returns its id. */
+    val addLink: suspend (TorrentLink) -> String,
+    /** Adds the torrent of a `.torrent` file and returns its id. Throws an IOException when it is not one. */
+    val addFile: suspend (ByteString) -> String,
+    /** Looks again for the list of files of a torrent. */
+    val lookAgain: (String) -> Unit,
+    val remove: (String) -> Unit,
+)
+
+/** Library › Torrents (docs/torrents.md): the torrents the user added, narrowed by a search and by what they hold. The search and the pick are kept in [handle]. */
+internal class TorrentsViewModel(private val torrents: AddedTorrents, layer: Torrents, private val prefs: PrefStore, private val handle: SavedStateHandle) : ViewModel() {
+    private val available = layer.available
+
+    private val pick = handle.getMutableStateFlow<String?>(PICK, null)
+
+    val query: StateFlow<String> = handle.getStateFlow(QUERY, "")
+
+    private val onState = prefs.prefState(TorrentsOnPref)
+
+    val uiState: StateFlow<TorrentsUiState> = combine(onState, torrents.all, query, pick) { on, all, q, name ->
+        val shelves = TorrentShelf.entries.filter { shelf -> all.any { it.shelf == shelf } }
+        // why: the pick goes with the last torrent it matched, or nothing could take it off
+        val picked = shelves.firstOrNull { it.name == name }
+        val shown = all.filter { (picked == null || it.shelf == picked) && it.title.orEmpty().contains(q.trim(), ignoreCase = true) }
+        TorrentsUiState(available, on, shown, all.isNotEmpty(), shelves, picked)
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_AFTER_MILLIS), TorrentsUiState(available, onState.value))
+
+    val events = TorrentsEvents(
+        settings = prefs,
+        turnOn = { viewModelScope.launch { prefs.set(TorrentsOnPref, true) } },
+        search = { handle[QUERY] = it },
+        pick = { pick.value = it?.name },
+        addLink = torrents::add,
+        addFile = torrents::add,
+        lookAgain = { id -> viewModelScope.launch { torrents.search(id) } },
+        remove = { id -> viewModelScope.launch { torrents.remove(id) } },
+    )
+
+    private companion object {
+        const val PICK = "pick"
+        const val QUERY = "query"
+
+        // why: the state keeps running through a configuration change, then stops once nothing reads it
+        const val STOP_AFTER_MILLIS = 5_000L
+    }
+}

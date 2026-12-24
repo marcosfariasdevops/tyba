@@ -101,6 +101,14 @@ public abstract class TorrentEngineContract {
         }
     }
 
+    @Test fun aFileTellsItsDetailsBeforeAnythingRuns(): TestResult = test {
+        val details = engine().details(file)
+        assertEquals(id, details.id)
+        assertEquals("Pack", details.name)
+        assertEquals(contents.mapValues { it.value.size.toLong() }, details.files.associate { it.path to it.size })
+        assertFailsWith<IOException> { engine().details(TorrentSource.File(ByteString.EMPTY)) }
+    }
+
     @Test fun openingAnOpenTorrentReturnsIt(): TestResult = test {
         val engine = started()
         val torrent = engine.open(link)

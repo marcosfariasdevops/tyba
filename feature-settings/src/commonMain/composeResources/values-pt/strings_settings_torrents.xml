@@ -2,13 +2,6 @@
     <string name="torrents_connection">Conexão</string>
     <string name="torrents_sharing">Espaço e compartilhamento</string>
     <string name="torrents_off_note">Enquanto isto está desligado, nenhum torrent funciona e nada se conecta.</string>
-    <string name="torrents_unavailable">Esta versão do Tyba não abre torrents.</string>
-    <string name="torrents_through_tunnel">O WireGuard está ligado: ele esconde seu endereço e deixa menos pessoas para se conectar.</string>
-    <string name="torrents_through_proxy">O proxy está ligado: ele esconde seu endereço e deixa menos pessoas para se conectar.</string>
-    <string name="torrents_through_doh">O DNS sobre HTTPS está ligado, o que deixa menos pessoas para se conectar.</string>
-    <string name="torrents_needs_wifi">Os torrents estão esperando o Wi-Fi.</string>
-    <string name="torrents_needs_route">Os torrents estão esperando um proxy ou o túnel.</string>
-    <string name="torrents_route_down">O túnel caiu, então os torrents estão esperando.</string>
     <string name="torrents_ratio_none">Assim que terminar de chegar</string>
     <string name="torrents_ratio_half">Depois de enviar metade do que você recebeu</string>
     <string name="torrents_ratio_same">Depois de enviar o mesmo que você recebeu</string>

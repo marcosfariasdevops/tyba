@@ -72,6 +72,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.keptLanguagesFor
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.shelved
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.series.Volume
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.torrent.TORRENT_SOURCE
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.trackTags
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.AppBar
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.BackHandler
@@ -140,9 +141,13 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.series_download_nothing
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.series_unfollow
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.series_unfollow_body
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.series_unfollow_title
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.torrents_files
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_remove
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_remove_body
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_remove_title
+import io.gitlab.marcosfariasdev.tyba.sharedui.torrents.OtherFiles
+import io.gitlab.marcosfariasdev.tyba.sharedui.torrents.RemoveTorrentDialog
+import io.gitlab.marcosfariasdev.tyba.sharedui.torrents.TorrentWait
 import io.gitlab.marcosfariasdev.tyba.sharedui.tracking.LibraryDialog
 import io.gitlab.marcosfariasdev.tyba.sharedui.tracking.TrackerLinkDialog
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
@@ -223,19 +228,22 @@ internal fun SeriesScreen(
     val downloadVolume: (Volume) -> Unit = { v ->
         body.shelf?.let { shelf -> queue { viewModel.downloadChapters(shelf.toDownload(v.id).map { SeriesChapter(it, false, false) }) } }
     }
-    val volumeActions = VolumeActions(downloadVolume, { volumeDialog = it }) { v -> viewModel.deleteVolume(v.id) }
+    val isTorrent = route.source == TORRENT_SOURCE
+    // why: a torrent is grouped by the names of its files
+    val volumeActions = if (isTorrent) null else VolumeActions(downloadVolume, { volumeDialog = it }) { v -> viewModel.deleteVolume(v.id) }
 
+    val downloadPicked: () -> Unit = {
+        val picked = body.picked
+        queue { viewModel.download(picked) }
+        body.shelf?.clearSelection()
+    }
     val select = SelectionActions(
         finish = { finished ->
             viewModel.mark(body.picked, finished)
             body.shelf?.clearSelection()
         },
-        download = {
-            val picked = body.picked
-            queue { viewModel.download(picked) }
-            body.shelf?.clearSelection()
-        },
-        move = { volumeDialog = VolumeDialog.Move },
+        download = downloadPicked.takeUnless { isTorrent },
+        move = { volumeDialog = VolumeDialog.Move }.takeUnless { isTorrent },
         all = { body.shelf?.pick(body.rows) },
     )
     val loadError = info?.error
@@ -282,6 +290,7 @@ internal fun SeriesScreen(
             ?: sourceRecovery(shelfState?.walkErrorCause) { body.shelf?.retryWalk() }
         // why: a copy that is there and still cannot be read has no section, and the shelf says there is nothing to read
         val isBook = isLocal && series?.sections?.isEmpty() != true
+        val filesUnknown = isTorrent && state.torrent?.torrent?.content == null
         // why: the discs of an album or the parts of a book share the page's one tab row with About
         val sections = if (!body.shelved && body.sections.size > 1) DetailSections(body.sections.map { DetailSection(it.id, body.sectionLabel(it)) }, body.section?.id.orEmpty(), body.select) else null
         val rows: LazyGridScope.(GridLayout, ContentRating?) -> Unit = { layout, rating ->
@@ -301,19 +310,32 @@ internal fun SeriesScreen(
                         actionIcon = Icons.Default.AutoStories,
                     )
                 }
+            } else if (filesUnknown) {
+                item(key = "torrent-wait", span = { GridItemSpan(maxLineSpan) }, contentType = "empty") { state.torrent?.let { TorrentWait(it, viewModel::lookAgain) } }
             } else if (isBook) {
                 bookContents(info?.contents, shelfState?.progress?.get(route.seriesId), body.first?.let { book -> { offset: Int -> onPlayFrom(book, offset.toLong()) } })
             } else {
                 // why: the bar of a selection takes the place of the tools, and a selection is narrowed with them
                 seriesBody(body, layout, volumeActions, rating, ownTabs = false, barTools = beside && shelfState?.selected.isNullOrEmpty(), onPlay)
+                state.torrent?.torrent?.content?.others?.takeIf { it.isNotEmpty() }?.let { files ->
+                    item(key = "other-files", span = { GridItemSpan(maxLineSpan) }, contentType = "files") { OtherFiles(files, Modifier.padding(horizontal = layout.inset, vertical = Spacing.md)) }
+                }
             }
         }
         val contents = DetailContents(
-            stringResource(if (isLocal) CoreRes.string.book_toc else body.terms.entry.titleRes()),
+            stringResource(
+                if (isLocal) {
+                    CoreRes.string.book_toc
+                } else if (filesUnknown) {
+                    Res.string.torrents_files
+                } else {
+                    body.terms.entry.titleRes()
+                },
+            ),
             { w -> if (body.shelved || body.audio) body.layout(w) else gridLayout(settings.density, w) },
             items = rows,
             sections = sections,
-            loading = body.loadingEntries,
+            loading = body.loadingEntries && !filesUnknown,
         )
         DetailPage(
             detail,
@@ -412,6 +434,9 @@ internal fun SeriesScreen(
             onConfirm = { viewModel.removeCopy() },
             onDismiss = { viewModel.hide(SeriesDialog.REMOVE_COPY) },
         )
+    }
+    if (state.shows(SeriesDialog.REMOVE_TORRENT)) {
+        RemoveTorrentDialog(name, { viewModel.removeTorrent(onBack) }) { viewModel.hide(SeriesDialog.REMOVE_TORRENT) }
     }
     if (state.shows(SeriesDialog.UNFOLLOW)) {
         ConfirmDialog(

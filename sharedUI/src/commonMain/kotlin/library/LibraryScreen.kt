@@ -91,6 +91,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.local_refused_fixed
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.nav_library
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.queue_clear
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.queue_clear_title
+import io.gitlab.marcosfariasdev.tyba.sharedui.torrents.TorrentsScreen
 import io.gitlab.marcosfariasdev.tyba.sharedui.tracking.CollectionList
 import io.gitlab.marcosfariasdev.tyba.sharedui.tracking.TrackingListItems
 import io.gitlab.marcosfariasdev.tyba.sharedui.tracking.TrackingScreen
@@ -167,7 +168,7 @@ internal fun LibraryScreen(
                         }
                     }
                     // why: on one pane no section is open beside the list, so none is marked
-                    SectionList(tracked, section.takeIf { pane.twoPane }, trackList, padding, select, viewModel::pickStatus, viewModel::pickTag)
+                    SectionList(viewModel.sections, tracked, section.takeIf { pane.twoPane }, trackList, padding, select, viewModel::pickStatus, viewModel::pickTag)
                 }
             },
             detail = { key, pane ->
@@ -182,6 +183,7 @@ internal fun LibraryScreen(
                         LibrarySection.HISTORY -> HistoryScreen(onPlay, width, bar)
                         LibrarySection.BOOKMARKS -> BookmarksScreen(onPlay, onPlayFrom, width, bar)
                         LibrarySection.PLAYLISTS -> PlaylistsScreen(onPlay, width, bar)
+                        LibrarySection.TORRENTS -> TorrentsScreen(width, bar)
                         LibrarySection.DOWNLOADS -> DownloadsScreen(onPlay, width, bar)
                     }
                 }
@@ -198,6 +200,7 @@ private val LibraryPaneAnchors = listOf(
 
 @Composable
 private fun SectionList(
+    sections: List<LibrarySection>,
     tracked: List<TrackedWork>,
     selected: LibrarySection?,
     trackList: CollectionList,
@@ -216,7 +219,7 @@ private fun SectionList(
             }
             TrackingListItems(tracked, open, { onSelect(LibrarySection.WORKS) }, onTrack, onTag)
             SectionGroup {
-                LibrarySection.entries.filter { it != LibrarySection.WORKS && it != LibrarySection.TRACKING }.forEach { s ->
+                sections.forEach { s ->
                     SectionItem(stringResource(s.label), s.icon, s == selected, { onSelect(s) })
                 }
             }

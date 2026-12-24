@@ -156,7 +156,7 @@ public class DownloadManager(
      * stopped row of the other format switches to the one picked, unless it [keepsFormat]; a queued, running or finished row keeps its own.
      */
     public suspend fun download(item: PlayItem, audioOnly: Boolean? = null, keepsFormat: Boolean = false) {
-        if (!item.type.downloadable || item.kind == ItemKind.SERIES) return
+        if (!item.downloadable || item.kind == ItemKind.SERIES) return
         prefs.restoreRemovedDownload(downloadKey(item.source, item.itemId))
         // why: pages and an audiobook's chapters come in one format only
         val picked = audioOnly?.takeUnless { item.type.readable || item.type.downloadsChapters }

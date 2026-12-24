@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="torrents_section_search">搜索种子</string>
+    <string name="torrents_intro">添加磁力链接或 .torrent 文件，选择要观看的内容，无需等它全部下载完就能开始。</string>
+    <string name="torrents_intro_address">其他人可以看到你的 IP 地址</string>
+    <string name="torrents_intro_address_text">所有分享同一种子的人都可以看到。</string>
+    <string name="torrents_intro_upload">观看时也会上传</string>
+    <string name="torrents_intro_upload_text">停止观看时上传就会结束。下载的内容在上传量与下载量相同后停止。</string>
+    <string name="torrents_turn_on">开启种子</string>
+    <string name="torrents_empty">还没有种子</string>
+    <string name="torrents_empty_text">粘贴磁力链接或选择 .torrent 文件。它会保留在这里，方便你随时回来。</string>
+    <string name="torrents_add">添加种子</string>
+    <string name="torrents_add_action">添加</string>
+    <string name="torrents_add_link">磁力链接</string>
+    <string name="torrents_add_link_bad">这不是磁力链接</string>
+    <string name="torrents_add_file">选择 .torrent 文件</string>
+    <string name="torrents_add_file_bad">此文件不是种子，或文件过大</string>
+    <string name="torrents_add_note">在你选择要观看或保留的文件之前，不会下载任何内容。</string>
+    <string name="torrents_looking">正在查找文件列表</string>
+    <string name="torrents_looking_text">列表来自分享此种子的人，可能需要一分钟。你可以离开，查找会在“种子”中继续。</string>
+    <string name="torrents_nobody">目前没有人分享</string>
+    <string name="torrents_nobody_text">链接会保留在“种子”中。请稍后再试，届时拥有文件的人可能在线。</string>
+    <string name="torrents_failed">无法打开文件列表</string>
+    <string name="torrents_failed_text">链接会保留在“种子”中，你可以重试。</string>
+    <string name="torrents_gone">此种子不在这台设备上</string>
+    <string name="torrents_gone_text">要在这里打开，请在媒体库的“种子”中添加它的链接或 .torrent 文件。</string>
+    <string name="torrents_waiting">正在等待网络</string>
+    <string name="torrents_off">种子已关闭</string>
+    <string name="torrents_off_text">请在媒体库的“种子”中开启，以打开此种子。</string>
+    <string name="torrents_not_known">尚不知道文件列表</string>
+    <string name="torrents_try_again">重试</string>
+    <string name="torrents_unnamed">未命名的种子</string>
+    <string name="torrents_kind_all">全部</string>
+    <string name="torrents_kind_series">剧集</string>
+    <string name="torrents_kind_videos">视频</string>
+    <string name="torrents_kind_music">音乐</string>
+    <string name="torrents_added">添加时间：%1$s</string>
+    <string name="torrents_files">文件</string>
+    <string name="torrents_other_files">其他文件</string>
+    <string name="torrents_remove">移除种子</string>
+    <string name="torrents_remove_text">要从“种子”中移除“%1$s”吗？再次打开时需要链接或文件。</string>
+</resources>

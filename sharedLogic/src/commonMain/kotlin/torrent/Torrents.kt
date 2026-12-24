@@ -98,6 +98,12 @@ public class Torrents(
         return opened
     }
 
+    /** See [TorrentEngine.details]; throws [TorrentsOffException] while torrents are off. */
+    public suspend fun details(file: TorrentSource.File): TorrentDetails {
+        if (engine == null || !prefs.prefValue(TorrentsOnPref)) throw TorrentsOffException()
+        return engine.details(file)
+    }
+
     private suspend fun hold(source: TorrentSource): OpenTorrent = lock.withLock {
         val now = run ?: start()
         // why: a caller cancelled after the engine opened the torrent would leave it running with nobody to close it
@@ -222,6 +228,9 @@ public class OpenTorrent internal constructor(
 
     /** See [Torrent.id]. */
     public val id: String get() = torrent.id
+
+    /** True once it can do nothing more: torrents were turned off, or the engine stopped. */
+    public val ended: Flow<Boolean> get() = gone
     public val status: StateFlow<TorrentStatus> get() = torrent.status
 
     /** See [Torrent.files]. */

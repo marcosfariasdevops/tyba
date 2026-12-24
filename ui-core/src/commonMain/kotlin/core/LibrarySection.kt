@@ -16,6 +16,7 @@ import io.gitlab.marcosfariasdev.tyba.uicore.resources.history_title
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.library_all_works
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.playlists_title
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.queue_title
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.torrents_title
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.tracking_current
 import org.jetbrains.compose.resources.StringResource
 
@@ -30,5 +31,6 @@ enum class LibrarySection(val label: StringResource, val icon: ImageVector) {
     QUEUE(CoreRes.string.queue_title, Icons.AutoMirrored.Filled.QueueMusic),
     BOOKMARKS(CoreRes.string.bookmarks_title, Icons.Outlined.Flag),
     PLAYLISTS(CoreRes.string.playlists_title, Icons.AutoMirrored.Filled.PlaylistPlay),
+    TORRENTS(CoreRes.string.torrents_title, MagnetIcon),
     DOWNLOADS(CoreRes.string.downloads_title, Icons.Outlined.Download),
 }

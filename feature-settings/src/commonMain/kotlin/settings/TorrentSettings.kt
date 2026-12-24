@@ -9,21 +9,13 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.SettingsRes
 import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.dlset_cap_value
 import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.torrents_connection
-import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.torrents_needs_route
-import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.torrents_needs_wifi
 import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.torrents_off_note
 import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.torrents_ratio_double
 import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.torrents_ratio_five
 import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.torrents_ratio_half
 import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.torrents_ratio_none
 import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.torrents_ratio_same
-import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.torrents_route_down
 import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.torrents_sharing
-import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.torrents_through_doh
-import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.torrents_through_proxy
-import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.torrents_through_tunnel
-import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.torrents_unavailable
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.torrent.TorrentAccess
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.torrent.TorrentsOnPref
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ChoiceRow
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.GroupInset
@@ -35,7 +27,10 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.SettingsGroup
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SettingsModel
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SettingsSection
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SwitchRow
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.note
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberPref
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.torrents_unavailable
 import kotlinx.coroutines.flow.flowOf
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
@@ -76,18 +71,8 @@ fun TorrentRows(model: SettingsModel) {
 private fun torrentNote(model: SettingsModel, on: Boolean): StringResource? {
     val access by (model.torrentAccess ?: flowOf(null)).collectAsStateWithLifecycle(null)
     return when {
-        model.torrentAccess == null -> SettingsRes.string.torrents_unavailable
-
+        model.torrentAccess == null -> CoreRes.string.torrents_unavailable
         !on -> SettingsRes.string.torrents_off_note
-
-        else -> when (access) {
-            TorrentAccess.THROUGH_TUNNEL -> SettingsRes.string.torrents_through_tunnel
-            TorrentAccess.THROUGH_PROXY -> SettingsRes.string.torrents_through_proxy
-            TorrentAccess.THROUGH_RESOLVER -> SettingsRes.string.torrents_through_doh
-            TorrentAccess.NEEDS_WIFI -> SettingsRes.string.torrents_needs_wifi
-            TorrentAccess.NEEDS_ROUTE -> SettingsRes.string.torrents_needs_route
-            TorrentAccess.ROUTE_DOWN -> SettingsRes.string.torrents_route_down
-            TorrentAccess.OPEN, null -> null
-        }
+        else -> access?.note
     }
 }

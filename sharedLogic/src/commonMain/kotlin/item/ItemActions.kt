@@ -169,7 +169,7 @@ internal fun itemActions(item: PlayItem, context: ItemContext, state: ItemState)
                 add(ItemAction.Queue(state.queued))
             }
             // why: the menu has no retry or progress entry, so it offers only a fresh download
-            if (item.type.downloadable && !unavailable && state.downloadKnown && downloadOffer(state.download, live, offline = false, choice = null) == DownloadOffer.AVAILABLE) {
+            if (item.downloadable && !unavailable && state.downloadKnown && downloadOffer(state.download, live, offline = false, choice = null) == DownloadOffer.AVAILABLE) {
                 add(ItemAction.Download(DownloadOffer.AVAILABLE))
                 // why: a chapter has no audio to keep (ADR 0010); an audiobook is audio already, one Download for the whole book (docs/library.md)
                 if (!item.type.readable && !item.type.downloadsChapters) add(ItemAction.Download(DownloadOffer.AVAILABLE, audioOnly = true))

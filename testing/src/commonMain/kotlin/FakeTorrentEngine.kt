@@ -63,6 +63,11 @@ public class FakeTorrentEngine(private val contents: List<FakeTorrentContent> = 
         return open.getOrPut(content.id) { FakeTorrent(content, setup.temporaryData / content.id) }
     }
 
+    override suspend fun details(file: TorrentSource.File): TorrentDetails {
+        val content = contents.firstOrNull { file in it.sources } ?: throw IOException("Not a torrent")
+        return TorrentDetails(content.id, content.files.keys.first().substringBefore('/'), content.list())
+    }
+
     override suspend fun stop() {
         running.value = null
         open.clear()
@@ -84,6 +89,8 @@ public class FakeTorrentEngine(private val contents: List<FakeTorrentContent> = 
         }.first { it }
     }
 
+    private fun FakeTorrentContent.list() = files.map { (path, bytes) -> TorrentFile(path, bytes.size.toLong()) }
+
     private inner class FakeTorrent(private val content: FakeTorrentContent, private val folder: Path) : Torrent {
         override val id: String get() = content.id
         override val status = MutableStateFlow(TorrentStatus())
@@ -95,7 +102,7 @@ public class FakeTorrentEngine(private val contents: List<FakeTorrentContent> = 
 
         override suspend fun files(): List<TorrentFile> {
             await(0)
-            return content.files.map { (path, bytes) -> TorrentFile(path, bytes.size.toLong()) }
+            return content.list()
         }
 
         private fun bytes(file: TorrentFile) = content.files[file.path] ?: throw IOException("No such file in the torrent")

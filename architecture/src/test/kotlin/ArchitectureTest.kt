@@ -409,6 +409,7 @@ class ArchitectureTest {
             "sharedUI/src/commonMain/kotlin/extension/ManualInstall.kt",
             "sharedUI/src/commonMain/kotlin/library/LibraryScreen.kt",
             "sharedUI/src/commonMain/kotlin/queue/QueueScreen.kt",
+            "sharedUI/src/commonMain/kotlin/torrents/AddTorrent.kt",
             "ui-core/src/commonMain/kotlin/core/CoverViewer.kt",
         ),
         "javax.jmdns" to listOf("sharedLogic/src/jvmSharedMain/kotlin/sync/MdnsDiscovery.kt"),

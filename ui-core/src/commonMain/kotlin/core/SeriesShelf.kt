@@ -640,8 +640,8 @@ internal fun languagesSection(entry: EntryTranslations, source: String, comic: B
     null
 }
 
-/** What the page does with the picked entries: mark them finished or not, queue their download, open the Move dialog, pick every row shown. */
-class SelectionActions(val finish: (Boolean) -> Unit, val download: () -> Unit, val move: () -> Unit, val all: () -> Unit)
+/** What the page does with the picked entries: mark them finished or not, queue their [download] and open the Move dialog ([move]), each null on a work that has none, and pick every row shown. */
+class SelectionActions(val finish: (Boolean) -> Unit, val download: (() -> Unit)?, val move: (() -> Unit)?, val all: () -> Unit)
 
 /** The bar of a selection of chapters: Material's contextual top bar, with a close button, the batch actions and, in the menu, the rarer ones. */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -652,8 +652,8 @@ fun ChapterSelectionBar(words: ShelfWords, count: Int, onClear: () -> Unit, acti
     navigationIcon = { IconAction(Icons.Default.Close, stringResource(CoreRes.string.series_selection_clear), onClear) },
     actions = {
         IconAction(Icons.Default.DoneAll, stringResource(words.markFinished), { actions.finish(true) })
-        IconAction(Icons.Default.Download, stringResource(CoreRes.string.dlmenu_download), actions.download)
-        IconAction(Icons.AutoMirrored.Filled.DriveFileMove, stringResource(words.move), actions.move)
+        actions.download?.let { IconAction(Icons.Default.Download, stringResource(CoreRes.string.dlmenu_download), it) }
+        actions.move?.let { IconAction(Icons.AutoMirrored.Filled.DriveFileMove, stringResource(words.move), it) }
         OverflowAction { close ->
             OverflowItem(stringResource(words.markUnfinished), Icons.Default.RemoveDone) {
                 close()

@@ -29,6 +29,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.frequency
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.cardShape
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.progress
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.torrent.TORRENT_SOURCE
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.TrackerService
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.updates.NotifyMode
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ChannelRoute
@@ -48,6 +49,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.languageName
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.loadingEntries
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.offerLook
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.openWeb
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.relativeTime
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.resumePosition
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.sourceLabel
 import io.gitlab.marcosfariasdev.tyba.sharedui.detail.DetailAbout
@@ -69,11 +71,14 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.detail.DetailSynopsis
 import io.gitlab.marcosfariasdev.tyba.sharedui.detail.DetailTag
 import io.gitlab.marcosfariasdev.tyba.sharedui.detail.PublicationStatus
 import io.gitlab.marcosfariasdev.tyba.sharedui.detail.visibility
+import io.gitlab.marcosfariasdev.tyba.sharedui.downloads.bytes
 import io.gitlab.marcosfariasdev.tyba.sharedui.filter.label
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.local_remove
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.playlists_shuffle
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.series_download_pick
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.torrents_remove
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.torrents_unnamed
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracker_link_to
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracker_linked_to
 import io.gitlab.marcosfariasdev.tyba.sharedui.tracking.LibraryEntry
@@ -144,6 +149,7 @@ internal fun seriesDetail(
     val series = state.info?.series
     val tracked = state.tracked
     val isLocal = route.source == LOCAL_SOURCE
+    val isTorrent = route.source == TORRENT_SOURCE
     val sub = state.subscription?.takeIf { state.followed }
     val follow = DetailFollow(
         state.followed,
@@ -154,17 +160,17 @@ internal fun seriesDetail(
     return DetailModel(
         identity(route, state, body, title, events),
         DetailActions(
-            primary = if (isLocal && !state.hasCopy) null else primary(state, body, isLocal, events),
+            primary = if ((isLocal && !state.hasCopy) || (isTorrent && state.torrent?.torrent?.content == null)) null else primary(state, body, isLocal, events),
             save = DetailSave(tracked?.let { trackStatusLabel(it.status, it.type) }, enabled = series != null) { events.show(SeriesDialog.EDIT) },
             // why: docs/reader.md, a book on this device has no source to follow; a follow made before can always be undone
-            follow = follow.takeIf { !isLocal && (state.followed || state.canFollow) },
+            follow = follow.takeIf { !isLocal && !isTorrent && (state.followed || state.canFollow) },
             secondary = when {
                 isLocal -> emptyList()
-                body.shelved || series?.type == ContentType.PODCAST -> listOf(DetailAction(stringResource(Res.string.series_download_pick), Icons.Default.Download, enabled = series != null) { events.show(SeriesDialog.DOWNLOAD) })
+                !isTorrent && (body.shelved || series?.type == ContentType.PODCAST) -> listOf(DetailAction(stringResource(Res.string.series_download_pick), Icons.Default.Download, enabled = series != null) { events.show(SeriesDialog.DOWNLOAD) })
                 series?.type == ContentType.MUSIC -> listOf(shuffle(body, events.playAll))
                 else -> emptyList()
             },
-            overflow = overflow(state, body, isLocal, events) + if (state.blurred(route.source)) emptyList() else links(state, events),
+            overflow = overflow(state, body, isLocal, isTorrent, events) + if (state.blurred(route.source)) emptyList() else links(state, events),
         ),
         if (isLocal) bookProgress(state, body) else progress(state, body),
         about(route, state, body, title, events),
@@ -184,7 +190,7 @@ private fun identity(route: SeriesRoute, state: SeriesUiState, body: SeriesBody,
     val series = info?.series
     val nav = LocalShell.current.nav
     val type = series?.type ?: state.tracked?.type
-    val shown = title.text?.title ?: series?.title ?: route.title.orEmpty()
+    val shown = (title.text?.title ?: series?.title ?: route.title.orEmpty()).ifEmpty { if (route.source == TORRENT_SOURCE) stringResource(Res.string.torrents_unnamed) else "" }
     return DetailIdentity(
         shown,
         route.source,
@@ -304,6 +310,8 @@ private fun about(route: SeriesRoute, state: SeriesUiState, body: SeriesBody, ti
             DetailFact(DetailFactKind.SCHEDULE, state.schedule?.let { stringResource(it.label) }.orEmpty()),
             DetailFact(DetailFactKind.ENTRIES, body.total?.takeIf { route.source != LOCAL_SOURCE }?.toString().orEmpty()),
             DetailFact(DetailFactKind.DURATION, body.seconds?.let { duration(it) }.orEmpty()),
+            DetailFact(DetailFactKind.SIZE, state.torrent?.torrent?.takeIf { it.content != null }?.let { bytes(it.size) }.orEmpty()),
+            DetailFact(DetailFactKind.ADDED, state.torrent?.torrent?.let { relativeTime(it.addedAtMillis) }.orEmpty()),
             DetailFact(DetailFactKind.LANGUAGES, series?.languages.orEmpty().joinToString(", ") { languageName(it) }),
         ),
         tags = series?.sourceTags.orEmpty().map { t ->
@@ -323,16 +331,17 @@ private fun about(route: SeriesRoute, state: SeriesUiState, body: SeriesBody, ti
 private val Series.sourceTags: List<Tag> get() = tags.ifEmpty { genres.map { Tag("", it) } }
 
 @Composable
-private fun overflow(state: SeriesUiState, body: SeriesBody, isLocal: Boolean, events: SeriesDetailEvents): List<DetailAction> {
+private fun overflow(state: SeriesUiState, body: SeriesBody, isLocal: Boolean, isTorrent: Boolean, events: SeriesDetailEvents): List<DetailAction> {
     val loaded = state.info != null
-    // why: a book on this device is one entry, so there is nothing in it to group
-    val volumes = body.shelved && !isLocal
+    // why: a book on this device is one entry, so there is nothing in it to group, and a torrent is grouped by the names of its files
+    val volumes = body.shelved && !isLocal && !isTorrent
     // why: the dialog starts from the groups the source sets, and a size chosen without knowing them may be one they override
     val groupsKnown = body.shelfState?.groupsKnown == true
     return listOfNotNull(
         events.moreLanguages?.let { DetailAction(stringResource(CoreRes.string.title_language_more), Icons.Default.Translate, onClick = it) },
         if (isLocal && state.hasCopy) DetailAction(stringResource(Res.string.local_remove), Icons.Default.Delete, loaded) { events.show(SeriesDialog.REMOVE_COPY) } else null,
         if (isLocal && state.hasCopy) body.first?.let { markBook(it, body, events.mark) } else null,
+        if (isTorrent) DetailAction(stringResource(Res.string.torrents_remove), Icons.Default.Delete) { events.show(SeriesDialog.REMOVE_TORRENT) } else null,
         if (volumes) DetailAction(stringResource(body.words.new), Icons.Default.Add, loaded) { events.volume(VolumeDialog.Create()) } else null,
         if (volumes) DetailAction(stringResource(CoreRes.string.series_organize), Icons.Outlined.Folder, loaded && groupsKnown) { events.volume(VolumeDialog.Organize) } else null,
         if (volumes && body.shelfState?.custom?.isNotEmpty() == true) DetailAction(stringResource(body.words.restore), Icons.Default.Restore) { events.volume(VolumeDialog.Restore) } else null,

@@ -18,6 +18,7 @@ import java.net.SocketTimeoutException
 import java.nio.file.Files
 import java.util.concurrent.ConcurrentLinkedQueue
 import kotlin.concurrent.thread
+import kotlin.random.Random
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertContentEquals
@@ -107,6 +108,22 @@ class JlibtorrentEngineTest {
             }
         }
         bridge.close()
+    }
+
+    // why: libtorrent can say that a piece is there before it is on the disk, and a reader then got zeros
+    @Test fun whatIsReadAsItArrivesIsWhatWasSent() = Swarm(20_000_000).use { large ->
+        session(TorrentRoute.Direct) { engine ->
+            val torrent = engine.open(large.link)
+            val file = torrent.files().first()
+            val sent = large.contents.getValue(file.path)
+            val part = ByteArray(1000)
+            torrent.reader(file).use { reader ->
+                for (position in (sent.indices step 50_000).shuffled(Random(3))) {
+                    val read = reader.read(position.toLong(), part)
+                    assertContentEquals(sent.copyOfRange(position, position + read), part.copyOf(read), "at $position")
+                }
+            }
+        }
     }
 
     // why: a socket tied to 127.0.0.1 reaches a proxy on this machine and none on another
