@@ -173,7 +173,7 @@ fun SettingsScreen(
     }
     FollowHit(focus)
 
-    val searchSpec = search.spec(stringResource(SettingsRes.string.settings_search), fieldModifier = searchField, clearOnCollapse = true, margin = Spacing.lg) {
+    val searchSpec = search.spec(stringResource(SettingsRes.string.settings_search), fieldModifier = searchField, clearOnCollapse = true, margin = if (multiPane) Spacing.sm else Spacing.lg) {
         // why: the results are this view's content, a list of rows to pick from, so it scrolls like a page
         Column(Modifier.verticalScroll(rememberScrollState()).padding(horizontal = if (multiPane) 0.dp else (margin - GroupInset).coerceAtLeast(0.dp), vertical = Spacing.sm)) {
             SettingsSearchResults(search.query, pick)
