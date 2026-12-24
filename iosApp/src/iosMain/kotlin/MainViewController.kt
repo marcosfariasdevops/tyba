@@ -24,9 +24,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncNetwork
 import io.gitlab.marcosfariasdev.tyba.sharedui.App
 import io.gitlab.marcosfariasdev.tyba.sharedui.shell.appVersion
 import io.gitlab.marcosfariasdev.tyba.sharedui.uiModule
-import kotlin.concurrent.Volatile
-import kotlin.experimental.ExperimentalNativeApi
-import kotlin.native.setUnhandledExceptionHook
 import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.combine
@@ -57,6 +54,9 @@ import platform.UIKit.UIBackgroundTaskInvalid
 import platform.UIKit.UIDevice
 import platform.UIKit.UIViewController
 import platform.darwin.dispatch_get_main_queue
+import kotlin.concurrent.Volatile
+import kotlin.experimental.ExperimentalNativeApi
+import kotlin.native.setUnhandledExceptionHook
 
 // why: chosen before the graph is built, since the extension proof counts what its clients do
 private var network: NetworkEngine.Factory = DarwinNetworkEngine
