@@ -22,7 +22,9 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.NetworkEngine
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.OkHttpNetworkEngine
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.SocketLoopbackProxies
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.Tunnel
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.FileServer
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.PlayerEngine
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.SocketFileServer
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.secrets.SecretVault
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.JsseSyncSockets
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncHost
@@ -33,6 +35,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.TrackerClient
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.TrackerClientIds
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.TrackerConfig
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.TrackerRedirects
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.TrackerService
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.PlayerPlatform
 import kotlinx.coroutines.CoroutineScope
 import okio.Path
@@ -61,10 +64,19 @@ internal fun desktopModule(scope: CoroutineScope, appVersion: suspend () -> Stri
     single<LoopbackRedirects> { SocketLoopbackRedirects(get(IoDispatcher)) }
     single<NetworkEngine.Factory> { OkHttpNetworkEngine }
     single<LoopbackProxies> { SocketLoopbackProxies(get()) }
+    single<FileServer> { SocketFileServer() }
     single<Tunnel> { desktopTunnel(get()) }
     single { ProxyBridge(get(), get()) }
     single { DesktopPlayerPlatform(scope, window = window, network = get(), proxy = get<ProxyBridge>()::url) } bind PlayerPlatform::class
     single<PlayerEngine> { get<DesktopPlayerPlatform>().engine }
     single<DownloadHost> { DesktopDownloadHost(desktopDataDir(), get<DeviceState>().metered, get<AppNetwork>()) }
-    single { TrackerConfig(TrackerClientIds.ANILIST_DESKTOP.takeIf { it.isNotBlank() }?.let { TrackerClient(it, TrackerRedirects.DESKTOP) }, TrackerClientIds.MAL_DESKTOP.takeIf { it.isNotBlank() }?.let { TrackerClient(it, TrackerRedirects.DESKTOP) }, loopback = true) }
+    single {
+        TrackerConfig(
+            mapOf(
+                TrackerService.ANILIST to TrackerClient(TrackerClientIds.ANILIST_DESKTOP, TrackerRedirects.DESKTOP),
+                TrackerService.MAL to TrackerClient(TrackerClientIds.MAL_DESKTOP, TrackerRedirects.DESKTOP),
+            ),
+            loopback = true,
+        )
+    }
 }

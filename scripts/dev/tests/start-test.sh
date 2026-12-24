@@ -50,6 +50,14 @@ expect "a remote branch exits 0" [ "$code" = 0 ]
 expect "a remote branch is checked out" [ "$(git -C "$out" symbolic-ref --short HEAD 2> /dev/null)" = docs/14-remote ]
 expect "a remote branch is tracked" [ "$(git -C "$out" rev-parse --abbrev-ref '@{upstream}' 2> /dev/null)" = origin/docs/14-remote ]
 
+# A preview (scripts/dev/preview.sh) carries the issue's number but is not its work
+new_repo
+git branch docs/17-work && git push -q origin docs/17-work dev:chore/17-gate-preview && git branch -D -q docs/17-work
+gh_rule 0 'pr list *' "echo '[{\"number\":41,\"headRefName\":\"chore/17-gate-preview\",\"url\":\"https://github.com/o/r/pull/41\"}]'"
+out=$(sh "$start" 17 2> "$tmp/err") || true
+expect "a preview is not continued" [ "$(git -C "$out" symbolic-ref --short HEAD 2> /dev/null)" = docs/17-work ]
+expect "a preview is not reported as the issue's pull request" ! has "$(cat "$tmp/err")" pull/41
+
 # A stash and an open pull request are reported
 new_repo
 git branch feat/15-x

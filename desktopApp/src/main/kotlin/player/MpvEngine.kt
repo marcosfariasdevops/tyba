@@ -36,6 +36,9 @@ import java.io.File
 import java.net.Proxy
 import kotlin.math.roundToInt
 
+// why: the file is no longer served, and an empty http-proxy would send mpv out directly
+private const val NOBODY = "http://127.0.0.1:1"
+
 /** libmpv engine. mpv_kmp keeps a process-wide singleton: create one per process. */
 class MpvEngine internal constructor(
     private val scope: CoroutineScope,
@@ -223,7 +226,8 @@ class MpvEngine internal constructor(
         val mpvHeaders = if (sessionBridge == null) explicitRequestHeaders(source.headers) else emptyMap()
         val (ua, others) = headerArgs(mpvHeaders)
         // why: mpv opens the entries of the playlists it reads itself (PLS and others the bridge does not rewrite), so the bridge is its proxy too
-        set("http-proxy", sessionBridge?.origin ?: source.relay?.url ?: proxy().orEmpty())
+        // The app's file server is one for the same reason
+        set("http-proxy", sessionBridge?.origin ?: source.servedBy?.let { it.origin ?: NOBODY } ?: source.relay?.url ?: proxy().orEmpty())
         set("user-agent", ua ?: "")
         cmd("change-list http-header-fields clr \"\"")
         others.forEach { cmd("change-list http-header-fields append ${quoted(it)}") }

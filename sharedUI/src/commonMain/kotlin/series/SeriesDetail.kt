@@ -74,10 +74,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.local_remove
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.playlists_shuffle
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.series_download_pick
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracker_link_anilist
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracker_link_mal
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracker_linked_anilist
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracker_linked_mal
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracker_link_to
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracker_linked_to
 import io.gitlab.marcosfariasdev.tyba.sharedui.tracking.LibraryEntry
 import io.gitlab.marcosfariasdev.tyba.sharedui.tracking.trackStatusLabel
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
@@ -361,12 +359,8 @@ private val TRACKER_TYPES = setOf(ContentType.VIDEO, ContentType.LIVE, ContentTy
 // why: linking is the user's choice (docs/library.md), so each tracker the user is signed in to gets an item, worded as a change when the work is already linked.
 @Composable
 private fun trackerLinks(items: SeriesItems, onPick: (TrackerService) -> Unit): List<DetailAction> = items.trackers.map { service ->
-    val anilist = service == TrackerService.ANILIST
-    val label = when {
-        service in items.trackerLinks -> if (anilist) Res.string.tracker_linked_anilist else Res.string.tracker_linked_mal
-        else -> if (anilist) Res.string.tracker_link_anilist else Res.string.tracker_link_mal
-    }
-    DetailAction(stringResource(label), Icons.Default.Link) { onPick(service) }
+    val label = if (service in items.trackerLinks) Res.string.tracker_linked_to else Res.string.tracker_link_to
+    DetailAction(stringResource(label, service.title), Icons.Default.Link) { onPick(service) }
 }
 
 /** A failed load of the series itself, as the header says it. */
