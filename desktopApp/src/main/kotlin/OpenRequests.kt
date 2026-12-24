@@ -16,7 +16,6 @@ import java.nio.channels.Channels
 import java.nio.channels.ServerSocketChannel
 import java.nio.channels.SocketChannel
 import java.nio.file.Files
-import java.util.UUID
 
 private val log = System.getLogger("tyba.open")
 
@@ -85,14 +84,11 @@ internal class OpenRequests private constructor(private val server: ServerSocket
             }
         }
 
-        /** Whether an app is open on [dataDir] and listens there. */
-        fun isOpen(dataDir: File): Boolean = socketIn(dataDir).let { it.exists() && answers(it) }
-
         /** Listens for the starts that come after this one; null when another app listens already or the system has no such sockets. */
         fun listen(dataDir: File, onOpen: (List<String>) -> Unit): OpenRequests? {
             val socket = socketIn(dataDir)
             return try {
-                if (socket.exists() && !isOpen(dataDir)) Files.delete(socket.toPath())
+                if (socket.exists() && !answers(socket)) Files.delete(socket.toPath())
                 val server = ServerSocketChannel.open(StandardProtocolFamily.UNIX).bind(UnixDomainSocketAddress.of(socket.path))
                 OpenRequests(server, socket, onOpen).also { Thread.ofVirtual().start(it::listen) }
             } catch (e: IOException) {
@@ -111,18 +107,6 @@ internal class OpenRequests private constructor(private val server: ServerSocket
             false
         }
     }
-}
-
-private const val BESIDE = "beside-"
-
-/**
- * The folder in [cacheDir] for the data of torrents. A start [beside] an app that is already open gets one of its own, since each deletes whatever it finds
- * there and does not use; the next start that is alone deletes those.
- */
-internal fun torrentDir(cacheDir: File, beside: Boolean): File {
-    if (beside) return File(cacheDir, "$BESIDE${UUID.randomUUID()}")
-    cacheDir.listFiles { file -> file.name.startsWith(BESIDE) }.orEmpty().forEach { it.deleteRecursively() }
-    return cacheDir
 }
 
 /** [arg] with the path of a file made whole, since the open app that gets it runs in another folder; a link and anything else stay as they are. */

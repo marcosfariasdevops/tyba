@@ -192,7 +192,7 @@ internal fun seriesMeta(s: SeriesDownloads, state: RowState, labelled: Boolean):
         s.failed > 0 && !(labelled && state == RowState.MISSING) -> stringResource(RowState.MISSING.label)
         else -> null
     }
-    return RowMeta(problem, listOf(waiting(s.rows.first(), state, labelled), section?.let { sectionName(Terms.of(s.type).section, it) }, seriesCount(s), bytes(s.bytes).takeIf { s.bytes > 0 }))
+    return RowMeta(problem, listOf(waiting(s.rows.firstOrNull { it.error == TORRENTS_OFF } ?: s.rows.first(), state, labelled), section?.let { sectionName(Terms.of(s.type).section, it) }, seriesCount(s), bytes(s.bytes).takeIf { s.bytes > 0 }))
 }
 
 /**

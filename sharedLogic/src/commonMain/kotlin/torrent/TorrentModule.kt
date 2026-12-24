@@ -14,7 +14,7 @@ import org.koin.core.qualifier.named
 import org.koin.core.scope.Scope
 import org.koin.dsl.module
 
-/** Where the data of torrents stands while it plays or arrives; [CacheDir] unless the platform module binds it. Everything in there that nobody here uses is deleted. */
+/** Where the data of torrents stands while it plays or arrives; [CacheDir] unless the platform module binds it. What nobody here uses is deleted from its `torrents` and `torrent-subtitles`. */
 public val TorrentDir: Qualifier = named("torrentDir")
 
 /** The torrents of the app ([Torrents], ADR 0028) over the platform's [TorrentEngine] and [LoopbackSocks][io.gitlab.marcosfariasdev.tyba.sharedlogic.network.LoopbackSocks], when its module binds them. */
