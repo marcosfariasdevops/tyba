@@ -1,17 +1,19 @@
 // Approved: one line of controls on top of the Feed, and a Library that opens by type of media, with a page for music
+export const mediaIcons = {
+  magnet: "M5 4v8a7 7 0 0 0 14 0V4h-4v8a3 3 0 0 1-6 0V4zM5 8h4M15 8h4",
+  plane: "M21 4L3 11l6 2.500L18 7l-7 8 7 5zM9 13.500V20l3-4",
+  note: "M9 18V5l11-2v13M9 18a3 3 0 1 1-6 0a3 3 0 0 1 6 0zM20 16a3 3 0 1 1-6 0a3 3 0 0 1 6 0z",
+  video: "M3 6h12v12H3zM15 10.500l6-3.500v10l-6-3.500z",
+  series: "M3 8h18v12H3zM8 3l4 5 4-5",
+  comic: "M4 4h16v16H4zM4 11h16M13 4v7M9 11v9",
+  mic: "M9 5a3 3 0 0 1 6 0v6a3 3 0 0 1-6 0zM5 11a7 7 0 0 0 14 0M12 18v3",
+  phones: "M4 14v-2a8 8 0 0 1 16 0v2M4 14h3v6H4zM17 14h3v6h-3z",
+  heart: "M12 20C5 15 3 12 3 8.500A4.500 4.500 0 0 1 12 7a4.500 4.500 0 0 1 9 1.500C21 12 19 15 12 20z",
+};
+
 export function access(H) {
   const P = H.P;
-  Object.assign(H.I, {
-    magnet: "M5 4v8a7 7 0 0 0 14 0V4h-4v8a3 3 0 0 1-6 0V4zM5 8h4M15 8h4",
-    plane: "M21 4L3 11l6 2.500L18 7l-7 8 7 5zM9 13.500V20l3-4",
-    note: "M9 18V5l11-2v13M9 18a3 3 0 1 1-6 0a3 3 0 0 1 6 0zM20 16a3 3 0 1 1-6 0a3 3 0 0 1 6 0z",
-    video: "M3 6h12v12H3zM15 10.500l6-3.500v10l-6-3.500z",
-    series: "M3 8h18v12H3zM8 3l4 5 4-5",
-    comic: "M4 4h16v16H4zM4 11h16M13 4v7M9 11v9",
-    mic: "M9 5a3 3 0 0 1 6 0v6a3 3 0 0 1-6 0zM5 11a7 7 0 0 0 14 0M12 18v3",
-    phones: "M4 14v-2a8 8 0 0 1 16 0v2M4 14h3v6H4zM17 14h3v6h-3z",
-    heart: "M12 20C5 15 3 12 3 8.500A4.500 4.500 0 0 1 12 7a4.500 4.500 0 0 1 9 1.500C21 12 19 15 12 20z",
-  });
+  Object.assign(H.I, mediaIcons);
   const TYPES = [
     ["lib", "All", "214"],
     ["video", "Videos", "61"],
