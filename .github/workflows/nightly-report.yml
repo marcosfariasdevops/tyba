@@ -3,18 +3,48 @@ name: nightly-report
 # why: a red night has to reach a person (#1549). This keeps one issue per scheduled workflow: opened when it fails, closed when it is green
 # (scripts/ci/nightly.sh report). It is a workflow of its own because release.yml calls desktop.yml with contents: write alone, and GitHub
 # refuses to start a called workflow that has a job asking for more
+# It also repeats a job that got no runner, in those runs and in a release's, before anybody is told (scripts/ci/nightly.sh repeat, #1711)
 on:
   workflow_run:
-    workflows: [nightly, desktop]
+    workflows: [nightly, desktop, release]
     types: [completed]
-    branches: [dev]
 
 permissions:
   contents: read
 
 jobs:
+  # why: a lost job leaves its run red ("failure"); a run somebody cancelled stays cancelled. Not a pull request, nor the packages of a push
+  # to dev: the next push replaces those (a release tag is a push too). Only the first attempt: the script waits for the ones it starts
+  repeat:
+    if: ${{ github.event.workflow_run.run_attempt == 1 && github.event.workflow_run.conclusion == 'failure' && (github.event.workflow_run.event == 'schedule' || github.event.workflow_run.name == 'release' && contains(fromJSON('["push", "workflow_dispatch"]'), github.event.workflow_run.event)) }}
+    runs-on: ubuntu-24.04
+    # why: three more attempts, each up to the 60 min of a package and the wait for its runner
+    timeout-minutes: 350
+    outputs:
+      conclusion: ${{ steps.repeat.outputs.conclusion }}
+    permissions:
+      actions: write
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: repeat
+        id: repeat
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RUN_ID: ${{ github.event.workflow_run.id }}
+        run: |
+          out=$(sh scripts/ci/nightly.sh repeat "$RUN_ID")
+          echo "$out"
+          echo "$out" >> "$GITHUB_OUTPUT"
+
+  # why: it reports how the last attempt ended; a repeat that itself failed must not silence the report. An attempt somebody starts later
+  # reports nothing: the next green night closes the issue
   report:
-    if: ${{ github.event.workflow_run.event == 'schedule' }}
+    needs: repeat
+    if: ${{ !cancelled() && github.event.workflow_run.run_attempt == 1 && github.event.workflow_run.event == 'schedule' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:
@@ -30,6 +60,6 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
           WORKFLOW: ${{ github.event.workflow_run.name }}
-          CONCLUSION: ${{ github.event.workflow_run.conclusion }}
+          CONCLUSION: ${{ needs.repeat.outputs.conclusion || github.event.workflow_run.conclusion }}
           RUN_ID: ${{ github.event.workflow_run.id }}
         run: sh scripts/ci/nightly.sh report "$WORKFLOW" "$CONCLUSION" "$RUN_ID"

@@ -7,6 +7,9 @@
 #   sh scripts/ci/nightly.sh passed <job>               records HEAD as the commit <job> last passed
 #   sh scripts/ci/nightly.sh pitest                     runs the PIT groups that changed, the longest waiting first, within the budget
 #   sh scripts/ci/nightly.sh report <workflow> <conclusion> <run id>  opens, comments on or closes the workflow's issue (needs gh and GH_REPO)
+#   sh scripts/ci/nightly.sh repeat <run id>            starts the failed jobs of a red run again while one of them got no runner, waits
+#                                                       for them and prints conclusion=<the last attempt's> (needs gh and GH_REPO);
+#                                                       REPEAT_INTERVAL (default 60) is the seconds between looks
 # NIGHTLY_STATE (default $RUNNER_TEMP/tyba-nightly) holds the state; NIGHTLY_FORCE=1 runs every job and group whatever changed;
 # PIT_BUDGET_MINUTES (default 20) bounds the pitest command and PIT_GROUPS (names separated by spaces, default all) limits it; NIGHTLY_HEAD (default HEAD) is the commit changed compares, for the tests.
 set -eu
@@ -126,6 +129,36 @@ A job that is cancelled with no steps got no runner from GitHub: \`gh run rerun 
     fi
 }
 
+# why: GitHub cancels a job it finds no runner for after about 15 min, which says nothing about the code: the only fault in 25 of 26 red
+# package runs, and in the releases of 0.15.0 and 0.16.0 (#1711). Such a job has no runner and no step; a job that ran and failed is
+# never a reason to repeat. Four attempts in all: 0.15.0 needed them
+# why: it waits for each attempt instead of leaving it to the next workflow_run event, since GitHub does not say that the event comes for
+# an attempt GITHUB_TOKEN started, and without it nobody would hear of a run that stayed red
+repeat() {
+    run=repos/$GH_REPO/actions/runs/$1 started=0
+    while :; do
+        # why: a failed request must not end hours of waiting; the job's timeout ends a wait that leads nowhere
+        now=$(gh api "$run" --jq '"\(.run_attempt) \(.status) \(.conclusion)"') || now="0 unknown"
+        attempt=${now%% *}
+        case $now in
+            *" completed "*) [ "$attempt" -gt "$started" ] || now= ;;
+            *) now= ;;
+        esac
+        if [ -n "$now" ]; then
+            conclusion=${now##* }
+            if [ "$conclusion" != failure ] || [ "$attempt" -ge 4 ]; then break; fi
+            lost=$(gh api "$run/jobs?per_page=100" \
+                --jq '[.jobs[] | select(.conclusion == "cancelled" and .runner_id == 0 and (.steps | length) == 0)] | length')
+            [ "$lost" -gt 0 ] || break
+            gh api -X POST "$run/rerun-failed-jobs" > /dev/null
+            echo "attempt $attempt lost $lost jobs to a missing runner, so its failed jobs run again" >&2
+            started=$attempt
+        fi
+        sleep "${REPEAT_INTERVAL:-60}"
+    done
+    echo "conclusion=$conclusion"
+}
+
 case ${1:-} in
     changed)
         shift
@@ -134,5 +167,6 @@ case ${1:-} in
     passed) passed "$2" ;;
     pitest) pitest ;;
     report) report "$2" "$3" "$4" ;;
-    *) echo "usage: $0 changed <job> <module>... | passed <job> | pitest | report <workflow> <conclusion> <run id>" >&2; exit 2 ;;
+    repeat) repeat "$2" ;;
+    *) echo "usage: $0 changed <job> <module>... | passed <job> | pitest | report <workflow> <conclusion> <run id> | repeat <run id>" >&2; exit 2 ;;
 esac
