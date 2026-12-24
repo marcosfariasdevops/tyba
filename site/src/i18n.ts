@@ -95,7 +95,7 @@ export const texts: Record<Lang, Texts> = {
       facts: [
         ["Direct sync", "Pair two devices with a QR code. Subscriptions, history, progress and playlists go straight from one to the other."],
         ["Your network rules", "Send feeds, extensions, images, playback and downloads through a proxy, encrypted DNS or a built-in WireGuard tunnel. If the tunnel drops, they stop. Sync between your devices stays direct."],
-        ["App lock", "Protect the whole app with your phone's lock, or with a PIN or password on the computer."],
+        ["App lock", "Protect the whole app with your phone's lock on Android, or with a PIN or password on the other systems."],
       ],
     },
     get: {
@@ -107,7 +107,7 @@ export const texts: Record<Lang, Texts> = {
       obtainium: "keeps it updated",
       unsignedWindows: "Not signed yet, so Windows shows a warning the first time.",
       unsignedMac: "Not signed yet, so macOS shows a warning the first time.",
-      iosNote: "Not on the App Store. You install it from a computer and sign it with your own Apple account; with a free account, you repeat that every 7 days. Sync between devices, the WireGuard tunnel, and signing in to AniList and MyAnimeList are not on iOS yet.",
+      iosNote: "Not on the App Store. You install it from a computer and sign it with your own Apple account; with a free account, you repeat that every 7 days. Not on iOS yet: sync between devices, the WireGuard tunnel, signing in to AniList and MyAnimeList, and downloading some videos. Your own servers need HTTPS.",
       iosSteps: "How to install",
       iosComputer: "from a computer",
       iosGuide: "README.md#iphone-and-ipad-ios-17",
@@ -166,7 +166,7 @@ export const texts: Record<Lang, Texts> = {
       facts: [
         ["Sincronização direta", "Pareie dois aparelhos com um QR code. Inscrições, histórico, progresso e playlists vão direto de um para o outro."],
         ["Suas regras de rede", "Passe feeds, extensões, imagens, reprodução e downloads por um proxy, DNS criptografado ou túnel WireGuard integrado. Se o túnel cair, eles param. A sincronização entre seus aparelhos continua direta."],
-        ["Bloqueio do app", "Proteja o app inteiro com o bloqueio do celular, ou com PIN ou senha no computador."],
+        ["Bloqueio do app", "Proteja o app inteiro com o bloqueio do celular no Android, ou com PIN ou senha nos outros sistemas."],
       ],
     },
     get: {
@@ -178,7 +178,7 @@ export const texts: Record<Lang, Texts> = {
       obtainium: "mantém atualizado",
       unsignedWindows: "Ainda não é assinado, então o Windows mostra um aviso na primeira vez.",
       unsignedMac: "Ainda não é assinado, então o macOS mostra um aviso na primeira vez.",
-      iosNote: "Não está na App Store. Você instala pelo computador e assina com a sua própria conta Apple; com uma conta gratuita, repete isso a cada 7 dias. A sincronização entre aparelhos, o túnel WireGuard e o login no AniList e no MyAnimeList ainda não existem no iOS.",
+      iosNote: "Não está na App Store. Você instala pelo computador e assina com a sua própria conta Apple; com uma conta gratuita, repete isso a cada 7 dias. Ainda não existem no iOS: sincronização entre aparelhos, túnel WireGuard, login no AniList e no MyAnimeList e o download de alguns vídeos. Seus próprios servidores precisam de HTTPS.",
       iosSteps: "Como instalar",
       iosComputer: "pelo computador",
       iosGuide: "README.pt-BR.md#iphone-e-ipad-ios-17",
@@ -237,7 +237,7 @@ export const texts: Record<Lang, Texts> = {
       facts: [
         ["直接同步", "用二维码配对两台设备，订阅、历史、进度和播放列表直接在设备之间传输。"],
         ["网络由你决定", "让订阅源、扩展、图片、播放和下载经过代理、加密 DNS 或内置的 WireGuard 隧道。隧道断开时，它们随即停止。设备之间的同步仍为直连。"],
-        ["应用锁", "手机上使用设备锁，电脑上使用 PIN 或密码，保护整个应用。"],
+        ["应用锁", "Android 上使用设备锁，其他系统上使用 PIN 或密码，保护整个应用。"],
       ],
     },
     get: {
@@ -249,7 +249,7 @@ export const texts: Record<Lang, Texts> = {
       obtainium: "自动保持更新",
       unsignedWindows: "安装包尚未签名，首次打开时 Windows 会显示警告。",
       unsignedMac: "安装包尚未签名，首次打开时 macOS 会显示警告。",
-      iosNote: "未在 App Store 上架。需要在电脑上安装，并用你自己的 Apple 账户签名；使用免费账户时，每 7 天需重新安装一次。iOS 上暂不支持设备间同步、WireGuard 隧道，以及登录 AniList 和 MyAnimeList。",
+      iosNote: "未在 App Store 上架。需要在电脑上安装，并用你自己的 Apple 账户签名；使用免费账户时，每 7 天需重新安装一次。iOS 上暂不支持设备间同步、WireGuard 隧道、登录 AniList 和 MyAnimeList，部分视频也无法下载。你自己的服务器需使用 HTTPS。",
       iosSteps: "安装方法",
       iosComputer: "需要电脑",
       iosGuide: "README.zh-CN.md#iphone-与-ipadios-17",
