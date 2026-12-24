@@ -1,22 +1,19 @@
 package io.gitlab.marcosfariasdev.tyba.sharedui.core
 
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.height
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ProgressIndicatorDefaults
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.layout.layout
-import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.testTag
 import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.constrainHeight
+import androidx.compose.ui.unit.constrainWidth
 import androidx.compose.ui.unit.dp
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.Measure
@@ -32,6 +29,9 @@ private val WIDE_BAR = 64.dp
 
 /** From this width of the supporting line on, the indicator is the wide one. */
 private val WIDE_LINE = 200.dp
+
+/** Under this width of the supporting line, a text with no room beside the indicator goes under it. */
+private val STACKED_LINE = 120.dp
 
 private const val LIT_TRACK = 0.24f
 private const val MINUTE = 60_000L
@@ -51,7 +51,7 @@ fun timeLeftText(millis: Long): String = stringResource(CoreRes.string.entry_tim
 
 /**
  * A card's supporting line: Material's linear indicator before [text] while something is [fraction] begun or [indeterminate], else [text] alone.
- * With no [text] the indicator has the line to itself.
+ * With no [text] the indicator has the line to itself, and on a very narrow card it has one over a text that would be cut beside it.
  */
 @Composable
 fun ProgressLine(fraction: Float?, modifier: Modifier = Modifier, indeterminate: Boolean = false, text: (@Composable () -> Unit)? = null) {
@@ -59,11 +59,35 @@ fun ProgressLine(fraction: Float?, modifier: Modifier = Modifier, indeterminate:
         if (text != null) Box(modifier) { text() }
         return
     }
-    // why: the indicator stays by the first line of a text that takes two
-    val line = with(LocalDensity.current) { MaterialTheme.typography.bodySmall.lineHeight.toDp() }
-    Row(modifier, horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-        Box(Modifier.height(line), contentAlignment = Alignment.Center) { CardIndicator(fraction, Modifier.lineWide(), indeterminate) }
-        if (text != null) Box(Modifier.weight(1f, fill = false)) { text() }
+    val style = MaterialTheme.typography.bodySmall
+    Layout({
+        CardIndicator(fraction, indeterminate = indeterminate)
+        if (text != null) Box { text() }
+    }, modifier) { measurables, constraints ->
+        val line = style.lineHeight.roundToPx()
+        val height = 4.dp.roundToPx()
+        val gap = Spacing.sm.roundToPx()
+        val max = constraints.maxWidth
+        val barWidth = (if (max >= WIDE_LINE.roundToPx()) WIDE_BAR else NARROW_BAR).roundToPx()
+        val label = measurables.getOrNull(1)
+        val beside = if (constraints.hasBoundedWidth) (max - barWidth - gap).coerceAtLeast(0) else max
+        val stacked = label != null && max < STACKED_LINE.roundToPx() && label.maxIntrinsicWidth(Constraints.Infinity) > beside
+        val bar = measurables.first().measure(Constraints.fixed(if (stacked) max else barWidth, height))
+        val words = label?.measure(constraints.copy(minWidth = 0, minHeight = 0, maxWidth = if (stacked) max else beside))
+        if (stacked) {
+            val space = Spacing.xs.roundToPx()
+            val top = space + height + space
+            layout(max, constraints.constrainHeight(top + (words?.height ?: 0))) {
+                bar.placeRelative(0, space)
+                words?.placeRelative(0, top)
+            }
+        } else {
+            // why: the indicator stays by the first line of a text that takes two
+            layout(constraints.constrainWidth(barWidth + (words?.let { gap + it.width } ?: 0)), constraints.constrainHeight(maxOf(line, words?.height ?: 0))) {
+                bar.placeRelative(0, (line - height) / 2)
+                words?.placeRelative(barWidth + gap, 0)
+            }
+        }
     }
 }
 
@@ -89,11 +113,4 @@ fun CardIndicator(fraction: Float?, modifier: Modifier = Modifier, indeterminate
         // why: the card says how far it is in its words and description, so the bar is not said again
         LinearProgressIndicator({ fraction }, modifier.clearAndSetSemantics { testTag = "card-progress" }, color = color, trackColor = track)
     }
-}
-
-/** 4 dp high, and as wide as the line it starts allows. */
-private fun Modifier.lineWide(): Modifier = layout { measurable, constraints ->
-    val width = (if (constraints.maxWidth >= WIDE_LINE.roundToPx()) WIDE_BAR else NARROW_BAR).roundToPx()
-    val placeable = measurable.measure(Constraints.fixed(width, 4.dp.roundToPx()))
-    layout(placeable.width, placeable.height) { placeable.placeRelative(0, 0) }
 }
