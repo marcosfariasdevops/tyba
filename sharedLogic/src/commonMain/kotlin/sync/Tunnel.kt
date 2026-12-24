@@ -3,6 +3,9 @@ package io.gitlab.marcosfariasdev.tyba.sharedlogic.sync
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.AppNetwork
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.IpAddress
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.Upstream
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.isIpLiteral
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.isLocalName
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.resolveLiteral
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefScope
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.boolPref
 import okio.IOException
@@ -47,6 +50,23 @@ public fun isPublicAddress(a: IpAddress): Boolean {
         else -> null
     }
     return if (embedded != null) isPublicAddress(IpAddress(embedded)) else (u[0] and 0xfe) != 0xfc
+}
+
+private val PLAIN_IPV4 = Regex("""(0|[1-9]\d{0,2})(\.(0|[1-9]\d{0,2})){3}""")
+private val NUMBER = Regex("""\d+|0[xX][0-9a-fA-F]*""")
+
+/**
+ * False for a [host] that a peer refuses whatever its lookup says: a local name, an address outside the public internet, or an IPv4 address written
+ * in a way that systems read differently. A name may still resolve to such an address, which only the peer sees ([relayTarget]).
+ */
+internal fun isRelayableHost(host: String): Boolean {
+    val name = host.removeSuffix(".")
+    return when {
+        ':' in name || PLAIN_IPV4.matches(name) -> isIpLiteral(name) && runCatching { isPublicAddress(resolveLiteral(name.removeSurrounding("[", "]"))) }.getOrDefault(false)
+
+        // why: the URL standard reads any host that ends in a number as an IPv4 address, so 127.1 and 0x7f.0.0.1 are this device
+        else -> !NUMBER.matches(name.substringAfterLast('.')) && !isLocalName(name)
+    }
 }
 
 // why: a paired device must not reach this device's own network, so every resolved address must be public, outside [local], and on a port of RELAY_PORTS; TunnelException otherwise

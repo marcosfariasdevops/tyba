@@ -6,11 +6,13 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.FakeLoopbackProxies
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.FakeNetworkEngine
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.Route
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.MediaSource
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.RelayProxy
 import io.ktor.http.HttpStatusCode
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertNotEquals
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
@@ -36,6 +38,20 @@ class AppMpvRouteTest {
         assertEquals(1, engine.clients.size)
         engine.status = HttpStatusCode.Forbidden
         assertFailsWith<IllegalArgumentException> { route.playlist("https://h/live.m3u8", source) }
+    }
+
+    @Test fun aSourceThroughAnotherDeviceNeverTakesTheAppsRoute() = runTest {
+        val theirs = FakeLoopbackProxies(HttpStatusCode.OK)
+        val relayed = source.copy(relay = RelayProxy("d", "Desk", theirs) { _, _ -> error("no dial") })
+        assertNull(route.refusal(relayed))
+        val address = route.proxy(relayed)
+        assertNotEquals(route.proxy(source), address)
+        assertEquals(address, route.proxy(relayed))
+        proxies.opened.single { it.address() == address }.dial("h", 443).use { }
+        assertEquals("", route.playlist("https://h/live.m3u8", relayed))
+        theirs.status = HttpStatusCode.Forbidden
+        assertFailsWith<IllegalArgumentException> { route.playlist("https://h/live.m3u8", relayed) }
+        assertEquals(emptyList(), engine.clients.toList())
     }
 
     @Test fun theRulesComeBeforeWhatThePlayerLacks() {
