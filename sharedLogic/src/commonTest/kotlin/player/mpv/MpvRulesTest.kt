@@ -3,7 +3,9 @@ package io.gitlab.marcosfariasdev.tyba.sharedlogic.player.mpv
 import io.gitlab.marcosfariasdev.tyba.extensionapi.StreamKind
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Subtitle
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ExtensionRequestHeaders
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.FakeLoopbackProxies
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.MediaSource
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.RelayProxy
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -39,21 +41,29 @@ class MpvRulesTest {
         assertNull(routedRefusal(source("https://h/v").copy(headers = mapOf("Cookie" to "c"))))
     }
 
-    @Test fun mpvChecksCertificatesAndConnectsNowhereOfItsOwn() {
-        val options = mpvOptions("/app/roots")
-        assertEquals("yes", options["tls-verify"])
-        assertEquals("/app/roots", options["tls-ca-file"])
+    @Test fun aSourceThroughAnotherDeviceIsRefused() {
+        val relay = RelayProxy("d", "Desk", FakeLoopbackProxies()) { _, _ -> error("no dial") }
+        assertNotNull(routedRefusal(source("https://h/v").copy(relay = relay)))
+    }
+
+    @Test fun mpvOpensAnAddressOfTheWebWithoutTls() {
+        assertEquals("http://h:443/v.mp4", playable("https://h/v.mp4"))
+        assertEquals("/var/v 1.mp4", playable("file:/var/v%201.mp4"))
+        assertEquals("/var/v.mp4", playable("/var/v.mp4"))
+    }
+
+    @Test fun mpvConnectsNowhereOfItsOwn() {
+        val options = mpvOptions()
         assertTrue(options.getValue("http-proxy").startsWith("http://127.0.0.1:"))
         val protocols = listed(options.getValue("stream-lavf-o"), "protocol_whitelist")
-        assertTrue(protocols.containsAll(listOf("https", "tls", "tcp", "httpproxy")))
-        for (open in listOf("http", "file", "udp", "rtp", "rtmp", "ftp")) assertFalse(open in protocols, open)
+        assertEquals(setOf("http", "tcp", "crypto", "data"), protocols.toSet())
     }
 
     @Test fun noFormatThatOpensSocketsIsRead() {
-        for (options in listOf(mpvOptions("").getValue("demuxer-lavf-o"), demuxerOptions(12))) {
+        for (options in listOf(mpvOptions().getValue("demuxer-lavf-o"), demuxerOptions(12))) {
             val formats = listed(options, "format_whitelist")
             assertTrue(formats.containsAll(listOf("hls", "dash", "matroska", "mov", "ogg", "webvtt")))
-            for (socket in listOf("rtsp", "rtp", "sdp", "concat")) assertFalse(socket in formats, socket)
+            for (socket in listOf("rtsp", "rtp", "sdp", "concat", "imf")) assertFalse(socket in formats, socket)
         }
         assertTrue(demuxerOptions(12).endsWith("],live_start_index=-12"))
     }
