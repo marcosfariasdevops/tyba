@@ -100,6 +100,10 @@ public fun ExtensionProofViewController(ids: String, refused: String): UIViewCon
 @Suppress("FunctionName", "ktlint:standard:function-naming")
 public fun SyncProofViewController(silent: String, java: String): UIViewController = lock.let { syncProofScreen(KoinPlatform.getKoin(), SyncProofPeers(silent.toInt(), java.toInt())) }
 
+/** Proves what protects the user's data and accounts, for a debug build (`TybaApp.swift`). */
+@Suppress("FunctionName", "ktlint:standard:function-naming")
+public fun AccountsProofViewController(): UIViewController = lock.let { accountsProofScreen(KoinPlatform.getKoin()) }
+
 @Volatile private var knownVersion = "unknown"
 
 /** Starts the app's graph and what runs beside the screen, as the desktop's `main` does; returns the app lock. */
