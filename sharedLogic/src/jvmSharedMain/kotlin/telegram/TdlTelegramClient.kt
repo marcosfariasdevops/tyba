@@ -70,6 +70,7 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import okio.ByteString
+import okio.Path
 import okio.Path.Companion.toPath
 import kotlin.concurrent.Volatile
 import kotlin.time.Duration.Companion.days
@@ -108,6 +109,8 @@ private val WAIT_SECONDS = Regex("""(?:retry after |FLOOD_WAIT_)(\d+)""")
 /** [TelegramClient] on TDLib, through tdl-coroutines: the only file that knows either (ADR 0029). */
 public class TdlTelegramClient private constructor(
     private val client: TdlClient,
+    /** How many bytes still fit in a folder. */
+    private val room: (Path) -> Long,
     dispatcher: CoroutineDispatcher = Dispatchers.Default,
     private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
 ) : TelegramClient {
@@ -373,7 +376,7 @@ public class TdlTelegramClient private constructor(
         override suspend fun fetch(range: LongRange) {
             val count = range.last - range.first + 1
             val answer = client.downloadFile(found.id, priority = PLAYING, offset = range.first, limit = count, synchronous = true)
-            if (answer is TdlResult.Failure) throw downloadRefusal(answer.code, answer.message, withContext(ioDispatcher) { files.toFile().usableSpace }, count)
+            if (answer is TdlResult.Failure) throw downloadRefusal(answer.code, answer.message, withContext(ioDispatcher) { room(files) }, count)
         }
 
         override suspend fun stop() {
@@ -470,9 +473,10 @@ public class TdlTelegramClient private constructor(
         else -> 0
     }
 
-    public companion object Factory : TelegramClient.Factory {
+    /** Makes the clients; [room] says how many bytes still fit in a folder, which each platform asks in its own way. */
+    public class Factory(private val room: (Path) -> Long) : TelegramClient.Factory {
         override fun create(): TelegramClient = try {
-            TdlTelegramClient(TdlClient.create())
+            TdlTelegramClient(TdlClient.create(), room)
         } catch (e: LinkageError) {
             // why: a Linux without OpenSSL 3 or with an older glibc, or a system the library has no build for, must not take the app down
             throw TelegramException(TelegramRefusal.NoLibrary, name = e::class.simpleName.orEmpty())
