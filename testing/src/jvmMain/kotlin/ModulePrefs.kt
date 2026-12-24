@@ -195,6 +195,10 @@ public fun samplePref(p: Pref<*>): Any = samples[p.key] ?: when {
 
     p.key.startsWith("device.audiobook.sync.") -> RemoteSync(seen = 7, pushedPartId = "c2", pushedSeconds = 12.5)
 
+    p.key.startsWith("player.series.") && p.key.endsWith(".quality") -> Quality.Max(480)
+
+    p.key.startsWith("player.series.") && p.key.endsWith(".speed") -> 1.5f
+
     else -> when (val d = p.default) {
         null -> "x"
         is Boolean -> !d

@@ -43,9 +43,11 @@ public fun plan(
 ): PlaybackPlan {
     val (detail, streams, partIndex, local) = resolved
     val live = streams.live || item.type == ContentType.LIVE
-    val language = pickAudio(streams, prefs.savedAudio, sysLang)
+    // why: the tracks inside a file or a manifest are known only once it plays, so the engine is asked for the language the other episodes had
+    val inside = prefs.seriesAudio?.takeIf { it != ORIGINAL_AUDIO && audioLanguagesOf(streams).isEmpty() }
+    val language = inside ?: pickAudio(streams, prefs.savedAudio, sysLang)
     val audioOnly = local?.audioOnly == true || wantsAudioOnly(item, detail, prefs)
-    val subtitleLanguage = when (val want = prefs.captions) {
+    val subtitleLanguage = prefs.seriesSubtitles ?: when (val want = prefs.captions) {
         null -> prefs.lastSubtitles
 
         else -> {
