@@ -28,4 +28,4 @@ The specification is in [docs/torrents.md](../torrents.md).
 - Behind a proxy or the tunnel the DHT is off, so a magnet link without a tracker may find nobody.
 - The engine cannot drop watched parts, so temporary data can grow to the file's size.
 - No iOS build: torrents are absent there.
-- The engine was run on Linux x64 only. Android is checked first when the adapter is built, and a failure there reopens the choice.
+- The engine was run on Linux x64 and on Android 10 and 15 x64 emulators. Windows, macOS and arm64 are unproven.

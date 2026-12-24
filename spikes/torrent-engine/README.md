@@ -58,6 +58,10 @@ Each case ran in its own network namespace with every packet captured. The torre
 - Deadlines alone made a seek take 12 s. The adapter keeps a short urgent window, a short request queue, and lets the reader that moved last lead.
 - It cannot drop watched parts, so "a long file plays through with a temporary space smaller than the file" (#1642) is open.
 
+## Android
+
+`lab/android.sh` ran the jlibtorrent half on GitHub's emulators, as a plain program without an app: Android 10 (4 KB pages) and Android 15 (16 KB pages), both x86_64. On both, the same reads and downloads came out equal to the files. Packets to the swarm, the trackers or DNS outside the proxy: 0 through the proxy and 0 with the proxy down, against 44,171 and 64,917 on the direct run, which shows that the capture saw them.
+
 ## Not tested
 
-Android, Windows, macOS and arm64 (their builds exist and were only inspected), the Flatpak, the public network with many participants, WebTorrent with a tracker that answers, IPv6, and playing to the end of a long film.
+Windows, macOS and arm64 (their builds exist and were only inspected), a real phone, the Flatpak, the public network with many participants, WebTorrent with a tracker that answers, IPv6, and playing to the end of a long film.
