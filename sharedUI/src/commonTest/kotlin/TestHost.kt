@@ -182,7 +182,7 @@ internal fun testBookReaderViewModel(graph: TestGraph, item: PlayItem, series: S
 )
 
 /** Settings' ViewModel over [graph], as Koin builds it at the destination (docs/ui.md); a test hands its pages [SettingsViewModel.model]. */
-internal fun testSettingsViewModel(graph: TestGraph, levels: Levels = VideoDim(), trackers: TrackerConfig = TrackerConfig(null, null, loopback = false)): SettingsViewModel = SettingsViewModel(
+internal fun testSettingsViewModel(graph: TestGraph, levels: Levels = VideoDim(), trackers: TrackerConfig = TrackerConfig(emptyMap(), loopback = false)): SettingsViewModel = SettingsViewModel(
     prefs = graph.prefs,
     feed = graph.feed,
     streams = graph.streams,
@@ -210,7 +210,7 @@ internal fun testSettingsViewModel(graph: TestGraph, levels: Levels = VideoDim()
 )
 
 /** The pages' [SettingsModel] over [graph]. */
-internal fun testSettingsModel(graph: TestGraph, levels: Levels = VideoDim(), trackers: TrackerConfig = TrackerConfig(null, null, loopback = false)): SettingsModel = testSettingsViewModel(graph, levels, trackers).model
+internal fun testSettingsModel(graph: TestGraph, levels: Levels = VideoDim(), trackers: TrackerConfig = TrackerConfig(emptyMap(), loopback = false)): SettingsModel = testSettingsViewModel(graph, levels, trackers).model
 
 /** The comic reader's ViewModel over [graph] for [chapter] opened on [startPage], as Koin builds it for the reader (docs/ui.md). */
 internal fun testReaderViewModel(graph: TestGraph, chapter: PlayItem, startPage: Int? = null, series: SeriesRepository = graph.seriesRepository): ReaderViewModel = ReaderViewModel(
@@ -333,7 +333,7 @@ internal fun testAppModule(graph: TestGraph, player: PlayerUi, defaultDispatcher
     single { graph.startup }
     single { graph.linkResolver }
     single { graph.titles }
-    single { TrackerConfig(null, null, loopback = false) }
+    single { TrackerConfig(emptyMap(), loopback = false) }
 }
 
 /** [App] on an isolated Koin graph of [graph] and [player], so tests never share the global one; each of [pairLinks] arrives as a link the platform opened. */

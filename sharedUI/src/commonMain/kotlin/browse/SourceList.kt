@@ -262,7 +262,9 @@ private fun TroubleLine(trouble: SourceTrouble) = when (trouble) {
 @Composable
 internal fun SourcesChip(list: SourceList, label: String) {
     var open by rememberSaveable { mutableStateOf(false) }
-    MenuChip(label, open, selected = list.open != null, "browse-sources-chip", icon = list.open?.let { key -> { ExtensionIcon(label, list.icons[key], FilterChipDefaults.IconSize) } }) { open = true }
+    // why: a source that is not listed is hidden or gone, and its logo tells which one as its name does
+    val icon = list.icons[list.open].takeIf { (list.rows.pinned + list.rows.others).any { it.key == list.open } }
+    MenuChip(label, open, selected = list.open != null, "browse-sources-chip", icon = list.open?.let { { ExtensionIcon(label, icon, FilterChipDefaults.IconSize) } }) { open = true }
     if (open) {
         val title = stringResource(Res.string.browse_sources)
         val picking = SourceList(

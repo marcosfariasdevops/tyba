@@ -20,12 +20,10 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.lenientJson
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefStore
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.time.localDateOf
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.AniListClient
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.MalClient
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.TrackerMatch
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.TrackerService
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.Trackers
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.trackerAccountPref
-import io.ktor.client.HttpClient
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
@@ -108,13 +106,13 @@ public interface TrackingRepository {
 
 /**
  * [TrackingRepository] over the Room tracked, external id and tracker record tables of [db], with the history and watch sessions
- * it seeds from; [sourceCalls] reads the cached series, [http] reaches the trackers.
+ * it seeds from; [sourceCalls] reads the cached series, [trackers] searches the trackers.
  */
 internal class RoomTrackingRepository(
     private val db: TybaDatabase,
     private val prefs: PrefStore,
     private val sourceCalls: SourceCalls,
-    private val http: HttpClient,
+    private val trackers: Trackers,
     /** [Clock]. */
     private val clock: () -> Long,
     /** [DefaultDispatcher], for decoding the cached series and putting the collection together. */
@@ -226,10 +224,7 @@ internal class RoomTrackingRepository(
 
     override suspend fun searchTracker(service: TrackerService, query: String, comic: Boolean): List<TrackerMatch> {
         val account = checkNotNull(prefs.prefValue(trackerAccountPref(service))) { "Not signed in to $service" }
-        return when (service) {
-            TrackerService.ANILIST -> AniListClient(http).search(query, comic, account.token)
-            TrackerService.MAL -> MalClient(http, account.clientId).search(query, comic, account.token)
-        }
+        return trackers[service].search(account, query, comic)
     }
 
     override suspend fun link(work: TrackedWork, service: TrackerService, id: String) {

@@ -1,0 +1,251 @@
+---
+import type { ImageMetadata } from "astro";
+import { getImage, Image } from "astro:assets";
+import "@fontsource/atkinson-hyperlegible-next/latin-400.css";
+import "@fontsource/lexend/latin-600.css";
+import "@fontsource/lexend/latin-700.css";
+import "../style.css";
+import Flag from "./Flag.astro";
+import Logo from "./Logo.astro";
+import { fill, type Lang, languages, texts } from "../i18n.ts";
+import { latestRelease } from "../release.ts";
+
+interface Props {
+  lang: Lang;
+}
+const { lang } = Astro.props;
+const t = texts[lang];
+const here = languages[lang];
+const { version, files } = await latestRelease();
+
+const repo = "https://github.com/marcosfariasdevops/tyba";
+const obtainium = `https://apps.obtainium.imranr.dev/redirect?r=obtainium://add/${repo}`;
+const pictures = import.meta.glob<{ default: ImageMetadata }>("../assets/*.png", { eager: true });
+const shot = (name: string) => pictures[`../assets/${name}-${lang}.png`].default;
+const address = (l: Lang) => `/tyba/${languages[l].path}`;
+const absolute = (path: string) => new URL(path, Astro.site).href;
+const all = Object.keys(languages) as Lang[];
+const card = await getImage({ src: shot("feed"), width: 1200, format: "png" });
+
+const tiles = [
+  { key: "video", done: 62 },
+  { key: "podcast", done: 35 },
+  { key: "book", done: 27 },
+  { key: "comic", done: 29 },
+  { key: "live", done: 100 },
+  { key: "audio", done: 34 },
+] as const;
+const systems = [
+  { id: "android", name: "Android", files: [["APK", files.apk.size, files.apk.url], ["Obtainium", t.get.obtainium, obtainium]] },
+  {
+    id: "linux",
+    name: "Linux",
+    files: [
+      ["Flatpak x64", files.flatpak.size, files.flatpak.url],
+      ["AppImage x64", files.appImage.size, files.appImage.url],
+      ["Flatpak ARM64", files.flatpakArm.size, files.flatpakArm.url],
+      ["AppImage ARM64", files.appImageArm.size, files.appImageArm.url],
+    ],
+  },
+  { id: "windows", name: "Windows", note: t.get.unsignedWindows, files: [[t.get.installer, files.msi.size, files.msi.url]] },
+  {
+    id: "macos",
+    name: "macOS",
+    note: t.get.unsignedMac,
+    files: [[t.get.appleSilicon, files.macArm.size, files.macArm.url], ["Intel", files.macIntel.size, files.macIntel.url]],
+  },
+] as const;
+const links = [
+  [t.footer.source, repo],
+  [t.footer.docs, `${repo}/tree/dev/docs`],
+  [t.footer.extensions, "https://github.com/marcosfariasdevops/tyba-official-extensions"],
+  [t.footer.notes, `${repo}/releases`],
+  [t.footer.security, `${repo}/security/policy`],
+];
+---
+
+<!doctype html>
+<html lang={here.tag}>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{t.title}</title>
+    <meta name="description" content={t.description} />
+    <meta name="theme-color" content="#7B2FF7" />
+    <link rel="icon" type="image/svg+xml" href="/tyba/favicon.svg" />
+    <link rel="canonical" href={absolute(address(lang))} />
+    {all.map((l) => <link rel="alternate" hreflang={languages[l].tag} href={absolute(address(l))} />)}
+    <link rel="alternate" hreflang="x-default" href={absolute(address("en"))} />
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content={t.title} />
+    <meta property="og:description" content={t.description} />
+    <meta property="og:url" content={absolute(address(lang))} />
+    <meta property="og:image" content={absolute(card.src)} />
+  </head>
+  <body>
+    <header class="hero">
+      <nav class="wrap bar">
+        <a class="brand" href={address(lang)}><Logo /><span>tyba</span></a>
+        <div class="links">
+          <a href="#features">{t.nav.features}</a>
+          <a href="#sources">{t.nav.sources}</a>
+          <a href="#download">{t.nav.download}</a>
+          <a href={repo}>GitHub</a>
+        </div>
+        <details class="language">
+          <summary aria-label={`${t.language}: ${here.name}`}><Flag code={here.flag} /><span>{here.name}</span></summary>
+          <ul>
+            {
+              all.map((l) => (
+                <li>
+                  <a href={address(l)} lang={languages[l].tag} hreflang={languages[l].tag} aria-current={l === lang ? "page" : undefined}>
+                    <Flag code={languages[l].flag} />
+                    <span>{languages[l].name}</span>
+                  </a>
+                </li>
+              ))
+            }
+          </ul>
+        </details>
+      </nav>
+      <div class="wrap top">
+        <h1>{t.headline}</h1>
+        <div class="intro">
+          <p>{t.lead}</p>
+          <div class="cta">
+            <a
+              class="button"
+              id="get"
+              href="#download"
+              data-label={t.downloadFor}
+              data-android={files.apk.url}
+              data-linux={files.flatpak.url}
+              data-windows={files.msi.url}
+              data-macos="#macos">{t.download}</a
+            >
+            <a href="#download">{t.otherSystems}</a>
+          </div>
+          <p class="free">{fill(t.free, { version })}</p>
+        </div>
+      </div>
+      {/* why: lazy (Image's default), so a phone never downloads the captures the style sheet hides there */}
+      <div class="wrap shots">
+        <Image class="wide" src={shot("feed")} alt={t.shots.feed} widths={[1040, 2080]} sizes="1040px" />
+        <Image class="front" src={shot("phone")} alt={t.shots.phone} widths={[280, 560]} sizes="280px" />
+        <Image class="narrow" src={shot("feed-phone")} alt={t.shots.feed} widths={[320, 640]} sizes="320px" />
+      </div>
+    </header>
+    <main>
+      <section class="wrap kinds" id="features">
+        <h2>{t.kinds}</h2>
+        <div class="tiles">
+          {
+            tiles.map(({ key, done }) => (
+              <div class={`tile ${key}`}>
+                <h3>{t.tiles[key][0]}</h3>
+                <p>{t.tiles[key][1]}</p>
+                <div class="left">
+                  {t.tiles[key][2]}
+                  <div class="progress" style={`--done:${done}%`} />
+                </div>
+              </div>
+            ))
+          }
+        </div>
+      </section>
+      <section class="library">
+        <div class="wrap">
+          <div>
+            <h2>{t.library.title}</h2>
+            <p>{t.library.text}</p>
+            <dl>{t.library.facts.map(([title, text]) => <div><dt>{title}</dt><dd>{text}</dd></div>)}</dl>
+          </div>
+          <Image class="wide" src={shot("work")} alt={t.shots.work} widths={[1024, 2048]} sizes="1024px" />
+          <Image class="narrow" src={shot("work-phone")} alt={t.shots.work} widths={[300, 600]} sizes="300px" />
+        </div>
+      </section>
+      <section class="wrap sources" id="sources">
+        <div class="heading"><h2>{t.sources.title}</h2><p>{t.sources.text}</p></div>
+        <dl>{t.sources.rows.map(([title, text]) => <div><dt>{title}</dt><dd>{text}</dd></div>)}</dl>
+      </section>
+      <section class="privacy">
+        <div class="wrap">
+          <div>
+            <h2>{t.privacy.title}</h2>
+            <p>{t.privacy.text}</p>
+            <dl>{t.privacy.facts.map(([title, text]) => <div><dt>{title}</dt><dd>{text}</dd></div>)}</dl>
+          </div>
+          <Image src={shot("network")} alt={t.shots.network} widths={[380, 760]} sizes="380px" />
+        </div>
+      </section>
+      <section class="wrap download" id="download">
+        <h2>{fill(t.get.title, { version })}</h2>
+        <p>{t.get.text}</p>
+        {
+          systems.map((s) => (
+            <div class="system" id={s.id}>
+              <div>
+                <h3>{s.name}</h3>
+                <p>{t.get.needs[s.id]}</p>
+                {"note" in s && <p class="note">{s.note}</p>}
+                {s.id === "macos" && (
+                  <p class="note">
+                    {t.get.mpv} <code>brew install mpv</code>
+                  </p>
+                )}
+              </div>
+              <div class="files">
+                {s.files.map(([name, detail, url]) => (
+                  <a href={url}>
+                    <strong>{name}</strong> <span>{detail}</span>
+                  </a>
+                ))}
+              </div>
+            </div>
+          ))
+        }
+      </section>
+    </main>
+    <footer>
+      <div class="wrap">
+        <p><Logo />{t.footer.license}</p>
+        <ul>{links.map(([name, url]) => <li><a href={url}>{name}</a></li>)}</ul>
+      </div>
+    </footer>
+    <script>
+      const agent = navigator.userAgent;
+      // why: an Android agent also says Linux, and an iPhone or iPad gets the plain button, since there is no Tyba for them to download
+      const system = /Android/.test(agent)
+        ? "android"
+        : /iPhone|iPad|CrOS/.test(agent) || (/Macintosh/.test(agent) && navigator.maxTouchPoints > 1)
+          ? undefined
+          : /Windows/.test(agent)
+            ? "windows"
+            : /Macintosh/.test(agent)
+              ? "macos"
+              : /Linux/.test(agent)
+                ? "linux"
+                : undefined;
+      if (system) {
+        const row = document.getElementById(system)!;
+        const button = document.getElementById("get") as HTMLAnchorElement;
+        row.classList.add("yours");
+        // why: a browser does not say reliably which processor it runs on, so ARM Linux and every Mac choose in the list
+        button.href = system === "linux" && /aarch64|arm/i.test(agent) ? "#linux" : button.dataset[system]!;
+        button.textContent = button.dataset.label!.replace("{system}", row.querySelector("h3")!.textContent!);
+      }
+      const menu = document.querySelector<HTMLDetailsElement>(".language")!;
+      document.addEventListener("click", (event) => {
+        if (!menu.contains(event.target as Node)) menu.open = false;
+      });
+      menu.addEventListener("focusout", (event) => {
+        if (event.relatedTarget && !menu.contains(event.relatedTarget as Node)) menu.open = false;
+      });
+      menu.addEventListener("keydown", (event) => {
+        if (event.key !== "Escape") return;
+        menu.open = false;
+        menu.querySelector("summary")!.focus();
+      });
+    </script>
+  </body>
+</html>

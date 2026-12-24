@@ -2,10 +2,14 @@ name: release
 
 # A v* tag (scripts/release/tag.sh) builds every package on GitHub's runners and attaches it to the tag's GitHub release (ADR 0017): the
 # gate waits for ci.yml to pass on the tagged commit, then the packages job builds the signed APKs, desktop.yml the Windows MSI, the
-# Linux AppImages and the macOS DMGs (Compose's nativeDistributions, each on a runner of its own OS), ios.yml the iOS .ipa and the flatpak jobs the Linux bundles (x64 and arm64).
+# Linux AppImages and the macOS DMGs (Compose's nativeDistributions, each on a runner of its own OS) and the flatpak jobs the Linux bundles (x64 and arm64). The iOS .ipa comes later,
+# from a run of ios.yml that the gate starts.
 on:
   push:
     tags: ['v*']
+  # why: tag-release.yml pushes its tag with GITHUB_TOKEN, which starts no workflow, so it starts this one on the tag (#1687); the gate's
+  # name step refuses a branch
+  workflow_dispatch:
 
 # why: one run per tag; a second one waits rather than racing the first's uploads
 concurrency:
@@ -26,10 +30,11 @@ jobs:
       actions: read
       contents: read
     steps:
-      # why: the tag name goes into file names and the release; only 1.2.3 releases (#1159)
+      # why: the tag name goes into file names and the release; only 1.2.3 releases (#1159). The full ref, since a branch can be named
+      # v1.2.3 too and a dispatch can start on it (#1687)
       - name: name
         run: |
-          printf '%s\n' "$CI_COMMIT_TAG" | grep -Eq '^v[0-9]+\.[0-9]+\.[0-9]+$' || { echo "not a release tag: $CI_COMMIT_TAG" >&2; exit 1; }
+          printf '%s\n' "$GITHUB_REF" | grep -Eq '^refs/tags/v[0-9]+\.[0-9]+\.[0-9]+$' || { echo "not a release tag: $GITHUB_REF" >&2; exit 1; }
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
@@ -43,17 +48,19 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          # why: the commit, whichever object an annotated tag's GITHUB_SHA names
+          sha=$(git rev-parse "HEAD^{commit}")
           for _ in $(seq 1 120); do
-            runs=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs?head_sha=$GITHUB_SHA&event=push" --jq '.workflow_runs[] | "\(.status) \(.conclusion)"')
-            printf '%s\n' "$runs" | grep -q '^completed success$' && { echo "ci.yml passed on $GITHUB_SHA"; exit 0; }
+            runs=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs?head_sha=$sha&event=push" --jq '.workflow_runs[] | "\(.status) \(.conclusion)"')
+            printf '%s\n' "$runs" | grep -q '^completed success$' && { echo "ci.yml passed on $sha"; exit 0; }
             if [ -n "$runs" ] && ! printf '%s\n' "$runs" | grep -qv '^completed '; then
-              echo "ci.yml did not pass on $GITHUB_SHA: fix master and tag again" >&2
+              echo "ci.yml did not pass on $sha: fix master and tag again" >&2
               exit 1
             fi
-            echo "waiting for ci.yml on $GITHUB_SHA"
+            echo "waiting for ci.yml on $sha"
             sleep 30
           done
-          echo "no finished ci.yml run on $GITHUB_SHA after an hour" >&2
+          echo "no finished ci.yml run on $sha after an hour" >&2
           exit 1
 
   packages:
@@ -103,15 +110,20 @@ jobs:
     with:
       upload: true
 
-  # why: only macOS links the iOS app; called here, ios.yml builds the .ipa alone and uploads it to the release. No other job waits for it, so
-  # a failure keeps nothing else off the release
+  # why: only macOS links the iOS app, which takes over an hour; in a run of its own, since a job here that got no runner starts again only once
+  # this whole run is over (nightly-report.yml), and site waits for those jobs. That run attaches the .ipa to the tag's release
   ios:
     needs: gate
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
     permissions:
-      contents: write
-    uses: ./.github/workflows/ios.yml
-    with:
-      upload: true
+      actions: write
+    steps:
+      - name: start the iOS build
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: gh workflow run ios.yml --ref "$CI_COMMIT_TAG" -f upload=true
 
   # why: Fedora, not Ubuntu: Ubuntu 24.04's flatpak-builder 1.4.2 puts meson libraries in /app/lib64 and its appstream compose fails;
   # bubblewrap needs the privileged container, which GitHub's runners allow. The digest is a multi-arch index, so the arm64 runner pulls
@@ -156,3 +168,54 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
         run: sh scripts/release/github.sh "$CI_COMMIT_TAG" dist/*
+
+  # The app's screens for the home page and the README, recorded from the tagged code in each of the page's languages (docs/site.md)
+  captures:
+    needs: gate
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      # why: a checkout of a tag can leave it lightweight; the annotated tag holds the release notes (github.sh)
+      - name: tags
+        run: git fetch -q --force --tags origin
+      - uses: ./.github/actions/gradle
+        with:
+          cache: 'false'
+      # why: Skia needs the X11 and OpenGL libraries (as in ci.yml's goldens job), and the Chinese captures a font with its characters
+      - name: libraries
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq --no-install-recommends libgl1 libx11-6 libxext6 libxrender1 libxtst6 libxi6 fonts-noto-cjk >/dev/null
+      - name: record
+        run: |
+          ./gradlew -q :sharedUI:recordCaptures
+          mkdir -p dist
+          zip -q -j "dist/tyba-${CI_COMMIT_TAG#v}-captures.zip" sharedUI/build/captures/*/*.png
+      - name: upload
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: sh scripts/release/github.sh "$CI_COMMIT_TAG" dist/*
+
+  # why: the home page reads its version, download links and captures when it is built, and a release published with GITHUB_TOKEN starts no
+  # other workflow, so this one asks for a new build once every file it links is attached (#1715)
+  site:
+    needs: [packages, desktop, flatpak, captures]
+    # why: without new captures the page falls back to the ones in site/src/assets, which is no reason to keep offering the older version
+    if: ${{ !cancelled() && needs.packages.result == 'success' && needs.desktop.result == 'success' && needs.flatpak.result == 'success' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      actions: write
+    steps:
+      - name: rebuild the home page
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: gh workflow run site.yml --ref dev

@@ -35,6 +35,8 @@ touches() {
         # why: only a build with -Pios includes it, so the other jobs read only its Kotlin, in :architecture's Konsist rules, and the ios
         # job checks it (#1689)
         iosApp/*) echo architecture ios ;;
+        # why: the home page is an Astro project that .github/workflows/site.yml builds and tests (#1715)
+        site/* | .github/workflows/site.yml) echo none ;;
         # why: the CI job's own scripts decide what runs, so a change to them runs everything
         scripts/ci/*) echo all ;;
         # why: build-logic is its own build, so the module tasks never reach it. Its tests also read the root build script (the copy of
@@ -45,7 +47,7 @@ touches() {
         # why: only coverageRatchet reads the floors, and only detekt (build-logic's too, #756) reads its config (#545)
         config/coverage/floors.properties) echo ratchet ;;
         config/detekt/*) echo detekt ;;
-        scripts/* | docs/* | packaging/* | .agents/* | .claude/* | .codex/* | .github/workflows/nightly.yml | .github/workflows/ios.yml | .github/workflows/release.yml | .github/workflows/pr-agent.yml | .github/workflows/review.yml | .github/workflows/record-screenshots.yml) echo none ;;
+        scripts/* | docs/* | design/* | packaging/* | .agents/* | .claude/* | .codex/* | .github/workflows/nightly.yml | .github/workflows/nightly-report.yml | .github/workflows/ios.yml | .github/workflows/release.yml | .github/workflows/tag-release.yml | .github/workflows/pr-agent.yml | .github/workflows/review.yml | .github/workflows/record-screenshots.yml | .github/workflows/benchmark.yml) echo none ;;
         # why: GitHub's own files: the issue templates and any Markdown under .github (pull request template, an action's README); no
         # workflow reads them (#545)
         .github/ISSUE_TEMPLATE/* | .github/*.md) echo none ;;
@@ -113,6 +115,9 @@ golden_tasks() {
 # why: what the ios job runs, on Linux: iosApp is built from every shared module, so its compilation compiles them all for iOS; linking
 # needs macOS (.github/workflows/ios.yml). The other modules' formatting is in spotless= already (#1689)
 ios_work="-Pios :iosApp:spotlessCheck detektIosChecks :iosApp:compileKotlinIosArm64"
+ios_detekt="-Pios detektIosChecks"
+# why: the benchmark runs this script on commits from before iosApp, where Gradle knows none of these tasks (scripts/ci/fixed-commit.sh)
+[ -f iosApp/build.gradle.kts ] || { ios_work=; ios_detekt=; }
 
 # why: --no-renames lists both sides of a move, so the module a file leaves is checked too
 case $1 in
@@ -165,7 +170,7 @@ case " $hit " in
 esac
 case " $hit " in *" ratchet "*) ratchet=1 ;; *) ratchet=0 ;; esac
 case " $hit " in *" detekt "*) detekt=1 ;; *) detekt=0 ;; esac
-case " $hit " in *" ios "*) ios=$ios_work ;; *" detekt "*) ios="-Pios detektIosChecks" ;; *) ios= ;; esac
+case " $hit " in *" ios "*) ios=$ios_work ;; *" detekt "*) ios=$ios_detekt ;; *) ios= ;; esac
 touched=$(echo "$hit" | tr ' ' '\n' | grep -vx -e none -e ratchet -e detekt -e buildlogic -e ios -e '' | sort -u | tr '\n' ' ' || true)
 if [ -z "$touched" ]; then
     echo "spotless="

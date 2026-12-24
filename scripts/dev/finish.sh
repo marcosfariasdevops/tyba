@@ -17,10 +17,10 @@
 # and which is in origin/dev or an origin/milestone/* branch. A dirty worktree, a commit after the merge and the main checkout's branch are kept and reported; that
 # makes a run for one pull request exit 1, while --sweep still exits 0.
 # Usage: sh scripts/dev/finish.sh [<pr>] [--wait]   (default: the current branch's pull request; --wait: after queuing auto-merge,
-#                                                     wait until it merged and clean up; FINISH_INTERVAL seconds between polls, 30)
+#                                                     wait until it merged and clean up; FINISH_INTERVAL seconds between polls, 60)
 #        sh scripts/dev/finish.sh --sweep
 set -eu
-interval=${FINISH_INTERVAL:-30}
+interval=${FINISH_INTERVAL:-60}
 timeout=${FINISH_TIMEOUT:-3600}
 pr=
 wait=
