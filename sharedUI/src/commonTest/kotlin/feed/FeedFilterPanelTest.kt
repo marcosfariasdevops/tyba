@@ -173,14 +173,12 @@ class FeedFilterPanelTest : UiTest() {
         onNode(hasContentDescription("Vid upload", substring = true)).assertExists()
     }
 
-    @Test fun fromMediumTheFilterActionIsALabelledButtonAndSelectedWhileOpen() = runComposeUiTest(700, 900) {
+    @Test fun theFilterActionNamesTheViewTooAndIsSelectedWhileOpen() = runComposeUiTest(700, 900) {
         val lib = seeded()
         setContent { TestHost(lib, shell = mediumShell()) { FeedScreen({}, onOpenSubscriptions = {}) } }
         waitUntilAtLeastOneExists(hasTestTag("feed-filter-action"))
         val action = onNodeWithTag("feed-filter-action")
-        action.assert(hasText("Filters"))
-        action.assertIsNotSelected()
-        onNodeWithText("Filters").assertExists()
+        action.assert(hasContentDescription("View and filters")).assertIsNotSelected()
         action.performClick()
         waitUntilAtLeastOneExists(hasTestTag("feed-filter-sheet"))
         onNodeWithTag("feed-filter-action").assertIsSelected()
@@ -244,7 +242,7 @@ class FeedFilterPanelTest : UiTest() {
         onNode(hasContentDescription("Pod upload", substring = true)).assertExists()
         val label = runBlocking { getString(CoreRes.string.filter_excluded, "other") }
         onNodeWithTag("feed-active-source-other").assert(hasText(label))
-        onNodeWithTag("feed-filter-action").assert(hasText("Filters · 1"))
+        onNodeWithTag("feed-filter-action").assert(hasContentDescription("Filters, 1 applied"))
 
         onNodeWithTag("feed-active-source-other").performClick()
         waitUntilAtLeastOneExists(hasContentDescription("Vid upload", substring = true))
@@ -277,7 +275,7 @@ class FeedFilterPanelTest : UiTest() {
         waitUntilAtLeastOneExists(hasTestTag("feed-filter-pane"))
         waitUntil { onAllNodesWithTag("feed-highlights-pane").fetchSemanticsNodes().isEmpty() }
         onNodeWithTag("feed-filter-close").assertExists()
-        onNodeWithContentDescription("Close filters").assertExists()
+        onNodeWithContentDescription("Close view and filters").assertExists()
         onNodeWithTag("feed-filter-close").performClick()
         waitUntilAtLeastOneExists(hasTestTag("feed-highlights-pane"))
         waitUntil { onAllNodesWithTag("feed-filter-pane").fetchSemanticsNodes().isEmpty() }
@@ -355,6 +353,7 @@ class FeedFilterPanelTest : UiTest() {
         val lib = seeded()
         setContent { TestHost(lib, shell = testShell(rail = true)) { FeedScreen({}, onOpenSubscriptions = {}) } }
         openEditor(expanded = true)
+        onNodeWithTag("bar-search").performClick()
         waitForIdle()
         // why: the Feed's search field is the one text field outside the filter pane; a matcher by place, not by order, survives a new field
         val field = onNode(hasSetTextAction() and !hasAnyAncestor(hasTestTag("feed-filter-pane")))

@@ -2,6 +2,8 @@
     <string name="filter_title">筛选</string>
     <string name="filter_title_applied">筛选 · %1$s</string>
     <string name="filter_close">关闭筛选</string>
+    <string name="filter_view_title">视图和筛选</string>
+    <string name="filter_view_close">关闭视图和筛选</string>
     <string name="filter_apply">应用</string>
     <string name="filter_reset">重置</string>
     <string name="filter_excluded">不含%1$s</string>

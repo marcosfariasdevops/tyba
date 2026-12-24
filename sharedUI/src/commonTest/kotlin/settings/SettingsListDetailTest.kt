@@ -3,15 +3,12 @@ package io.gitlab.marcosfariasdev.tyba.sharedui.settings
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsMatcher
-import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
-import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.assertIsNotDisplayed
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
@@ -20,21 +17,14 @@ import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isHeading
 import androidx.compose.ui.test.isSelectable
-import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
-import androidx.compose.ui.test.performKeyInput
-import androidx.compose.ui.test.performMouseInput
 import androidx.compose.ui.test.performScrollTo
-import androidx.compose.ui.test.performTouchInput
-import androidx.compose.ui.test.pressKey
-import androidx.compose.ui.test.requestFocus
 import io.gitlab.marcosfariasdev.tyba.sharedui.TestHost
 import io.gitlab.marcosfariasdev.tyba.sharedui.UiTest
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.CategoryGroup
-import io.gitlab.marcosfariasdev.tyba.sharedui.core.KeyboardMode
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Setting
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SettingsCategory
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SettingsSection
@@ -52,7 +42,6 @@ import kotlinx.coroutines.runBlocking
 import org.jetbrains.compose.resources.getString
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlin.test.assertTrue
 
 @OptIn(ExperimentalTestApi::class)
 class SettingsListDetailTest : UiTest() {
@@ -211,73 +200,10 @@ class SettingsListDetailTest : UiTest() {
         item(SettingsCategory.APPEARANCE).assertIsNotSelected()
     }
 
-    @Test fun whatACategoryHoldsShowsWhenThePointerRestsOnIt() = runComposeUiTest(1300, 900) {
-        val graph = testGraph()
-        val shell = testShell(rail = true, large = true)
-        setContent { TestHost(graph, shell = shell) { SettingsScreen(null, {}, null, slots = rememberSettingsSlots(lock = null, onJoinWatch = {})) } }
-        val hint = s(SettingsCategory.NETWORK.hint)
-        onNodeWithText(hint).assertDoesNotExist()
-        onNodeWithText(s(SettingsCategory.NETWORK.title)).performMouseInput { moveTo(center) }
-        waitUntil { onAllNodesWithText(hint).fetchSemanticsNodes().isNotEmpty() }
-    }
-
-    @Test fun whatACategoryHoldsShowsToThePersonMovingByKeyboardAndNotWhenTheListOpens() = runComposeUiTest(1300, 1000) {
-        val graph = testGraph()
-        val shell = testShell(rail = true, large = true)
-        val keyboard = KeyboardMode()
-        setContent {
-            keyboard.Capture()
-            TestHost(graph, shell = shell) { SettingsScreen(null, {}, null, slots = rememberSettingsSlots(lock = null, onJoinWatch = {})) }
-        }
-        runOnIdle { keyboard.use() }
-        fun hint(c: SettingsCategory) = onAllNodesWithText(s(c.hint)).fetchSemanticsNodes()
-        val first = onNode(hasText(s(SettingsCategory.APPEARANCE.title)) and hasRole(Role.RadioButton))
-        first.requestFocus()
-        first.assertIsFocused()
-        mainClock.advanceTimeBy(1_000)
-        waitForIdle()
-        assertTrue(hint(SettingsCategory.APPEARANCE).isEmpty())
-        first.performKeyInput { pressKey(Key.Tab) }
-        waitUntil { hint(SettingsCategory.PLAYBACK).isNotEmpty() }
-    }
-
-    @Test fun aLongPressShowsWhatTheFocusedCategoryHolds() = runComposeUiTest(1300, 1000) {
-        val graph = testGraph()
-        val shell = testShell(rail = true, large = true)
-        setContent { TestHost(graph, shell = shell) { SettingsScreen(null, {}, null, slots = rememberSettingsSlots(lock = null, onJoinWatch = {})) } }
-        fun hint() = onAllNodesWithText(s(SettingsCategory.READING.hint)).fetchSemanticsNodes()
-        val item = onNodeWithText(s(SettingsCategory.READING.title))
-        item.requestFocus()
-        mainClock.advanceTimeBy(1_000)
-        waitForIdle()
-        assertTrue(hint().isEmpty())
-        mainClock.autoAdvance = false
-        item.performTouchInput { down(center) }
-        mainClock.advanceTimeBy(1_000)
-        assertTrue(hint().isNotEmpty())
-        item.performTouchInput { up() }
-        mainClock.autoAdvance = true
-    }
-
-    @Test fun aScreenReaderReadsWhatACategoryHoldsWithItsName() = runComposeUiTest(1300, 1000) {
+    @Test fun besideThePageACategorySaysWhatItHolds() = runComposeUiTest(1300, 1400) {
         val graph = testGraph()
         setContent { TestHost(graph, shell = testShell(rail = true, large = true)) { SettingsScreen(null, {}, null, slots = rememberSettingsSlots(lock = null, onJoinWatch = {})) } }
-        listOf(SettingsCategory.APPEARANCE, SettingsCategory.NETWORK).forEach { onNodeWithContentDescription("${s(it.title)}, ${s(it.hint)}").assert(hasClickAction()) }
-    }
-
-    @Test fun theOpenCategoryLeavesTheNextOneFreeToClick() = runComposeUiTest(1300, 900) {
-        val graph = testGraph()
-        val shell = testShell(rail = true, large = true)
-        var section by mutableStateOf<SettingsSection?>(null)
-        setContent { TestHost(graph, shell = shell) { SettingsScreen(section, { section = it }, null, slots = rememberSettingsSlots(lock = null, onJoinWatch = {})) } }
-        fun item(c: SettingsCategory) = onNode(hasText(s(c.title)) and hasRole(Role.RadioButton))
-        item(SettingsCategory.PLAYBACK).performMouseInput { moveTo(center) }
-        waitUntil { onAllNodesWithText(s(SettingsCategory.PLAYBACK.hint)).fetchSemanticsNodes().isNotEmpty() }
-        item(SettingsCategory.PLAYBACK).performClick()
-        waitUntil { onAllNodesWithText(s(SettingsCategory.PLAYBACK.hint)).fetchSemanticsNodes().isEmpty() }
-        item(SettingsCategory.READING).performClick()
-        waitForIdle()
-        assertEquals(SettingsSection.READER_READING, section)
+        SettingsCategory.entries.forEach { onNode(hasText(s(it.title)) and hasText(s(it.hint)) and hasRole(Role.RadioButton)).assertExists() }
     }
 
     @Test fun besideTheListAPageTakesThePlaceOfItsCategorysTitle() = runComposeUiTest(1300, 900) {
