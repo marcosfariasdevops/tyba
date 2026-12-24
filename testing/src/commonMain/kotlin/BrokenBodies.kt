@@ -9,6 +9,7 @@ import io.ktor.client.statement.HttpResponsePipeline
 import io.ktor.utils.io.ByteChannel
 import io.ktor.utils.io.ByteReadChannel
 import io.ktor.utils.io.InternalAPI
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import okio.IOException
 
@@ -26,9 +27,9 @@ fun HttpClientConfig<*>.breakBodiesOff() = install("breakBodiesOff") {
  * Answers with a body that broke off before its first read, for code that keeps only a client's engine and so drops [breakBodiesOff].
  * Unconfined, Ktor's copy of the body is over, and closed with the cause, before the reader gets it.
  */
-fun brokenBodyEngine(): MockEngine = MockEngine(
+fun brokenBodyEngine(unconfined: CoroutineDispatcher = Dispatchers.Unconfined): MockEngine = MockEngine(
     MockEngineConfig().apply {
-        dispatcher = Dispatchers.Unconfined
+        dispatcher = unconfined
         addHandler { respond(ByteChannel().apply { cancel(IOException("gone")) }) }
     },
 )
