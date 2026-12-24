@@ -148,7 +148,7 @@ internal fun LibraryScreen(
                 Column(Modifier.fillMaxSize()) {
                     val nav = LocalShell.current.nav
                     val openBookFile = rememberBookFilePicker(viewModel::importBook) { hash, title -> nav.openSeries(SeriesRoute(LOCAL_SOURCE, hash, title)) }
-                    // why: a card's title starts where the icons and headings under it do; a phone's tiles start at the window's margin, as its title does
+                    // why: the list's title starts where the icons and headings under it do; a phone's tiles start at the window's margin, as its title does
                     CompositionLocalProvider(LocalGridMargin provides if (pane.twoPane) Spacing.xl else margin) {
                         AppBar(stringResource(Res.string.nav_library), container = if (pane.twoPane) MaterialTheme.colorScheme.surfaceContainer else barColour()) {
                             if (!pane.twoPane) {

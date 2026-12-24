@@ -440,6 +440,21 @@ class FeedShellUiTest : UiTest() {
         onNodeWithTag("feed-layout-auto").assertDoesNotExist()
     }
 
+    @Test fun resetInTheInboxLeavesRecentsLayoutAsItWas() = runComposeUiTest(1300, 900) {
+        val lib = everyFamily()
+        runBlocking { lib.prefs.set(LayoutScreen.FEED.pref, FeedDensity.LIST) }
+        setContent { TestHost(lib, shell = testShell(rail = true, large = true)) { FeedScreen({}, onOpenSubscriptions = {}) } }
+        openEditor()
+        // why: a layout staged in Recent belongs to it, and the Inbox's Apply must not write it
+        onNodeWithTag("feed-layout-auto").performClick()
+        onNodeWithTag("feed-mode-inbox").performClick()
+        waitUntilDoesNotExist(hasTestTag("feed-layout-auto"))
+        onNodeWithTag("feed-filter-reset").performClick()
+        applyEditor()
+        waitForIdle()
+        assertEquals(FeedDensity.LIST, runBlocking { lib.prefs.pref(LayoutScreen.FEED.pref).first() })
+    }
+
     @Test fun aMediumRowNamesItsMoreChip() = runComposeUiTest(640, 900) {
         setContent { TestHost(everyFamily(), shell = testShell(expanded = true)) { FeedScreen({}, onOpenSubscriptions = {}) } }
         waitUntilAtLeastOneExists(hasTestTag("feed-media-more"))
