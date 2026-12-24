@@ -142,7 +142,7 @@ public class JlibtorrentEngine(
 
     override suspend fun details(file: TorrentSource.File): TorrentDetails = native {
         val info = TorrentInfo(file.bytes.toByteArray())
-        TorrentDetails(info.infoHashes().id(), info.name(), info.list())
+        TorrentDetails(info.infoHashes().id(), info.name(), info.list(), info.makeMagnetUri())
     }
 
     override suspend fun freeBytes(folder: Path): Long? = files { generateSequence(folder.toFile().absoluteFile) { it.parentFile }.firstOrNull { it.exists() }?.let(usableBytes) }

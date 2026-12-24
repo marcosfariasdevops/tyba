@@ -19,6 +19,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.queue.QueueRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.queue.QueueResult
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.queue.upNext
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.toWire
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.torrent.TORRENT_SOURCE
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.watch.Command
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.watch.SessionState
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.watch.WatchTogether
@@ -153,7 +154,7 @@ internal fun itemActions(item: PlayItem, context: ItemContext, state: ItemState)
     when (context) {
         // why: a series card is not playable, so only what applies to a page is offered (ADR 0019)
         is ItemContext.Menu -> if (item.kind == ItemKind.SERIES) {
-            add(ItemAction.OpenInBrowser)
+            if (item.source != TORRENT_SOURCE) add(ItemAction.OpenInBrowser)
         } else {
             val live = item.type == ContentType.LIVE
             // why: an entry the source cannot open is not playable, so only the actions that work on its page are offered (API 1.29.0)
@@ -174,7 +175,7 @@ internal fun itemActions(item: PlayItem, context: ItemContext, state: ItemState)
                 // why: a chapter has no audio to keep (ADR 0010); an audiobook is audio already, one Download for the whole book (docs/library.md)
                 if (!item.type.readable && !item.type.downloadsChapters) add(ItemAction.Download(DownloadOffer.AVAILABLE, audioOnly = true))
             }
-            add(ItemAction.OpenInBrowser)
+            if (item.source != TORRENT_SOURCE) add(ItemAction.OpenInBrowser)
         }
 
         is ItemContext.Player -> {

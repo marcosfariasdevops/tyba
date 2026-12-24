@@ -150,7 +150,7 @@ public val repositoryModule: Module get() = module {
         )
     }
     single<QueueRepository> { RoomQueueRepository(get(), get()) }
-    single<TrackingRepository> { RoomTrackingRepository(get(), get(), get(), get(), get(Clock), get(DefaultDispatcher)) }
+    single<TrackingRepository> { RoomTrackingRepository(get(), get(), get(), get(), get(), get(Clock), get(DefaultDispatcher)) }
     single<SavedViewRepository> { StoredSavedViewRepository(get(), get(Clock)) }
     single<StreamRepository> {
         RoomStreamRepository(

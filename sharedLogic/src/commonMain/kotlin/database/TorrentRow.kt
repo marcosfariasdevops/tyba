@@ -8,7 +8,7 @@ import androidx.room.PrimaryKey
 import androidx.room.Query
 import kotlinx.coroutines.flow.Flow
 
-/** A torrent the person added (docs/torrents.md), by its info hash: the [magnet] link or the `.torrent` [file] it came as, and the list of its [files] as JSON once known. */
+/** A torrent the person added (docs/torrents.md), by its info hash: the [magnet] link that finds it, the `.torrent` [file] it came as, if any, and the list of its [files] as JSON once known. */
 // why: not a data class, so nothing of it is printed into a log or a crash report (ADR 0028)
 @Entity(tableName = "torrents")
 public class TorrentRow(
@@ -21,16 +21,16 @@ public class TorrentRow(
 )
 
 /** A [TorrentRow] without its `.torrent` file, which can be megabytes long. */
-public data class TorrentListed(public val id: String, public val name: String?, public val files: String?, public val addedAtMillis: Long) {
+public data class TorrentListed(public val id: String, public val magnet: String?, public val name: String?, public val files: String?, public val addedAtMillis: Long) {
     override fun toString(): String = "TorrentListed"
 }
 
 @Dao
 public interface TorrentDao {
-    @Query("SELECT id, name, files, addedAtMillis FROM torrents ORDER BY addedAtMillis DESC, id")
+    @Query("SELECT id, magnet, name, files, addedAtMillis FROM torrents ORDER BY addedAtMillis DESC, id")
     public fun observeAll(): Flow<List<TorrentListed>>
 
-    @Query("SELECT id, name, files, addedAtMillis FROM torrents WHERE id = :id")
+    @Query("SELECT id, magnet, name, files, addedAtMillis FROM torrents WHERE id = :id")
     public fun observe(id: String): Flow<TorrentListed?>
 
     @Query("SELECT * FROM torrents WHERE id = :id")

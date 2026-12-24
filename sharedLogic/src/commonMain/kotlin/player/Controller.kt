@@ -460,8 +460,9 @@ public class PlayerController internal constructor(
         val current = _nowPlaying.value
         val push = current == null || !sameItem(current.item, item)
         launchLoad {
+            val located = streamRepository.located(item)
             if (watchControl === control && sameItem(item, control.state.value?.item)) {
-                start(Start(item, startMillis = startMillis), push = push, autoplay = false)
+                start(Start(located, startMillis = startMillis), push = push, autoplay = false)
             }
         }
     }

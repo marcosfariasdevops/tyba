@@ -49,8 +49,11 @@ public enum class TorrentSearch {
     FAILED,
 }
 
-/** A torrent the person added. [title] is null when nothing names it yet, and [content] until the list of its files is known. */
-public data class AddedTorrent(val id: String, val title: String?, val content: TorrentContent?, val size: Long, val addedAtMillis: Long, val search: TorrentSearch) {
+/**
+ * A torrent the person added. [title] is null when nothing names it yet, and [content] until the list of its files is known. [link] finds it on
+ * another device: it goes with its entries into the history, the queue and the playlists. Null when no short one does.
+ */
+public data class AddedTorrent(val id: String, val title: String?, val content: TorrentContent?, val size: Long, val addedAtMillis: Long, val search: TorrentSearch, val link: String? = null) {
     override fun toString(): String = "AddedTorrent"
 }
 
@@ -99,7 +102,7 @@ public class AddedTorrents(
         val details = torrents.details(TorrentSource.File(file))
         if (details.files.isEmpty()) throw IOException("The torrent has no files")
         val files = withContext(defaultDispatcher) { details.files.stored() }
-        db.torrents().add(TorrentRow(details.id, null, file.toByteArray(), cleanTorrentName(details.name), files, clock()))
+        db.torrents().add(TorrentRow(details.id, torrentLink(details.link)?.takeIf { it.id == details.id }?.magnet, file.toByteArray(), cleanTorrentName(details.name), files, clock()))
         // why: the same torrent may be there from a link that never found its list
         db.torrents().setFiles(details.id, files)
         return details.id
@@ -116,7 +119,40 @@ public class AddedTorrents(
         }
     }
 
-    /** Forgets [id]. */
+    /** The link of [id] that the history or the library keeps, from this device or a paired one; null when neither has it. */
+    public fun kept(id: String): Flow<TorrentLink?> = combine(db.history().observeAddressOfSeries(TORRENT_SOURCE, id), db.tracked().observeOne(TORRENT_SOURCE, id)) { opened, saved ->
+        listOfNotNull(opened, saved?.url).firstNotNullOfOrNull { linkOf(id, it) }
+    }.distinctUntilChanged()
+
+    /** The link of [id] this device has: of the torrent itself, or the one [kept]. */
+    internal suspend fun link(id: String): String? = torrent(id).first()?.link ?: kept(id).first()?.magnet
+
+    /** What the history and the library call the torrent [id]; null when neither has it. */
+    internal suspend fun keptTitle(id: String): String? = db.history().observeLastOfSeries(TORRENT_SOURCE, id).first()?.entry?.seriesTitle?.ifEmpty { null } ?: db.tracked().get(TORRENT_SOURCE, id)?.title?.ifEmpty { null }
+
+    /**
+     * The torrent [id] with its list of files, for something the person plays: added from [link], which goes with an entry, when it is not here, and
+     * searched when its files are not known. Null when that link does not name it. Throws [TorrentNobodyException] when nobody has the list.
+     */
+    public suspend fun bring(id: String, link: String?): AddedTorrent? {
+        if (torrent(id).first() == null) add(link?.let { linkOf(id, it) } ?: return null)
+        search(id)
+        // why: the player cannot say what a list of files waits for, and the torrent's page does
+        val blocked = combine(torrent(id), torrents.access, ::Pair).first { (now, access) -> now?.search != TorrentSearch.LOOKING || access.blocked }.second.blocked
+        // why: read anew, since the end of the search can be told before the list it stored
+        val found = torrent(id).first()
+        return when {
+            found == null || found.content != null -> found
+            found.search == TorrentSearch.NOBODY -> throw TorrentNobodyException()
+            blocked -> throw IOException("The network does not let torrents look for the files now")
+            else -> throw IOException("The list of files did not arrive")
+        }
+    }
+
+    // why: a link from another device is checked like one the person pastes
+    private fun linkOf(id: String, link: String) = torrentLink(link)?.takeIf { it.id == id }
+
+    /** Forgets [id]. The history and the library keep its link. */
     public suspend fun remove(id: String) {
         lock.withLock { running.remove(id) }?.cancel()
         searches.update { it - id }
@@ -159,7 +195,8 @@ public class AddedTorrents(
     }
 }
 
-private fun TorrentRow.source() = magnet?.let(TorrentSource::Link) ?: file?.let { TorrentSource.File(it.toByteString()) }
+// why: the file holds the list of files, so nobody has to be asked for it
+private fun TorrentRow.source() = file?.let { TorrentSource.File(it.toByteString()) } ?: magnet?.let(TorrentSource::Link)
 
 // why: past the limit, what plays is kept before what does not
 private fun List<TorrentFile>.kept() = if (size <= MAX_FILES) this else partition { it.isUsed() }.let { (used, others) -> used.take(MAX_FILES) + others.take((MAX_FILES - used.size).coerceAtLeast(0)) }
@@ -169,5 +206,5 @@ private fun List<TorrentFile>.stored() = Json.encodeToString(kept().map { Stored
 private fun TorrentListed.shown(): AddedTorrent {
     val list = files?.let { Json.decodeFromString<List<StoredFile>>(it) }?.map { TorrentFile(it.path, it.size) }
     val content = list?.let { torrentContent(name, it) }
-    return AddedTorrent(id, content?.title ?: name?.let(::torrentTitle), content, list.orEmpty().sumOf { it.size }, addedAtMillis, TorrentSearch.IDLE)
+    return AddedTorrent(id, content?.title ?: name?.let(::torrentTitle), content, list.orEmpty().sumOf { it.size }, addedAtMillis, TorrentSearch.IDLE, magnet?.let(::torrentLink)?.short()?.magnet)
 }

@@ -306,7 +306,7 @@ internal class TrackingViewModel(
 
     /** What to open to carry on with [work]: the entry left open, or the one after the entry finished last, however far it is; null when its source names none or fails. */
     suspend fun next(work: TrackedWork): PlayItem? = runCatchingExceptions { series.entryToContinue(work.source, work.seriesId) }
-        .onFailure { println("(tyba.tracking) continue ${work.seriesId} failed: ${it.errorText()}") }
+        .onFailure { println("(tyba.tracking) continue on ${work.source} failed: ${it.errorText()}") }
         .getOrNull()
 
     fun sortBy(order: TrackSort) {

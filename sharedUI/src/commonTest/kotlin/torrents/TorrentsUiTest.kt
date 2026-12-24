@@ -21,6 +21,9 @@ import androidx.compose.ui.test.waitUntilDoesNotExist
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
+import io.gitlab.marcosfariasdev.tyba.extensionapi.EntryRef
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.HistoryEntry
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.torrent.AddedTorrents
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.torrent.FakeTorrentContent
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.torrent.FakeTorrentEngine
@@ -217,6 +220,17 @@ class TorrentsUiTest : UiTest() {
         waitFor(hasText("This torrent is not on this device"))
         assertTrue(!has(hasText("Looking for the file list")))
         runBlocking { lib.get<AddedTorrents>().add(link) }
+        waitFor(hasText("Other files"))
+    }
+
+    @Test fun aTorrentThatOnlyTheHistoryKnowsIsAddedByAsking() = runComposeUiTest(420, 2400) {
+        val lib = library()
+        // As sync leaves it on a device that never added the torrent
+        runBlocking { lib.db.history().upsert(HistoryEntry(TORRENT_SOURCE, "${link.id}/a.mkv", ContentType.VIDEO, "a", link.magnet, lastWatchedAtMillis = 1, entry = EntryRef(link.id, "a", "files"))) }
+        page(lib)
+        waitFor(hasText("Your history or your library keeps its link. Add it to look for its files."))
+        assertEquals(0, engine.starts)
+        onNode(hasText("Add torrent")).performClick()
         waitFor(hasText("Other files"))
     }
 

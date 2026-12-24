@@ -105,6 +105,7 @@ public abstract class TorrentEngineContract {
         val details = engine().details(file)
         assertEquals(id, details.id)
         assertEquals("Pack", details.name)
+        assertEquals(id, torrentLink(details.link)?.id)
         assertEquals(contents.mapValues { it.value.size.toLong() }, details.files.associate { it.path to it.size })
         assertFailsWith<IOException> { engine().details(TorrentSource.File(ByteString.EMPTY)) }
     }

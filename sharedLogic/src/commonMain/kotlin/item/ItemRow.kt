@@ -8,6 +8,8 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.ItemKind
 import io.gitlab.marcosfariasdev.tyba.extensionapi.SizedImage
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ThumbnailVariant
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.PlaylistEntry
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.WireItem
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.torrent.withoutTorrentLink
 
 /**
  * The item fields every row that snapshots an item carries, under the names its columns already have.
@@ -46,8 +48,14 @@ public interface ItemRow {
     public val itemKind: ItemKind get() = ItemKind.MEDIA
 }
 
-/** The one conversion from a stored row to what the player and the cards take. */
-public fun ItemRow.toPlayItem(): PlayItem = this as? PlayItem ?: PlayItem(source, itemId, type, title, url, creatorId, creatorName, thumbnail, durationSeconds, membersOnly, entry = entry, thumbnails = thumbnails, creators = creators, thumbnailVariants = thumbnailVariants, contentRating = contentRating, kind = itemKind)
+/** The one conversion from a stored row to what the player and the cards take. An item another device or person sent comes without the link of a torrent (docs/torrents.md). */
+public fun ItemRow.toPlayItem(): PlayItem = when (this) {
+    is PlayItem -> this
+    is WireItem -> converted().withoutTorrentLink()
+    else -> converted()
+}
+
+private fun ItemRow.converted() = PlayItem(source, itemId, type, title, url, creatorId, creatorName, thumbnail, durationSeconds, membersOnly, entry = entry, thumbnails = thumbnails, creators = creators, thumbnailVariants = thumbnailVariants, contentRating = contentRating, kind = itemKind)
 
 /** The playlist row for this item at [position]. */
 public fun ItemRow.toPlaylistEntry(playlistId: Long, position: Int, addedAtMillis: Long): PlaylistEntry = PlaylistEntry(playlistId, source, itemId, type, title, url, creatorId, creatorName, thumbnail, durationSeconds, position, addedAtMillis, entry, thumbnails, contentRating, kind = itemKind)
