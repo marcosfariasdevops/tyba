@@ -11,6 +11,8 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
+import okio.IOException
+import kotlin.concurrent.Volatile
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -20,6 +22,22 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 private const val GRACE_MILLIS = 200L
+
+/** Sockets that open no listener while [unplugged], as iOS does with no network. */
+private class Unplugged(private val real: SyncSockets = JsseSyncSockets()) : SyncSockets by real {
+    @Volatile var unplugged = false
+    val refusals = MutableStateFlow(0)
+
+    override fun tls(identity: DeviceIdentity): SyncTls = real.tls(identity).let { tls ->
+        object : SyncTls by tls {
+            override fun syncServerSocket(port: Int): TlsListener {
+                if (!unplugged) return tls.syncServerSocket(port)
+                refusals.value++
+                throw IOException("no network")
+            }
+        }
+    }
+}
 
 class OffScreenSyncTest {
     private val threads = TestThreads()
@@ -43,6 +61,15 @@ class OffScreenSyncTest {
             }
         }
 
+        // why: with sync off from the start, nothing says when start-up has done its first stop, which would end the pairing's server
+        suspend fun pairsWithSyncOff() {
+            withTimeout(10_000) { port.first { it != null } }
+            library.prefs.set(SyncOnPref, false)
+            withTimeout(10_000) { port.first { it == null } }
+            library.deviceSync.openPairing()
+            assertNotNull(port.value)
+        }
+
         suspend fun leaves() {
             needed.value = false
             withTimeout(10_000) { awake.first { it } }
@@ -50,8 +77,8 @@ class OffScreenSyncTest {
         }
     }
 
-    private fun phone(syncOn: Boolean = true, graceMillis: Long = GRACE_MILLIS, block: suspend CoroutineScope.(Phone) -> Unit) = runBlocking<Unit> {
-        val phone = Phone(testGraph())
+    private fun phone(syncOn: Boolean = true, graceMillis: Long = GRACE_MILLIS, library: TestGraph = testGraph(), block: suspend CoroutineScope.(Phone) -> Unit) = runBlocking<Unit> {
+        val phone = Phone(library)
         phone.library.prefs.set(SyncOnPref, syncOn)
         val jobs = listOf(
             launch(threads.dispatcher) { phone.library.startup.runDeviceSync() },
@@ -97,13 +124,26 @@ class OffScreenSyncTest {
     }
 
     // why: the person who pairs with sync off leaves for the system's settings to allow the local network, and comes back to the open dialog
-    @Test fun theServerOfAnOpenPairingComesBackToo() = phone(syncOn = false) { phone ->
-        phone.library.deviceSync.openPairing()
-        assertNotNull(phone.port.value)
+    @Test fun theServerOfAnOpenPairingComesBackToo() = phone { phone ->
+        phone.pairsWithSyncOff()
         phone.leaves()
         assertEquals(true, phone.closedInTime)
         phone.needed.value = true
         withTimeout(10_000) { phone.port.first { it != null } }
+    }
+
+    @Test fun aReturnWithNoNetworkDoesNotEndTheWatchOverTheScreen() {
+        val sockets = Unplugged()
+        phone(library = testGraph(syncSockets = sockets)) { phone ->
+            phone.pairsWithSyncOff()
+            phone.leaves()
+            sockets.unplugged = true
+            phone.needed.value = true
+            withTimeout(10_000) { sockets.refusals.first { it > 0 } }
+            sockets.unplugged = false
+            phone.leaves()
+            assertFalse(phone.library.syncHost.deviceSyncAllowed.value)
+        }
     }
 
     @Test fun nothingStartsWhereSyncIsOff() = phone(syncOn = false) { phone ->
