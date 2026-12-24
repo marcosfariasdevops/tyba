@@ -57,6 +57,9 @@ private const val ANNOUNCED_PORT = 49_876
 /** The grace, the closing and the script's own pace. */
 private val AWAY = 90.seconds
 
+/** What the first handshake of a Java that just started may take on a busy runner. */
+private const val JAVA_START_MILLIS = 30_000
+
 /** More than a TLS record and a socket buffer hold. */
 private const val LARGE = 3_000_000
 
@@ -189,10 +192,14 @@ private suspend fun proveProbe(silent: Int) = coroutineScope {
     }
 }
 
-private fun proveDialsJava(port: Int) = dial(DeviceIdentity.generate(), port).use {
-    it.output.writeUtf8("from ios\n").flush()
-    val answer = it.input.readUtf8Line()
-    check(answer == "java took from ios over TLSv1.3") { "Java answered $answer" }
+private fun proveDialsJava(port: Int) {
+    val asked = TimeSource.Monotonic.markNow()
+    dial(DeviceIdentity.generate(), port, JAVA_START_MILLIS).use {
+        println("proof: java shook hands in ${asked.elapsedNow()}")
+        it.output.writeUtf8("from ios\n").flush()
+        val answer = it.input.readUtf8Line()
+        check(answer == "java took from ios over TLSv1.3") { "Java answered $answer" }
+    }
 }
 
 /** Java comes first; the clients after it show no certificate, one that expired, one that another key signed, or offer only TLS 1.2, and must not get in. */
@@ -224,9 +231,13 @@ private suspend fun proveOffScreen(sync: SyncService) {
     }
 }
 
-private fun dial(identity: DeviceIdentity, port: Int): TlsSocket = IosSyncSockets().tls(identity).syncSocket().also {
-    it.connect(PeerAddress(HOST, port), TIMEOUT_MILLIS)
-    shakeHands(it)
+private fun dial(identity: DeviceIdentity, port: Int, timeoutMillis: Int = TIMEOUT_MILLIS): TlsSocket {
+    val socket = IosSyncSockets().tls(identity).syncSocket()
+    return runCatching {
+        socket.connect(PeerAddress(HOST, port), timeoutMillis)
+        shakeHands(socket)
+        socket
+    }.onFailure { socket.close() }.getOrThrow()
 }
 
 private fun shakeHands(socket: TlsSocket) {
