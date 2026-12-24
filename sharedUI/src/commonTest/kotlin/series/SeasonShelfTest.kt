@@ -440,7 +440,7 @@ globalThis.extension = {
         )
         setContent {
             TestHost(lib, shell = testShell()) {
-                CompositionLocalProvider(LocalContentGate provides gate) { VolumeDialogs(VolumeEvents({ _, _, _, _, _ -> }, {}, { _, _ -> }, { _, _ -> }, {}), body, VolumeDialog.Move) {} }
+                CompositionLocalProvider(LocalContentGate provides gate) { VolumeDialogs(VolumeEvents({ _, _, _, _, _ -> }, {}, { _, _ -> }, { _, _ -> }, { _, _ -> }, {}), body, VolumeDialog.Move) {} }
             }
         }
     }

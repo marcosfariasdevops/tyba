@@ -1,5 +1,6 @@
 package io.gitlab.marcosfariasdev.tyba.sharedui.core
 
+import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.unit.dp
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentRating
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
@@ -19,11 +20,14 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.series.VolumeKind
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.series.VolumeTitle
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.series.byEntry
 import io.gitlab.marcosfariasdev.tyba.sharedui.NoMenu
+import io.gitlab.marcosfariasdev.tyba.sharedui.UiTest
+import io.gitlab.marcosfariasdev.tyba.sharedui.runComposeUiTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
 /** The entries a work's page lists (docs/ui.md): what its tools ask for, without what the content gate hides. */
-class SeriesBodyTest {
+@OptIn(ExperimentalTestApi::class)
+class SeriesBodyTest : UiTest() {
     private fun chapter(n: Int, rating: ContentRating? = null) = Item("c$n", ContentType.COMIC, "Chapter $n", "https://c.test/$n", entry = EntryRef("m", "Manga", "v1", 1, n.toDouble()), contentRating = rating)
 
     private val chapters = listOf(chapter(1), chapter(2, ContentRating.SAFE), chapter(3))
@@ -122,6 +126,17 @@ class SeriesBodyTest {
     @Test fun theOnlyGroupIsThePosterUnlessTheSourceHasAPictureOfIt() {
         assertEquals(listOf<String?>("poster"), art(season(1, "a", VolumeKind.BLOCK)))
         assertEquals(listOf<String?>("a"), art(season(1, "a")))
+    }
+
+    @Test fun onlyAShelfsEntriesFillAPaneWiderThanAListReads() = runComposeUiTest {
+        val fills = mutableMapOf<String, Boolean>()
+        setContent {
+            fills["chapters"] = shelfLayout(1300.dp, chapters = true).fills
+            fills["episodes"] = shelfLayout(500.dp, episodes = true).fills
+            fills["tracks"] = shelfLayout(1300.dp).fills
+        }
+        waitForIdle()
+        assertEquals(mapOf("chapters" to true, "episodes" to true, "tracks" to false), fills.toMap())
     }
 
     @Test fun chaptersTakeASecondColumnWhereEachOneIsAsWideAsAPhones() {

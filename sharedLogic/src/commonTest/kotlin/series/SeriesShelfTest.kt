@@ -195,7 +195,29 @@ globalThis.extension = {
         run(pagedCode(12, sectionOf = "n <= 6 ? 1 : 2")) { _, _, make ->
             assertEquals(SourceGroups(2, 6), make(null, false).until { it.walk == ShelfWalk.DONE }.sourceGroups)
         }
-        run(pagedCode(12)) { _, _, make -> assertEquals(null, make(null, false).until { it.walk == ShelfWalk.DONE }.sourceGroups) }
+        run(pagedCode(12)) { _, _, make ->
+            val none = make(null, false).until { it.walk == ShelfWalk.DONE }
+            assertEquals(null to true, none.sourceGroups to none.groupsKnown)
+        }
+    }
+
+    // why: a source out of reach says nothing, which is not the same as setting no groups
+    @Test fun theGroupsOfASourceOfOneSectionAreUnknownUntilItsWalkEnds() = run(pagedCode(12, sectionOf = "n <= 6 ? 1 : 2")) { lib, scope, _ ->
+        val asked = mutableListOf<String?>()
+        var down = true
+        val shelf = recorded(lib, scope, asked) { down && asked.last() != null }
+        val failed = shelf.until { it.walk == ShelfWalk.FAILED }
+        assertEquals(null to false, failed.sourceGroups to failed.groupsKnown)
+        down = false
+        on(scope) { shelf.retryWalk() }
+        val done = shelf.until { it.walk == ShelfWalk.DONE }
+        assertEquals(SourceGroups(2, 6) to true, done.sourceGroups to done.groupsKnown)
+    }
+
+    @Test fun severalSectionsAreTheSourcesGroupsThoughAWalkFails() = run(pagedSectionsCode.replace("if (cursor", "if (cursor) throw new Error('down');\n    if (cursor")) { lib, _, make ->
+        lib.seriesRepository.addCustomVolume(SRC, "m", "Mine", 1.0, 2.0)
+        val failed = make(null, false).until { it.walk == ShelfWalk.FAILED }
+        assertEquals(SourceGroups(2, null) to true, failed.sourceGroups to failed.groupsKnown)
     }
 
     @Test fun oneBlockIsStillAVolume() = run(pagedCode(8)) { _, _, make ->

@@ -61,6 +61,9 @@ globalThis.extension = {
     { id: "v2", title: "Volume 2", number: 2, entryCount: 3 } ] }; },
   async section(seriesId, sectionId) { return sectionId === "v1" ? { items: [ch(1, 1), ch(1, 2)] } : { items: [ch(2, 3), ch(2, 4), ch(2, 5)] }; } };"""
 
+    // why: the first page says the volumes, but the walk that would make them known fails on the second
+    private val brokenCode = pagedCode.replace("section: null", "section: n <= 5 ? 1 : 2").replace("const from =", "if (cursor) throw new Error('down');\n    const from =")
+
     private fun seededGraph(code: String): TestGraph {
         val lib = testGraph(db)
         val mb = """{"id":"c.ext","name":"C","version":"1.0.0","minApi":"2.0.0","audience":"general","domains":["c.test"],"capabilities":["detail"]}"""
@@ -165,6 +168,50 @@ globalThis.extension = {
         onNodeWithTag("organize-default").assertIsSelected()
         onNodeWithTag("organize-same").performClick()
         onNodeWithTag("organize-size-15").assertIsSelected()
+    }
+
+    @Test fun savingWithoutAChangeKeepsWhatIsStored() = runComposeUiTest(420, 2000) {
+        val lib = seededGraph(pagedCode)
+        runBlocking { lib.seriesRepository.setGrouping(SRC, "m", 15, true) }
+        val stored = grouping(lib)
+        open(lib)
+        waitFor(hasTestTag("volume-block:2"))
+        openOrganize()
+        onNodeWithTag("organize-same").assertIsSelected()
+        save()
+        assertEquals(stored, grouping(lib))
+
+        // why: the source sets no groups now, but the size was to replace them if it ever does
+        openOrganize()
+        onNodeWithTag("organize-size-20").performClick()
+        save()
+        waitFor(hasText("Ch. 1–20 · 20 chapters"))
+        assertEquals(20 to true, grouping(lib)?.let { it.blockSize to it.overSource })
+    }
+
+    @Test fun savingTheSourcesVolumesWithoutAChangeKeepsTheSizeBehindThem() = runComposeUiTest(420, 2000) {
+        val lib = seededGraph(sectionsCode)
+        runBlocking { lib.seriesRepository.setGrouping(SRC, "m", 15, false) }
+        val stored = grouping(lib)
+        open(lib)
+        waitFor(hasTestTag("volume-v1"))
+        openOrganize()
+        save()
+        assertEquals(stored, grouping(lib))
+    }
+
+    // why: with the source out of reach its volumes are not known, so a size chosen then could be one they override
+    @Test fun aSourceThatFailsOffersNeitherOrganizeNorANewVolume() = runComposeUiTest(700, 2000) {
+        val lib = seededGraph(brokenCode)
+        runBlocking { lib.seriesRepository.addCustomVolume(SRC, "m", "Arc A", 1.0, 12.0) }
+        open(lib)
+        waitFor(hasTestTag("group-download"))
+        assertTrue(hasNo(hasTestTag("group-organize")))
+        assertTrue(hasNo(hasTestTag("volume-new")))
+        onNode(hasContentDescription("Volume options")).performClick()
+        waitFor(hasTestTag("volume-organize"))
+        onNodeWithTag("volume-organize").assertIsNotEnabled()
+        assertEquals(1, own(lib))
     }
 
     @Test fun myVolumesWithNoneYetStartsTheFirst() = runComposeUiTest(420, 2000) {
