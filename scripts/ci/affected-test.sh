@@ -210,6 +210,17 @@ ios "config/coverage/floors.properties" none
 ios "iosApp/AGENTS.md" none
 ios "docs/a.md" none
 
+# A tree from before iosApp, as the benchmark's fixed commits are, has none of the ios job's tasks
+old=$(mktemp -d)
+trap 'rm -rf "$old"' EXIT
+git ls-files '*.gradle.kts' scripts/ci | grep -v '^iosApp/' | tar -cf - -T - | tar -xf - -C "$old"
+for paths in "sharedUI/x.kt" "iosApp/x.kt" "config/detekt/detekt.yml"; do
+    got=$(cd "$old" && printf '%s\n' "$paths" | sh scripts/ci/affected.sh - | grep '^ios=')
+    [ "$got" = "ios=" ] || { echo "FAIL ios without iosApp, $paths: $got"; failed=1; }
+done
+got=$(cd "$old" && sh scripts/ci/affected.sh --all | grep '^ios=')
+[ "$got" = "ios=" ] || { echo "FAIL ios without iosApp, --all: $got"; failed=1; }
+
 # A push to dev (--all-if-affected): non-Gradle paths or empty diff skip Gradle (including compile=); any Gradle-relevant path expands to --all (#1265)
 all_out=$(sh scripts/ci/affected.sh --all | tr '\n' '|')
 empty_out="spotless=|static=|check=|lint=|compile=|android=|goldens=|ios=|"

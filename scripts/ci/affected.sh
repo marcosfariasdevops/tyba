@@ -115,6 +115,9 @@ golden_tasks() {
 # why: what the ios job runs, on Linux: iosApp is built from every shared module, so its compilation compiles them all for iOS; linking
 # needs macOS (.github/workflows/ios.yml). The other modules' formatting is in spotless= already (#1689)
 ios_work="-Pios :iosApp:spotlessCheck detektIosChecks :iosApp:compileKotlinIosArm64"
+ios_detekt="-Pios detektIosChecks"
+# why: the benchmark runs this script on commits from before iosApp, where Gradle knows none of these tasks (scripts/ci/fixed-commit.sh)
+[ -f iosApp/build.gradle.kts ] || { ios_work=; ios_detekt=; }
 
 # why: --no-renames lists both sides of a move, so the module a file leaves is checked too
 case $1 in
@@ -167,7 +170,7 @@ case " $hit " in
 esac
 case " $hit " in *" ratchet "*) ratchet=1 ;; *) ratchet=0 ;; esac
 case " $hit " in *" detekt "*) detekt=1 ;; *) detekt=0 ;; esac
-case " $hit " in *" ios "*) ios=$ios_work ;; *" detekt "*) ios="-Pios detektIosChecks" ;; *) ios= ;; esac
+case " $hit " in *" ios "*) ios=$ios_work ;; *" detekt "*) ios=$ios_detekt ;; *) ios= ;; esac
 touched=$(echo "$hit" | tr ' ' '\n' | grep -vx -e none -e ratchet -e detekt -e buildlogic -e ios -e '' | sort -u | tr '\n' ' ' || true)
 if [ -z "$touched" ]; then
     echo "spotless="

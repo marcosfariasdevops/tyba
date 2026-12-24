@@ -18,7 +18,7 @@ jobs:
   repeat:
     if: ${{ github.event.workflow_run.run_attempt == 1 && github.event.workflow_run.conclusion == 'failure' && (github.event.workflow_run.event == 'schedule' || github.event.workflow_run.name == 'release' && contains(fromJSON('["push", "workflow_dispatch"]'), github.event.workflow_run.event)) }}
     runs-on: ubuntu-24.04
-    # why: three more attempts, each up to the 60 min of a package and the wait for its runner
+    # why: three more attempts, each with the wait for its runner and its job, 60 min at most for a package and 120 for the iOS app
     timeout-minutes: 350
     outputs:
       conclusion: ${{ steps.repeat.outputs.conclusion }}
