@@ -89,9 +89,9 @@ private fun TrackerRow(model: SettingsModel, service: TrackerService, setting: S
 
     val state = when {
         waiting -> stringResource(SettingsRes.string.trackers_waiting)
-        account != null && account.needsLogin -> stringResource(SettingsRes.string.trackers_sign_in_again, name)
-        account != null -> stringResource(SettingsRes.string.trackers_signed_in, account.userName)
+        account != null && !account.needsLogin -> stringResource(SettingsRes.string.trackers_signed_in, account.userName)
         signIn != null -> stringResource(SettingsRes.string.trackers_failed)
+        account != null -> stringResource(SettingsRes.string.trackers_sign_in_again, name)
         clientId == null -> stringResource(SettingsRes.string.trackers_needs_id)
         else -> settingHint(setting)
     }

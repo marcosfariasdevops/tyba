@@ -24,4 +24,4 @@ The specification, with default servers and keys, is in [docs/extensions.md](../
 - Core holds YouTube URL parsing and small JSON clients; a server API change is an app release.
 - Turning an integration on tells its server what the user browses or watches.
 - The first sign-in to a tracker takes a visit to its developer page.
-- The sign-in comes back over plain HTTP on the loopback address. The app holds the port before the page opens, so another program that has it makes the sign-in fail instead of receiving the answer.
+- The sign-in comes back over plain HTTP on the loopback address. The app holds the port on both loopback addresses before the page opens and while it waits, so another program that has either makes the sign-in fail instead of receiving the answer. Once it stops waiting, a page still open in the browser reaches whoever holds the port then.

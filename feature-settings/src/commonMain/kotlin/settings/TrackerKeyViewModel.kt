@@ -54,8 +54,8 @@ class TrackerKeyViewModel(private val service: TrackerService, private val prefs
         form.value = Form()
     }
 
-    /** Saves the typed ID and signs in with it; [open] shows a page in the browser. */
-    fun save(open: (String) -> Unit) {
+    /** Saves the typed ID and signs in with it; [open] shows a page in the browser and tells whether it did. */
+    fun save(open: (String) -> Boolean) {
         val id = (typed ?: uiState.value.stored.orEmpty()).trim()
         if (!service.isClientId(id)) {
             form.value = Form(wrong = true)
@@ -71,7 +71,7 @@ class TrackerKeyViewModel(private val service: TrackerService, private val prefs
 
     /** Removes the ID and the account signed in with it. */
     fun remove() {
-        signIns.forget()
+        if (signIns.current.value?.service == service) signIns.forget()
         viewModelScope.launch {
             prefs.set(trackerAccountPref(service), null)
             prefs.set(trackerClientIdPref(service), null)

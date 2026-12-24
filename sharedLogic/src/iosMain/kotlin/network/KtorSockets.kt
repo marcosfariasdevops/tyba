@@ -46,7 +46,6 @@ import platform.posix.setrlimit
 import platform.posix.signal
 import kotlin.time.Duration.Companion.seconds
 
-private const val LOOPBACK = "127.0.0.1"
 private val CONNECT_TIMEOUT = 10.seconds
 
 /** How long a closed connection still sends what it took. */
@@ -87,9 +86,9 @@ internal object KtorSockets : Sockets {
     // why: getaddrinfo blocks with no way to stop it, so it runs apart and a caller that is cancelled does not wait for it
     override suspend fun resolve(host: String): List<IpAddress> = scope.async { systemLookup(host) }.await()
 
-    override fun listen(port: Int): Listener = SocketListener(
+    override fun listen(port: Int, address: String): Listener = SocketListener(
         // why: a fixed port asked for right after it closed must bind again
-        runBlocking { asIoFailure { aSocket(selector()).tcp().bind(LOOPBACK, port) { reuseAddress = true } } },
+        runBlocking { asIoFailure { aSocket(selector()).tcp().bind(address, port) { reuseAddress = true } } },
     )
 }
 
