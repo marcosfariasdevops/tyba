@@ -18,6 +18,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.inbox.inboxBaseKey
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncOpenCallback
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.IO
 import kotlin.time.Clock
 
 /** Peers sync only at the same version (ADR 0007). */

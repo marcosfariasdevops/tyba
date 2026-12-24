@@ -66,8 +66,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.testShell
 import io.gitlab.marcosfariasdev.tyba.testing.TestGraph
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.history_mark_watched
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.item_menu_thumbnail
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.sfw_blurred
-import io.gitlab.marcosfariasdev.tyba.uicore.resources.thumbnails_title
 import kotlinx.coroutines.runBlocking
 import org.jetbrains.compose.resources.getString
 import kotlin.test.Test
@@ -197,7 +197,7 @@ class SfwModeTest : UiTest() {
         val gate = ContentGate(max = ContentRating.PORNOGRAPHIC, sfwMode = true, style = SfwStyle.BLUR)
         val item = PlayItem("a", "1", ContentType.VIDEO, "Secret title", "u", "c", "Secret creator", contentRating = ContentRating.EROTICA)
         setContent { TestHost(graph) { CompositionLocalProvider(LocalContentGate provides gate) { ItemMenu(true, {}, item, remember { testItemActions(graph).menuEvents() }) } } }
-        val (blurred, thumbnails, watched) = runBlocking { Triple(getString(CoreRes.string.sfw_blurred), getString(CoreRes.string.thumbnails_title), getString(CoreRes.string.history_mark_watched)) }
+        val (blurred, thumbnails, watched) = runBlocking { Triple(getString(CoreRes.string.sfw_blurred), getString(CoreRes.string.item_menu_thumbnail), getString(CoreRes.string.history_mark_watched)) }
         onNodeWithContentDescription(blurred).assertExists()
         onNodeWithText(watched).assertExists()
         onAllNodesWithText("Secret", substring = true).assertCountEquals(0)

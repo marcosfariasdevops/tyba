@@ -28,7 +28,7 @@ sequenceDiagram
         Lib-->>PC: ResolvedMedia
         PC->>HR: resumePosition(item)
         PC->>Eng: load(MediaSource) then play()
-        Note over Eng: Media3 uses AppNetwork.okHttp with the relay; mpv resolves ExtensionRequestHeaders media through the direct loopback SessionMediaBridge (no external proxy args), else sets http-proxy to the relay URL or ProxyBridge while AppNetwork.settings.routed
+        Note over Eng: Media3 uses AppNetwork.okHttp with the relay; mpv resolves ExtensionRequestHeaders media through the loopback SessionMediaBridge (its only http-proxy), else sets http-proxy to the relay URL or ProxyBridge while AppNetwork.settings.routed
         Eng-->>PC: EngineState ticks (onState) and EngineEvent.Ended
         PC->>HR: recordProgress(item, positionMillis, durationMillis, live)
         HR->>HR: upsert row in history (part_progress for parts)
@@ -41,7 +41,7 @@ sequenceDiagram
 
 `resolveMedia` tries a finished download (an archived item is one), then an RSS enclosure (`RSS_SOURCE`), then the extension. A stream that is not a web address is rejected (`ExtensionRejected`). With a paired device's relay on, `MediaSource.relay` carries it to the engine. `recordProgress` returns without a write when `recordsHistory(item.source)` is false.
 
-- **Desktop session media bridge.** When `MediaSource` carries `ExtensionRequestHeaders` (an extension `webview` session merged into `Streams.playerHeaders`), `MpvEngine` opens `SessionMediaBridge` for that load: source, extra audio, subtitles and HLS/DASH resources use high-entropy opaque loopback routes, mpv connects to 127.0.0.1 directly with `http-proxy` cleared and no header args, and the bridge resolves headers per redirect hop over `AppNetwork.okHttp(relay)`, forwards Range/HEAD, streams bodies and rewrites HLS/DASH manifests (bounded size, safe XML, fail-closed routing). It closes the bridge and cancels calls on stop, release or the next source load; non-session media keeps the existing headers, relay and `ProxyBridge` path. The desktop ffprobe/ffmpeg manifest downloader uses the same bridge for `ExtensionRequestHeaders` and closes it after the fetch or on cancellation.
+- **Desktop session media bridge.** When `MediaSource` carries `ExtensionRequestHeaders` (an extension `webview` session merged into `Streams.playerHeaders`), `MpvEngine` opens `SessionMediaBridge` for that load: source, extra audio, subtitles and HLS/DASH resources use high-entropy opaque loopback routes, mpv connects to 127.0.0.1 with the bridge as its `http-proxy` too, so it opens nothing else, and no header args, and the bridge resolves headers per redirect hop over `AppNetwork.okHttp(relay)`, forwards Range/HEAD, streams bodies and rewrites HLS/DASH manifests (bounded size, safe XML, fail-closed routing). It closes the bridge and cancels calls on stop, release or the next source load; non-session media keeps the existing headers, relay and `ProxyBridge` path.
 - **Start failures and recovery.** A failed start keeps its item, part index, reused detail, start position and whether it was to play, and sets `NowPlaying.error` plus the transient `NowPlaying.errorCause` in memory only; no recovery URL is persisted or logged. `PlayerScreen` shows `SourceRecovery` when `diagnoseSourceError` recognizes the cause: a browser verification or sign-in challenge opens the extension's allowlisted interactive WebView and retries once after a completed, non-cancelled session; allowlist, rate-limit, tunnel-down, proxy-auth and unavailable-browser causes show their localized diagnostic and Try again. `PlayerController.retry()` launches the same failed start with `push = false`, part and reused detail intact, without moving the queue again or saving failed-item progress or watch history; success and opening another item clear the stale error. Cancelled sessions, browser open failures and stale results never retry. Other failures and engine errors keep `PlaybackError`, whose Retry starts the item again at the part it was on, where that stopped (a live item at its edge). Play on a failed item, from any button, key or the media session, is that same retry. Until a load ends the engine holds the previous item, paused, so Play and Pause during it do not touch the engine: the last one asked for holds once the new item is ready (`PlayerController.setPlaying`). The sleep timer, another device that starts playing ([sync](sync.md)) and a window that closes to the tray (`PlayerController.pauseUnseen`) ask for their Pause the same way. Optional metadata failures (detail, podcast extras, segments) keep their existing fallback.
 
 The controller owns the queue and talks to the engine only through `PlayerEngine`; each platform and the tests supply one.
@@ -51,8 +51,12 @@ flowchart TB
     PC["PlayerController<br/>(sharedLogic, player)"] --> PE["PlayerEngine<br/>(sharedLogic, Engine.kt)"]
     PE --> M3["Media3Engine<br/>(androidApp)"]
     PE --> Mpv["MpvEngine<br/>(desktopApp, libmpv)"]
+    PE --> Routed["RoutedMpvEngine<br/>(sharedLogic, player/mpv)"]
+    Routed --> Lib["LibMpv<br/>(iosApp, libmpv)"]
+    Lib -->|"http, on this device"| Bridge["TlsBridge<br/>(sharedLogic, AppNetwork's client)"]
     PE --> Fake["FakeEngine<br/>(testing)"]
     Contract["EngineContract<br/>(testing)"] -.-> Mpv
+    Contract -.-> Routed
     Contract -.-> Fake
     PP["PlayerPlatform<br/>(sharedUI)"] -->|"engine"| PE
 ```
@@ -179,8 +183,19 @@ flowchart LR
 ## Live rewind
 
 - On the desktop, a live HLS stream without a separate audio track can be rewound. The engine reads the media playlist (following a master's first variant) and takes the window as the segment count times the mean segment length. The seek range is that window up to the live edge.
-- A seek inside mpv's demuxer cache seeks in place; otherwise mpv reopens the stream with `demuxer-lavf-o=live_start_index=-N`, N segments back (at least 3, at most the window minus one), and the position is kept on the stream's own timeline. Going to the live edge reopens 3 segments back.
+- A seek inside mpv's demuxer cache seeks in place; otherwise mpv reopens the stream with `live_start_index=-N` in `demuxer-lavf-o`, N segments back (at least 3, at most the window minus one), and the position is kept on the stream's own timeline. Going to the live edge reopens 3 segments back.
 - Media3 (Android) plays a live stream with its default live configuration and has no rewind beyond what the playlist offers.
+
+## iOS
+
+The prototype (#1625) plays with libmpv inside the app: the static LGPL libraries of MPVKit, which `scripts/ios/libmpv.sh` fetches by hash, called from Kotlin through the C bindings of mpv_kmp.
+
+- `RoutedMpvEngine` (common, tested on the JVM) holds the desktop engine's rules over `MpvPort`; `LibMpv` is that port, and starts with the first load. Every request goes through a loopback proxy to the app's own client, which checks TLS ([network.md](network.md#one-network-for-the-app)); what cannot be played that way ends in `EngineState.error`.
+- Refused: plain `http`, other schemes, media of an extension's signed-in session, since there is no `SessionMediaBridge`, media through a relay, and a file over 256 MiB from a server that sends it only whole, which Ktor would hold in memory.
+- FFmpeg there has no `silenceremove` and `dynaudnorm`, so `PlayerEngine.audioFilters` is false and Skip silence and Normalize volume are not offered. There are no seek bar frames, picture-in-picture or saved screenshots, and the media colour correction does not reach the picture.
+- Picture: `VideoScreen` draws with OpenGL ES through mpv's render API, on its own queue, into one `PictureView` that moves between the places that show the player. VideoToolbox decodes, 10-bit video as 8-bit; dav1d and FFmpeg decode the rest.
+- Background: the picture stops before the app leaves the screen (`BackgroundVideo` turns `vid` off, as iOS ends an app that draws there) and the sound goes on. A call or unplugged headphones pause; the lock screen shows the title, the position and the controls (`PlaybackSession`).
+- `scripts/ios/proof.sh` plays a clip on the simulator in `.github/workflows/ios.yml`, from a file and over HTTPS, and checks that a server with an unsigned certificate is refused.
 
 ## Readers
 

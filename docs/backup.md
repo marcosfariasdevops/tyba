@@ -63,6 +63,7 @@ flowchart TD
 
 ## Encryption and Secrets
 - A backup may have a password (at least 8 characters, typed twice, never stored). The file is then `TYBA-ENC` with a header and AES-256-GCM over the gzip payload; the header is the associated data. The key comes from Argon2id (3 passes, 64 MiB, 4 lanes), and the cost is stored in the file. Restore refuses a header asking for more than 10 passes, 256 MiB or 16 lanes.
+- iOS (a prototype) has no Argon2id: the password field says so and stays off, and an encrypted file is refused before its password is asked (`requirePasswordBackups`).
 - The Secrets section is unticked by default and enabled only with a password. A file that is not encrypted never restores Secrets.
 - Restoring Secrets never turns the lock off or drops a login. The proxy login is written only when this device's proxy is the address it was made for. A restored lock starts with no failed tries.
 - Auto-backups never carry Secrets and are never encrypted.
@@ -141,7 +142,7 @@ flowchart TD
 | Proxy address `device.net.proxy`, relay picks `device.relay.*` | no | Network |
 | Proxy login `device.net.proxy.user` and `.password`, the lock settings and secret (`device.lock.enabled`, `.timeout`, `.secret`, `.kind`, `.recovery`; the failure count and wait stay device-only), extension secrets (`device.ext.<id>.secret.*`) | no | Secrets, encrypted file only |
 | Tunnel configs, accounts and keys (`device.net.tunnel.*`), tracker accounts (`device.trackers.*`) | no | no |
-| Sync identity key and certificate (`device.sync.identity`), sync switches, `device.autobackup.*` | no | no |
+| Sync identity key and certificate (`device.sync.identity`), its id (`device.sync.id`), sync switches, `device.autobackup.*` | no | no |
 | Sync group and peers (`sync_devices`, `sync_peers`, `sync_state`, `sync_log`) | the group list only; the rest is local | no |
 | Subscriptions, follow states, groups, media links, external ids | `SyncType.SUBSCRIPTIONS` | Titles |
 | Tracked works, tracker records, `pending_progress`, custom volumes, series grouping | `SyncType.HISTORY` | Titles |

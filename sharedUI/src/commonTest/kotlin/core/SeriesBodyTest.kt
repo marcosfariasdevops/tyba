@@ -1,11 +1,12 @@
 package io.gitlab.marcosfariasdev.tyba.sharedui.core
 
+import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.unit.dp
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentRating
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.EntryRef
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Item
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Series
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.CustomVolume
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ContentGate
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.SfwStyle
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.toPlayItem
@@ -19,13 +20,14 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.series.VolumeKind
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.series.VolumeTitle
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.series.byEntry
 import io.gitlab.marcosfariasdev.tyba.sharedui.NoMenu
+import io.gitlab.marcosfariasdev.tyba.sharedui.UiTest
+import io.gitlab.marcosfariasdev.tyba.sharedui.runComposeUiTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlin.test.assertFalse
-import kotlin.test.assertTrue
 
 /** The entries a work's page lists (docs/ui.md): what its tools ask for, without what the content gate hides. */
-class SeriesBodyTest {
+@OptIn(ExperimentalTestApi::class)
+class SeriesBodyTest : UiTest() {
     private fun chapter(n: Int, rating: ContentRating? = null) = Item("c$n", ContentType.COMIC, "Chapter $n", "https://c.test/$n", entry = EntryRef("m", "Manga", "v1", 1, n.toDouble()), contentRating = rating)
 
     private val chapters = listOf(chapter(1), chapter(2, ContentRating.SAFE), chapter(3))
@@ -83,10 +85,10 @@ class SeriesBodyTest {
         assertEquals(listOf("c3"), body(ContentRating.SAFE, EntryTools(EntryView("chapter 3"))).listed())
     }
 
-    private fun season(n: Int, art: String?, kind: VolumeKind = VolumeKind.SOURCE, custom: CustomVolume? = null) = ShelfVolume(
+    private fun season(n: Int, art: String?, kind: VolumeKind = VolumeKind.SOURCE) = ShelfVolume(
         volume = Volume("s$n", kind, "Season $n", n, emptyList()),
         title = VolumeTitle.Named("Season $n"),
-        custom = custom,
+        custom = null,
         chapters = emptyList(),
         complete = true,
         more = false,
@@ -99,43 +101,47 @@ class SeriesBodyTest {
         entries = emptyList(),
     )
 
-    private fun showsCovers(seasons: List<ShelfVolume>, type: ContentType = ContentType.VIDEO, covers: Map<Pair<String, String>, ByteArray> = emptyMap()) = SeriesBody(
+    private fun art(vararg seasons: ShelfVolume) = SeriesBody(
         source = "test",
-        info = SeriesInfo("test", Series("m", "Show", "https://c.test/m", poster = "poster", type = type), followed = false),
-        comic = type == ContentType.COMIC,
+        info = SeriesInfo("test", Series("m", "Show", "https://c.test/m", poster = "poster", type = ContentType.VIDEO), followed = false),
+        comic = false,
         shelved = true,
         sections = emptyList(),
         section = null,
-        terms = Terms.of(type),
+        terms = Terms.of(ContentType.VIDEO),
         pages = emptyMap(),
         progress = emptyMap(),
         select = {},
         more = {},
         retry = {},
-        shelfState = ShelfState(volumes = seasons, open = seasons.first()),
-        items = SeriesItemsUi(ItemStatuses.EMPTY, NoMenu, {}, covers) { _, _, _ -> },
-    ).showsCovers
+        shelfState = ShelfState(volumes = seasons.toList(), open = seasons.first()),
+        items = SeriesItemsUi(ItemStatuses.EMPTY, NoMenu, {}, emptyMap()) { _, _, _ -> },
+    ).run { seasons.map { artOf(it) } }
 
-    @Test fun seasonsAreCoversOnlyWhenTheirArtTellsThemApart() {
-        assertTrue(showsCovers(listOf(season(1, "a"), season(2, "b"))))
-        assertTrue(showsCovers(listOf(season(1, null), season(2, "b"))), "one season may go by the poster")
-        assertFalse(showsCovers(listOf(season(1, null), season(2, null))), "none has art")
-        assertFalse(showsCovers(listOf(season(1, "a"), season(2, "a"))), "the same art twice")
-        assertFalse(showsCovers(listOf(season(1, "poster"), season(2, null))), "the poster twice")
+    @Test fun aGroupIsDrawnWithItsPictureElseThePoster() {
+        assertEquals(listOf<String?>("a", "poster"), art(season(1, "a"), season(2, null)))
+        assertEquals(listOf<String?>("a", "b"), art(season(1, "a", VolumeKind.BLOCK), season(2, "b", VolumeKind.BLOCK)))
     }
 
-    @Test fun aBlockOfEpisodesHasNoArtOfItsOwn() {
-        assertFalse(showsCovers(listOf(season(1, "a", VolumeKind.BLOCK), season(2, "b", VolumeKind.BLOCK))))
+    @Test fun theOnlyGroupIsThePosterUnlessTheSourceHasAPictureOfIt() {
+        assertEquals(listOf<String?>("poster"), art(season(1, "a", VolumeKind.BLOCK)))
+        assertEquals(listOf<String?>("a"), art(season(1, "a")))
     }
 
-    @Test fun aSeasonWithACoverTheUserPickedIsACover() {
-        val own = CustomVolume("test", "m", "1", "Mine", 0)
-        val seasons = listOf(season(1, null, VolumeKind.CUSTOM, own), season(2, null, VolumeKind.LOOSE))
-        assertFalse(showsCovers(seasons))
-        assertTrue(showsCovers(seasons, covers = mapOf(("test" to "m#volume:1") to ByteArray(1))))
+    @Test fun onlyAShelfsEntriesFillAPaneWiderThanAListReads() = runComposeUiTest {
+        val fills = mutableMapOf<String, Boolean>()
+        setContent {
+            fills["chapters"] = shelfLayout(1300.dp, chapters = true).fills
+            fills["episodes"] = shelfLayout(500.dp, episodes = true).fills
+            fills["tracks"] = shelfLayout(1300.dp).fills
+        }
+        waitForIdle()
+        assertEquals(mapOf("chapters" to true, "episodes" to true, "tracks" to false), fills.toMap())
     }
 
-    @Test fun aComicsVolumesAreAlwaysCovers() {
-        assertTrue(showsCovers(listOf(season(1, null), season(2, null)), ContentType.COMIC))
+    @Test fun chaptersTakeASecondColumnWhereEachOneIsAsWideAsAPhones() {
+        assertEquals(listOf(1, 1, 1, 2, 2), listOf(360.dp, 700.dp, 799.dp, 800.dp, 2000.dp).map { chapterColumns(it, 1f) })
+        assertEquals(listOf(1, 2), listOf(1000.dp, 1200.dp).map { chapterColumns(it, 1.5f) }, "large text needs more room")
+        assertEquals(1, chapterColumns(700.dp, 0.8f), "small text does not make a narrow row comfortable")
     }
 }

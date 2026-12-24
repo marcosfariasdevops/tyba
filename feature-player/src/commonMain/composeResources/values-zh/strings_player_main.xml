@@ -30,6 +30,7 @@
     <string name="watch_reject_invalid">当前内容不支持此操作。</string>
     <string name="watch_reject_not_participant">你已不在此会话中。</string>
     <string name="watch_network_error">无法建立观看会话连接。</string>
+    <string name="watch_unavailable">此设备暂不支持一起观看</string>
     <string name="watch_ended">观看会话已结束</string>
     <string name="watch_join_request">加入请求</string>
     <string name="watch_accept">接受</string>

@@ -47,7 +47,7 @@ private const val LARGE_TEXT = 1.3f
 /** Where a row's own box starts: at the margin on a wide page, and on a phone so that the picture in it is on the margin. */
 private val GridLayout.rowInset: Dp get() = if (cardRows) inset else (inset - Spacing.sm).coerceAtLeast(0.dp)
 
-/** An item of a playlist: its picture with its length and how far it is watched, its title over [meta], and its menu, to which the page adds [actions]. The [current] one, playing or next to go on with, is lit. */
+/** An item of a playlist: its picture with its length, its title over how far it is watched and [meta], and its menu, to which the page adds [actions]. The [current] one, playing or next to go on with, is lit. */
 @Composable
 fun PlaylistMediaRow(ui: MediaItemUi, menu: ItemMenuEvents, layout: GridLayout, current: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier, meta: String? = creatorLine(ui.item), actions: List<ItemAction> = emptyList()) {
     val item = ui.item
@@ -60,25 +60,34 @@ fun PlaylistMediaRow(ui: MediaItemUi, menu: ItemMenuEvents, layout: GridLayout, 
     val openCreator = rememberItemChannelAction(item, targets) { channels = it }
     val e = RowItem(item, ui, menu, if (blurred) title.masked() else title, blurred, onClick, actions = actions, openCreator = openCreator)
     val scheme = MaterialTheme.colorScheme
+    val fraction = begunFraction(ui.status.progress, ui.status.watched)
+    val left = remainingMillis(item.type, item.durationSeconds, fraction)?.let { timeLeftText(it) }
+    val line = listOfNotNull(left, meta).joinToString(" · ").ifEmpty { null }
     CompositionLocalProvider(LocalContentColor provides if (current) scheme.onSecondaryContainer else scheme.onSurface) {
         EntrySurface(
             e,
             e.title,
-            meta,
+            line,
             MaterialTheme.shapes.medium,
             scheme.secondaryContainer.takeIf { current },
             modifier.padding(horizontal = layout.rowInset, vertical = Spacing.xs).fillMaxWidth().testTag(if (current) "playlist-current" else "playlist-row"),
         ) { itemMenu, openMenu ->
             Row(Modifier.heightIn(min = PLAYLIST_HEIGHT).padding(start = Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
                 Thumbnail(
-                    rememberThumbnailCandidates(item, CardShape.LANDSCAPE), item.type, Modifier.width(PLAYLIST_THUMBNAIL).testTag("row-thumb"), item.durationSeconds, ui.status.progress, ui.status.watched, ui.status.downloaded,
+                    rememberThumbnailCandidates(item, CardShape.LANDSCAPE), item.type, Modifier.width(PLAYLIST_THUMBNAIL).testTag("row-thumb"), item.durationSeconds, ui.status.watched, ui.status.downloaded,
                     shape = MaterialTheme.shapes.small, membersOnly = item.membersOnly, aspect = CardShape.LANDSCAPE.aspect, itemSource = item.source, decorative = true, pinned = ui.pinnedThumbnail, blurred = blurred,
                     // why: with large text the badges would cover each other on a picture this small
                     typeBadge = LocalDensity.current.fontScale < LARGE_TEXT,
                 )
                 Column(Modifier.weight(1f).padding(start = PLAYLIST_GAP, top = Spacing.sm, bottom = Spacing.sm)) {
                     EntryTitle(e, e.title, if (current) litAccent() else LocalContentColor.current, style = if (layout.wide) MaterialTheme.typography.titleMedium else MaterialTheme.typography.titleSmall)
-                    if (meta != null) Text(if (blurred) meta.masked() else meta, Modifier.channelClick(item, openCreator).sfwBlur(blurred), color = quietTone(), style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    if (line == null) {
+                        ProgressLine(fraction)
+                    } else {
+                        ProgressLine(fraction) {
+                            Text(if (blurred) line.masked() else line, Modifier.channelClick(item, openCreator).sfwBlur(blurred), color = quietTone(), style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        }
+                    }
                 }
                 Box {
                     IconAction(Icons.Default.MoreVert, stringResource(CoreRes.string.common_more), openMenu, tint = quietTone())

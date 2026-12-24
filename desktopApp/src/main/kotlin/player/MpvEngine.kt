@@ -219,10 +219,11 @@ class MpvEngine internal constructor(
         val routedAudio = source.audioUrl?.let(::route)
         val routedSubtitles = source.subtitles.map { it.copy(url = route(it.url)) }
         subtitleOrigins = routedSubtitles.indices.associate { routedSubtitles[it].url to source.subtitles[it].url }
-        // why: mpv forwards static http-header-fields across redirects/segments; bridge mode keeps all headers inside the bridge and clears proxy args
+        // why: mpv forwards static http-header-fields across redirects/segments; bridge mode keeps all headers inside the bridge
         val mpvHeaders = if (sessionBridge == null) explicitRequestHeaders(source.headers) else emptyMap()
         val (ua, others) = headerArgs(mpvHeaders)
-        set("http-proxy", if (sessionBridge != null) "" else (source.relay?.url ?: proxy().orEmpty()))
+        // why: mpv opens the entries of the playlists it reads itself (PLS and others the bridge does not rewrite), so the bridge is its proxy too
+        set("http-proxy", sessionBridge?.origin ?: source.relay?.url ?: proxy().orEmpty())
         set("user-agent", ua ?: "")
         cmd("change-list http-header-fields clr \"\"")
         others.forEach { cmd("change-list http-header-fields append ${quoted(it)}") }
@@ -233,7 +234,7 @@ class MpvEngine internal constructor(
         routedSubtitles.forEach { cmd("change-list sub-files append ${quoted(it.url)}") }
         // why: mpv refuses an empty start and keeps the one of the load before (#1659)
         set("start", if (source.startMillis > 0 && !source.live) "+${source.startMillis / 1000.0}" else "none")
-        set("demuxer-lavf-o", "")
+        set("demuxer-lavf-o", demuxerOptions())
         val audioUrl = routedAudio
         val path = if (audioUrl != null) edlOf(routedUrl, audioUrl) else routedUrl
         staleEntry = prop("playlist/0/id")
@@ -309,7 +310,7 @@ class MpvEngine internal constructor(
         restart(target) {
             openBack = back
             openElapsedMillis = elapsedMillis()
-            set("demuxer-lavf-o", "live_start_index=-$back")
+            set("demuxer-lavf-o", demuxerOptions(back))
         }
     }
 

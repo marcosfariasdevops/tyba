@@ -35,8 +35,9 @@ public fun normalizeText(s: String): String {
     val out = StringBuilder(decomposed.length)
     var gap = false
     for (c in decomposed) {
-        when (Character.getType(c).toByte()) {
-            Character.NON_SPACING_MARK, Character.COMBINING_SPACING_MARK, Character.ENCLOSING_MARK -> continue
+        when (c.category) {
+            CharCategory.NON_SPACING_MARK, CharCategory.COMBINING_SPACING_MARK, CharCategory.ENCLOSING_MARK -> continue
+            else -> {}
         }
         if (c.isLetterOrDigit()) {
             if (gap && out.isNotEmpty()) out.append(' ')

@@ -8,6 +8,9 @@ import kotlin.test.assertTrue
 /** ADR 0002 keeps platform APIs in platform source sets, including jvmSharedMain. */
 class CommonMainJdkImportsTest {
     private val forbiddenPackages = listOf("java", "javax", "okhttp3", "org.bouncycastle", "com.google.zxing", "kotlin.jvm")
+
+    // why: skiaMain also compiles for iOS, which only a build with -Pios does (#1625)
+    private val neutralSets = listOf("/src/commonMain/", "/src/skiaMain/")
     private val allowedKotlinJvm = setOf("kotlin.jvm.JvmInline")
 
     // why: comments and strings may name a JVM type without using it; strings include raw strings and char literals
@@ -16,8 +19,10 @@ class CommonMainJdkImportsTest {
     private val forbiddenReferences = listOf(
         Regex("""(?<![A-Za-z0-9_])(?:java|javax)\.[A-Za-z_]""") to "fully qualified java/javax reference",
         Regex("""(?<![A-Za-z0-9_])kotlin\.jvm\.(?!JvmInline\b)[A-Za-z_]""") to "fully qualified kotlin.jvm reference",
-        Regex("""(?<![A-Za-z0-9_])System\s*\.\s*(?:currentTimeMillis|nanoTime|getProperty)\b""") to "JVM System call",
+        Regex("""(?<![A-Za-z0-9_])System\s*(?:\.|::)\s*(?:currentTimeMillis|nanoTime|getProperty)\b""") to "JVM System call",
         Regex("""(?<![A-Za-z0-9_])Runtime\s*\.\s*getRuntime\b""") to "JVM Runtime call",
+        Regex("""(?<![A-Za-z0-9_])Character\s*(?:\.|::)""") to "JVM Character call",
+        Regex("""(?<![A-Za-z0-9_])removeEldestEntry\b""") to "JVM LinkedHashMap.removeEldestEntry",
         Regex("""\.\s*javaClass\b""") to "JVM javaClass",
         Regex("""::\s*class\s*\.\s*java\b""") to "JVM ::class.java",
         Regex("""(?<![A-Za-z0-9_])Charsets\s*\.\s*""") to "JVM Charsets",
@@ -28,8 +33,8 @@ class CommonMainJdkImportsTest {
     )
 
     @Test fun commonMainImportsNoJvmApis() {
-        val files = Konsist.scopeFromProject().files.filter { "/src/commonMain/" in it.path }
-        assertTrue(files.isNotEmpty(), "no commonMain files found: is the project root right?")
+        val files = Konsist.scopeFromProject().files.filter { f -> neutralSets.any { it in f.path } }
+        assertTrue(files.isNotEmpty(), "no commonMain or skiaMain files found: is the project root right?")
         val found = files.flatMap { file ->
             val imports = file.imports.map { it.name }
             val violations = mutableListOf<String>()
@@ -48,14 +53,18 @@ class CommonMainJdkImportsTest {
             ) {
                 violations += "${file.path}: @Volatile without import kotlin.concurrent.Volatile"
             }
+            // why: Dispatchers.IO is a member only on the JVM; the import finds the common one (#1625)
+            if ("kotlinx.coroutines.IO" !in imports && Regex("""(?<![A-Za-z0-9_])Dispatchers\s*\.\s*IO\b""").containsMatchIn(code)) {
+                violations += "${file.path}: Dispatchers.IO without import kotlinx.coroutines.IO"
+            }
             violations
         }
         assertTrue(found.isEmpty(), "Move these JVM APIs behind a platform interface or expect/actual: $found")
     }
 
     @Test fun commonMainUsesNoJvmOnlyCollectionCalls() {
-        val files = Konsist.scopeFromProject().files.filter { "/src/commonMain/" in it.path }
-        assertTrue(files.isNotEmpty(), "no commonMain files found: is the project root right?")
+        val files = Konsist.scopeFromProject().files.filter { f -> neutralSets.any { it in f.path } }
+        assertTrue(files.isNotEmpty(), "no commonMain or skiaMain files found: is the project root right?")
         val found = files.flatMap { jvmCollectionCallViolations(it.path, it.text) }
         assertTrue(found.isEmpty(), "Use common Kotlin collections in commonMain: $found")
     }

@@ -5,6 +5,7 @@ import okio.Buffer
 import okio.GzipSource
 import okio.IOException
 import okio.buffer
+import okio.use
 
 internal const val MAX_BYTES = 16 * 1024 * 1024
 

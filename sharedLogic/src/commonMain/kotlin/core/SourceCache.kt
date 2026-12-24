@@ -116,6 +116,24 @@ private suspend fun pruneCacheFiles(cacheDir: Path, ioDispatcher: CoroutineDispa
 }
 
 /** A map that keeps the [max] entries used last. */
-internal fun <K, V> lruMap(max: Int): MutableMap<K, V> = object : LinkedHashMap<K, V>(16, 0.75f, true) {
-    override fun removeEldestEntry(eldest: MutableMap.MutableEntry<K, V>) = size > max
+internal fun <K, V> lruMap(max: Int): MutableMap<K, V> = LruMap(max)
+
+// why: the common LinkedHashMap has no access order, so a read moves its entry to the end and a write drops the first one past [max]
+private class LruMap<K, V>(private val max: Int, private val map: LinkedHashMap<K, V> = LinkedHashMap()) : MutableMap<K, V> by map {
+    override fun get(key: K): V? {
+        if (key !in map) return null
+        val value = map.getValue(key)
+        map.remove(key)
+        map[key] = value
+        return value
+    }
+
+    override fun put(key: K, value: V): V? {
+        val previous = map.remove(key)
+        map[key] = value
+        if (map.size > max) map.remove(map.keys.first())
+        return previous
+    }
+
+    override fun putAll(from: Map<out K, V>) = from.forEach { (key, value) -> put(key, value) }
 }

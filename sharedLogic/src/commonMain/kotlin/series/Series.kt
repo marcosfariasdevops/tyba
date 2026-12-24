@@ -106,7 +106,7 @@ internal class SeriesFeed(
     /** Stores what a refresh read of a followed series: its title, poster, link, description and genres on the subscription, and the series in the cache. A blank field keeps the old value. */
     private suspend fun keepSeriesDetails(sub: Subscription, series: Series) {
         sourceCalls.write(CacheEntry.series(sub.source, sub.creatorId), series)
-        db.rememberSeriesIds(clock, sub.source, series, sub.creatorId)
+        rememberSeriesIds(db, clock, sub.source, series, sub.creatorId)
         val next = sub.copy(
             name = series.title.ifBlank { sub.name },
             avatar = series.poster?.takeIf { it.isNotBlank() } ?: sub.avatar,

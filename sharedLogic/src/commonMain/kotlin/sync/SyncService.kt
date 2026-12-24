@@ -20,6 +20,7 @@ import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.IO
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
@@ -66,7 +67,6 @@ public fun syncShouldRun(on: Boolean, allowed: Boolean, reachable: Boolean): Boo
 
 /** The name the other devices show for this one; unset reads as the platform's name. */
 public val DeviceNamePref: io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.Pref<String?> = optionalStringPref("device.sync.name", PrefScope.DEVICE)
-internal val IdentityPref = optionalStringPref("device.sync.identity", PrefScope.DEVICE)
 
 public enum class PeerProblem {
     /** The peer runs a newer database: update this device. */
@@ -240,7 +240,7 @@ public class SyncService(
 
     /** This device's switches: what it syncs, and what it pulls again in full. */
     public val selection: SyncSelection = SyncSelection(prefs, clock, store) {
-        val me = identity().id
+        val me = deviceId()
         dao.devices().map { it.id }.filter { it != me }
     }
     private val scope = CoroutineScope(SupervisorJob() + ioDispatcher)
@@ -251,7 +251,7 @@ public class SyncService(
     @Volatile private var runScope: CoroutineScope? = null
 
     @Volatile private var server: TlsListener? = null
-    private var identity: DeviceIdentity? = null
+    private val own = OwnIdentity(prefs, store)
     private val sessions = concurrentMap<String, Connection>()
     private val dialing = concurrentSet<String>()
     private val kick = Channel<Unit>(Channel.CONFLATED)
@@ -261,6 +261,9 @@ public class SyncService(
     private val restarting = concurrentSet<String>()
     private val records = PeerRecords(db, prefs, clock, store, ioDispatcher)
     private val unadmitted = UnadmittedSlots()
+
+    /** Whether this platform can sync at all ([SyncSockets.available]). Without it [start] starts nothing, no address answers a [probe] and a pairing fails as [PairingFailure.UNAVAILABLE]. */
+    public val available: Boolean get() = sockets.available
 
     private val _boundPort = MutableStateFlow<Int?>(null)
 
@@ -294,9 +297,17 @@ public class SyncService(
     /** Whether mDNS started; false while sync is off or when it failed to start. */
     public val discovering: StateFlow<Boolean> = _discovering.asStateFlow()
 
-    public suspend fun identity(): DeviceIdentity = identity ?: lifecycle.withLock { identity ?: loadIdentity().also { identity = it } }
+    /** This device's identity, made on first use; one for this run only while the secret store fails ([temporaryIdentity]). */
+    public suspend fun identity(): DeviceIdentity = own.current()
 
-    private suspend fun loadIdentity(): DeviceIdentity = prefs.prefValue(IdentityPref)?.let(DeviceIdentity::decode) ?: DeviceIdentity.generate().also { prefs.set(IdentityPref, it.encode()) }
+    /** Whether the secret store failed to give or keep this device's identity: [identity] lasts for this run, [start] starts nothing and a pairing fails as [PairingFailure.SECRET_STORE]. Each use asks the store again. */
+    public val temporaryIdentity: StateFlow<Boolean> get() = own.temporary
+
+    /** [identity] once it is in the database: until then [start] starts nothing. */
+    internal val storedIdentity: StateFlow<DeviceIdentity?> get() = own.kept
+
+    /** The id this device writes its rows under: [identity]'s, and the same one while the secret store withholds it. */
+    public suspend fun deviceId(): String = own.id()
 
     public suspend fun name(): String = prefs.prefValue(DeviceNamePref)?.takeIf { it.isNotBlank() } ?: platformName
 
@@ -304,12 +315,14 @@ public class SyncService(
     internal fun backoffDue(id: String): Boolean = backoff.due(id)
 
     /** The other members of the group. */
-    public fun devices(): Flow<List<SyncDevice>> = dao.observeDevices().map { l -> l.filter { it.id != identity?.id } }
+    public fun devices(): Flow<List<SyncDevice>> = dao.observeDevices().map { l -> l.filter { it.id != own.knownId } }
 
     public fun peers(): Flow<List<SyncPeer>> = dao.observePeers()
 
     public suspend fun start() {
-        val me = identity()
+        if (!available) return
+        // why: a peer keeps the key it paired with, so one that is gone after this run must never meet it
+        val me = own.stored() ?: return
         // why: read before anything is bound, so a cancellation of this read leaves nothing to undo
         val deviceName = name()
         lifecycle.withLock {
@@ -394,7 +407,7 @@ public class SyncService(
 
     /** Waits up to [timeoutMillis] until every member has sent what it had, could not be reached or cannot exchange with this device; false on timeout. */
     public suspend fun awaitCaughtUp(timeoutMillis: Long): Boolean = withTimeoutOrNull(timeoutMillis) {
-        val me = identity().id
+        val me = deviceId()
         val members = dao.devices().map { it.id }.filter { it != me }
         if (members.isEmpty()) return@withTimeoutOrNull true
         status.first { s -> members.all { s[it]?.answered() == true } }
@@ -414,7 +427,9 @@ public class SyncService(
 
     /** Lets another device pair with this one until [closePairing]; starts the service if it was off. */
     public suspend fun openPairing() {
+        if (!available) return pairingSession.fail(PairingFailure.UNAVAILABLE)
         start()
+        if (temporaryIdentity.value) return pairingSession.fail(PairingFailure.SECRET_STORE)
         pairingSession.open()
     }
 
@@ -445,7 +460,9 @@ public class SyncService(
 
     /** [pair] with the [addresses] already in a list, so a caller holding one does not copy it into a vararg. */
     public suspend fun pair(addresses: List<String>, expect: String? = null) {
+        if (!available) return pairingSession.fail(PairingFailure.UNAVAILABLE)
         start()
+        if (temporaryIdentity.value) return pairingSession.fail(PairingFailure.SECRET_STORE)
         if (!pairingSession.claim()) return
         val targets = addresses.mapNotNull { a -> parseAddress(a)?.let { a to it } }
         if (targets.isEmpty()) {
@@ -540,8 +557,7 @@ public class SyncService(
 
     public suspend fun rename(name: String) {
         prefs.set(DeviceNamePref, name.trim().takeIf { it.isNotEmpty() })
-        val me = identity()
-        dao.renameDevice(me.id, name())
+        dao.renameDevice(deviceId(), name())
     }
 
     /** Reconnects to every member now, so each exchange starts over with this device's current switches. */
@@ -589,7 +605,7 @@ public class SyncService(
 
     /** The status view's state, kept current. */
     public fun overview(): Flow<SyncOverview> = flow {
-        val me = identity().id
+        val me = deviceId()
         val rows = store.observeLastSeq().conflate().map { SyncType.entries.associateWith { t -> t.tables.sumOf { store.rows(it) } } }
         emitAll(
             combine(records.overview(me), selection.switches, rows, store.observeSize()) { p, sw, r, size ->
@@ -622,7 +638,7 @@ public class SyncService(
         var previousFound: Set<String>? = null
         var previousAll: List<SyncDevice>? = null
         while (scope.isActive) {
-            val me = identity().id
+            val me = deviceId()
             val all = dao.devices()
             val seenFound = discovery.found.value
             val peers = all.filter { it.id != me }
@@ -667,6 +683,7 @@ public class SyncService(
     /** A test connection to [address] (a TLS handshake, no data): says whether a tyba device answers there, and which. */
     public suspend fun probe(address: String): Probe = withContext(ioDispatcher) {
         val target = parseAddress(address) ?: return@withContext Probe(address, Reach.INVALID)
+        if (!available) return@withContext Probe(address, Reach.NO_ROUTE)
         sockets.probe(address, target, identity(), CONNECT_TIMEOUT_MILLIS)
     }
 

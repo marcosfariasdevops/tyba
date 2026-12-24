@@ -111,7 +111,7 @@ public class Handoff(
         val changed = last == null || last.item != item || last.playing != playing || abs(last.positionMillis - position) >= PUBLISH_STEP_MILLIS
         if (!changed) return
         val now = clock()
-        val next = RemotePlayback(sync.identity().id, sync.name(), item, position, playing, now)
+        val next = RemotePlayback(sync.deviceId(), sync.name(), item, position, playing, now)
         publish(next)
         if (sync.selection.handoff.first() && (last?.playing != playing || now - storedAt >= STORE_EVERY_MILLIS)) {
             storedAt = now
@@ -127,7 +127,7 @@ public class Handoff(
     /** Loads the newest recent peer playback when nothing plays here; returns the peer's name when it did. */
     private suspend fun takeUp(candidates: List<RemotePlayback>): String? {
         if (watchTogether.session.value != null) return null
-        val me = sync.identity().id
+        val me = sync.deviceId()
         val now = clock()
         // why: a stored playback is dated on its writer's clock, which may be ahead of this one; a date ahead counts as now
         val newest = candidates.filter { it.deviceId != me && now - it.atMillis <= HANDOFF_WINDOW_MILLIS }.maxByOrNull { minOf(it.atMillis, now) } ?: return null

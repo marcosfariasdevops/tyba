@@ -114,7 +114,7 @@ export function makeKit(penpot, colors) {
     right: "M10 7l5 5-5 5",
     pause: "M8 5v14M16 5v14",
     moon: "M20 14A8 8 0 1 1 10 4a7 7 0 0 0 10 10z",
-    puzzle: "M4 8h4a2 2 0 1 1 4 0h4v4a2 2 0 1 1 0 4v4H4z",
+    puzzle: "M9 6V5a1.500 1.500 0 0 1 3 0v1h5a1 1 0 0 1 1 1v5h1a1.500 1.500 0 0 1 0 3h-1v5a1 1 0 0 1-1 1h-2.900a3.700 3.700 0 0 0-7.200 0H4a1 1 0 0 1-1-1v-2.900a3.700 3.700 0 0 0 0-7.200V7a1 1 0 0 1 1-1z",
     list: "M4 5h5v5H4zM4 14h5v5H4zM12 7h8M12 17h8",
     subs: "M4 8h16v12H4zM6 4h12M10 11.500l5 2.500-5 2.500z",
     tag: "M4 6h10l6 6-6 6H4z",
@@ -373,7 +373,7 @@ export function makeKit(penpot, colors) {
     pause: "M8 5v14M16 5v14",
     moon: "M20 14A8 8 0 1 1 10 4a7 7 0 0 0 10 10z",
     shield: "M12 3l8 3v6c0 5-4 8-8 9-4-1-8-4-8-9V6z",
-    puzzle: "M4 8h4a2 2 0 1 1 4 0h4v4a2 2 0 1 1 0 4v4H4z",
+    puzzle: "M9 6V5a1.500 1.500 0 0 1 3 0v1h5a1 1 0 0 1 1 1v5h1a1.500 1.500 0 0 1 0 3h-1v5a1 1 0 0 1-1 1h-2.900a3.700 3.700 0 0 0-7.200 0H4a1 1 0 0 1-1-1v-2.900a3.700 3.700 0 0 0 0-7.200V7a1 1 0 0 1 1-1z",
     list: "M4 5h5v5H4zM4 14h5v5H4zM12 7h8M12 17h8",
     aa: "M3 18l5-12 5 12M5 14h6M15 18l3-8 3 8M16 15h4",
   });

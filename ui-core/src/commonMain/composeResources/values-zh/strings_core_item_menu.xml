@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="item_mark_played">标记为已听</string>
+    <string name="item_mark_unplayed">标记为未听</string>
+    <string name="item_menu_read_in">阅读版本</string>
+    <string name="item_menu_watch_in">观看版本</string>
+    <string name="item_menu_listen_in">收听版本</string>
+    <plurals name="item_menu_versions">
+        <item quantity="other">%1$d 个版本</item>
+    </plurals>
+    <string name="item_menu_rate">评价</string>
+    <string name="item_menu_thumbnail">查看缩略图</string>
+    <string name="item_menu_artist">前往艺人</string>
+    <string name="item_menu_author">前往作者</string>
+</resources>

@@ -27,7 +27,7 @@ class InboxViewTest {
     /** The Inbox of this graph, counting its reads of every pending copy. */
     private fun TestGraph.counted() = RoomInboxRepository(db, get(), prefs, scope, defaultDispatcher, { INBOX_START + INBOX_DAY }) { rules ->
         reads.update { it + 1 }
-        db.pendingCopiesNow(rules)
+        pendingCopiesNow(db, rules)
     }
 
     private fun <T> Flow<List<T>>.held(scope: CoroutineScope): StateFlow<List<T>?> = stateIn(scope, SharingStarted.Eagerly, null)
