@@ -1,6 +1,7 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.torrent
 
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
+import io.gitlab.marcosfariasdev.tyba.extensionapi.EntryRef
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TybaDatabase
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.testDatabase
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
@@ -125,6 +126,13 @@ class TorrentHistoryTest {
             assertNull(here.prefs.prefValue(torrent))
             assertEquals(2f, here.prefs.prefValue(other))
         }
+    }
+
+    @Test fun musicThatOnlyTheHistoryKnowsStaysMusic() = test {
+        val here = device()
+        here.history.recordProgress(PlayItem(TORRENT_SOURCE, "$id/A/01.flac", ContentType.MUSIC, "01", found, entry = EntryRef(id, "A", "files", null, 1.0)), 60_000, 240_000, live = false)
+        val series = here.seriesRepository.info(TORRENT_SOURCE, id).series
+        assertEquals("A" to ContentType.MUSIC, series.title to series.type)
     }
 
     @Test fun aLinkThatNamesAnotherTorrentBringsNothing() = test {
