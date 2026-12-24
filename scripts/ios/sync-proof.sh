@@ -3,7 +3,7 @@
 # takes a link that another app opens; finds a device the Mac announces with Bonjour, loses it when it goes, and announces itself; two
 # identities in the app exchange bytes, time out and close as the other platforms' sockets do; the app dials Java's TLS, which Android and the
 # desktop use, and takes a connection from it; a client with no certificate, an expired one, one that another key signed, or with TLS 1.2 alone is refused; and two device sync services pair
-# and pass a setting each way, and one carries the other's requests to a public server while its relay is on, and to nothing else.
+# and pass a setting each way, and one carries the other's requests to a public server while its relay is on.
 # Last, sync closes some seconds after another app takes the screen and listens again when this one is back. The app prints each part (iosApp's SyncProof.kt); the log and a screenshot are left in <out dir>.
 # Needs macOS with Xcode, a JDK, openssl, python3 and the internet.
 # Usage: sh scripts/ios/sync-proof.sh <simulator udid> <bundle id> <out dir>

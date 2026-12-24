@@ -130,7 +130,7 @@ SharedUI cost: measured locally on 2026-12-15 (one Gradle worker, the same machi
 Both tasks run as three parts side by side (`Feed`, `Library` and `Rest` by the test's name, in `sharedUI/build.gradle.kts`); `Rest` takes every test no other part names. `verifyScreenshots` also records the home page's captures in English (`SiteCapturesTest`, [App captures](site.md#app-captures)); when that one fails, run `./gradlew :sharedUI:recordCapturesEn`.
 
 ## Fuzz tests
-`sharedLogic/src/jvmTest/kotlin/fuzz` holds one Jazzer `@FuzzTest` per reader of untrusted input: HTML (ksoup), RSS, Atom and OPML, backup files, extension archives, the NewPipe import, extension index and manifest JSON, subtitles and EPUB files. A target passes the input to the parser and tolerates only the parser's documented rejection (`rejecting(...)`); any other exception is a finding.
+`sharedLogic/src/jvmTest/kotlin/fuzz` holds one Jazzer `@FuzzTest` per reader of untrusted input: HTML (ksoup), RSS, Atom and OPML, backup files, extension archives, the NewPipe import, extension index and manifest JSON, subtitles, EPUB files and the TXT record of an announced device. A target passes the input to the parser and tolerates only the parser's documented rejection (`rejecting(...)`); any other exception is a finding.
 
 In the normal `:sharedLogic:jvmTest` run (CI) Jazzer only replays the seeds in `sharedLogic/src/jvmTest/resources/<package>/<Class>Inputs/<method>/`, which takes seconds. To add a regression seed, copy the `crash-<sha>` file Jazzer writes into `sharedLogic` after a finding into that directory with a descriptive name, then fix the bug. Add a seed for each new input format a target should reach.
 
