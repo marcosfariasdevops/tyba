@@ -31,11 +31,13 @@ on:
         required: false
 
 # why: a newer push to a pull request makes the running job's result stale. A push to dev or master runs to the end: the release
-# gate waits for the run of the tagged commit, which a later push must not cancel
+# gate waits for the run of the tagged commit, which a later push must not cancel. Nor does a merge into a milestone's branch cancel its
+# pull request's gate: cancelled at every merge, it hardly ever finished (#1546). GitHub keeps only the newest waiting run, which covers
+# every merge since
 # why: benchmarks of one branch run side by side, so each gets a group of its own
 concurrency:
   group: ci-${{ inputs.commit && github.run_id || github.event.pull_request.number || github.sha }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' && !startsWith(github.head_ref, 'milestone/') }}
 
 permissions:
   contents: read
@@ -219,11 +221,12 @@ jobs:
       - if: ${{ success() }}
         uses: ./.github/actions/gradle-save
 
-  # why: formatting fails in seconds, before detekt compiles for type resolution (#482). A pull request into a milestone branch runs the
-  # light gate (compile, below) instead of static, tests and lint; its way into dev runs them all (ADR 0024)
+  # why: formatting fails in seconds, before detekt compiles for type resolution (#482). A pull request into a milestone branch runs this
+  # and lint too, beside its compile job (ADR 0024): on runners of their own they add no waiting, and their findings came only with the
+  # milestone's pull request into dev (#1546)
   static:
     needs: checks
-    if: ${{ !startsWith(inputs.base-ref || github.base_ref, 'milestone/') && (needs.checks.outputs.static != '' || needs.checks.outputs.spotless != '') }}
+    if: ${{ needs.checks.outputs.static != '' || needs.checks.outputs.spotless != '' }}
     # why: gradle-save deletes the job's superseded cache entries on the same ref (#771, #803)
     permissions:
       contents: read
@@ -410,7 +413,7 @@ jobs:
 
   lint:
     needs: checks
-    if: ${{ !startsWith(inputs.base-ref || github.base_ref, 'milestone/') && needs.checks.outputs.lint != '' }}
+    if: ${{ needs.checks.outputs.lint != '' }}
     # why: gradle-save deletes the job's superseded cache entries on the same ref (#771, #803)
     permissions:
       contents: read
@@ -445,14 +448,14 @@ jobs:
       - if: ${{ success() }}
         uses: ./.github/actions/gradle-save
 
-  # why: the light gate of a pull request into a milestone branch (ADR 0024, #964): formatting, the main and test Kotlin of the
-  # affected modules for the JVM and Android, and their JVM tests (#1450: a test broken by a milestone's pull request otherwise surfaced
-  # only on its pull request into dev), not linted, measured or tested on Android; the milestone's pull request into dev runs
+  # why: the light gate of a pull request into a milestone branch (ADR 0024, #964), beside static and lint: the main and test
+  # Kotlin of the affected modules for the JVM and Android, and their JVM tests (#1450: a test broken by a milestone's pull request
+  # otherwise surfaced only on its pull request into dev), not measured or tested on Android; the milestone's pull request into dev runs
   # static, tests, android-tests, goldens and lint on all of it. No push runs this job, so dev holds no build cache of its own for it: it
   # starts from the tests job's, which holds the JVM side, and compiles what only the Android host tests and the app need
   compile:
     needs: checks
-    if: ${{ startsWith(inputs.base-ref || github.base_ref, 'milestone/') && (needs.checks.outputs.compile != '' || needs.checks.outputs.spotless != '') }}
+    if: ${{ startsWith(inputs.base-ref || github.base_ref, 'milestone/') && needs.checks.outputs.compile != '' }}
     # why: gradle-save deletes the job's superseded cache entries on the same ref (#771, #803)
     permissions:
       contents: read
@@ -472,7 +475,6 @@ jobs:
           fallback-job: tests
       # why: the desktop tests load AWT and Skia, which need these X11 and OpenGL libraries (the tests job's step, #541)
       - name: desktop-libs
-        if: ${{ needs.checks.outputs.compile != '' }}
         env:
           LIBS: libgl1 libx11-6 libxext6 libxrender1 libxtst6 libxi6
         run: |
@@ -483,17 +485,11 @@ jobs:
             sudo apt-get update -qq
             sudo apt-get install -y -qq --no-install-recommends $LIBS >/dev/null
           fi
-      - name: spotless
-        if: ${{ needs.checks.outputs.spotless != '' }}
-        env:
-          TASKS: ${{ needs.checks.outputs.spotless }}
-        run: ./gradlew --continue $TASKS
       - name: compile
-        if: ${{ needs.checks.outputs.compile != '' }}
         env:
           TASKS: ${{ needs.checks.outputs.compile }}
         # why: each JVM test compilation names its module's JVM test task (jvmTest in a KMP module, test in a JVM one); Android host
-        # tests, lint and coverage stay on the milestone's pull request into dev (#1450)
+        # tests and coverage stay on the milestone's pull request into dev (#1450)
         run: |
           tests=$(printf '%s\n' $TASKS | sed -n 's/:compileTestKotlinJvm$/:jvmTest/p; s/:compileTestKotlin$/:test/p')
           ./gradlew --continue $TASKS $tests
