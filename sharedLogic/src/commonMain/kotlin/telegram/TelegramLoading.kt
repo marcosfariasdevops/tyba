@@ -20,6 +20,20 @@ internal suspend fun newestMedia(start: Long, before: Long?, limit: Int, page: s
     return found.values.take(limit)
 }
 
+/**
+ * The oldest [limit] messages with media newer than [after], oldest first, from as many pages as it takes. [page] answers with the messages
+ * that follow the one it is asked from, which may be among them, in any order; one that holds nothing newer ends the list.
+ */
+internal suspend fun oldestMedia(after: Long, limit: Int, page: suspend (from: Long) -> List<TelegramMedia>): List<TelegramMedia> {
+    val found = ArrayList<TelegramMedia>()
+    do {
+        val from = found.lastOrNull()?.message ?: after
+        val next = page(from).filter { it.message > from }.sortedBy { it.message }
+        found += next
+    } while (next.isNotEmpty() && found.size < limit)
+    return found.take(limit)
+}
+
 /** What [known] finds after as few loads as it takes: each of [more] loads one part of a list and says whether there is another part. Null when all are loaded without it. */
 internal suspend fun <T : Any> findWhileLoading(more: List<suspend () -> Boolean>, known: suspend () -> T?): T? {
     known()?.let { return it }

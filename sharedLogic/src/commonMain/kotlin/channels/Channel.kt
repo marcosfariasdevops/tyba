@@ -24,6 +24,8 @@ public data class ChannelInfo(
     val tags: List<String> = emptyList(),
     /** The set-up this device lacks to open the channel ([SourceErrorKind.isSetUp]); the rest is then from the subscription. */
     val lacks: SourceErrorKind? = null,
+    /** Where the page shows the channel's media ([ChannelRepository.media]); null when the source has no such list of it. */
+    val media: MediaPlace? = null,
 )
 
 /** One page of a channel tab: [items] for Videos/Shorts/Live, [playlists] for Playlists, [posts] for Community. */

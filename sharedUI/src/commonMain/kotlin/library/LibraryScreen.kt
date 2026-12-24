@@ -21,6 +21,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.adaptive.layout.PaneExpansionAnchor
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -135,6 +136,11 @@ internal fun LibraryScreen(
     val sectionState = rememberSaveableStateHolder()
     val select = viewModel::select
     val margin = LocalShell.current.window.windowMargin
+    val navigator = LocalShell.current.nav
+    SideEffect(navigator.libraryFocus) {
+        navigator.libraryFocus?.let(select)
+        navigator.libraryFocus = null
+    }
     CompositionLocalProvider(LocalGridMargin provides margin) {
         ListDetail(
             selected = if (state.onSection) section else null,

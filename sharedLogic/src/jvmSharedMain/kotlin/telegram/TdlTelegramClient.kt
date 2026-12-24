@@ -27,6 +27,7 @@ import dev.g000sha256.tdl.dto.File
 import dev.g000sha256.tdl.dto.FileTypeAudio
 import dev.g000sha256.tdl.dto.FileTypeDocument
 import dev.g000sha256.tdl.dto.FileTypeNone
+import dev.g000sha256.tdl.dto.FileTypePhoto
 import dev.g000sha256.tdl.dto.FileTypeProfilePhoto
 import dev.g000sha256.tdl.dto.FileTypeThumbnail
 import dev.g000sha256.tdl.dto.FileTypeVideo
@@ -34,6 +35,7 @@ import dev.g000sha256.tdl.dto.Message
 import dev.g000sha256.tdl.dto.MessageAudio
 import dev.g000sha256.tdl.dto.MessageContent
 import dev.g000sha256.tdl.dto.MessageDocument
+import dev.g000sha256.tdl.dto.MessagePhoto
 import dev.g000sha256.tdl.dto.MessageVideo
 import dev.g000sha256.tdl.dto.NetworkTypeNone
 import dev.g000sha256.tdl.dto.NetworkTypeOther
@@ -42,9 +44,12 @@ import dev.g000sha256.tdl.dto.OptionValueInteger
 import dev.g000sha256.tdl.dto.Proxy
 import dev.g000sha256.tdl.dto.ProxyTypeSocks5
 import dev.g000sha256.tdl.dto.ResendCodeReasonUserRequest
+import dev.g000sha256.tdl.dto.SearchMessagesFilter
 import dev.g000sha256.tdl.dto.SearchMessagesFilterAudio
 import dev.g000sha256.tdl.dto.SearchMessagesFilterDocument
+import dev.g000sha256.tdl.dto.SearchMessagesFilterPhoto
 import dev.g000sha256.tdl.dto.SearchMessagesFilterVideo
+import dev.g000sha256.tdl.dto.Thumbnail
 import dev.g000sha256.tdl.dto.ThumbnailFormatJpeg
 import dev.g000sha256.tdl.dto.ThumbnailFormatPng
 import dev.g000sha256.tdl.dto.ThumbnailFormatWebp
@@ -92,6 +97,12 @@ private val CACHE_AGE = 7.days
 private val LISTS = listOf(ChatListMain(), ChatListArchive())
 private const val CHATS_AT_ONCE = 100
 private const val MESSAGES_AT_ONCE = 100
+
+// why: Telegram's limit, and an album's messages follow each other
+private const val ALBUM_REACH = 9L
+
+// why: a tile of a grid is about as wide on a phone, and the next size is several times the bytes
+private const val TILE_PIXELS = 240
 
 // why: TDLib keeps the number a message has at Telegram above 20 bits of its own
 private const val SERVER_ID_SHIFT = 20
@@ -186,7 +197,7 @@ public class TdlTelegramClient private constructor(
             count = -1,
             immunityDelay = 0,
             // why: TDLib spares pictures unless they are named, and counts a file that is still in parts as of no type
-            fileTypes = arrayOf(FileTypeNone(), FileTypeVideo(), FileTypeAudio(), FileTypeDocument(), FileTypeThumbnail(), FileTypeProfilePhoto()),
+            fileTypes = arrayOf(FileTypeNone(), FileTypeVideo(), FileTypeAudio(), FileTypeDocument(), FileTypePhoto(), FileTypeThumbnail(), FileTypeProfilePhoto()),
             chatIds = LongArray(0),
             excludeChatIds = LongArray(0),
             returnDeletedFileStatistics = false,
@@ -295,15 +306,36 @@ public class TdlTelegramClient private constructor(
 
     override suspend fun media(channel: Long, kind: TelegramMediaKind, query: String, before: Long?, limit: Int): List<TelegramMedia> {
         val sensitive = isSensitive(chat(channel))
-        val filter = when (kind) {
-            TelegramMediaKind.VIDEO -> SearchMessagesFilterVideo()
-            TelegramMediaKind.AUDIO -> SearchMessagesFilterAudio()
-            TelegramMediaKind.DOCUMENT -> SearchMessagesFilterDocument()
-        }
         return newestMedia(before?.let { it shl SERVER_ID_SHIFT } ?: 0, before, limit) { from ->
-            val page = client.searchChatMessages(channel, query = query, fromMessageId = from, offset = 0, limit = MESSAGES_AT_ONCE, filter = filter).orThrow()
+            val page = client.searchChatMessages(channel, query = query, fromMessageId = from, offset = 0, limit = MESSAGES_AT_ONCE, filter = kind.filter).orThrow()
             TelegramSearchPage(page.messages.mapNotNull { mediaOf(it, sensitive) }, page.nextFromMessageId)
         }
+    }
+
+    override suspend fun mediaAfter(channel: Long, kind: TelegramMediaKind, after: Long, limit: Int): List<TelegramMedia> {
+        val sensitive = isSensitive(chat(channel))
+        return oldestMedia(after, limit) { from ->
+            // why: a negative offset goes that many matches up from the message, and TDLib wants the limit above it
+            client.searchChatMessages(channel, query = "", fromMessageId = maxOf(from, 1) shl SERVER_ID_SHIFT, offset = 1 - MESSAGES_AT_ONCE, limit = MESSAGES_AT_ONCE, filter = kind.filter).orThrow()
+                .messages.mapNotNull { mediaOf(it, sensitive) }
+        }
+    }
+
+    private val TelegramMediaKind.filter: SearchMessagesFilter get() = when (this) {
+        TelegramMediaKind.VIDEO -> SearchMessagesFilterVideo()
+        TelegramMediaKind.AUDIO -> SearchMessagesFilterAudio()
+        TelegramMediaKind.DOCUMENT -> SearchMessagesFilterDocument()
+        TelegramMediaKind.PICTURE -> SearchMessagesFilterPhoto()
+    }
+
+    override suspend fun album(channel: Long, message: Long): List<TelegramMedia> {
+        val sensitive = isSensitive(chat(channel))
+        val album = message(channel, message)?.let { mediaOf(it, sensitive) } ?: return emptyList()
+        if (album.album == null) return listOf(album)
+        val around = (maxOf(message - ALBUM_REACH, 1)..message + ALBUM_REACH).map { it shl SERVER_ID_SHIFT }.toLongArray()
+        // why: TDLib leaves a gap for each message that is gone, which the binding does not say
+        val there: Array<out Message?> = client.getMessages(channel, around).orThrow().messages
+        return there.mapNotNull { m -> m?.let { mediaOf(it, sensitive) } }.filter { it.album == album.album }.sortedBy { it.message }
     }
 
     private suspend fun isSensitive(chat: Chat): Boolean {
@@ -331,10 +363,12 @@ public class TdlTelegramClient private constructor(
             hasPicture = pictureFile(message.content) != null,
             files = filesOf(message.content).map { it.first },
             canBeSaved = message.canBeSaved,
+            album = message.mediaAlbumId.takeIf { it != 0L },
         )
         return when (val content = message.content) {
             is MessageVideo -> content.video.run { base.copy(kind = TelegramMediaKind.VIDEO, caption = content.caption.text, fileName = fileName, mimeType = mimeType, durationSeconds = duration) }
             is MessageAudio -> content.audio.run { base.copy(kind = TelegramMediaKind.AUDIO, caption = content.caption.text, fileName = fileName, mimeType = mimeType, title = title, performer = performer, durationSeconds = duration) }
+            is MessagePhoto -> base.copy(kind = TelegramMediaKind.PICTURE, caption = content.caption.text)
             is MessageDocument -> content.document.run { base.copy(caption = content.caption.text, fileName = fileName, mimeType = mimeType) }
             else -> null
         }
@@ -389,16 +423,25 @@ public class TdlTelegramClient private constructor(
         }
     }
 
-    private fun pictureFile(content: MessageContent): File? = when (content) {
-        is MessageVideo -> content.video.thumbnail
-        is MessageAudio -> content.audio.albumCoverThumbnail
-        is MessageDocument -> content.document.thumbnail
+    private fun pictureFile(content: MessageContent, whole: Boolean = false): File? = when (content) {
+        is MessagePhoto -> pictureOf(content, whole)
+        is MessageVideo -> content.video.thumbnail?.shown
+        is MessageAudio -> content.audio.albumCoverThumbnail?.shown
+        is MessageDocument -> content.document.thumbnail?.shown
         else -> null
-    }?.takeIf { it.format is ThumbnailFormatJpeg || it.format is ThumbnailFormatPng || it.format is ThumbnailFormatWebp }?.file
+    }
 
-    override suspend fun picture(channel: Long, message: Long?): ByteString? {
+    private fun pictureOf(content: MessagePhoto, whole: Boolean): File? {
+        val sizes = content.photo.sizes.sortedBy { it.width * it.height }
+        val size = if (whole) sizes.lastOrNull() else sizes.firstOrNull { minOf(it.width, it.height) >= TILE_PIXELS } ?: sizes.lastOrNull()
+        return size?.photo
+    }
+
+    private val Thumbnail.shown: File? get() = takeIf { it.format is ThumbnailFormatJpeg || it.format is ThumbnailFormatPng || it.format is ThumbnailFormatWebp }?.file
+
+    override suspend fun picture(channel: Long, message: Long?, whole: Boolean): ByteString? {
         val chat = chat(channel)
-        val file = if (message == null) chat.photo?.small else message(channel, message)?.let { pictureFile(it.content) }
+        val file = if (message == null) chat.photo?.small else message(channel, message)?.let { pictureFile(it.content, whole) }
         return file?.let { bytes(it) }
     }
 

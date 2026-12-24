@@ -74,7 +74,7 @@ Settings › Integrations & trackers › Telegram, in `sharedUI`'s `telegram/`. 
 
 `TelegramSources` is a [built-in source](extensions.md#built-in-sources): `@telegram#<chat id>` is one picked channel, beside the extensions' sources in Browse and search, and its channel page is the same channel as a creator.
 
-- An item is one message with a video, a sound or a file. Its title is the caption's first line, else the file's name; a sound's own tags come before its caption. Text alone is left out, and so are pictures.
+- An item is one message with a video, a sound or a file. Its title is the caption's first line, else the file's name; a sound's own tags come before its caption. Text alone is left out, and so are pictures, except in a channel of comics, where the pictures sent together are one chapter.
 - The message and the file's extension say what an item opens as; the content type the person chose decides the unclear ones, such as a ZIP of a comic. A file that nothing in the app opens is listed as unavailable.
 - Telegram lists one kind of media at a time, so the newest list asks for each kind and merges them by message number. A search asks within that channel only.
 - Every item is rated by the channel's audience, and at least as adult where Telegram marks the message as sensitive. A channel's own page goes by its own audience (`ContentGate.creatorRating`), not by the most adult channel's. A stored item counts at least as its channel does now, so a channel set to adult later hides what was saved from it too, on this device and while the channel is picked and the account signed in.
@@ -82,6 +82,16 @@ Settings › Integrations & trackers › Telegram, in `sharedUI`'s `telegram/`. 
 - Telegram opens no channel by its id alone. A new run reads the account's chat list in parts of 100 until it meets the channel, and keeps none of it.
 - A picture has a `tyba-telegram:` URL, which the image loader asks `Telegram` for (`TelegramPictures`), so the data saver holds for it. It loads only for a picked channel.
 - A channel that was left, made private or taken out of the choice, and a deleted message, say that they are gone.
+
+## The media of a channel
+
+A picked channel is a stream of pictures, videos, sounds and files, so its page has a *Media* section with all of them by date ([UI](ui.md#destinations-and-navigation)). `TelegramChannelMedia` answers it through `MediaSource`, which names nothing of Telegram.
+
+- The page opens on it when the channel's content type is Automatic, and keeps it as a tab when the person chose a type.
+- The messages sent together are one post. An album that would be split between two pages comes whole with the second (`Telegram.albums`), and its text is that of any of its messages.
+- A tile loads the small picture, about 240 pixels on its short side, and a tap the whole one, both into TDLib's cache with its limit.
+- In a channel of comics an album is a chapter: the comic reader opens it and a download saves its pages, both with the whole pictures.
+- A channel that is private now, or that the account left, says so with the way to Downloads.
 
 ## Following
 

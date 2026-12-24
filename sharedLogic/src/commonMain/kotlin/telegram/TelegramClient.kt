@@ -170,11 +170,20 @@ public interface TelegramClient {
      */
     public suspend fun media(channel: Long, kind: TelegramMediaKind, query: String, before: Long?, limit: Int): List<TelegramMedia>
 
+    /** As above, but the oldest ones newer than the message [after], oldest first. */
+    public suspend fun mediaAfter(channel: Long, kind: TelegramMediaKind, after: Long, limit: Int): List<TelegramMedia>
+
+    /** The messages sent together with [message], itself among them, oldest first; only itself for one sent alone, and none when it is gone. */
+    public suspend fun album(channel: Long, message: Long): List<TelegramMedia>
+
     /** One message, or null when it is gone or carries no media. */
     public suspend fun media(channel: Long, message: Long): TelegramMedia?
 
-    /** The small picture of a message, or the channel's own without one; null when there is none. It may stay on the device. */
-    public suspend fun picture(channel: Long, message: Long?): ByteString?
+    /**
+     * The small picture of a message, or the channel's own without one; null when there is none. With [whole] a message that is a picture
+     * answers with it as it was sent. It may stay on the device.
+     */
+    public suspend fun picture(channel: Long, message: Long?, whole: Boolean): ByteString?
 
     /**
      * The file [file] of a message, one of [TelegramMedia.files], as this run has it; null when it is gone. It stays on the device until
