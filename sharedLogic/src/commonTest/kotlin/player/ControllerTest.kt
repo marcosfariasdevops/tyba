@@ -1294,16 +1294,19 @@ class ControllerTest {
             e.opened(c, entry("e11", 1))
             c.selectSubtitle("2")
             l.stored("subtitles", "de")
-            // a track that names no language says nothing about the other episodes
-            e.state.update { it.copy(subtitleTracks = listOf(Track("9", "Signs", null))) }
-            c.selectSubtitle("9")
-            // nor does the key pressed in an episode without captions
+            // the key pressed in an episode without captions says nothing about the others
             e.state.update { it.copy(subtitleTracks = emptyList(), selectedSubtitle = null) }
             c.toggleSubtitles()
             // why: the store is written in order, so once the speed is there the picks before it would be too
             c.setSpeed(1.5f)
             l.stored("speed", "1.5")
             assertEquals("de", l.db.settings().get("player.series.se.ext.sr.subtitles"))
+            // a track that names no language cannot be asked of the others, but it ends an off
+            e.state.update { it.copy(subtitleTracks = listOf(Track("9", "Signs", null))) }
+            c.selectSubtitle(null)
+            l.stored("subtitles", "off")
+            c.selectSubtitle("9")
+            l.db.settings().observe("player.series.se.ext.sr.subtitles").await { it == null }
         }
     }
 

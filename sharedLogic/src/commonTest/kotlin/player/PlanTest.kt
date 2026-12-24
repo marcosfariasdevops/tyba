@@ -92,6 +92,9 @@ class PlanTest {
         // the original and a pick made outside the series name no track of this file
         assertNull(go(prefs(saved = ORIGINAL_AUDIO).copy(seriesAudio = ORIGINAL_AUDIO), s = file).source.audioLanguage)
         assertNull(go(prefs(saved = "ja"), s = file).source.audioLanguage)
+        // the file may not have it, so the captions go by what is known to be spoken
+        val dubbed = file.copy(subtitles = listOf(Subtitle("https://e/ja.vtt", "ja", auto = true)))
+        assertEquals("pt", go(prefs(captions = "pt", saved = "pt").copy(seriesAudio = "pt"), s = dubbed).subtitleLanguage)
         // listed tracks tell what there is
         assertEquals("pt", go(prefs(saved = "ja").copy(seriesAudio = "ja")).source.audioLanguage)
     }
