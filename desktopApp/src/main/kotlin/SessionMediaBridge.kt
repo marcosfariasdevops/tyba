@@ -78,7 +78,9 @@ internal class SessionMediaBridge(
     private val templateTokens = HashMap<String, String>()
     private val activeCalls = ConcurrentHashMap.newKeySet<Call>()
     private val server: HttpServer = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
-    private val origin: String
+
+    /** The bridge's own address. As mpv's `http-proxy` it takes what a playlist names besides these routes, and answers 404 (#1668). */
+    val origin: String
 
     init {
         server.executor = executor

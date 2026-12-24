@@ -13,7 +13,7 @@ import io.ktor.client.HttpClientConfig
 public class RelayProxy(public val deviceId: String, public val deviceName: String, proxies: LoopbackProxies, internal val dial: suspend (String, Int) -> Upstream) {
     internal val loopback: LoopbackProxy = proxies.open(dial)
 
-    /** The proxy URL with its login, for mpv's http-proxy and ffmpeg's http_proxy. */
+    /** The proxy URL with its login, for mpv's http-proxy. */
     public val url: String get() = loopback.address()
 
     internal val clients: RelayClients by lazy { proxies.relayClients(loopback) }

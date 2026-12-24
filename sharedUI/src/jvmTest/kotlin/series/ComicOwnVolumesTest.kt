@@ -106,12 +106,13 @@ globalThis.extension = {
         assertTrue(hasNo(chapter(20)))
     }
 
-    @Test fun aSingleBlockIsNamedByItsHeadingWithoutAShelf() = runComposeUiTest(420, 2000) {
+    @Test fun aSingleBlockIsVolumeOneOnAShelfOfOne() = runComposeUiTest(420, 2000) {
         open(seededGraph(count = 8))
         waitFor(chapter(8))
         // why: the fixture gives its last three chapters no number
-        waitFor(hasText("Ch. 1–5"))
-        assertTrue(hasNo(hasTestTag("volume-shelf")))
+        waitFor(hasText("Ch. 1–5 · 8 chapters"))
+        waitFor(hasTestTag("volume-block:1") and hasText("Volume 1"))
+        waitFor(hasTestTag("volume-new"))
         onNode(hasContentDescription("Volume options")).performClick()
         waitFor(hasText("Download volume"))
     }
@@ -139,7 +140,8 @@ globalThis.extension = {
         open(seededGraph(count = 8))
         waitFor(chapter(8))
         onNode(hasContentDescription("More options")).performClick()
-        waitFor(hasText("New volume"))
+        // why: the shelf's last tile says it too
+        waitUntil(timeoutMillis = 10_000) { onAllNodes(hasText("New volume") and hasClickAction()).fetchSemanticsNodes().size == 2 }
     }
 
     @Test fun savingANewVolumeWithARangeSplitsTheSeriesAndChoosesIt() = runComposeUiTest(420, 2000) {
