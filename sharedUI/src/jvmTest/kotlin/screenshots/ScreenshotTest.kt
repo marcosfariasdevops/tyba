@@ -1062,13 +1062,18 @@ class ScreenshotTest {
         open(s(CoreRes.string.nav_settings))
         category(SettingsCategory.ABOUT)
         open(s(CoreRes.string.about_changelog))
+        parkPointer()
     }
 
     // why: the later categories are below the fold of the overview and the side list
     private fun ComposeUiTest.category(category: SettingsCategory) {
         onAllNodes(hasText(s(category.title)) and hasClickAction()).onFirst().performScrollTo().performClick()
         waitForIdle()
-        // why: the pointer stays where the category was, and the page's row under it would show as hovered
+        parkPointer()
+    }
+
+    // why: the pointer stays where the last click was, and whether what comes under it shows as hovered is a matter of timing
+    private fun ComposeUiTest.parkPointer() {
         onAllNodes(isRoot()).onFirst().performMouseInput { moveTo(Offset.Zero) }
         waitForIdle()
     }
