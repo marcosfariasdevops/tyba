@@ -25,7 +25,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.key
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.distractions.Surface
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.distractions.candidate
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.distractions.distractionsNow
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.BuiltInFailure
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.CALL_TIMEOUT_MILLIS
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.CallOutcome
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ContentGatekeeper
@@ -37,9 +36,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.SourceErrorKind
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.diagnoseSourceError
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.errorText
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.isBuiltInSource
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.missingSetup
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.setupMissing
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.storedError
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.lacksSetUp
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.groups.GroupRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.inbox.InboxRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.medialink.Copies
@@ -72,9 +69,6 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.collectLatest
-import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.drop
-import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
@@ -221,22 +215,30 @@ internal class Refresh(
         failureMap.update { before -> if (before.keys.all { it in keys }) before else before.filterKeys { it in keys } }
     }
 
-    // why: connecting an account or choosing a channel heals what lacked it, and a sign-out marks what needs it, without waiting for a round
-    private suspend fun recheckBuiltIns(there: Set<String>) {
-        for (sub in db.subscriptions().list()) if (isBuiltInSource(sub.source) && (sub.source !in there || sub.lastError?.setupMissing() != null)) one(sub.source, sub.creatorId)
+    /** Refreshes the channels that this device lacked a set-up for and now does not, without waiting for a round, until their source asks for a pause. */
+    private suspend fun refreshSetUp() {
+        val waiting = LinkedHashSet<SubKey>()
+        var before: ((String, String?) -> Throwable?)? = null
+        sourceCalls.lacks.collectLatest { lacks ->
+            runCatchingContained {
+                val subs = db.subscriptions().list().filter { isBuiltInSource(it.source) }.map { it.key }
+                before?.let { lacked -> subs.filterTo(waiting) { lacked(it.source, it.creatorId) != null } }
+                before = lacks
+                waiting.retainAll(subs.toSet())
+                for (key in waiting.filter { lacks(it.source, it.creatorId) == null }) {
+                    one(key.source, key.creatorId)
+                    waiting -= key
+                    if (db.subscriptions().get(key.source, key.creatorId)?.sourceLimitRetryAt() != null) break
+                }
+            }.onFailure { e ->
+                CrashReports.error("refresh", e)
+                // why: the next round refreshes them too
+            }
+        }
     }
 
     init {
-        scope.launch {
-            sourceCalls.builtInSources.map { all -> all.mapTo(HashSet()) { it.extensionId to it.sourceId } }.distinctUntilChanged().drop(1).collectLatest { now ->
-                runCatchingContained {
-                    recheckBuiltIns(now.mapTo(HashSet()) { it.first })
-                }.onFailure { e ->
-                    CrashReports.error("refresh", e)
-                    // why: the next round checks them too
-                }
-            }
-        }
+        scope.launch { refreshSetUp() }
         scope.launch {
             db.subscriptions().observe().collect { subs -> retainFailures(subs.filter { it.lastError != null }.mapTo(HashSet()) { it.key }) }
         }
@@ -355,20 +357,22 @@ internal class Refresh(
         rememberFailure(key, null, null)
         var items = emptyList<FeedItem>()
         var cause: Throwable? = null
-        var stored: String? = null
         val error = runCatchingExceptions {
             items = if (source == RSS_SOURCE) uploads.rss(sub) else sourceCalls.callSource(source) { rt -> uploads.of(rt, sub) }
             null
         }.getOrElse { e ->
             cause = e
-            stored = e.storedError()
             e.errorText()
         }
+        // why: what this device lacks is told as it is now and not stored, since the row syncs to devices that may have it
+        if (lacksSetUp(cause)) return error
+        val now = clock()
         RefreshWrites(this).run {
-            add(sub, items, stored)
+            add(sub, items, cause?.storedError(now))
             flush()
         }
         rememberFailure(key, error, cause)
+        cause.pausedUntil(now)?.let { retryAt(source, it) }
         if (error == null) groups.categorizeLater()
         return error
     }
@@ -453,11 +457,10 @@ private class Round(
     }
 
     private suspend fun fail(sub: Subscription, error: String, cause: Throwable? = null) {
-        writes.add(sub, emptyList(), cause?.storedError() ?: error)
+        writes.add(sub, emptyList(), error)
         refresh.rememberFailure(sub.key, error, cause)
         lock.withLock { failed[sub.key] = error }
-        // why: a device without the account is no sign that the source is overloaded
-        advance(sub, 1, false.takeIf { missingSetup(cause) == null })
+        advance(sub, 1, false)
     }
 
     suspend fun run(): RefreshResult {
@@ -501,17 +504,18 @@ private class Round(
                     CallOutcome.Ok -> ok(sub, fetched)
 
                     is CallOutcome.Failed -> {
-                        val pause = (outcome.cause as? BuiltInFailure)?.pause?.inWholeMilliseconds
-                        val wait = maxOf(refresh.pacers.blockedFor(source), pause ?: 0)
-                        if (pause != null || wait > CALL_TIMEOUT_MILLIS) {
-                            val retryAt = refresh.clock() + wait
+                        val now = refresh.clock()
+                        val blocked = refresh.pacers.blockedFor(source)
+                        val retryAt = listOfNotNull(outcome.cause.pausedUntil(now), (now + blocked).takeIf { blocked > CALL_TIMEOUT_MILLIS }).maxOrNull()
+                        if (retryAt != null) {
                             lock.withLock { tallies.getValue(source).retryAt = retryAt }
                             writes.add(sub, emptyList(), sourceLimitError(retryAt))
                             refresh.rememberFailure(sub.key, sourceLimitError(retryAt), null)
                             advance(sub, 1 + left, null)
                             throw SourceLimited()
                         }
-                        fail(sub, outcome.error, outcome.cause)
+                        // why: a device without the account has nothing to store or to count: the Feed says what is missing as it is now
+                        if (lacksSetUp(outcome.cause)) advance(sub, 1, null) else fail(sub, outcome.error, outcome.cause)
                     }
 
                     CallOutcome.NotInstalled -> {

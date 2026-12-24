@@ -33,6 +33,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefStore
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SourceRelay
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.titles.TitlesReload
 import kotlinx.coroutines.flow.Flow
+import okio.IOException
 
 /**
  * Calls to a source's runtime (docs/extensions.md), the page cache in front of them (docs/network.md) and the source's refresh stats.
@@ -55,12 +56,14 @@ public class SourceCalls internal constructor(
     @PublishedApi
     internal suspend fun open(source: String, sourceId: String?): ExtensionRuntime? = if (isBuiltInSource(source)) builtIns.open(source, sourceId) else extensions.openRuntime(source, sourceId)
 
-    /** Why [open] found no [source]: what the app's own source says, else [notInstalled]. */
+    /** Why [open] found no [source]: what the app's own source lacks, else [notInstalled]. */
     @PublishedApi
-    internal suspend fun absence(source: String): Throwable = builtIns.absence(source) ?: notInstalled(source)
+    internal suspend fun absence(source: String): Throwable = lacks(source, null) ?: notInstalled(source)
 
-    /** Every built-in source there is now, again on each change. */
-    internal val builtInSources: Flow<List<BrowseSource>> get() = builtIns.sources
+    /** See [BuiltInSources.lacks]; nothing for an extension. */
+    internal val lacks: Flow<(source: String, creatorId: String?) -> IOException?> get() = builtIns.lacks
+
+    internal suspend fun lacks(source: String, creatorId: String?): IOException? = if (isBuiltInSource(source)) builtIns.lacks(source, creatorId) else null
 
     /**
      * [rt], opened for [source] (under [sourceId]), with the host's text picking (ADR 0026): raw results are seeded into the variant cache and
@@ -137,7 +140,7 @@ public class SourceCalls internal constructor(
 
     /**
      * Opens [source] once and runs [each] for every item in order; one item's failure does not stop the rest.
-     * Not installed: every item is [CallOutcome.NotInstalled], or [CallOutcome.Failed] when a built-in source says why it is absent. Opening throws: every item is [CallOutcome.Failed] with that text and cause.
+     * Not installed: every item is [CallOutcome.NotInstalled], or [CallOutcome.Failed] when a built-in source says what this device lacks. Opening throws: every item is [CallOutcome.Failed] with that text and cause.
      * [onOutcome] runs after each item. CancellationException always propagates, and so does a fatal Error ([isFatal]), after its item's outcome; the runtime is closed at the end.
      */
     public suspend fun <K> forEachOfSource(
@@ -156,7 +159,7 @@ public class SourceCalls internal constructor(
             return
         }
         if (opened == null) {
-            val outcome = builtIns.absence(source)?.let { CallOutcome.Failed(it.errorText(), it) } ?: CallOutcome.NotInstalled
+            val outcome = lacks(source, null)?.let { CallOutcome.Failed(it.errorText(), it) } ?: CallOutcome.NotInstalled
             for (k in items) onOutcome(k, outcome)
             return
         }

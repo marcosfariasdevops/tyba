@@ -90,7 +90,7 @@ A followed channel is a subscription like any other ([Feed refresh](library.md#f
 - One run of the library serves a whole refresh. On Android it ends with a background refresh, since the system may freeze the app right after.
 - Telegram stays connected only while the app uses it, so nothing arrives by itself: news comes with a refresh.
 - A pause Telegram asks for stops the source's round, and its channels are due again once the pause is over.
-- On a device with no account, or where the channel was not chosen, the subscription says so with a button to the page that sets it up, once for all channels in the Feed. This counts as no failure and what is stored stays. It goes on by itself once the account and the choice are there.
+- On a device with no account, or where the channel was not chosen, the channel's page and the Feed, once for all its channels, say so with a button to the page that sets it up. It counts as no failure, what is stored stays, and nothing of it is written to the subscription, which syncs to devices that may have the account. The channels refresh by themselves once the account and the choice are there.
 
 ## Playing
 

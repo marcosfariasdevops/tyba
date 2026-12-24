@@ -12,6 +12,6 @@
     <string name="source_recovery_other">A fonte não conseguiu concluir a requisição.</string>
     <string name="source_recovery_account">O Telegram não está conectado neste aparelho.</string>
     <string name="source_recovery_account_action">Conectar o Telegram</string>
-    <string name="source_recovery_not_chosen">Você não escolheu este canal do Telegram neste aparelho.</string>
+    <string name="source_recovery_not_chosen">Escolha neste aparelho os canais do Telegram que você quer ver aqui.</string>
     <string name="source_recovery_not_chosen_action">Escolher canais</string>
 </resources>

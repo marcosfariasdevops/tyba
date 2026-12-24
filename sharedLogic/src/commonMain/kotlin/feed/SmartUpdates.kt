@@ -4,6 +4,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.HistoryEntry
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.SubKey
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Subscription
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.key
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.BuiltInFailure
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.errorText
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.Pref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefScope
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.boolPref
@@ -188,6 +190,12 @@ internal const val SOURCE_LIMIT_PREFIX = "source-limit@"
 
 /** The lastError of a channel whose refresh the source's rate limit stopped; retried at [retryAt]. */
 public fun sourceLimitError(retryAt: Long): String = SOURCE_LIMIT_PREFIX + retryAt
+
+/** When the source that failed with [this] may be asked again, by its own word; null when it asks for no pause. */
+internal fun Throwable?.pausedUntil(now: Long): Long? = (this as? BuiltInFailure)?.pause?.let { now + it.inWholeMilliseconds }
+
+/** What a refresh that failed at [now] stores as its subscription's `lastError`. */
+internal fun Throwable.storedError(now: Long): String = pausedUntil(now)?.let(::sourceLimitError) ?: errorText()
 
 /** When a channel stopped by a source limit is retried; null when it was not. */
 public fun Subscription.sourceLimitRetryAt(): Long? = lastError?.takeIf { it.startsWith(SOURCE_LIMIT_PREFIX) }?.removePrefix(SOURCE_LIMIT_PREFIX)?.toLongOrNull()

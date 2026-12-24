@@ -26,6 +26,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ExtensionChallengeEx
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ExtensionRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.SourceErrorKind
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.diagnoseSourceError
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.isSetUp
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.manifestOrNull
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.error_try_again
@@ -61,8 +62,7 @@ private fun Throwable.challengeOrNull(): ExtensionChallengeException? {
     return null
 }
 
-/** What [kind] means for the person. */
-public fun diagnosticFor(kind: SourceErrorKind): StringResource = when (kind) {
+private fun diagnosticFor(kind: SourceErrorKind): StringResource = when (kind) {
     SourceErrorKind.ACCOUNT -> CoreRes.string.source_recovery_account
     SourceErrorKind.NOT_CHOSEN -> CoreRes.string.source_recovery_not_chosen
     SourceErrorKind.VERIFY -> CoreRes.string.source_recovery_verify
@@ -75,10 +75,11 @@ public fun diagnosticFor(kind: SourceErrorKind): StringResource = when (kind) {
     SourceErrorKind.OTHER -> CoreRes.string.source_recovery_other
 }
 
-/** Opens the page that sets up what [kind] lacks on this device; nothing for any other kind. */
+/** Says which set-up this device lacks ([SourceErrorKind.isSetUp]), with the way to its page. */
 @Composable
-public fun SetUpSource(kind: SourceErrorKind) {
+public fun SetUpNotice(kind: SourceErrorKind, modifier: Modifier = Modifier) = Column(modifier, verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
     val shell = LocalShell.current
+    Text(stringResource(diagnosticFor(kind)), Modifier.semantics { liveRegion = LiveRegionMode.Polite }, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
     when (kind) {
         SourceErrorKind.ACCOUNT -> FilledTonalButton(onClick = { shell.nav.openTelegram() }) { Text(stringResource(CoreRes.string.source_recovery_account_action)) }
         SourceErrorKind.NOT_CHOSEN -> FilledTonalButton(onClick = { shell.nav.openTelegramChannels() }) { Text(stringResource(CoreRes.string.source_recovery_not_chosen_action)) }
@@ -88,8 +89,8 @@ public fun SetUpSource(kind: SourceErrorKind) {
 
 /**
  * One source failure with its localized diagnostic and Material action. A browser challenge or sign-in wall opens the extension's
- * allowlisted interactive WebView and retries the source once when the session completes without cancellation; a set-up this device lacks opens
- * its page; other failures offer Try again.
+ * allowlisted interactive WebView and retries the source once when the session completes without cancellation; a set-up this device lacks
+ * is a [SetUpNotice]; other failures offer Try again.
  */
 @Composable
 public fun SourceRecovery(
@@ -100,6 +101,10 @@ public fun SourceRecovery(
     modifier: Modifier = Modifier,
 ) {
     val kind = remember(error) { diagnoseSourceError(error) }
+    if (kind.isSetUp) {
+        SetUpNotice(kind, modifier.padding(Spacing.gutter))
+        return
+    }
     val challenge = remember(error) { error.challengeOrNull() }
     val installed by remember(extensions) { extensions.installed() }.collectAsStateWithLifecycle(emptyList())
     val extension = challenge?.let { c -> installed.firstOrNull { it.id == c.extensionId } }
@@ -136,12 +141,7 @@ public fun SourceRecovery(
         modifier.semantics { liveRegion = LiveRegionMode.Polite }.padding(Spacing.gutter),
         verticalArrangement = Arrangement.spacedBy(Spacing.sm),
     ) {
-        val setup = kind == SourceErrorKind.ACCOUNT || kind == SourceErrorKind.NOT_CHOSEN
-        Text(stringResource(diagnostic), style = MaterialTheme.typography.bodyMedium, color = if (setup) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.error)
-        if (setup) {
-            SetUpSource(kind)
-            return@Column
-        }
+        Text(stringResource(diagnostic), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.error)
         if (browserAction) {
             FilledTonalButton(
                 onClick = {

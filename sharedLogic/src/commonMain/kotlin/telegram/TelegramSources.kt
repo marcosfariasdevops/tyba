@@ -24,6 +24,7 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import okio.IOException
@@ -83,10 +84,16 @@ public class TelegramSources(
     // why: stored pages would outlive a channel taken out, a changed content type and a sign-out, and travel to the paired devices (ADR 0029)
     override val keepsPages: Boolean get() = false
 
-    override suspend fun absence(): IOException? = when (telegram.state.first()) {
-        TelegramState.Unavailable -> null
-        is TelegramState.SignedIn -> TelegramNotChosenException()
-        else -> TelegramSignedOutException()
+    override val lacks: Flow<(creatorId: String?) -> IOException?> = combine(telegram.state, telegram.picks) { state, picks ->
+        val chosen = picks.mapTo(HashSet()) { it.id.toString() }
+        return@combine { creatorId: String? ->
+            when {
+                state == TelegramState.Unavailable -> null
+                state !is TelegramState.SignedIn -> TelegramSignedOutException()
+                if (creatorId == null) chosen.isEmpty() else creatorId !in chosen -> TelegramNotChosenException()
+                else -> null
+            }
+        }
     }
 
     /** A video or a sound; a book is opened by its reader. */

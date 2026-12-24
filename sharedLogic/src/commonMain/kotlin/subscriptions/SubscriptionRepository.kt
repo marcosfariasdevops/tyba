@@ -12,13 +12,14 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TybaDatabase
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.key
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ExtensionRuntime
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.SourceCalls
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.storedError
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.lacksSetUp
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.FeedRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.FeedWrites
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.RssFeeds
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.failed
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.normalizeFeedUrl
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.storeDetails
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.storedError
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.toFeedItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.groups.GroupRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.groups.addToGroupNamed
@@ -121,7 +122,9 @@ internal class RoomSubscriptionRepository(
             }
             null
         }.getOrElse { e ->
-            e.storedError()
+            // why: the row syncs, and another device may have what this one lacks
+            if (lacksSetUp(e)) return
+            e.storedError(now)
         }
         db.subscriptions().setRefreshed(source, creator.id, now, error)
         if (error == null) groupRepository.categorizeLater()

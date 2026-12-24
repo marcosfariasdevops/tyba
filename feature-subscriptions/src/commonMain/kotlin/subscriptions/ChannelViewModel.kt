@@ -57,6 +57,7 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
@@ -185,6 +186,8 @@ class ChannelViewModel(
 
     init {
         reload()
+        // why: the page goes on by itself once the account and the choice are there, and says so when they go
+        viewModelScope.launch { channels.lacks(source, creatorId).drop(1).collect { reload() } }
         // why: the open channel loads again in a new titles language at once; the old text stays until the new arrives (docs/library.md)
         viewModelScope.launch {
             titles.changes(source).collect { changed ->

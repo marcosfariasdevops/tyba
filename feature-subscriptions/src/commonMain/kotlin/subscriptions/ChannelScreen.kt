@@ -111,6 +111,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ContentGate
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ContentVisibility
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.HiddenBy
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.LinkContext
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.SourceErrorKind
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.CardShape
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.cardShape
@@ -146,6 +147,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.Mosaic
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.OnScrim
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.RemotePlaylistRoute
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SearchSpec
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.SetUpNotice
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Sizes
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Spacing
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SubscribeDialog
@@ -432,16 +434,18 @@ private fun channelSections(b: ChannelBody): DetailSections? {
     return DetailSections(b.tabs.map { DetailSection(it.name, it.label()) }, b.tab?.name.orEmpty()) { key -> b.tabs.firstOrNull { it.name == key }?.let(b.select) }
 }
 
-/** What went wrong with the header ([onRetry]), that the source has no page for the channel, and the media link it is in ([onOpenLink]); null when there is none of these. */
+/** What went wrong with the header ([onRetry]), what this device lacks to open the channel, that the source has no page for it, and the media link it is in ([onOpenLink]); null when there is none of these. */
 private fun channelNotice(info: ChannelInfo?, linkedIn: MediaLinkView?, onRetry: () -> Unit, onOpenLink: (MediaLinkView) -> Unit): (@Composable () -> Unit)? {
     val error = info?.error
-    val local = info?.hasUploads == false
-    if (error == null && !local && linkedIn == null) return null
-    return { ChannelNotice(error, local, linkedIn, onRetry, onOpenLink) }
+    val lacks = info?.lacks
+    // why: what this device lacks says why only the stored items show
+    val local = info?.hasUploads == false && lacks == null
+    if (error == null && lacks == null && !local && linkedIn == null) return null
+    return { ChannelNotice(error, lacks, local, linkedIn, onRetry, onOpenLink) }
 }
 
 @Composable
-private fun ChannelNotice(error: String?, local: Boolean, linkedIn: MediaLinkView?, onRetry: () -> Unit, onOpenLink: (MediaLinkView) -> Unit) = Column(Modifier.testTag("channel-notice")) {
+private fun ChannelNotice(error: String?, lacks: SourceErrorKind?, local: Boolean, linkedIn: MediaLinkView?, onRetry: () -> Unit, onOpenLink: (MediaLinkView) -> Unit) = Column(Modifier.testTag("channel-notice")) {
     error?.let {
         Text(
             stringResource(CoreRes.string.channel_failed, errorSummary(it)),
@@ -454,6 +458,7 @@ private fun ChannelNotice(error: String?, local: Boolean, linkedIn: MediaLinkVie
             ErrorDetailsButton(it, "channel-notice")
         }
     }
+    lacks?.let { SetUpNotice(it) }
     if (local) Text(stringResource(SubscriptionsRes.string.channel_local_note), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
     linkedIn?.let { l ->
         val open = stringResource(CoreRes.string.media_link_open)

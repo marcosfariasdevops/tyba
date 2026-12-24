@@ -31,6 +31,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ContentGatekeeper
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ExtensionRejected
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.Pacers
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.SourceCalls
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.SourceErrorKind
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.diagnoseSourceError
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.errorText
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.manifestOrNull
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.parseSourceKey
@@ -67,6 +69,9 @@ public interface ChannelRepository {
 
     /** The channel's header: from the source when it can open a creator page (cached for the day), else from the subscription, else [fallbackName]. */
     public suspend fun info(source: String, creatorId: String, fallbackName: String? = null): ChannelInfo
+
+    /** What this device lacks to open the channel ([ChannelInfo.lacks]), again on each change. */
+    public fun lacks(source: String, creatorId: String): Flow<SourceErrorKind?>
 
     /** One page of the channel's uploads from its source. */
     public suspend fun uploads(source: String, creatorId: String, cursor: String? = null): Page<Item>
@@ -153,6 +158,8 @@ internal class RoomChannelRepository(
     override suspend fun info(source: String, creatorId: String, fallbackName: String?): ChannelInfo {
         val sub = db.subscriptions().get(source, creatorId)
         val local = ChannelInfo(source, creatorId, sub?.name ?: fallbackName ?: creatorId, url = sub?.url, avatar = sub?.avatar)
+        // why: with no account here the stored items are what there is to show, as for a source without channel pages
+        sourceCalls.lacks(source, creatorId)?.let { return local.copy(lacks = diagnoseSourceError(it)) }
         if (!supportsCreator(source)) return local
         // why: a header fetched here, or on a synced device, within the day stands in for the source (docs/network.md)
         val entry = CacheEntry.channelHeader(source, creatorId)
@@ -173,6 +180,8 @@ internal class RoomChannelRepository(
                 ?: local.copy(hasUploads = true, tabs = listOf(CreatorTab.VIDEOS), error = msg)
         }
     }
+
+    override fun lacks(source: String, creatorId: String): Flow<SourceErrorKind?> = sourceCalls.lacks.map { lacks -> lacks(source, creatorId)?.let(::diagnoseSourceError) }.distinctUntilChanged()
 
     override suspend fun uploads(source: String, creatorId: String, cursor: String?): Page<Item> = sourceCalls.callSource(source) { it.uploads(creatorId, cursor) }
 

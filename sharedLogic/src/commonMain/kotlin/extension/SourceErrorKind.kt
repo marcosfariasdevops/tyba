@@ -9,23 +9,18 @@ public enum class SourceErrorKind { VERIFY, SIGN_IN, ALLOWLIST, RATE_LIMIT, TUNN
 
 /** A failure of a [BuiltInSources] that says by itself what the person or the app can do about it. */
 public interface BuiltInFailure {
-    /** [SourceErrorKind.ACCOUNT] and [SourceErrorKind.NOT_CHOSEN] are a set-up this device lacks, not something that went wrong. */
+    /** [SourceErrorKind.isSetUp] kinds are a set-up this device lacks, not something that went wrong. */
     public val kind: SourceErrorKind get() = SourceErrorKind.OTHER
 
     /** How long the source asks to be left alone; null when it does not. */
     public val pause: Duration? get() = null
 }
 
-private const val SETUP_PREFIX = "source-setup@"
+/** Whether this is something this device has yet to set up, which another of the person's devices may have: it is never stored, since what is stored syncs. */
+public val SourceErrorKind.isSetUp: Boolean get() = this == SourceErrorKind.ACCOUNT || this == SourceErrorKind.NOT_CHOSEN
 
-/** What is missing on this device for the source of [error] to answer; null for a real failure. */
-internal fun missingSetup(error: Throwable?): SourceErrorKind? = (error as? BuiltInFailure)?.kind?.takeIf { it != SourceErrorKind.OTHER }
-
-/** What a failed refresh stores as its subscription's `lastError`: the text of the failure, or which set-up is missing ([setupMissing]). */
-internal fun Throwable.storedError(): String = missingSetup(this)?.let { SETUP_PREFIX + it.name } ?: errorText()
-
-/** What is missing on this device for [this], a stored `lastError`; null for a failure. */
-public fun String.setupMissing(): SourceErrorKind? = removePrefix(SETUP_PREFIX).takeIf { startsWith(SETUP_PREFIX) }?.let { name -> SourceErrorKind.entries.firstOrNull { it.name == name } }
+/** Whether [error] says that this device lacks a set-up, and not that something went wrong. */
+internal fun lacksSetUp(error: Throwable?): Boolean = (error as? BuiltInFailure)?.kind?.isSetUp == true
 
 private fun rejectedKind(message: String?): SourceErrorKind {
     val text = message.orEmpty().lowercase()

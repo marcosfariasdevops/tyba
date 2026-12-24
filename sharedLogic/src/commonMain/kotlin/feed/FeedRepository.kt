@@ -25,7 +25,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ExtensionRuntime
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.Pacers
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.RateLimit
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.SourceCalls
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.storedError
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.isBuiltInSource
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.lacksSetUp
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefStore
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.updates.ChannelUpdate
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.updates.SourceOverview
@@ -193,12 +194,12 @@ internal class RoomFeedRepository(
     override suspend fun refreshSubscription(source: String, creatorId: String): String? = refreshing.one(source, creatorId)
 
     override val failureCauses: Flow<Map<SubKey, Throwable>> =
-        combine(refreshing.failureCauses, db.subscriptions().observe()) { causes, subs ->
-            if (causes.isEmpty()) {
-                emptyMap()
-            } else {
-                val keys = subs.filter { it.lastError != null }.mapTo(HashSet()) { it.key }
-                causes.filterKeys { it in keys }
+        combine(refreshing.failureCauses, db.subscriptions().observe(), sourceCalls.lacks) { causes, subs, lacks ->
+            buildMap {
+                for (sub in subs) {
+                    val lacking = if (isBuiltInSource(sub.source)) lacks(sub.source, sub.creatorId) else null
+                    (lacking ?: causes[sub.key].takeIf { sub.lastError != null })?.let { put(sub.key, it) }
+                }
             }
         }.distinctUntilChanged()
 
@@ -342,7 +343,7 @@ internal class RoomFeedRepository(
         }
     }.getOrElse { e ->
         // why: a channel that has its avatar only lacked a description; its refresh says whether it is healthy
-        if (sub.avatar == null) db.subscriptions().setError(sub.source, sub.creatorId, e.storedError())
+        if (sub.avatar == null && !lacksSetUp(e)) db.subscriptions().setError(sub.source, sub.creatorId, e.storedError(clock()))
         false
     }
 }
