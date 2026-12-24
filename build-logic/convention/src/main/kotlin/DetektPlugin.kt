@@ -66,6 +66,13 @@ class DetektPlugin : Plugin<Project> {
                     description = "Runs every detekt task that check runs: the type-resolved ones."
                     dependsOn(typeResolved)
                 }
+            // why: detekt resolves types only on the JVM, so an iOS source set has no type-resolved task and detektChecks reads none of its
+            // code; the ios job runs these with -Pios, without which there is no such source set and nothing to do (#1689)
+            tasks.register("detektIosChecks") {
+                group = "verification"
+                description = "Runs detekt over the iOS source sets, which a build has only with -Pios."
+                dependsOn(tasks.withType(Detekt::class.java).matching { it.name == "detektIosMainSourceSet" || it.name == "detektIosTestSourceSet" })
+            }
             // why: the plain detekt task skips every rule that needs types, and the type-resolved tasks run every rule on every source set, so in check it only repeated their work (#438)
             tasks.named("check") { setDependsOn(dependsOn.filterNot { it is TaskProvider<*> && it.name == "detekt" } + detektChecks) }
         }
