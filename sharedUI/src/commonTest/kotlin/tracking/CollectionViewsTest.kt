@@ -104,7 +104,7 @@ class CollectionViewsTest : UiTest() {
         val vm = viewModel()
         vm.filterBy(COZY)
         val id = vm.saved("Cozy")
-        vm.pickMedia(all, FeedKind.SERIES)
+        vm.filterBy(mediaFacet(FeedKind.SERIES))
         assertTrue(vm.savedViews.first { it.changed }.canSave)
         assertEquals(1, stored.views(ViewSurface.COLLECTION).first { it.isNotEmpty() }.single().query.facets.size)
 
@@ -173,7 +173,7 @@ class CollectionViewsTest : UiTest() {
         stored.startView(ViewSurface.COLLECTION).first { it == id }
         val handle = SavedStateHandle()
         val vm = viewModel(handle)
-        assertEquals(FeedKind.COMICS, vm.uiState.value.picks.facets.singleFamily)
+        assertEquals(setOf(mediaFacet(FeedKind.COMICS)), vm.uiState.value.picks.facets.included[FacetKind.MEDIA])
         assertEquals(TrackSort.TITLE, vm.uiState.value.sort)
         assertEquals(id, vm.savedViews.first { it.active != null }.active?.id)
 

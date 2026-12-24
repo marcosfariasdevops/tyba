@@ -64,6 +64,8 @@ import io.gitlab.marcosfariasdev.tyba.uicore.resources.filter_apply
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.filter_close
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.filter_reset
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.filter_title
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.filter_view_close
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.filter_view_title
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
 
@@ -82,6 +84,7 @@ fun FilterEditorSheet(
     onReset: () -> Unit,
     onCancel: () -> Unit,
     modifier: Modifier = Modifier,
+    intro: (@Composable ColumnScope.() -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val sheetState = rememberBottomSheetState(SheetValue.Hidden, setOf(SheetValue.Hidden, SheetValue.Expanded))
@@ -103,7 +106,7 @@ fun FilterEditorSheet(
         modifier = modifier.testTag("$tag-filter-sheet"),
         sheetState = sheetState,
     ) {
-        EditorBody(tag, tap, onTap, { hide(onApply) }, onReset, { hide(onCancel) }, Modifier.weight(1f, fill = false), bottom = Spacing.xl, content = content)
+        EditorBody(tag, tap, onTap, { hide(onApply) }, onReset, { hide(onCancel) }, Modifier.weight(1f, fill = false), bottom = Spacing.xl, intro = intro, content = content)
     }
 }
 
@@ -123,17 +126,19 @@ fun FilterEditorPane(
     modifier: Modifier = Modifier,
     margin: PaddingValues = PaddingValues(end = LocalGridMargin.current, bottom = Spacing.lg),
     shape: Shape = MaterialTheme.shapes.extraLarge,
+    intro: (@Composable ColumnScope.() -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     BackHandler(onBack = onCancel)
     Surface(modifier.fillMaxSize().padding(margin), shape = shape, color = MaterialTheme.colorScheme.surfaceContainerHigh) {
-        EditorBody(tag, tap, onTap, onApply, onReset, onCancel, Modifier.fillMaxSize().padding(top = Spacing.md), fill = true, content = content)
+        EditorBody(tag, tap, onTap, onApply, onReset, onCancel, Modifier.fillMaxSize().padding(top = Spacing.md), fill = true, intro = intro, content = content)
     }
 }
 
 /**
  * What both editors hold: the title with the close button, the switch that says what a tap does, the scrolling [content] and the staged buttons over the
  * [bottom] margin. Only a window with little height scrolls the title and the switch away with the content. [fill] takes the whole height, with a scrollbar.
+ * [intro] is what a list sets besides its filters: it comes first, the title names both, and the filters start under a heading of their own.
  */
 @Composable
 private fun EditorBody(
@@ -146,6 +151,7 @@ private fun EditorBody(
     modifier: Modifier = Modifier,
     fill: Boolean = false,
     bottom: Dp = Spacing.lg,
+    intro: (@Composable ColumnScope.() -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val scroll = rememberScrollState()
@@ -159,11 +165,22 @@ private fun EditorBody(
             escape
         },
     ) {
-        if (pinned) EditorHeader(tag, tap, onTap, onCancel)
+        val header: @Composable () -> Unit = {
+            EditorTitle(tag, stringResource(if (intro == null) CoreRes.string.filter_title else CoreRes.string.filter_view_title), stringResource(if (intro == null) CoreRes.string.filter_close else CoreRes.string.filter_view_close), onCancel)
+            if (intro == null) FilterTapSwitch(tap, tag, onTap, Modifier.padding(start = EditorMargin, top = Spacing.sm, end = EditorMargin))
+        }
+        if (pinned) header()
         Box(Modifier.fillMaxWidth().weight(1f, fill)) {
             Column(Modifier.fillMaxWidth().verticalScroll(scroll)) {
-                if (!pinned) EditorHeader(tag, tap, onTap, onCancel)
-                Column(Modifier.padding(start = EditorMargin, top = Spacing.sm, end = EditorMargin, bottom = Spacing.sm), content = content)
+                if (!pinned) header()
+                Column(Modifier.padding(start = EditorMargin, top = Spacing.sm, end = EditorMargin, bottom = Spacing.sm)) {
+                    if (intro != null) {
+                        intro()
+                        EditorHeading(stringResource(CoreRes.string.filter_title))
+                        FilterTapSwitch(tap, tag, onTap)
+                    }
+                    content()
+                }
             }
             if (fill) ListScrollbar(scroll, Modifier.align(Alignment.CenterEnd).fillMaxHeight())
         }
@@ -171,24 +188,24 @@ private fun EditorBody(
     }
 }
 
+/** The heading of one part of an editor that sets more than filters. */
 @Composable
-private fun EditorHeader(tag: String, tap: Polarity, onTap: (Polarity) -> Unit, onCancel: () -> Unit) = Column {
-    val closeLabel = stringResource(CoreRes.string.filter_close)
-    Row(Modifier.fillMaxWidth().padding(start = EditorMargin, end = Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
-        Text(
-            stringResource(CoreRes.string.filter_title),
-            Modifier.weight(1f).semantics { heading() },
-            style = MaterialTheme.typography.titleLarge,
-            maxLines = 2,
-            overflow = TextOverflow.Ellipsis,
-        )
-        Tip(closeLabel) {
-            IconButton(onClick = onCancel, modifier = Modifier.testTag("$tag-filter-close")) {
-                Icon(Icons.Default.Close, closeLabel)
-            }
+fun EditorHeading(text: String) = Text(text, Modifier.padding(top = Spacing.md, bottom = Spacing.sm).semantics { heading() }, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
+
+@Composable
+private fun EditorTitle(tag: String, title: String, closeLabel: String, onCancel: () -> Unit) = Row(Modifier.fillMaxWidth().padding(start = EditorMargin, end = Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
+    Text(
+        title,
+        Modifier.weight(1f).semantics { heading() },
+        style = MaterialTheme.typography.titleLarge,
+        maxLines = 2,
+        overflow = TextOverflow.Ellipsis,
+    )
+    Tip(closeLabel) {
+        IconButton(onClick = onCancel, modifier = Modifier.testTag("$tag-filter-close")) {
+            Icon(Icons.Default.Close, closeLabel)
         }
     }
-    FilterTapSwitch(tap, tag, onTap, Modifier.padding(start = EditorMargin, top = Spacing.sm, end = EditorMargin))
 }
 
 /** The editor's own actions: Cancel discards the draft, Reset empties it and Apply, the filled one that takes the width left, commits it. */

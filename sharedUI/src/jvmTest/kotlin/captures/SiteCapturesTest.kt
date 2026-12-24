@@ -93,6 +93,9 @@ class SiteCapturesTest {
 
     private fun ComposeUiTest.openWork(title: String, entry: String) {
         click(hasText(s(Res.string.nav_library)))
+        // why: a phone's Library opens on its tiles, with every saved work behind the first one
+        waitUntil(timeoutMillis = 10_000) { onAllNodes(hasTestTag("library-tile-WORKS") or hasTestTag("tracked-card")).fetchSemanticsNodes().isNotEmpty() }
+        if (onAllNodes(hasTestTag("library-tile-WORKS")).fetchSemanticsNodes().isNotEmpty()) click(hasTestTag("library-tile-WORKS"))
         click(hasTestTag("tracked-card") and hasContentDescription(title), scroll = true)
         // why: a work the app could not load draws an error, which must fail here and never reach the page
         waitUntil(timeoutMillis = 10_000) { onAllNodes(hasContentDescription(entry, substring = true)).fetchSemanticsNodes().isNotEmpty() }
