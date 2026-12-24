@@ -308,8 +308,8 @@ public class JlibtorrentEngine(
         /** Adds the torrent again from its own state, with what is wanted of it, so it starts with a clean list of people and asks its trackers again; at rest when [paused], and without the data of [dropped]. */
         suspend fun renew(paused: Boolean = false, dropped: List<Place> = emptyList()) {
             if (!handle.isValid) return
+            recover()
             val state = session.stateOf(handle)
-            state.flags(state.flags().and_(TorrentFlags.UPLOAD_MODE.inv()))
             if (paused) state.flags(state.flags().or_(TorrentFlags.PAUSED))
             state.forget(dropped.flatMap { it.pieces })
             // why: a caller cancelled in between would leave every other holder without the torrent
@@ -319,7 +319,6 @@ public class JlibtorrentEngine(
                 while (old.inSession()) delay(5)
                 dropped.forEach { it.file.delete() }
                 handle = session.add(state)
-                broken = false
                 leader?.forget()
             }
         }
@@ -343,6 +342,7 @@ public class JlibtorrentEngine(
                 if (session.ended || !handle.isValid) return@native
                 val info = handle.torrentFile()?.takeIf { it.isValid } ?: return@native
                 val places = (0 until info.numFiles()).filter { info.path(it) in paths }.map { info.place(it) }
+                recover()
                 val resting = handle.flags().and_(TorrentFlags.PAUSED).non_zero()
                 // why: libtorrent never forgets a piece it has, so the torrent is added again without them
                 if (places.any { it.file.exists() }) renew(paused = true, places)

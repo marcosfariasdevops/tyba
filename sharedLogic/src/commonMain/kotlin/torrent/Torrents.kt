@@ -248,10 +248,13 @@ public class Torrents(
 
     /** Deletes what it can: Windows keeps a file a reader still has open, and the next start tries again. */
     private suspend fun clear(open: Set<String> = emptySet()) {
+        val there = fileSystem.listOrNull(folder).orEmpty()
+        // why: nothing to choose from, so the start of an app without torrents asks the database nothing
+        if (there.isEmpty() && open.isEmpty()) return quietly { fileSystem.deleteRecursively(folder) }
         val kept = kept()
         val ids = kept.mapTo(mutableSetOf()) { it.substringBefore('/') }
         val stays = open + ids
-        val lefts = if (stays.isEmpty()) listOf(folder) else fileSystem.listOrNull(folder).orEmpty().filterNot { it.name in stays }
+        val lefts = if (stays.isEmpty()) listOf(folder) else there.filterNot { it.name in stays }
         for (left in lefts) quietly { fileSystem.deleteRecursively(left) }
         // why: what was watched of a torrent that is also downloaded goes too, or it would be shared once the download goes on
         for (id in ids - open) {
