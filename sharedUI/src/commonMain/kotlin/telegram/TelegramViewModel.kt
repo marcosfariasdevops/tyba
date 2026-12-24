@@ -8,8 +8,7 @@ import androidx.compose.runtime.setValue
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefStore
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.SecretStore
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.secretState
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.secretStore
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.telegram.Telegram
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.telegram.TelegramException
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.telegram.TelegramKey
@@ -149,8 +148,8 @@ internal class TelegramViewModel(private val telegram: Telegram, private val pre
 
     val form: TelegramForm = TelegramForm()
 
-    val uiState: StateFlow<TelegramUiState> = combine(telegram.state, telegram.picks, prefs.pref(TelegramKeyPref), asking, prefs.secretState) { state, picks, key, now, secrets ->
-        TelegramUiState(pageOf(state, picks.size, key, now.editingKey), now.way, now.busy, now.refusal, now.waitSeconds, now.untold, secrets.store == SecretStore.PLAIN)
+    val uiState: StateFlow<TelegramUiState> = combine(telegram.state, telegram.picks, prefs.pref(TelegramKeyPref), asking) { state, picks, key, now ->
+        TelegramUiState(pageOf(state, picks.size, key, now.editingKey), now.way, now.busy, now.refusal, now.waitSeconds, now.untold, prefs.secretStore == null)
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_AFTER_MILLIS), TelegramUiState())
 
     val events: TelegramEvents = TelegramEvents(::saveKey, ::removeKey, ::editKey, ::edited, ::begin, ::sendNumber, ::sendCodeAgain, ::checkCode, ::checkPassword, ::stepBack, ::signOut)

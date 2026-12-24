@@ -215,8 +215,11 @@ public class TdlTelegramClient private constructor(
         if (here.isDownloadingCompleted) withContext(ioDispatcher) { systemFileSystem().read(here.path.toPath()) { readByteString() } } else null
     } finally {
         withContext(NonCancellable) {
-            client.cancelDownloadFile(file.id, onlyIfPending = false)
-            client.deleteFile(file.id)
+            // why: a library that closes meanwhile may never answer, and its files go with a sign-out
+            withTimeoutOrNull(STOP_WAIT) {
+                client.cancelDownloadFile(file.id, onlyIfPending = false)
+                client.deleteFile(file.id)
+            }
         }
     }
 
