@@ -71,11 +71,11 @@ class SiteCapturesTest {
 
     @Test fun feedPhone() = phone("feed-phone")
 
-    @Test fun serialPhone() = phone("phone") { openWork(library.serial) }
+    @Test fun serialPhone() = phone("phone") { openWork(library.serial, library.serialEntry) }
 
-    @Test fun work() = computer("work") { openWork(library.comic) }
+    @Test fun work() = computer("work") { openWork(library.comic, library.comicEntry) }
 
-    @Test fun workPhone() = phone("work-phone") { openWork(library.comic) }
+    @Test fun workPhone() = phone("work-phone") { openWork(library.comic, library.comicEntry) }
 
     @Test fun network() = phone("network") {
         click(hasText(s(CoreRes.string.nav_settings)))
@@ -91,9 +91,11 @@ class SiteCapturesTest {
         waitForIdle()
     }
 
-    private fun ComposeUiTest.openWork(title: String) {
+    private fun ComposeUiTest.openWork(title: String, entry: String) {
         click(hasText(s(Res.string.nav_library)))
         click(hasTestTag("tracked-card") and hasContentDescription(title), scroll = true)
+        // why: a work the app could not load draws an error, which must fail here and never reach the page
+        waitUntil(timeoutMillis = 10_000) { onAllNodes(hasContentDescription(entry, substring = true)).fetchSemanticsNodes().isNotEmpty() }
     }
 
     private fun computer(name: String, steps: ComposeUiTest.() -> Unit = {}) = capture(name, 1440, 900, DesktopUi(), steps)

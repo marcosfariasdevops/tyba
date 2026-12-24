@@ -41,6 +41,10 @@ internal class SiteLibrary(private val language: String, private val covers: Fil
         t("Dead Man's Escape", "A fuga do morto", "死者逃脱") to 38,
     )
 
+    // An entry the page of each work shows without a scroll, not the one its Continue button may name
+    val serialEntry = episodes.first().first
+    val comicEntry = strip(12)
+
     private val serialFollow = follow("vampires", serial, "vampires", SubscriptionKind.SERIES)
     private val comicFollow = follow("nemo", comic, "nemo", SubscriptionKind.SERIES)
     private val cinema = follow("cinema", t("Silent Cinema Club", "Clube do Cinema Mudo", "默片俱乐部"), "harbor")
@@ -144,7 +148,7 @@ internal class SiteLibrary(private val language: String, private val covers: Fil
     private fun serialJson(): String {
         val about = t("A reporter follows a gang of thieves through the rooftops of Paris.", "Um repórter persegue uma quadrilha de ladrões pelos telhados de Paris.", "一名记者在巴黎的屋顶上追踪一伙盗贼。")
         val genres = """["${t("Crime", "Crime", "犯罪")}","${t("Silent film", "Cinema mudo", "默片")}"]"""
-        return """{"id":"vampires","title":"$serial","url":"${url("vampires")}","type":"video","poster":"${cover("vampires")}","year":1915,"genres":$genres,"creator":{"id":"feuillade","name":"Louis Feuillade"},"description":"$about","sections":[{"id":"s1","number":1,"entryCount":${episodes.size}}]}"""
+        return """{"id":"vampires","title":"$serial","url":"${url("vampires")}","type":"video","poster":"${cover("vampires")}","year":1915,"genres":$genres,"creator":{"id":"feuillade","name":"Louis Feuillade"},"description":"$about","sections":[{"id":"s1","title":"${t("Season 1", "Temporada 1", "第 1 季")}","number":1,"entryCount":${episodes.size}}]}"""
     }
 
     private fun serialSections() = mapOf(
