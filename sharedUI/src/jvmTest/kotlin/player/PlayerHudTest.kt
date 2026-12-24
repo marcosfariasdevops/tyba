@@ -35,6 +35,7 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.pressKey
+import androidx.compose.ui.test.requestFocus
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.Density
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Chapter
@@ -407,6 +408,64 @@ class PlayerHudTest {
         waitForIdle()
         val panel = bounds("player-hud-drawer")
         assertTrue(panel.top >= 0f && panel.bottom <= 390f, "the panel at $panel should fit the window")
+    }
+
+    /** The engine loads: a phone on its side then has the transport in the bar, as the picture's middle has the spinner. */
+    @Test
+    fun aPhoneOnItsSideKeepsItsTransportWhileTheVideoLoads() = openPlayer(844, 390, fullscreen = true) {
+        onNodeWithTag("player-video").performTouchInput { click(Offset(20f, 200f)) }
+        mainClock.advanceTimeBy(1_000)
+        (ui.platform.engine as FakeEngine).state.update { it.copy(buffering = true) }
+        waitForIdle()
+        onNodeWithTag("player-hud-center-transport").assertDoesNotExist()
+        onNodeWithTag("hud-zone-center").assertExists()
+        onNodeWithTag("hud-next").assertExists()
+    }
+
+    @Test
+    fun aTouchTabletIsNotAPhoneOnItsSide() = openPlayer(800, 1280) {
+        onNodeWithTag("player-video").performTouchInput { click(Offset(20f, 200f)) }
+        mainClock.advanceTimeBy(1_000)
+        waitForIdle()
+        onNodeWithTag("hud-zone-center").assertExists()
+        onNodeWithTag("hud-volume").assertExists()
+        onNodeWithContentDescription("Picture-in-picture").assertExists()
+        onNodeWithTag("player-hud-center-transport").assertDoesNotExist()
+    }
+
+    @Test
+    fun theKeyboardSetsTheSubtitlesSizeAndTheVideoGetsItsKeysBackWhenThePanelCloses() = openPlayer(1300, 900) {
+        press("hud-picker-tracks")
+        press("hud-subtitle-style")
+        onNodeWithTag("sub-scale").requestFocus()
+        waitForIdle()
+        onNodeWithTag("sub-scale").performKeyInput { pressKey(Key.DirectionRight) }
+        waitUntil { onNodeWithTag("sub-scale").fetchSemanticsNode().config[SemanticsProperties.ProgressBarRangeInfo].current > 1.04f }
+        assertEquals(90_000L, ui.platform.engine.state.value.positionMillis, "the arrow should not seek")
+
+        onNodeWithTag("sub-scale").performKeyInput { pressKey(Key.Escape) }
+        waitForIdle()
+        onNodeWithTag("player-hud-drawer").assertDoesNotExist()
+        onNodeWithTag("player-hud-bottom").performKeyInput { pressKey(Key.DirectionRight) }
+        waitForIdle()
+        assertEquals(95_000L, ui.platform.engine.state.value.positionMillis, "the arrow should seek again")
+    }
+
+    @Test
+    fun theTracksPanelKeepsItsListOverTheSubtitlesStyle() = openPlayer(400, 800, fullscreen = true) {
+        (ui.platform.engine as FakeEngine).state.update { it.copy(audioTracks = listOf(Track("a1", null, "ja"), Track("a2", null, "en"))) }
+        waitForIdle()
+        press("hud-picker-tracks")
+        onNodeWithText("Audio").performClick()
+        waitForIdle()
+        onNodeWithText("Japanese").assertExists()
+        press("hud-subtitle-style")
+        back()
+        onNodeWithText("Japanese").assertExists()
+        // the next episode has one audio, so the choice between the lists is gone
+        (ui.platform.engine as FakeEngine).state.update { it.copy(audioTracks = emptyList()) }
+        waitForIdle()
+        onNodeWithText("Portuguese").assertExists()
     }
 
     @Test
