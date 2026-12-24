@@ -18,7 +18,7 @@ How Tyba opens, plays, downloads and shares a torrent the person brings as a mag
 - `TorrentPlayback` gives the players the address of a file from the app's `FileServer` ([player](player.md)). The place being watched comes first, and a seek moves it.
 - While it waits, the player says for what: people who share it, Wi-Fi, a proxy or the tunnel; then how many people send it and how fast.
 - Two minutes without a byte while the player is out of data end in "Nobody is sharing this now", not counting the time without a network that torrents may use. Retry starts at the same place.
-- Subtitles inside the torrent are tracks. They come before the video, for at most 10 seconds from the first bytes.
+- Subtitles inside the torrent are tracks. They come before the video, for at most 10 seconds from the first bytes. One whose name gives no language tag is shown by its name, and picking it says nothing about the next episode.
 - A paired device does not take up a torrent another one plays ([handoff](sync.md)): each fetches only what is picked on it.
 - A file that cannot be stored, or torrents turned off, stops the player with the reason.
 
@@ -32,7 +32,7 @@ How Tyba opens, plays, downloads and shares a torrent the person brings as a mag
 
 ## History and other devices
 
-- An entry carries the torrent's magnet link as its address, also when it came as a file: the hashes, the name and the trackers that fit in 4 KB. So the link follows the entry into the history, the queue, playlists and the library, syncs and is backed up with it, and goes when the history is cleared. A work in the library keeps its own; finishing an entry adds the work there, unless that is off.
+- An entry carries the torrent's magnet link as its address, also when it came as a file: the hashes, the name and the trackers that fit in 4 KB. So the link follows the entry into the history, the queue, playlists and the library, syncs and is backed up with it, and goes when the history is cleared, with what was picked in the player for the torrent (quality, speed, audio, captions), whose key names it. A work in the library keeps its own; finishing an entry adds the work there, unless that is off.
 - The list of torrents and their data stay on the device. On a paired one, the page offers to add the torrent from the link the history or the library keeps. Playing an entry adds it too. With torrents off, both say so and nothing is added.
 - Removing a torrent leaves what the history and the library say of it.
 - People in a [watch together](watch-together.md) session never get the link, though the id of an entry holds the hash of its torrent. A link they send is dropped, and what they suggest is only looked up in the list here. An entry opened there plays by the link this device has, in the list, the history or the library.

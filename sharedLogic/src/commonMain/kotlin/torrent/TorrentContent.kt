@@ -18,15 +18,14 @@ public data class TorrentEntry(val file: TorrentFile, val kind: TorrentKind, val
     override fun toString(): String = "TorrentEntry"
 }
 
-internal const val UNKNOWN_LANGUAGE: String = "und"
 private const val MAX_SUBTITLES = 20
 private const val MAX_SUBTITLE_BYTES = 5_000_000L
 
 /** The subtitles kept with the file: a stranger can put any number of any size there. */
 internal fun TorrentEntry.keptSubtitles(): List<TorrentSubtitle> = subtitles.filter { it.file.size <= MAX_SUBTITLE_BYTES }.take(MAX_SUBTITLES)
 
-/** This subtitle as a track, written at [path]. */
-internal fun TorrentSubtitle.at(path: Path): Subtitle = Subtitle(path.toString(), language ?: UNKNOWN_LANGUAGE, cleanTorrentName(file.path.substringAfterLast('/').substringBeforeLast('.')), format = file.extension())
+/** This subtitle as a track, written at [path]; its language is empty when unknown, so a pick of it is not taken for a language the next episode has too. */
+internal fun TorrentSubtitle.at(path: Path): Subtitle = Subtitle(path.toString(), language.orEmpty(), cleanTorrentName(file.path.substringAfterLast('/').substringBeforeLast('.')), format = file.extension())
 
 /** What a torrent's page shows: its [title], the [entries] in order, video first, and the [others], which nothing here plays. */
 public data class TorrentContent(val title: String?, val entries: List<TorrentEntry>, val others: List<TorrentFile>) {
@@ -133,7 +132,7 @@ private class Owners(private val videos: List<TorrentFile>) {
 
 private fun TorrentFile.folder() = path.substringBeforeLast('/', "")
 
-private fun languageOf(subtitle: TorrentFile, video: TorrentFile): String? = subtitle.stem().takeIf { it.startsWith(video.stem(), ignoreCase = true) }?.drop(video.stem().length)?.split('.', '_', ' ')?.firstOrNull { LANGUAGE.matches(it) }
+private fun languageOf(subtitle: TorrentFile, video: TorrentFile): String? = subtitle.stem().takeIf { it.startsWith(video.stem(), ignoreCase = true) }?.drop(video.stem().length)?.split('.', '_', ' ')?.firstOrNull { LANGUAGE.matches(it) && it != "und" }
 
 /** Whether a torrent's page has a use for this file: something that plays, or its subtitles. */
 internal fun TorrentFile.isUsed(): Boolean = extension().let { it in VIDEO || it in AUDIO || it in SUBTITLES }

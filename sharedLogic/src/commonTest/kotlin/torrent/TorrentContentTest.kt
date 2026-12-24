@@ -1,5 +1,6 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.torrent
 
+import okio.Path.Companion.toPath
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
@@ -76,6 +77,9 @@ class TorrentContentTest {
         assertEquals(listOf("S/Show.S01E01.en.srt" to "en", "S/Show.S01E01.pt-BR.forced.srt" to "pt-BR"), shown.entries[0].subtitles.map { it.file.path to it.language })
         assertEquals(listOf("S/Subs/Show.S01E02/2_Portuguese.srt"), shown.entries[1].subtitles.map { it.file.path })
         assertEquals(listOf("S/other.srt"), shown.others.map { it.path })
+        // No tag, or the one of an unknown language, is no language: a pick kept as "und" would match any such track of the next episode
+        assertEquals("" to "2 Portuguese", shown.entries[1].subtitles.single().at("/x/2.srt".toPath()).let { it.language to it.label?.replace('_', ' ') })
+        assertNull(content("film.mkv", "film.und.srt").entries.single().subtitles.single().language)
         // The same name in two seasons: the one in the subtitle's folder
         val seasons = content("S1/01.mkv", "S2/01.mkv", "S2/01.en.srt")
         assertEquals(listOf("S2/01.mkv"), seasons.entries.filter { it.subtitles.isNotEmpty() }.map { it.file.path })

@@ -606,7 +606,7 @@ fun PlayerScreen(player: PlayerUi, onCollapse: () -> Unit, modifier: Modifier = 
                                 s.seekBadge?.let { SeekBadge(it, Modifier.align(if (it > 0) Alignment.CenterEnd else Alignment.CenterStart).padding(horizontal = 48.dp)) }
                             }
                         }
-                        // why: drawn over the controls' scrim, so a slow open or seek never looks like a frozen frame
+                        // why: drawn over the picture and its controls, so a slow open or seek never looks like a frozen frame
                         if (n != null && n.error == null && waitsForMedia(n, es)) PlayerWait(n, started = !n.loading && es.started)
                         if (n != null) PlaybackFailure(n, controller, extensions, device, Modifier.fillMaxSize())
                     }
@@ -747,7 +747,10 @@ fun PlayerScreen(player: PlayerUi, onCollapse: () -> Unit, modifier: Modifier = 
 private fun PlayerWait(n: NowPlaying, started: Boolean) {
     val arriving = n.arriving ?: return PlayerLoading()
     val arrival by arriving.arrival.collectAsStateWithLifecycle()
-    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { ArrivalStatus(arrival, started) }
+    // why: over the picture it is dark in every theme, as the controls are
+    MaterialTheme(colorScheme = hudDarkColorScheme()) {
+        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { ArrivalStatus(arrival, started) }
+    }
 }
 
 /** What went wrong with [n]: how to recover its source, or the failure itself in [ink]. */
