@@ -111,6 +111,9 @@ internal fun sectionBrowseViewModel(graph: TestGraph, handle: SavedStateHandle =
     graph.subscriptions,
     graph.groups,
     sectionItemActions(graph),
+    graph.channels,
+    graph.inbox,
+    sectionLinks(graph),
 )
 
 /** What the cards of a Browse page need, over no library: a card's menu offers nothing and a tap does nothing. */
