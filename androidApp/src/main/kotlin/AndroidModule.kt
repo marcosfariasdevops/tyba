@@ -67,7 +67,7 @@ internal val androidModule: Module get() = module {
     single<NetworkEngine.Factory> { OkHttpNetworkEngine }
     single<LoopbackProxies> { SocketLoopbackProxies(get()) }
     single<Tunnel> { androidTunnel(androidContext(), get()) }
-    single<TorrentEngine> { JlibtorrentEngine() }
+    single<TorrentEngine> { JlibtorrentEngine(get(IoDispatcher)) }
     single<TorrentBridge> { SocksBridge(get<AppNetwork>()::dialLikeApp) }
     single {
         AndroidStart(

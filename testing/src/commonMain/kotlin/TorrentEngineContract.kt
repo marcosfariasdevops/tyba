@@ -2,6 +2,7 @@ package io.gitlab.marcosfariasdev.tyba.sharedlogic.torrent
 
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.files.systemFileSystem
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.async
@@ -57,8 +58,8 @@ public abstract class TorrentEngineContract {
     protected open fun cleanUp(): Unit = Unit
 
     // why: on Dispatchers.Default the delays and timeouts are real, not the virtual ones of runTest, since the engine's threads do not follow those
-    private fun test(block: suspend () -> Unit): TestResult = runTest(timeout = 60.seconds) {
-        withContext(Dispatchers.Default) {
+    private fun test(realTime: CoroutineDispatcher = Dispatchers.Default, block: suspend () -> Unit): TestResult = runTest(timeout = 60.seconds) {
+        withContext(realTime) {
             try {
                 block()
             } finally {

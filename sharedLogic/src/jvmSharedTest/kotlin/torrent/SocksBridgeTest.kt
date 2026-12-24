@@ -44,7 +44,7 @@ class SocksBridgeTest {
         fun login(password: String = route.password): Int {
             send(5, 1, 2)
             assertEquals(listOf(5, 2), read(2))
-            send(1, route.user.length, *route.user.map { it.code }.toIntArray(), password.length, *password.map { it.code }.toIntArray())
+            socket.getOutputStream().write(byteArrayOf(1, route.user.length.toByte()) + route.user.encodeToByteArray() + password.length.toByte() + password.encodeToByteArray())
             return read(2)[1]
         }
 
