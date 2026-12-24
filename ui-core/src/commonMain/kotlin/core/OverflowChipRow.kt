@@ -138,7 +138,7 @@ fun OverflowChipRow(
             subcompose(Slot.More) { Box(if (behind.isEmpty()) Modifier.clearAndSetSemantics {} else Modifier) { trigger(behind) } }.single().measure(loose)
         }
         val moreSlot = moreChip.takeIf { behind.isNotEmpty() }
-        if (tooNarrow && cramped != null) {
+        if (tooNarrow) {
             val row = subcompose(Slot.Cramped, cramped).map { it.measure(loose.copy(maxWidth = c.maxWidth)) }
             return@SubcomposeLayout layout(c.maxWidth, row.maxOfOrNull { it.height } ?: 0) { row.forEach { it.placeRelative(0, 0) } }
         }
