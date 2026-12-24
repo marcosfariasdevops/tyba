@@ -73,7 +73,7 @@ internal fun desktopModule(scope: CoroutineScope, appVersion: suspend () -> Stri
     single<FileServer> { SocketFileServer() }
     single<Tunnel> { desktopTunnel(get()) }
     // why: jlibtorrent has no build for Windows on ARM; without an engine the app says torrents are unavailable
-    if (!System.getProperty("os.name").startsWith("Windows") || System.getProperty("os.arch") != "aarch64") single<TorrentEngine> { JlibtorrentEngine(get(IoDispatcher)) }
+    if (!System.getProperty("os.name").startsWith("Windows") || System.getProperty("os.arch") != "aarch64") single<TorrentEngine> { JlibtorrentEngine(get(IoDispatcher)) { it.usableSpace } }
     single { ProxyBridge(get(), get()) }
     single { DesktopPlayerPlatform(scope, window = window, network = get(), proxy = get<ProxyBridge>()::url) } bind PlayerPlatform::class
     single<PlayerEngine> { get<DesktopPlayerPlatform>().engine }
