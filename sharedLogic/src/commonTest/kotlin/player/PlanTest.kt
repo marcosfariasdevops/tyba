@@ -86,6 +86,16 @@ class PlanTest {
         assertEquals("", go(prefs()).subtitleLanguage)
     }
 
+    @Test fun theSeriesAudioIsAskedForWhenTheTracksAreInsideTheFile() {
+        val file = Streams(listOf(Stream("https://e/v.m3u8", StreamKind.HLS)))
+        assertEquals("ja", go(prefs(saved = "ja").copy(seriesAudio = "ja"), s = file).source.audioLanguage)
+        // the original and a pick made outside the series name no track of this file
+        assertNull(go(prefs(saved = ORIGINAL_AUDIO).copy(seriesAudio = ORIGINAL_AUDIO), s = file).source.audioLanguage)
+        assertNull(go(prefs(saved = "ja"), s = file).source.audioLanguage)
+        // listed tracks tell what there is
+        assertEquals("pt", go(prefs(saved = "ja").copy(seriesAudio = "ja")).source.audioLanguage)
+    }
+
     @Test fun captionsAppLanguage() {
         // spoken en (original, saved), system pt: captions on in pt
         assertEquals("pt", go(prefs(captions = APP_LANGUAGE, saved = "en"), sys = "pt").subtitleLanguage)

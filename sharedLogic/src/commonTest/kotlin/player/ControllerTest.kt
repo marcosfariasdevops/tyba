@@ -1278,6 +1278,47 @@ class ControllerTest {
         }
     }
 
+    @Test fun captionsNobodyTurnedOffAreNotKeptOffForTheSeries() = runTest {
+        withSeries { l, e, c ->
+            e.opened(c, entry("e11", 1))
+            c.selectSubtitle("2")
+            l.stored("subtitles", "de")
+            // a track that names no language says nothing about the other episodes
+            e.state.update { it.copy(subtitleTracks = listOf(Track("9", "Signs", null))) }
+            c.selectSubtitle("9")
+            // nor does the key pressed in an episode without captions
+            e.state.update { it.copy(subtitleTracks = emptyList(), selectedSubtitle = null) }
+            c.toggleSubtitles()
+            // why: the store is written in order, so once the speed is there the picks before it would be too
+            c.setSpeed(1.5f)
+            l.stored("speed", "1.5")
+            assertEquals("de", l.db.settings().get("player.series.se.ext.sr.subtitles"))
+        }
+    }
+
+    @Test fun aSeriesKeepsTheAudioPickedInOneOfItsEpisodes() = runTest {
+        withSeries(LANG_BUNDLE) { l, e, c ->
+            e.opened(c, entry("e11", 1))
+            c.setAudioLanguage("pt")
+            l.stored("audio", "pt")
+            l.prefs.set(AudioLanguagePref, "en")
+            e.opened(c, entry("e12", 1))
+            assertEquals("https://e/pt.m4a", e.loaded.last().audioUrl)
+            e.opened(c, otherSeries)
+            assertEquals("https://e/en.m4a", e.loaded.last().audioUrl)
+        }
+    }
+
+    @Test fun anAudioWithoutALanguageDropsTheOneKeptForTheSeries() = runTest {
+        withSeries(LANG_BUNDLE) { l, e, c ->
+            e.opened(c, entry("e11", 1))
+            c.setAudioLanguage("pt")
+            l.stored("audio", "pt")
+            c.setAudioLanguage(null)
+            l.db.settings().observe("player.series.se.ext.sr.audio").await { it == null }
+        }
+    }
+
     @Test fun onAMeteredNetworkTheDataSaverQualityWinsOverTheSeries() = runTest {
         val l = testGraph()
         l.prefs.set(QualityPref, Quality.Max(720))
