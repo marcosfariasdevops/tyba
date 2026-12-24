@@ -49,17 +49,23 @@ public data class PlaybackPrefs(
     val speed: Float,
     /** The captions picked in the item's series, "" = off; null: none were, so [captions] and [lastSubtitles] tell. */
     val seriesSubtitles: String? = null,
+    /** The part of [savedAudio] picked in the item's series; null: none was. */
+    val seriesAudio: String? = null,
 )
 
 /** The playback settings that apply now, those picked in [series] first; [metered]: the Data saver qualities win over the usual ones and the series'. */
-public suspend fun PrefStore.playbackPrefs(metered: Boolean, series: SeriesKey?): PlaybackPrefs = PlaybackPrefs(
-    playbackQuality(metered, series?.let { prefValue(seriesQualityPref(it)) }),
-    playbackAudioQuality(metered),
-    series?.let { prefValue(seriesAudioPref(it)) } ?: prefValue(AudioLanguagePref).ifEmpty { null },
-    prefValue(AudioOnlyPref),
-    prefValue(MusicAudioOnlyPref),
-    prefValue(CaptionsLanguagePref).ifEmpty { null },
-    prefValue(SubtitlesLanguagePref),
-    series?.let { prefValue(seriesSpeedPref(it)) } ?: prefValue(SpeedPref),
-    series?.let { prefValue(seriesSubtitlesPref(it)) },
-)
+public suspend fun PrefStore.playbackPrefs(metered: Boolean, series: SeriesKey?): PlaybackPrefs {
+    val seriesAudio = series?.let { prefValue(seriesAudioPref(it)) }
+    return PlaybackPrefs(
+        playbackQuality(metered, series?.let { prefValue(seriesQualityPref(it)) }),
+        playbackAudioQuality(metered),
+        seriesAudio ?: prefValue(AudioLanguagePref).ifEmpty { null },
+        prefValue(AudioOnlyPref),
+        prefValue(MusicAudioOnlyPref),
+        prefValue(CaptionsLanguagePref).ifEmpty { null },
+        prefValue(SubtitlesLanguagePref),
+        series?.let { prefValue(seriesSpeedPref(it)) } ?: prefValue(SpeedPref),
+        series?.let { prefValue(seriesSubtitlesPref(it)) },
+        seriesAudio,
+    )
+}

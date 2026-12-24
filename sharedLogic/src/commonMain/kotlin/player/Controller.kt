@@ -748,8 +748,8 @@ public class PlayerController internal constructor(
         setSpeed(SPEEDS[(if (up) i + 1 else i - 1).coerceIn(SPEEDS.indices)])
     }
 
-    /** Keeps [value] for every episode of the playing item's series, when it has one (docs/player.md). */
-    private fun <T : Any> keepForSeries(pref: (SeriesKey) -> Pref<T?>, value: T) {
+    /** Keeps [value] for every episode of the playing item's series, when it has one (docs/player.md); null forgets the one kept. */
+    private fun <T : Any> keepForSeries(pref: (SeriesKey) -> Pref<T?>, value: T?) {
         val series = _nowPlaying.value?.let { seriesKey(it.item, it.detail) } ?: return
         scope.launch { prefs.set(pref(series), value) }
     }
@@ -767,7 +767,7 @@ public class PlayerController internal constructor(
         _nowPlaying.value = np.copy(audioLanguage = lang)
         val remember = if (lang == np.streams?.let(::originalAudioOf)) ORIGINAL_AUDIO else lang
         scope.launch { prefs.set(AudioLanguagePref, remember.orEmpty()) }
-        remember?.let { keepForSeries(::seriesAudioPref, it) }
+        keepForSeries(::seriesAudioPref, remember)
         if (np.streams?.let(::hasAdaptive) == true) {
             val p = lang?.substringBefore('-')?.lowercase()
             engine.state.value.audioTracks.firstOrNull { p != null && it.language?.substringBefore('-')?.lowercase() == p }
@@ -882,10 +882,13 @@ public class PlayerController internal constructor(
     public fun selectSubtitle(trackId: String?) {
         engine.selectSubtitle(trackId)
         val s = session ?: return
-        s.subtitleLanguage = engine.state.value.subtitleTracks.firstOrNull { it.id == trackId }?.language.orEmpty()
+        val tracks = engine.state.value.subtitleTracks
+        s.subtitleLanguage = tracks.firstOrNull { it.id == trackId }?.language.orEmpty()
         val language = s.subtitleLanguage
         scope.launch { prefs.set(SubtitlesLanguagePref, language) }
-        keepForSeries(::seriesSubtitlesPref, language)
+        // why: "" keeps captions off in every episode, so it takes someone turning them off: a track without a language, or an episode without captions, is not that
+        val turnedOff = trackId == null && tracks.isNotEmpty()
+        if (language.isNotEmpty() || turnedOff) keepForSeries(::seriesSubtitlesPref, language)
     }
 
     /**
