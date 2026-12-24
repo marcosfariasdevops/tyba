@@ -469,6 +469,7 @@ fun EmptyState(
     actionLabel: String? = null,
     onAction: () -> Unit = {},
     actionIcon: ImageVector? = null,
+    title: String? = null,
 ) {
     // why: scrollable so pull-to-refresh still works over an empty screen
     Column(
@@ -480,9 +481,10 @@ fun EmptyState(
             Modifier.size(Sizes.emptyIcon * 2).background(MaterialTheme.colorScheme.surfaceContainerHigh, CircleShape),
             contentAlignment = Alignment.Center,
         ) { Icon(icon, null, Modifier.size(Sizes.emptyIcon), tint = MaterialTheme.colorScheme.primary) }
+        if (title != null) Text(title, Modifier.padding(top = Spacing.xl), style = MaterialTheme.typography.titleLarge, textAlign = TextAlign.Center)
         Text(
             message,
-            Modifier.padding(top = Spacing.xl).widthIn(max = Sizes.textMax).semantics { liveRegion = LiveRegionMode.Polite },
+            Modifier.padding(top = if (title == null) Spacing.xl else Spacing.sm).widthIn(max = Sizes.textMax).semantics { liveRegion = LiveRegionMode.Polite },
             style = MaterialTheme.typography.bodyLarge,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             textAlign = TextAlign.Center,

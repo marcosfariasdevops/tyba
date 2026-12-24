@@ -24,6 +24,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TrackedWork
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.tagList
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.FeedKind
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.family
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.trackTags
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LibrarySection
@@ -53,30 +54,30 @@ private val listSections = LibrarySection.entries.filter { it !in mediaSections 
 @Composable
 private fun LibrarySection.name(): String = stringResource(if (this == LibrarySection.WORKS) CoreRes.string.feed_kind_all else label)
 
-/** How many of [rows] this type of media holds; null for none, since an empty type says so on its page. */
-private fun LibrarySection.count(rows: List<TrackedWork>): Int? = rows.count { family == null || it.family == family }.takeIf { it > 0 }
+/** How many of the saved works [rows] this type of media holds, with the items [kept] of it; null for none, since an empty type says so on its page. */
+private fun LibrarySection.count(rows: List<TrackedWork>, kept: Map<FeedKind, Int>): Int? = (rows.count { family == null || it.family == family } + (kept[family] ?: 0)).takeIf { it > 0 }
 
 /**
- * Library's sections beside the open one (docs/library.md): the types of media with how many of the saved works [rows] each has, the lists, then the user's tags
+ * Library's sections beside the open one (docs/library.md): the types of media with how many of the saved works [rows] and of the items [kept] each has, the lists, then the user's tags
  * (docs/backup.md). [selected] is the open section, and [tag] the tag whose list is open.
  */
 @Composable
-internal fun LibrarySideList(rows: List<TrackedWork>, selected: LibrarySection, tag: String?, padding: PaddingValues, onSelect: (LibrarySection) -> Unit, onTag: (String) -> Unit) {
+internal fun LibrarySideList(rows: List<TrackedWork>, kept: Map<FeedKind, Int>, selected: LibrarySection, tag: String?, padding: PaddingValues, onSelect: (LibrarySection) -> Unit, onTag: (String) -> Unit) {
     // why: the works in progress are a part of all of them, and have no row of their own
     val open = if (selected == LibrarySection.TRACKING && tag == null) LibrarySection.WORKS else selected
     LibraryColumn(padding, selectable = true) {
         SectionListHeading(stringResource(Res.string.library_media))
-        SectionGroup(SectionTone.PRIMARY) { mediaSections.forEach { s -> SectionItem(s.name(), s.icon, s == open, { onSelect(s) }, count = s.count(rows)) } }
+        SectionGroup(SectionTone.PRIMARY) { mediaSections.forEach { s -> SectionItem(s.name(), s.icon, s == open, { onSelect(s) }, count = s.count(rows, kept)) } }
         ListsAndTags(rows, open, tag, onSelect, onTag)
     }
 }
 
 /**
- * Library on a window with room for one pane (docs/library.md): the types of media as tiles, what to continue ([continueRow]), the lists and the tags. No section
+ * Library on a window with room for one pane (docs/library.md): the types of media as tiles with the same counts, what to continue ([continueRow]), the lists and the tags. No section
  * is open beside it, so none is marked.
  */
 @Composable
-internal fun LibraryHome(rows: List<TrackedWork>, onSelect: (LibrarySection) -> Unit, onTag: (String) -> Unit, continueRow: @Composable () -> Unit) {
+internal fun LibraryHome(rows: List<TrackedWork>, kept: Map<FeedKind, Int>, onSelect: (LibrarySection) -> Unit, onTag: (String) -> Unit, continueRow: @Composable () -> Unit) {
     val margin = LocalGridMargin.current
     LibraryColumn(PaddingValues(vertical = Spacing.xs), selectable = false) {
         BoxWithConstraints(Modifier.fillMaxWidth().padding(horizontal = margin)) {
@@ -84,7 +85,7 @@ internal fun LibraryHome(rows: List<TrackedWork>, onSelect: (LibrarySection) -> 
             Column(verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
                 mediaSections.chunked(columns).forEach { line ->
                     Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-                        line.forEach { s -> SectionTile(s.name(), s.icon, { onSelect(s) }, Modifier.weight(1f).testTag("library-tile-${s.name}"), s.count(rows)) }
+                        line.forEach { s -> SectionTile(s.name(), s.icon, { onSelect(s) }, Modifier.weight(1f).testTag("library-tile-${s.name}"), s.count(rows, kept)) }
                         repeat(columns - line.size) { Spacer(Modifier.weight(1f)) }
                     }
                 }

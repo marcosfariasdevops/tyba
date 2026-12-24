@@ -123,6 +123,7 @@ internal fun LibraryScreen(
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val collection by tracking.uiState.collectAsStateWithLifecycle()
+    val kept by viewModel.kept.collectAsStateWithLifecycle()
     val gate = LocalContentGate.current
     val visible = remember(collection, gate) { collection.shown(gate) }
     val tracked = visible.rows.orEmpty()
@@ -171,9 +172,9 @@ internal fun LibraryScreen(
                         }
                     }
                     if (pane.twoPane) {
-                        LibrarySideList(tracked, section, tag, padding, select, viewModel::pickTag)
+                        LibrarySideList(tracked, kept, section, tag, padding, select, viewModel::pickTag)
                     } else {
-                        LibraryHome(tracked, select, viewModel::pickTag) {
+                        LibraryHome(tracked, kept, select, viewModel::pickTag) {
                             val continuing = remember(visible) { visible.continuing.continuing(CollectionFilter(), tracked) }
                             if (continuing.isNotEmpty()) CollectionContinue(continuing, visible, margin, onPlay, tracking::next)
                         }
@@ -192,6 +193,7 @@ internal fun LibraryScreen(
                         LibrarySection.BOOKMARKS -> BookmarksScreen(onPlay, onPlayFrom, width, bar)
                         LibrarySection.PLAYLISTS -> PlaylistsScreen(onPlay, width, bar)
                         LibrarySection.DOWNLOADS -> DownloadsScreen(onPlay, width, bar)
+                        LibrarySection.VIDEOS, LibrarySection.MUSIC -> MediaPageScreen(checkNotNull(shown.family), bar.title, collection, tracking::setStatus, tracking::turnSfwOff, width, bar.onBack, onPlay)
                         else -> TrackingScreen(CollectionList(family = shown.family), width, bar, onPlay, viewModel::setTag, startSearch = searchAll, onSearchStarted = { searchAll = false })
                     }
                 }
