@@ -26,7 +26,7 @@ One participant, 1080p video at 5 Mbit/s, 40 ms of delay each way, through a SOC
 | Memory, app process and engine | 96 MB | 158 + 116 MB |
 | Download size per platform | 6 to 7 MB | 25 MB compressed, 63 MB on disk |
 | Temporary data | grows up to the whole file | stays in a 64 MB cache |
-| 43 reads at random places, a whole download, the next file | bytes equal | bytes equal, but one run did not finish its download in 45 s and the cause was not looked for |
+| 43 reads at random places and a whole download | bytes equal | bytes equal, but one run did not finish its download in 45 s and the cause was not looked for |
 
 ## Traffic outside the route
 
@@ -56,8 +56,19 @@ Each case ran in its own network namespace with every packet captured. The torre
 
 - Once all it wanted has arrived and the others hang up, it never goes back to them, so the next episode waits for ever. The adapter adds the torrent again from its saved state, without checking the data.
 - Deadlines alone made a seek take 12 s. The adapter keeps a short urgent window, a short request queue, and lets the reader that moved last lead.
-- It cannot drop watched parts, so "a long file plays through with a temporary space smaller than the file" (#1642) is open.
+- It cannot drop watched parts, so a long file does not play through with a temporary space smaller than the file. Choosing it gave that up: such a file does not start (#1642).
+
+## Android
+
+`lab/android.sh` ran the jlibtorrent half on GitHub's emulators, as a plain program without an app: Android 10 (4 KB pages) and Android 15 (16 KB pages), both x86_64. On both, the same reads and downloads came out equal to the files. The capture counted what went to the ports of the swarm and its trackers, and look-ups of the lab's names, not everything as on Linux. Outside the proxy: 0 through the proxy and 0 with the proxy down, against 44,171 and 64,917 on the direct run, which shows that the capture saw them.
 
 ## Not tested
 
-Android, Windows, macOS and arm64 (their builds exist and were only inspected), the Flatpak, the public network with many participants, WebTorrent with a tracker that answers, IPv6, and playing to the end of a long film.
+Windows, macOS and arm64 (their builds exist and were only inspected), a real phone, the Flatpak, the public network with many participants, WebTorrent with a tracker that answers, IPv6, and playing to the end of a long film.
+
+Left for the app's own adapter (#1640) and playback (#1642):
+
+- Going from direct to a proxy or the tunnel with a torrent open. This adapter would keep the WebSocket trackers it had.
+- An HTTP proxy and DNS-over-HTTPS, through a loopback SOCKS5 server.
+- A player on Android: the emulators only read and downloaded.
+- How many people are left behind a proxy. The lab had one.
