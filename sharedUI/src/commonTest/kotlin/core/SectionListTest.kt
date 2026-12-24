@@ -13,7 +13,9 @@ import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertHeightIsEqualTo
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isHeading
 import androidx.compose.ui.test.isSelectable
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performSemanticsAction
@@ -72,14 +74,27 @@ class SectionListTest : UiTest() {
         return text.lineCount
     }
 
-    @Test fun aNameOfOneLineKeepsTheHeightOfTheTarget() = listOf(false to 48.dp, true to 44.dp).forEach { (desktop, height) ->
-        runComposeUiTest(400, 400) {
-            setContent {
-                CompositionLocalProvider(LocalDesktop provides desktop) {
-                    Column(Modifier.width(320.dp)) { SectionItem("Rede", Icons.Outlined.Devices, true, {}) }
+    @Test fun aNameOfOneLineKeepsTheHeightOfTheTarget() = runComposeUiTest(400, 400) {
+        setContent { Column(Modifier.width(320.dp)) { SectionItem("Rede", Icons.Outlined.Devices, true, {}) } }
+        onNode(hasText("Rede") and isSelectable()).assertHeightIsEqualTo(48.dp)
+    }
+
+    @Test fun theItemsOfAGroupAreSplitByTheSegmentedGap() = runComposeUiTest(400, 400) {
+        setContent {
+            Column(Modifier.width(320.dp)) {
+                SectionGroup(label = "Dados") {
+                    SectionItem("Rede", Icons.Outlined.Devices, true, {})
+                    SectionItem("Tela", Icons.Outlined.Devices, false, {})
                 }
             }
-            onNode(hasText("Rede") and isSelectable()).assertHeightIsEqualTo(height)
         }
+        val (first, second) = listOf("Rede", "Tela").map { onNode(hasText(it) and isSelectable()).getUnclippedBoundsInRoot() }
+        assertEquals(2.dp, second.top - first.bottom)
+        onNode(hasContentDescription("Dados") and isHeading()).assertExists()
+    }
+
+    @Test fun aButtonSaysWhatItsSectionHolds() = runComposeUiTest(400, 400) {
+        setContent { Column(Modifier.width(360.dp)) { SectionButton("Rede", Icons.Outlined.Devices, {}, "Proxy") } }
+        onNode(hasText("Rede") and hasText("Proxy") and hasClickAction()).assertHeightIsEqualTo(72.dp)
     }
 }

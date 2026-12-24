@@ -255,7 +255,7 @@ internal fun SectionChips(sections: List<CatalogSection>, shown: CatalogSection,
     Modifier.padding(bottom = Spacing.xs),
     // why: one section shows at a time, so a pick closes the menu; the popup of the filter rows stays open for the next one
     more = { hidden ->
-        MoreMediaMenu("chips-more", stringResource(Res.string.browse_more_sections_title)) { close ->
+        MoreMediaMenu("chips-more", hidden.isNotEmpty(), stringResource(Res.string.browse_more_sections_title)) { close ->
             sections.filter { it.id in hidden }.forEach { s ->
                 DropdownMenuItem(
                     { Text(name(s)) },

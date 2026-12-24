@@ -72,6 +72,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.OverflowItem
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ScrollToTopOnReselect
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SettingsCategory
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SfwAction
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.SfwItem
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.SfwToggle
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SourceBadge
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Spacing
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ViewOptions
@@ -193,8 +195,8 @@ internal fun BrowseFrame(
         onGo = shell.nav::showBrowseSource,
         onSearch = { source, q ->
             session.clear()
-            // why: the home had set its type's sources, which a search would ask before the wider round asks them again
-            if (source == null) session.search.setScope(everything)
+            // why: the place left had set its own sources, which a search would ask before the next place's round asks again
+            session.search.setScope(source?.let(::listOf) ?: everything)
             session.submit(q, if (source == null) BrowsePlace.Home else BrowsePlace.Source(source))
             // why: the home asks the picked type's sources alone, and this row says all; after the submit, which narrows the search again when it changes the place
             if (source == null) session.widened = true
@@ -284,7 +286,7 @@ internal fun BrowseScreen(session: BrowseViewModel, onPlay: (PlayItem) -> Unit) 
         onPlay = onPlay,
         actions = { width ->
             SfwAction(state.sfw, session::setSfw)
-            BrowseActions(state.density, width, { managing = true }.takeIf { view.shelvesCanChange }) { session.setDensity(LayoutScreen.BROWSE, it) }
+            BrowseActions(state.density, width, { managing = true }.takeIf { view.shelvesCanChange }, state.sfw, session::setSfw) { session.setDensity(LayoutScreen.BROWSE, it) }
         },
         header = {
             if (beside) {
@@ -326,7 +328,7 @@ internal fun BrowseScreen(session: BrowseViewModel, onPlay: (PlayItem) -> Unit) 
 
 /** Browse's own actions: the overflow with Manage shelves ([onManage], null while nothing can be pinned) and View, which leaves the bar to the search. */
 @Composable
-internal fun BrowseActions(density: FeedDensity, width: Dp, onManage: (() -> Unit)?, onDensity: (FeedDensity) -> Unit) {
+internal fun BrowseActions(density: FeedDensity, width: Dp, onManage: (() -> Unit)?, sfw: SfwToggle = SfwToggle(), onSfw: (Boolean) -> Unit = {}, onDensity: (FeedDensity) -> Unit) {
     var view by remember { mutableStateOf(false) }
     Box {
         OverflowAction { close ->
@@ -339,6 +341,10 @@ internal fun BrowseActions(density: FeedDensity, width: Dp, onManage: (() -> Uni
             OverflowItem(stringResource(CoreRes.string.feed_view), viewIcon(density)) {
                 close()
                 view = true
+            }
+            SfwItem(sfw) { on ->
+                close()
+                onSfw(on)
             }
         }
         if (view) ViewOptions(LayoutScreen.BROWSE, density, width, onDensity, { view = false })

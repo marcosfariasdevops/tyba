@@ -1,6 +1,6 @@
 # Feed
 
-The Feed is the home screen: uploads from every subscription, narrowed by the media chips under its tabs and by the filter editor (`Filters`) with types, groups, sources, frequencies and Hide finished (docs/ui.md). The bar holds Subscriptions, Refresh (desktop), `View` (layout options only) and `More options` (Refresh all).
+The Feed is the home screen: uploads from every subscription, narrowed by the media chips under its tabs and by the filter editor (`Filters`) with types, groups, sources, frequencies and Hide finished (docs/ui.md). The bar holds Subscriptions, Stop while a refresh runs, and `More options`. The row under the tabs has the saved views chip (`feed-views-action`), the media chips, `View` (layout options only) and `Filters`.
 
 ## Sub-features
 
@@ -10,14 +10,14 @@ The Feed is the home screen: uploads from every subscription, narrowed by the me
 - `feed-type-filter`: a type chip such as `Podcasts` (test tag `feed-filter-type-PODCAST`) shows only that content type, or hides it while the switch is on Hide.
 - `feed-source-filter`: the source chips (test tag `feed-filter-source-<source>`) can only be shown, so they rest while the switch is on Hide; the editor stays open while you pick several.
 - `feed-view`: `View` opens the layout options, the same as every screen's (a bottom sheet on a one-pane window, a menu under the button from expanded).
-- `feed-also-new`: from expanded, the Also new pane (test tag `feed-highlights-pane`) with a card per work, its close button (`feed-highlights-close`) and the switch in `View` that brings it back (`feed-also-new-switch`); below expanded, the same cards in a row (`feed-highlights`).
-- `feed-overflow`: `More options` opens the bar's menu with Refresh all.
+- `feed-also-new`: from expanded, the Also new pane (test tag `feed-highlights-pane`) with a card per work, its close button (`feed-highlights-close`) and the entry of `More options` that brings it back (`feed-also-new-switch`); below expanded, the same cards in a row (`feed-highlights`).
+- `feed-overflow`: `More options` opens the bar's menu with Refresh (desktop), Refresh all, SFW mode (above the Suggestive limit) and Show Also new.
 - `feed-item-menu`: a card's `More` menu.
 
 ## How to get to it (user POV)
 
 - Launch the app, which opens on the Feed, or choose `Feed` in the top bar.
-- The media chips (`feed-media-<family>`) sit under the Recent and Inbox tabs; the ones with no room go behind a menu (`feed-media-more`). `Filters` stays at the trailing end and opens the filter editor (test tag `feed-filter-action`).
+- The media chips (`feed-media-<family>`) sit under the Recent and Inbox tabs; the ones with no room go behind a menu (`feed-media-more`), and on a phone they scroll sideways instead. `Filters` stays at the trailing end and opens the filter editor (test tag `feed-filter-action`).
 
 ## Driving it with journey.sh
 

@@ -24,9 +24,11 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconToggleButton
 import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -64,16 +66,20 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.NowPlaying
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.IconAction
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ItemMenu
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ItemMenuEvents
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.ProgressLine
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Sizes
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Spacing
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Terms
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Thumbnail
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Tip
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.begunFraction
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.entryNumberText
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.formatTime
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.playRes
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.remainingMillis
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberThumbnailCandidates
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.sectionName
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.timeLeftText
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.chapters_position
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.common_more
@@ -232,6 +238,9 @@ private fun PanelRow(
     trailing: @Composable () -> Unit,
 ) {
     val content = if (current) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onSurface
+    val fraction = begunFraction(progress, watched)
+    val left = remainingMillis(item.type, durationSeconds, fraction)?.let { timeLeftText(it) }
+    val line = listOfNotNull(left, meta).joinToString(" · ").ifEmpty { null }
     Row(
         Modifier.fillMaxWidth().clip(MaterialTheme.shapes.medium)
             .background(if (current) MaterialTheme.colorScheme.secondaryContainer else Color.Transparent)
@@ -245,18 +254,21 @@ private fun PanelRow(
             item.type,
             Modifier.width(thumbnail),
             durationSeconds = durationSeconds,
-            progress = progress.takeIf { !watched },
             watched = watched,
             shape = MaterialTheme.shapes.small,
             itemSource = item.source,
         )
         Column(
             Modifier.weight(1f).heightIn(min = thumbnail * 9f / 16f).padding(start = Spacing.md, end = Spacing.sm, top = Spacing.sm, bottom = Spacing.sm),
-            if (meta == null) Arrangement.Center else Arrangement.SpaceBetween,
+            if (line == null && fraction == null) Arrangement.Center else Arrangement.SpaceBetween,
         ) {
             Text(title, style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis, color = content)
-            if (meta != null) {
-                Text(meta, style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis, color = if (current) content else MaterialTheme.colorScheme.onSurfaceVariant)
+            CompositionLocalProvider(LocalContentColor provides content) {
+                if (line == null) {
+                    ProgressLine(fraction)
+                } else {
+                    ProgressLine(fraction) { Text(line, style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis, color = if (current) content else MaterialTheme.colorScheme.onSurfaceVariant) }
+                }
             }
         }
         trailing()

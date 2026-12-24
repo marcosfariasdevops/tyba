@@ -13,6 +13,7 @@ import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.IO
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.SupervisorJob
@@ -33,6 +34,7 @@ import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.JsonObject
 import okio.IOException
 import kotlin.io.encoding.Base64
+import kotlin.time.Clock
 
 /** A guest asking for admission, with the code both people compare. */
 public data class JoinRequest(val id: String, val name: String, val code: String)
@@ -46,7 +48,7 @@ public class WatchHost internal constructor(
     private val sockets: SyncSockets,
     private val preferredPort: Int = WATCH_PORT,
     private val maxGuests: Int? = null,
-    private val clock: () -> Long = System::currentTimeMillis,
+    private val clock: () -> Long = { Clock.System.now().toEpochMilliseconds() },
     private val timeouts: WatchTimeouts = WatchTimeouts(),
     private val protocol: Int = WATCH_PROTOCOL,
     private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,

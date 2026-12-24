@@ -8,20 +8,17 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.ArrowDropDown
-import androidx.compose.material.icons.filled.Bookmarks
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.PushPin
 import androidx.compose.material.icons.filled.Save
 import androidx.compose.material.icons.filled.Warning
-import androidx.compose.material.icons.outlined.Bookmarks
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.PushPin
@@ -35,7 +32,6 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
-import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -59,6 +55,7 @@ import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.views.ViewFacet
@@ -73,14 +70,17 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.OverflowItem
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ReorderableItems
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.RowReorder
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Spacing
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.Tip
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.categoryLabelOrSourceName
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.moveActions
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.moveKeys
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.sourceLabel
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.common_cancel
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.common_collapsed
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.common_delete
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.common_done
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.common_expanded
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.common_more_options
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.common_save
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.views_active
@@ -102,14 +102,13 @@ import io.gitlab.marcosfariasdev.tyba.uicore.resources.views_save_changes
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.views_save_search
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.views_show_all
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.views_start
-import io.gitlab.marcosfariasdev.tyba.uicore.resources.views_title
 import org.jetbrains.compose.resources.stringResource
 
 /** The dialog of the saved views that is open, with the [view] it is about. */
 internal enum class ViewsDialog { SAVE, MANAGE, RENAME, DELETE }
 
 /**
- * The saved views of one list for its button, its chip and its dialogs (docs/ui.md): [views] as they are now and what they do ([events]). [tag] names the list in
+ * The saved views of one list for its chip and its dialogs (docs/ui.md): [views] as they are now and what they do ([events]). [tag] names the list in
  * the test tags. A list with no saved views makes none of them, and its filters look as they did.
  */
 @Stable
@@ -131,55 +130,40 @@ fun rememberSavedViewsPicker(views: SavedViewsUi, events: SavedViewsEvents, tag:
     return remember(views, events, tag, open) { SavedViewsPicker(views, events, tag, open) }
 }
 
-/** The button of the quick row that opens the saved views; filled while the list shows one. */
+/**
+ * The first chip of a quick row (docs/ui.md): the name of the view the list shows, selected while that is not the default, and the menu of the saved views. A name
+ * the chip has no room for ends in an ellipsis; the tooltip and a screen reader have it whole, with whether the list has moved on from the view.
+ */
 @Composable
-fun SavedViewsButton(picker: SavedViewsPicker, modifier: Modifier = Modifier) {
+fun SavedViewsChip(picker: SavedViewsPicker, modifier: Modifier = Modifier) {
+    val active = picker.views.active
     var open by remember { mutableStateOf(false) }
-    val on = picker.views.active != null
-    Box(modifier) {
-        IconAction(
-            picker.icon,
-            stringResource(CoreRes.string.views_title),
-            { open = true },
-            Modifier.testTag("${picker.tag}-views-action"),
-            tint = if (on) MaterialTheme.colorScheme.primary else LocalContentColor.current,
-        )
-        SavedViewsMenu(picker, open) { open = false }
-    }
-}
-
-/** The view the list shows, as the first chip of what narrows it: its name, whether the list has moved on from it, and the same menu as the button. */
-@Composable
-fun ActiveViewChip(picker: SavedViewsPicker, modifier: Modifier = Modifier) {
-    val active = picker.views.active ?: return
-    var open by remember { mutableStateOf(false) }
-    val label = if (picker.views.changed) stringResource(CoreRes.string.views_changed, active.name) else active.name
+    val name = active?.name ?: stringResource(CoreRes.string.views_default)
+    val label = if (active != null && picker.views.changed) stringResource(CoreRes.string.views_changed, name) else name
     val description = stringResource(CoreRes.string.views_active, label)
+    val expansion = stringResource(if (open) CoreRes.string.common_expanded else CoreRes.string.common_collapsed)
     Box(modifier) {
-        FilterChip(
-            selected = true,
-            onClick = { open = true },
-            label = { Text(label, Modifier.widthIn(max = 240.dp), maxLines = 1, overflow = TextOverflow.Ellipsis) },
-            modifier = Modifier.testTag("${picker.tag}-views-active").semantics {
-                role = Role.DropdownList
-                contentDescription = description
-            },
-            leadingIcon = { Icon(if (active.whole) Icons.Default.Bookmarks else Icons.Default.Warning, null, Modifier.size(FilterChipDefaults.IconSize)) },
-            trailingIcon = { Icon(Icons.Default.ArrowDropDown, null, Modifier.size(FilterChipDefaults.IconSize)) },
-        )
+        Tip(description) {
+            FilterChip(
+                selected = active != null,
+                onClick = { open = true },
+                label = { Text(label, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                modifier = Modifier.testTag("${picker.tag}-views-action").semantics {
+                    role = Role.DropdownList
+                    contentDescription = description
+                    stateDescription = expansion
+                },
+                leadingIcon = if (active == null || active.whole) null else ({ Icon(Icons.Default.Warning, null, Modifier.size(FilterChipDefaults.IconSize)) }),
+                trailingIcon = { Icon(Icons.Default.ArrowDropDown, null, Modifier.size(FilterChipDefaults.IconSize)) },
+            )
+        }
         SavedViewsMenu(picker, open) { open = false }
     }
 }
-
-/** The saved views as an entry of a bar's overflow menu, in place of [SavedViewsButton] where the quick row has no room for it; [onClick] opens [SavedViewsMenu]. */
-@Composable
-fun SavedViewsItem(picker: SavedViewsPicker, onClick: () -> Unit) = OverflowItem(stringResource(CoreRes.string.views_title), picker.icon, onClick = onClick)
-
-private val SavedViewsPicker.icon: ImageVector get() = if (views.active != null) Icons.Default.Bookmarks else Icons.Outlined.Bookmarks
 
 /** Default, the views of [picker] and what saves and manages them. */
 @Composable
-fun SavedViewsMenu(picker: SavedViewsPicker, open: Boolean, onClose: () -> Unit) {
+private fun SavedViewsMenu(picker: SavedViewsPicker, open: Boolean, onClose: () -> Unit) {
     val views = picker.views
     val active = views.active
     fun act(action: () -> Unit) {

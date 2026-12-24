@@ -23,6 +23,7 @@ expect "docs/testing.md" ""
 expect "README.md
 AGENTS.md
 sharedUI/AGENTS.md
+iosApp/AGENTS.md
 build-logic/AGENTS.md
 .codex/agents/reviewer.toml
 .codex/hooks.json
@@ -31,6 +32,7 @@ expect "scripts/check/docs.sh
 scripts/release/tag.sh
 packaging/flatpak/x.yml
 .github/workflows/nightly.yml
+.github/workflows/ios.yml
 .github/workflows/release.yml
 .github/workflows/pr-agent.yml
 .github/workflows/review.yml
@@ -66,6 +68,7 @@ gradle/libs.versions.toml" "$bl"
 
 # A module, the modules that depend on it, and :architecture for ArchitectureTest
 expect "desktopApp/src/main/kotlin/Main.kt" ":architecture:check :desktopApp:check coverageRatchet"
+expect "iosApp/src/iosMain/kotlin/MainViewController.kt" ":architecture:check coverageRatchet"
 expect "harness/src/main/kotlin/A.kt" ":architecture:check :harness:check coverageRatchet"
 expect "harness/fixtures/fake-channel/manifest.json" ":architecture:check :desktopApp:check :harness:check coverageRatchet"
 expect "androidApp/src/main/AndroidManifest.xml" ":architecture:check :androidApp:check :baselineprofile:check coverageRatchet"

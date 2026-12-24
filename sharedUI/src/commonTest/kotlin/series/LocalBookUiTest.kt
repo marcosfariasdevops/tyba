@@ -92,7 +92,7 @@ class LocalBookUiTest : UiTest() {
         assertTrue(hasNo(hasTestTag("detail-secondary")))
         onNode(hasContentDescription("More options")).performClick()
         waitFor(hasText("Mark as read"))
-        assertTrue(hasNo(hasText("Organize in…")))
+        assertTrue(hasNo(hasText("Organize")))
         onNode(hasText("Mark as read")).performClick()
         waitFor(hasTestTag("detail-primary") and hasText("Read again"))
     }

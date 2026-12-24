@@ -6,7 +6,7 @@ Browse opens on all sources: a content type (Videos, Live, Comics) with the user
 
 - `browse-search`: a query typed in Browse returns the channels and items that match it.
 - `browse-header-search`: on desktop, the header field ("Search your sources", Ctrl K) submits into Browse.
-- `browse-result-menu`: a result's `More` menu offers Play next, Queue, Later, Save, Follow, Hide this channel, Like, Dislike, Mark as watched, Download, Download audio only and Open in browser.
+- `browse-result-menu`: a result's `More` menu offers Play next, Add to queue and Save to Watch later; Download (Video or Audio only), Mark as watched, Save to playlist… and Rate (Like or Dislike); View thumbnail, Go to channel, Hide this channel and Open in browser; and Follow, the list's own action, first.
 - `browse-type`: the type bar offers only the types the sources have; a type's home has its pinned sections as shelves (docs/library.md). Below an expanded window a chip (tag `browse-type-chip`) picks the type from a menu.
 - `browse-sources`: the list of sources (tag `browse-sources`; a row is `browse-source-<key>`) is a pane from an expanded window and a sheet behind the `browse-sources-chip` chip below it: All sources with their number, the pinned ones, then the rest by name.
 - `browse-source-page`: a row of the list or a shelf's source link opens the source's page: a pin in the bar and its sections as chips, one shown at a time as a grid. `See all` on a shelf opens the section's page, where the shelf can be pinned.

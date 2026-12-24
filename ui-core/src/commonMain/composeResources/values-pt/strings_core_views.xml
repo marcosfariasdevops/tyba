@@ -1,5 +1,4 @@
 <resources>
-    <string name="views_title">Visualizações salvas</string>
     <string name="views_default">Padrão</string>
     <string name="views_save_as">Salvar como nova visualização</string>
     <string name="views_save_changes">Salvar alterações em “%1$s”</string>

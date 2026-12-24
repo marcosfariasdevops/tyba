@@ -48,6 +48,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.CardShape
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.SourcedItem
 import io.gitlab.marcosfariasdev.tyba.sharedui.TestHost
 import io.gitlab.marcosfariasdev.tyba.sharedui.UiTest
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.SfwToggle
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Shell
 import io.gitlab.marcosfariasdev.tyba.sharedui.filter.FacetFilters
 import io.gitlab.marcosfariasdev.tyba.sharedui.library.shelfEnv
@@ -287,6 +288,16 @@ class BrowseHomeTest : UiTest() {
     @Test fun onAPhoneTheOverflowHoldsManageShelvesAndView() = theOverflowHoldsManageShelvesAndView(400, testShell())
 
     @Test fun fromMediumTheOverflowHoldsManageShelvesAndViewToo() = theOverflowHoldsManageShelvesAndView(1000, testShell(rail = true))
+
+    @Test fun sfwModeIsTurnedOnFromTheOverflow() = runComposeUiTest {
+        val asked = mutableListOf<Boolean>()
+        setContent { TestHost(testGraph()) { BrowseActions(FeedDensity.AUTO, 400.dp, null, SfwToggle(offered = true), { asked += it }) {} } }
+        openMore()
+        onNodeWithTag("sfw-item").performClick()
+        waitForIdle()
+        assertEquals(listOf(true), asked)
+        onNodeWithTag("sfw-item").assertDoesNotExist()
+    }
 
     @Test fun withNothingToPinOnlyViewIsOffered() = runComposeUiTest(400, 800) {
         setContent { TestHost(testGraph()) { BrowseActions(FeedDensity.AUTO, 400.dp, null) {} } }

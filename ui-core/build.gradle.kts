@@ -6,6 +6,7 @@ plugins {
 // why: #1016, what every UI feature shares (the core and itemdialogs packages, their strings and the flags), split from :sharedUI so an
 // edit in one feature module recompiles that module alone (docs/build-performance.md)
 kotlin {
+    skiaSourceSet()
     sourceSets {
         commonMain.dependencies {
             api(projects.sharedLogic)

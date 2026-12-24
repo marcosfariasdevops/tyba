@@ -252,7 +252,7 @@ internal class Refresh(
                         }
                     }
                     if (prefs.prefValue(SyncOnPref) && prefs.prefValue(SyncType.FEED.onPref)) {
-                        val id = deviceSync.identity().id
+                        val id = deviceSync.deviceId()
                         val now = clock()
                         val onBattery = device.onBattery.value
                         val intervalMillis = prefs.prefValue(BackgroundCheckPref).minutes * 60_000

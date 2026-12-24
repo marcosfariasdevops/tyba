@@ -23,7 +23,6 @@ import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyGridScope
 import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.MoreVert
@@ -31,7 +30,6 @@ import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -65,17 +63,20 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.CardShape
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.progress
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.ScoreScale
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.BadgeBox
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.BadgeIcon
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.BadgeText
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ContextMenuBox
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.IconAction
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalGridMargin
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalShell
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.OnScrim
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.ProgressLine
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SFW_BADGE
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SkeletonLines
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Spacing
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ThumbnailSkeleton
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.atLeastMedium
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.begunFraction
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.masked
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.mediaCorrection
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.sfwBlur
@@ -124,7 +125,7 @@ internal fun WorkGrid(state: LazyGridState, content: LazyGridScope.() -> Unit) {
 
 /** How far a saved work is, as its card tells it. */
 internal sealed interface WorkProgress {
-    /** 0..1 for the bar on the cover; null draws none. */
+    /** 0..1 of the work done, which the card draws a bar for while begun; null where that has no length. */
     val fraction: Float?
 
     data object Finished : WorkProgress {
@@ -191,16 +192,6 @@ private fun progressWords(work: TrackedWork, progress: WorkProgress): String = w
     }
 }
 
-/** A thin bar over a plain track, readable on any cover: Material's gap and stop mark would show the cover through a 4dp line. */
-@Composable
-internal fun CardProgressBar(fraction: Float, modifier: Modifier = Modifier) = LinearProgressIndicator(
-    { fraction },
-    modifier.fillMaxWidth().height(4.dp),
-    trackColor = MaterialTheme.colorScheme.surfaceContainerHighest,
-    gapSize = 0.dp,
-    drawStopIndicator = {},
-)
-
 /** The work's poster in the shape every series has, or the user's own cover ([custom]); [blurred] by the content gate, it says only that it is adult. */
 @Composable
 internal fun WorkPoster(w: TrackedWork, custom: ByteArray?, blurred: Boolean, modifier: Modifier, shape: Shape = MaterialTheme.shapes.medium, overlay: @Composable BoxScope.() -> Unit = {}) {
@@ -216,7 +207,7 @@ internal fun WorkPoster(w: TrackedWork, custom: ByteArray?, blurred: Boolean, mo
 }
 
 /**
- * A saved work in the grid (docs/ui.md): its cover with the score and how far it is drawn on it, its title and the same progress in words. A tap opens the work;
+ * A saved work in the grid (docs/ui.md): its cover with the score and a check once finished, its title, and how far it is in words behind a bar. A tap opens the work;
  * the menu, also on a right click, moves it to another list. [last] is the entry opened last.
  */
 @Composable
@@ -252,15 +243,12 @@ internal fun TrackedCard(w: TrackedWork, last: HistoryEntry?, scale: ScoreScale,
             Column {
                 WorkPoster(w, custom, blurred, Modifier.fillMaxWidth()) {
                     w.score?.let { ScoreBadge(scoreText(it, scale), star = scale != ScoreScale.STARS_5 && scale != ScoreScale.FACES_3, Modifier.align(Alignment.TopEnd)) }
-                    progress.fraction?.let {
-                        // why: a line of the theme's surface around the bar keeps its colour apart from any cover, as a dark bar on a dark cover in the light theme
-                        Box(Modifier.align(Alignment.BottomCenter).padding(start = 7.dp, end = 7.dp, bottom = 5.dp).background(MaterialTheme.colorScheme.surface, CircleShape).padding(1.dp)) { CardProgressBar(it) }
-                    }
+                    if (progress == WorkProgress.Finished) BadgeBox(Modifier.align(Alignment.TopStart).padding(6.dp)) { BadgeIcon(Icons.Default.Check, null) }
                 }
                 Row(Modifier.padding(top = Spacing.sm)) {
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                         Text(if (blurred) w.title.masked() else w.title, Modifier.sfwBlur(blurred), style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                        Text(words, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        ProgressLine(begunFraction(progress.fraction)) { Text(words, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis) }
                     }
                     // why: the 48dp target is centred 12dp inside the card, so it ends in the gap and never covers the next card
                     Box(Modifier.size(width = 24.dp, height = 20.dp), contentAlignment = Alignment.Center) {

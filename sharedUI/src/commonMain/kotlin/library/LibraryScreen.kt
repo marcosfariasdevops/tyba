@@ -64,9 +64,11 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.OverflowAction
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.OverflowItem
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.PLAYED_ALPHA
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SectionBar
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.SectionGroup
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SectionItem
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SeriesRoute
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SfwAction
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.SfwItem
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Sizes
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Spacing
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SwipeToRemove
@@ -157,6 +159,10 @@ internal fun LibraryScreen(
                                     close()
                                     openBookFile()
                                 }
+                                SfwItem(state.sfw) { on ->
+                                    close()
+                                    viewModel.setSfw(on)
+                                }
                             }
                         }
                     }
@@ -209,8 +215,10 @@ private fun SectionList(
                 else -> null
             }
             TrackingListItems(tracked, open, { onSelect(LibrarySection.WORKS) }, onTrack, onTag)
-            LibrarySection.entries.filter { it != LibrarySection.WORKS && it != LibrarySection.TRACKING }.forEach { s ->
-                SectionItem(stringResource(s.label), s.icon, s == selected, { onSelect(s) })
+            SectionGroup {
+                LibrarySection.entries.filter { it != LibrarySection.WORKS && it != LibrarySection.TRACKING }.forEach { s ->
+                    SectionItem(stringResource(s.label), s.icon, s == selected, { onSelect(s) })
+                }
             }
         }
         ListScrollbar(scroll, Modifier.align(Alignment.CenterEnd).fillMaxHeight())

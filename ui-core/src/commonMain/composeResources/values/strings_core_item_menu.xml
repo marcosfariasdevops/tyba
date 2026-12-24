@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="item_mark_played">Mark as played</string>
+    <string name="item_mark_unplayed">Mark as unplayed</string>
+    <string name="item_menu_read_in">Read in</string>
+    <string name="item_menu_watch_in">Watch in</string>
+    <string name="item_menu_listen_in">Listen in</string>
+    <plurals name="item_menu_versions">
+        <item quantity="one">%1$d version</item>
+        <item quantity="other">%1$d versions</item>
+    </plurals>
+    <string name="item_menu_rate">Rate</string>
+    <string name="item_menu_thumbnail">View thumbnail</string>
+    <string name="item_menu_artist">Go to artist</string>
+    <string name="item_menu_author">Go to author</string>
+</resources>

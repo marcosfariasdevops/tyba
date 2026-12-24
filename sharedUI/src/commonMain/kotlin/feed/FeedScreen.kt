@@ -31,10 +31,12 @@ import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Stop
 import androidx.compose.material.icons.filled.TravelExplore
 import androidx.compose.material.icons.filled.VisibilityOff
+import androidx.compose.material.icons.outlined.Ballot
 import androidx.compose.material.icons.outlined.Inventory2
 import androidx.compose.material.icons.outlined.Subscriptions
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearWavyProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -129,10 +131,12 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.MediaEntry
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.MediaGrid
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.OverflowAction
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.OverflowItem
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.OverflowToggle
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.RefreshBox
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ScrollToTopOnReselect
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SettingsSection
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SfwAction
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.SfwItem
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SidePaneBeside
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SidePaneMainOnly
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SidePaneScaffold
@@ -141,11 +145,9 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.SourceRecovery
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Spacing
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Terms
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ViewAction
-import io.gitlab.marcosfariasdev.tyba.sharedui.core.ViewSwitch
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.WorkGroupCard
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.WorkGroupUi
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.atLeastExpanded
-import io.gitlab.marcosfariasdev.tyba.sharedui.core.atLeastMedium
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.barScroll
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.count
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.creatorLine
@@ -175,8 +177,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.filter.FilterEditorPane
 import io.gitlab.marcosfariasdev.tyba.sharedui.filter.FilterEditorSheet
 import io.gitlab.marcosfariasdev.tyba.sharedui.filter.SavedViewNotice
 import io.gitlab.marcosfariasdev.tyba.sharedui.filter.SavedViewsDialogs
-import io.gitlab.marcosfariasdev.tyba.sharedui.filter.SavedViewsItem
-import io.gitlab.marcosfariasdev.tyba.sharedui.filter.SavedViewsMenu
 import io.gitlab.marcosfariasdev.tyba.sharedui.filter.label
 import io.gitlab.marcosfariasdev.tyba.sharedui.filter.rememberFilterTap
 import io.gitlab.marcosfariasdev.tyba.sharedui.filter.rememberSavedViewsPicker
@@ -187,7 +187,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.dlmenu_card_body
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.dlmenu_card_later
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.dlmenu_card_on
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.dlmenu_card_title
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.feed_also_new_hint
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.feed_also_new_show
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.feed_empty_all_watched
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.feed_empty_comics
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.feed_empty_filtered
@@ -211,7 +211,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.music_shelf_back
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.entries_hide
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.entries_show
-import io.gitlab.marcosfariasdev.tyba.uicore.resources.feed_also_new
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.filter_clear
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.nav_feed
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.nav_subscriptions
@@ -256,8 +255,6 @@ internal fun FeedScreen(onPlay: (PlayItem) -> Unit, onOpenSubscriptions: () -> U
     val inbox = state.mode == FeedMode.INBOX
     val saved by viewModel.savedViews.collectAsStateWithLifecycle()
     val views = rememberSavedViewsPicker(saved, viewModel.viewEvents, "feed")
-    // why: on a compact window the button would take a family's room in the quick row
-    val viewsInOverflow = !LocalShell.current.window.atLeastMedium
     // why: read only while the Inbox shows; null until its groups load
     val inboxGroups = if (inbox) viewModel.inboxGroups.collectAsStateWithLifecycle(null).value else null
     // why: a highlight's one work is named only while a group shows its name, so the chip tells nothing the content gate masks
@@ -445,7 +442,19 @@ internal fun FeedScreen(onPlay: (PlayItem) -> Unit, onOpenSubscriptions: () -> U
                                     applied = applied.size,
                                     filtersOpen = filtersOpen,
                                     onToggleFilters = { if (filtersOpen) viewModel.cancelDraft() else viewModel.openEditor() },
-                                    views = views.takeUnless { viewsInOverflow },
+                                    views = views,
+                                    // why: the Inbox is a list of its own, so the View button's layouts belong to Recent
+                                    layout = if (inbox) {
+                                        null
+                                    } else {
+                                        {
+                                            if (comics) {
+                                                ViewAction(LayoutScreen.FEED_COMICS, density, width, viewModel::setComicsDensity)
+                                            } else {
+                                                ViewAction(LayoutScreen.FEED, density, width, viewModel::setDensity)
+                                            }
+                                        }
+                                    },
                                 )
                                 FeedActiveFilters(
                                     applied = applied,
@@ -454,7 +463,6 @@ internal fun FeedScreen(onPlay: (PlayItem) -> Unit, onOpenSubscriptions: () -> U
                                     subscriptions = subs,
                                     onRemove = viewModel::removeApplied,
                                     onClear = viewModel::clearApplied,
-                                    views = views,
                                 )
                                 SavedViewNotice(saved)
                             }
@@ -467,39 +475,31 @@ internal fun FeedScreen(onPlay: (PlayItem) -> Unit, onOpenSubscriptions: () -> U
                 ) {
                     SfwAction(state.sfw, viewModel::setSfw)
                     BarAction(Icons.Outlined.Subscriptions, stringResource(CoreRes.string.nav_subscriptions), onOpenSubscriptions)
-                    // why: touch layouts refresh by pulling and only show Stop while a round runs; a mouse cannot pull
-                    if (refreshing) {
-                        BarAction(Icons.Default.Stop, stringResource(Res.string.feed_stop), viewModel::stopRefresh)
-                    } else if (LocalDesktop.current) {
-                        BarAction(Icons.Default.Refresh, stringResource(Res.string.feed_refresh), ::refresh)
-                    }
-                    // why: the Inbox is a list of its own, so the View button's layouts belong to Recent
-                    if (!inbox) {
-                        // why: a picked media type has no Also new to show or hide
-                        val alsoNewSwitch: @Composable () -> Unit = {
-                            if (!state.kind.isFamily) ViewSwitch(stringResource(CoreRes.string.feed_also_new), stringResource(Res.string.feed_also_new_hint), state.alsoNew, Modifier.testTag("feed-also-new-switch"), viewModel::showAlsoNew)
-                        }
-                        if (comics) {
-                            ViewAction(LayoutScreen.FEED_COMICS, density, width, viewModel::setComicsDensity, alsoNewSwitch)
-                        } else {
-                            ViewAction(LayoutScreen.FEED, density, width, viewModel::setDensity, alsoNewSwitch)
-                        }
-                    }
-                    Box {
-                        var viewsOpen by remember { mutableStateOf(false) }
-                        OverflowAction { close ->
-                            if (viewsInOverflow && !subs.isNullOrEmpty()) {
-                                SavedViewsItem(views) {
-                                    close()
-                                    viewsOpen = true
-                                }
-                            }
-                            OverflowItem(stringResource(Res.string.feed_refresh_all), Icons.Default.Refresh, enabled = !refreshing) {
+                    if (refreshing) BarAction(Icons.Default.Stop, stringResource(Res.string.feed_stop), viewModel::stopRefresh)
+                    OverflowAction { close ->
+                        // why: a pull refreshes what is due, and a mouse cannot pull; the desktop's shortcut refreshes all
+                        if (LocalDesktop.current) {
+                            OverflowItem(stringResource(Res.string.feed_refresh), Icons.Default.Refresh, enabled = !refreshing) {
                                 close()
-                                refresh(RefreshMode.ALL)
+                                refresh()
                             }
                         }
-                        SavedViewsMenu(views, viewsOpen) { viewsOpen = false }
+                        OverflowItem(stringResource(Res.string.feed_refresh_all), Icons.Default.Refresh, enabled = !refreshing) {
+                            close()
+                            refresh(RefreshMode.ALL)
+                        }
+                        SfwItem(state.sfw) { on ->
+                            close()
+                            viewModel.setSfw(on)
+                        }
+                        // why: Also new belongs to Recent, and a picked media type has none to show or hide
+                        if (!inbox && !state.kind.isFamily) {
+                            HorizontalDivider()
+                            OverflowToggle(stringResource(Res.string.feed_also_new_show), Icons.Outlined.Ballot, state.alsoNew, Modifier.testTag("feed-also-new-switch")) { on ->
+                                close()
+                                viewModel.showAlsoNew(on)
+                            }
+                        }
                     }
                 }
                 RefreshStrips(viewModel.updates, installed) { shell.nav.openSettings(SettingsSection.UPDATES_SMART) }

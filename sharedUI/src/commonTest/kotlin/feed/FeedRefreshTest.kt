@@ -6,9 +6,11 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.hasAnySibling
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.FeedItem
@@ -66,13 +68,24 @@ class FeedRefreshTest : UiTest() {
         runBlocking { db.subscriptions().insertIgnore(listOf(Subscription(RSS_SOURCE, "https://h/bad", "Bad"))) }
         var shown by mutableStateOf(true)
         setContent { TestHost(lib, desktop = true) { if (shown) FeedScreen({}, onOpenSubscriptions = {}) } }
-        onNodeWithContentDescription("Refresh").performClick()
+        onNodeWithContentDescription("Refresh").assertDoesNotExist()
+        onNodeWithContentDescription("More options").performClick()
+        // why: the empty list has a Refresh button of its own
+        onNode(hasText("Refresh") and hasAnySibling(hasText("Refresh all"))).performClick()
         waitUntil(timeoutMillis = 15_000) { lib.feed.updates.value.running }
+        waitUntil(timeoutMillis = 15_000) { onAllNodesWithContentDescription("Stop").fetchSemanticsNodes().isNotEmpty() }
         shown = false
         waitForIdle()
         gate.complete(Unit)
         waitUntil(timeoutMillis = 15_000) { !lib.feed.updates.value.running }
         assertNotNull(runBlocking { db.subscriptions().list().single().lastRefreshMillis }, "the round stored its result")
+    }
+
+    @Test fun onATouchDeviceTheOverflowLeavesRefreshToThePull() = runComposeUiTest {
+        setContent { TestHost(lib) { FeedScreen({}, onOpenSubscriptions = {}) } }
+        onNodeWithContentDescription("More options").performClick()
+        onNodeWithText("Refresh all").assertExists()
+        onNodeWithText("Refresh").assertDoesNotExist()
     }
 
     @Test fun todayFollowsTheLibraryClockPastMidnight() = runComposeUiTest {
