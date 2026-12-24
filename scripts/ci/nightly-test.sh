@@ -137,6 +137,8 @@ cd "$GH_RUN" || exit 1
 attempt=$(cat attempt)
 case "$*" in
     "api -X POST repos/owner/repo/actions/runs/42/rerun-failed-jobs")
+        # the first request to repeat an attempt fails
+        [ -e "refused.$attempt" ] || { touch "refused.$attempt"; exit 1; }
         echo again >> calls
         echo $((attempt + 1)) > attempt
         # the looks after a repeat: the old attempt still, a failed request, a running attempt
