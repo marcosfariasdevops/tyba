@@ -56,8 +56,9 @@ fun edgeButtons(hovered: Boolean, canBack: Boolean, canForward: Boolean): Pair<B
 // why: one viewport, so the next unseen card lands at the start.
 fun pageDistance(viewportPx: Int): Float = viewportPx.toFloat()
 
+/** Lets a mouse scroll the row [content] of [state] by wheel, drag and, unless [buttons] is false because they would cover a short row, the buttons at its edges. */
 @Composable
-fun HorizontalScrollFrame(state: ScrollableState, modifier: Modifier = Modifier, content: @Composable () -> Unit) {
+fun HorizontalScrollFrame(state: ScrollableState, modifier: Modifier = Modifier, buttons: Boolean = true, content: @Composable () -> Unit) {
     val interaction = remember { MutableInteractionSource() }
     val hovered by interaction.collectIsHoveredAsState()
     var width by remember { mutableIntStateOf(0) }
@@ -112,7 +113,7 @@ fun HorizontalScrollFrame(state: ScrollableState, modifier: Modifier = Modifier,
         },
     ) {
         content()
-        val (back, forward) = edgeButtons(hovered, state.canScrollBackward, state.canScrollForward)
+        val (back, forward) = edgeButtons(hovered && buttons, state.canScrollBackward, state.canScrollForward)
         if (back) {
             Box(Modifier.align(Alignment.CenterStart).padding(horizontal = Spacing.xs)) {
                 Tip(stringResource(CoreRes.string.row_scroll_back)) {

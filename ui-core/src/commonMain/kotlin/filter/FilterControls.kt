@@ -216,7 +216,8 @@ private fun ViewsRow(views: @Composable () -> Unit, two: @Composable () -> Unit,
 @Composable
 private fun ScrollingChips(chips: List<RowChip>) {
     val state = rememberScrollState()
-    HorizontalScrollFrame(state) {
+    // why: the room is about two chips, which the buttons at the edges would cover
+    HorizontalScrollFrame(state, buttons = false) {
         Row(Modifier.horizontalScroll(state), Arrangement.spacedBy(Spacing.sm), Alignment.CenterVertically) {
             chips.forEach { chip ->
                 key(chip.key) {
