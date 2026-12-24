@@ -169,7 +169,7 @@ fun FilterQuickRow(
                 offered.firstOrNull()?.let { MediaChip(stringResource(it.label), false, "") {} }
             }
         }
-        ViewsRow(views, two, media, buttons, modifier)
+        ViewsRow(views, two, media, buttons, divided = showMedia, modifier)
     }
 }
 
@@ -181,15 +181,15 @@ private val ViewsChipMin = 96.dp
 
 /**
  * The quick row of a list with saved views: their chip, a divider, the [media] chips in what is left and the [buttons]. The chip of the [views] takes at most a
- * third of the row, and no more than leaves room for [two] media chips.
+ * third of the row, and no more than leaves room for [two] media chips. The divider shows only while [divided]: a list with no media to choose between has nothing after it.
  */
 @Composable
-private fun ViewsRow(views: @Composable () -> Unit, two: @Composable () -> Unit, media: @Composable () -> Unit, buttons: @Composable () -> Unit, modifier: Modifier = Modifier) {
+private fun ViewsRow(views: @Composable () -> Unit, two: @Composable () -> Unit, media: @Composable () -> Unit, buttons: @Composable () -> Unit, divided: Boolean, modifier: Modifier = Modifier) {
     val roomy = LocalShell.current.window.atLeastMedium
     val margin = LocalGridMargin.current
     // why: a compact window's Filters is an icon button, whose touch target reaches past what it draws, and a phone's row needs that room
     val padding = modifier.fillMaxWidth().padding(start = margin, end = if (roomy) margin else margin - Spacing.xs)
-    val divider: @Composable () -> Unit = { VerticalDivider(Modifier.padding(horizontal = if (roomy) Spacing.sm else Spacing.xs).height(Spacing.xl)) }
+    val divider: @Composable () -> Unit = { if (divided) VerticalDivider(Modifier.testTag("views-divider").padding(horizontal = if (roomy) Spacing.sm else Spacing.xs).height(Spacing.xl)) }
     // why: measured and never placed, as OverflowChipRow measures its own chips
     val probe: @Composable () -> Unit = { Row(Modifier.clearAndSetSemantics {}, Arrangement.spacedBy(Spacing.sm)) { two() } }
     Layout(listOf(views, divider, probe, media, buttons), padding) { (first, line, kept, rest, end), constraints ->
