@@ -53,6 +53,7 @@ fun playerDetail(n: NowPlaying, onSeek: (Long) -> Unit, text: LocalizedText? = n
             title = text?.title ?: rememberBranded(item).title,
             source = item.source,
             rating = n.contentRating,
+            creatorId = item.creatorId,
             ratingPending = d == null && n.error == null && item.contentRating == null,
             sourceName = host.sourceName(),
             creators = creators,

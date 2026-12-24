@@ -17,6 +17,7 @@ import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.PublicOff
 import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.Storage
 import androidx.compose.material.icons.filled.VerifiedUser
 import androidx.compose.material.icons.filled.VideocamOff
 import androidx.compose.material.icons.outlined.Info
@@ -51,6 +52,8 @@ import io.gitlab.marcosfariasdev.tyba.featureplayer.resources.player_error_age_h
 import io.gitlab.marcosfariasdev.tyba.featureplayer.resources.player_error_bot
 import io.gitlab.marcosfariasdev.tyba.featureplayer.resources.player_error_bot_hint
 import io.gitlab.marcosfariasdev.tyba.featureplayer.resources.player_error_details
+import io.gitlab.marcosfariasdev.tyba.featureplayer.resources.player_error_disk
+import io.gitlab.marcosfariasdev.tyba.featureplayer.resources.player_error_disk_hint
 import io.gitlab.marcosfariasdev.tyba.featureplayer.resources.player_error_hide_details
 import io.gitlab.marcosfariasdev.tyba.featureplayer.resources.player_error_members
 import io.gitlab.marcosfariasdev.tyba.featureplayer.resources.player_error_network
@@ -58,9 +61,17 @@ import io.gitlab.marcosfariasdev.tyba.featureplayer.resources.player_error_netwo
 import io.gitlab.marcosfariasdev.tyba.featureplayer.resources.player_error_other
 import io.gitlab.marcosfariasdev.tyba.featureplayer.resources.player_error_region
 import io.gitlab.marcosfariasdev.tyba.featureplayer.resources.player_error_region_hint
+import io.gitlab.marcosfariasdev.tyba.featureplayer.resources.player_error_telegram_account
+import io.gitlab.marcosfariasdev.tyba.featureplayer.resources.player_error_telegram_account_hint
+import io.gitlab.marcosfariasdev.tyba.featureplayer.resources.player_error_telegram_pause
+import io.gitlab.marcosfariasdev.tyba.featureplayer.resources.player_error_telegram_pause_hint
 import io.gitlab.marcosfariasdev.tyba.featureplayer.resources.player_error_unavailable
 import io.gitlab.marcosfariasdev.tyba.featureplayer.resources.player_error_unavailable_hint
 import io.gitlab.marcosfariasdev.tyba.featureplayer.resources.player_retry
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.telegram.TelegramException
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.telegram.TelegramGoneException
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.telegram.TelegramRefusal
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.telegram.TelegramSignedOutException
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Spacing
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Tip
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.openWeb
@@ -69,8 +80,8 @@ import io.gitlab.marcosfariasdev.tyba.uicore.resources.feed_open_in_browser
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
 
-/** What kind of failure a playback error is, read from the source's message. */
-enum class PlaybackProblem { AGE, BOT_CHECK, MEMBERS, REGION, UNAVAILABLE, NETWORK, OTHER }
+/** What kind of failure a playback error is, told by its cause or read from the source's message. */
+enum class PlaybackProblem { AGE, BOT_CHECK, MEMBERS, REGION, UNAVAILABLE, NETWORK, DISK, TELEGRAM_ACCOUNT, TELEGRAM_PAUSE, OTHER }
 
 // why: sources only give a message; the first kind whose words appear wins, so "Sign in to confirm your age" reads as AGE and "Video unavailable. … in your country" as REGION
 private val PROBLEM_WORDS = listOf(
@@ -84,6 +95,22 @@ private val PROBLEM_WORDS = listOf(
 
 /** The source's message without the script's stack lines or a leading "Error: ". */
 fun errorDetails(error: String): String = error.lineSequence().filterNot { it.trimStart().startsWith("at ") }.joinToString("\n").trim().removePrefix("Error: ").trim()
+
+/** The kind of a failure the app itself knows; null for one that only its message tells. */
+fun playbackProblem(cause: Throwable?): PlaybackProblem? = when (cause) {
+    is TelegramGoneException -> PlaybackProblem.UNAVAILABLE
+
+    is TelegramSignedOutException -> PlaybackProblem.TELEGRAM_ACCOUNT
+
+    is TelegramException -> when (cause.refusal) {
+        TelegramRefusal.Full -> PlaybackProblem.DISK
+        TelegramRefusal.NoAnswer -> PlaybackProblem.NETWORK
+        is TelegramRefusal.TooMany -> PlaybackProblem.TELEGRAM_PAUSE
+        else -> null
+    }
+
+    else -> null
+}
 
 /** The kind of [error]; a members-only item that fails is [PlaybackProblem.MEMBERS] unless the message says something more specific. */
 fun playbackProblem(error: String, membersOnly: Boolean = false): PlaybackProblem {
@@ -101,6 +128,9 @@ private fun PlaybackProblem.text() = when (this) {
     PlaybackProblem.REGION -> ProblemText(Icons.Default.PublicOff, PlayerRes.string.player_error_region, PlayerRes.string.player_error_region_hint)
     PlaybackProblem.UNAVAILABLE -> ProblemText(Icons.Default.VideocamOff, PlayerRes.string.player_error_unavailable, PlayerRes.string.player_error_unavailable_hint)
     PlaybackProblem.NETWORK -> ProblemText(Icons.Default.CloudOff, PlayerRes.string.player_error_network, PlayerRes.string.player_error_network_hint)
+    PlaybackProblem.DISK -> ProblemText(Icons.Default.Storage, PlayerRes.string.player_error_disk, PlayerRes.string.player_error_disk_hint)
+    PlaybackProblem.TELEGRAM_ACCOUNT -> ProblemText(Icons.Default.CloudOff, PlayerRes.string.player_error_telegram_account, PlayerRes.string.player_error_telegram_account_hint)
+    PlaybackProblem.TELEGRAM_PAUSE -> ProblemText(Icons.Default.CloudOff, PlayerRes.string.player_error_telegram_pause, PlayerRes.string.player_error_telegram_pause_hint)
     PlaybackProblem.OTHER -> ProblemText(Icons.Default.ErrorOutline, PlayerRes.string.player_error_other, null)
 }
 
@@ -109,8 +139,8 @@ private fun PlaybackProblem.text() = when (this) {
  * and retry and open-in-browser. A short area (a phone's inline player) keeps the title and the buttons only.
  */
 @Composable
-fun PlaybackError(error: String, membersOnly: Boolean, url: String, onRetry: () -> Unit, modifier: Modifier = Modifier, ink: Color = Color.White) {
-    val problem = playbackProblem(error, membersOnly)
+fun PlaybackError(error: String, membersOnly: Boolean, url: String, onRetry: () -> Unit, modifier: Modifier = Modifier, ink: Color = Color.White, cause: Throwable? = null) {
+    val problem = playbackProblem(cause) ?: playbackProblem(error, membersOnly)
     val text = problem.text()
     var details by remember(error) { mutableStateOf(false) }
     val uri = LocalUriHandler.current

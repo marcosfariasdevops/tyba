@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="player_arrival_starting">Começando</string>
+    <string name="player_arrival_waiting">Esperando mais do arquivo</string>
+    <string name="player_arrival_looking">Procurando quem compartilha isto</string>
+    <string name="player_arrival_wifi">Esperando o Wi-Fi</string>
+    <string name="player_arrival_route">Esperando um proxy ou o túnel</string>
+    <string name="player_arrival_tunnel">Esperando o túnel conectar</string>
+    <string name="player_arrival_people_speed">%1$s · %2$s</string>
+    <plurals name="player_arrival_people">
+        <item quantity="one">%1$d pessoa</item>
+        <item quantity="other">%1$d pessoas</item>
+    </plurals>
+    <string name="player_error_disk">Sem espaço neste dispositivo</string>
+    <string name="player_error_disk_hint">Não foi possível guardar o arquivo enquanto ele chegava. Libere espaço e tente de novo.</string>
+</resources>

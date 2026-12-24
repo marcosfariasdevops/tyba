@@ -10,6 +10,7 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.Post
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Series
 import io.gitlab.marcosfariasdev.tyba.extensionapi.normalizedExternalIds
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.LOCAL_SOURCE
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.ResolvedMedia
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
@@ -59,6 +60,12 @@ public interface BuiltInSources {
      * A call must end by itself: no limit is set on it here.
      */
     public suspend fun open(sourceId: String?): ExtensionRuntime?
+
+    /**
+     * What plays [itemId] when it reaches the players through the app rather than from an address of its own: the caller closes
+     * [ResolvedMedia.arriving]. Null when it plays as a source's streams do, through [open]. It is never asked for a download.
+     */
+    public suspend fun play(itemId: String): ResolvedMedia? = null
 }
 
 /** The registered [BuiltInSources], by id. */
@@ -81,6 +88,9 @@ public class BuiltInSourceRegistry internal constructor(
 
     /** Whether the pages of [source], an id or a [sourceKey], may be stored; an extension's always. */
     internal fun keepsPages(source: String): Boolean = byId[parseSourceKey(source).first]?.keepsPages != false
+
+    /** See [BuiltInSources.play]; null too for a [source] that is not here now. */
+    internal suspend fun play(source: String, itemId: String): ResolvedMedia? = parseSourceKey(source).first.let { id -> if (of(id).isEmpty()) null else byId.getValue(id).play(itemId) }
 
     /** Opens [sourceId] of [id]; null when it is not there now. */
     internal suspend fun open(id: String, sourceId: String?): ExtensionRuntime? = if (of(id).pick(sourceId) == null) null else byId.getValue(id).open(sourceId)

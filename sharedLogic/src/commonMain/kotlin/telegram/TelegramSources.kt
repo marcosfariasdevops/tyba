@@ -13,6 +13,9 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.BrowseSource
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.BuiltInSources
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ExtensionRuntime
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.effectiveRating
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.FileServer
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.ResolvedMedia
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
@@ -37,7 +40,8 @@ private const val CHANNEL_LINK_OFFSET = 1_000_000_000_000L
 private const val PICTURE_SCHEME = "tyba-telegram://"
 private const val LONG_CAPTION = 120
 
-private val CAPABILITIES = setOf(Capability.SEARCH, Capability.FEED, Capability.CREATOR, Capability.DETAIL)
+private val CAPABILITIES = setOf(Capability.SEARCH, Capability.FEED, Capability.CREATOR, Capability.DETAIL, Capability.STREAMS)
+private val PLAYED = setOf(ContentType.VIDEO, ContentType.MUSIC, ContentType.AUDIOBOOK)
 private val VIDEO_FILES = setOf("mp4", "m4v", "mkv", "webm", "mov", "avi", "ts", "m2ts", "mpg", "mpeg", "wmv", "flv", "3gp", "ogv")
 private val AUDIO_FILES = setOf("mp3", "m4a", "flac", "ogg", "oga", "opus", "wav", "aac", "wma", "aiff", "ape", "mka")
 private val BOOK_FILES = setOf("epub", "fb2", "md", "txt")
@@ -46,7 +50,15 @@ private val BOOK_FILES = setOf("epub", "fb2", "md", "txt")
 public class TelegramGoneException(message: String) : IOException(message)
 
 /** The picked channels as sources of the app (ADR 0029): each is one source and one creator, and an item is one message with media. */
-public class TelegramSources(private val telegram: Telegram) : BuiltInSources {
+public class TelegramSources(
+    private val telegram: Telegram,
+    /** Null where the platform has none, and then nothing plays. */
+    server: FileServer?,
+    /** [BackgroundScope][io.gitlab.marcosfariasdev.tyba.sharedlogic.core.BackgroundScope]. */
+    scope: CoroutineScope,
+) : BuiltInSources {
+    private val playback = server?.let { TelegramPlayback(telegram, it, scope) }
+
     override val id: String = TELEGRAM_SOURCE
 
     override val sources: Flow<List<BrowseSource>> = telegram.picks.map { picks ->
@@ -55,6 +67,9 @@ public class TelegramSources(private val telegram: Telegram) : BuiltInSources {
 
     // why: stored pages would outlive a channel taken out, a changed content type and a sign-out, and travel to the paired devices (ADR 0029)
     override val keepsPages: Boolean get() = false
+
+    /** A video or a sound; a book is opened by its reader. */
+    override suspend fun play(itemId: String): ResolvedMedia? = playback?.let { TelegramRuntime(telegram, telegram.picks.first(), null).play(itemId, it) }
 
     override suspend fun open(sourceId: String?): ExtensionRuntime = TelegramRuntime(telegram, telegram.picks.first(), sourceId)
 }
@@ -81,11 +96,19 @@ private class TelegramRuntime(private val telegram: Telegram, private val picks:
 
     override suspend fun uploads(creatorId: String, cursor: String?): Page<Item> = mixed(chosen(creatorId), TelegramMediaKind.entries, "", cursor)
 
-    override suspend fun detail(id: String): Detail {
+    override suspend fun detail(id: String): Detail = message(id).let { (pick, media) -> media.detail(pick) }
+
+    suspend fun play(id: String, playback: TelegramPlayback): ResolvedMedia {
+        val (pick, media) = message(id)
+        val type = media.typeIn(pick.content)
+        if (media.files.isEmpty() || type !in PLAYED) throw IOException("Nothing in this Telegram message can be played")
+        return playback.open(media, media.detail(pick), sound = type != ContentType.VIDEO)
+    }
+
+    private suspend fun message(id: String): Pair<TelegramPick, TelegramMedia> {
         val (channel, message) = messageOf(id) ?: throw TelegramGoneException("Not a Telegram message")
         val pick = chosen(channel.toString())
-        val media = reading { telegram.media(channel, message) } ?: throw TelegramGoneException("This message was deleted from its Telegram channel")
-        return Detail(media.toItem(pick), description = media.caption.ifBlank { null })
+        return pick to (reading { telegram.media(channel, message) } ?: throw TelegramGoneException("This message was deleted from its Telegram channel"))
     }
 
     /** The newest messages of [kinds] before [cursor], in one list. Telegram lists one kind at a time, so each is asked from the same place. */
@@ -153,6 +176,8 @@ private fun TelegramMedia.typeIn(content: TelegramContent): ContentType? {
         else -> null
     }
 }
+
+private fun TelegramMedia.detail(pick: TelegramPick) = Detail(toItem(pick), description = caption.ifBlank { null })
 
 private fun TelegramMedia.toItem(pick: TelegramPick): Item {
     val type = typeIn(pick.content)

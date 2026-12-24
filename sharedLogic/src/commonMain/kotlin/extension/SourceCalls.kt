@@ -28,6 +28,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TextVariantDao
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TextVariantKind
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TybaDatabase
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.locale.deviceLanguageTag
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.ResolvedMedia
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefStore
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SourceRelay
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.titles.TitlesReload
@@ -255,6 +256,9 @@ public class SourceCalls internal constructor(
 
     /** [headers] plus the missing allowlisted WebView session headers for [source]'s requests to [urls]; explicit values win. */
     internal suspend fun webViewHeaders(source: String?, headers: Map<String, String>, urls: Collection<String>): Map<String, String> = extensions.mergeWebViewSessionHeaders(source, headers, urls)
+
+    /** See [BuiltInSources.play]; null for an extension's item. */
+    internal suspend fun play(source: String, itemId: String): ResolvedMedia? = if (isBuiltInSource(source)) builtIns.play(source, itemId) else null
 
     /** [streams] with the missing allowlisted WebView session player headers for [source]'s stream and subtitle URLs. */
     internal suspend fun streamsWithWebViewHeaders(source: String?, streams: Streams): Streams = extensions.streamsWithWebViewSessionHeaders(source, streams)

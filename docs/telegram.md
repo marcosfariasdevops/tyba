@@ -52,7 +52,7 @@ stateDiagram-v2
 - Neither enters a log, a crash report or diagnostics, and nor do phone numbers, codes, channel names or messages.
 - On a device with no secret store both keys are plain text, and the app says so before sign-in. Where the store is there but does not answer, neither is kept, and the app says that instead ([ADR 0023](adr/0023-secrets-sealed-at-rest.md)).
 - TDLib keeps no list of the account's chats between runs, since it would hold the channels the person did not pick.
-- TDLib does not encrypt the media it caches. Each run starts by cutting the cache to 1 GB and to what was used in the last 7 days, and signing out clears it.
+- TDLib does not encrypt the media it caches. Each run starts by cutting this cache to 1 GB and to what was used in the last 7 days, and signing out clears it.
 
 ## Connecting
 
@@ -77,11 +77,21 @@ Settings › Integrations & trackers › Telegram, in `sharedUI`'s `telegram/`. 
 - An item is one message with a video, a sound or a file. Its title is the caption's first line, else the file's name; a sound's own tags come before its caption. Text alone is left out, and so are pictures.
 - The message and the file's extension say what an item opens as; the content type the person chose decides the unclear ones, such as a ZIP of a comic. A file that nothing in the app opens is listed as unavailable.
 - Telegram lists one kind of media at a time, so the newest list asks for each kind and merges them by message number. A search asks within that channel only.
-- Every item is rated by the channel's audience, and at least as adult where Telegram marks the message as sensitive. A channel's own page goes by its own audience (`ContentGate.creatorRating`), not by the most adult channel's. A stored item counts at least as its channel does now, so a channel set to adult later is hidden everywhere.
+- Every item is rated by the channel's audience, and at least as adult where Telegram marks the message as sensitive. A channel's own page goes by its own audience (`ContentGate.creatorRating`), not by the most adult channel's. A stored item counts at least as its channel does now, so a channel set to adult later hides what was saved from it too, on this device and while the channel is picked and the account signed in.
 - Lists, channel pages and names are not cached on disk (`BuiltInSources.keepsPages`), so none outlives a channel that was taken out or reaches a paired device. What the person saves, follows or plays is stored and synced as from any source.
 - Telegram opens no channel by its id alone. A new run reads the account's chat list in parts of 100 until it meets the channel, and keeps none of it.
 - A picture has a `tyba-telegram:` URL, which the image loader asks `Telegram` for (`TelegramPictures`), so the data saver holds for it. It loads only for a picked channel.
 - A channel that was left, made private or taken out of the choice, and a deleted message, say that they are gone.
+
+## Playing
+
+A video or a sound plays while it arrives, without a copy in Downloads. `TelegramPlayback` gives each quality an address of the `FileServer` ([player](player.md)), and `TelegramArrival` reads that file for it.
+
+- Only what plays is asked for: 16 MB from where the player reads, and the next part once half of it is used. A seek stops the old request and starts one at the new place, so a file above 2 GB opens as fast as a small one.
+- The qualities are the file as it was sent and the smaller versions Telegram made, H.264 first, one for each height. They are single files to the player, so its quality menu works as for any source.
+- What names a file to Telegram expires. A refusal looks the message up again and goes on from the same byte, three times in a row at most. A lost connection is waited for, and the player says so.
+- A full disk, a deleted message, a channel that is gone, a session that ended and a pause Telegram asks for longer than a minute stop the item, and the player says which one it was.
+- The bytes stay in TDLib's cache, unencrypted, so a video watched to its end may be whole on this device. The cache is cut once nothing plays, too.
 
 ## Network
 
