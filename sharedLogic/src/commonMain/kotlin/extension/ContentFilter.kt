@@ -2,6 +2,7 @@ package io.gitlab.marcosfariasdev.tyba.sharedlogic.extension
 
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Audience
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentRating
+import io.gitlab.marcosfariasdev.tyba.extensionapi.Item
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Manifest
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.ItemRow
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.Pref
@@ -171,9 +172,13 @@ public data class ContentFilter(
         if (ratingOf(item) > maxRating) return false
         val isEntry = item["entry"].let { it != null && it !is JsonNull } || item["episode"].let { it != null && it !is JsonNull }
         val language = (item["language"] as? JsonPrimitive)?.takeIf { it.isString }?.content
-        if (isEntry && language != null && readingLanguages.isNotEmpty()) return readingLanguages.any { languageCovers(it, language) }
-        return true
+        return !isEntry || reads(language)
     }
+
+    /** The same rules for an item a built-in source made, which never was JSON. */
+    internal fun keeps(item: Item): Boolean = effectiveRating(item.contentRating, audience) <= maxRating && (item.entry == null || reads(item.language))
+
+    private fun reads(language: String?): Boolean = language == null || readingLanguages.isEmpty() || readingLanguages.any { languageCovers(it, language) }
 }
 
 // why: an item is the only listed object with all of id, type, title and url; sections, comments and streams lack one of them
