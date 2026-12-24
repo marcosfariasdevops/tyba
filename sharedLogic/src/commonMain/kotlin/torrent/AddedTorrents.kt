@@ -156,7 +156,7 @@ public class AddedTorrents(
     public suspend fun remove(id: String) {
         lock.withLock { running.remove(id) }?.cancel()
         searches.update { it - id }
-        val frame = db.torrents().get(id)?.frame
+        val frame = db.torrents().frame(id)
         val cover = db.customCovers().observe(TORRENT_SOURCE, id).first()?.image
         // why: a cover the person chose stays, as for any work of the history or the library
         if (frame != null && frame == cover?.toByteString()?.sha256()?.hex()) db.customCovers().delete(TORRENT_SOURCE, id)

@@ -47,6 +47,13 @@ public interface TorrentDao {
     @Query("UPDATE torrents SET files = :files WHERE id = :id")
     public suspend fun setFiles(id: String, files: String)
 
+    /** Whether the torrent is here and neither had a frame as its cover nor has another cover; [source] is the one of its covers. */
+    @Query("SELECT EXISTS(SELECT 1 FROM torrents WHERE id = :id AND frame IS NULL) AND NOT EXISTS(SELECT 1 FROM custom_covers WHERE source = :source AND refId = :id)")
+    public suspend fun wantsFrame(id: String, source: String): Boolean
+
+    @Query("SELECT frame FROM torrents WHERE id = :id")
+    public suspend fun frame(id: String): String?
+
     @Query("UPDATE torrents SET frame = :frame WHERE id = :id")
     public suspend fun setFrame(id: String, frame: String)
 
