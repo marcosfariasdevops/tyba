@@ -234,6 +234,8 @@ fun HudTopChrome(
     narrow: Boolean,
     /** A phone on its side, which has no room for the item's actions and picture-in-picture. */
     sideways: Boolean,
+    /** The item's actions fit beside the title. */
+    actions: Boolean,
     failed: Boolean,
     showLock: Boolean,
     panelOpen: Boolean,
@@ -270,7 +272,7 @@ fun HudTopChrome(
                 if (!failed) pickers()
             } else if (!failed) {
                 Row(Modifier.floats(CircleShape).padding(Spacing.xs), verticalAlignment = Alignment.CenterVertically) {
-                    if (fullscreen && !sideways) PlayerActions(n, compact = true)
+                    if (fullscreen && actions) PlayerActions(n, compact = true)
                     if (lockShown) lock()
                     if (fullscreen && !n.audioOnly) AspectRatioButton(scale, on.onCycleScale)
                     if (!sideways && !n.audioOnly) BarButton(Icons.Default.PictureInPictureAlt, stringResource(PlayerRes.string.player_pip), on.onPip)

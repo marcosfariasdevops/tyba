@@ -897,7 +897,7 @@ private fun Controls(
             val togglePanel = { if (lists) onToggleDrawer(lastDrawerTab.takeIf { it != PlayerDrawerTab.CHAPTERS || chapters.isNotEmpty() } ?: PlayerDrawerTab.QUEUE) else onPanel() }
             val scales = VideoScaleMode.entries.associateWith { scaleModeLabel(it) }
             HudTopChrome(
-                n, c.videoScaleMode, fullscreen, narrow, sideways, failed, showLock,
+                n, c.videoScaleMode, fullscreen, narrow, sideways, actions = !sideways && maxWidth >= TITLE_AND_ACTIONS, failed, showLock,
                 panelOpen = listOpen,
                 on = HudTopActions(onCollapse, onLock, onCycleScale = { onFeedback(scales.getValue(controller.cycleVideoScaleMode())) }, onPip, togglePanel),
                 pickers = pickers,
@@ -923,6 +923,9 @@ private fun Controls(
         }
     }
 }
+
+/** The least width where the top row holds the title, the item's actions and the window's tools. */
+private val TITLE_AND_ACTIONS = 760.dp
 
 /** The video's options by what they change (docs/player.md). A null action has no row here: another control has it, or the window cannot do it. */
 @Composable
