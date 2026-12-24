@@ -13,6 +13,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.diagnostics.Diagnostics
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.DownloadManager
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.watchPlayback
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.lock.AppLock
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.DarwinNetworkEngine
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.NetworkEngine
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.startAppNetwork
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.PlayerController
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncHost
@@ -34,6 +36,9 @@ import kotlin.concurrent.Volatile
 import kotlin.experimental.ExperimentalNativeApi
 import kotlin.native.setUnhandledExceptionHook
 
+// why: chosen before the graph is built, since the extension proof counts what its clients do
+private var network: NetworkEngine.Factory = DarwinNetworkEngine
+
 // why: per process, so the graph is built once whatever iOS does with the view controller
 private val lock: AppLock by lazy(::start)
 
@@ -49,6 +54,17 @@ public fun MainViewController(): UIViewController {
 @Suppress("FunctionName", "ktlint:standard:function-naming")
 public fun PlayerProofViewController(url: String): UIViewController = lock.let { proofScreen(KoinPlatform.getKoin().get(), url) }
 
+/**
+ * Installs the first of [ids] (separated by commas) that answers a search, and asks for each address of [refused], for a debug build's proof
+ * that extensions work and stay off the local network (`TybaApp.swift`).
+ */
+@Suppress("FunctionName", "ktlint:standard:function-naming")
+public fun ExtensionProofViewController(ids: String, refused: String): UIViewController {
+    val traffic = ProofTraffic()
+    network = DarwinNetworkEngine.watchedBy(traffic)
+    return lock.let { extensionProofScreen(KoinPlatform.getKoin(), traffic, ids.split(','), refused.split(',')) }
+}
+
 @Volatile private var knownVersion = "unknown"
 
 /** Starts the app's graph and what runs beside the screen, as the desktop's `main` does; returns the app lock. */
@@ -57,7 +73,7 @@ private fun start(): AppLock {
     val version = scope.async { appVersion().also { knownVersion = it } }
     val device = UIDevice.currentDevice
     reportUncaught(CrashReports.open(dataDir()) { CrashEnvironment(knownVersion, "${device.systemName} ${device.systemVersion}", device.model) })
-    val koin = startKoin { modules(listOf(iosModule(scope) { version.await() }) + sharedLogicModules + uiModule) }.koin
+    val koin = startKoin { modules(listOf(iosModule(scope, network) { version.await() }) + sharedLogicModules + uiModule) }.koin
     // why: the stored proxy and resolver apply before the first request (each request waits for them)
     startAppNetwork(koin.get(), koin.get(), koin.get())
     val clock = koin.get<() -> Long>(Clock)
@@ -89,8 +105,8 @@ internal fun onEvery(notification: String?, block: (NSNotification) -> Unit) {
     NSNotificationCenter.defaultCenter.addObserverForName(notification, null, NSOperationQueue.mainQueue) { it?.let(block) }
 }
 
-// why: much of iOS still throws NotImplementedError (#1625); the hook keeps a failed coroutine from ending the app, and what it recorded is
-// offered at the next start, as on the other platforms
+// why: the hook keeps a failed coroutine from ending the app, and what it recorded is offered at the next start, as on the other platforms;
+// ios.yml fails on the line it prints, since an error in a composition's coroutine stops the screen
 @OptIn(ExperimentalNativeApi::class)
 private fun reportUncaught(crashes: CrashStore) {
     setUnhandledExceptionHook { e ->

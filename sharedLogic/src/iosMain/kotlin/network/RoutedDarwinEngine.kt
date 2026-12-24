@@ -35,10 +35,10 @@ import platform.Network.nw_proxy_config_set_username_and_password
 private const val LOOPBACK = "127.0.0.1"
 
 /**
- * NSURLSession behind the app's route: each request goes to a session that is direct, or that has the proxy [proxyFor] returns, chosen as the
+ * NSURLSession behind the app's route: each request goes to a session that is direct, or that has the proxy [proxyFor] returns for its host, chosen as the
  * request starts. [evict] retires the session in use, whose requests under way end on it.
  */
-internal class RoutedDarwinEngine(override val config: HttpClientEngineConfig, private val proxyFor: suspend () -> ConnectionProxy?, private val onClose: (RoutedDarwinEngine) -> Unit) : HttpClientEngineBase("tyba-darwin") {
+internal class RoutedDarwinEngine(override val config: HttpClientEngineConfig, private val proxyFor: suspend (host: String) -> ConnectionProxy?, private val onClose: (RoutedDarwinEngine) -> Unit) : HttpClientEngineBase("tyba-darwin") {
     /** A session with its own connections. [starting] counts the requests handed to it that have no response yet. */
     private class Session(val engine: HttpClientEngine, val proxy: ConnectionProxy?) {
         var starting = 0
@@ -51,7 +51,7 @@ internal class RoutedDarwinEngine(override val config: HttpClientEngineConfig, p
     private var current: Session? = null
 
     override suspend fun execute(data: HttpRequestData): HttpResponseData {
-        val session = start(proxyFor())
+        val session = start(proxyFor(data.url.host))
         try {
             return session.engine.execute(data)
         } finally {
@@ -91,7 +91,7 @@ internal class RoutedDarwinEngine(override val config: HttpClientEngineConfig, p
         onClose(this)
     }
 
-    class Factory(private val proxyFor: suspend () -> ConnectionProxy?, private val onOpen: (RoutedDarwinEngine) -> Unit, private val onClose: (RoutedDarwinEngine) -> Unit) : HttpClientEngineFactory<HttpClientEngineConfig> {
+    class Factory(private val proxyFor: suspend (host: String) -> ConnectionProxy?, private val onOpen: (RoutedDarwinEngine) -> Unit, private val onClose: (RoutedDarwinEngine) -> Unit) : HttpClientEngineFactory<HttpClientEngineConfig> {
         override fun create(block: HttpClientEngineConfig.() -> Unit): HttpClientEngine = RoutedDarwinEngine(HttpClientEngineConfig().apply(block), proxyFor, onClose).also(onOpen)
     }
 }

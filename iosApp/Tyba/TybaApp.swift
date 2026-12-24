@@ -20,6 +20,10 @@ private struct ComposeScreen: UIViewControllerRepresentable {
         if let flag = arguments.firstIndex(of: "-proof"), flag + 1 < arguments.count {
             return MainViewControllerKt.PlayerProofViewController(url: arguments[flag + 1])
         }
+        // why: the same for a source: -proof-extension <ids> -proof-refused <addresses>, each list separated by commas
+        if let flag = arguments.firstIndex(of: "-proof-extension"), flag + 3 < arguments.count, arguments[flag + 2] == "-proof-refused" {
+            return MainViewControllerKt.ExtensionProofViewController(ids: arguments[flag + 1], refused: arguments[flag + 3])
+        }
         #endif
         return MainViewControllerKt.MainViewController()
     }

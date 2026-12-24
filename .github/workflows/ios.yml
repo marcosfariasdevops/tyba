@@ -111,11 +111,21 @@ jobs:
           sleep 45
           xcrun simctl io "$UDID" screenshot dist/screenshot.png
           # why: a simulator's app is a process of the Mac
-          kill -0 "${launched##*: }" || { echo "the app ended by itself; its output and crash report are in the next step" >&2; exit 1; }
+          kill -0 "${launched##*: }" || { echo "the app ended by itself; its output and crash report are in the app-output step" >&2; exit 1; }
+          # why: the app outlives an error no coroutine caught, but one from a composition stops its screen; the hook in MainViewController prints it
+          if grep -n -A 12 '^tyba: uncaught' dist/stdout.log; then echo "the app started with an error nobody caught" >&2; exit 1; fi
       # why: after the start, whose app it replaces; it prints its own output when it fails
       - name: playback
         if: ${{ matrix.sdk == 'iphonesimulator' }}
         run: sh scripts/ios/proof.sh "$UDID" "$BUNDLE_ID" "$GITHUB_WORKSPACE/dist"
+      # why: the address filter lets names such as localhost through, so its proof needs names that look public and lead to this machine
+      - name: extension
+        if: ${{ !cancelled() && matrix.sdk == 'iphonesimulator' && env.UDID != '' }}
+        run: |
+          address=$(ipconfig getifaddr en0)
+          printf '127.0.0.1 loopback.tyba-proof.example\n%s private.tyba-proof.example\n' "$address" | sudo tee -a /etc/hosts
+          sudo dscacheutil -flushcache
+          sh scripts/ios/extension-proof.sh "$UDID" "$BUNDLE_ID" "$GITHUB_WORKSPACE/dist" loopback.tyba-proof.example private.tyba-proof.example
       - name: app-output
         if: ${{ !cancelled() && matrix.sdk == 'iphonesimulator' }}
         run: |

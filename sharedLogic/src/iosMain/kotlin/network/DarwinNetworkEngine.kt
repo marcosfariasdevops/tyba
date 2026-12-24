@@ -11,13 +11,22 @@ import okio.IOException
 
 private const val MAX_RESOLVER_CONNECTIONS = 8
 
+/** Told what an engine's clients do, for the proof in `ios.yml` that NSURLSession takes the proxy it was given. */
+public interface TrafficWatch {
+    /** A request for [host] starts; [proxied] when it must go through the loopback proxy. */
+    public fun request(host: String, proxied: Boolean)
+
+    /** A client that passed the loopback proxy's login asked it for a connection to [host]. */
+    public fun connection(host: String)
+}
+
 /**
  * [AppNetwork] on NSURLSession. A request goes straight from it only on a direct route with no filter; the tunnel, a proxy, a DNS-over-HTTPS
  * resolver or the public-addresses-only filter sends it through a loopback proxy of this engine, whose [AppDialer] resolves, filters and
  * connects like the other platforms. TLS is between NSURLSession and the host either way. Its companion is the [NetworkEngine.Factory] of iOS.
  */
 // why: NSURLSession resolves and connects by itself, with no way to see or choose the address
-public class DarwinNetworkEngine internal constructor(private val network: AppNetwork) : NetworkEngine {
+public class DarwinNetworkEngine internal constructor(private val network: AppNetwork, private val watch: TrafficWatch? = null) : NetworkEngine {
     /** A loopback proxy for one kind of client: its [route], and whether names keep only their public addresses. */
     private inner class Gate(private val route: Route, private val publicOnly: Boolean) {
         val failures = DialFailures()
@@ -25,6 +34,7 @@ public class DarwinNetworkEngine internal constructor(private val network: AppNe
         val proxy = ReopenedProxy { ConnectionProxy(KtorSockets, KtorSockets.scope, clients, dial = ::dial) }
 
         private suspend fun dial(host: String, port: Int): Connection = failures.recording(host, port) {
+            watch?.connection(host)
             // why: a literal passes the filter, so one that no request names is a name resolved before it came here (ADR 0004)
             if (publicOnly && !literals.admits(host)) throw IOException("$host was not asked for")
             dialer.dial(host, port, route, publicOnly)
@@ -63,7 +73,7 @@ public class DarwinNetworkEngine internal constructor(private val network: AppNe
 
     override fun httpClient(route: Route, publicOnlyDns: Boolean, block: HttpClientConfig<*>.() -> Unit): HttpClient {
         val gate = gates.getValue(route to publicOnlyDns)
-        return HttpClient(RoutedDarwinEngine.Factory({ proxyFor(route, publicOnlyDns, gate) }, engines::add, engines::remove)) {
+        return HttpClient(RoutedDarwinEngine.Factory({ host -> proxyFor(route, publicOnlyDns, gate).also { watch?.request(host, proxied = it != null) } }, engines::add, engines::remove)) {
             block()
             install(
                 // why: Send runs for every request that leaves, a redirect or a retry included
@@ -95,5 +105,8 @@ public class DarwinNetworkEngine internal constructor(private val network: AppNe
     /** Builds the engine of one [AppNetwork]; the platform module binds it as the [NetworkEngine.Factory] (ADR 0002). */
     public companion object : NetworkEngine.Factory {
         override fun create(network: AppNetwork): NetworkEngine = DarwinNetworkEngine(network)
+
+        /** The same engine, which also tells [watch] what its clients do. */
+        public fun watchedBy(watch: TrafficWatch): NetworkEngine.Factory = NetworkEngine.Factory { DarwinNetworkEngine(it, watch) }
     }
 }

@@ -9,7 +9,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.iosDatabaseModule
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.iosSyncHost
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.DownloadHost
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.files.systemFileSystem
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.DarwinNetworkEngine
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.IosLoopbackProxies
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.IosTunnel
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.LoopbackProxies
@@ -45,7 +44,7 @@ private fun appDir(directory: NSSearchPathDirectory): Path {
 internal fun dataDir(): Path = appDir(NSApplicationSupportDirectory)
 
 /** iOS's platform module (ADR 0002): what the shared modules take from this platform. What iOS cannot do yet is bound to an adapter that refuses it. */
-internal fun iosModule(scope: CoroutineScope, appVersion: suspend () -> String): Module = module {
+internal fun iosModule(scope: CoroutineScope, network: NetworkEngine.Factory, appVersion: suspend () -> String): Module = module {
     includes(iosDatabaseModule)
     single<CoroutineScope>(AppScope) { scope }
     // why: with no vault bound the settings store keeps secrets in plain text (ADR 0023)
@@ -56,7 +55,7 @@ internal fun iosModule(scope: CoroutineScope, appVersion: suspend () -> String):
     single<SyncHost> { iosSyncHost(appVersion) }
     single<SyncSockets> { IosSyncSockets() }
     single<LoopbackRedirects> { IosLoopbackRedirects() }
-    single<NetworkEngine.Factory> { DarwinNetworkEngine }
+    single<NetworkEngine.Factory> { network }
     single<LoopbackProxies> { IosLoopbackProxies() }
     single<Tunnel> { IosTunnel }
     single { IosPlayerPlatform(scope, get(), get()) } bind PlayerPlatform::class
