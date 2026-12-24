@@ -133,6 +133,8 @@ class ListDetailTest : UiTest() {
         for (next in listOf(false, true)) {
             waitUntil { twoPane == !next }
             runOnIdle { wide = next }
+            // why: Robolectric's paused main looper composes the resize only in waitForIdle, as for the back below
+            waitForIdle()
             waitUntil { twoPane == next }
         }
         assertEquals(1, made.size)

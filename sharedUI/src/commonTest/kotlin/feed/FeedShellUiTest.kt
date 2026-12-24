@@ -38,6 +38,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToIndex
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.waitUntilAtLeastOneExists
 import androidx.compose.ui.test.waitUntilDoesNotExist
@@ -71,6 +72,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.groups.VideoCategoriesPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedui.TestHost
 import io.gitlab.marcosfariasdev.tyba.sharedui.UiTest
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.KeyboardMode
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalCompactWindow
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalContentGate
 import io.gitlab.marcosfariasdev.tyba.sharedui.filter.Polarity
@@ -278,7 +280,8 @@ class FeedShellUiTest : UiTest() {
         waitUntilAtLeastOneExists(hasContentDescription("Video upload", substring = true))
     }
 
-    @Test fun familiesThatDoNotFitWaitInTheMoreMenuAndAPickedOneComesIntoTheRow() = runComposeUiTest(720, 900) {
+    // why: 620 dp, since at 720 every chip fits in the narrower labels of the Android host
+    @Test fun familiesThatDoNotFitWaitInTheMoreMenuAndAPickedOneComesIntoTheRow() = runComposeUiTest(620, 900) {
         setContent { TestHost(everyFamily(), shell = testShell(expanded = true)) { FeedScreen({}, onOpenSubscriptions = {}) } }
         waitUntilAtLeastOneExists(hasTestTag("feed-media-more"))
         onNodeWithTag("feed-media-all").assertIsSelected()
@@ -366,7 +369,13 @@ class FeedShellUiTest : UiTest() {
 
     @Test fun theSearchWaitsBehindAnIconAndGivesTheBarBack() = runComposeUiTest(1300, 900) {
         val lib = seeded(item("v1", "Alpha upload"), item("v2", "Beta upload"))
-        setContent { TestHost(lib, shell = testShell(rail = true)) { FeedScreen({}, onOpenSubscriptions = {}) } }
+        val keyboard = KeyboardMode()
+        setContent {
+            TestHost(lib, shell = testShell(rail = true)) {
+                keyboard.Capture()
+                FeedScreen({}, onOpenSubscriptions = {})
+            }
+        }
         waitUntilAtLeastOneExists(hasContentDescription("Beta upload", substring = true))
         onNode(hasSetTextAction()).assertDoesNotExist()
 
@@ -384,7 +393,9 @@ class FeedShellUiTest : UiTest() {
         onNode(hasSetTextAction()).performTextInput("beta")
         waitUntil { onAllNodes(hasContentDescription("Alpha upload", substring = true)).fetchSemanticsNodes().isEmpty() }
 
-        onNodeWithContentDescription("Close search").performClick()
+        // why: only the keyboard's focus can come back to an icon; a touch leaves none there on Android
+        runOnIdle { keyboard.use() }
+        onNodeWithContentDescription("Close search").performSemanticsAction(SemanticsActions.OnClick)
         waitUntilAtLeastOneExists(hasContentDescription("Alpha upload", substring = true))
         onNode(hasSetTextAction()).assertDoesNotExist()
         onNodeWithTag("bar-search").assertIsFocused()
