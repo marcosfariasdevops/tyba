@@ -246,7 +246,7 @@ internal data class FeedUiState(
     val frequencies: List<UploadFrequency> = emptyList(),
     /** The sources the source filter offers under the effective kind (docs/ui.md); a pick outside this list still narrows, and its chip lifts it. */
     val offeredSources: List<String> = emptyList(),
-    /** Whether Also new may show; the pane's close button and the View menu write it. */
+    /** Whether Also new may show; the pane's close button and the overflow menu write it. */
     val alsoNew: Boolean = AlsoNewPref.default,
     /** The groups of Also new, the row (below expanded) and the pane (from it): the drowned subscriptions under All, or what Automatic's family leaves out; empty hides both. */
     val highlights: List<HighlightGroup> = emptyList(),
