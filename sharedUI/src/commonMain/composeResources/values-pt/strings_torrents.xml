@@ -22,6 +22,8 @@
     <string name="torrents_nobody_text">O link fica em Torrents. Tente mais tarde, quando alguém que tenha os arquivos puder estar online.</string>
     <string name="torrents_failed">Não foi possível abrir a lista de arquivos</string>
     <string name="torrents_failed_text">O link fica em Torrents, então você pode tentar de novo.</string>
+    <string name="torrents_gone">Este torrent não está neste aparelho</string>
+    <string name="torrents_gone_text">Para abrir aqui, adicione o link ou o arquivo .torrent em Biblioteca, na seção Torrents.</string>
     <string name="torrents_waiting">Esperando a rede</string>
     <string name="torrents_off">Os torrents estão desligados</string>
     <string name="torrents_off_text">Ligue em Biblioteca, na seção Torrents, para abrir este.</string>

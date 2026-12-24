@@ -22,6 +22,8 @@
     <string name="torrents_nobody_text">链接会保留在“种子”中。请稍后再试，届时拥有文件的人可能在线。</string>
     <string name="torrents_failed">无法打开文件列表</string>
     <string name="torrents_failed_text">链接会保留在“种子”中，你可以重试。</string>
+    <string name="torrents_gone">此种子不在这台设备上</string>
+    <string name="torrents_gone_text">要在这里打开，请在媒体库的“种子”中添加它的链接或 .torrent 文件。</string>
     <string name="torrents_waiting">正在等待网络</string>
     <string name="torrents_off">种子已关闭</string>
     <string name="torrents_off_text">请在媒体库的“种子”中开启，以打开此种子。</string>

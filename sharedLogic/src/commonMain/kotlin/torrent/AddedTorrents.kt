@@ -3,6 +3,7 @@ package io.gitlab.marcosfariasdev.tyba.sharedlogic.torrent
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TorrentListed
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TorrentRow
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TybaDatabase
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Job
@@ -11,6 +12,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -26,6 +28,9 @@ import kotlin.time.Duration.Companion.minutes
 
 /** The largest `.torrent` file taken. */
 public const val MAX_TORRENT_FILE_BYTES: Int = 10_000_000
+
+/** The most files of a torrent that are kept. */
+private const val MAX_FILES = 10_000
 
 /** What the search for a torrent's list of files, which a magnet link does not hold, has come to. */
 public enum class TorrentSearch {
@@ -60,6 +65,8 @@ public class AddedTorrents(
     private val clock: () -> Long,
     /** [BackgroundScope][io.gitlab.marcosfariasdev.tyba.sharedlogic.core.BackgroundScope]. */
     private val scope: CoroutineScope,
+    /** [DefaultDispatcher][io.gitlab.marcosfariasdev.tyba.sharedlogic.core.DefaultDispatcher]. */
+    private val defaultDispatcher: CoroutineDispatcher,
     /** How long the people are looked for, not counting the time without a network that torrents may use. */
     private val patience: Duration = 2.minutes,
 ) {
@@ -68,10 +75,15 @@ public class AddedTorrents(
     private val running = mutableMapOf<String, Job>()
 
     /** Every one, the last added first. */
-    public val all: Flow<List<AddedTorrent>> = combine(db.torrents().observeAll(), searches) { rows, now -> rows.map { it.shown(now[it.id]) } }.distinctUntilChanged()
+    public val all: Flow<List<AddedTorrent>> = combine(sorted(db.torrents().observeAll()) { rows -> rows.map { it.shown() } }, searches) { list, now -> list.map { it.searched(now) } }.distinctUntilChanged()
 
     /** The one with [id]; null when it is not there. */
-    public fun torrent(id: String): Flow<AddedTorrent?> = combine(db.torrents().observe(id), searches) { row, now -> row?.shown(now[id]) }.distinctUntilChanged()
+    public fun torrent(id: String): Flow<AddedTorrent?> = combine(sorted(db.torrents().observe(id)) { it?.shown() }, searches) { torrent, now -> torrent?.searched(now) }.distinctUntilChanged()
+
+    // why: a torrent can list thousands of files, which are sorted out off the caller's thread and only when what is stored changes
+    private fun <A, B> sorted(rows: Flow<A>, shown: (A) -> B): Flow<B> = rows.distinctUntilChanged().map { shown(it) }.flowOn(defaultDispatcher)
+
+    private fun AddedTorrent.searched(now: Map<String, TorrentSearch>) = now[id]?.let { copy(search = it) } ?: this
 
     /** Adds the torrent of [link], or finds it when it is there, and returns its id. Connects to nobody: [search] does. */
     public suspend fun add(link: TorrentLink): String {
@@ -117,7 +129,7 @@ public class AddedTorrents(
     private suspend fun look(id: String, source: TorrentSource): TorrentSearch = try {
         val open = torrents.open(source)
         try {
-            val files = patiently { open.files() }
+            val files = patiently(open) { open.files() }
             if (files == null) {
                 TorrentSearch.NOBODY
             } else {
@@ -134,10 +146,11 @@ public class AddedTorrents(
         TorrentSearch.FAILED
     }
 
-    /** [block], or null once [patience] is over; it starts again when the network blocked torrents meanwhile. */
-    private suspend fun <T : Any> patiently(block: suspend () -> T): T? {
+    /** [block], or null once [patience] is over; it starts again when the network blocked torrents meanwhile, and fails when [open] ends before it lets them go on. */
+    private suspend fun <T : Any> patiently(open: OpenTorrent, block: suspend () -> T): T? {
         while (true) {
-            torrents.access.first { !it.blocked }
+            val (ended) = combine(open.ended, torrents.access) { ended, access -> ended to access.blocked }.first { (ended, blocked) -> ended || !blocked }
+            if (ended) throw IOException("The torrent was closed")
             withTimeoutOrNull(patience) { block() }?.let { return it }
             if (!torrents.access.first().blocked) return null
         }
@@ -146,10 +159,13 @@ public class AddedTorrents(
 
 private fun TorrentRow.source() = magnet?.let(TorrentSource::Link) ?: file?.let { TorrentSource.File(ByteString.of(*it)) }
 
-private fun List<TorrentFile>.stored() = Json.encodeToString(map { StoredFile(it.path, it.size) })
+// why: past the limit, what plays is kept before what does not
+private fun List<TorrentFile>.kept() = if (size <= MAX_FILES) this else sortedBy { !it.isUsed() }.take(MAX_FILES)
 
-private fun TorrentListed.shown(search: TorrentSearch?): AddedTorrent {
+private fun List<TorrentFile>.stored() = Json.encodeToString(kept().map { StoredFile(it.path, it.size) })
+
+private fun TorrentListed.shown(): AddedTorrent {
     val list = files?.let { Json.decodeFromString<List<StoredFile>>(it) }?.map { TorrentFile(it.path, it.size) }
     val content = list?.let { torrentContent(name, it) }
-    return AddedTorrent(id, content?.title ?: name?.let(::torrentTitle), content, list.orEmpty().sumOf { it.size }, addedAtMillis, search ?: TorrentSearch.IDLE)
+    return AddedTorrent(id, content?.title ?: name?.let(::torrentTitle), content, list.orEmpty().sumOf { it.size }, addedAtMillis, TorrentSearch.IDLE)
 }

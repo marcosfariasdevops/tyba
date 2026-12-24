@@ -27,15 +27,17 @@ private val SUBTITLES = setOf("srt", "vtt", "ass", "ssa")
 private val SAMPLE = Regex("""(?i)(^|[^a-z])sample([^a-z]|$)""")
 private val SEASON_AND_NUMBER = listOf(Regex("""(?i)\bs(\d{1,2})[ ]?e(\d{1,3})(?:-?e\d{1,3})?\b"""), Regex("""(?i)\b(\d{1,2})x(\d{2,3})\b"""))
 private val NUMBER = listOf(Regex("""(?i)\b(?:episode|epis[oó]dio|ep|e)[ ]?(\d{1,3})\b"""), Regex("""(?:^| )- (\d{1,3})(?:v\d)?(?= |$)"""), Regex("""^(\d{1,3})(?= - | |$)"""))
-private val SEASON = Regex("""(?i)\b(?:season|temporada|s)[ ]?(\d{1,2})\b""")
+private val SEASON = Regex("""(?i)\b(?:season|temporada|(?<!['’])s)[ ]?(\d{1,2})\b""")
 private val BRACKETS = Regex("""\[[^\]]*]|\{[^}]*\}""")
 
 // why: what release names put after the title: the size of the picture, where it came from, how it was packed
 private val PACKING = Regex(
-    """(?i)[ (](?:\d{3,4}[pi]|[48]k|uhd|hdr(?:10)?|web(?:[ -]?(?:dl|rip))?|blu[ -]?ray|b[rd]rip|dvd(?:rip)?|hdtv|hdrip|x26[45]|h[ ]?26[45]|hevc|avc|av1|xvid|aac\d*|ac3|e?ac3|ddp?\d|dts|flac|remux|proper|repack|multi|dual[ -]audio|complete)\b.*$""",
+    """(?i)[ (](?:\d{3,4}[pi]|[48]k|uhd|hdr(?:10)?|web(?:[ -]?(?:dl|rip))?|blu[ -]?ray|b[rd]rip|dvd(?:rip)?|hdtv|hdrip|x26[45]|h[ ]?26[45]|hevc|avc|av1|xvid|aac\d*|ac3|e?ac3|ddp?\d|dts|flac|remux|proper|repack|multi|dual[ -]audio|complete(?= (?:season|series|pack|collection|s\d|\d{3,4}p|web|blu|dvd|bd)|$))\b.*$""",
 )
-private val YEAR = Regex("""^(.+?)[ (]+((?:19|20)\d{2})\)?(?= |$).*$""")
-private val DIGITS = Regex("""\d+|\D+""")
+
+// why: greedy, since a title can hold a year of its own before the one it came out in
+private val YEAR = Regex("""^(.+)[ (]+((?:19|20)\d{2})\)?(?= |$).*$""")
+private val NUMBERS_AND_TEXT = Regex("""[0-9]+|[^0-9]+""")
 private val LANGUAGE = Regex("""[a-z]{2,3}(?:-[A-Za-z]{2,4})?""")
 
 // why: characters nobody sees, among them those that turn the reading direction and disguise a name
@@ -79,34 +81,59 @@ private fun placeOf(file: TorrentFile): Place {
 
 private fun after(words: String, place: MatchResult) = withoutPacking(" " + words.substring(place.range.last + 1).trim(' ', '-', '.')).trim().ifEmpty { null }
 
-/** Orders names as a person reads them: 2 before 10. */
-private object NaturalOrder : Comparator<String> {
-    override fun compare(a: String, b: String): Int {
-        val left = DIGITS.findAll(a.lowercase()).map { it.value }.toList()
-        val right = DIGITS.findAll(b.lowercase()).map { it.value }.toList()
-        val differs = left.zip(right).firstOrNull { it.first != it.second } ?: return left.size - right.size
-        val (x, y) = differs.first.trimStart('0') to differs.second.trimStart('0')
-        return if (differs.first[0].isDigit() && differs.second[0].isDigit() && x != y) compareValuesBy(x, y, { it.length }, { it }) else differs.first.compareTo(differs.second)
+/** A [name] that sorts as a person reads it: 2 before 10. */
+private class NaturalName(name: String) : Comparable<NaturalName> {
+    private val parts = NUMBERS_AND_TEXT.findAll(name.lowercase()).map { it.value }.toList()
+
+    override fun compareTo(other: NaturalName): Int {
+        val (a, b) = parts.zip(other.parts).firstOrNull { it.first != it.second } ?: return parts.size - other.parts.size
+        val (x, y) = a.trimStart('0') to b.trimStart('0')
+        return if (a.isNumber() && b.isNumber() && x != y) compareValuesBy(x, y, { it.length }, { it }) else a.compareTo(b)
     }
+
+    // why: isDigit() takes the digits of every script, whose order here would not be one, and sorting a stranger's names would fail
+    private fun String.isNumber() = first() in '0'..'9'
 }
 
-/** The video among [videos] that [subtitle] belongs to: the one whose name it starts with or whose folder it is in, or the only one there is. */
-private fun owner(subtitle: TorrentFile, videos: List<TorrentFile>): TorrentFile? = videos.filter { v -> subtitle.stem().startsWith(v.stem(), ignoreCase = true) || subtitle.path.split('/').dropLast(1).any { it.equals(v.stem(), ignoreCase = true) } }.maxByOrNull { it.stem().length }
-    ?: videos.singleOrNull()
+private fun <T> List<T>.sortedByName(name: (T) -> String): List<T> = map { it to NaturalName(name(it)) }.sortedBy { it.second }.map { it.first }
+
+/** Finds the video a subtitle belongs to by name, so a stranger's thousands of files cost one look-up each and not a comparison with every other. */
+private class Owners(private val videos: List<TorrentFile>) {
+    private val byName = videos.asReversed().associateBy { it.stem().lowercase() }
+    private val byPlace = videos.associateBy { it.folder() to it.stem().lowercase() }
+
+    /** The video whose name [subtitle] starts with, first in the same folder, or whose folder it is in; else the only one there is. */
+    fun of(subtitle: TorrentFile): TorrentFile? {
+        val starts = starts(subtitle.stem().take(MAX_NAME * 2).lowercase())
+        return starts.firstNotNullOfOrNull { byPlace[subtitle.folder() to it] }
+            ?: starts.firstNotNullOfOrNull(byName::get)
+            ?: subtitle.folder().split('/').asReversed().firstNotNullOfOrNull { byName[it.lowercase()] }
+            ?: videos.singleOrNull()
+    }
+
+    /** What [name] starts with, up to each sign between its words, the longest first. */
+    private fun starts(name: String) = listOf(name) + name.indices.reversed().filter { it > 0 && !name[it].isLetterOrDigit() }.map(name::take)
+}
+
+private fun TorrentFile.folder() = path.substringBeforeLast('/', "")
 
 private fun languageOf(subtitle: TorrentFile, video: TorrentFile): String? = subtitle.stem().takeIf { it.startsWith(video.stem(), ignoreCase = true) }?.drop(video.stem().length)?.split('.', '_', ' ')?.firstOrNull { LANGUAGE.matches(it) }
+
+/** Whether a torrent's page has a use for this file: something that plays, or its subtitles. */
+internal fun TorrentFile.isUsed(): Boolean = extension().let { it in VIDEO || it in AUDIO || it in SUBTITLES }
 
 /** Sorts out the [files] of the torrent called [name]: what plays, in the order of its episodes, with the subtitles of each video. */
 public fun torrentContent(name: String?, files: List<TorrentFile>): TorrentContent {
     val media = files.filter { it.extension() in VIDEO || it.extension() in AUDIO }
     val played = media.filterNot { SAMPLE.containsMatchIn(it.path) }.ifEmpty { media }
     val videos = played.filter { it.extension() in VIDEO }
-    val subtitles = files.filter { it.extension() in SUBTITLES }.mapNotNull { s -> owner(s, videos)?.let { it to s } }.groupBy({ it.first }, { it.second })
+    val owners = Owners(videos)
+    val subtitles = files.filter { it.extension() in SUBTITLES }.mapNotNull { s -> owners.of(s)?.let { it to s } }.groupBy({ it.first }, { it.second })
     val entries = played.map { file ->
         val place = placeOf(file)
         val kind = if (file.extension() in VIDEO) TorrentKind.VIDEO else TorrentKind.AUDIO
-        TorrentEntry(file, kind, place.title, place.season, place.number, subtitles[file].orEmpty().sortedWith(compareBy(NaturalOrder) { it.path }).map { TorrentSubtitle(it, languageOf(it, file)) })
-    }.sortedWith(compareBy<TorrentEntry> { it.kind }.thenBy { it.season ?: Int.MAX_VALUE }.thenBy { it.number ?: Int.MAX_VALUE }.thenBy(NaturalOrder) { it.file.path })
+        TorrentEntry(file, kind, place.title, place.season, place.number, subtitles[file].orEmpty().sortedByName { it.path }.map { TorrentSubtitle(it, languageOf(it, file)) })
+    }.sortedByName { it.file.path }.sortedWith(compareBy<TorrentEntry> { it.kind }.thenBy { it.season ?: Int.MAX_VALUE }.thenBy { it.number ?: Int.MAX_VALUE })
     val shown = entries.flatMapTo(mutableSetOf()) { entry -> entry.subtitles.map { it.file } + entry.file }
     val title = name?.let(::torrentTitle) ?: files.firstOrNull()?.let { first -> first.path.substringBefore('/', "").ifEmpty { null }?.let(::torrentTitle) ?: torrentTitle(first.stem()) }
     return TorrentContent(title, entries, files.filterNot { it in shown })

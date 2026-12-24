@@ -9,7 +9,7 @@ How Tyba opens, plays, downloads and shares a torrent the person brings as a mag
 - A magnet link submitted in the search of the Feed or of Browse opens *Add torrent*. No source sees it, and it is not kept among past searches.
 - A link or a file from another app opens *Add torrent* filled in, after the app lock ([ADR 0012](adr/0012-app-lock-gates-ui.md)). Adding it is the person's own tap. Android takes `magnet:` links and `application/x-bittorrent` files; the Flatpak registers both.
 - On desktop an app that is already open gets the link over the socket `open.sock` in its data directory, and the second one closes.
-- A torrent's page is the page of a work: seasons are its sections and files are its entries, in the order their names give. Other files are listed below them. It has no Follow, no download and no volumes.
+- A torrent's page is the page of a work: seasons are its sections and files are its entries, in the order their names give. Other files are listed below them. It has no Follow, no download and no volumes. *Add to library* saves its name and id like any work, so they sync and go into backups; the list of torrents itself stays on the device, and another device says that the torrent is not there.
 - The page asks for the file list when it opens. After two minutes without anyone it says so and offers to try again; the torrent stays in the list.
 
 ## The layer and the engine
@@ -55,4 +55,4 @@ flowchart LR
 
 ## Untrusted input
 
-A torrent's names and sizes come from strangers: sizes have limits, and names are cleaned before they reach the disk or the screen. Neither a link nor a name reaches a log or a crash report.
+A torrent's names and sizes come from strangers: sizes have limits, at most 10,000 files are kept, and names are cleaned before they reach the disk or the screen. Neither a link nor a name reaches a log or a crash report.

@@ -280,7 +280,8 @@ internal class SeriesViewModel(
         // why: the open work loads again in a new titles language at once; the old text stays until the new arrives (docs/library.md)
         viewModelScope.launch { titles.changes(source).collect { if (it > 0) reload() } }
         if (isTorrent) {
-            viewModelScope.launch { prefs.pref(TorrentsOnPref).collect { on -> if (on) torrents.search(seriesId) } }
+            // why: a torrent that was not here can be added while its page is open
+            viewModelScope.launch { combine(prefs.pref(TorrentsOnPref), torrents.torrent(seriesId).map { it != null }) { on, here -> on && here }.distinctUntilChanged().collect { if (it) torrents.search(seriesId) } }
             viewModelScope.launch { torrents.torrent(seriesId).map { it?.content != null }.distinctUntilChanged().drop(1).collect { reload() } }
         }
     }

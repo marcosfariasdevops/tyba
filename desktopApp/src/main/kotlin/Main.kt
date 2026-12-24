@@ -117,7 +117,7 @@ fun main(args: Array<String>) {
     }
     prepareDataDir(dataDir)
     // why: docs/torrents.md, the desktop starts the app again for each link or file it opens, and two apps on one library is not what the user asked for
-    if (args.isNotEmpty() && OpenRequests.handOver(dataDir, args.toList())) return
+    if (args.isNotEmpty() && OpenRequests.handOver(dataDir, args.map(::wholePath))) return
     val scope = MainScope()
     val appVersion = AtomicReference("unknown")
     // why: read in the background, so the start never waits on it; crash reports say "unknown" until it is read, and a peer's greeting waits for it

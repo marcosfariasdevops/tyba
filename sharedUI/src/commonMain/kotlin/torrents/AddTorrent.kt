@@ -38,6 +38,8 @@ import io.github.vinceglb.filekit.name
 import io.github.vinceglb.filekit.readBytes
 import io.github.vinceglb.filekit.size
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.torrent.MAX_TORRENT_FILE_BYTES
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.torrent.MAX_TORRENT_LINK
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.torrent.cleanTorrentName
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.torrent.torrentLink
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ConfirmButton
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.IconAction
@@ -88,9 +90,12 @@ internal fun AddTorrentDialog(viewModel: TorrentsViewModel, opened: TorrentReque
     }
 }
 
+// why: one more than a link may have, so a longer one still reads as wrong and a stranger's megabytes never reach the field
+private const val MOST_TYPED = MAX_TORRENT_LINK + 1
+
 @Composable
 private fun AddDialog(viewModel: TorrentsViewModel, opened: TorrentRequest?, onAdded: (id: String, title: String?) -> Unit, onDismiss: () -> Unit) {
-    var text by remember(opened) { mutableStateOf((opened as? TorrentRequest.Link)?.text.orEmpty()) }
+    var text by remember(opened) { mutableStateOf((opened as? TorrentRequest.Link)?.text.orEmpty().take(MOST_TYPED)) }
     var file by remember(opened) { mutableStateOf(opened as? TorrentRequest.File) }
     // why: what is wrong with a torrent could name what is in it, so the dialog only says that it is not one
     val add = rememberActionRunner(describe = { getString(Res.string.torrents_add_file_bad) })
@@ -109,7 +114,7 @@ private fun AddDialog(viewModel: TorrentsViewModel, opened: TorrentRequest?, onA
                     val bad = text.isNotBlank() && link == null
                     OutlinedTextField(
                         text,
-                        { text = it },
+                        { text = it.take(MOST_TYPED) },
                         Modifier.fillMaxWidth().testTag("torrent-link"),
                         label = { Text(stringResource(Res.string.torrents_add_link)) },
                         trailingIcon = if (text.isEmpty()) null else ({ IconAction(Icons.Default.Close, stringResource(CoreRes.string.common_clear), { text = "" }) }),
@@ -122,7 +127,7 @@ private fun AddDialog(viewModel: TorrentsViewModel, opened: TorrentRequest?, onA
                 FilledTonalButton({ picker.launch() }, Modifier.fillMaxWidth(), enabled = !add.busy) {
                     Icon(Icons.Outlined.Folder, null, Modifier.size(ButtonDefaults.IconSize))
                     Spacer(Modifier.width(ButtonDefaults.IconSpacing))
-                    Text(chosen?.name ?: stringResource(Res.string.torrents_add_file), maxLines = 1, overflow = TextOverflow.MiddleEllipsis)
+                    Text(chosen?.name?.let(::cleanTorrentName) ?: stringResource(Res.string.torrents_add_file), maxLines = 1, overflow = TextOverflow.MiddleEllipsis)
                 }
                 fileError?.let { Text(it, color = MaterialTheme.colorScheme.error) }
                 Text(stringResource(Res.string.torrents_add_note), color = MaterialTheme.colorScheme.onSurfaceVariant)

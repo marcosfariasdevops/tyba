@@ -228,6 +228,9 @@ public class OpenTorrent internal constructor(
 
     /** See [Torrent.id]. */
     public val id: String get() = torrent.id
+
+    /** True once it can do nothing more: torrents were turned off, or the engine stopped. */
+    public val ended: Flow<Boolean> get() = gone
     public val status: StateFlow<TorrentStatus> get() = torrent.status
 
     /** See [Torrent.files]. */

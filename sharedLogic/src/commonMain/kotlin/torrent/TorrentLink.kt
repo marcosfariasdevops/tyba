@@ -2,7 +2,9 @@ package io.gitlab.marcosfariasdev.tyba.sharedlogic.torrent
 
 private const val SCHEME = "magnet:?"
 private const val PREFIX = "magnet:"
-private const val MAX_LINK = 64 * 1024
+
+/** The longest magnet link taken. */
+public const val MAX_TORRENT_LINK: Int = 64 * 1024
 private const val ID_LENGTH = 40
 private const val BASE32_LENGTH = 32
 private const val BASE32_BITS = 5
@@ -30,7 +32,7 @@ public fun looksLikeTorrentLink(text: String): Boolean = text.trimStart().starts
 /** Reads [text] as one magnet link of a torrent; null when it is anything else. */
 public fun torrentLink(text: String): TorrentLink? {
     val magnet = text.trim()
-    if (magnet.length > MAX_LINK || !magnet.startsWith(SCHEME, ignoreCase = true) || magnet.any { it.isWhitespace() }) return null
+    if (magnet.length > MAX_TORRENT_LINK || !magnet.startsWith(SCHEME, ignoreCase = true) || magnet.any { it.isWhitespace() }) return null
     val fields = magnet.drop(SCHEME.length).split('&').map { it.substringBefore('=').lowercase() to it.substringAfter('=', "") }
     val topics = fields.filter { TOPIC.matches(it.first) }.map { decoded(it.second).lowercase() }
     val id = topics.firstNotNullOfOrNull { t -> t.takeIf { it.startsWith("urn:btih:") }?.removePrefix("urn:btih:")?.let(::firstVersion) }

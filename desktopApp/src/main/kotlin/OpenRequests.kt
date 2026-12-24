@@ -40,7 +40,8 @@ internal class OpenRequests private constructor(private val server: ServerSocket
     }
 
     private fun answer(client: SocketChannel) = try {
-        client.use { onOpen(read(it)) }
+        // why: a start that only asks whether the app is open sends nothing
+        client.use(::read).takeIf { it.isNotEmpty() }?.let(onOpen)
     } catch (e: IOException) {
         log.log(System.Logger.Level.WARNING, "A request to open something could not be read: ${e::class.simpleName}")
     }
@@ -107,6 +108,9 @@ internal class OpenRequests private constructor(private val server: ServerSocket
         }
     }
 }
+
+/** [arg] with the path of a file made whole, since the open app that gets it runs in another folder; a link and anything else stay as they are. */
+internal fun wholePath(arg: String): String = File(arg).takeIf { it.isFile }?.absolutePath ?: arg
 
 /** The torrent that [arg], one the app was started with, is about: a magnet link or the path or `file:` address of a `.torrent` file. Null for anything else. */
 internal fun torrentRequest(arg: String): TorrentRequest? {

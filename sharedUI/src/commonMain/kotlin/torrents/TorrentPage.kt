@@ -56,6 +56,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.downloads.bytes
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.torrents_failed
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.torrents_failed_text
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.torrents_gone
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.torrents_gone_text
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.torrents_looking
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.torrents_looking_text
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.torrents_nobody
@@ -79,9 +81,10 @@ internal data class TorrentPage(val torrent: AddedTorrent?, val on: Boolean, val
 internal fun TorrentWait(page: TorrentPage, onLookAgain: () -> Unit) {
     val note = page.access.note
     when {
+        page.torrent == null -> TorrentNote(MagnetIcon, stringResource(Res.string.torrents_gone), stringResource(Res.string.torrents_gone_text))
         !page.on -> TorrentNote(MagnetIcon, stringResource(Res.string.torrents_off), stringResource(Res.string.torrents_off_text))
-        page.torrent?.search == TorrentSearch.NOBODY -> TorrentNote(Icons.Default.Group, stringResource(Res.string.torrents_nobody), stringResource(Res.string.torrents_nobody_text), onLookAgain)
-        page.torrent?.search == TorrentSearch.FAILED -> TorrentNote(Icons.Default.Warning, stringResource(Res.string.torrents_failed), stringResource(Res.string.torrents_failed_text), onLookAgain)
+        page.torrent.search == TorrentSearch.NOBODY -> TorrentNote(Icons.Default.Group, stringResource(Res.string.torrents_nobody), stringResource(Res.string.torrents_nobody_text), onLookAgain)
+        page.torrent.search == TorrentSearch.FAILED -> TorrentNote(Icons.Default.Warning, stringResource(Res.string.torrents_failed), stringResource(Res.string.torrents_failed_text), onLookAgain)
         page.access.blocked && note != null -> TorrentNote(Icons.Default.WifiOff, stringResource(Res.string.torrents_waiting), stringResource(note))
         else -> TorrentNote(null, stringResource(Res.string.torrents_looking), stringResource(Res.string.torrents_looking_text))
     }
