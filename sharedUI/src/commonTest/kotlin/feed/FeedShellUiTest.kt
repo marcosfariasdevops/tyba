@@ -17,15 +17,20 @@ import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertContentDescriptionEquals
+import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.assertIsNotSelected
+import androidx.compose.ui.test.assertIsOff
+import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isOn
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
@@ -33,7 +38,9 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToIndex
+import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.waitUntilAtLeastOneExists
+import androidx.compose.ui.test.waitUntilDoesNotExist
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.LayoutDirection
@@ -59,7 +66,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.MaxContentRatingPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.SfwModePref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.SfwStyle
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.SfwStylePref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.FeedKind
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.groups.AutoCategoryPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.groups.VideoCategoriesPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
@@ -77,6 +83,7 @@ import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.common_collapsed
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.common_expanded
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.sfw_blurred
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.jetbrains.compose.resources.getString
 import kotlin.test.Test
@@ -86,7 +93,7 @@ import kotlin.test.assertTrue
 private const val HOUR = 3_600_000L
 private const val DAY = 24 * HOUR
 
-/** Issue #1463: the Feed shell's Recent/Inbox tabs, quick media chips, staged filter editor, applied chips and Inbox list. */
+/** Issue #1463: the Feed shell's Recent and Inbox buttons, quick media chips, staged filter editor, applied chips and Inbox list. */
 @OptIn(ExperimentalTestApi::class)
 class FeedShellUiTest : UiTest() {
     private val now = System.currentTimeMillis()
@@ -198,23 +205,23 @@ class FeedShellUiTest : UiTest() {
         content()
     }
 
-    @Test fun recentAndInboxAreTabsWithSelectedSemantics() = runComposeUiTest {
+    @Test fun recentAndInboxAreAConnectedGroupWithSelectedSemantics() = runComposeUiTest {
         val lib = seeded(item("v1", "Recent video"))
         setContent { TestHost(lib) { FeedScreen({}, onOpenSubscriptions = {}) } }
         waitUntilAtLeastOneExists(hasTestTag("feed-mode-recent"))
-        val tab = SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Tab)
-        onNodeWithTag("feed-mode-recent").assertIsSelected().assert(tab)
-        onNodeWithTag("feed-mode-inbox").assertIsNotSelected().assert(tab)
+        val choice = SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.RadioButton)
+        onNodeWithTag("feed-mode-recent").assertIsOn().assert(choice)
+        onNodeWithTag("feed-mode-inbox").assertIsOff().assert(choice)
         onNodeWithText("Recent").assertExists()
         onNodeWithText("Inbox").assertExists()
 
         onNodeWithTag("feed-mode-inbox").performClick()
-        waitUntil { onAllNodes(hasTestTag("feed-mode-inbox") and SemanticsMatcher.expectValue(SemanticsProperties.Selected, true)).fetchSemanticsNodes().isNotEmpty() }
-        onNodeWithTag("feed-mode-inbox").assertIsSelected()
-        onNodeWithTag("feed-mode-recent").assertIsNotSelected()
+        waitUntil { onAllNodes(hasTestTag("feed-mode-inbox") and isOn()).fetchSemanticsNodes().isNotEmpty() }
+        onNodeWithTag("feed-mode-inbox").assertIsOn()
+        onNodeWithTag("feed-mode-recent").assertIsOff()
 
         onNodeWithTag("feed-mode-recent").performClick()
-        waitUntil { onAllNodes(hasTestTag("feed-mode-recent") and SemanticsMatcher.expectValue(SemanticsProperties.Selected, true)).fetchSemanticsNodes().isNotEmpty() }
+        waitUntil { onAllNodes(hasTestTag("feed-mode-recent") and isOn()).fetchSemanticsNodes().isNotEmpty() }
         waitUntilAtLeastOneExists(hasContentDescription("Recent video", substring = true))
     }
 
@@ -228,8 +235,8 @@ class FeedShellUiTest : UiTest() {
         onNodeWithContentDescription("Inbox, 2 groups pending").assertExists()
         onNode(hasText("2") and hasAnyAncestor(hasTestTag("feed-mode-inbox")), useUnmergedTree = true).assertExists()
         onNodeWithTag("feed-mode-inbox").performClick()
-        waitUntil { onAllNodes(hasTestTag("feed-mode-inbox") and SemanticsMatcher.expectValue(SemanticsProperties.Selected, true)).fetchSemanticsNodes().isNotEmpty() }
-        onNodeWithTag("feed-mode-inbox").assertIsSelected()
+        waitUntil { onAllNodes(hasTestTag("feed-mode-inbox") and isOn()).fetchSemanticsNodes().isNotEmpty() }
+        onNodeWithTag("feed-mode-inbox").assertIsOn()
     }
 
     @Test fun inboxTabHasNoBadgeAtZero() = runComposeUiTest {
@@ -293,92 +300,159 @@ class FeedShellUiTest : UiTest() {
         onNodeWithTag("feed-media-more").assertExists()
     }
 
-    @Test fun aCompactRowKeepsVideosAndSeriesBesideMoreWhichNeedsNoLabelThere() = runComposeUiTest(390, 844) {
-        val choices = listOf(MediaChoice(null)) + FeedKind.entries.filter { it.isFamily }.map { MediaChoice(it) }
-        // why: a list with no saved views, whose media have the room of the views' chip
-        setContent { TestHost(testGraph()) { FeedQuickRow(choices, MediaChipState.All, {}, applied = 0, filtersOpen = false, onToggleFilters = {}) } }
-        waitUntilAtLeastOneExists(hasTestTag("feed-media-SERIES"))
+    @Test fun aPhonesSecondLineKeepsTwoFamiliesBesideMoreAndTheFilters() = runComposeUiTest(430, 844) {
+        setContent { TestHost(everyFamily()) { FeedScreen({}, onOpenSubscriptions = {}) } }
         waitUntilAtLeastOneExists(hasTestTag("feed-media-more"))
-        onNodeWithTag("feed-views-action").assertDoesNotExist()
-        val videos = onNodeWithTag("feed-media-VIDEOS").getBoundsInRoot()
-        val series = onNodeWithTag("feed-media-SERIES").getBoundsInRoot()
-        val more = onNodeWithTag("feed-media-more").assert(!hasText("More")).getBoundsInRoot()
-        assertTrue(videos.right < series.left && series.right < more.left, "both families are in the row, before More")
-        assertTrue(more.right <= onNodeWithTag("feed-filter-action").getBoundsInRoot().left)
+        val videos = bounds("feed-media-VIDEOS")
+        val comics = bounds("feed-media-COMICS")
+        val more = onNodeWithTag("feed-media-more").assert(hasText("More")).getBoundsInRoot()
+        val filters = bounds("feed-filter-action")
+        assertTrue(videos.right < comics.left && comics.right < more.left, "both families are in the row, before More")
+        assertTrue(more.right <= filters.left && filters.right <= 430.dp)
+        assertTrue(bounds("feed-mode-recent").bottom <= videos.top, "the chips are on the line under the bar")
     }
 
     private fun ComposeUiTest.bounds(tag: String) = onNodeWithTag(tag).getUnclippedBoundsInRoot()
 
-    @Test fun aPhonesRowKeepsTwoMediaChipsBetweenTheViewAndTheButtons() = runComposeUiTest(411, 891) {
+    @Test fun aPhonesBarHasRecentAndInboxThenItsActions() = runComposeUiTest(390, 844) {
         setContent { TestHost(everyFamily()) { FeedScreen({}, onOpenSubscriptions = {}) } }
         waitUntilAtLeastOneExists(hasTestTag("feed-media-VIDEOS"))
-        val chip = bounds("feed-views-action")
-        val videos = bounds("feed-media-VIDEOS")
-        val view = onNodeWithContentDescription("View").getUnclippedBoundsInRoot()
-        assertTrue(chip.right < bounds("feed-media-all").left, "the views' chip is first")
-        assertTrue(videos.right <= view.left, "All and Videos are whole: $videos before $view")
-        assertTrue(view.right <= bounds("feed-filter-action").left, "View is beside Filters")
-        assertTrue(bounds("feed-filter-action").right <= 411.dp)
+        val inbox = bounds("feed-mode-inbox")
+        val search = bounds("bar-search")
+        val subscriptions = onNodeWithContentDescription("Subscriptions").getUnclippedBoundsInRoot()
+        val more = onNodeWithContentDescription("More options").getUnclippedBoundsInRoot()
+        assertTrue(bounds("feed-mode-recent").right < inbox.left && inbox.right <= search.left)
+        assertTrue(search.right <= subscriptions.left && subscriptions.right <= more.left && more.right <= 390.dp)
+        assertTrue(search.top < inbox.bottom && inbox.top < search.bottom, "one line")
     }
 
-    @Test fun aPhonesMediaChipsScrollPastTheViewsChipAndAPickedOneStaysInSight() = runComposeUiTest(411, 891) {
-        setContent { TestHost(everyFamily()) { FeedScreen({}, onOpenSubscriptions = {}) } }
-        waitUntilAtLeastOneExists(hasTestTag("feed-media-AUDIOBOOKS"))
-        val chip = bounds("feed-views-action")
-        onNodeWithTag("feed-media-AUDIOBOOKS").performScrollTo().performClick()
-        waitUntil { onAllNodes(hasTestTag("feed-media-AUDIOBOOKS") and SemanticsMatcher.expectValue(SemanticsProperties.Selected, true)).fetchSemanticsNodes().isNotEmpty() }
-        waitUntil {
-            waitForIdle()
-            bounds("feed-media-AUDIOBOOKS").right <= onNodeWithContentDescription("View").getUnclippedBoundsInRoot().left
-        }
-        assertEquals(chip, bounds("feed-views-action"))
-        assertTrue(chip.right < bounds("feed-media-AUDIOBOOKS").left)
-    }
-
-    @Test fun aRightToLeftRowStartsWithTheViewsAtTheRight() = runComposeUiTest(1300, 900) {
+    @Test fun aRightToLeftBarStartsAtTheRight() = runComposeUiTest(1300, 900) {
         setContent {
             TestHost(everyFamily(), shell = testShell(rail = true)) {
                 CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) { FeedScreen({}, onOpenSubscriptions = {}) }
             }
         }
         waitUntilAtLeastOneExists(hasTestTag("feed-media-VIDEOS"))
-        val view = onNodeWithContentDescription("View").getUnclippedBoundsInRoot()
-        assertTrue(bounds("feed-media-all").right < bounds("feed-views-action").left)
+        assertTrue(bounds("feed-mode-inbox").right < bounds("feed-mode-recent").left)
+        assertTrue(bounds("feed-media-all").right < bounds("feed-mode-inbox").left)
         assertTrue(bounds("feed-media-VIDEOS").right < bounds("feed-media-all").left)
-        assertTrue(bounds("feed-filter-action").right <= view.left && view.right < bounds("feed-media-VIDEOS").left)
+        assertTrue(bounds("feed-filter-action").right <= bounds("bar-search").left && bounds("bar-search").right < bounds("feed-media-VIDEOS").left)
     }
 
-    @Test fun largeTextOnAPhoneKeepsTheViewsAndTheButtonsWhileTheMediaScroll() = runComposeUiTest(411, 891) {
+    @Test fun largeTextOnAPhoneKeepsBothModesWholeAndTheFiltersInReach() = runComposeUiTest(411, 891) {
         setContent {
             TestHost(everyFamily()) {
                 CompositionLocalProvider(LocalDensity provides Density(LocalDensity.current.density, fontScale = 2f)) { FeedScreen({}, onOpenSubscriptions = {}) }
             }
         }
-        waitUntilAtLeastOneExists(hasTestTag("feed-media-VIDEOS"))
-        val chip = bounds("feed-views-action")
-        val view = onNodeWithContentDescription("View").getUnclippedBoundsInRoot()
-        assertTrue(chip.left >= 0.dp && chip.right < view.left)
-        assertTrue(view.right <= bounds("feed-filter-action").left && bounds("feed-filter-action").right <= 411.dp)
-        onNodeWithTag("feed-media-VIDEOS").performScrollTo().performClick()
-        waitUntil { onAllNodes(hasTestTag("feed-media-VIDEOS") and SemanticsMatcher.expectValue(SemanticsProperties.Selected, true)).fetchSemanticsNodes().isNotEmpty() }
+        waitUntilAtLeastOneExists(hasTestTag("feed-media-all"))
+        assertWhole("Recent", "feed-mode-recent")
+        assertWhole("Inbox", "feed-mode-inbox")
+        assertTrue(bounds("feed-mode-inbox").right <= bounds("bar-search").left)
+        assertTrue(bounds("feed-filter-action").right <= 411.dp)
+        // why: the bar has no room for it beside the larger names, so it waits in the overflow
+        onNodeWithContentDescription("Subscriptions").assertDoesNotExist()
+        onNodeWithContentDescription("More options").performClick()
+        waitUntilAtLeastOneExists(hasText("Subscriptions"))
     }
 
-    @Test fun aWideRowHasTheViewsFirstAndViewBesideFilters() = runComposeUiTest(1300, 900) {
+    @Test fun aWidePaneHasTheModesTheMediaAndTheActionsOnOneLine() = runComposeUiTest(1300, 900) {
         setContent { TestHost(everyFamily(), shell = testShell(rail = true)) { FeedScreen({}, onOpenSubscriptions = {}) } }
         waitUntilAtLeastOneExists(hasTestTag("feed-media-AUDIOBOOKS"))
-        val view = onNodeWithContentDescription("View").getUnclippedBoundsInRoot()
-        assertTrue(bounds("feed-views-action").right < bounds("feed-media-all").left)
-        assertTrue(bounds("feed-media-AUDIOBOOKS").right <= view.left && view.right <= bounds("feed-filter-action").left)
+        val line = listOf("feed-mode-recent", "feed-mode-inbox", "feed-media-all", "feed-media-AUDIOBOOKS", "bar-search", "feed-filter-action").map { bounds(it) }
+        line.zipWithNext { before, after -> assertTrue(before.right <= after.left && after.top < before.bottom && before.top < after.bottom, "$before then $after") }
         onNodeWithTag("feed-media-more").assertDoesNotExist()
     }
 
-    @Test fun theInboxHasNoViewButton() = runComposeUiTest(1300, 900) {
-        setContent { TestHost(everyFamily()) { FeedScreen({}, onOpenSubscriptions = {}) } }
-        waitUntilAtLeastOneExists(hasContentDescription("View"))
-        onNodeWithTag("feed-mode-inbox").performClick()
-        waitUntil { onAllNodes(hasContentDescription("View")).fetchSemanticsNodes().isEmpty() }
-        onNodeWithTag("feed-views-action").assertExists()
+    @Test fun theSearchWaitsBehindAnIconAndGivesTheBarBack() = runComposeUiTest(1300, 900) {
+        val lib = seeded(item("v1", "Alpha upload"), item("v2", "Beta upload"))
+        setContent { TestHost(lib, shell = testShell(rail = true)) { FeedScreen({}, onOpenSubscriptions = {}) } }
+        waitUntilAtLeastOneExists(hasContentDescription("Beta upload", substring = true))
+        onNode(hasSetTextAction()).assertDoesNotExist()
+
+        onNodeWithTag("bar-search").performClick()
+        waitUntilAtLeastOneExists(hasSetTextAction())
+        onNode(hasSetTextAction()).assertIsFocused().performTextInput("alpha")
+        waitUntil { onAllNodes(hasContentDescription("Beta upload", substring = true)).fetchSemanticsNodes().isEmpty() }
+        onNodeWithTag("feed-mode-inbox").assertDoesNotExist()
+        assertTrue(onNode(hasSetTextAction()).getUnclippedBoundsInRoot().bottom <= bounds("feed-media-all").bottom, "the chips go to the line under the field")
         onNodeWithTag("feed-filter-action").assertExists()
+
+        // why: an emptied field waits for another word
+        onNodeWithContentDescription("Clear search").performClick()
+        waitUntilAtLeastOneExists(hasContentDescription("Beta upload", substring = true))
+        onNode(hasSetTextAction()).performTextInput("beta")
+        waitUntil { onAllNodes(hasContentDescription("Alpha upload", substring = true)).fetchSemanticsNodes().isEmpty() }
+
+        onNodeWithContentDescription("Close search").performClick()
+        waitUntilAtLeastOneExists(hasContentDescription("Alpha upload", substring = true))
+        onNode(hasSetTextAction()).assertDoesNotExist()
+        onNodeWithTag("bar-search").assertIsFocused()
+        onNodeWithTag("feed-mode-inbox").assertExists()
+    }
+
+    @Test fun backClosesTheSearchBeforeItLeavesTheFeed() = runComposeUiTest(411, 891) {
+        val lib = seeded(item("v1", "Alpha upload"))
+        setContent { TestHost(lib) { SystemBack { FeedScreen({}, onOpenSubscriptions = {}) } } }
+        waitUntilAtLeastOneExists(hasTestTag("bar-search"))
+        onNodeWithTag("bar-search").performClick()
+        waitUntilAtLeastOneExists(hasSetTextAction())
+        runOnIdle { systemBack() }
+        waitUntilAtLeastOneExists(hasTestTag("bar-search"))
+    }
+
+    @Test fun theLayoutIsStagedInThePanel() = runComposeUiTest(1300, 900) {
+        val lib = seeded(item("v1", "Alpha upload"))
+        fun stored() = runBlocking { lib.prefs.pref(LayoutScreen.FEED.pref).first() }
+        setContent { TestHost(lib, shell = testShell(rail = true)) { FeedScreen({}, onOpenSubscriptions = {}) } }
+        openEditor()
+        onNodeWithText("View and filters").assertExists()
+        onNodeWithTag("feed-layout-list").assertIsOn()
+        onNodeWithTag("feed-layout-auto").performClick()
+        onNodeWithTag("feed-layout-auto").assertIsOn()
+        assertEquals(FeedDensity.LIST, stored())
+        onNodeWithTag("feed-filter-cancel").performClick()
+        waitUntilDoesNotExist(hasTestTag("feed-filter-pane"))
+        assertEquals(FeedDensity.LIST, stored())
+
+        openEditor()
+        onNodeWithTag("feed-layout-list").assertIsOn()
+        onNodeWithTag("feed-layout-grid").performClick()
+        applyEditor()
+        waitUntil { stored()?.let { !it.list && it.columns != null } == true }
+
+        openEditor()
+        onNodeWithTag("feed-filter-reset").performClick()
+        onNodeWithTag("feed-layout-auto").assertIsOn()
+        applyEditor()
+        waitUntil { stored() == FeedDensity.AUTO }
+    }
+
+    @Test fun theInboxsPanelHasNoLayout() = runComposeUiTest(1300, 900) {
+        setContent { TestHost(everyFamily()) { FeedScreen({}, onOpenSubscriptions = {}) } }
+        openEditor()
+        onNodeWithTag("feed-layout-auto").assertExists()
+        onNodeWithTag("feed-filter-cancel").performClick()
+        waitUntil { onAllNodesWithTag("feed-filter-sheet").fetchSemanticsNodes().isEmpty() && onAllNodesWithTag("feed-filter-pane").fetchSemanticsNodes().isEmpty() }
+        onNodeWithTag("feed-mode-inbox").performClick()
+        openEditor()
+        onNodeWithTag("feed-views-action").assertExists()
+        onNodeWithTag("feed-layout-auto").assertDoesNotExist()
+    }
+
+    @Test fun resetInTheInboxLeavesRecentsLayoutAsItWas() = runComposeUiTest(1300, 900) {
+        val lib = everyFamily()
+        runBlocking { lib.prefs.set(LayoutScreen.FEED.pref, FeedDensity.LIST) }
+        setContent { TestHost(lib, shell = testShell(rail = true, large = true)) { FeedScreen({}, onOpenSubscriptions = {}) } }
+        openEditor()
+        // why: a layout staged in Recent belongs to it, and the Inbox's Apply must not write it
+        onNodeWithTag("feed-layout-auto").performClick()
+        onNodeWithTag("feed-mode-inbox").performClick()
+        waitUntilDoesNotExist(hasTestTag("feed-layout-auto"))
+        onNodeWithTag("feed-filter-reset").performClick()
+        applyEditor()
+        waitForIdle()
+        assertEquals(FeedDensity.LIST, runBlocking { lib.prefs.pref(LayoutScreen.FEED.pref).first() })
     }
 
     @Test fun aMediumRowNamesItsMoreChip() = runComposeUiTest(640, 900) {
@@ -728,12 +802,12 @@ class FeedShellUiTest : UiTest() {
         setContent { TestHost(lib, shell = shell) { FeedScreen({}, onOpenSubscriptions = {}) } }
         waitUntilAtLeastOneExists(hasTestTag("feed-mode-inbox"))
         onNodeWithTag("feed-mode-inbox").performClick()
-        waitUntil { onAllNodes(hasTestTag("feed-mode-inbox") and SemanticsMatcher.expectValue(SemanticsProperties.Selected, true)).fetchSemanticsNodes().isNotEmpty() }
+        waitUntil { onAllNodes(hasTestTag("feed-mode-inbox") and isOn()).fetchSemanticsNodes().isNotEmpty() }
         shell = testShell(rail = true)
         waitForIdle()
         waitUntilAtLeastOneExists(hasTestTag("feed-mode-inbox"))
-        onNodeWithTag("feed-mode-inbox").assertIsSelected()
-        onNodeWithTag("feed-mode-recent").assertIsNotSelected()
+        onNodeWithTag("feed-mode-inbox").assertIsOn()
+        onNodeWithTag("feed-mode-recent").assertIsOff()
         waitUntilAtLeastOneExists(hasText("All caught up"))
     }
 }

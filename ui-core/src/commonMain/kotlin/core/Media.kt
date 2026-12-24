@@ -37,6 +37,7 @@ import androidx.compose.foundation.lazy.grid.LazyGridScope
 import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.MenuBook
@@ -83,6 +84,7 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.ToggleButton
+import androidx.compose.material3.ToggleButtonDefaults
 import androidx.compose.material3.ToggleButtonShapes
 import androidx.compose.material3.TooltipAnchorPosition
 import androidx.compose.material3.ripple
@@ -1320,6 +1322,13 @@ fun LayoutPanel(screen: LayoutScreen, d: FeedDensity, w: Int, autoColumns: Int?,
         ModeToggle(!d.list, Icons.Default.GridView, stringResource(CoreRes.string.layout_grid), ButtonGroupDefaults.connectedLeadingButtonShapes()) { set(FeedDensity.AUTO) }
         ModeToggle(d.list, Icons.AutoMirrored.Filled.ViewList, stringResource(CoreRes.string.layout_list), ButtonGroupDefaults.connectedTrailingButtonShapes()) { set(FeedDensity.LIST) }
     }
+    ColumnsSlider(screen, d, w, shown, set)
+    ViewSwitch(stringResource(CoreRes.string.layout_auto), stringResource(CoreRes.string.layout_fit), d.columns == null) { on -> set(d.copy(columns = if (on) null else shown)) }
+}
+
+/** How many columns the layout [d] of [screen] has, [shown] of them now in a window [w] dp wide; nothing where only one fits. */
+@Composable
+private fun ColumnsSlider(screen: LayoutScreen, d: FeedDensity, w: Int, shown: Int, set: (FeedDensity) -> Unit) = Column {
     val max = screen.maxColumnsFor(d.list, w)
     // why: one column is all this window fits, so there is nothing to choose
     if (max > 1) {
@@ -1341,7 +1350,25 @@ fun LayoutPanel(screen: LayoutScreen, d: FeedDensity, w: Int, autoColumns: Int?,
             onValueChangeFinished = { drag = null },
         )
     }
-    ViewSwitch(stringResource(CoreRes.string.layout_auto), stringResource(CoreRes.string.layout_fit), d.columns == null) { on -> set(d.copy(columns = if (on) null else shown)) }
+}
+
+/**
+ * The layout of [screen] as one choice for a panel that also sets other things (docs/ui.md): Auto, whose cards fit the window, or Grid or List, which start from the
+ * columns shown now and have a slider for them. [d] is the layout picked, in a pane [width] wide.
+ */
+@Composable
+fun LayoutChoice(screen: LayoutScreen, d: FeedDensity, width: Dp, tag: String, onSet: (FeedDensity) -> Unit) = Column(Modifier.fillMaxWidth()) {
+    val w = width.value.toInt()
+    val compact = LocalCompactWindow.current
+    val auto = !d.list && d.columns == null
+    Row(Modifier.fillMaxWidth().selectableGroup(), horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween)) {
+        ModeToggle(auto, null, stringResource(CoreRes.string.layout_auto), ButtonGroupDefaults.connectedLeadingButtonShapes(), Modifier.testTag("$tag-layout-auto")) { onSet(FeedDensity.AUTO) }
+        ModeToggle(!auto && !d.list, null, stringResource(CoreRes.string.layout_grid), ButtonGroupDefaults.connectedMiddleButtonShapes(), Modifier.testTag("$tag-layout-grid")) {
+            if (auto || d.list) onSet(FeedDensity(columns = screen.columnsFor(FeedDensity.AUTO, w, compact)))
+        }
+        ModeToggle(d.list, null, stringResource(CoreRes.string.layout_list), ButtonGroupDefaults.connectedTrailingButtonShapes(), Modifier.testTag("$tag-layout-list")) { onSet(FeedDensity.LIST) }
+    }
+    if (!auto) ColumnsSlider(screen, d, w, screen.columnsFor(d, w, compact), onSet)
 }
 
 /** A switch row of the View options: [title] over what it does ([hint]). */
@@ -1358,9 +1385,17 @@ fun ViewSwitch(title: String, hint: String, on: Boolean, modifier: Modifier = Mo
 }
 
 @Composable
-private fun RowScope.ModeToggle(checked: Boolean, icon: ImageVector, label: String, shapes: ToggleButtonShapes, onClick: () -> Unit) = ToggleButton(checked, { onClick() }, Modifier.weight(1f).semantics { role = Role.RadioButton }, shapes = shapes) {
-    Icon(icon, null, Modifier.size(ButtonDefaults.IconSize))
-    Spacer(Modifier.width(ButtonDefaults.IconSpacing))
+private fun RowScope.ModeToggle(checked: Boolean, icon: ImageVector?, label: String, shapes: ToggleButtonShapes, modifier: Modifier = Modifier, onClick: () -> Unit) = ToggleButton(
+    checked,
+    { onClick() },
+    modifier.weight(1f).semantics { role = Role.RadioButton },
+    shapes = shapes,
+    colors = ToggleButtonDefaults.toggleButtonColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHighest, contentColor = MaterialTheme.colorScheme.onSurfaceVariant),
+) {
+    if (icon != null) {
+        Icon(icon, null, Modifier.size(ButtonDefaults.IconSize))
+        Spacer(Modifier.width(ButtonDefaults.IconSpacing))
+    }
     Text(label, maxLines = 1)
 }
 

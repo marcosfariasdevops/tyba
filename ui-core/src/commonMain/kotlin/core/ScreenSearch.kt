@@ -31,6 +31,8 @@ import androidx.compose.material3.rememberSearchBarState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.MutableState
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -41,6 +43,8 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.key.Key
@@ -133,6 +137,7 @@ class BarSearch(val state: SearchBarState, val query: String, private val onQuer
      * The [SearchSpec] for this search, under [hint]; [trailing] sits in the field before its clear button.
      * [results] is the expanded view (full screen on a compact window, a dropdown from medium); a screen that filters its own content leaves it out, and its field then filters in place with no view.
      * With [clearOnCollapse] leaving the view drops the query, for a view whose [results] are the only place the query shows.
+     * With a [toggle] the search is an icon of the bar until it opens.
      * [margin] is what the field keeps from the edges of a pane narrower than the window; null is the window's own margin.
      */
     fun spec(
@@ -141,8 +146,45 @@ class BarSearch(val state: SearchBarState, val query: String, private val onQuer
         fieldModifier: Modifier = Modifier,
         clearOnCollapse: Boolean = false,
         margin: Dp? = null,
+        toggle: SearchToggle? = null,
         results: (@Composable ColumnScope.() -> Unit)? = null,
-    ) = SearchSpec(hint, query, onQuery, state, ::collapse, trailing, fieldModifier, clearOnCollapse, margin, results)
+    ) = SearchSpec(hint, query, onQuery, state, ::collapse, trailing, fieldModifier, clearOnCollapse, margin, toggle, results)
+}
+
+/** Whether the search of a bar shows its field (docs/ui.md): it waits behind an icon until a tap opens it in the bar's place, and a query keeps it [open]. */
+@Stable
+class SearchToggle internal constructor(private val opened: MutableState<Boolean>, private val query: () -> String, private val onEnd: () -> Unit) {
+    val open: Boolean get() = opened.value || query().isNotEmpty()
+
+    // why: only a tap on the icon gives the field the focus, never a restored query, and only closing the field gives it back to the icon
+    internal var focusField = false
+    internal var focusIcon = false
+
+    fun show() {
+        focusField = true
+        opened.value = true
+    }
+
+    /** Ends the search and puts the bar back. */
+    fun close() {
+        focusIcon = true
+        opened.value = false
+        onEnd()
+    }
+
+    /** Keeps the field open once it holds a query, so emptying it to type another does not close it. */
+    internal fun hold() {
+        if (query().isNotEmpty()) opened.value = true
+    }
+}
+
+@Composable
+fun rememberSearchToggle(search: BarSearch): SearchToggle {
+    val opened = rememberSaveable { mutableStateOf(false) }
+    val now by rememberUpdatedState(search)
+    // why: [search] is a new object at each composition, and reading the query through it would compose the screen again without end
+    val query by rememberUpdatedState(search.query)
+    return remember(opened) { SearchToggle(opened, { query }, { now.close() }) }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -171,6 +213,7 @@ class SearchSpec(
     val fieldModifier: Modifier,
     val clearOnCollapse: Boolean,
     val margin: Dp?,
+    val toggle: SearchToggle?,
     val results: (@Composable ColumnScope.() -> Unit)?,
 )
 
@@ -194,6 +237,16 @@ fun ScreenSearchBar(
     // why: a screen that filters its own content shows the list under the field as you type, so it has no view to expand into
     val inline = spec.results == null
     val focus = LocalFocusManager.current
+    val toggle = spec.toggle
+    val field = remember { FocusRequester() }
+    if (toggle != null) {
+        BackHandler(onBack = toggle::close)
+        SideEffect(spec.query) { toggle.hold() }
+        SideEffect(Unit) {
+            if (toggle.focusField) field.requestFocus()
+            toggle.focusField = false
+        }
+    }
     val expanded = !inline && state.targetValue == SearchBarValue.Expanded
     var wasExpanded by remember { mutableStateOf(false) }
     // why: a view whose results are the only place the query shows would otherwise leave a filter nobody can see
@@ -213,9 +266,11 @@ fun ScreenSearchBar(
                     if (it) scope.launch { state.animateToExpanded() } else spec.collapse()
                 }
             },
-            modifier = Modifier.then(spec.fieldModifier).onPreviewKeyEvent { e ->
+            modifier = Modifier.then(spec.fieldModifier).focusRequester(field).onPreviewKeyEvent { e ->
                 val escape = e.type == KeyEventType.KeyDown && e.key == Key.Escape
-                if (escape && inline) {
+                if (escape && toggle != null) {
+                    toggle.close()
+                } else if (escape && inline) {
                     spec.onQuery("")
                     focus.clearFocus()
                 } else if (escape && expanded) {
@@ -226,7 +281,9 @@ fun ScreenSearchBar(
             placeholder = { SearchHint(spec.hint) },
             leadingIcon = {
                 // why: Material puts the way out of a full-screen search view where the leading icon is
-                if (fullScreen && expanded) {
+                if (toggle != null) {
+                    IconAction(Icons.AutoMirrored.Filled.ArrowBack, stringResource(CoreRes.string.search_close), toggle::close)
+                } else if (fullScreen && expanded) {
                     IconAction(Icons.AutoMirrored.Filled.ArrowBack, stringResource(CoreRes.string.search_close), spec.collapse)
                 } else {
                     Icon(Icons.Default.Search, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)

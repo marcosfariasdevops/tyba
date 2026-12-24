@@ -324,11 +324,9 @@ class ScreenshotTest {
     @Test fun feedMediaComics() = every("feed-media-comics", seedMore = ::seedComics) { pickFamily("COMICS") }
 
     @Test fun feedComicsList() = every("feed-comics-list", seedMore = ::startOnComics) {
-        open(s(CoreRes.string.feed_view), description = true)
-        open(s(CoreRes.string.layout_list))
-        // why: the View options stay open over the list until dismissed; a click on the corner outside the sheet and the menu closes either
-        onAllNodes(isRoot()).onLast().performMouseInput { click(Offset(2f, 2f)) }
-        waitForIdle()
+        clickTag("feed-filter-action")
+        clickTag("feed-layout-list")
+        clickTag("feed-filter-apply")
     }
 
     @Test fun feedMusic() = every("feed-music", seedMore = ::startOnMusic)
@@ -604,6 +602,7 @@ class ScreenshotTest {
 
     /** The Feed's saved views in their dialog: one pinned to open first, one whose source is gone. */
     @Test fun feedManageViews() = everyClass("feed-manage-views", { graph, _ -> seedFeedViews(graph) }) {
+        clickTag("feed-filter-action")
         clickTag("feed-views-action")
         open(s(CoreRes.string.views_manage))
     }
