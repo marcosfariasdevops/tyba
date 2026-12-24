@@ -51,10 +51,11 @@ fun timeLeftText(millis: Long): String = stringResource(CoreRes.string.entry_tim
 
 /**
  * A card's supporting line: Material's linear indicator before [text] while something is [fraction] begun or [indeterminate], else [text] alone.
- * With no [text] the indicator has the line to itself, and on a very narrow card it has one over a text that would be cut beside it.
+ * With no [text] the indicator has the line to itself. On a very narrow card, or for a text to show [whole] on any, it has one over a text that would
+ * be cut beside it.
  */
 @Composable
-fun ProgressLine(fraction: Float?, modifier: Modifier = Modifier, indeterminate: Boolean = false, text: (@Composable () -> Unit)? = null) {
+fun ProgressLine(fraction: Float?, modifier: Modifier = Modifier, indeterminate: Boolean = false, whole: Boolean = false, text: (@Composable () -> Unit)? = null) {
     if (fraction == null && !indeterminate) {
         if (text != null) Box(modifier) { text() }
         return
@@ -71,7 +72,7 @@ fun ProgressLine(fraction: Float?, modifier: Modifier = Modifier, indeterminate:
         val barWidth = (if (max >= WIDE_LINE.roundToPx()) WIDE_BAR else NARROW_BAR).roundToPx()
         val label = measurables.getOrNull(1)
         val beside = if (constraints.hasBoundedWidth) (max - barWidth - gap).coerceAtLeast(0) else max
-        val stacked = label != null && max < STACKED_LINE.roundToPx() && label.maxIntrinsicWidth(Constraints.Infinity) > beside
+        val stacked = label != null && (whole || max < STACKED_LINE.roundToPx()) && label.maxIntrinsicWidth(Constraints.Infinity) > beside
         val bar = measurables.first().measure(Constraints.fixed(if (stacked) max else barWidth, height))
         val words = label?.measure(constraints.copy(minWidth = 0, minHeight = 0, maxWidth = if (stacked) max else beside))
         if (stacked) {

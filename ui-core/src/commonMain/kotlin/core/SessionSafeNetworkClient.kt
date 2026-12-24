@@ -5,6 +5,7 @@ import coil3.network.NetworkHeaders
 import coil3.network.NetworkRequest
 import coil3.network.NetworkResponse
 import coil3.network.NetworkResponseBody
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.readOrThrow
 import io.ktor.client.HttpClient
 import io.ktor.client.HttpClientConfig
 import io.ktor.client.engine.HttpClientEngineConfig
@@ -17,7 +18,6 @@ import io.ktor.http.URLBuilder
 import io.ktor.http.Url
 import io.ktor.http.takeFrom
 import io.ktor.utils.io.ByteReadChannel
-import io.ktor.utils.io.readAvailable
 import okio.Buffer
 import okio.BufferedSink
 import okio.FileSystem
@@ -110,7 +110,7 @@ private class ChannelResponseBody(private val channel: ByteReadChannel) : Networ
     override suspend fun writeTo(sink: BufferedSink) {
         val buffer = ByteArray(64 * 1024)
         while (true) {
-            val n = channel.readAvailable(buffer, 0, buffer.size)
+            val n = channel.readOrThrow(buffer)
             if (n < 0) break
             if (n > 0) sink.write(buffer, 0, n)
         }

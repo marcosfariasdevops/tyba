@@ -1,5 +1,6 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.network
 
+import io.gitlab.marcosfariasdev.tyba.testing.breakBodiesOff
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.respond
@@ -68,6 +69,10 @@ class DohResolverTest {
         assertFailsWith<IOException> { lookup(client(ByteArray(64 * 1024 + 1), ByteArray(64 * 1024 + 1))) }
         status = HttpStatusCode.Forbidden
         assertFailsWith<IOException> { lookup(client(answer("2001:db8::1"), answer("192.0.2.1"))) }
+    }
+
+    @Test fun anAnswerThatBrokeOffFails() = runTest {
+        assertFailsWith<IOException> { lookup(client(answer("2001:db8::1"), answer("192.0.2.1")).config { breakBodiesOff() }) }
     }
 
     @Test fun aPresetIsReachedAtItsOwnAddresses() {

@@ -4,7 +4,9 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.runCatchingExceptions
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.Connection
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.ConnectionUpstream
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.Upstream
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.readCapped
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.readHead
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.readOrThrow
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.writeHead
 import io.ktor.client.HttpClient
 import io.ktor.client.request.header
@@ -18,8 +20,6 @@ import io.ktor.utils.io.ByteChannel
 import io.ktor.utils.io.ByteReadChannel
 import io.ktor.utils.io.ByteWriteChannel
 import io.ktor.utils.io.cancel
-import io.ktor.utils.io.readAvailable
-import io.ktor.utils.io.readBuffer
 import io.ktor.utils.io.writeFully
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.NonCancellable
@@ -27,7 +27,6 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import kotlinx.io.readByteArray
 import okio.IOException
 
 private const val PLAIN_PORT = 80
@@ -113,8 +112,7 @@ internal class TlsBridge(private val http: HttpClient) {
                     isManifest && !response.isWhole() && headers.any { (name, _) -> name.isRange() } -> return@execute false
 
                     isManifest -> {
-                        val rest = body.readBuffer(MAX_MANIFEST_BYTES + 1).readByteArray()
-                        if (rest.size > MAX_MANIFEST_BYTES) throw IOException("The playlist is too large")
+                        val rest = body.readCapped(MAX_MANIFEST_BYTES) ?: throw IOException("The playlist is too large")
                         val text = manifestWithoutTls(start.asText() + rest.asText()).asBytes()
                         responded = true
                         to.writeHead(headOf(response, HttpStatusCode.OK, text.size.toLong(), OF_THE_BODY_AS_SENT))
@@ -169,7 +167,7 @@ private suspend fun ByteReadChannel.upTo(max: Int): ByteArray {
     val bytes = ByteArray(max)
     var size = 0
     while (size < max) {
-        val read = readAvailable(bytes, size, max - size)
+        val read = readOrThrow(bytes, size, max - size)
         if (read < 0) break
         size += read
     }
@@ -188,7 +186,7 @@ private suspend fun ByteWriteChannel.copyOf(start: ByteArray, body: ByteReadChan
             if (chunked) writeHead("\r\n")
             flush()
         }
-        size = body.readAvailable(piece)
+        size = body.readOrThrow(piece)
     }
     if (chunked) writeHead("0\r\n\r\n")
 }

@@ -2,6 +2,7 @@ package io.gitlab.marcosfariasdev.tyba.sharedlogic.extension
 
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.decodeCharset
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.AppNetwork
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.readCapped
 import io.ktor.client.HttpClient
 import io.ktor.client.request.prepareRequest
 import io.ktor.client.request.setBody
@@ -13,8 +14,6 @@ import io.ktor.http.charset
 import io.ktor.http.contentLength
 import io.ktor.http.takeFrom
 import io.ktor.utils.io.charsets.name
-import io.ktor.utils.io.readBuffer
-import kotlinx.io.readByteArray
 import kotlinx.serialization.Serializable
 import kotlin.io.encoding.Base64
 import kotlin.io.encoding.ExperimentalEncodingApi
@@ -87,8 +86,7 @@ public class KtorFetcher(private val client: HttpClient) : HttpFetcher {
         }.execute { res ->
             val tooBig = ExtensionRejected("response over 20 MB from $host")
             if ((res.contentLength() ?: 0) > MAX_EXTENSION_BODY_BYTES) throw tooBig
-            val bytes = res.bodyAsChannel().readBuffer(MAX_EXTENSION_BODY_BYTES + 1).readByteArray()
-            if (bytes.size > MAX_EXTENSION_BODY_BYTES) throw tooBig
+            val bytes = res.bodyAsChannel().readCapped(MAX_EXTENSION_BODY_BYTES) ?: throw tooBig
             val headers = res.headers.entries().associate { (k, v) -> k.lowercase() to v.joinToString(", ") }
             val setCookies = res.headers.getAll("Set-Cookie").orEmpty()
             val body = if (request.binary) {
