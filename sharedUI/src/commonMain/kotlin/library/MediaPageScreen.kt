@@ -60,6 +60,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.BarKind
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.EmptyState
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.GateOrEmpty
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.GridLayout
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.ItemMenuEvents
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LibraryRoute
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ListScrollbar
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalContentGate
@@ -171,7 +172,7 @@ private fun itemCount(family: FeedKind, count: Int): String = pluralStringResour
 private const val PLAY_MAX = 200
 
 /** What the parts of a page draw with: the state and what a tap does. */
-private class MediaPageBody(val family: FeedKind, val state: MediaPageUiState, val collection: TrackingUiState, val onStatus: (TrackedWork, TrackStatus) -> Unit, val pages: MediaPageViewModel, val width: Dp, val onPlay: (PlayItem) -> Unit, val onPlaylist: (Long) -> Unit) {
+private class MediaPageBody(val family: FeedKind, val state: MediaPageUiState, val collection: TrackingUiState, val onStatus: (TrackedWork, TrackStatus) -> Unit, val menu: ItemMenuEvents, val onPick: (MediaPart) -> Unit, val width: Dp, val onPlay: (PlayItem) -> Unit, val onPlaylist: (Long) -> Unit) {
     val shown: KeptMedia get() = state.shown
 
     /** The saved works of the type, its albums, as the search and the order leave them. */
@@ -223,7 +224,7 @@ internal fun MediaPageScreen(
     val collection = remember(stored, gate) { stored.shown(gate) }
     val body = remember(state, collection, width, gate) {
         val shown = state.shown.copy(creators = state.shown.creators.filter { gate.visibility(it.source, null) != ContentVisibility.HIDE })
-        MediaPageBody(family, state.copy(shown = shown), collection, onStatus, viewModel, width, onPlay, playlists::open)
+        MediaPageBody(family, state.copy(shown = shown), collection, onStatus, viewModel.menu, viewModel::pick, width, onPlay, playlists::open)
     }
     val kept = state.kept
     val nothing = kept != null && collection.rows != null && kept.isEmpty && collection.rows.none { it.family == family }
@@ -245,8 +246,8 @@ internal fun MediaPageScreen(
         Box(Modifier.fillMaxSize().barScroll(scroll)) {
             when {
                 kept == null || collection.rows == null -> Unit
-                nothing -> NothingKept(body, stored.hiddenBy(gate, CollectionList(family = family)), onSfwOff)
-                else -> MediaPartContent(body)
+                nothing -> NothingKept(body, stored.hiddenBy(gate, CollectionList(family = family)), onSfwOff, viewModel::browse)
+                else -> MediaPartContent(body) { viewModel.search("") }
             }
         }
     }
@@ -277,7 +278,7 @@ private fun MediaPageChips(body: MediaPageBody, title: String) {
     // why: Shuffle plays what is listed, and everything where the part lists no songs
     val songs = if (body.isEmpty(picked)) emptyList() else body.shown.items[picked] ?: body.shown.all
     PartChips(
-        parts.map { p -> PartChip(p.name, p.label(family), p == picked) { body.pages.pick(p) } },
+        parts.map { p -> PartChip(p.name, p.label(family), p == picked) { body.onPick(p) } },
         "media",
         action = if (family == FeedKind.MUSIC && songs.isNotEmpty()) ({ ShuffleButton(paneSizeClass(body.width).atLeastMedium, title) { play(songs.shuffled()) } }) else null,
     )
@@ -301,12 +302,12 @@ private fun ShuffleButton(labelled: Boolean, title: String, onClick: () -> Unit)
 @Composable
 private fun rememberPlayAll(body: MediaPageBody): (List<PlayItem>) -> Unit {
     val scope = rememberCoroutineScope()
-    return { items -> scope.launch { playAll(items.take(PLAY_MAX), body.pages.menu, body.onPlay) } }
+    return { items -> scope.launch { playAll(items.take(PLAY_MAX), body.menu, body.onPlay) } }
 }
 
-/** The page of a type nothing is kept of: what would be here and the way to find some, or the setting that hides it ([hiddenBy]). */
+/** The page of a type nothing is kept of: what would be here and the way to find some, or the setting that hides it ([hiddenBy]). [onFind] has Browse open on the type. */
 @Composable
-private fun NothingKept(body: MediaPageBody, hiddenBy: HiddenBy?, onSfwOff: () -> Unit) {
+private fun NothingKept(body: MediaPageBody, hiddenBy: HiddenBy?, onSfwOff: () -> Unit, onFind: suspend (ContentType) -> Unit) {
     val music = body.family == FeedKind.MUSIC
     val nav = LocalShell.current.nav
     val scope = rememberCoroutineScope()
@@ -318,7 +319,7 @@ private fun NothingKept(body: MediaPageBody, hiddenBy: HiddenBy?, onSfwOff: () -
             actionLabel = stringResource(if (music) Res.string.library_find_music else Res.string.library_find_videos),
             onAction = {
                 scope.launch {
-                    body.pages.browse(if (music) ContentType.MUSIC else ContentType.VIDEO)
+                    onFind(if (music) ContentType.MUSIC else ContentType.VIDEO)
                     nav.showSearch()
                 }
             },
@@ -328,11 +329,11 @@ private fun NothingKept(body: MediaPageBody, hiddenBy: HiddenBy?, onSfwOff: () -
 }
 
 @Composable
-private fun MediaPartContent(body: MediaPageBody) {
+private fun MediaPartContent(body: MediaPageBody, onClearSearch: () -> Unit) {
     val part = body.state.part
     val shown = body.shown
     when {
-        body.isEmpty(part) -> if (body.state.query.isBlank()) EmptyState(part.icon, stringResource(Res.string.library_part_empty)) else NoListMatches { body.pages.search("") }
+        body.isEmpty(part) -> if (body.state.query.isBlank()) EmptyState(part.icon, stringResource(Res.string.library_part_empty)) else NoListMatches { onClearSearch() }
         part == MediaPart.ALL -> MediaShelves(body)
         part == MediaPart.ALBUMS -> WorkGrid(rememberLazyGridState()) { items(body.albums, key = { "${it.source}/${it.seriesId}" }) { AlbumCard(body, it) } }
         part == MediaPart.CREATORS -> PartGrid(CREATOR_CELL) { items(shown.creators, key = { "${it.source}/${it.creatorId}" }) { CreatorCard(it) } }
@@ -376,7 +377,7 @@ private fun MediaShelves(body: MediaPageBody) {
                 shelf(body, MediaPart.ITEMS) { items(shown.all.take(SHELF_MAX), key = { it.rowKey }) { VideoCard(body, it, gridLayout(FeedDensity.AUTO, SHELF_VIDEO), Modifier.width(SHELF_VIDEO)) } }
             }
             if (body.family == FeedKind.MUSIC && songs.isNotEmpty()) {
-                item("songs") { ShelfHeader(MediaPart.ITEMS.label(body.family), MediaPart.ITEMS.name) { body.pages.pick(MediaPart.ITEMS) } }
+                item("songs") { ShelfHeader(MediaPart.ITEMS.label(body.family), MediaPart.ITEMS.name) { body.onPick(MediaPart.ITEMS) } }
                 items(songs, key = { "song/${it.rowKey}" }) { Song(body, it, it.rowKey in liked) }
             }
         }
@@ -384,7 +385,7 @@ private fun MediaShelves(body: MediaPageBody) {
     }
 }
 
-private fun LazyListScope.shelf(body: MediaPageBody, part: MediaPart, content: LazyListScope.() -> Unit) = item(part.name) { Shelf(part.label(body.family), part.name, { body.pages.pick(part) }, content) }
+private fun LazyListScope.shelf(body: MediaPageBody, part: MediaPart, content: LazyListScope.() -> Unit) = item(part.name) { Shelf(part.label(body.family), part.name, { body.onPick(part) }, content) }
 
 @Composable
 private fun MediaQuickPicks(body: MediaPageBody) {
@@ -397,7 +398,7 @@ private fun MediaQuickPicks(body: MediaPageBody) {
             MediaPart.DOWNLOADED -> listOfNotNull(itemCount(family, items.size), bytes(body.shown.downloadedBytes).takeIf { body.shown.downloadedBytes > 0 }).joinToString(" · ")
             else -> itemCount(family, items.size)
         }
-        QuickPick(part.name, part.icon, part.label(family), line, { body.pages.pick(part) }) { play(items) }
+        QuickPick(part.name, part.icon, part.label(family), line, { body.onPick(part) }) { play(items) }
     }
     QuickPicks(picks)
 }
@@ -421,7 +422,7 @@ private fun SongList(body: MediaPageBody, songs: List<PlayItem>) {
 @Composable
 private fun Song(body: MediaPageBody, item: PlayItem, liked: Boolean) {
     val ui = remember(item, body.state.statuses) { body.state.statuses.of(item) }
-    SongRow(ui, body.pages.menu, LocalGridMargin.current, paneSizeClass(body.width).atLeastMedium, liked, LocalPlayingNow.current.holds(item), { body.onPlay(item) })
+    SongRow(ui, body.menu, LocalGridMargin.current, paneSizeClass(body.width).atLeastMedium, liked, LocalPlayingNow.current.holds(item), { body.onPlay(item) })
 }
 
 @Composable
@@ -438,7 +439,7 @@ private fun VideoGrid(body: MediaPageBody, videos: List<PlayItem>) {
 @Composable
 private fun VideoCard(body: MediaPageBody, item: PlayItem, layout: GridLayout, modifier: Modifier = Modifier) {
     val ui = remember(item, body.state.statuses) { body.state.statuses.of(item) }
-    Box(modifier) { MediaEntry(ui, body.pages.menu, { body.onPlay(item) }, layout) }
+    Box(modifier) { MediaEntry(ui, body.menu, { body.onPlay(item) }, layout) }
 }
 
 @Composable

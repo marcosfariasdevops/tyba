@@ -124,7 +124,8 @@ internal fun keptMedia(
         ),
         creators = subscriptions.filter { family in it.families(held = null) }.sortedByDescending { it.addedAtMillis },
         // why: a mixed playlist is on the page of what most of it is, and a built-in one is a part of its own
-        playlists = playlists.filter { it.playlist.builtin == null && (ofFamily[it.playlist.id] ?: 0) * 2 > (sizes[it.playlist.id] ?: 0) }.sortedByDescending { it.playlist.createdAtMillis },
+        playlists = playlists.filter { it.playlist.builtin == null && (ofFamily[it.playlist.id] ?: 0) * 2 > (sizes[it.playlist.id] ?: 0) }
+            .sortedWith(compareByDescending<PlaylistSummary> { it.playlist.createdAtMillis }.thenBy { it.playlist.name }),
         downloadedBytes = done.sumOf { it.sizeBytes },
     )
 }
