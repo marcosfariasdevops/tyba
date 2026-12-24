@@ -46,6 +46,9 @@ public class FakeTelegram(public val account: TelegramAccount = TelegramAccount(
     /** The picture of every channel and message that has one. */
     @Volatile public var picture: ByteString = "picture".encodeUtf8()
 
+    /** What a message that is a picture answers with when the whole of it is asked for. */
+    @Volatile public var wholePicture: ByteString = "whole picture".encodeUtf8()
+
     /** Channels that are private now, or that the account left. */
     @Volatile public var gone: Set<Long> = emptySet()
 
@@ -143,7 +146,15 @@ public class FakeTelegramClient(private val telegram: FakeTelegram) : TelegramCl
 
     override suspend fun media(channel: Long, message: Long): TelegramMedia? = inside(channel).firstOrNull { it.message == message }
 
-    override suspend fun picture(channel: Long, message: Long?): ByteString? = inside(channel).let { all -> telegram.picture.takeIf { message == null || all.any { it.message == message && it.hasPicture } } }
+    override suspend fun mediaAfter(channel: Long, kind: TelegramMediaKind, after: Long, limit: Int): List<TelegramMedia> = inside(channel).filter { it.kind == kind && it.message > after }.sortedBy { it.message }.take(limit)
+
+    override suspend fun album(channel: Long, message: Long): List<TelegramMedia> {
+        val all = inside(channel)
+        val asked = all.firstOrNull { it.message == message } ?: return emptyList()
+        return if (asked.album == null) listOf(asked) else all.filter { it.album == asked.album }.sortedBy { it.message }
+    }
+
+    override suspend fun picture(channel: Long, message: Long?, whole: Boolean): ByteString? = inside(channel).let { all -> (if (whole) telegram.wholePicture else telegram.picture).takeIf { message == null || all.any { it.message == message && it.hasPicture } } }
 
     private suspend fun inside(channel: Long): List<TelegramMedia> {
         askSignedIn()

@@ -120,6 +120,17 @@ class TelegramDownloadTest {
         assertNull(media.arriving)
     }
 
+    @Test fun anAlbumOfComicsIsSavedAsAChapterOfItsWholePictures() = signedIn {
+        telegram.pick(TelegramPick(CLIPS, "Harbor Clips", TelegramContent.COMICS))
+        server.media = (3L..5L).map { TelegramMedia(CLIPS, it, TelegramMediaKind.PICTURE, hasPicture = true, album = 9) }
+        downloads.download(item(3, ContentType.COMIC))
+        assertTrue(downloads.runNext())
+        val done = row(3)
+        assertEquals(DownloadStatus.DONE, done.status)
+        val pages = disk.list(assertNotNull(done.path).toPath()).filter { it.name.endsWith(".img") }
+        assertEquals(List(3) { server.wholePicture }, pages.map { page -> disk.read(page) { readByteString() } })
+    }
+
     @Test fun aPauseGoesOnFromTheLastByte() = signedIn {
         downloads.download(item(1))
         val running = async { runCatching { downloads.runNext() } }

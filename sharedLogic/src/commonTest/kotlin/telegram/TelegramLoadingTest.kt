@@ -31,6 +31,14 @@ class TelegramLoadingTest {
         assertEquals(listOf(9L), newestMedia(9, null, 30) { TelegramSearchPage(listOf(media(9)), 9) }.map { it.message })
     }
 
+    @Test fun theOldestOnesFollowEachOtherUpward() = runTest {
+        // why: Telegram answers newest first, with the message asked from among them
+        val page: suspend (Long) -> List<TelegramMedia> = { from -> (from..minOf(from + 9, 50)).filter { it > 0 }.reversed().map(::media) }
+        assertEquals((1L..30L).toList(), oldestMedia(0, 30, page).map { it.message })
+        assertEquals((31L..50L).toList(), oldestMedia(30, 30, page).map { it.message })
+        assertEquals(emptyList(), oldestMedia(50, 30, page))
+    }
+
     @Test fun aChatIsLookedForOnlyUntilItIsThere() = runTest {
         val loads = mutableListOf<String>()
         fun list(name: String, parts: Int): suspend () -> Boolean {
