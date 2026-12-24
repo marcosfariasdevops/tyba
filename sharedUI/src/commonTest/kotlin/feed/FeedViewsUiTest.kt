@@ -13,6 +13,7 @@ import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isNotSelected
@@ -82,10 +83,12 @@ class FeedViewsUiTest : UiTest() {
         onNodeWithTag(tag).performClick()
     }
 
-    /** Taps a media chip, which a phone's row may have to scroll to. */
+    /** Taps a media chip, which a phone's row may have to scroll to; a row whose chips all fit does not scroll. */
     private fun ComposeUiTest.clickMedia(tag: String) {
         waitUntilAtLeastOneExists(hasTestTag(tag), 10_000)
-        onNodeWithTag(tag).performScrollTo().performClick()
+        val chip = onNodeWithTag(tag)
+        if (onAllNodes(hasTestTag(tag) and hasAnyAncestor(hasScrollAction())).fetchSemanticsNodes().isNotEmpty()) chip.performScrollTo()
+        chip.performClick()
     }
 
     private fun ComposeUiTest.pickInMenu(label: String) {
