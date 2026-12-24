@@ -68,7 +68,7 @@ class TorrentsUiTest : UiTest() {
     }
 
     private fun ComposeUiTest.dialog(lib: TestGraph, request: TorrentRequest) = setContent {
-        TestHost(lib, shell = testShell()) { AddTorrentDialog(remember { model(lib) }, request, { id, title -> opened += id to title }) {} }
+        TestHost(lib, shell = testShell()) { OpenedTorrentDialog(request, remember { model(lib) }, { id, title -> opened += id to title }) {} }
     }
 
     private fun ComposeUiTest.page(lib: TestGraph) = setContent {
