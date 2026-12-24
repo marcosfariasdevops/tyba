@@ -186,9 +186,27 @@ class BuiltInSourcesTest {
 
         source.sources.value = listOf(source.listed("one", Audience.ADULT))
         assertEquals(emptyList(), l.browse.search(FAKE, "clip", sourceId = "one").items)
-        assertEquals(setOf("$FAKE#one"), l.gatekeeper.contentGate().first().adultSources)
+        assertEquals(setOf(FAKE, "$FAKE#one"), l.gatekeeper.contentGate().first().adultSources)
         l.prefs.set(MaxContentRatingPref, ContentRating.PORNOGRAPHIC)
         assertEquals(listOf("safe", "adult", "english"), l.browse.search(FAKE, "clip", sourceId = "one").items.map { it.id })
+    }
+
+    @Test fun aStoredRowCountsByTheMostAdultSourceOfItsProvider() = runBlocking<Unit> {
+        val source = fake(items = listOf(video("unrated"), video("rated", rating = ContentRating.SAFE)))
+        source.sources.value = listOf(source.listed("other"), source.listed("one", Audience.ADULT))
+        val l = testGraph(builtInSources = listOf(source))
+        suspend fun shown() = l.channels.localItems(FAKE, "one").first().map { it.itemId }.toSet()
+        l.prefs.set(MaxContentRatingPref, ContentRating.EROTICA)
+        l.subscriptions.subscribe(FAKE, CreatorRef("one", "Channel one"), emptySet())
+        assertEquals(setOf("unrated", "rated"), shown())
+
+        l.prefs.set(SfwStylePref, SfwStyle.HIDE)
+        l.prefs.set(SfwModePref, true)
+        assertEquals(setOf("rated"), shown())
+        l.prefs.set(SfwModePref, false)
+        l.prefs.set(MaxContentRatingPref, ContentRating.SUGGESTIVE)
+        assertEquals(setOf("rated"), shown())
+        assertEquals(listOf("rated"), l.channels.uploads(FAKE, "one").items.map { it.id })
     }
 
     @Test fun aBuiltInSourcesTitlesAreShownInALanguageTheUserReads() = runBlocking<Unit> {
@@ -224,6 +242,8 @@ class BuiltInSourcesTest {
         l.plantExtension(FAKE, manifestId = "test.ext")
         assertEquals("extension not installed: $FAKE", assertFailsWith<ExtensionRejected> { l.browse.search(FAKE, "clip") }.message)
         assertFalse(l.channels.supportsCreator(FAKE))
+        assertNull(l.extensions.openRuntime(FAKE))
+        assertFalse(l.extensions.hasChat(FAKE))
         assertNull(l.extensions.mergeWebViewSessionHeaders(FAKE, emptyMap(), listOf("https://example.org/")).keys.firstOrNull())
         source.sources.value = listOf(source.listed("one"))
         assertEquals(listOf("clip 1", "clip 2"), l.browse.search(FAKE, "clip").items.map { it.title })
