@@ -62,5 +62,5 @@ internal fun iosModule(scope: CoroutineScope, network: NetworkEngine.Factory, ap
     single<PlayerEngine> { get<IosPlayerPlatform>().engine }
     single<DownloadHost> { IosDownloadHost(dataDir(), get()) }
     // why: a tracker sign-in needs a client of its own for an iOS redirect, and none is registered
-    single { TrackerConfig(anilist = null, mal = null, loopback = false) }
+    single { TrackerConfig(emptyMap(), loopback = false) }
 }

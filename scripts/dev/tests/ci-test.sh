@@ -16,7 +16,7 @@ expect "passing checks say so" has "$out" passed
 
 # A failed job prints its name, its link and the first actionable diagnostics
 new_repo
-gh_rule 0 'pr checks 7 *' "echo '[{\"name\":\"checks\",\"bucket\":\"pass\",\"link\":\"https://github.com/o/r/actions/runs/1/job/11\"},{\"name\":\"tests\",\"bucket\":\"fail\",\"link\":\"https://github.com/o/r/actions/runs/1/job/123\"}]'"
+gh_rule 0 'pr checks 7 *' "echo '[{\"name\":\"checks\",\"bucket\":\"pass\",\"link\":\"https://github.com/o/r/actions/runs/1/job/11\"},{\"name\":\"tests\",\"bucket\":\"fail\",\"link\":\"https://github.com/o/r/actions/runs/1/job/123\"},{\"name\":\"check\",\"bucket\":\"fail\",\"link\":\"https://github.com/o/r/actions/runs/1/job/12\"}]'"
 gh_rule 0 'run view --job 123 --log-failed*' "printf 'tests\tstep\te: early diagnostic\ntests\tstep\te: early diagnostic\n'; seq 70 | sed 's/^/tests\tstep\tbuild output /'; printf 'tests\tstep\tProcess completed with exit code 1\n'"
 out=$(sh "$ci" 7 2>&1) && code=0 || code=$?
 expect "a failed check exits 1" [ "$code" = 1 ]
@@ -37,7 +37,7 @@ expect "line override drops preceding diagnostics" ! has "$out" "early diagnosti
 
 # A Gradle task marker must not hide the assertion that follows it.
 gh_rule 0 'run view --job 456 --log-failed*' "printf 'tests\tstep\t> Task :jvmTest FAILED\ntests\tstep\t    org.opentest4j.AssertionFailedError: expected 2 but was 1\n'"
-gh_rule 1 'pr checks 9 *' "echo '[{\"name\":\"tests\",\"bucket\":\"fail\",\"link\":\"https://github.com/o/r/actions/runs/1/job/456\"}]'"
+gh_rule 1 'pr checks 9 *' "echo '[{\"name\":\"tests\",\"bucket\":\"fail\",\"link\":\"https://github.com/o/r/actions/runs/1/job/456\"},{\"name\":\"check\",\"bucket\":\"fail\",\"link\":\"https://github.com/o/r/actions/runs/1/job/12\"}]'"
 out=$(sh "$ci" 9 2>&1) || true
 expect "a task failure keeps the assertion message" has "$out" "expected 2 but was 1"
 
@@ -65,8 +65,17 @@ sh "$ci" 7 > /dev/null 2>&1 && code=0 || code=$?
 expect "pending then passing exits 0" [ "$code" = 0 ]
 expect "pending is asked again" [ "$(grep -c '^pr checks 7' "$FAKE_GH/calls")" = 2 ]
 
+# CodeQL passed while the gate waits behind another run and reports no job: it waits for the check job
+new_repo
+rm -f "$FAKE_GH/seen"
+gh_rule 0 'pr checks 7 *' "if [ -f \"$FAKE_GH/seen\" ]; then echo '$pass'; else touch \"$FAKE_GH/seen\"; echo '[{\"name\":\"CodeQL\",\"bucket\":\"pass\",\"link\":\"x\"}]'; fi"
+sh "$ci" 7 > /dev/null 2>&1 && code=0 || code=$?
+expect "a gate that has not started, then passing, exits 0" [ "$code" = 0 ]
+expect "a gate that has not started is asked again" [ "$(grep -c '^pr checks 7' "$FAKE_GH/calls")" = 2 ]
+
 # No checks reported yet: gh fails, and it waits for them
 new_repo
+rm -f "$FAKE_GH/seen"
 gh_rule 1 'pr checks 7 *' "if [ -f \"$FAKE_GH/seen\" ]; then echo '$pass'; exit 0; else touch \"$FAKE_GH/seen\"; echo 'no checks reported on the branch' >&2; fi"
 sh "$ci" 7 > /dev/null 2>&1 && code=0 || code=$?
 expect "no checks yet then passing exits 0" [ "$code" = 0 ]
