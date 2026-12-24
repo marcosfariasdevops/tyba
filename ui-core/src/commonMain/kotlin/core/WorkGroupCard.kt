@@ -222,8 +222,8 @@ private fun CountToggle(group: WorkGroupUi, fraction: Float?, expanded: Boolean,
             // why: the line stays right under the title, and the rest of the 48dp target is below it, clear of the title and the menu
             .padding(top = 2.dp),
     ) {
-        // why: the count is never cut; only the numbers after it may be
-        ProgressLine(fraction, whole = numbers == null) {
+        // why: the count is never cut, so the bar takes no width the line needs
+        ProgressLine(fraction, whole = true) {
             Row {
                 Text(listOfNotNull(group.countLine, numbers).joinToString(" · "), Modifier.weight(1f, fill = false), style = style, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Icon(if (expanded) Icons.Default.ExpandLess else Icons.Default.ExpandMore, if (expanded) group.collapseLabel else group.expandLabel, Modifier.size(line), tint = MaterialTheme.colorScheme.onSurfaceVariant)
