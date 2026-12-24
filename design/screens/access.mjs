@@ -3,6 +3,7 @@ export function access(H) {
   const P = H.P;
   Object.assign(H.I, {
     magnet: "M5 4v8a7 7 0 0 0 14 0V4h-4v8a3 3 0 0 1-6 0V4zM5 8h4M15 8h4",
+    plane: "M21 4L3 11l6 2.500L18 7l-7 8 7 5zM9 13.500V20l3-4",
     note: "M9 18V5l11-2v13M9 18a3 3 0 1 1-6 0a3 3 0 0 1 6 0zM20 16a3 3 0 1 1-6 0a3 3 0 0 1 6 0z",
     video: "M3 6h12v12H3zM15 10.500l6-3.500v10l-6-3.500z",
     series: "M3 8h18v12H3zM8 3l4 5 4-5",
@@ -21,12 +22,13 @@ export function access(H) {
     ["book", "Books", "11"],
     ["phones", "Audiobooks", "3"],
   ];
+  // Library lists these two beside the types; the Feed's chips stay with the types
+  const MEDIA = [...TYPES, ["magnet", "Torrents", "5"], ["plane", "Telegram", "6"]];
   const LISTS = [
     ["clock", "History"],
     ["queue", "Queue"],
     ["flag", "Bookmarks"],
     ["list", "Playlists"],
-    ["magnet", "Torrents"],
     ["dl", "Downloads"],
   ];
   const M = TYPES.map((t) => t[1]);
@@ -180,7 +182,7 @@ export function access(H) {
     title(l, "Library", 24, ["more"], 260);
     let y = 56;
     [
-      ["Media", none ? TYPES.map((d) => (d[1] === on ? d.slice(0, 2) : d)) : TYPES],
+      ["Media", none ? MEDIA.map((d) => (d[1] === on ? d.slice(0, 2) : d)) : MEDIA],
       ["Lists", LISTS],
       ["Tags", [["tag", "Cozy", "2"]]],
     ].forEach(([t, list]) => {
@@ -210,12 +212,12 @@ export function access(H) {
   {
     const f = H.sc("Access · Library · compact", 5440, 900);
     title(f, "Library", 16, ["search", "more"], 374);
-    TYPES.forEach((d, i) => tile(f, d, 16 + (i % 2) * 183, 60 + Math.floor(i / 2) * 60, 175, 52, false, 16));
-    H.text(f, "Continue", 16, 306, 14, 600, "primary", { lh: 20 });
-    cont(f, 16, 332, 274, "Harbor Lights", "S1 E4", P[5], 0.6667, 0.6, "play");
-    cont(f, 302, 332, 274, "Lantern Street", "Chapter 12", P[2], 0.6667, 0.2, "book");
-    H.text(f, "Lists", 16, 434, 14, 600, "primary", { lh: 20 });
-    rows(f, 460, 390, LISTS, "", 48);
+    MEDIA.forEach((d, i) => tile(f, d, 16 + (i % 2) * 183, 60 + Math.floor(i / 2) * 60, 175, 52, false, 16));
+    H.text(f, "Continue", 16, 364, 14, 600, "primary", { lh: 20 });
+    cont(f, 16, 390, 274, "Harbor Lights", "S1 E4", P[5], 0.6667, 0.6, "play");
+    cont(f, 302, 390, 274, "Lantern Street", "Chapter 12", P[2], 0.6667, 0.2, "book");
+    H.text(f, "Lists", 16, 488, 14, 600, "primary", { lh: 20 });
+    rows(f, 512, 390, LISTS, "", 48);
     H.nav(f, true, 1);
   }
 
@@ -434,6 +436,95 @@ export function access(H) {
       ],
       { cols: 3, gap: 16, r: 1.7778 },
     );
+  }
+  // Torrents: the approved section, under the bar every page of Library has
+  const TORRENTS = [
+    ["Harbor Lights", "8 episodes · 6.2 GB", "2 of 8 watched", 5],
+    ["The Long Tide", "Film · 2.4 GB", "48 min left", 6],
+    ["Night Buses Live", "12 tracks · 340 MB", "On this device · sharing 0.6 of 1.0", 9],
+    ["Field Recordings, vol. 4", "Looking for the file list", "Added just now", -1],
+    ["Paper Boats", "Film · 1.1 GB", "Watched", 8],
+  ];
+  const torrent = (p, x, y, w, d) => {
+    const big = w > 500,
+      c = H.box(p, "torrent/" + d[0], x, y, w, 80, "surfaceContainer", 16),
+      tw = big ? 112 : 80;
+    if (d[3] < 0) {
+      H.rect(c, "placeholder", 8, 8, tw, 64, "surfaceContainerHighest", 10);
+      H.icon(c, "magnet", tw / 2 - 4, 28, 24, "onSurfaceVariant");
+    } else H.rect(c, "frame of the video", 8, 8, tw, 64, P[d[3]], 10);
+    H.text(c, d[0], tw + 24, 18, 14, 600, "onSurface", { lh: 20 });
+    H.text(c, d[1], tw + 24, 42, 12, 400, d[3] < 0 ? "primary" : "onSurfaceVariant", { lh: 16 });
+    if (big) H.text(c, d[2], 500, 32, 12, 500, "onSurfaceVariant", { lh: 16 });
+    if (d[3] >= 0) H.ib(c, "play", w - 100, 16, "secondaryContainer", "onSecondaryContainer");
+    H.icon(c, "more", w - 40, 28, 24, "onSurfaceVariant");
+  };
+  const add = (p, right, bottom) => H.rad(H.btn(p, "Add torrent", right - 152, bottom - 56, 152, 56, "primaryContainer", "onPrimaryContainer", "plus"), 16);
+  {
+    const m = wide("Torrents", 12240, "Torrents");
+    title(m, "Torrents", 24, ["search", "sort", "tune", "more"], 892);
+    chips(m, 24, 68, 856, ["All", "Series", "Videos", "Music"], 0);
+    TORRENTS.forEach((d, i) => torrent(m, 24, 120 + i * 88, 856, d));
+    add(m, 880, 760);
+  }
+  {
+    const f = phone("Torrents", 12240, "Torrents");
+    chips(f, 16, 68, 302, ["All", "Series", "Videos", "Music"], 0);
+    H.icon(f, "tune", 350, 72, 24, "onSurface");
+    TORRENTS.forEach((d, i) => torrent(f, 16, 120 + i * 88, 358, d));
+    add(f, 374, 748);
+  }
+
+  // Telegram: the channels the user chose, then what they keep from them. A channel opens its approved page
+  const CHANNELS = [
+    ["Harbor Clips", "12 new", 8],
+    ["Night Buses", "3 new", 9],
+    ["Paper Boats", "Up to date", 1],
+    ["The Bakery", "1 new", 4],
+    ["Fog Signals", "Up to date", 0],
+    ["Dockside Radio", "5 new", 2],
+  ];
+  const channel = (p, x, y, w, d) => {
+    const c = H.box(p, "channel/" + d[0], x, y, w, 72, "surfaceContainer", 16);
+    H.rect(c, "picture", 12, 12, 48, 48, P[d[2]], 24);
+    H.text(c, d[0], 72, 16, 14, 600, "onSurface", { lh: 20 });
+    H.text(c, d[1], 72, 38, 12, 500, d[1] === "Up to date" ? "onSurfaceVariant" : "primary", { lh: 16 });
+  };
+  const channelsHead = (p, x, y, w) => {
+    H.text(p, "Your channels", x, y, 14, 600, "primary", { lh: 20 });
+    H.text(p, "Choose channels", x + w - 130, y, 14, 600, "primary", { w: 130, lh: 20, align: "right" });
+  };
+  const KEPT = [
+    ["Last bus, both ways", "Night Buses", 9, "8:40"],
+    ["Folding the big one", "Paper Boats", 2, "14:02"],
+    ["S2 E5, Rye", "The Bakery", 5, "42:10"],
+  ];
+  const SOUNDS = [
+    ["Harbor bells", "Harbor Clips", 6, "4:05"],
+    ["Fog, 5 am", "Fog Signals", 0, "12:30"],
+    ["Late shift", "Dockside Radio", 2, "52:00"],
+    ["Rye, live", "The Bakery", 4, "3:18"],
+    ["Low water", "Harbor Clips", 8, "6:41"],
+    ["Night line", "Night Buses", 9, "2:57"],
+  ];
+  const KINDS = ["All", "Channels", "Videos", "Music", "Comics", "Books", "Downloaded"];
+  {
+    const m = wide("Telegram", 13600, "Telegram");
+    title(m, "Telegram", 24, ["search", "sort", "more"], 892);
+    chips(m, 24, 68, 856, KINDS, 0);
+    channelsHead(m, 24, 120, 856);
+    CHANNELS.forEach((d, i) => channel(m, 24 + (i % 3) * 290.6, 148 + Math.floor(i / 3) * 80, 274.6, d));
+    const y = shelf(m, 24, 324, 856, "Saved videos", KEPT, { cols: 3, gap: 16, r: 1.7778 });
+    shelf(m, 24, y, 856, "Saved music", SOUNDS, { cols: 6, gap: 16 });
+  }
+  {
+    const f = phone("Telegram", 13600, "Telegram");
+    chips(f, 16, 68, 374, KINDS, 0);
+    channelsHead(f, 16, 120, 358);
+    CHANNELS.slice(0, 4).forEach((d, i) => channel(f, 16 + (i % 2) * 183, 148 + Math.floor(i / 2) * 80, 175, d));
+    const y = shelf(f, 16, 324, 540, "Saved videos", KEPT, { cols: 2, gap: 12, r: 1.7778, phone: true });
+    shelf(f, 16, y, 418, "Saved music", SOUNDS.slice(0, 3), { cols: 3, gap: 12, phone: true });
+    f.children.push(f.children.splice(f.children.findIndex((c) => c.name === "navigation bar"), 1)[0]);
   }
   const empty = (p, x, y, w) => {
     H.rect(p, "tile", x + w / 2 - 40, y, 80, 80, "primaryContainer", 24);
