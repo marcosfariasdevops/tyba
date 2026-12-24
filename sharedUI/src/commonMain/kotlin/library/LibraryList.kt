@@ -97,10 +97,10 @@ internal fun LibraryHome(rows: List<TrackedWork>, onSelect: (LibrarySection) -> 
 private val TileMin = 150.dp
 
 @Composable
-private fun LibraryColumn(modifier: Modifier, content: @Composable ColumnScope.() -> Unit) {
+private fun LibraryColumn(contentModifier: Modifier, content: @Composable ColumnScope.() -> Unit) {
     val scroll = rememberScrollState()
     Box(Modifier.fillMaxSize()) {
-        Column(Modifier.fillMaxSize().verticalScroll(scroll).then(modifier), content = content)
+        Column(Modifier.fillMaxSize().verticalScroll(scroll).then(contentModifier), content = content)
         ListScrollbar(scroll, Modifier.align(Alignment.CenterEnd).fillMaxHeight())
     }
 }

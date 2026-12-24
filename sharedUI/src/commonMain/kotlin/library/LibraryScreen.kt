@@ -173,7 +173,7 @@ internal fun LibraryScreen(
                     } else {
                         LibraryHome(tracked, select, viewModel::pickTag) {
                             val continuing = remember(visible) { visible.continuing.continuing(CollectionFilter(), tracked) }
-                            if (continuing.isNotEmpty()) CollectionContinue(continuing, visible, margin, onPlay, tracking)
+                            if (continuing.isNotEmpty()) CollectionContinue(continuing, visible, margin, onPlay, tracking::next)
                         }
                     }
                 }
