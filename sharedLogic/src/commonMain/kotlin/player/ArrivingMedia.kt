@@ -16,8 +16,8 @@ public enum class ArrivalHold {
     TUNNEL,
 }
 
-/** How a file arrives: the [people] who send it, at [speed] bytes per second, what [hold]s it up, and the [failure] that ended it. */
-public data class Arrival(val people: Int = 0, val speed: Long = 0, val hold: ArrivalHold? = null, val failure: IOException? = null)
+/** How a file arrives: the [people] who send it (null when it does not come from people), at [speed] bytes per second, what [hold]s it up, and the [failure] that ended it. */
+public data class Arrival(val people: Int? = 0, val speed: Long = 0, val hold: ArrivalHold? = null, val failure: IOException? = null)
 
 /** What an item plays while its file is still arriving, from [server]. Closing it lets go of the file, whose temporary data goes. */
 public interface ArrivingMedia : AutoCloseable {
@@ -26,6 +26,9 @@ public interface ArrivingMedia : AutoCloseable {
 
     /** The subtitles that come with the file, once they are on this device; those that take too long, or fail, are left out. */
     public suspend fun subtitles(): List<Subtitle>
+
+    /** Whether the player is out of data and meant to play. Only then does a wait for the file end in a failure: it also reads ahead while it plays or is paused. */
+    public fun starving(now: Boolean)
 
     override fun close()
 }

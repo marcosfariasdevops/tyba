@@ -328,7 +328,7 @@ public class JlibtorrentEngine(
 
         override suspend fun reader(file: TorrentFile): TorrentReader = place(file).let { place ->
             // why: a file not begun yet; how much of one that was is on the disk is not known
-            if (!place.file.exists() && folder.toFile().usableSpace < place.size) throw TorrentDiskException()
+            files { if (!place.file.exists() && folder.toFile().usableSpace < place.size) throw TorrentDiskException() }
             want(place)
             Reader(place)
         }

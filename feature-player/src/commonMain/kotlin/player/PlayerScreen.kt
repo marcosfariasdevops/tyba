@@ -586,7 +586,7 @@ fun PlayerScreen(player: PlayerUi, onCollapse: () -> Unit, modifier: Modifier = 
                             }
                         }
                         // why: drawn over the controls' scrim, so a slow open or seek never looks like a frozen frame
-                        if (n != null && n.error == null && (n.loading || es.buffering || (n.arriving != null && !es.started))) PlayerWait(n, started = !n.loading && es.started)
+                        if (n != null && n.error == null && (n.loading || es.buffering || (n.arriving != null && !es.started && !es.prepared))) PlayerWait(n, started = !n.loading && es.started)
                         if (n != null) PlaybackFailure(n, controller, extensions, device, Modifier.fillMaxSize())
                     }
                 }

@@ -570,11 +570,15 @@ public class PlayerController internal constructor(
 
     /** Shows how [media] arrives, and stops the item once it fails while it plays; a failure before that ends the load. */
     private fun follow(media: ArrivingMedia) {
+        // why: a load that was cancelled and taken up again opened its media before
+        letGo()
         arriving = media
         _nowPlaying.update { it?.copy(arriving = media) }
         arrivingJob = scope.launch {
+            val telling = launch { combine(nowPlaying, engine.state) { np, es -> np == null || np.starves(es) }.collect(media::starving) }
             val (np, failure) = combine(nowPlaying, media.arrival) { np, arrival -> np to arrival.failure }
                 .first { (np, failure) -> failure != null && np?.arriving === media && !np.loading && np.error == null }
+            telling.cancel()
             // why: stopping lets go of the media, which must not cancel this
             arrivingJob = null
             if (np != null && failure != null) guarded { stopped(np, engine.state.value, failure.errorText()) }
@@ -1110,6 +1114,8 @@ public class PlayerController internal constructor(
 
     /** [np] failed with [message] while it played: [retry] and Play start it again at its part, where [es] left it. */
     private suspend fun stopped(np: NowPlaying, es: EngineState, message: String) {
+        // why: the engine and a file that arrives can both say that the same item ended, and it is told once
+        if (_nowPlaying.value?.let { it.playId == np.playId && it.error != null } == true) return
         // why: a live item starts at its edge, and one that failed at its very end has nothing left to go on with, so those start as an open does;
         // until the engine starts its position says nothing, so the place is the one it was to start at
         val left = when {
@@ -1181,3 +1187,6 @@ private const val PREMATURE_END_FRACTION = 20
 private const val PREMATURE_END_CAP_MILLIS = 60_000L
 
 public fun qualityChoices(np: NowPlaying?, s: EngineState): List<Int> = if (s.videoHeights.isNotEmpty()) s.videoHeights else np?.streams?.let(::heightsOf).orEmpty()
+
+/** Whether the item is out of data while it is meant to play; the engine's state says nothing until the load ends. */
+internal fun NowPlaying.starves(es: EngineState): Boolean = loading || ((es.playWhenReady ?: es.playing) && (es.buffering || !es.started))

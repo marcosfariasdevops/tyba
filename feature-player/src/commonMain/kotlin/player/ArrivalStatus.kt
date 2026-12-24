@@ -45,27 +45,25 @@ internal fun speedText(bytesPerSecond: Long): String = if (bytesPerSecond >= 1_0
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun ArrivalStatus(arrival: Arrival, started: Boolean, modifier: Modifier = Modifier, ink: Color = Color.White) {
-    val people = arrival.people > 0 && arrival.hold == null
+    val people = arrival.people
     val title = when (arrival.hold) {
         ArrivalHold.WIFI -> PlayerRes.string.player_arrival_wifi
         ArrivalHold.ROUTE -> PlayerRes.string.player_arrival_route
         ArrivalHold.TUNNEL -> PlayerRes.string.player_arrival_tunnel
-        null if !people -> PlayerRes.string.player_arrival_looking
+        null if people == 0 -> PlayerRes.string.player_arrival_looking
         null -> if (started) PlayerRes.string.player_arrival_waiting else PlayerRes.string.player_arrival_starting
     }
     Column(modifier.testTag("player-arrival").padding(Spacing.md), Arrangement.spacedBy(Spacing.sm), Alignment.CenterHorizontally) {
         ContainedLoadingIndicator(Modifier.testTag("player-spinner"))
         // why: only what it waits for is read out; the speed changes every second
         Text(stringResource(title), Modifier.semantics { liveRegion = LiveRegionMode.Polite }, style = MaterialTheme.typography.titleMedium, color = ink, textAlign = TextAlign.Center)
-        if (people) {
+        val count = people?.takeIf { it > 0 }?.let { pluralStringResource(PlayerRes.plurals.player_arrival_people, it, it) }
+        val speed = arrival.speed.takeIf { it > 0 }?.let(::speedText)
+        val coming = if (count != null && speed != null) stringResource(PlayerRes.string.player_arrival_people_speed, count, speed) else count ?: speed
+        if (coming != null && arrival.hold == null && people != 0) {
             Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
-                Icon(Icons.Outlined.People, null, Modifier.size(20.dp), tint = ink)
-                val count = pluralStringResource(PlayerRes.plurals.player_arrival_people, arrival.people, arrival.people)
-                Text(
-                    if (arrival.speed > 0) stringResource(PlayerRes.string.player_arrival_people_speed, count, speedText(arrival.speed)) else count,
-                    style = MaterialTheme.typography.labelLarge,
-                    color = ink,
-                )
+                if (count != null) Icon(Icons.Outlined.People, null, Modifier.size(20.dp), tint = ink)
+                Text(coming, style = MaterialTheme.typography.labelLarge, color = ink)
             }
         }
     }

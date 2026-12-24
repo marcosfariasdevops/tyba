@@ -206,6 +206,9 @@ public class Torrents(
         }
     }
 
+    /** Deletes what an app that was closed while something played left behind, unless something is open. */
+    public suspend fun tidy(): Unit = lock.withLock { if (run == null) clear() }
+
     /** Deletes what it can: Windows keeps a file a reader still has open, and the next start tries again. */
     private fun clear() {
         for (left in fileSystem.listOrNull(folder).orEmpty() + folder) {
