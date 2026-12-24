@@ -5,9 +5,9 @@ The project's page, <https://marcosfariasdevops.github.io/tyba/>, is an [Astro](
 ## Content
 
 - `site/src/components/Home.astro` is the whole page; `site/src/i18n.ts` holds its texts, one entry for each language. A test compares them, so none is missing a text.
-- Languages: English at the root, Brazilian Portuguese in `pt-br/` and Simplified Chinese in `zh-cn/`. A new language is an entry in `site/src/i18n.ts`, a page in `site/src/pages/`, a flag in `site/src/flags/` that `site/src/components/Flag.astro` lists, and its captures.
+- Languages: English at the root, Brazilian Portuguese in `pt-br/` and Simplified Chinese in `zh-cn/`. A new language is an entry in `site/src/i18n.ts`, a page in `site/src/pages/`, a flag in `site/src/flags/` that `site/src/components/Flag.astro` lists, and its captures (`recordCaptures` in `sharedUI/build.gradle.kts`).
 - The language menu shows a flag beside each language's own name, so nobody has to read a language to find their own. The flags come from country-flag-icons (MIT, `docs/licenses/country-flag-icons.txt`).
-- The texts name only what a release has. The captures come from `dev`, so the page goes online for the first time with the release that has those screens.
+- The texts name only what a release has. The captures are of the release it offers.
 
 ## Downloads
 
@@ -15,7 +15,12 @@ The project's page, <https://marcosfariasdevops.github.io/tyba/>, is an [Astro](
 
 ## App captures
 
-`site/src/assets/<screen>-<language>.png` are the app's own screens, drawn offscreen in the dark theme at twice the size, in the page's language. Every work in them is in the public domain and the covers were drawn for the page, so no capture shows a protected cover.
+The captures are the app's own screens, drawn offscreen in the dark theme at twice the size, in each language. `./gradlew :sharedUI:recordCaptures` records them into `sharedUI/build/captures` (`SiteCapturesTest`, `SiteLibrary`); the Chinese ones need Noto Sans CJK. Every work in them is in the public domain and `site/covers.mjs` drew the covers.
+
+- Every release records them from its own code and attaches `tyba-<version>-captures.zip` (`.github/workflows/release.yml`). A failure there holds no package.
+- The page's build takes the captures of the release it offers (`npm run captures`). The ones in `site/src/assets` serve a release without any, and local work.
+- The page serves each one at `captures/<screen>-<language>.png`, a fixed address for the README.
+- The golden check records the English ones too, so a screen change that breaks a capture fails on its pull request.
 
 ## Publishing
 

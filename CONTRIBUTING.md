@@ -61,10 +61,12 @@ flowchart TD
     preview --> approve["the owner approves<br/>release environment"]
     approve --> tag["sh scripts/release/tag.sh --push<br/>tag v*"]
     tag --> gate["release.yml gate<br/>tag name, tag on master, ci.yml passed"]
-    gate --> packages["packages<br/>APK, Windows and macOS"]
+    gate --> packages["packages, desktop and ios<br/>APK, MSI, AppImage, DMG and .ipa"]
     gate --> flatpak["flatpak-x64 and flatpak-arm64"]
+    gate --> captures["captures<br/>app screens for the home page"]
     packages --> release["GitHub release<br/>scripts/release/github.sh"]
     flatpak --> release
+    captures --> release
     release --> site["site.yml<br/>home page with the new version"]
 ```
 
