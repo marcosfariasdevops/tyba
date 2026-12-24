@@ -1,7 +1,7 @@
 #!/bin/sh
 # Tags the next release from the Conventional Commits since the last release, on master, as an annotated tag whose message
 # holds the release notes (scripts/release/changelog.sh reads them back for Settings > About, scripts/release/github.sh for the
-# GitHub release). Pushing the tag runs .github/workflows/release.yml.
+# GitHub release). Pushing the tag from a computer runs .github/workflows/release.yml; tag-release.yml starts it itself.
 #   sh scripts/release/tag.sh [--dry-run] [--push]
 # The version: feat bumps the minor, fix and perf the patch, a breaking change the major (the minor while below 1.0), from the
 # last X.Y.Z tag. The notes list the changes since that tag.

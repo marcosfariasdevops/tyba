@@ -29,14 +29,18 @@ build-logic/AGENTS.md
 .codex/hooks.json
 docs/adr/0001-stack-and-platforms.md" ""
 expect "scripts/check/docs.sh
+design/README.md
 scripts/release/tag.sh
 packaging/flatpak/x.yml
 .github/workflows/nightly.yml
+.github/workflows/nightly-report.yml
 .github/workflows/ios.yml
 .github/workflows/release.yml
+.github/workflows/tag-release.yml
 .github/workflows/pr-agent.yml
 .github/workflows/review.yml
 .github/workflows/record-screenshots.yml
+.github/workflows/benchmark.yml
 .pr_agent.toml
 .antigravityignore
 .agents/skills/a/SKILL.md
@@ -127,6 +131,8 @@ out=$(printf 'build.gradle.kts\n' | sh scripts/ci/affected.sh - | grep -v -e '^c
 [ "$out" = "spotless=spotlessCheck :build-logic:convention:spotlessCheck|static=detektChecks :build-logic:convention:detektChecks|lint=lint|" ] || { echo "FAIL static all: $out"; failed=1; }
 out=$(printf 'docs/a.md\n' | sh scripts/ci/affected.sh - | grep -v -e '^compile=' -e '^android=' -e '^goldens=' -e '^ios=' | tr '\n' '|')
 [ "$out" = "spotless=|static=|check=|lint=|" ] || { echo "FAIL none: $out"; failed=1; }
+out=$(printf 'site/src/pages/index.astro\nsite/package-lock.json\n.github/workflows/site.yml\n' | sh scripts/ci/affected.sh - | tr '\n' '|')
+[ "$out" = "spotless=|static=|check=|lint=|compile=|android=|goldens=|ios=|" ] || { echo "FAIL site: $out"; failed=1; }
 
 # Android lint only for the affected modules that have it (the Android library and app conventions)
 out=$(printf 'sharedLogic/src/commonMain/kotlin/A.kt\n' | sh scripts/ci/affected.sh - | sed -n 's/^lint=//p')
@@ -167,6 +173,7 @@ split "androidApp/src/main/AndroidManifest.xml" ":androidApp:test" ""
 split "desktopApp/x.kt" "" ""
 split "config/coverage/floors.properties" "" ""
 split "docs/a.md" "" ""
+split "site/src/pages/index.astro" "" ""
 split "build.gradle.kts" ":sharedLogic:testAndroidHostTest :sharedUI:testAndroidHostTest :androidApp:test" ":sharedUI:verifyScreenshots"
 out=$(sh scripts/ci/affected.sh --all | grep -e '^android=' -e '^goldens=' | tr '\n' ' ')
 for f in $(git grep -l -e 'enableAndroidHostTest(' -- '*/build.gradle.kts'); do
@@ -202,6 +209,17 @@ ios "androidApp/src/main/AndroidManifest.xml" none
 ios "config/coverage/floors.properties" none
 ios "iosApp/AGENTS.md" none
 ios "docs/a.md" none
+
+# A tree from before iosApp, as the benchmark's fixed commits are, has none of the ios job's tasks
+old=$(mktemp -d)
+trap 'rm -rf "$old"' EXIT
+git ls-files '*.gradle.kts' scripts/ci | grep -v '^iosApp/' | tar -cf - -T - | tar -xf - -C "$old"
+for paths in "sharedUI/x.kt" "iosApp/x.kt" "config/detekt/detekt.yml"; do
+    got=$(cd "$old" && printf '%s\n' "$paths" | sh scripts/ci/affected.sh - | grep '^ios=')
+    [ "$got" = "ios=" ] || { echo "FAIL ios without iosApp, $paths: $got"; failed=1; }
+done
+got=$(cd "$old" && sh scripts/ci/affected.sh --all | grep '^ios=')
+[ "$got" = "ios=" ] || { echo "FAIL ios without iosApp, --all: $got"; failed=1; }
 
 # A push to dev (--all-if-affected): non-Gradle paths or empty diff skip Gradle (including compile=); any Gradle-relevant path expands to --all (#1265)
 all_out=$(sh scripts/ci/affected.sh --all | tr '\n' '|')
