@@ -168,6 +168,34 @@ class OverflowChipRowTest : UiTest() {
         onNodeWithText("Family 5").assertExists()
     }
 
+    @Test fun aPickOfTheOnlyHiddenChipTakesTheMoreChipAwayToo() = runComposeUiTest(600, 600) {
+        var selected by mutableStateOf<String?>(null)
+        setContent {
+            TestHost(testGraph()) {
+                Box(Modifier.width(120.dp)) {
+                    OverflowChipRow(
+                        listOf(ChipSegment(listOf(RowChip("A family with a long name", selected != null) { FilterChip(selected != null, {}, { Text("A family with a long name") }) }), 0)),
+                        more = { hidden ->
+                            MoreMediaMenu("own-more", hidden.isNotEmpty()) { close ->
+                                hidden.forEach { n ->
+                                    DropdownMenuItem({ Text("Pick") }, {
+                                        close()
+                                        selected = n.toString()
+                                    })
+                                }
+                            }
+                        },
+                    )
+                }
+            }
+        }
+        onNodeWithTag("own-more").performClick()
+        onNodeWithText("Pick").performClick()
+        waitForIdle()
+        onNodeWithTag("own-more").assertDoesNotExist()
+        onNodeWithText("A family with a long name").assertExists()
+    }
+
     @Test fun aRowThatGrowsUnderItsOpenMenuClosesIt() = runComposeUiTest(1300, 600) {
         var wide by mutableStateOf(false)
         menuRow({ wide }) {}
