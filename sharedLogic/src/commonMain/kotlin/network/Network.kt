@@ -13,10 +13,8 @@ import io.ktor.client.plugins.HttpTimeout
 import io.ktor.client.statement.bodyAsChannel
 import io.ktor.http.contentLength
 import io.ktor.http.isSuccess
-import io.ktor.utils.io.readBuffer
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
-import kotlinx.io.readByteArray
 import okio.IOException
 import kotlin.concurrent.Volatile
 import kotlin.time.Duration.Companion.milliseconds
@@ -270,5 +268,5 @@ internal suspend fun HttpClient.getCapped(url: String, max: Long, headers: Map<S
 ) { res ->
     require(res.status.isSuccess()) { "HTTP ${res.status.value} from $url" }
     if ((res.contentLength() ?: 0) > max) return@followRedirects null
-    res.bodyAsChannel().readBuffer(max + 1).readByteArray().takeIf { it.size <= max }
+    res.bodyAsChannel().readCapped(max)
 }
