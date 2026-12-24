@@ -1,0 +1,48 @@
+# Torrents
+
+How Tyba opens, plays, downloads and shares a torrent the person brings as a magnet link or a `.torrent` file. Why it is built this way: [ADR 0028](adr/0028-torrents-opt-in.md).
+
+## The layer and the engine
+
+- The app uses its own interfaces: open a link or a file, list its files, read a range that waits for its bytes, download, stop sharing, report people and speed.
+- The adapter for jlibtorrent is the only code that imports it. An architecture rule checks this.
+- A torrent's id is its v1 info hash, or the start of the v2 one when it has no other, so history survives a change of engine.
+- A file is named by its path inside the torrent. Files that only pad it are not listed.
+- The place being read says what to fetch first, and the reader that moved last leads.
+- The sharing ratio is counted above the engine.
+
+The players and the downloads reach a torrent's bytes the same way whatever the engine is.
+
+```mermaid
+flowchart LR
+    P["Players"] --> S["Loopback server on 127.0.0.1"]
+    D["DownloadManager"] --> L["Torrent layer"]
+    S --> L
+    L --> A["Adapter for jlibtorrent"]
+    A --> E["Engine"]
+```
+
+## Network
+
+| The app's network | How the engine connects | Off |
+|---|---|---|
+| Direct | By itself | Port mapping, local discovery |
+| SOCKS5 proxy or tunnel | Through its SOCKS5 address, names unresolved | Also the DHT, WebSocket trackers and incoming connections |
+| HTTP proxy or DNS-over-HTTPS | Through a loopback SOCKS5 server that dials as `AppNetwork` does | As above, and all UDP |
+| Proxy or tunnel down | Not at all | Everything |
+
+- A change of route applies to open torrents: they pause, change and go on.
+- *Only with a proxy or the tunnel* blocks torrents on a direct network.
+- A private torrent uses only its own trackers.
+- The DHT is off behind a proxy because the engine looks up its first addresses outside it.
+
+## Sharing and temporary data
+
+- Sharing follows the ratio of a downloaded file, 1.0 at first. On Android a notification shows it and stops it.
+- A watched file goes when playback ends, with its upload. The link stays in History.
+- *Wi-Fi only* is on at first.
+- A file that does not fit in the space for temporary data does not start, and the page says so.
+
+## Untrusted input
+
+A torrent's names and sizes come from strangers: sizes have limits, and names are cleaned before they reach the disk or the screen. A link another app opens shows the files and waits for the app lock ([ADR 0012](adr/0012-app-lock-gates-ui.md)).
