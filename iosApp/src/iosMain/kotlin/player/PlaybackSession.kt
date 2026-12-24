@@ -1,0 +1,106 @@
+package io.gitlab.marcosfariasdev.tyba.ios.player
+
+import io.gitlab.marcosfariasdev.tyba.ios.onEvery
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.DeviceState
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.Awake
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.EngineState
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.NowPlaying
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.PlayerAction
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.PlayerController
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.awake
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefStore
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChangedBy
+import kotlinx.coroutines.launch
+import platform.AVFAudio.AVAudioSessionInterruptionNotification
+import platform.AVFAudio.AVAudioSessionInterruptionOptionKey
+import platform.AVFAudio.AVAudioSessionInterruptionOptionShouldResume
+import platform.AVFAudio.AVAudioSessionInterruptionTypeBegan
+import platform.AVFAudio.AVAudioSessionInterruptionTypeKey
+import platform.AVFAudio.AVAudioSessionMediaServicesWereResetNotification
+import platform.AVFAudio.AVAudioSessionRouteChangeNotification
+import platform.AVFAudio.AVAudioSessionRouteChangeReasonKey
+import platform.AVFAudio.AVAudioSessionRouteChangeReasonOldDeviceUnavailable
+import platform.Foundation.NSNotification
+import platform.MediaPlayer.MPChangePlaybackPositionCommandEvent
+import platform.MediaPlayer.MPMediaItemPropertyArtist
+import platform.MediaPlayer.MPMediaItemPropertyPlaybackDuration
+import platform.MediaPlayer.MPMediaItemPropertyTitle
+import platform.MediaPlayer.MPNowPlayingInfoCenter
+import platform.MediaPlayer.MPNowPlayingInfoPropertyElapsedPlaybackTime
+import platform.MediaPlayer.MPNowPlayingInfoPropertyIsLiveStream
+import platform.MediaPlayer.MPNowPlayingInfoPropertyPlaybackRate
+import platform.MediaPlayer.MPRemoteCommand
+import platform.MediaPlayer.MPRemoteCommandCenter
+import platform.MediaPlayer.MPRemoteCommandEvent
+import platform.MediaPlayer.MPRemoteCommandHandlerStatusSuccess
+import platform.UIKit.UIApplication
+
+private const val MILLIS = 1000.0
+private const val POSITION_STEP_MILLIS = 5000
+
+/** What iOS and the player tell each other while [controller] plays: calls and headphones, the lock screen's controls, the screen that must stay on. */
+internal class PlaybackSession(private val controller: PlayerController, private val platform: IosPlayerPlatform, private val scope: CoroutineScope) {
+    private var interrupted = false
+
+    fun start(prefs: PrefStore, device: DeviceState) {
+        onEvery(AVAudioSessionInterruptionNotification, ::interruption)
+        onEvery(AVAudioSessionRouteChangeNotification) {
+            // why: unplugged headphones must not send the sound to the speaker
+            if (it.number(AVAudioSessionRouteChangeReasonKey) == AVAudioSessionRouteChangeReasonOldDeviceUnavailable) controller.setPlaying(false)
+        }
+        onEvery(AVAudioSessionMediaServicesWereResetNotification) { platform.reopenSound() }
+        lockScreenCommands()
+        scope.launch(Dispatchers.Main) {
+            combine(controller.nowPlaying, controller.engine.state) { now, state -> now to state }
+                .distinctUntilChangedBy { (now, state) -> now?.let { info(it, state) - MPNowPlayingInfoPropertyElapsedPlaybackTime to state.positionMillis / POSITION_STEP_MILLIS } }
+                .collect { (now, state) -> MPNowPlayingInfoCenter.defaultCenter().nowPlayingInfo = now?.let { info(it, state) } }
+        }
+        scope.launch(Dispatchers.Main) {
+            controller.awake(prefs, device).collect { UIApplication.sharedApplication.idleTimerDisabled = it == Awake.SCREEN }
+        }
+    }
+
+    private fun interruption(notification: NSNotification) {
+        if (notification.number(AVAudioSessionInterruptionTypeKey) == AVAudioSessionInterruptionTypeBegan) {
+            interrupted = controller.engine.state.value.playing
+            controller.setPlaying(false)
+            return
+        }
+        // why: iOS stopped the sound unit, and mpv does not notice
+        platform.reopenSound()
+        val options = notification.number(AVAudioSessionInterruptionOptionKey) ?: 0uL
+        if (interrupted && (options and AVAudioSessionInterruptionOptionShouldResume) != 0uL) controller.setPlaying(true)
+        interrupted = false
+    }
+
+    private fun lockScreenCommands() = with(MPRemoteCommandCenter.sharedCommandCenter()) {
+        playCommand.runs { controller.setPlaying(true) }
+        pauseCommand.runs { controller.setPlaying(false) }
+        togglePlayPauseCommand.runs { controller.togglePlay() }
+        nextTrackCommand.runs { controller.perform(PlayerAction.Next) }
+        previousTrackCommand.runs { controller.perform(PlayerAction.Previous) }
+        changePlaybackPositionCommand.runs { event -> (event as? MPChangePlaybackPositionCommandEvent)?.let { controller.seekTo((it.positionTime * MILLIS).toLong()) } }
+    }
+
+    private fun MPRemoteCommand.runs(action: (MPRemoteCommandEvent?) -> Unit) {
+        addTargetWithHandler { event ->
+            action(event)
+            MPRemoteCommandHandlerStatusSuccess
+        }
+    }
+
+    private fun info(now: NowPlaying, state: EngineState): Map<Any?, Any> = buildMap {
+        put(MPMediaItemPropertyTitle, now.item.title)
+        now.item.creatorName?.let { put(MPMediaItemPropertyArtist, it) }
+        state.durationMillis?.let { put(MPMediaItemPropertyPlaybackDuration, it / MILLIS) }
+        put(MPNowPlayingInfoPropertyElapsedPlaybackTime, state.positionMillis / MILLIS)
+        put(MPNowPlayingInfoPropertyIsLiveStream, now.live)
+        put(MPNowPlayingInfoPropertyPlaybackRate, if (state.playing) state.speed.toDouble() else 0.0)
+    }
+}
+
+// why: Kotlin hands over an NSNumber as itself or as one of its own number types; both read the same as text
+private fun NSNotification.number(key: String?): ULong? = userInfo?.get(key)?.toString()?.toULongOrNull()

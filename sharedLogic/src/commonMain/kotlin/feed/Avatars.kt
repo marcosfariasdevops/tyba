@@ -11,7 +11,7 @@ public const val AVATAR_CONCURRENCY: Int = 2
 public const val HEAVY_AVATAR_PAUSE_MILLIS: Long = 2_000
 
 /** Saves the description and tags of [c] on the subscription, if there is one (docs/library.md), and the external ids it gives (ADR 0006). */
-internal suspend fun TybaDatabase.storeDetails(clock: () -> Long, source: String, creatorId: String, c: Creator) {
-    subscriptions().setDetails(source, creatorId, c.description.orEmpty(), tagsText(c.tags))
-    rememberCreatorIds(clock, source, c, creatorId)
+internal suspend fun storeDetails(db: TybaDatabase, clock: () -> Long, source: String, creatorId: String, c: Creator) {
+    db.subscriptions().setDetails(source, creatorId, c.description.orEmpty(), tagsText(c.tags))
+    rememberCreatorIds(db, clock, source, c, creatorId)
 }

@@ -16,7 +16,7 @@ class ArchitectureTest {
     private val project = Konsist.scopeFromProject()
     private val sharedLogic = Konsist.scopeFromProject(moduleName = "sharedLogic")
     private val base = "io.gitlab.marcosfariasdev.tyba"
-    private val mainSets = listOf("/src/commonMain/", "/src/jvmSharedMain/", "/src/jvmMain/", "/src/androidMain/", "/src/main/")
+    private val mainSets = listOf("/src/commonMain/", "/src/jvmSharedMain/", "/src/skiaMain/", "/src/jvmMain/", "/src/androidMain/", "/src/iosMain/", "/src/main/")
     private val featureResourcePackages = listOf("$base.featurereader.resources", "$base.featureplayer.resources", "$base.featuresubscriptions.resources", "$base.featuresettings.resources")
 
     private fun assertNone(rule: String, found: List<String>) = assertTrue(found.isEmpty(), "$rule: $found")
@@ -182,6 +182,7 @@ class ArchitectureTest {
             "sharedUI" to "$base.sharedui",
             "androidApp" to base,
             "desktopApp" to "$base.desktop",
+            "iosApp" to "$base.ios",
             "harness" to "$base.harness",
         )
         val found = project.files.mapNotNull { f ->
@@ -200,7 +201,7 @@ class ArchitectureTest {
      * Koin's functions are found through the file's `org.koin` imports (aliases included), so a `get` on another object is not one.
      */
     @Test fun composablesTakeTheGraphOnlyAtDestinations() {
-        val modules = listOf("/ui-core/", "/feature-reader/", "/feature-player/", "/feature-subscriptions/", "/feature-settings/", "/sharedUI/", "/androidApp/", "/desktopApp/")
+        val modules = listOf("/ui-core/", "/feature-reader/", "/feature-player/", "/feature-subscriptions/", "/feature-settings/", "/sharedUI/", "/androidApp/", "/desktopApp/", "/iosApp/")
         val destinationOnly = setOf("koinInject", "koinViewModel")
         val files = project.files.filter { f -> modules.any { it in f.path } && mainSets.any { it in f.path } }
         val wildcards = files.flatMap { f -> f.imports.filter { it.name.startsWith("org.koin.") && it.isWildcard }.map { "${f.name}: ${it.name}" } }
@@ -271,8 +272,8 @@ class ArchitectureTest {
      * ADR 0002: core holds only what several features share. A file of `sharedui.core` or `sharedlogic.core` (or a subpackage), in any
      * main source set, is used by main code of at least two features (the package after `sharedlogic.` or `sharedui.`; the sharedUI
      * root and the apps are one, "app"), or by a core file that is. An `actual` is judged with its `expect` file (same name without
-     * `.android`, `.jvm` or `.jvmShared`), and what a platform file offers counts as one with it. A Koin module (`*Module`) and
-     * the apps' platform wiring (`Platform.android.kt`, `Platform.jvm.kt`) are exempt, and a ViewModel belongs to its destination, never to core.
+     * `.android`, `.jvm`, `.jvmShared`, `.skia` or `.ios`), and what a platform file offers counts as one with it. A Koin module (`*Module`) and
+     * the apps' platform wiring (`Platform.android.kt`, `Platform.jvm.kt`, `Platform.ios.kt`) are exempt, and a ViewModel belongs to its destination, never to core.
      */
     @Test fun coreHoldsOnlyWhatSeveralFeaturesShare() {
         val corePackages = listOf("$base.sharedlogic.core", "$base.sharedui.core")
@@ -291,10 +292,11 @@ class ArchitectureTest {
             return declared.filterNot { it is KoVisibilityModifierProvider && it.hasPrivateModifier }.map { it.name }.toSet()
         }
         // a unit is a file with its platform actuals, so an actual follows its expect
+        val platformSuffix = Regex("""\.(?:android|jvmShared|jvm|skia|ios)$""")
         val common = coreFiles.filter { "/src/commonMain/" in it.path }
         fun KoFileDeclaration.unitKey(): String {
             val module = path.substringBefore("/src/")
-            val own = "$module/${packagee?.name}/${name.removeSuffix(".android").removeSuffix(".jvmShared").removeSuffix(".jvm")}"
+            val own = "$module/${packagee?.name}/${name.replace(platformSuffix, "")}"
             if ("/src/commonMain/" in path || common.any { it.path.substringBefore("/src/") == module && "$module/${it.packagee?.name}/${it.name}" == own }) return own
             // an actual in a file of its own name goes with the common file that declares its expect
             val names = offered()
@@ -355,6 +357,23 @@ class ArchitectureTest {
         val call = Regex("""\brunBlocking\b""")
         val found = files.filter { f -> call.containsMatchIn(commentsAndStrings.replace(f.text, " ")) }.map { "${it.moduleName}: ${it.name}" }
         assertNone("suspend, or launch in an injected CoroutineScope, instead of runBlocking in commonMain", found)
+    }
+
+    // why: Kotlin 2.4.21 crashes when it links iOS (#1625): for each suspend function or lambda it reads the annotations of the extension receiver's
+    // class and supertypes, looking for RestrictsSuspension, and throws on an annotation inside another, as in @Database(autoMigrations =
+    // [AutoMigration(1, 2)]) or @Entity(indices = [Index("a")]). The klib compiles, so only a Mac shows it. As a parameter the same class is fine
+    @Test fun noSuspendReceiverHasAnAnnotationInsideAnother() {
+        val nested = Regex("""[(\[,=]\s*(?:\w+\.)*[A-Z]\w*\s*\(""")
+        val classes = project.classes(includeNested = true) + project.interfaces(includeNested = true)
+        val refused = classes.filter { c -> c.annotations.any { nested.containsMatchIn(commentsAndStrings.replace(it.text, " ")) } }.map { it.name }.toMutableSet()
+        assertTrue(refused.containsAll(listOf("TybaDatabase", "Bookmark")), "found only $refused: is the nested annotation still told apart?")
+        do {
+            val grew = refused.addAll(classes.filter { c -> c.parents().any { it.name.substringBefore('<') in refused } }.map { it.name })
+        } while (grew)
+        val files = project.files.filter { f -> listOf("/src/commonMain/", "/src/skiaMain/", "/src/iosMain/").any { it in f.path } }
+        val receiver = Regex("""\bsuspend\s+(?:inline\s+)?(?:fun\s+)?(?:<[^>]*>\s*)?(?:\w+\.)*?([A-Z]\w*)(?:<[^()]*>)?\??\.(?:\(|`?\w+`?\s*\()""")
+        val found = files.flatMap { f -> receiver.findAll(commentsAndStrings.replace(f.text, " ")).filter { it.groupValues[1] in refused }.map { "${f.name}: ${it.value}" } }
+        assertNone("the iOS link crashes on a suspend function with this receiver: take it as the first parameter", found)
     }
 
     // why: the Kotlin docs keep expect/actual for small stateless functions and call expected classes Beta; a platform service with state or

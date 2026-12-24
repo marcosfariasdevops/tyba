@@ -3,6 +3,7 @@ package io.gitlab.marcosfariasdev.tyba.sharedlogic.crypto
 import kotlin.test.Test
 import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
+import kotlin.test.assertFails
 import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertNotEquals
@@ -46,6 +47,26 @@ class PlatformCryptoTest {
         assertFailsWith<AuthenticationFailed> { aesGcmOpen(key, nonce, 128, "aad".encodeToByteArray(), sealed.also { it[0] = (it[0] + 1).toByte() }) }
     }
 
+    @Test fun aesGcmRejectsAMessageShorterThanItsTag() {
+        val key = ByteArray(32)
+        for (size in listOf(0, 1, 15)) assertFailsWith<AuthenticationFailed> { aesGcmOpen(key, ByteArray(12), 128, ByteArray(0), ByteArray(size)) }
+    }
+
+    @Test fun aesGcmSealsAnEmptyMessageToItsTag() {
+        val key = ByteArray(32)
+        val sealed = aesGcmSeal(key, ByteArray(12), 128, ByteArray(0), ByteArray(0))
+        // why: test case 13 of the GCM specification
+        assertEquals("530f8afbc74536b9a963b4f1c4cb738b", sealed.hex())
+        assertEquals(0, aesGcmOpen(key, ByteArray(12), 128, ByteArray(0), sealed).size)
+    }
+
+    // why: a wrong key size is a mistake of the caller, not a wrong password, so it must not read as AuthenticationFailed
+    @Test fun aesGcmRefusesAKeyOfAWrongSize() {
+        val failure = assertFails { aesGcmOpen(ByteArray(31), ByteArray(12), 128, ByteArray(0), ByteArray(16)) }
+        assertFalse(failure is AuthenticationFailed)
+        assertFails { aesGcmSeal(ByteArray(31), ByteArray(12), 128, ByteArray(0), ByteArray(0)) }
+    }
+
     @Test fun argon2idIsDeterministicAndDependsOnThePassword() {
         val salt = ByteArray(16) { it.toByte() }
         val a = argon2idKey("password", salt, 1, 64, 1, 32)
@@ -67,6 +88,10 @@ class PlatformCryptoTest {
         "8520f0098930a754748b7ddcb43ef75a0dbf3a0d26381af4eba4a98eaa9b4e6a",
         x25519PublicKey("77076d0a7318a57d3c16c17251b26645df4c2f87ebc0992ab177fba51db92c2a".unhex()).hex(),
     )
+
+    @Test fun x25519RefusesAShortPrivateKey() {
+        assertFails { x25519PublicKey(ByteArray(31)) }
+    }
 
     @Test fun x25519PrivateKeyIsClamped() {
         val k = x25519PrivateKey(secureRandom())

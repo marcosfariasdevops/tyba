@@ -5,6 +5,7 @@ import org.jetbrains.skia.Canvas
 import org.jetbrains.skia.EncodedImageFormat
 import org.jetbrains.skia.Image
 import org.jetbrains.skia.Rect
+import org.jetbrains.skia.impl.use
 
 actual fun cropRect(bitmap: Bitmap, left: Int, top: Int, right: Int, bottom: Int): Bitmap {
     val w = (right - left).coerceAtLeast(1)

@@ -262,7 +262,7 @@ public class PlayerController internal constructor(
     /** The options menu's rows; null while nothing plays. */
     public val options: StateFlow<List<OptionRow>?> =
         combine(controls, nowPlaying, loop, sleepTimer.state, combine(prefs.pref(SkipSilencePref), prefs.pref(NormalizeVolumePref), ::Pair)) { c, np, l, s, (skip, norm) ->
-            if (c == null || np == null) null else playerOptions(np, c, l, s, skip, norm)
+            if (c == null || np == null) null else playerOptions(np, c, l, s, skip, norm, engine.audioFilters)
         }.stateIn(scope, SharingStarted.Eagerly, null)
 
     init {

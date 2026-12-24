@@ -31,6 +31,7 @@
     <string name="watch_reject_invalid">This action isn’t available for the current item.</string>
     <string name="watch_reject_not_participant">You’re no longer in this session.</string>
     <string name="watch_network_error">Couldn’t open the watch connection.</string>
+    <string name="watch_unavailable">Watch together is not available on this device yet</string>
     <string name="watch_ended">Watch session ended</string>
     <string name="watch_join_request">Request to join</string>
     <string name="watch_accept">Accept</string>

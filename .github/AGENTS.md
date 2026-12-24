@@ -3,5 +3,5 @@
 Rules for work on the workflows and actions; the root `AGENTS.md` still applies.
 
 - Pin every action by its full commit SHA with the version in a comment, keep the token read-only (`permissions: contents: read`) except where a job uploads, and check out with `persist-credentials: false`.
-- The jobs run on `ubuntu-24.04`, except the Windows and macOS package jobs (`.github/workflows/desktop.yml`), which run on `windows-2025`, `macos-15` and `macos-15-intel`. `.github/actions/gradle` sets up the JDK, Gradle and the Android SDK; those package jobs skip the SDK install (`android-sdk: 'false'`) and use the runner image's.
+- The jobs run on `ubuntu-24.04`, except the Windows and macOS package jobs (`.github/workflows/desktop.yml`), which run on `windows-2025`, `macos-15` and `macos-15-intel`, and the iOS prototype (`.github/workflows/ios.yml`), which runs on `macos-15`. `.github/actions/gradle` sets up the JDK, Gradle and the Android SDK; those jobs skip the SDK install (`android-sdk: 'false'`) and use the runner image's.
 - What each job runs and why: [ADR 0016](../docs/adr/0016-ci-pipeline.md) and [docs/testing.md](../docs/testing.md). For CI speed, use `.agents/skills/ci-optimization`.

@@ -1,0 +1,117 @@
+package io.gitlab.marcosfariasdev.tyba.ios.player
+
+import androidx.compose.foundation.background
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.viewinterop.UIKitInteropProperties
+import androidx.compose.ui.viewinterop.UIKitView
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.AppNetwork
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.LoopbackProxies
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.PlayerEngine
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.mpv.AppMpvRoute
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.mpv.BackgroundVideo
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.mpv.RoutedMpvEngine
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.mpv.mpvOptions
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.Levels
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.PlayerPlatform
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.Screenshots
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.VideoDim
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.WindowMode
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
+import platform.Foundation.NSProcessInfo
+
+/** What libmpv starts with on iOS: the shared rules, and iOS's sound and picture. */
+private fun iosOptions(): Map<String, String> {
+    val simulator = "SIMULATOR_UDID" in NSProcessInfo.processInfo.environment
+    return mpvOptions() + mapOf(
+        "vo" to "libmpv",
+        // why: the simulator has no video decoder of its own
+        "hwdec" to if (simulator) "no" else "videotoolbox",
+        // why: OpenGL ES on iOS takes no 10-bit frames from the decoder (mpv #7846), which can hand them over in 8 bits
+        "hwdec-image-format" to "nv12",
+        "ao" to "audiounit",
+        // why: without it the sound mixes with other apps', and iOS sends no interruptions and shows no lock-screen controls
+        "audio-exclusive" to "yes",
+    )
+}
+
+/** iOS's half of the player UI, over libmpv inside the app. */
+internal class IosPlayerPlatform(scope: CoroutineScope, network: AppNetwork, proxies: LoopbackProxies) : PlayerPlatform {
+    private val mpv = LibMpv(::iosOptions)
+    private val port = BackgroundVideo(mpv)
+    private val pictures = PictureFrames { mpv.screen?.view }
+    private var away = false
+
+    override val engine: PlayerEngine = RoutedMpvEngine(scope, port, AppMpvRoute(network, proxies, ::obstacle))
+
+    /** How many frames reached the screen. */
+    val drawn: Int get() = mpv.screen?.drawn ?: 0
+
+    // why: starting makes a GL context, which iOS ends the app for in the background
+    private fun obstacle(): String? = if (away && !mpv.started) "The player starts only while the app is open" else mpv.obstacle
+
+    @Composable
+    override fun VideoSurface(modifier: Modifier) {
+        // why: libmpv starts with the first load, which may come after this is on the screen
+        val loaded by remember { engine.state.map { it.loaded }.distinctUntilChanged() }.collectAsState(engine.state.value.loaded)
+        LaunchedEffect(loaded) { pictures.place() }
+        UIKitView(
+            factory = pictures::open,
+            modifier = modifier.background(Color.Black),
+            onRelease = pictures::leave,
+            // why: the shared controls take the touches
+            properties = UIKitInteropProperties(isInteractive = false, isNativeAccessibilityEnabled = false),
+        )
+    }
+
+    /** The app left the screen: the picture stops before iOS looks, the sound goes on. */
+    fun away() {
+        away = true
+        if (!mpv.started) return
+        mpv.screen?.hide()
+        port.away()
+    }
+
+    fun back() {
+        away = false
+        if (!mpv.started) return
+        port.back()
+        mpv.screen?.show()
+    }
+
+    /** Opens the sound output again after iOS took it. */
+    fun reopenSound() {
+        if (mpv.started) mpv.command("ao-reload")
+    }
+
+    override val windowMode: WindowMode = OneWindow()
+
+    // why: the photo library takes a permission the app does not ask for, so the UI says that the picture was not saved
+    override val screenshots = Screenshots { null }
+
+    override val levels: Levels = VideoDim()
+}
+
+/** The one window an iPhone app has: the player's fullscreen is only its own layout, and mpv's picture cannot go to picture-in-picture. */
+private class OneWindow : WindowMode {
+    private val _fullscreen = MutableStateFlow(false)
+    override val fullscreen: StateFlow<Boolean> = _fullscreen.asStateFlow()
+
+    override fun setFullscreen(on: Boolean) {
+        _fullscreen.value = on
+    }
+
+    override val inPictureInPicture: StateFlow<Boolean> = MutableStateFlow(false).asStateFlow()
+
+    override fun enterPictureInPicture() = Unit
+}

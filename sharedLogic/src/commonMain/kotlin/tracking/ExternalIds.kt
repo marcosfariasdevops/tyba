@@ -68,32 +68,32 @@ private fun ExternalIdOrigin.rank(): Int = when (this) {
 }
 
 /** Stores automatic [ids] ([origin] URL or EXTENSION, unconfirmed) for [localKey]; a USER, SERVICE or confirmed row, or a higher origin, stays. */
-internal suspend fun TybaDatabase.rememberExternalIds(clock: () -> Long, localKey: String, ids: Map<String, String>, origin: ExternalIdOrigin) {
+internal suspend fun rememberExternalIds(db: TybaDatabase, clock: () -> Long, localKey: String, ids: Map<String, String>, origin: ExternalIdOrigin) {
     for ((scheme, id) in ids) {
-        val old = externalIds().get(localKey, scheme)
+        val old = db.externalIds().get(localKey, scheme)
         if (old != null && (old.confirmed || old.origin.rank() > origin.rank())) continue
         // why: the same id again would only bump the time and send a sync change on every refresh
         if (old != null && old.id == id && old.origin == origin) continue
-        externalIds().put(ExternalId(localKey, scheme, id, origin, confirmed = false, updatedAtMillis = clock()))
+        db.externalIds().put(ExternalId(localKey, scheme, id, origin, confirmed = false, updatedAtMillis = clock()))
     }
 }
 
 /** The platform id in [url], if any, for [key] with origin URL. */
-internal suspend fun TybaDatabase.rememberUrlId(clock: () -> Long, key: MemberKey, url: String?) {
+internal suspend fun rememberUrlId(db: TybaDatabase, clock: () -> Long, key: MemberKey, url: String?) {
     val ref = url?.let(::externalIdOf) ?: return
-    rememberExternalIds(clock, LocalKeys.member(key), mapOf(ref.scheme to ref.id), ExternalIdOrigin.URL)
+    rememberExternalIds(db, clock, LocalKeys.member(key), mapOf(ref.scheme to ref.id), ExternalIdOrigin.URL)
 }
 
 /** What a channel header read from the source says: the id in its url (URL) and the ids it declares (EXTENSION). */
-internal suspend fun TybaDatabase.rememberCreatorIds(clock: () -> Long, source: String, creator: Creator, creatorId: String = creator.id) {
+internal suspend fun rememberCreatorIds(db: TybaDatabase, clock: () -> Long, source: String, creator: Creator, creatorId: String = creator.id) {
     val key = MemberKey(source, SubscriptionKind.CHANNEL, creatorId)
-    rememberUrlId(clock, key, creator.url)
-    rememberExternalIds(clock, LocalKeys.member(key), creator.externalIds, ExternalIdOrigin.EXTENSION)
+    rememberUrlId(db, clock, key, creator.url)
+    rememberExternalIds(db, clock, LocalKeys.member(key), creator.externalIds, ExternalIdOrigin.EXTENSION)
 }
 
 /** What a series header read from the source says: the id in its url (URL) and the ids it declares (EXTENSION). */
-internal suspend fun TybaDatabase.rememberSeriesIds(clock: () -> Long, source: String, series: Series, seriesId: String = series.id) {
+internal suspend fun rememberSeriesIds(db: TybaDatabase, clock: () -> Long, source: String, series: Series, seriesId: String = series.id) {
     val key = MemberKey(source, SubscriptionKind.SERIES, seriesId)
-    rememberUrlId(clock, key, series.url)
-    rememberExternalIds(clock, LocalKeys.member(key), series.externalIds, ExternalIdOrigin.EXTENSION)
+    rememberUrlId(db, clock, key, series.url)
+    rememberExternalIds(db, clock, LocalKeys.member(key), series.externalIds, ExternalIdOrigin.EXTENSION)
 }

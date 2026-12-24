@@ -98,10 +98,10 @@ class OfficialRepoTest {
 
     @Test fun aBackupCannotPinAnotherKeyForTheOfficialUrl() = runBlocking {
         val l = testGraph()
-        assertTrue(l.db.compareRepos(listOf(BRepo(OFFICIAL_REPO_URL, otherKey()))).isEmpty())
+        assertTrue(compareRepos(l.db, listOf(BRepo(OFFICIAL_REPO_URL, otherKey()))).isEmpty())
         l.extensions.seedOfficialRepo()
         l.extensions.removeRepo(OFFICIAL_REPO_URL)
-        val offered = l.db.compareRepos(listOf(BRepo(OFFICIAL_REPO_URL, OFFICIAL_REPO_KEY)))
+        val offered = compareRepos(l.db, listOf(BRepo(OFFICIAL_REPO_URL, OFFICIAL_REPO_KEY)))
         assertEquals(listOf(RepoRestore.NEW), offered.map { it.status })
     }
 }

@@ -47,6 +47,7 @@
     <string name="data_backup_password_title">Senha (opcional)</string>
     <string name="data_backup_password">Senha</string>
     <string name="data_backup_password_hint">Criptografa o arquivo. Pelo menos %1$d caracteres; sem ela o arquivo não pode ser restaurado</string>
+    <string name="data_backup_password_unavailable">Backups com senha ainda não estão disponíveis neste dispositivo</string>
     <string name="data_backup_password_short">Pelo menos %1$d caracteres</string>
     <string name="data_backup_password_repeat">Repita a senha</string>
     <string name="data_backup_password_mismatch">As senhas são diferentes</string>

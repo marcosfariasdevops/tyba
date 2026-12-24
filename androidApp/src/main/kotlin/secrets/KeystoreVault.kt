@@ -5,6 +5,7 @@ import android.security.keystore.KeyPermanentlyInvalidatedException
 import android.security.keystore.KeyProperties
 import android.security.keystore.StrongBoxUnavailableException
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.secrets.SecretBackend
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.secrets.SecretFailure
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.secrets.SecretVault
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.secrets.SecretVaultException
 import kotlinx.coroutines.CoroutineDispatcher
@@ -65,20 +66,20 @@ internal class KeystoreVault(
     }
 
     override suspend fun open(sealed: ByteArray, aad: ByteArray): ByteArray {
-        if (sealed.size < NONCE_BYTES + TAG_BITS / Byte.SIZE_BITS) throw SecretVaultException("too short to be sealed")
+        if (sealed.size < NONCE_BYTES + TAG_BITS / Byte.SIZE_BITS) throw SecretVaultException("too short to be sealed", reason = SecretFailure.DOES_NOT_OPEN)
         return keystore {
-            val k = lock.withLock { cachedKey() } ?: throw SecretVaultException("key lost: no Keystore key")
+            val k = lock.withLock { cachedKey() } ?: throw SecretVaultException("key lost: no Keystore key", reason = SecretFailure.DOES_NOT_OPEN)
             val cipher = newCipher()
             try {
                 cipher.init(Cipher.DECRYPT_MODE, k, GCMParameterSpec(TAG_BITS, sealed, 0, NONCE_BYTES))
             } catch (e: KeyPermanentlyInvalidatedException) {
-                throw SecretVaultException("key lost: the Keystore invalidated it", e)
+                throw SecretVaultException("key lost: the Keystore invalidated it", e, SecretFailure.DOES_NOT_OPEN)
             }
             cipher.updateAAD(aad)
             try {
                 cipher.doFinal(sealed, NONCE_BYTES, sealed.size - NONCE_BYTES)
             } catch (e: AEADBadTagException) {
-                throw SecretVaultException("does not open", e)
+                throw SecretVaultException("does not open", e, SecretFailure.DOES_NOT_OPEN)
             }
         }
     }

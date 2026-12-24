@@ -26,6 +26,8 @@ import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.secrets_no_store
 import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.secrets_sign_in_unreadable
 import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.secrets_store_android_keystore
 import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.secrets_store_keychain
+import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.secrets_store_locked
+import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.secrets_store_not_entitled
 import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.secrets_store_system_keyring
 import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.secrets_store_unavailable
 import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.secrets_store_unavailable_unknown
@@ -34,6 +36,7 @@ import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.secrets_stored_i
 import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.secrets_unreadable
 import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.secrets_warning
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.secrets.SecretBackend
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.secrets.SecretFailure
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.secrets.SecretGroup
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.secrets.secretGroup
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefStore
@@ -75,7 +78,7 @@ fun SecretsRow(model: SettingsModel) {
         SecretStore.PLAIN -> stringResource(SettingsRes.string.secrets_no_store)
 
         SecretStore.UNAVAILABLE -> if (vault != null) {
-            stringResource(SettingsRes.string.secrets_store_unavailable, storeName(vault))
+            stringResource(unavailableText(state.failure), storeName(vault))
         } else {
             stringResource(SettingsRes.string.secrets_store_unavailable_unknown)
         }
@@ -114,6 +117,12 @@ private fun WarningLine(text: String) {
         Icon(Icons.Default.Warning, stringResource(SettingsRes.string.secrets_warning), Modifier.size(18.dp), tint = MaterialTheme.colorScheme.error)
         Text(text, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.error)
     }
+}
+
+private fun unavailableText(failure: SecretFailure?): StringResource = when (failure) {
+    SecretFailure.LOCKED -> SettingsRes.string.secrets_store_locked
+    SecretFailure.NOT_ENTITLED -> SettingsRes.string.secrets_store_not_entitled
+    SecretFailure.DOES_NOT_OPEN, SecretFailure.STORE_FAILED, null -> SettingsRes.string.secrets_store_unavailable
 }
 
 @Composable
