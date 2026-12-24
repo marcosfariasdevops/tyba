@@ -47,7 +47,13 @@ class KeptMediaTest {
         assertEquals(20, found.downloadedBytes)
     }
 
-    @Test fun aDislikedItemIsNotKept() = assertTrue(kept(entries = listOf(entry(2, "a", 1))).isEmpty)
+    @Test fun aDislikedItemIsNotKeptWhereverElseItIs() {
+        val found = kept(entries = listOf(entry(2, "a", 1), entry(4, "a", 2), entry(4, "b", 3)), downloads = listOf(download("a", 4)))
+        assertEquals(listOf("b"), found.ids(MediaPart.ITEMS))
+        assertEquals(emptyList(), found.ids(MediaPart.DOWNLOADED))
+    }
+
+    @Test fun aVideoThatWasOnlyPlayedLeavesThePageEmpty() = assertTrue(kept(FeedKind.VIDEOS, history = listOf(played("clip", 1, ContentType.VIDEO))).isEmpty)
 
     @Test fun aDownloadThatIsNotDoneIsNotKept() = assertTrue(kept(downloads = listOf(download("a", 1, DownloadStatus.RUNNING), download("b", 1, DownloadStatus.MISSING))).isEmpty)
 

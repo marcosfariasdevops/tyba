@@ -1,26 +1,37 @@
 package io.gitlab.marcosfariasdev.tyba.sharedui.library
 
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.waitUntilAtLeastOneExists
 import androidx.compose.ui.test.waitUntilDoesNotExist
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.browse.BrowseTypePref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.BuiltinPlaylist
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Subscription
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ContentGate
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.SfwStyle
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedui.TestHost
 import io.gitlab.marcosfariasdev.tyba.sharedui.UiTest
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.BrowseRoute
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LibrarySection
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalContentGate
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.NavState
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.StartSectionPref
 import io.gitlab.marcosfariasdev.tyba.sharedui.runComposeUiTest
@@ -104,6 +115,30 @@ class MediaPageTest : UiTest() {
     }
 
     private fun ComposeUiTest.scrollChips(tag: String) = onNodeWithTag("media-parts").performScrollToNode(hasTestTag(tag))
+
+    @Test fun aSearchShowsALikedVideoAndSaysWhenNothingMatches() = runComposeUiTest(1300, 900) {
+        open(seeded(LibrarySection.VIDEOS, ContentType.VIDEO))
+        waitUntilAtLeastOneExists(hasTestTag("quick-LIKED"), 10_000)
+        onNodeWithTag("bar-search").performClick()
+        waitUntilAtLeastOneExists(hasSetTextAction())
+        onNode(hasSetTextAction()).performTextInput("Title liked")
+        waitUntilDoesNotExist(hasTestTag("quick-LIKED"), 10_000)
+        onNodeWithTag("shelf-ITEMS").assertExists()
+        onNode(hasSetTextAction()).performTextReplacement("nowhere")
+        waitUntilDoesNotExist(hasTestTag("media-shelves"), 10_000)
+        onNode(hasText("Clear", substring = true) and hasClickAction()).assertExists()
+    }
+
+    @Test fun anArtistOfASourceTheGateHidesLeavesThePageAtOnce() = runComposeUiTest(1300, 900) {
+        var gate by mutableStateOf(ContentGate(adultSources = setOf("x")))
+        val graph = seeded(LibrarySection.MUSIC)
+        setContent {
+            TestHost(graph, shell = testShell(rail = true, large = true)) { CompositionLocalProvider(LocalContentGate provides gate) { LibraryScreen(onPlay = {}, onPlayFrom = { _, _ -> }, onShowPlayer = {}) } }
+        }
+        waitUntilAtLeastOneExists(hasTestTag("media-creator"), 10_000)
+        runOnIdle { gate = gate.copy(sfwMode = true, style = SfwStyle.HIDE) }
+        waitUntilDoesNotExist(hasTestTag("media-creator"), 10_000)
+    }
 
     @Test fun anEmptyPageLeadsToBrowseOnItsType() = runComposeUiTest(1300, 900) {
         val graph = testGraph()
