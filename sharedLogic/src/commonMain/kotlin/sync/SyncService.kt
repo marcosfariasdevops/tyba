@@ -19,6 +19,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.optionalStringPref
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
 import kotlinx.coroutines.Job
@@ -128,7 +129,7 @@ internal const val MAX_UNADMITTED_PER_HOST = 4
 /** How many connections all addresses together may hold before they are admitted; a new one beyond it evicts the oldest. */
 internal const val MAX_UNADMITTED = 16
 
-/** How long [SyncService.syncNow] lets the restart Bye take before it closes the connection anyway. */
+/** How long [SyncService.syncNow] and [SyncService.stop] let the restart Bye take before they close the connection anyway. */
 private const val RESTART_BYE_MILLIS = 2_000L
 
 /** How long a rejected connection lets the peer read Bye and close first before closing the socket. */
@@ -383,7 +384,8 @@ public class SyncService(
             runCatching { server?.close() }
             server = null
             _boundPort.value = null
-            sessions.values.forEach { it.close() }
+            // why: a stop cancelled here would leave the sessions running with nothing to end them; the wait is short
+            withContext(NonCancellable) { sessions.values.forEach { launch { byeThenClose(it) } } }
             closeTunnels { true }
             job.cancelAndJoin()
             runCatching { discovery.stop() }
@@ -572,22 +574,24 @@ public class SyncService(
             if (handlers == null) {
                 c.close()
             } else {
-                handlers.launch {
-                    val bye = launch {
-                        try {
-                            c.channel.send(Message.Bye(BYE_RESTART))
-                        } catch (ignored: IOException) {
-                            // the peer is gone already; the close ends the session either way
-                        }
-                    }
-                    // why: a stalled peer whose buffer is full blocks the write; the close must not wait on it, and it ends the write too
-                    withTimeoutOrNull(RESTART_BYE_MILLIS) { bye.join() }
-                    c.close()
-                }
+                handlers.launch { byeThenClose(c) }
             }
         }
         backoff.resetAll()
         kick.trySend(Unit)
+    }
+
+    private suspend fun byeThenClose(c: Connection) = coroutineScope {
+        val bye = launch {
+            try {
+                c.channel.send(Message.Bye(BYE_RESTART))
+            } catch (ignored: IOException) {
+                // the peer is gone already; the close ends the session either way
+            }
+        }
+        // why: a stalled peer whose buffer is full blocks the write; the close must not wait on it, and it ends the write too
+        withTimeoutOrNull(RESTART_BYE_MILLIS) { bye.join() }
+        c.close()
     }
 
     @Volatile private var manualOnly = false

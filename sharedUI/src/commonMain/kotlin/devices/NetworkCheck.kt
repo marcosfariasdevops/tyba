@@ -53,6 +53,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.check_fail
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.check_invalid
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.check_lan
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.check_listening
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.check_local_network_refused
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.check_local_network_refused_hint
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.check_looking
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.check_no_address
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.check_no_address_hint

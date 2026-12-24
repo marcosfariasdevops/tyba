@@ -19,31 +19,45 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.DarwinNetworkEngine
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.NetworkEngine
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.startAppNetwork
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.PlayerController
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.OffScreenSync
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncHost
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncNetwork
 import io.gitlab.marcosfariasdev.tyba.sharedui.App
 import io.gitlab.marcosfariasdev.tyba.sharedui.shell.appVersion
 import io.gitlab.marcosfariasdev.tyba.sharedui.uiModule
+import kotlin.concurrent.Volatile
+import kotlin.experimental.ExperimentalNativeApi
+import kotlin.native.setUnhandledExceptionHook
 import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.async
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
 import org.koin.core.context.startKoin
 import org.koin.mp.KoinPlatform
 import platform.Foundation.NSNotification
 import platform.Foundation.NSNotificationCenter
 import platform.Foundation.NSOperationQueue
+import platform.Foundation.NSProcessInfo
+import platform.Foundation.NSProcessInfoPowerStateDidChangeNotification
+import platform.Foundation.lowPowerModeEnabled
+import platform.Network.nw_interface_type_other
+import platform.Network.nw_path_get_status
 import platform.Network.nw_path_is_expensive
 import platform.Network.nw_path_monitor_create
 import platform.Network.nw_path_monitor_set_queue
 import platform.Network.nw_path_monitor_set_update_handler
 import platform.Network.nw_path_monitor_start
 import platform.Network.nw_path_monitor_t
+import platform.Network.nw_path_status_satisfied
+import platform.Network.nw_path_uses_interface_type
+import platform.UIKit.UIApplication
 import platform.UIKit.UIApplicationDidEnterBackgroundNotification
 import platform.UIKit.UIApplicationWillEnterForegroundNotification
+import platform.UIKit.UIBackgroundTaskInvalid
 import platform.UIKit.UIDevice
 import platform.UIKit.UIViewController
 import platform.darwin.dispatch_get_main_queue
-import kotlin.concurrent.Volatile
-import kotlin.experimental.ExperimentalNativeApi
-import kotlin.native.setUnhandledExceptionHook
 
 // why: chosen before the graph is built, since the extension proof counts what its clients do
 private var network: NetworkEngine.Factory = DarwinNetworkEngine
@@ -93,7 +107,8 @@ private fun start(): AppLock {
     val device = UIDevice.currentDevice
     reportUncaught(CrashReports.open(dataDir()) { CrashEnvironment(knownVersion, "${device.systemName} ${device.systemVersion}", device.model) })
     val koin = startKoin { modules(listOf(iosModule(scope, network) { version.await() }) + sharedLogicModules + uiModule) }.koin
-    followNetworkCost(koin.get(), koin.get())
+    val syncHost = koin.get<SyncHost>()
+    followNetwork(koin.get(), syncHost)
     // why: the stored proxy and resolver apply before the first request (each request waits for them)
     startAppNetwork(koin.get(), koin.get(), koin.get())
     val clock = koin.get<() -> Long>(Clock)
@@ -105,7 +120,6 @@ private fun start(): AppLock {
     }
     // why: no OS prompt behind OsAuth yet, so the lock needs the app's own PIN or password (ADR 0012)
     val appLock = AppLock.following(koin.get(), clock, scope, needsSecret = true)
-    val syncHost = koin.get<SyncHost>()
     val player = koin.get<IosPlayerPlatform>()
     PlaybackSession(controller, player, scope).start(koin.get(), koin.get())
     onEvery(UIApplicationDidEnterBackgroundNotification) {
@@ -118,22 +132,51 @@ private fun start(): AppLock {
         appLock.back()
         syncHost.onScreen.value = true
     }
+    val needed = combine(syncHost.onScreen, controller.engine.state) { onScreen, state -> onScreen || state.playing }
+    scope.launch { OffScreenSync(syncHost, koin.get(), koin.get()).run(needed, ::stayAwake) }
     return appLock
+}
+
+/** Asks iOS to let the app run on off the screen, for about 30 s, until the returned function is called. */
+private fun stayAwake(): () -> Unit {
+    val app = UIApplication.sharedApplication
+    var task = UIBackgroundTaskInvalid
+    fun end() {
+        if (task != UIBackgroundTaskInvalid) app.endBackgroundTask(task)
+        task = UIBackgroundTaskInvalid
+    }
+    // why: iOS ends the app when its time is over and the task is not
+    task = app.beginBackgroundTaskWithName("sync", ::end)
+    return ::end
 }
 
 private val pathMonitor: nw_path_monitor_t = nw_path_monitor_create()
 
-/** Keeps [DeviceState.metered] as iOS prices the network: mobile data and a personal hotspot are metered, and carry no other device's traffic (ADR 0007). */
-private fun followNetworkCost(device: DeviceState, syncHost: SyncHost) {
-    fun metered(on: Boolean) {
-        device.metered.value = on
-        syncHost.relayAllowed.value = !on
-    }
+/**
+ * Keeps [DeviceState.metered] and [SyncHost.network] as iOS sees the network: mobile data and a personal hotspot are metered, and carry no other device's
+ * traffic (ADR 0007). The Wi-Fi's name takes an entitlement and the location, so it stays unknown.
+ */
+private fun followNetwork(device: DeviceState, syncHost: SyncHost) {
     // why: until iOS answers, a guess must not spend mobile data
-    metered(true)
+    device.metered.value = true
+    syncHost.relayAllowed.value = false
+    syncHost.network.value = SyncNetwork(unmetered = false, powerSave = NSProcessInfo.processInfo.lowPowerModeEnabled)
     nw_path_monitor_set_queue(pathMonitor, dispatch_get_main_queue())
-    nw_path_monitor_set_update_handler(pathMonitor) { path -> metered(nw_path_is_expensive(path)) }
+    nw_path_monitor_set_update_handler(pathMonitor) { path ->
+        val metered = nw_path_is_expensive(path)
+        device.metered.value = metered
+        syncHost.relayAllowed.value = !metered
+        syncHost.network.update {
+            it.copy(
+                connected = nw_path_get_status(path) == nw_path_status_satisfied,
+                unmetered = !metered,
+                // why: a VPN's interface is of no known kind
+                vpn = nw_path_uses_interface_type(path, nw_interface_type_other),
+            )
+        }
+    }
     nw_path_monitor_start(pathMonitor)
+    onEvery(NSProcessInfoPowerStateDidChangeNotification) { syncHost.network.update { it.copy(powerSave = NSProcessInfo.processInfo.lowPowerModeEnabled) } }
 }
 
 internal fun onEvery(notification: String?, block: (NSNotification) -> Unit) {
