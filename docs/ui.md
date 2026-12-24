@@ -118,7 +118,7 @@ Thirteen categories, one per intent, in four groups (App experience: 1 to 3; Con
 5. **Content & languages**: content rating (the age limit, SFW mode and its Blur or Hide style, the last two only above Suggestive), reading languages, titles and descriptions, Hide (Shorts, lives, Up next, Explore, members-only, hidden words and channels).
 6. **Notifications & refresh**: Notifications, Refresh (now, in the background, smart updates, what is reused, each source), Load more as you scroll.
 7. **Sources & extensions**: the Extensions entry page.
-8. **Integrations & trackers**: Trackers (AniList, MyAnimeList); pages SponsorBlock, DeArrow, Return YouTube Dislike and AniSkip under Third-party integrations.
+8. **Integrations & trackers**: Trackers (AniList, MyAnimeList); the Telegram page ([telegram.md](telegram.md#connecting)); pages SponsorBlock, DeArrow, Return YouTube Dislike and AniSkip under Third-party integrations.
 9. **Downloads & storage**: Archive (with its Removed page), manual downloads, chapters, location, images, on metered connections.
 10. **Devices, sync & backup**: this device, paired devices, what syncs, connection; pages Backup and Import and export under Backup and files.
 11. **Network**: proxy and DNS-over-HTTPS; the WireGuard page, whose tile says whether the tunnel is on.

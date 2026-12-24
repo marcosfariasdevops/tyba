@@ -28,6 +28,9 @@ public class FakeTelegram(public val account: TelegramAccount = TelegramAccount(
     /** False when no answer comes. */
     @Volatile public var answers: Boolean = true
 
+    /** The channels the account follows, and what their rows add. */
+    @Volatile public var channels: Map<TelegramChannel, TelegramChannelDetails> = emptyMap()
+
     /** Whether the session of the account is still open at Telegram. */
     @Volatile public var sessionOpen: Boolean = false
 
@@ -100,9 +103,18 @@ public class FakeTelegramClient(private val telegram: FakeTelegram) : TelegramCl
     }
 
     override suspend fun account(): TelegramAccount {
-        ask()
-        if (step.value != TelegramStep.SignedIn) throw TelegramException(TelegramRefusal.Other)
+        askSignedIn()
         return telegram.account
+    }
+
+    override suspend fun channels(): List<TelegramChannel> {
+        askSignedIn()
+        return telegram.channels.keys.toList()
+    }
+
+    override suspend fun channelDetails(id: Long): TelegramChannelDetails {
+        askSignedIn()
+        return telegram.channels.entries.firstOrNull { it.key.id == id }?.value ?: throw TelegramException(TelegramRefusal.Other)
     }
 
     override suspend fun signOut() {
@@ -130,6 +142,11 @@ public class FakeTelegramClient(private val telegram: FakeTelegram) : TelegramCl
         val here = checkNotNull(setup) { "not started" }
         files.createDirectories(here.folder)
         files.write(here.folder / "database") { writeUtf8(here.storageKey.toByteString().hex() + what) }
+    }
+
+    private suspend fun askSignedIn() {
+        ask()
+        if (step.value != TelegramStep.SignedIn) throw TelegramException(TelegramRefusal.Other)
     }
 
     private suspend fun ask() {

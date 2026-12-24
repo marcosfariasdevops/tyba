@@ -85,6 +85,14 @@ public abstract class TelegramClientContract {
         c.stop()
     }
 
+    @Test public fun showsNoChannelWithoutAnAccount(): TestResult = onRealTime {
+        val c = started()
+        c.step.first { it == TelegramStep.PhoneOrQrCode }
+        assertFailsWith<TelegramException> { c.channels() }
+        assertFailsWith<TelegramException> { c.channelDetails(1) }
+        c.stop()
+    }
+
     private companion object {
         const val STORAGE_KEY = 32
         val WAIT = 30.seconds

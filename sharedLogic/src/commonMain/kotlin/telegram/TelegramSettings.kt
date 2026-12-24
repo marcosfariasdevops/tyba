@@ -19,9 +19,15 @@ public class TelegramKey private constructor(public val id: Int, public val hash
     public companion object {
         /** The key in the two fields of the form; null when they cannot be one. */
         public fun of(id: String, hash: String): TelegramKey? {
-            val number = id.trim().toIntOrNull()?.takeIf { it > 0 } ?: return null
-            return hash.trim().lowercase().takeIf(API_HASH::matches)?.let { TelegramKey(number, it) }
+            val number = numberOf(id) ?: return null
+            return if (isHash(hash)) TelegramKey(number, hash.trim().lowercase()) else null
         }
+
+        public fun isId(id: String): Boolean = numberOf(id) != null
+
+        public fun isHash(hash: String): Boolean = API_HASH.matches(hash.trim().lowercase())
+
+        private fun numberOf(id: String): Int? = id.trim().toIntOrNull()?.takeIf { it > 0 }
     }
 }
 

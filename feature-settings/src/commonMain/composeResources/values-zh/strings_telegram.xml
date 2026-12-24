@@ -1,0 +1,3 @@
+<resources>
+    <string name="telegram_connected_as">已连接：%1$s</string>
+</resources>
