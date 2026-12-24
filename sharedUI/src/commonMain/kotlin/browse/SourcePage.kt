@@ -11,6 +11,7 @@ import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Explore
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
@@ -67,6 +68,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.nativeLanguageName
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.pagedTail
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberPref
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.withoutHiddenSourced
+import io.gitlab.marcosfariasdev.tyba.sharedui.filter.MoreMediaMenu
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.browse_hint_source
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.browse_hint_source_go
@@ -228,9 +230,9 @@ internal fun SourcePageBody(
     states.SaveableStateProvider(shown.id) { content(shown) }
 }
 
-/** The [sections] of a source as chips, [shown] the picked one; [name] is what a section is called. The ones that do not fit wait behind a More chip. */
+/** The [sections] of a source as chips, [shown] the picked one; [name] is what a section is called. The ones that do not fit wait in the menu of a More chip. */
 @Composable
-private fun SectionChips(sections: List<CatalogSection>, shown: CatalogSection, name: (CatalogSection) -> String, onPick: (CatalogSection) -> Unit) = OverflowChipRow(
+internal fun SectionChips(sections: List<CatalogSection>, shown: CatalogSection, name: (CatalogSection) -> String, onPick: (CatalogSection) -> Unit) = OverflowChipRow(
     listOf(
         ChipSegment(
             sections.map { s ->
@@ -248,10 +250,23 @@ private fun SectionChips(sections: List<CatalogSection>, shown: CatalogSection, 
                 }
             },
             collapseRank = 0,
-            title = stringResource(Res.string.browse_more_sections_title),
         ),
     ),
     Modifier.padding(bottom = Spacing.xs),
+    // why: one section shows at a time, so a pick closes the menu; the popup of the filter rows stays open for the next one
+    more = { hidden ->
+        MoreMediaMenu("chips-more", stringResource(Res.string.browse_more_sections_title)) { close ->
+            sections.filter { it.id in hidden }.forEach { s ->
+                DropdownMenuItem(
+                    { Text(name(s)) },
+                    {
+                        close()
+                        onPick(s)
+                    },
+                )
+            }
+        }
+    },
 )
 
 /** The items of one section of [source] as a paged grid of [env]'s width: skeletons while its first page loads, its error over what is there, and why it is empty. [type] is what the section holds, null when it does not say. */

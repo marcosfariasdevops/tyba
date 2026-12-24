@@ -151,11 +151,10 @@ private fun MoreMediaChip(hidden: List<FeedKind>, tag: String, onPick: (FeedKind
     }
 }
 
-/** The More chip of a row of media types and the menu of the [items] the row has no room for; an icon alone on compact windows, like the Filters button. [tag] is the chip's test tag. */
+/** The More chip of a row of media types and the menu of the [items] the row has no room for; an icon alone on compact windows, like the Filters button. [description] says what waits in it, and [tag] is the chip's test tag. */
 @Composable
-fun MoreMediaMenu(tag: String, items: @Composable ColumnScope.(close: () -> Unit) -> Unit) {
+fun MoreMediaMenu(tag: String, description: String = stringResource(CoreRes.string.filter_media_more), items: @Composable ColumnScope.(close: () -> Unit) -> Unit) {
     var open by remember { mutableStateOf(false) }
-    val description = stringResource(CoreRes.string.filter_media_more)
     val expansion = stringResource(if (open) CoreRes.string.common_expanded else CoreRes.string.common_collapsed)
     val labelled = LocalShell.current.window.atLeastMedium
     Box {
