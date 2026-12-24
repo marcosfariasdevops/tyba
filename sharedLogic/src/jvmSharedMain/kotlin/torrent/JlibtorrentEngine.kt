@@ -89,8 +89,9 @@ public class JlibtorrentEngine(
         val next = Session(setup, ioDispatcher)
         session = next
         val params = SessionParams(pack(setup.route))
-        // why: the default maps files into memory, and a full disk then kills the process instead of failing a write
-        params.setPreadDiskIO()
+        // why: the default maps files into memory, and a full disk then kills the process instead of failing a write; the pread one says that a piece is there
+        // some milliseconds before it is on the disk, and a reader then gets zeros
+        params.setPosixDiskIO()
         next.manager.addListener(object : AlertListener {
             override fun types() = intArrayOf(AlertType.PIECE_FINISHED.swig(), AlertType.METADATA_RECEIVED.swig(), AlertType.TORRENT_FINISHED.swig())
 
