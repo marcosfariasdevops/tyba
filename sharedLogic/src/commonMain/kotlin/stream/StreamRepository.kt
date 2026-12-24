@@ -128,6 +128,9 @@ public interface StreamRepository {
      */
     public suspend fun resolveMedia(item: PlayItem, part: Int? = null, reuse: Detail? = null, forDownload: Boolean = false): ResolvedMedia
 
+    /** [item] with the address this device has for it, when it came without one: other people never send the link of a torrent (docs/torrents.md). */
+    public suspend fun located(item: PlayItem): PlayItem
+
     /**
      * The chapters and timed transcript of podcast item [itemId] of [source], fetched through the shared client (so the proxy and DoH apply) when
      * the item plays; a body over 2 MB counts as not fetched. The best transcript that fetches and is timed wins.
@@ -218,6 +221,8 @@ public class RoomStreamRepository(
     /** [Clock][io.gitlab.marcosfariasdev.tyba.sharedlogic.core.Clock]. */
     private val clock: () -> Long,
 ) : StreamRepository {
+
+    override suspend fun located(item: PlayItem): PlayItem = if (item.source == TORRENT_SOURCE && item.url.isEmpty()) item.copy(url = torrents.link(item.itemId).orEmpty()) else item
 
     override suspend fun resolveMedia(item: PlayItem, part: Int?, reuse: Detail?, forDownload: Boolean): ResolvedMedia {
         if (!forDownload) localAudiobookMedia(item, part)?.let { return it }

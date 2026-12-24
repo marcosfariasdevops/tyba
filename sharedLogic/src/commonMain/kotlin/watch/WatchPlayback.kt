@@ -8,7 +8,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.EngineState
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.PlayerController
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.isWebUrl
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.WireItem
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.torrent.withoutTorrentLink
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.delay
@@ -160,8 +159,7 @@ internal class WatchPlayback(
                 val state = session.state.value ?: return
                 opening = true
                 val start = clock(session)?.let(state::positionAt) ?: state.positionMillis
-                // why: another person's session must not make this device fetch and share a torrent nobody here picked (ADR 0028)
-                controller.openFromWatch(session, requested.toPlayItem().withoutTorrentLink(), start)
+                controller.openFromWatch(session, requested.toPlayItem(), start)
             }
         }
 

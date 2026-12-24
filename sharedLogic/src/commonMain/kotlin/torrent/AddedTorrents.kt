@@ -120,9 +120,15 @@ public class AddedTorrents(
     }
 
     /** The link of [id] that the history or the library keeps, from this device or a paired one; null when neither has it. */
-    public fun kept(id: String): Flow<TorrentLink?> = combine(db.history().observeLastOfSeries(TORRENT_SOURCE, id), db.tracked().observeOne(TORRENT_SOURCE, id)) { opened, saved ->
-        listOfNotNull(opened?.url, saved?.url).firstNotNullOfOrNull { linkOf(id, it) }
+    public fun kept(id: String): Flow<TorrentLink?> = combine(db.history().observeAddressOfSeries(TORRENT_SOURCE, id), db.tracked().observeOne(TORRENT_SOURCE, id)) { opened, saved ->
+        listOfNotNull(opened, saved?.url).firstNotNullOfOrNull { linkOf(id, it) }
     }.distinctUntilChanged()
+
+    /** The link of [id] this device has: of the torrent itself, or the one [kept]. */
+    internal suspend fun link(id: String): String? = torrent(id).first()?.link ?: kept(id).first()?.magnet
+
+    /** What the history and the library call the torrent [id]; null when neither has it. */
+    internal suspend fun keptTitle(id: String): String? = db.history().observeLastOfSeries(TORRENT_SOURCE, id).first()?.entry?.seriesTitle?.ifEmpty { null } ?: db.tracked().get(TORRENT_SOURCE, id)?.title?.ifEmpty { null }
 
     /**
      * The torrent [id] with its list of files, for something the person plays: added from [link], which goes with an entry, when it is not here, and

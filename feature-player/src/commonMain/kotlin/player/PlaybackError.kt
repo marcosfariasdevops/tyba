@@ -72,6 +72,7 @@ import io.gitlab.marcosfariasdev.tyba.featureplayer.resources.player_error_space
 import io.gitlab.marcosfariasdev.tyba.featureplayer.resources.player_error_unavailable
 import io.gitlab.marcosfariasdev.tyba.featureplayer.resources.player_error_unavailable_hint
 import io.gitlab.marcosfariasdev.tyba.featureplayer.resources.player_retry
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.isWebUrl
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.torrent.TorrentDiskException
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.torrent.TorrentNobodyException
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.torrent.TorrentSpaceException
@@ -179,7 +180,7 @@ fun PlaybackError(error: String, membersOnly: Boolean, url: String, onRetry: () 
                     Icon(Icons.Default.Refresh, null, Modifier.size(ButtonDefaults.IconSize))
                     Text(stringResource(PlayerRes.string.player_retry), Modifier.padding(start = ButtonDefaults.IconSpacing))
                 }
-                if (url.isNotBlank()) {
+                if (isWebUrl(url)) {
                     OutlinedButton({ uri.openWeb(url) }) {
                         Icon(Icons.AutoMirrored.Filled.OpenInNew, null, Modifier.size(ButtonDefaults.IconSize), tint = ink)
                         Text(stringResource(CoreRes.string.feed_open_in_browser), Modifier.padding(start = ButtonDefaults.IconSpacing), color = ink)
