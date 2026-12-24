@@ -442,7 +442,7 @@ private fun Pages(
     }
     val snack = remember { SnackbarHostState() }
     var menu by remember { mutableStateOf<PageMenuTarget?>(null) }
-    val pageActions = remember(actions) { actions.available() }
+    val pageActions = remember(actions, ready.mayKeep) { if (ready.mayKeep) actions.available() else emptyList() }
     val runAction = { action: PageAction, p: Int ->
         scope.launch {
             val png = pagePng(loader, context, pages.images[p], pages.headers, chapter.source)

@@ -363,7 +363,7 @@ fun ChannelScreen(route: ChannelRoute, onPlay: (PlayItem) -> Unit, onBack: () ->
     val mediaEnd by viewModel.media.end.collectAsStateWithLifecycle()
     val mediaMore by viewModel.media.more.collectAsStateWithLifecycle()
     val mediaView = ChannelMediaView(
-        route.source, route.creatorId, name, avatar, viewModel.media, media, mediaEnd, mediaMore, mediaLayout.value, gate, find,
+        route.source, route.creatorId, name, avatar, blurred, viewModel.media, media, mediaEnd, mediaMore, mediaLayout.value, gate, find,
         rememberMediaDays(media.posts, route.source, route.creatorId, gate, find),
         remember(media.posts, gate) { gate.emptiedBy(media.posts.orEmpty().flatMap { it.pieces }, { route.source }, { it.contentRating }, { route.creatorId }) },
         ChannelMediaEvents(viewModel.menu, viewModel.links, onPlay, { picture = it }, mediaLayout::set, nav::openDownloads) { viewModel.setSfw(false) },

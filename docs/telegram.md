@@ -90,7 +90,7 @@ A picked channel is a stream of pictures, videos, sounds and files, so its page 
 - The page opens on it when the channel's content type is Automatic, and keeps it as a tab when the person chose a type.
 - The messages sent together are one post. An album that would be split between two pages comes whole with the second (`Telegram.albums`), and its text is that of any of its messages.
 - A tile loads the small picture, about 240 pixels on its short side, and a tap the whole one, both into TDLib's cache with its limit.
-- In a channel of comics an album is a chapter: the comic reader opens it and a download saves its pages, both with the whole pictures.
+- In a channel of comics the pictures of an album are a chapter, as sensitive as any of them: the comic reader opens it and a download saves its pages, both with the whole pictures. A search that finds one of its messages finds the chapter.
 - A channel that is private now, or that the account left, says so with the way to Downloads.
 
 ## Following
@@ -119,7 +119,7 @@ A video, a sound or a book downloads as one file through the same queue, rules a
 - It is copied in parts of 64 MB, and TDLib's copy of each goes once the part is in the downloads folder. A pause or a restart goes on from the last byte copied.
 - Whoever plays a file and whoever saves it read it through one `TelegramArrival`, since TDLib downloads one part of a file at a time. The player's needs go first, and a download goes on with what they leave. While a player has the file open, TDLib's copy stays, until the cache is cut.
 - A quality picked for downloads takes the version of that height or the one below it. Telegram gives no sound apart from its video, so an audio download keeps the smallest version.
-- A channel that forbids saving keeps its videos and books playable, but nothing of it is downloaded or archived, and the row says that its publisher does not allow copies.
+- A channel that forbids saving keeps its videos, books and chapters open to play and read, but nothing of it is downloaded or archived, the comic reader does not save, share or copy its pages, and the row says that its publisher does not allow copies.
 - A finished file stays after signing out. A book opened without a download is a copy that goes when the book closes.
 
 ## Network

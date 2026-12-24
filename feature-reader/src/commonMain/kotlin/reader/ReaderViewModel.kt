@@ -41,12 +41,15 @@ import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 /** What opening a chapter came to. */
 sealed interface ChapterLoad {
     data object Loading : ChapterLoad
-    data class Ready(val pages: Pages, val start: Int) : ChapterLoad
+
+    /** [mayKeep] is false where its publisher forbids that a copy of a page stays, and until that is known. */
+    data class Ready(val pages: Pages, val start: Int, val mayKeep: Boolean = false) : ChapterLoad
     data object Unsupported : ChapterLoad
     data class Failed(val message: String, val reason: LoadFailure, val error: Throwable) : ChapterLoad
 }
@@ -209,6 +212,9 @@ class ReaderViewModel(
             }.getOrElse { e ->
                 if (e is PagesUnsupported) ChapterLoad.Unsupported else ChapterLoad.Failed(e.errorText(), watchLoadFailure(e), e)
             }
+            if (load.value !is ChapterLoad.Ready) return@launch
+            val keep = series.mayKeepPages(chapter.source, chapter.itemId)
+            load.update { if (it is ChapterLoad.Ready) it.copy(mayKeep = keep) else it }
         }
     }
 

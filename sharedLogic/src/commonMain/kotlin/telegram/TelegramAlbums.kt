@@ -67,8 +67,15 @@ private val TelegramMediaKind.shared: MediaKind get() = when (this) {
     TelegramMediaKind.DOCUMENT -> MediaKind.FILE
 }
 
-/** The chapter these pictures sent together are in a channel of comics; null for anything else. */
-internal fun List<TelegramMedia>.chapter(pick: TelegramPick): Item? = takeIf { pick.content == TelegramContent.COMICS && size > 1 && all { it.kind == TelegramMediaKind.PICTURE } }?.let { it.first().copy(caption = it.caption).toItem(pick) }
+/** The pages of the chapter that messages sent together are; what else an album holds is none. */
+internal val List<TelegramMedia>.pages: List<TelegramMedia> get() = filter { it.kind == TelegramMediaKind.PICTURE }
+
+/** The chapter that the pictures sent together are in a channel of comics; null for anything else. It is as sensitive as any of its pages. */
+internal fun List<TelegramMedia>.chapter(pick: TelegramPick): Item? {
+    val pages = this.pages
+    if (pick.content != TelegramContent.COMICS || pages.size < 2) return null
+    return pages.first().copy(caption = caption, sensitive = pages.any { it.sensitive }).toItem(pick)
+}
 
 // why: Telegram shows the text of any one of an album's messages as the album's
 private val List<TelegramMedia>.caption: String get() = firstOrNull { it.caption.isNotBlank() }?.caption.orEmpty()

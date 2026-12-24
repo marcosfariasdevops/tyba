@@ -31,6 +31,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import okio.ByteString
 import okio.IOException
+import okio.Path
 
 /** The id every Telegram channel is stored under; the channel is the source's or the creator's id. */
 public const val TELEGRAM_SOURCE: String = "@telegram"
@@ -120,6 +121,14 @@ public class TelegramSources(
     override suspend fun open(sourceId: String?): ExtensionRuntime = TelegramRuntime(telegram, telegram.picks.first(), sourceId)
 }
 
+/** What a channel that forbids saving gives in place of a chapter to save. */
+private class Forbidden(override val detail: Detail) : SourceFile {
+    override val extension: String get() = ""
+    override val size: Long get() = 0
+    override val mayBeKept: Boolean get() = false
+    override suspend fun save(into: Path, onProgress: (done: Long) -> Unit) = throw IOException("This Telegram channel forbids saving")
+}
+
 private class TelegramRuntime(private val telegram: Telegram, private val picks: List<TelegramPick>, override val sourceId: String?) : ExtensionRuntime {
     private fun chosen(channel: String?): TelegramPick = picks.chosen(channel)
 
@@ -152,7 +161,7 @@ private class TelegramRuntime(private val telegram: Telegram, private val picks:
     override suspend fun pages(itemId: String): Pages {
         val (pick, media) = message(itemId)
         if (media.kind != TelegramMediaKind.PICTURE) throw PagesUnsupported(TELEGRAM_SOURCE)
-        return Pages(album(pick, media).map { PageImage(pictureUrl(it.channel, it.message, whole = true)) })
+        return Pages(album(pick, media).pages.map { PageImage(pictureUrl(it.channel, it.message, whole = true)) })
     }
 
     private suspend fun album(pick: TelegramPick, media: TelegramMedia) = reading { telegram.album(pick.id, media.message) }
@@ -168,6 +177,8 @@ private class TelegramRuntime(private val telegram: Telegram, private val picks:
     suspend fun file(id: String, height: Int?, audioOnly: Boolean, files: TelegramFiles): SourceFile? {
         val (pick, media) = message(id)
         val type = media.typeIn(pick.content)
+        // why: a chapter is saved page by page, which asks nothing of its channel
+        if (type == ContentType.COMIC && !media.canBeSaved) return Forbidden(media.detail(pick))
         if (type !in PLAYED && type != ContentType.BOOK) return null
         val file = media.fileFor(height, audioOnly) ?: return null
         val extension = media.extension.takeIf { file.id == TELEGRAM_SENT_FILE && it in OPENED_FILES } ?: when (type) {
@@ -190,8 +201,10 @@ private class TelegramRuntime(private val telegram: Telegram, private val picks:
         val comics = pick.content == TelegramContent.COMICS
         val page = telegram.albums(pick, if (comics) kinds + TelegramMediaKind.PICTURE else kinds, query, before, oldestFirst = false, PAGE)
         val items = page.albums.flatMap { album ->
+            // why: a search finds the one message of an album that has its text, and the chapter is all of them
+            val whole = if (comics && query.isNotEmpty() && album.any { it.kind == TelegramMediaKind.PICTURE && it.album != null }) album(pick, album.first()) else album
             // why: a picture on its own is no chapter, and nothing else opens one
-            album.chapter(pick)?.let { listOf(it) } ?: album.filter { it.kind != TelegramMediaKind.PICTURE }.sortedByDescending { it.message }.map { it.toItem(pick) }
+            listOfNotNull(whole.chapter(pick)) + album.filter { it.kind != TelegramMediaKind.PICTURE }.sortedByDescending { it.message }.map { it.toItem(pick) }
         }
         return Page(items, page.next)
     }
