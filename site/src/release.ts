@@ -1,6 +1,7 @@
 // The files the page offers, read from GitHub when the site is built, so a new release needs no edit here.
 interface Asset {
   name: string;
+  state: string;
   size: number;
   browser_download_url: string;
 }
@@ -35,10 +36,11 @@ export function newestComplete(releases: GitHubRelease[]): Release {
     if (release.draft || release.prerelease) continue;
     const version = release.tag_name.replace(/^v/, "");
     const found = Object.entries(endings).map(([key, ending]) => {
-      const asset = release.assets.find((a) => a.name === `tyba-${version}-${ending}`);
+      const asset = release.assets.find((a) => a.state === "uploaded" && a.name === `tyba-${version}-${ending}`);
       return asset && [key, { url: asset.browser_download_url, size: sizeLabel(asset.size) }];
     });
     if (found.every(Boolean)) return { version, files: Object.fromEntries(found as [string, object][]) as Release["files"] };
+    console.warn(`${release.tag_name} misses a file the page offers, so the page takes an older release`);
   }
   throw new Error("no release on GitHub has every file the page offers");
 }

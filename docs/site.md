@@ -5,9 +5,9 @@ The project's page, <https://marcosfariasdevops.github.io/tyba/>, is an [Astro](
 ## Content
 
 - `site/src/components/Home.astro` is the whole page; `site/src/i18n.ts` holds its texts, one entry for each language. A test compares them, so none is missing a text.
-- Languages: English at the root, Brazilian Portuguese in `pt-br/` and Simplified Chinese in `zh-cn/`. A new language is an entry in `site/src/i18n.ts`, a page in `site/src/pages/`, a flag in `site/src/flags/` and its captures.
+- Languages: English at the root, Brazilian Portuguese in `pt-br/` and Simplified Chinese in `zh-cn/`. A new language is an entry in `site/src/i18n.ts`, a page in `site/src/pages/`, a flag in `site/src/flags/` that `site/src/components/Flag.astro` lists, and its captures.
 - The language menu shows a flag beside each language's own name, so nobody has to read a language to find their own. The flags come from country-flag-icons (MIT, `docs/licenses/country-flag-icons.txt`).
-- The page names only what a release has. A feature that is still in `dev` waits for its release.
+- The texts name only what a release has. The captures come from `dev`, so the page goes online for the first time with the release that has those screens.
 
 ## Downloads
 

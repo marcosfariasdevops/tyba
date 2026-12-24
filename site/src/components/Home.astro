@@ -128,10 +128,11 @@ const links = [
           <p class="free">{fill(t.free, { version })}</p>
         </div>
       </div>
+      {/* why: lazy (Image's default), so a phone never downloads the captures the style sheet hides there */}
       <div class="wrap shots">
-        <Image class="wide" src={shot("feed")} alt={t.shots.feed} widths={[1040, 2080]} sizes="1040px" loading="eager" />
-        <Image class="front" src={shot("phone")} alt={t.shots.phone} widths={[280, 560]} sizes="280px" loading="eager" />
-        <Image class="narrow" src={shot("feed-phone")} alt={t.shots.feed} widths={[320, 640]} sizes="320px" loading="eager" />
+        <Image class="wide" src={shot("feed")} alt={t.shots.feed} widths={[1040, 2080]} sizes="1040px" />
+        <Image class="front" src={shot("phone")} alt={t.shots.phone} widths={[280, 560]} sizes="280px" />
+        <Image class="narrow" src={shot("feed-phone")} alt={t.shots.feed} widths={[320, 640]} sizes="320px" />
       </div>
     </header>
     <main>
@@ -236,6 +237,9 @@ const links = [
       const menu = document.querySelector<HTMLDetailsElement>(".language")!;
       document.addEventListener("click", (event) => {
         if (!menu.contains(event.target as Node)) menu.open = false;
+      });
+      menu.addEventListener("focusout", (event) => {
+        if (event.relatedTarget && !menu.contains(event.relatedTarget as Node)) menu.open = false;
       });
       menu.addEventListener("keydown", (event) => {
         if (event.key !== "Escape") return;

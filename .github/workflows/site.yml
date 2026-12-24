@@ -48,7 +48,10 @@ jobs:
         id: pages
         env:
           GH_TOKEN: ${{ github.token }}
-        run: echo "on=$(gh api "repos/$GITHUB_REPOSITORY" --jq .has_pages)" >> "$GITHUB_OUTPUT"
+        # why: assigned first, so a failed call fails the step instead of leaving the published page old in a green run
+        run: |
+          on=$(gh api "repos/$GITHUB_REPOSITORY" --jq .has_pages)
+          echo "on=$on" >> "$GITHUB_OUTPUT"
       - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
         with:
           path: site/dist

@@ -204,6 +204,9 @@ dt {
   font: 600 17px/24px var(--display);
   text-decoration: none;
 }
+.button:focus-visible {
+  outline-color: #fff;
+}
 .button:hover {
   background: var(--lilac);
 }

@@ -58,7 +58,7 @@ export const texts: Record<Lang, Texts> = {
     },
     kinds: "For watching, listening and reading",
     tiles: {
-      video: ["Videos", "Channels and series with seasons, subtitles, comments and skipped sponsor segments.", "12 min left"],
+      video: ["Videos", "Channels and series with seasons, subtitles and skipped sponsor segments.", "12 min left"],
       podcast: ["Podcasts", "Add a feed by its address and keep listening in the background.", "41 min left"],
       book: ["Books", "EPUB files, by page or by scroll, in seven themes.", "27% read"],
       comic: ["Comics", "Page by page, two-page spreads or webtoon scroll.", "Page 7 of 24"],
@@ -76,7 +76,7 @@ export const texts: Record<Lang, Texts> = {
     },
     sources: {
       title: "You choose the sources",
-      text: "Tyba comes with no content of its own. Each source is an extension that runs in a sandbox, and nothing is installed until you pick it.",
+      text: "Tyba comes with no content of its own. Podcasts need only an address. Every other source is an extension that runs in a sandbox, and nothing is installed until you pick it.",
       rows: [
         ["Your own servers", "Jellyfin, Plex, Navidrome, Komga, Kavita, Calibre-Web"],
         ["Open collections", "Project Gutenberg, Standard Ebooks, Internet Archive, LibriVox, Wikimedia Commons, NASA"],
@@ -89,14 +89,14 @@ export const texts: Record<Lang, Texts> = {
       text: "There is no Tyba server and no telemetry.",
       facts: [
         ["Direct sync", "Pair two devices with a QR code. Subscriptions, history, progress and playlists go straight from one to the other."],
-        ["Your network rules", "Send all of the app's traffic through a proxy, encrypted DNS or a built-in WireGuard tunnel. If the tunnel drops, the traffic stops."],
+        ["Your network rules", "Send feeds, extensions, images, playback and downloads through a proxy, encrypted DNS or a built-in WireGuard tunnel. If the tunnel drops, they stop. Sync between your devices stays direct."],
         ["App lock", "Protect the whole app with your phone's lock, or with a PIN or password on the computer."],
       ],
     },
     get: {
       title: "Download Tyba {version}",
       text: "Every file comes from the project's GitHub releases.",
-      needs: { android: "Android 10 or later", linux: "Flatpak, or AppImage without it", windows: "Windows 10 or later, 64-bit", macos: "macOS 11 or later" },
+      needs: { android: "Android 10 or later", linux: "Flatpak, or AppImage on Ubuntu 24.04, Fedora 40, Debian 13 or later", windows: "Windows 10 or later, 64-bit", macos: "macOS 11 or later" },
       installer: "Installer",
       appleSilicon: "Apple silicon",
       obtainium: "keeps it updated",
@@ -125,7 +125,7 @@ export const texts: Record<Lang, Texts> = {
     },
     kinds: "Para assistir, ouvir e ler",
     tiles: {
-      video: ["Vídeos", "Canais e séries com temporadas, legendas, comentários e patrocínios pulados.", "Faltam 12 min"],
+      video: ["Vídeos", "Canais e séries com temporadas, legendas e patrocínios pulados.", "Faltam 12 min"],
       podcast: ["Podcasts", "Adicione um feed pelo endereço e ouça em segundo plano.", "Faltam 41 min"],
       book: ["Livros", "Arquivos EPUB, por página ou com rolagem, em sete temas.", "27% lido"],
       comic: ["Quadrinhos", "Uma página, página dupla ou rolagem de webtoon.", "Página 7 de 24"],
@@ -143,7 +143,7 @@ export const texts: Record<Lang, Texts> = {
     },
     sources: {
       title: "Você escolhe as fontes",
-      text: "O Tyba não traz conteúdo próprio. Cada fonte é uma extensão que roda isolada, e nada é instalado até você escolher.",
+      text: "O Tyba não traz conteúdo próprio. Podcasts só precisam do endereço. Toda outra fonte é uma extensão que roda isolada, e nada é instalado até você escolher.",
       rows: [
         ["Seus próprios servidores", "Jellyfin, Plex, Navidrome, Komga, Kavita, Calibre-Web"],
         ["Acervos abertos", "Project Gutenberg, Standard Ebooks, Internet Archive, LibriVox, Wikimedia Commons, NASA"],
@@ -156,14 +156,14 @@ export const texts: Record<Lang, Texts> = {
       text: "Não existe servidor do Tyba nem telemetria.",
       facts: [
         ["Sincronização direta", "Pareie dois aparelhos com um QR code. Inscrições, histórico, progresso e playlists vão direto de um para o outro."],
-        ["Suas regras de rede", "Passe todo o tráfego do app por um proxy, DNS criptografado ou túnel WireGuard integrado. Se o túnel cair, o tráfego para."],
+        ["Suas regras de rede", "Passe feeds, extensões, imagens, reprodução e downloads por um proxy, DNS criptografado ou túnel WireGuard integrado. Se o túnel cair, eles param. A sincronização entre seus aparelhos continua direta."],
         ["Bloqueio do app", "Proteja o app inteiro com o bloqueio do celular, ou com PIN ou senha no computador."],
       ],
     },
     get: {
       title: "Baixe o Tyba {version}",
       text: "Todos os arquivos vêm das versões publicadas no GitHub do projeto.",
-      needs: { android: "Android 10 ou mais novo", linux: "Flatpak, ou AppImage sem ele", windows: "Windows 10 ou mais novo, 64 bits", macos: "macOS 11 ou mais novo" },
+      needs: { android: "Android 10 ou mais novo", linux: "Flatpak, ou AppImage no Ubuntu 24.04, Fedora 40, Debian 13 ou mais novo", windows: "Windows 10 ou mais novo, 64 bits", macos: "macOS 11 ou mais novo" },
       installer: "Instalador",
       appleSilicon: "Apple Silicon",
       obtainium: "mantém atualizado",
@@ -192,7 +192,7 @@ export const texts: Record<Lang, Texts> = {
     },
     kinds: "观看、收听、阅读",
     tiles: {
-      video: ["视频", "频道与分季剧集，支持字幕、评论，并可跳过赞助片段。", "剩余 12 分钟"],
+      video: ["视频", "频道与分季剧集，支持字幕，并可跳过赞助片段。", "剩余 12 分钟"],
       podcast: ["播客", "按地址添加订阅源，可在后台继续收听。", "剩余 41 分钟"],
       book: ["图书", "EPUB 文件，分页或滚动阅读，七种主题。", "已读 27%"],
       comic: ["漫画", "单页、双页展开或条漫滚动。", "第 7 / 24 页"],
@@ -210,7 +210,7 @@ export const texts: Record<Lang, Texts> = {
     },
     sources: {
       title: "来源由你选择",
-      text: "Tyba 本身不附带任何内容。每个来源都是在沙箱中运行的扩展，在你选择之前不会安装任何扩展。",
+      text: "Tyba 本身不附带任何内容。播客只需填写地址，其他来源都是在沙箱中运行的扩展，在你选择之前不会安装任何扩展。",
       rows: [
         ["你自己的服务器", "Jellyfin、Plex、Navidrome、Komga、Kavita、Calibre-Web"],
         ["开放馆藏", "Project Gutenberg、Standard Ebooks、Internet Archive、LibriVox、Wikimedia Commons、NASA"],
@@ -223,14 +223,14 @@ export const texts: Record<Lang, Texts> = {
       text: "没有 Tyba 服务器，也没有遥测。",
       facts: [
         ["直接同步", "用二维码配对两台设备，订阅、历史、进度和播放列表直接在设备之间传输。"],
-        ["网络由你决定", "让应用的所有流量经过代理、加密 DNS 或内置的 WireGuard 隧道。隧道断开时，流量随即停止。"],
+        ["网络由你决定", "让订阅源、扩展、图片、播放和下载经过代理、加密 DNS 或内置的 WireGuard 隧道。隧道断开时，它们随即停止。设备之间的同步仍为直连。"],
         ["应用锁", "手机上使用设备锁，电脑上使用 PIN 或密码，保护整个应用。"],
       ],
     },
     get: {
       title: "下载 Tyba {version}",
       text: "所有文件均来自本项目的 GitHub Releases。",
-      needs: { android: "Android 10 或更高版本", linux: "Flatpak，或无需 Flatpak 的 AppImage", windows: "Windows 10 或更高版本，64 位", macos: "macOS 11 或更高版本" },
+      needs: { android: "Android 10 或更高版本", linux: "Flatpak，或 AppImage（Ubuntu 24.04、Fedora 40、Debian 13 或更高版本）", windows: "Windows 10 或更高版本，64 位", macos: "macOS 11 或更高版本" },
       installer: "安装程序",
       appleSilicon: "Apple 芯片",
       obtainium: "自动保持更新",
