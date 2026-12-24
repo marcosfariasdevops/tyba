@@ -50,9 +50,25 @@ stateDiagram-v2
 - A session ended from another device, or files that no longer open, sign out here and delete what is left.
 - Removing the key signs out. Changing it asks for a new sign-in.
 - Neither enters a log, a crash report or diagnostics, and nor do phone numbers, codes, channel names or messages.
-- On a device with no secret store both keys are plain text, and the app says so before sign-in ([ADR 0023](adr/0023-secrets-sealed-at-rest.md)).
+- On a device with no secret store both keys are plain text, and the app says so before sign-in. Where the store is there but does not answer, neither is kept, and the app says that instead ([ADR 0023](adr/0023-secrets-sealed-at-rest.md)).
 - TDLib keeps no list of the account's chats between runs, since it would hold the channels the person did not pick.
 - TDLib does not encrypt the media it caches. The cache has a size limit, and signing out clears it.
+
+## Connecting
+
+Settings › Integrations & trackers › Telegram, in `sharedUI`'s `telegram/`. One page shows the step the account is at:
+
+| Step | What it asks or says |
+|---|---|
+| Key | The two values, with the steps on my.telegram.org beside them and what to try when the site only says ERROR |
+| Connect | What the app reads and keeps, that it is unofficial and that channels show Telegram's ads; then a QR code or a phone number |
+| Code, password | What Telegram asks for next. A refusal shows at its field, and too many tries hold the button for the time Telegram gives |
+| Account | The name, the channels, sign out and the key |
+
+- A wide page starts with the QR code, since the phone that scans it is another device; a narrow one starts with the phone number.
+- What the person types lives as long as the page and never enters a saved state, which the system writes to disk. Closing the page gives the sign-in up; switching to another section of the app keeps it.
+- The channel picker lists the account's channels with none chosen. A chosen one has a content type and an audience, and a new choice starts as Automatic and Mixed. The rows' pictures stay in memory, so a channel nobody picked leaves none on the device.
+- The choices, with the channels' names, stay on the device through a sign-out or a removed key, for the same account to find them again.
 
 ## Network
 

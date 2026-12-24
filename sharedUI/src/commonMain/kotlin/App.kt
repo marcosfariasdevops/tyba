@@ -158,6 +158,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.SubscriptionsRoute
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Tab
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.TabMemories
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.TagRoute
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.TelegramAccountRoute
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.TelegramChannelsRoute
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.TitleLanguagesUseCase
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.TunnelInfoRoute
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.TybaTheme
@@ -227,6 +229,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.subscriptions.FailedSubscriptions
 import io.gitlab.marcosfariasdev.tyba.sharedui.subscriptions.GroupsScreen
 import io.gitlab.marcosfariasdev.tyba.sharedui.subscriptions.SubscriptionsScreen
 import io.gitlab.marcosfariasdev.tyba.sharedui.tag.TagScreen
+import io.gitlab.marcosfariasdev.tyba.sharedui.telegram.TelegramChannelsScreen
+import io.gitlab.marcosfariasdev.tyba.sharedui.telegram.TelegramScreen
 import io.gitlab.marcosfariasdev.tyba.sharedui.watch.WatchNavigation
 import io.gitlab.marcosfariasdev.tyba.sharedui.watch.WatchNotices
 import io.gitlab.marcosfariasdev.tyba.sharedui.watch.WatchTogetherUi
@@ -555,6 +559,8 @@ fun App(modifier: Modifier = Modifier, desktop: DesktopUi? = null, lock: AppLock
                         entry<BrowseResultsRoute>(metadata = { browsePage(it.source) }) { route -> BrowseResultsScreen(search, route, onPlay = player::open, onBack = back) }
                         entry<FailedSubscriptionsRoute> { FailedSubscriptionsScreen(onBack = back) }
                         entry<TunnelInfoRoute> { TunnelInfoScreen(onBack = back) }
+                        entry<TelegramAccountRoute> { TelegramScreen(onBack = back, onChooseChannels = navigator::openTelegramChannels) }
+                        entry<TelegramChannelsRoute> { TelegramChannelsScreen(onBack = back) }
                         entry<SettingsRoute> { Tab(tabs, SettingsRoute) { SettingsScreen(navigator.settingsSection, { navigator.settingsSection = it }, onBack = null, slots = rememberSettingsSlots(lockUi) { watchUi.setEnteringLink(true) }) } }
                     }
                     // why: the entries' saved state lives with them here, outside the frame the rail and the bar swap
