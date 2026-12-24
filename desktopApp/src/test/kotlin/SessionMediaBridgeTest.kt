@@ -399,7 +399,7 @@ class SessionMediaBridgeTest {
                 fun open(url: String) = mpv.newCall(Request.Builder().url(url).build()).execute().use { it.code to it.body.string() }
                 assertEquals(200 to "upstream", open(known))
                 assertEquals(404, open(upstream.url("/known")).first)
-                assertFailsWith<IOException> { open(upstream.url("/known").replace("http://", "https://")) }
+                listOf(upstream.url("/known").replace("http://", "https://"), "https://media.example/known").forEach { assertFailsWith<IOException> { open(it) } }
                 assertEquals(1, upstream.requests.size)
             }
         }

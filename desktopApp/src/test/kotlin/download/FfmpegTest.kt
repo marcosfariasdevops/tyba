@@ -78,8 +78,10 @@ class FfmpegTest {
         listOf(probeArgs("http://x/m.m3u8"), manifestArgs("http://x/m.m3u8", listOf(0), "o")).forEach { a ->
             val p = a.zipWithNext()
             assertEquals(setOf("http", "tcp", "crypto"), p.single { it.first == "-protocol_whitelist" }.second.split(",").toSet())
-            assertTrue("-rw_timeout" to "30000000" in p)
-            assertTrue(a.indexOf("-protocol_whitelist") < a.indexOf("-i") && a.indexOf("-rw_timeout") < a.indexOf("-i"))
+            // why: an IMF package opens tcp:// addresses from its asset map, and concat, RTSP and SDP open what they name too
+            assertEquals(setOf("aac", "ac3", "dash", "eac3", "flac", "hls", "matroska", "mov", "mp3", "mpegts", "webvtt"), p.single { it.first == "-format_whitelist" }.second.split(",").toSet())
+            assertTrue("-rw_timeout" to "90000000" in p)
+            assertTrue(listOf("-protocol_whitelist", "-format_whitelist", "-rw_timeout").all { a.indexOf(it) < a.indexOf("-i") })
         }
     }
 

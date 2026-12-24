@@ -2,22 +2,36 @@ package io.gitlab.marcosfariasdev.tyba.desktop.download
 
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.AppNetwork
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.OkHttpNetworkEngine
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.SocketLoopbackProxies
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.RelayContext
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.RelayProxy
 import io.gitlab.marcosfariasdev.tyba.testing.TestThreads
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.async
 import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
+import okhttp3.Credentials
+import okhttp3.OkHttpClient
+import okhttp3.Request
 import okio.Path.Companion.toOkioPath
 import okio.Path.Companion.toPath
 import java.io.File
+import java.io.IOException
+import java.net.InetSocketAddress
+import java.net.Proxy
+import java.net.URI
+import java.util.concurrent.CopyOnWriteArraySet
 import kotlin.io.path.createTempDirectory
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 
@@ -65,6 +79,32 @@ class DesktopDownloadHostTest {
         }
     }
 
+    // why: #1668, ffmpeg ends well after a segment it could not open; the relay is the only route here, and it reaches nothing
+    @Test fun aManifestGoesThroughTheRelayAndFailsWhenAPartDoesNotArrive() = runBlocking {
+        val dir = createTempDirectory("ffmpeg").toFile().also { it.deleteOnExit() }
+        val probe = File(dir, "probe").apply { writeText("#!/bin/sh\nprintf '[STREAM]\\nindex=0\\ncodec_type=video\\n[/STREAM]\\n'\n") }
+        val ffmpeg = File(dir, "ffmpeg").apply { writeText("#!/bin/sh\necho \"\$http_proxy\" > '${dir.path}/tmp'\nmv '${dir.path}/tmp' '${dir.path}/proxy'\nwhile [ ! -e '${dir.path}/asked' ]; do sleep 0.05; done\n") }
+        listOf(probe, ffmpeg).forEach { it.setExecutable(true) }
+        val dialled = CopyOnWriteArraySet<String>()
+        val relay = RelayProxy("d", "Desktop", SocketLoopbackProxies(network)) { host, port ->
+            dialled += "$host:$port"
+            throw IOException("nothing there")
+        }
+        val host = DesktopDownloadHost(dir, MutableStateFlow(false), network, ffmpeg.path, probe.path, threads.dispatcher)
+        val fetch = async(threads.dispatcher + RelayContext(relay) + SupervisorJob()) {
+            host.manifests.fetch("https://h.example/m.m3u8", emptyMap(), null, false, File(dir, "o.mkv").toOkioPath()) {}
+        }
+        withTimeout(10_000) { while (!File(dir, "proxy").exists()) delay(20) }
+        val bridge = URI(File(dir, "proxy").readText().trim())
+        val (user, password) = bridge.userInfo.split(":")
+        val segment = Request.Builder().url("http://h.example:443/1.ts").header("Proxy-Authorization", Credentials.basic(user, password)).build()
+        OkHttpClient.Builder().proxy(Proxy(Proxy.Type.HTTP, InetSocketAddress(bridge.host, bridge.port))).build().newCall(segment).execute().use { assertEquals(502, it.code) }
+        File(dir, "asked").createNewFile()
+        val failure = withTimeout(10_000) { assertFailsWith<IOException> { fetch.await() } }
+        assertTrue("h.example" in failure.message.orEmpty(), "$failure")
+        assertEquals(setOf("h.example:443"), dialled)
+    }
+
     @Test fun cancellingKillsARunningProcessAtOnce() = runBlocking {
         val dir = createTempDirectory("ffmpeg").toFile().also { it.deleteOnExit() }
         val pidFile = File(dir, "pid")
@@ -74,10 +114,10 @@ class DesktopDownloadHostTest {
         }
         val host = DesktopDownloadHost(dir, MutableStateFlow(false), network, ffmpeg = script.path, ioDispatcher = threads.dispatcher)
         val job = launch(threads.dispatcher) { host.mux("v".toPath(), "a".toPath(), File(dir, "out.mkv").toOkioPath()) }
-        withTimeout(5_000) { while (pidFile.takeIf { it.exists() }?.readText()?.trim()?.toLongOrNull() == null) kotlinx.coroutines.delay(20) }
+        withTimeout(5_000) { while (pidFile.takeIf { it.exists() }?.readText()?.trim()?.toLongOrNull() == null) delay(20) }
         val handle = ProcessHandle.of(pidFile.readText().trim().toLong()).get()
         withTimeout(5_000) { job.cancelAndJoin() }
-        withTimeout(5_000) { while (handle.isAlive) kotlinx.coroutines.delay(20) }
+        withTimeout(5_000) { while (handle.isAlive) delay(20) }
         assertTrue(!handle.isAlive)
     }
 
@@ -99,7 +139,7 @@ class DesktopDownloadHostTest {
                     throw e
                 }
             }
-            kotlinx.coroutines.delay(30)
+            delay(30)
             withTimeout(5_000) { job.cancelAndJoin() }
             val e = failure.await()
             assertTrue(e is CancellationException, "cancelled run threw $e")
@@ -126,7 +166,7 @@ class DesktopDownloadHostTest {
         held.await()
         val host = DesktopDownloadHost(dir, MutableStateFlow(false), network, ffmpeg = script.path, ioDispatcher = threads.dispatcher)
         val job = launch(threads.dispatcher) { host.mux("v".toPath(), "a".toPath(), File(dir, "out.mkv").toOkioPath()) }
-        withTimeout(5_000) { while (pidFile.takeIf { it.exists() }?.readText()?.trim()?.toLongOrNull() == null) kotlinx.coroutines.delay(20) }
+        withTimeout(5_000) { while (pidFile.takeIf { it.exists() }?.readText()?.trim()?.toLongOrNull() == null) delay(20) }
         val handle = ProcessHandle.of(pidFile.readText().trim().toLong()).get()
         job.cancel()
         gate.countDown()
