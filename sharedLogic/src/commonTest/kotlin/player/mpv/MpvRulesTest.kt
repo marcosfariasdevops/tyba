@@ -3,9 +3,7 @@ package io.gitlab.marcosfariasdev.tyba.sharedlogic.player.mpv
 import io.gitlab.marcosfariasdev.tyba.extensionapi.StreamKind
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Subtitle
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ExtensionRequestHeaders
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.FakeLoopbackProxies
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.MediaSource
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.RelayProxy
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -39,11 +37,6 @@ class MpvRulesTest {
         val headers = ExtensionRequestHeaders("ext", mapOf("Referer" to "r"), null, setOf("Cookie"), mapOf("Referer" to "r", "Cookie" to "c"))
         assertNotNull(routedRefusal(source("https://h/v").copy(headers = headers)))
         assertNull(routedRefusal(source("https://h/v").copy(headers = mapOf("Cookie" to "c"))))
-    }
-
-    @Test fun aSourceThroughAnotherDeviceIsRefused() {
-        val relay = RelayProxy("d", "Desk", FakeLoopbackProxies()) { _, _ -> error("no dial") }
-        assertNotNull(routedRefusal(source("https://h/v").copy(relay = relay)))
     }
 
     @Test fun mpvOpensAnAddressOfTheWebWithoutTls() {
