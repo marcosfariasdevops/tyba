@@ -268,6 +268,16 @@ class ArchitectureTest {
         assertNone("Room entities, DAOs, converters and migrations go in sharedlogic.database", found)
     }
 
+    // why: #1699, a service beside a video can be replaced or join another one without a change outside integrations and the Koin list that names it
+    @Test fun onlyKoinNamesTheVideoServices() {
+        val services = listOf("SponsorBlock", "AniSkip", "ReturnYouTubeDislike").map { "$base.sharedlogic.integrations.$it" }
+        val main = project.files.filter { f -> mainSets.any { it in f.path } }
+        val classes = main.filter { it.packagee?.name == "$base.sharedlogic.integrations" }.flatMap { f -> f.classes().map { "$base.sharedlogic.integrations.${it.name}" } }
+        assertNone("a service this rule names is gone: update its list", services - classes.toSet())
+        val found = main.filter { "/sharedLogic/src/commonMain/kotlin/di/" !in it.path }.flatMap { f -> f.imports.filter { it.name in services }.map { "${f.name}: ${it.name}" } }
+        assertNone("ask for a SegmentProvider or the VoteProvider, not for the service behind it (ADR 0005)", found)
+    }
+
     /**
      * ADR 0002: core holds only what several features share. A file of `sharedui.core` or `sharedlogic.core` (or a subpackage), in any
      * main source set, is used by main code of at least two features (the package after `sharedlogic.` or `sharedui.`; the sharedUI

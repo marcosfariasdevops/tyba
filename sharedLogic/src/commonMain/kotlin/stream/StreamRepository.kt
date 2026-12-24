@@ -33,7 +33,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.DownloadDao
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.DownloadStatus
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.ExtensionDao
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.FeedDao
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.MediaLinkDao
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.RSS_SOURCE
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.key
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.row
@@ -66,20 +65,14 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.errorText
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.manifestOrNull
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.files.systemFileSystem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.history.HistoryRepository
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.integrations.ANISKIP_TYPES
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.integrations.DeArrowConfig
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.integrations.IntegrationServer
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.integrations.IntegrationSwitch
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.integrations.MAL_URL
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.integrations.SponsorBlockCategories
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.integrations.SegmentProvider
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.integrations.VoteProvider
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.integrations.Votes
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.integrations.hashPrefix
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.integrations.normalizeServer
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.integrations.parseAniSkip
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.integrations.parseSponsorBlock
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.integrations.parseVotes
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.integrations.pref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.integrations.youtubeVideoId
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.archivable
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.downloadsChapters
@@ -102,14 +95,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.segmentColorPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefStore
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.read
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.subtitle.subtitleCues
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.AniListClient
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.TrackerService
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.ExternalRef
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.TrackingRepository
 import io.ktor.client.HttpClient
-import io.ktor.client.request.get
-import io.ktor.client.request.parameter
-import io.ktor.client.statement.bodyAsText
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -171,24 +157,18 @@ public interface StreamRepository {
     /** The colours the user picked, as ARGB; a category without one uses the UI's default. */
     public fun segmentColors(): Flow<Map<SegmentCategory, Long>>
 
-    /** Segments for [item] from SponsorBlock and AniSkip (each when on) and every installed extension that declares SEGMENTS and lists item.source in segmentSources.
+    /** Segments for [item] from every [SegmentProvider] (each when on) and every installed extension that declares SEGMENTS and lists item.source in segmentSources.
      *  A failing provider contributes nothing. Result sorted by start, exact duplicates removed. */
     public suspend fun fetchSegments(item: PlayItem): List<Segment>
-
-    /** AniSkip opening, ending and recap segments for [item] when the integration is on and the episode's work has a MyAnimeList id; empty otherwise and on any failure. Sends the MAL id and episode number. */
-    public suspend fun aniSkipSegments(item: PlayItem): List<Segment>
 
     public fun integrationServer(s: IntegrationServer): Flow<String>
 
     /** Saves [raw] when it is a valid server URL (blank resets to the default); returns false and saves nothing otherwise. */
     public suspend fun setIntegrationServer(s: IntegrationServer, raw: String): Boolean
 
-    /** SponsorBlock segments for [item] when the integration is on and the item is a YouTube video; empty on any failure. */
-    public suspend fun sponsorBlockSegments(item: PlayItem): List<Segment>
-
     public fun deArrowConfig(): Flow<DeArrowConfig?>
 
-    /** RYD votes for [item] when the integration is on and the item is a YouTube video; null otherwise and on any failure. Sends the full video id (ADR 0005). */
+    /** The votes of [item] from the [VoteProvider]; null when it gives none. */
     public suspend fun dislikeVotes(item: PlayItem): Votes?
 
     /** The finished download of an item, when its file is still on disk; sidecar subtitles whose file is gone are dropped. An audiobook's folder is not one file ([resolveMedia] plays its chapters). */
@@ -214,18 +194,18 @@ private const val EXTRAS_MAX_BYTES = 2L * 1024 * 1024
 // why: the source is asked while the book opens, so a slow server delays the first chapter by at most this, then the local place stands
 private const val PULL_TIMEOUT_MILLIS = 5_000L
 
-/** [StreamRepository] over the source calls, the downloads table, history's resume point, the tracker links, the settings and the HTTP client. */
+/** [StreamRepository] over the source calls, the downloads table, history's resume point, the segment and vote services, the settings and the HTTP client. */
 public class RoomStreamRepository(
     private val feedDao: FeedDao,
     private val extensionDao: ExtensionDao,
-    private val mediaLinkDao: MediaLinkDao,
     private val downloads: DownloadDao,
     private val prefs: PrefStore,
     private val sourceCalls: SourceCalls,
     private val history: HistoryRepository,
-    private val tracking: TrackingRepository,
     private val channels: ChannelRepository,
     private val extensions: ExtensionRepository,
+    private val segmentProviders: List<SegmentProvider>,
+    private val votes: VoteProvider,
     private val http: HttpClient,
     /** [IoDispatcher][io.gitlab.marcosfariasdev.tyba.sharedlogic.core.IoDispatcher]. */
     private val ioDispatcher: CoroutineDispatcher,
@@ -372,9 +352,8 @@ public class RoomStreamRepository(
     }
 
     override suspend fun fetchSegments(item: PlayItem): List<Segment> = coroutineScope {
-        val sponsorBlock = async { sponsorBlockSegments(item) }
-        val aniSkip = async { aniSkipSegments(item) }
-        extensionSegments(item) + sponsorBlock.await() + aniSkip.await()
+        val services = segmentProviders.map { async { it.segments(item) } }
+        extensionSegments(item) + services.awaitAll().flatten()
     }.filter { it.endSeconds > it.startSeconds }.distinct().sortedBy { it.startSeconds }
 
     private suspend fun extensionSegments(item: PlayItem): List<Segment> {
@@ -396,51 +375,6 @@ public class RoomStreamRepository(
         }
     }
 
-    /**
-     * The MyAnimeList id of a work, or null. Tried in order: its MyAnimeList tracker link, a media link member holding it (a reference
-     * `mal:<id>` or a myanimelist.net URL), then its AniList tracker link asked for `idMal` (a request, so last; the id is not stored, ADR 0005).
-     */
-    private suspend fun malIdFor(source: String, seriesId: String): String? {
-        val links = tracking.links(source, seriesId).first()
-        links[TrackerService.MAL]?.let { return it }
-        mediaLinkMalId(source, seriesId)?.let { return it }
-        val anilist = links[TrackerService.ANILIST] ?: return null
-        // why: user-triggered (a video playing); AniList being down or refusing only means no AniSkip lookup
-        return runCatchingExceptions { AniListClient(http).malId(anilist) }.getOrNull()
-    }
-
-    private suspend fun mediaLinkMalId(source: String, seriesId: String): String? {
-        val dao = mediaLinkDao
-        return dao.membersFor(source, seriesId).map { it.linkId }.distinct().firstNotNullOfOrNull { id ->
-            dao.members(id).firstNotNullOfOrNull { m ->
-                if (m.key.isReference) {
-                    ExternalRef.parse(m.refId)?.takeIf { it.scheme == "mal" }?.id
-                } else {
-                    m.url?.let { MAL_URL.find(it)?.groupValues?.get(1) }
-                }
-            }
-        }
-    }
-
-    override suspend fun aniSkipSegments(item: PlayItem): List<Segment> {
-        if (!prefs.pref(IntegrationSwitch.ANISKIP.pref).first()) return emptyList()
-        val entry = item.entry ?: return emptyList()
-        if (item.type != ContentType.VIDEO) return emptyList()
-        val episode = entry.number?.takeIf { it >= 1 && it == kotlin.math.floor(it) }?.toLong() ?: return emptyList()
-        val mal = malIdFor(item.source, entry.seriesId) ?: return emptyList()
-        val server = integrationServer(IntegrationServer.ANISKIP).first()
-        // why: user-triggered (a video playing); AniSkip answers 404 for an episode it has no times for, and any other failure only means no segments
-        return runCatchingExceptions {
-            withTimeoutOrNull(10_000) {
-                val body = http.get("$server/v2/skip-times/$mal/$episode") {
-                    ANISKIP_TYPES.forEach { parameter("types", it) }
-                    parameter("episodeLength", item.durationSeconds ?: 0)
-                }.bodyAsText()
-                parseAniSkip(body)
-            } ?: emptyList()
-        }.getOrDefault(emptyList())
-    }
-
     override fun integrationServer(s: IntegrationServer): Flow<String> = prefs.pref(s.pref)
 
     override suspend fun setIntegrationServer(s: IntegrationServer, raw: String): Boolean {
@@ -453,22 +387,6 @@ public class RoomStreamRepository(
         return true
     }
 
-    override suspend fun sponsorBlockSegments(item: PlayItem): List<Segment> {
-        if (!prefs.pref(IntegrationSwitch.SPONSORBLOCK.pref).first()) return emptyList()
-        val id = youtubeVideoId(item.url) ?: return emptyList()
-        val server = integrationServer(IntegrationServer.SPONSORBLOCK).first()
-        // why: user-triggered (a video playing); SponsorBlock answers 404 when no video under the prefix has segments, and any other failure only means no segments
-        return runCatchingExceptions {
-            withTimeoutOrNull(10_000) {
-                val body = http.get("$server/api/skipSegments/${hashPrefix(id)}") {
-                    // why: SponsorBlock has no recap category
-                    parameter("categories", SponsorBlockCategories.joinToString(",", "[", "]") { "\"${it.name.lowercase()}\"" })
-                }.bodyAsText()
-                parseSponsorBlock(body, id)
-            } ?: emptyList()
-        }.getOrDefault(emptyList())
-    }
-
     override fun deArrowConfig(): Flow<DeArrowConfig?> = combine(
         prefs.pref(IntegrationSwitch.DEARROW.pref),
         prefs.pref(IntegrationSwitch.DEARROW_TITLES.pref),
@@ -479,17 +397,7 @@ public class RoomStreamRepository(
         if (on && (titles || thumbs)) DeArrowConfig(server, thumbServer, titles, thumbs) else null
     }.combine(prefs.pref(IntegrationSwitch.DEARROW_RANDOM_FRAME.pref)) { c, random -> c?.copy(randomFrame = random) }
 
-    override suspend fun dislikeVotes(item: PlayItem): Votes? {
-        if (!prefs.pref(IntegrationSwitch.RYD.pref).first()) return null
-        val id = youtubeVideoId(item.url) ?: return null
-        val server = integrationServer(IntegrationServer.RYD).first()
-        // why: user-triggered (a video playing); RYD answers 404 for unknown ids and 400 for invalid ones, and any other failure only means no counts
-        return runCatchingExceptions {
-            withTimeoutOrNull(10_000) {
-                parseVotes(http.get("$server/votes") { parameter("videoId", id) }.bodyAsText())
-            }
-        }.getOrNull()
-    }
+    override suspend fun dislikeVotes(item: PlayItem): Votes? = votes.votes(item)
 
     override suspend fun localMedia(source: String, itemId: String): LocalMedia? {
         val e = downloads.get(source, itemId) ?: return null
