@@ -25,6 +25,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.medialink.MediaLinkRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.FakeLoopbackProxies
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.FakeNetworkEngine
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.LoopbackProxies
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.LoopbackSocks
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.NetworkEngine
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.TunnelControl
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.PlayerController
@@ -43,7 +44,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncHost
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncService
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncSockets
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.titles.TitlesReload
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.torrent.TorrentBridge
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.torrent.TorrentEngine
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.FakeLoopbackRedirects
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.LoopbackRedirects
@@ -96,11 +96,11 @@ class KoinModulesTest {
         module { includes(sharedLogicModules + uiModule) }.verify(
             // why: the HttpClient's engine is the one AppNetwork.httpClient picks, not a definition of the graph; uiParameterTypes are what the destinations
             // pass to Koin; a Path is a directory the platform module names (CacheDir, BooksDir) and the FileSystem is systemFileSystem(); TrackerConfig holds the build's tracker clients,
-            // which each platform module declares, like the sync sockets, the loopback redirects, the network engine, the loopback proxies and the torrent engine with its bridge
+            // which each platform module declares, like the sync sockets, the loopback redirects, the network engine, the loopback proxies, the SOCKS5 server and the torrent engine
             extraTypes = listOf(
                 FileSystem::class,
                 TorrentEngine::class,
-                TorrentBridge::class,
+                LoopbackSocks::class,
                 SyncHost::class,
                 SyncSockets::class,
                 LoopbackRedirects::class,

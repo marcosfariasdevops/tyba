@@ -2,6 +2,7 @@ package io.gitlab.marcosfariasdev.tyba.sharedlogic.torrent
 
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.DeviceState
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.AppNetwork
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.LoopbackSocks
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.NetworkSettings
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefStore
 import kotlinx.coroutines.CancellationException
@@ -46,7 +47,7 @@ public class Torrents(
     private val fileSystem: FileSystem,
     /** Null where the platform has none; [bridge] comes with it. */
     private val engine: TorrentEngine?,
-    private val bridge: TorrentBridge?,
+    private val bridge: LoopbackSocks?,
 ) {
     private data class Plan(val on: Boolean, val access: TorrentAccess, val way: TorrentWay)
 
@@ -144,7 +145,7 @@ public class Torrents(
 
     private suspend fun route(way: TorrentWay): TorrentRoute = when (way) {
         is TorrentWay.By -> way.route
-        is TorrentWay.Bridge -> bridge?.open() ?: TorrentRoute.Blocked
+        is TorrentWay.Bridge -> bridge?.open()?.route() ?: TorrentRoute.Blocked
     }
 
     private suspend fun follow(now: Run, plan: Plan) = lock.withLock {

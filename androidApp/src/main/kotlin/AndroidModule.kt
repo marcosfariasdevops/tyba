@@ -28,8 +28,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.JsseSyncSockets
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncHost
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncSockets
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.torrent.JlibtorrentEngine
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.torrent.SocksBridge
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.torrent.TorrentBridge
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.torrent.TorrentEngine
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.LoopbackRedirects
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.SocketLoopbackRedirects
@@ -75,7 +73,6 @@ internal val androidModule: Module get() = module {
     single<FileServer> { Media3Files() }
     single<Tunnel> { androidTunnel(androidContext(), get()) }
     single<TorrentEngine> { JlibtorrentEngine(get(IoDispatcher)) }
-    single<TorrentBridge> { SocksBridge(get<AppNetwork>()::dialLikeApp) }
     single {
         AndroidStart(
             context = androidContext(),
