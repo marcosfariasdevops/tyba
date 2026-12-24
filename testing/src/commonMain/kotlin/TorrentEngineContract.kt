@@ -23,6 +23,7 @@ import kotlin.test.Test
 import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertSame
 import kotlin.test.assertTrue
@@ -190,6 +191,24 @@ public abstract class TorrentEngineContract {
             assertEquals(0, torrent.status.value.downloaded)
             torrent.remove(keepData = true)
             engine.stop()
+        }
+    }
+
+    @Test fun aDroppedFileIsGoneAndTheOthersGoOn(): TestResult = test {
+        val engine = started()
+        val torrent = engine.open(file)
+        val (one, two) = torrent.files()
+        for (file in listOf(one, two)) torrent.download(file, folder / "out")
+        torrent.drop(setOf(one.path, "none"))
+        val data = folder / "data" / id
+        assertFalse(systemFileSystem().exists(data / one.path))
+        assertTrue(systemFileSystem().exists(data / two.path))
+        // why: an engine that still wanted it would bring it back
+        delay(quiet)
+        assertFalse(systemFileSystem().exists(data / one.path))
+        for (file in listOf(two, one)) {
+            torrent.download(file, folder / "out")
+            assertContentEquals(contents.getValue(file.path), systemFileSystem().read(folder / "out") { readByteArray() })
         }
     }
 

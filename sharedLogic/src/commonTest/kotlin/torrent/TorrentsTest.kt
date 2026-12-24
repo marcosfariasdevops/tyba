@@ -261,7 +261,7 @@ class TorrentsTest {
     }
 
     @Test fun onlyTheDataOfAnUnfinishedDownloadOutlivesItsTorrent() = test {
-        val kept = mutableSetOf("aa")
+        val kept = mutableSetOf("aa/part")
         val torrents = torrents(kept = { kept })
         val (one, two) = listOf(link, other).map { torrents.open(it) }
         for (id in listOf("aa", "bb")) systemFileSystem().write(folder / id / "part") { writeUtf8("x") }
@@ -269,12 +269,30 @@ class TorrentsTest {
         one.close()
         fun left() = systemFileSystem().listOrNull(folder).orEmpty().map { it.name }
         assertEquals(listOf("aa"), left())
+        // Watched beside the download before a crash
+        systemFileSystem().write(folder / "aa" / "watched") { writeUtf8("x") }
+        torrents.tidy()
+        assertEquals(listOf("part"), systemFileSystem().list(folder / "aa").map { it.name })
         val again = torrents.open(other)
         kept.clear()
         torrents.tidy()
         assertEquals(listOf("bb"), left())
         again.close()
         assertEquals(emptyList(), left())
+    }
+
+    @Test fun aFileGoesWithTheLastOneThatHoldsIt() = test {
+        val torrents = torrents(kept = { setOf("aa/wanted") })
+        val (one, two) = List(2) { torrents.open(link) }
+        val data = folder / "aa" / video.path
+        one.download(video, folder / "one")
+        two.reader(video).use { it.read(0, ByteArray(1)) }
+        one.letGo(setOf(video.path))
+        assertTrue(systemFileSystem().exists(data))
+        two.close()
+        assertFalse(systemFileSystem().exists(data))
+        assertEquals(listOf("aa"), engine.openIds)
+        one.close()
     }
 
     @Test fun nothingEndsTheSharingWhileItsSizeIsNotKnown() = test {

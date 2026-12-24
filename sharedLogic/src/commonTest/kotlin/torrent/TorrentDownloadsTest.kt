@@ -168,6 +168,43 @@ class TorrentDownloadsTest {
         assertEquals(DownloadStatus.DONE, row(SECOND)?.status)
     }
 
+    @Test fun deletingOneOfTwoSharedDownloadsDeletesItsData() = test {
+        manager.fetch()
+        manager.fetch(SECOND)
+        manager.delete(TORRENT_SOURCE, item().itemId)
+        assertTrue(engine.isRunning)
+        assertFalse(files.exists(data / FIRST))
+        assertTrue(files.exists(data / SECOND))
+    }
+
+    @Test fun whatWasOnlyWatchedGoesWhileAnotherFileIsShared() = test {
+        manager.fetch()
+        val watching = graph.get<Torrents>().open(link.source)
+        watching.reader(watching.files().first { it.path == SECOND }).use { it.read(0, ByteArray(80)) }
+        assertTrue(files.exists(data / SECOND))
+        watching.close()
+        assertTrue(engine.isRunning)
+        assertFalse(files.exists(data / SECOND))
+        assertTrue(files.exists(data / FIRST))
+    }
+
+    // why: Android's worker, and its notification with Stop sharing, end at the first false
+    @Test fun nothingEndsBetweenADownloadAndItsSharing() = test {
+        engine.arrived.value = 0
+        manager.download(item())
+        val seen = mutableListOf<Boolean>()
+        val collecting = launch(Dispatchers.Default) { manager.pending().collect { seen += it } }
+        val running = launch(Dispatchers.Default) { manager.runNext() }
+        eventually { row()?.status == DownloadStatus.RUNNING && seen.isNotEmpty() }
+        engine.arrived.value = Long.MAX_VALUE
+        running.join()
+        eventually { downloads.sharing.first().isNotEmpty() }
+        assertEquals(listOf(true), seen)
+        downloads.stopSharing()
+        eventually { seen.lastOrNull() == false }
+        collecting.cancelAndJoin()
+    }
+
     @Test fun theLastDownloadDeletedEndsTheSharing() = test {
         manager.fetch()
         manager.delete(TORRENT_SOURCE, item().itemId)

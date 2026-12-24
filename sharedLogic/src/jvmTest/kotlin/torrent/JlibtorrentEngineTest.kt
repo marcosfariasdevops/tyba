@@ -184,6 +184,10 @@ class JlibtorrentEngineTest {
         val file = torrent.files().first()
         folder.resolve("data/${torrent.id}/${file.path}/taken").toFile().mkdirs()
         torrent.reader(file).use { reader -> assertFailsWith<TorrentDiskException> { reader.read(0, ByteArray(10)) } }
+        // why: once there is room, a retry must not need a restart of the app, not even while the torrent stays open to be shared
+        folder.resolve("data/${torrent.id}/${file.path}").toFile().deleteRecursively()
+        torrent.download(file, folder.toOkioPath() / "one.bin")
+        assertContentEquals(contents.getValue(file.path), folder.resolve("one.bin").toFile().readBytes())
     }
 
     // why: the system's own message would carry the path into a crash report (ADR 0028)
