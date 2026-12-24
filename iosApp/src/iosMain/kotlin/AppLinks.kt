@@ -13,11 +13,10 @@ internal class AppLinks {
     val pair = MutableStateFlow<PairRequest?>(null)
     val watch = MutableStateFlow<String?>(null)
 
-    /** Takes [link] if it is one of the app's; one that was not [scanned] came from outside, and asks before it connects. */
+    /** Takes [link] to its dialog, which says so when it means nothing; one that was not [scanned] came from outside, and asks before it connects. */
     fun open(link: String, scanned: Boolean) {
         when {
             isWatchLink(link) -> watch.value = link
-            // why: the pairing dialog says so when a link means nothing
             link.startsWith(SCHEME) -> pair.value = PairRequest(link, scanned)
         }
     }
