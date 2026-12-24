@@ -124,6 +124,8 @@ tasks.matching { it.name == "proguardReleaseJars" }.configureEach {
     // why: ProGuard rewrites every class, so a signed jar (BouncyCastle) no longer matches its signature and the JVM refuses to load it
     val shrunk = layout.buildDirectory.dir("compose/tmp/main-release/proguard")
     doLast(StripJarSignatures(shrunk))
+    // why: Telegram's jar holds its library for six systems, 90 MB in all, and a package runs on one
+    doLast(KeepHostNatives(shrunk, "tdl-coroutines", hostTarget.replace('-', '/')))
     val ownClasses = "io/gitlab/marcosfariasdev/tyba/"
     // why: #1620, the stack maps ProGuard writes can be wrong, so the app's classes stay as compiled and every class is verified in the build
     doLast(RestoreClasses(shrunk, ownClasses))

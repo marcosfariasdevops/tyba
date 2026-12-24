@@ -27,6 +27,7 @@ class AppNetworkTest {
         assertEquals(listOf(next), engine.reconfigured)
         assertEquals(1, engine.evictions)
         assertEquals(next, network.settings)
+        assertEquals(next, network.changes.value)
     }
 
     @Test fun clientsComeFromTheEngineOnTheirRoute() {

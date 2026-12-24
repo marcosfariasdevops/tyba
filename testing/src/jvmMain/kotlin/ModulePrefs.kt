@@ -76,6 +76,10 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.RemotePlayback
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncType
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.WireItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.relayRoutePref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.telegram.TelegramKey
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.telegram.TelegramKeyPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.telegram.TelegramSession
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.telegram.TelegramSessionPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.TrackerAccount
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.TrackerService
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.trackerAccountPref
@@ -253,6 +257,8 @@ private val samples: Map<String, Any> by lazy {
         "device.sync.seen" to mapOf("peer" to 1_234L),
         "device.sync.offSince" to mapOf("PLAYLISTS" to 5_678L),
         "device.sync.details" to mapOf("peer" to PeerDetails(app = "0.14.2", platform = "Android 16", protocol = 3, sent = 2, takes = listOf("QUEUE"), relays = true)),
+        TelegramKeyPref.key to checkNotNull(TelegramKey.of("12345", "0123456789abcdef".repeat(2))),
+        TelegramSessionPref.key to TelegramSession(7, "Ann", "a2V5"),
         relayRoutePref(SAMPLE_ID).key to RelayRoute.Through("peer"),
         HandoffPref.key to RemotePlayback("d", "Desk", WireItem("yt", "v", ContentType.VIDEO, "V", "u"), 5_000, playing = false, atMillis = 9),
         SubtitleBackgroundAlphaPref.key to 0.85f,

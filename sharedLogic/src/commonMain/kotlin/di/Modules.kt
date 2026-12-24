@@ -70,6 +70,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.stream.StreamRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.subscriptions.RoomSubscriptionRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.subscriptions.SubscriptionRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.syncModule
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.telegram.telegramModule
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.titles.titlesModule
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.trackersModule
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.RoomTrackingRepository
@@ -281,6 +282,7 @@ public val sharedLogicModules: List<Module> get() = listOf(
     titlesModule,
     readerModule,
     lockModule,
+    telegramModule,
     startupModule,
     downloadModule,
     playerModule,

@@ -200,6 +200,8 @@ val generatedLibrariesFile = layout.buildDirectory.file("generated/aboutLibrarie
 val generatedComposeResources = layout.buildDirectory.dir("generated/composeResources/commonMain")
 
 aboutLibraries {
+    // why: ADR 0029, a POM says the licence of Telegram's Kotlin library, not those of the native ones inside it
+    collect { configPath = layout.settingsDirectory.dir("config/aboutlibraries") }
     export {
         outputFile.set(generatedLibrariesFile)
         excludeFields.addAll("developers", "funding")

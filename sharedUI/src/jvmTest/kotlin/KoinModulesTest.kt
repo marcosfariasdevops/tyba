@@ -25,6 +25,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.medialink.MediaLinkRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.FakeLoopbackProxies
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.FakeNetworkEngine
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.LoopbackProxies
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.LoopbackSocks
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.NetworkEngine
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.TunnelControl
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.PlayerController
@@ -42,6 +43,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SourceRelay
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncHost
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncService
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncSockets
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.telegram.Telegram
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.telegram.TelegramHost
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.titles.TitlesReload
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.FakeLoopbackRedirects
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.LoopbackRedirects
@@ -94,13 +97,16 @@ class KoinModulesTest {
         module { includes(sharedLogicModules + uiModule) }.verify(
             // why: the HttpClient's engine is the one AppNetwork.httpClient picks, not a definition of the graph; uiParameterTypes are what the destinations
             // pass to Koin; a Path is a directory the platform module names (CacheDir, BooksDir); TrackerConfig holds the build's tracker clients,
-            // which each platform module declares, like the sync sockets, the loopback redirects, the network engine and the loopback proxies
+            // which each platform module declares, like the sync sockets, the loopback redirects, the network engine, the loopback proxies and,
+            // where the platform has them, the loopback SOCKS5 server and the Telegram host
             extraTypes = listOf(
                 SyncHost::class,
                 SyncSockets::class,
                 LoopbackRedirects::class,
                 NetworkEngine.Factory::class,
                 LoopbackProxies::class,
+                LoopbackSocks::class,
+                TelegramHost::class,
                 PlayerEngine::class,
                 DownloadHost::class,
                 PlayerPlatform::class,
@@ -130,6 +136,7 @@ class KoinModulesTest {
             assertSame(koin.get<WatchTogether>(), koin.get<WatchTogether>())
             assertSame(koin.get<TunnelControl>(), koin.get<TunnelControl>())
             assertSame(koin.get<TrackerLogin>(), koin.get<TrackerLogin>())
+            assertSame(koin.get<Telegram>(), koin.get<Telegram>())
             assertSame(koin.get<BrandingCache>(), koin.get<BrandingCache>())
             assertSame(koin.get<TitlesReload>(), koin.get<TitlesReload>())
             assertSame(koin.get<WorkReaderSettings>(), koin.get<WorkReaderSettings>())

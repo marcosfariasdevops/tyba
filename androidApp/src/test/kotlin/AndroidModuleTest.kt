@@ -3,6 +3,7 @@ package io.gitlab.marcosfariasdev.tyba
 import io.gitlab.marcosfariasdev.tyba.secrets.KeystoreVault
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.di.sharedLogicModules
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.secrets.SecretVault
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.telegram.TelegramClient
 import io.gitlab.marcosfariasdev.tyba.sharedui.uiModule
 import io.gitlab.marcosfariasdev.tyba.sharedui.uiParameterTypes
 import io.ktor.client.engine.HttpClientEngine
@@ -21,11 +22,12 @@ class AndroidModuleTest {
     fun thePlatformModuleCompletesTheSharedOnes() {
         module { includes(listOf(androidModule) + sharedLogicModules + uiModule) }.verify(
             // why: the plain values the definitions supply themselves, not from the graph: the HttpClient's engine (AppNetwork.httpClient
-            // picks it) and TrackerConfig's clients (from the build's ids) and loopback (the literal false). AndroidPlayerPlatform's
+            // picks it) and TrackerConfig's clients (from the build's ids) and loopback (the literal false), and TelegramHost's clients and
+            // device (a suspend function, so a Function1). AndroidPlayerPlatform's
             // and AndroidStart's constructors are internal, which verify() does not check;
             // DownloadManager, PlayerController and PlayerUi take only graph types, the interface definitions have no constructor, and parameters with defaults are skipped.
             // uiParameterTypes are what the shared destinations pass to Koin.
-            extraTypes = listOf(HttpClientEngine::class, Map::class, Boolean::class) + uiParameterTypes,
+            extraTypes = listOf(HttpClientEngine::class, TelegramClient.Factory::class, Function1::class, Map::class, Boolean::class) + uiParameterTypes,
         )
     }
 

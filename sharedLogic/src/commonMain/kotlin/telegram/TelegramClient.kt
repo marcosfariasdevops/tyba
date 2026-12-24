@@ -1,0 +1,146 @@
+package io.gitlab.marcosfariasdev.tyba.sharedlogic.telegram
+
+import kotlinx.coroutines.flow.StateFlow
+import okio.IOException
+import okio.Path
+import kotlin.time.Duration
+
+/** Where a [TelegramClient] stands with the account. */
+public sealed interface TelegramStep {
+    /** Not ready to be asked for anything yet. */
+    public data object Starting : TelegramStep
+
+    /** Waits for a phone number, or to be asked for a QR code. */
+    public data object PhoneOrQrCode : TelegramStep
+
+    /** Another device of the person has to open [link], shown as a QR code. Telegram renews it, which comes as a new step. */
+    public data class QrCode(val link: String) : TelegramStep {
+        // why: whoever opens the link is signed in, so it must not reach a log line or a crash report
+        override fun toString(): String = "QrCode"
+    }
+
+    /** Waits for the code sent [by] this way; [digits] is 0 when Telegram does not say how long it is, [again] how it can be sent next, if at all. */
+    public data class Code(val by: TelegramCodeWay, val digits: Int, val again: TelegramCodeWay?) : TelegramStep
+
+    /** Waits for the two-step password; [hint] is the person's own, often empty. */
+    public data class Password(val hint: String) : TelegramStep {
+        override fun toString(): String = "Password"
+    }
+
+    /** Telegram asks for something this app does not do: a new account, an e-mail address or a payment. */
+    public data object Unsupported : TelegramStep
+
+    public data object SignedIn : TelegramStep
+
+    /** The session was ended, here or from another device, and the run with it. */
+    public data object Over : TelegramStep
+
+    /** The run is over and the session, if there is one, is not: this device stopped it, or it could not go on. */
+    public data object Stopped : TelegramStep
+
+    /** Whether the run is over, so nothing can be asked of it. */
+    public val isLast: Boolean get() = this == Over || this == Stopped
+}
+
+/** How a sign-in code travels. */
+public enum class TelegramCodeWay { TELEGRAM_APP, SMS, CALL, OTHER }
+
+/** What Telegram refused, for the screen to say. */
+public sealed interface TelegramRefusal {
+    /** The `api_id` or `api_hash` is not one Telegram gave out, or it no longer takes it. */
+    public data object Key : TelegramRefusal
+
+    public data object PhoneNumber : TelegramRefusal
+
+    public data object Code : TelegramRefusal
+
+    /** The code was right once; a new one has to be sent. */
+    public data object CodeExpired : TelegramRefusal
+
+    public data object Password : TelegramRefusal
+
+    /** Too many tries: the next one after [wait], or null when Telegram does not say. */
+    public data class TooMany(val wait: Duration?) : TelegramRefusal
+
+    /** What is stored does not open with the key it was given. */
+    public data object Storage : TelegramRefusal
+
+    /** The library does not load on this system. */
+    public data object NoLibrary : TelegramRefusal
+
+    public data object Other : TelegramRefusal
+}
+
+/** Telegram refused a request. The message holds only its [code] and [name], never what was sent. */
+public class TelegramException(public val refusal: TelegramRefusal, code: Int = 0, name: String = "") : IOException("Telegram refused: $code $name".trimEnd())
+
+/** Nobody is signed in to Telegram on this device. */
+public class TelegramSignedOutException : IOException("No Telegram account is connected")
+
+/** The way a client leaves the device. */
+public sealed interface TelegramRoute {
+    public data object Direct : TelegramRoute
+
+    /** Through this SOCKS5 server only. */
+    public data class Socks(val host: String, val port: Int, val user: String, val password: String) : TelegramRoute {
+        override fun toString(): String = "Socks"
+    }
+
+    /** Nothing leaves. */
+    public data object Blocked : TelegramRoute
+}
+
+/** The person signed in, as this device keeps it. */
+public data class TelegramAccount(val id: Long, val name: String) {
+    override fun toString(): String = "TelegramAccount"
+}
+
+/** What a [TelegramClient] starts with: what it stores in [folder] is encrypted with [storageKey], but for the media it caches. */
+public class TelegramSetup(public val key: TelegramKey, public val folder: Path, public val storageKey: ByteArray, public val device: TelegramDevice)
+
+/** How this device is listed among the person's sessions. */
+public class TelegramDevice(public val model: String, public val system: String, public val appVersion: String)
+
+/**
+ * One run of a Telegram library, in the app's own words (ADR 0029): only its adapter knows which library it is. It reads, and never sends,
+ * joins, leaves, deletes or marks as read. Every request throws [TelegramException] when Telegram refuses it.
+ */
+public interface TelegramClient {
+    public val step: StateFlow<TelegramStep>
+
+    /** Opens what is stored and connects by [route]. Nothing leaves the device before the route applies, nor when this throws. */
+    public suspend fun start(setup: TelegramSetup, route: TelegramRoute)
+
+    /** Drops every connection before it goes by [route]. */
+    public suspend fun changeRoute(route: TelegramRoute)
+
+    /** Leads to [TelegramStep.QrCode]. */
+    public suspend fun askQrCode()
+
+    /** Leads to [TelegramStep.Code]; also from there and from the QR code, to try another number. */
+    public suspend fun sendPhoneNumber(number: String)
+
+    /** Sends the code by [TelegramStep.Code.again]. */
+    public suspend fun sendCodeAgain()
+
+    public suspend fun checkCode(code: String)
+
+    public suspend fun checkPassword(password: String)
+
+    /** The person signed in. */
+    public suspend fun account(): TelegramAccount
+
+    /** Ends the session at Telegram and returns once it has; the run is over then. */
+    public suspend fun signOut()
+
+    /** Ends the run and keeps the session. The folder is free once it returns. */
+    public suspend fun stop()
+
+    /** Makes the client of one run; throws [TelegramException] with [TelegramRefusal.NoLibrary] where it cannot. */
+    public fun interface Factory {
+        public fun create(): TelegramClient
+    }
+}
+
+/** What the platform brings: the clients, how the device is listed, and the [folder] of the session, which no backup of the system may copy. */
+public class TelegramHost(public val clients: TelegramClient.Factory, public val folder: Path, public val device: suspend () -> TelegramDevice)
