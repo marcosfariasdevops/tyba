@@ -10,6 +10,7 @@ How Tyba opens, plays, downloads and shares a torrent the person brings as a mag
 - A link or a file from another app opens *Add torrent* filled in, after the app lock ([ADR 0012](adr/0012-app-lock-gates-ui.md)). Adding it is the person's own tap. Android takes `magnet:` links and `application/x-bittorrent` files; the Flatpak registers both.
 - On desktop an app that is already open gets the link over the socket `open.sock` in its data directory, and the second one closes.
 - A torrent's page is the page of a work: seasons are its sections and files are its entries, in the order their names give. Other files are listed below them. It has no Follow, no download and no volumes. *Add to library* saves it like any work.
+- A torrent brings no cover, so the first of its videos to play past a tenth of its length, or five minutes, gives a frame (`TorrentCovers`), taken from the screen and kept on the device as its cover. It never replaces a cover the person chose, does not come back once reset, and goes when the torrent is removed.
 - The page asks for the file list when it opens. After two minutes without anyone it says so and offers to try again; the torrent stays in the list.
 
 ## Playing while it arrives

@@ -14,5 +14,6 @@ import org.koin.dsl.module
 public val torrentModule: Module get() = module {
     single { Torrents(get(), get(), get(), get(BackgroundScope), get<okio.Path>(CacheDir) / "torrents", systemFileSystem(), getOrNull(), getOrNull()) }
     single { TorrentPlayback(get(), get(), get(), getOrNull(), get(BackgroundScope), get<okio.Path>(CacheDir) / "torrent-subtitles", systemFileSystem(), TorrentWaits(), get(IoDispatcher)) }
+    single { TorrentCovers(get(), get()) }
     single { AddedTorrents(get(), get(), get(Clock), get(BackgroundScope), get(DefaultDispatcher)) }
 }
