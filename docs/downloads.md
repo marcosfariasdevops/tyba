@@ -12,8 +12,8 @@ How Tyba downloads streams and comic chapters, and how it archives what the user
 - A plain retry or resume keeps the row's format, full or audio only, and its partial files, and so does the Download of a work group or of an entry's row. Only the player's menu offers the other format, for a failed or missing row: picking it drops the partial files, wherever they are, and a queued, running or finished row keeps its format.
 - A file a stopped row still points at (an SD card put back) goes only once its replacement is there, also when the downloads move to another folder.
 - Downloads are not synced (rows are backed up, files are not).
-- A relayed source downloads through the relay peer: `SourceRelay.proxyFor(source)` hands the fetch its HTTP client, and ffmpeg reads the same route from `RelayContext`.
-- A desktop manifest download whose headers carry `ExtensionRequestHeaders` requires `AppNetwork` (a missing network fails closed) and routes ffprobe and ffmpeg through `SessionMediaBridge`: the bridge's opaque loopback routes supply per-hop session headers over `AppNetwork.okHttp(relay)`, rewrite HLS/DASH manifests, and ffmpeg/ffprobe connect to the local bridge directly with no proxy environment or session credentials in arguments. Non-session manifests keep the existing static explicit-header ffprobe/ffmpeg path. Cancellation, failure or completion closes the bridge and cancels its calls.
+- A relayed source downloads through the relay peer: `SourceRelay.proxyFor(source)` hands the fetch its HTTP client, and the desktop's `DownloadBridge` for ffmpeg takes the same route from `RelayContext`.
+- On the desktop, ffprobe and ffmpeg fetch a manifest download only through a `DownloadBridge`, a loopback proxy that lives as long as the download ([Network](network.md#one-network-for-the-app)): it opens each address over `AppNetwork.okHttp(relay)` with the item's headers, resolved per address when they are `ExtensionRequestHeaders`, and ffmpeg has no headers in its arguments and no other way out. Cancellation, failure or completion closes the bridge and cancels its calls.
 
 The path of one download, from the choice to the library row, and the relay route for a relayed source.
 
@@ -30,7 +30,7 @@ flowchart TD
     O -->|"nothing to fetch, or book rejected"| F
     U -->|"Single, Separate, Manifest"| P1["sourceRelay.proxyFor<br/>null: direct http, else relay.http"]
     O --> P2["sourceRelay.proxyFor<br/>null: direct http, else relay.http"]
-    P1 --> FE["ArtifactFetcher.fetch<br/>keeps ExtensionRequestHeaders wrapper<br/>RelayContext for ffmpeg"]
+    P1 --> FE["ArtifactFetcher.fetch<br/>keeps ExtensionRequestHeaders wrapper<br/>RelayContext for the DownloadBridge of ffmpeg"]
     P2 --> D["fetch into the download location"]
     FE --> D
     D --> DONE["status DONE: completeIfRunning (streams, EPUB),<br/>completeChapterIfRunning (paged, HTML book),<br/>completeAudiobookIfRunning (audiobook)"]
