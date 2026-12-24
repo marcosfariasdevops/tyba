@@ -51,15 +51,19 @@ class PlayerHudContrastTest {
         waitForIdle()
     }
 
-    /** The lightest ground white is drawn on around [node]'s left edge, where a letter or an icon never is. */
-    private fun ComposeUiTest.assertReadable(name: String, bounds: Rect, ratio: Double) {
+    /** The lightest ground white is drawn on around [bounds]' left edge, where a letter or an icon never is. */
+    private fun ComposeUiTest.assertReadable(name: String, bounds: Rect, ratio: Double) = assertGround(name, (bounds.left - 1f).toInt().coerceAtLeast(0), bounds.top.toInt()..bounds.bottom.toInt(), ratio)
+
+    /** The same for a round button, just inside its left edge at the height of its icon. */
+    private fun ComposeUiTest.assertButtonReadable(name: String, bounds: Rect) = bounds.center.y.toInt().let { assertGround(name, bounds.left.toInt() + 6, it - 8..it + 8, 3.0) }
+
+    private fun ComposeUiTest.assertGround(name: String, x: Int, rows: IntRange, ratio: Double) {
         val pixels = onRoot().captureToImage().toPixelMap()
-        val x = (bounds.left - 1f).toInt().coerceAtLeast(0)
-        val worst = (bounds.top.toInt()..bounds.bottom.toInt()).minOf { contrastRatio(Color.White, pixels[x, it]) }
+        val worst = rows.minOf { contrastRatio(Color.White, pixels[x, it]) }
         assertTrue(worst >= ratio, "$name is at $worst:1 over a white picture, expected $ratio:1")
     }
 
-    private fun ComposeUiTest.tag(name: String) = onNodeWithTag(name).fetchSemanticsNode().boundsInRoot
+    private fun ComposeUiTest.tag(name: String) = onNodeWithTag(name, useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
 
     private fun ComposeUiTest.label(name: String) = onNodeWithContentDescription(name).fetchSemanticsNode().boundsInRoot
 
@@ -67,13 +71,13 @@ class PlayerHudContrastTest {
         player()
         assertReadable("the time", tag("hud-time-current"), 4.5)
         assertReadable("the seek bar", label("Seek bar"), 4.5)
-        assertReadable("the back arrow", label("Back"), 3.0)
+        assertButtonReadable("the back arrow", label("Back"))
     }
 
     @Test fun onAPhoneTheBarsHoldUpOverAWhitePicture() = runComposeUiTest(390, 844) {
         player()
         assertReadable("the time", tag("hud-time-current"), 4.5)
         assertReadable("the seek bar", label("Seek bar"), 4.5)
-        assertReadable("the settings", label("Settings"), 3.0)
+        assertButtonReadable("the options", label("Options"))
     }
 }

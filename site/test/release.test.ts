@@ -53,6 +53,22 @@ test("takes the captures a release has, and offers one that has none", () => {
   assert.equal(newestComplete([release("0.16.0")]).captures, undefined);
 });
 
+test("offers the release's iOS file, or an older one until it is there", () => {
+  const ios = (v: string) => release(v, {}, [...names(v), `tyba-${v}-ios.ipa`]);
+  assert.deepEqual(newestComplete([ios("0.18.0"), ios("0.17.0")]).ios, { version: "0.18.0", url: "https://example.com/tyba-0.18.0-ios.ipa", size: "40 MB" });
+  const waiting = newestComplete([release("0.18.0"), ios("0.17.0")]);
+  assert.equal(waiting.version, "0.18.0");
+  assert.equal(waiting.ios?.version, "0.17.0");
+});
+
+test("offers no iOS file of a newer release, a draft or an upload in progress", () => {
+  const ios = (v: string, over = {}) => release(v, over, [...names(v), `tyba-${v}-ios.ipa`]);
+  const uploading = ios("0.17.0");
+  uploading.assets.at(-1)!.state = "starter";
+  const partial = release("0.19.0", {}, ["tyba-0.19.0-ios.ipa"]);
+  assert.equal(newestComplete([partial, ios("0.18.0", { draft: true }), uploading]).ios, undefined);
+});
+
 test("writes sizes in whole megabytes", () => {
   assert.equal(sizeLabel(39_861_776), "40 MB");
 });

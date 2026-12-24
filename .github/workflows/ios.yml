@@ -191,7 +191,7 @@ jobs:
           xcrun simctl bootstatus "$udid"
           xcrun simctl install "$udid" "$APP"
           echo "INSTALLED=true" >> "$GITHUB_ENV"
-      # why: macOS runs are long, so start, playback and extension each run and report once the app is installed, whatever the others said;
+      # why: macOS runs are long, so start, playback, extension and sync each run and report once the app is installed, whatever the others said;
       # the job fails when any of them does
       - name: start
         if: ${{ !cancelled() && env.INSTALLED == 'true' }}
@@ -217,6 +217,10 @@ jobs:
           printf '127.0.0.1 loopback.tyba-proof.example\n%s private.tyba-proof.example\n' "$address" | sudo tee -a /etc/hosts
           sudo dscacheutil -flushcache
           sh scripts/ios/extension-proof.sh "$UDID" "$BUNDLE_ID" "$GITHUB_WORKSPACE/dist" loopback.tyba-proof.example private.tyba-proof.example
+      # why: after the proofs that read this library, since it pairs the app and changes a setting
+      - name: sync
+        if: ${{ !cancelled() && env.INSTALLED == 'true' }}
+        run: sh scripts/ios/sync-proof.sh "$UDID" "$BUNDLE_ID" "$GITHUB_WORKSPACE/dist"
       - name: app-output
         if: ${{ !cancelled() && matrix.sdk == 'iphonesimulator' }}
         run: |
@@ -277,3 +281,18 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
         run: sh scripts/release/github.sh "$CI_COMMIT_TAG" dist/*.ipa
+
+  # why: the home page was built before this file was there (release.yml's site job), and a file attached with GITHUB_TOKEN starts no workflow
+  site:
+    needs: upload
+    if: ${{ !cancelled() && needs.upload.result == 'success' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      actions: write
+    steps:
+      - name: rebuild the home page
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: gh workflow run site.yml --ref dev

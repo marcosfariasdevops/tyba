@@ -25,6 +25,12 @@ function draw(s, px, py, inFlex) {
     return e;
   }
   Object.assign(st, { width: `${s.width}px`, height: `${s.height}px` });
+  if (s.type === "vector") {
+    const paths = s.layers.map((l) => `<path d="${l.d}" fill="${l.fill}" fill-opacity="${l.opacity ?? 1}"/>`).join("");
+    e.innerHTML = `<svg width="${s.width}" height="${s.height}" viewBox="0 0 ${s.viewWidth} ${s.viewHeight}" preserveAspectRatio="none">${paths}</svg>`;
+    st.lineHeight = 0;
+    return e;
+  }
   if (s.type === "icon") {
     e.innerHTML = s.svg;
     st.lineHeight = 0;
@@ -70,6 +76,9 @@ function measure(s, ox, oy) {
     strokes,
     token,
     svg,
+    layers,
+    viewWidth,
+    viewHeight,
     flipY,
     clipContent,
     characters,
@@ -90,6 +99,9 @@ function measure(s, ox, oy) {
     strokes,
     token,
     svg,
+    layers,
+    viewWidth,
+    viewHeight,
     flipY,
     clipContent,
     characters,

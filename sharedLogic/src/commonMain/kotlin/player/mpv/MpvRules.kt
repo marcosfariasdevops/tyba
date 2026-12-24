@@ -58,13 +58,12 @@ private fun isFile(url: String): Boolean = isLocal(url) && runCatchingExceptions
 
 /**
  * Why a player whose connections all go through [TlsBridge] cannot play [source] by the app's rules; null when it can.
- * A session's cookies must be chosen anew for every address, which that bridge does not do, and it has no client through a relay.
+ * A session's cookies must be chosen anew for every address, which that bridge does not do.
  */
 public fun routedRefusal(source: MediaSource): String? {
     val urls = listOf(source.url) + listOfNotNull(source.audioUrl) + source.subtitles.map { it.url }
     return when {
         source.headers is ExtensionRequestHeaders -> "This source plays through its signed-in web session, which the player here cannot use yet"
-        source.relay != null -> "This source goes through another device, which the player here cannot use yet"
         urls.all { isFile(it) || it.startsWith("https://", ignoreCase = true) } -> null
         urls.any { isWebUrl(it) && !it.startsWith("https://", ignoreCase = true) } -> "This stream is not encrypted (http), and only https plays here"
         else -> "This address cannot be played here"

@@ -49,7 +49,7 @@ fun ReaderDefaultsSettings(model: SettingsModel, shown: SettingsSection?) {
         ChoiceRow(Setting.readerMode, model.prefs, labelled(ReadingMode.entries) { it.label })
         ChoiceRow(Setting.readerTapZones, model.prefs, labelled(TapZones.entries) { it.label })
         SwitchRow(Setting.readerSkipRead, model.prefs)
-        if (!LocalDesktop.current) {
+        if (Setting.readerVolumeKeys.shownOn(LocalDesktop.current)) {
             ChoiceRow(Setting.readerVolumeKeys, model.prefs, labelled(VolumeKeys.entries) { it.label })
             ChoiceRow(Setting.readerOrientation, model.prefs, labelled(ReaderOrientation.entries) { it.label })
         }
