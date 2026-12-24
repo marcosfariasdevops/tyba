@@ -6,6 +6,9 @@ name: release
 on:
   push:
     tags: ['v*']
+  # why: tag-release.yml pushes its tag with GITHUB_TOKEN, which starts no workflow, so it starts this one on the tag (#1687); the gate's
+  # name step refuses a branch
+  workflow_dispatch:
 
 # why: one run per tag; a second one waits rather than racing the first's uploads
 concurrency:
@@ -43,17 +46,19 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          # why: the commit, whichever object an annotated tag's GITHUB_SHA names
+          sha=$(git rev-parse "HEAD^{commit}")
           for _ in $(seq 1 120); do
-            runs=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs?head_sha=$GITHUB_SHA&event=push" --jq '.workflow_runs[] | "\(.status) \(.conclusion)"')
-            printf '%s\n' "$runs" | grep -q '^completed success$' && { echo "ci.yml passed on $GITHUB_SHA"; exit 0; }
+            runs=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs?head_sha=$sha&event=push" --jq '.workflow_runs[] | "\(.status) \(.conclusion)"')
+            printf '%s\n' "$runs" | grep -q '^completed success$' && { echo "ci.yml passed on $sha"; exit 0; }
             if [ -n "$runs" ] && ! printf '%s\n' "$runs" | grep -qv '^completed '; then
-              echo "ci.yml did not pass on $GITHUB_SHA: fix master and tag again" >&2
+              echo "ci.yml did not pass on $sha: fix master and tag again" >&2
               exit 1
             fi
-            echo "waiting for ci.yml on $GITHUB_SHA"
+            echo "waiting for ci.yml on $sha"
             sleep 30
           done
-          echo "no finished ci.yml run on $GITHUB_SHA after an hour" >&2
+          echo "no finished ci.yml run on $sha after an hour" >&2
           exit 1
 
   packages:
