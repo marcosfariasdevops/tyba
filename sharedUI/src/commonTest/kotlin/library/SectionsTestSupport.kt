@@ -9,6 +9,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.pref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Subscription
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.ArchiveCapPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.DownloadsRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.ManagerDownloads
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.history.HistoryPausedPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.history.HistoryRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.ItemActions
@@ -29,6 +30,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.WorkArtUseCase
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberDensity
 import io.gitlab.marcosfariasdev.tyba.sharedui.downloads.DownloadsViewModel
 import io.gitlab.marcosfariasdev.tyba.sharedui.extension.ExtensionsViewModel
+import io.gitlab.marcosfariasdev.tyba.sharedui.fixtureOf
 import io.gitlab.marcosfariasdev.tyba.sharedui.history.HistoryPaused
 import io.gitlab.marcosfariasdev.tyba.sharedui.history.HistoryViewModel
 import io.gitlab.marcosfariasdev.tyba.sharedui.player.AutoloadUseCase
@@ -46,6 +48,9 @@ internal fun sectionItemActions(graph: TestGraph): ItemActions = testItemActions
 internal fun sectionItemStatus(graph: TestGraph, history: HistoryRepository = graph.history) = ItemStatusUseCase(history, graph.artwork, graph.queueRepository)
 
 internal fun sectionContentGate(graph: TestGraph) = ContentGateUseCase(graph.prefs, graph.gatekeeper)
+
+/** What the user keeps of each type of media in [graph], with the downloads of its own database. */
+internal fun sectionKeptMedia(graph: TestGraph, downloads: DownloadsRepository = ManagerDownloads(fixtureOf(graph).downloads)) = KeptMediaUseCase(graph.playlistRepository, downloads, graph.history, graph.subscriptions)
 
 internal fun sectionDensity(graph: TestGraph) = LayoutDensityUseCase(graph.prefs)
 
