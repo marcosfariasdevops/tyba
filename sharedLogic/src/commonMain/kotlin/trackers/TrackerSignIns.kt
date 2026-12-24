@@ -5,6 +5,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.async
 import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -23,8 +24,8 @@ public class TrackerSignIns internal constructor(private val login: TrackerLogin
     /** Null when none waits and the last one did not fail. */
     public val current: StateFlow<SignInProgress?> = state.asStateFlow()
 
-    /** Starts [TrackerLogin.signIn]; the result says whether the account is connected. Call it, and [forget], from the main thread. */
-    public fun start(service: TrackerService, clientId: String, open: (String) -> Unit): Deferred<Boolean> {
+    /** Starts [TrackerLogin.signIn], which opens the page through [open]; the result says whether the account is connected. Call it, and [forget], from the main thread. */
+    public fun start(service: TrackerService, clientId: String, open: (String) -> Boolean): Deferred<Boolean> {
         val before = running
         val waiting = SignInProgress(service)
         state.value = waiting
@@ -32,7 +33,8 @@ public class TrackerSignIns internal constructor(private val login: TrackerLogin
             before?.cancelAndJoin()
             // why: user-triggered (a tap); whatever the browser, the receiver or the tracker throws shows as a failed sign-in
             val connected = runCatchingExceptions { login.signIn(service, clientId, open) is TrackerLoginResult.SignedIn }.getOrDefault(false)
-            // why: a sign-in that took this one's place already shows
+            // why: a sign-in that took this one's place already shows, and one to the same service looks the same
+            ensureActive()
             state.compareAndSet(waiting, if (connected) null else waiting.copy(failed = true))
             connected
         }.also { running = it }

@@ -20,13 +20,17 @@ internal interface Connection : AutoCloseable {
     override fun close()
 }
 
-/** A socket open for connections, on 127.0.0.1 only. */
+/** A socket open for connections, on one of this device's loopback addresses. */
 internal interface Listener : AutoCloseable {
     val port: Int
 
     /** The next client; throws [IOException] when there is none to take. */
     suspend fun accept(): Connection
 }
+
+/** The addresses `localhost` leads to; a device may lack the second. */
+internal const val LOOPBACK_IPV4 = "127.0.0.1"
+internal const val LOOPBACK_IPV6 = "::1"
 
 /** The TCP and resolver calls of a platform with no OkHttp. Every failure is an [IOException]. */
 internal interface Sockets {
@@ -36,8 +40,8 @@ internal interface Sockets {
     /** What the system's resolver answers for [host]. */
     suspend fun resolve(host: String): List<IpAddress>
 
-    /** Listens on 127.0.0.1, on [port] or, for 0, on one the system picks. */
-    fun listen(port: Int = 0): Listener
+    /** Listens on [address], a loopback one, on [port] or, for 0, on one the system picks. */
+    fun listen(port: Int = 0, address: String = LOOPBACK_IPV4): Listener
 }
 
 /** An [Upstream] over [connection]. */

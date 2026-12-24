@@ -32,9 +32,9 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.testSettingsViewModel
 import io.gitlab.marcosfariasdev.tyba.sharedui.testShell
 import io.gitlab.marcosfariasdev.tyba.testing.TestGraph
 import io.ktor.http.Url
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
@@ -58,7 +58,7 @@ class TrackerSettingsTest : UiTest() {
     }
 
     private fun graph(redirects: LoopbackRedirects): TestGraph = testFixture { d, clock ->
-        coreTestGraph(db = d, clock = clock, defaultDispatcher = Dispatchers.Unconfined, loopbackRedirects = redirects)
+        coreTestGraph(db = d, clock = clock, defaultDispatcher = UnconfinedTestDispatcher(), loopbackRedirects = redirects)
     }.graph
 
     @Test fun withoutAClientIdConnectAsksForOne() = runComposeUiTest {
@@ -110,6 +110,17 @@ class TrackerSettingsTest : UiTest() {
         onNodeWithText("Signed out by AniList. Connect again to keep sending changes.").assertExists()
         onNodeWithTag("tracker-connect-anilist").assertExists()
         onNodeWithTag("tracker-disconnect-anilist").assertDoesNotExist()
+    }
+
+    @Test fun aSignedOutAccountThatFailsToSignInSaysSo() = runComposeUiTest {
+        val graph = graph(FakeLoopbackRedirects { null })
+        runBlocking {
+            graph.prefs.set(trackerClientIdPref(TrackerService.ANILIST), "31482")
+            graph.prefs.set(trackerAccountPref(TrackerService.ANILIST), TrackerAccount("t", null, 9, "Ann", "31482", needsLogin = true))
+        }
+        screen(graph)
+        onNodeWithTag("tracker-connect-anilist").performScrollTo().performClick()
+        waitUntil { onAllNodesWithText("Sign-in did not finish. Try again.").fetchSemanticsNodes().size == 1 }
     }
 
     @Test fun aSignedInAccountCanBeDisconnected() = runComposeUiTest {

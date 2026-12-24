@@ -122,7 +122,7 @@ internal suspend fun proveWebView(network: AppNetwork, proxies: LoopbackProxies,
     val empty = load("https://$SITE/", script = "document.cookie").result.scriptResult
     check(empty == "") { "a cookie stayed from another load: $empty" }
 
-    proveGone(openAndClose(policy, proxies, network))
+    proveGone("a closed page", openAndClose(policy, proxies, network))
     proveWindowCloses(policy, proxies, network)
     for (url in refused + local + OTHER_SITE) checkNotNull(refusalOf { load(url) }) { "$url opened" }
 }
@@ -140,16 +140,19 @@ private suspend fun openAndClose(policy: WebViewPolicy, proxies: LoopbackProxies
 }
 
 /** A page that stays would keep its process and its cookies until the app ends. */
-private suspend fun proveGone(page: WeakReference<WKWebView>) {
+private suspend fun proveGone(what: String, page: WeakReference<WKWebView>) {
     val gone = withTimeoutOrNull(GONE) {
-        while (page.value != null) {
+        while (!page.isEmpty()) {
             GC.collect()
             delay(COLLECTING)
         }
         true
     }
-    check(gone == true) { "a closed page stayed in memory" }
+    check(gone == true) { "$what stayed in memory" }
 }
+
+// why: a look at the page holds it for as long as the function that looks, so one in the loop would keep it from every collection there
+private fun WeakReference<WKWebView>.isEmpty(): Boolean = value == null
 
 /** The page of the sign-in window on the screen. */
 private fun shownPage(): WeakReference<WKWebView> = WeakReference(checkNotNull((topController() as? UINavigationController)?.topViewController?.view as? WKWebView) { "the window shows no page" })
@@ -169,6 +172,6 @@ private suspend fun proveWindowCloses(policy: WebViewPolicy, proxies: LoopbackPr
             shownPage().also { window.cancelAndJoin() }
         }
         check(topController() == under) { "the sign-in window stayed" }
-        proveGone(page)
+        proveGone("the page of a closed window", page)
     }
 }

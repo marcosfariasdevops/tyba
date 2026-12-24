@@ -22,6 +22,7 @@ import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.FakeLoopbackRedirects
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.SignInProgress
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.TrackerAccount
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.TrackerService
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.trackerAccountPref
@@ -38,8 +39,9 @@ import io.ktor.client.engine.mock.respond
 import io.ktor.http.HttpHeaders
 import io.ktor.http.Url
 import io.ktor.http.headersOf
-import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
@@ -57,14 +59,22 @@ class TrackerKeyScreenTest : UiTest() {
         }
     }
 
-    /** A graph whose browser comes back with a token for the sign-in it opened, or, with [answers] off, never does. */
-    private fun graph(answers: Boolean = true): TestGraph = testFixture { d, clock ->
+    /** A graph whose browser comes back with a token for the sign-in it opened; with [answers] off it comes back with none, and one that [waits] never does. */
+    private fun graph(answers: Boolean = true, waits: Boolean = false): TestGraph = testFixture { d, clock ->
         coreTestGraph(
             db = d,
             clock = clock,
-            defaultDispatcher = Dispatchers.Unconfined,
+            defaultDispatcher = UnconfinedTestDispatcher(),
             http = HttpClient(MockEngine { respond("""{"data":{"Viewer":{"name":"Ann"}}}""", headers = headersOf(HttpHeaders.ContentType, "application/json")) }),
-            loopbackRedirects = FakeLoopbackRedirects { if (answers) "http://localhost:47615/callback#access_token=t&expires_in=5&state=${Url(opened.last()).parameters["state"]}" else null },
+            loopbackRedirects = FakeLoopbackRedirects {
+                if (waits) {
+                    awaitCancellation()
+                } else if (answers) {
+                    "http://localhost:47615/callback#access_token=t&expires_in=5&state=${Url(opened.last()).parameters["state"]}"
+                } else {
+                    null
+                }
+            },
         )
     }.graph
 
@@ -130,6 +140,18 @@ class TrackerKeyScreenTest : UiTest() {
         waitUntil { back == 1 }
         assertNull(graph.id())
         assertNull(runBlocking { graph.prefs.prefValue(account) })
+    }
+
+    @Test fun removingAnIdLeavesTheOtherServicesSignInWaiting() = runComposeUiTest {
+        val graph = graph(waits = true)
+        runBlocking { graph.prefs.set(trackerClientIdPref(TrackerService.MAL), "0123456789abcdef".repeat(2)) }
+        screen(graph, TrackerService.MAL)
+        runOnIdle { graph.trackerSignIns.start(TrackerService.ANILIST, "31482") { opened.add(it) } }
+        onNodeWithTag("tracker-key-remove").performScrollTo().performClick()
+        onAllNodesWithText("Remove").onLast().performClick()
+        waitUntil { back == 1 }
+        assertEquals(SignInProgress(TrackerService.ANILIST), graph.trackerSignIns.current.value)
+        graph.trackerSignIns.forget()
     }
 
     @Test fun theGuideNamesWhatTheFormOfTheServiceAsksFor() = runComposeUiTest {

@@ -25,16 +25,19 @@ public class TrackerLogin internal constructor(
     private val pending = concurrentMap<TrackerService, TrackerSignIn>()
 
     /**
-     * Signs in to [service] with [clientId]: its page opens in the platform's sign-in window or else through [open], and the account is stored once
+     * Signs in to [service] with [clientId]: its page opens in the platform's sign-in window or else through [open], which tells whether it did, and the account is stored once
      * the browser comes back. Cancelling the call gives the sign-in up.
      */
-    public suspend fun signIn(service: TrackerService, clientId: String, open: (String) -> Unit): TrackerLoginResult = try {
+    public suspend fun signIn(service: TrackerService, clientId: String, open: (String) -> Boolean): TrackerLoginResult = try {
         // why: the receiver binds before the page opens, so the redirect cannot arrive early
         redirects.open(TRACKER_REDIRECT_PORT).use { receiver ->
             val page = begin(service, clientId)
             try {
-                if (!receiver.show(page)) open(page)
-                receiver.await()?.let { complete(it) } ?: TrackerLoginResult.Failed(service, "no answer")
+                if (receiver.show(page) || open(page)) {
+                    receiver.await()?.let { complete(it) } ?: TrackerLoginResult.Failed(service, "no answer")
+                } else {
+                    TrackerLoginResult.Failed(service, "no browser opened")
+                }
             } finally {
                 pending.remove(service)
             }
@@ -73,6 +76,9 @@ public class TrackerLogin internal constructor(
 
     private suspend fun guarded(service: TrackerService, account: suspend () -> TrackerAccount): TrackerLoginResult = runCatchingExceptions {
         val a = account()
+        val before = prefs.prefValue(trackerAccountPref(service))
+        // why: what was sent went to the account before, so another one has none of it yet
+        if (before != null && before.userName != a.userName) prefs.set(trackerPushedPref(service), emptyMap())
         prefs.set(trackerAccountPref(service), a)
         pending.remove(service)
         TrackerLoginResult.SignedIn(service, a.userName)

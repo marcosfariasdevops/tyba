@@ -26,10 +26,11 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -100,7 +101,10 @@ private fun keyParameters(service: TrackerService): ParametersDefinition = { par
 fun TrackerKeyScreen(service: TrackerService, onBack: () -> Unit, viewModel: TrackerKeyViewModel) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val browser = LocalUriHandler.current
-    LaunchedEffect(state.done) { if (state.done) onBack() }
+    val leave by rememberUpdatedState(onBack)
+    SideEffect(state.done) { if (state.done) leave() }
+    val text = viewModel.typed ?: state.stored.orEmpty()
+    val save = { viewModel.save { browser.openWeb(it) } }
     val name = stringResource(Setting.tracker(service).title)
     BoxWithConstraints(Modifier.fillMaxSize().testTag("tracker-key-page")) {
         val wide = paneSizeClass(maxWidth).atLeastExpanded
@@ -109,13 +113,13 @@ fun TrackerKeyScreen(service: TrackerService, onBack: () -> Unit, viewModel: Tra
             LoadingBar(state.waiting)
             StepLayout(
                 wide,
-                actions = { KeyActions(name, state, viewModel, canSave = (viewModel.typed ?: state.stored.orEmpty()).isNotBlank()) { browser.openWeb(it) } },
+                actions = { KeyActions(name, state, canSave = text.isNotBlank(), onSave = save, onCancel = viewModel::cancel, onRemove = viewModel::remove) },
                 aside = {
                     if (wide) StepHeading(stringResource(SettingsRes.string.trackers_key_first, name), stringResource(SettingsRes.string.trackers_key_once))
                     KeyGuide(service.guide, name) { browser.openWeb(it) }
                 },
             ) {
-                KeyField(service.guide, state, viewModel) { browser.openWeb(it) }
+                KeyField(service.guide, state, text, viewModel::edit, save)
                 if (state.waiting) StepNote(stringResource(SettingsRes.string.trackers_waiting))
                 if (state.failed) StepNote(stringResource(SettingsRes.string.trackers_key_failed), MaterialTheme.colorScheme.error)
                 StepNote(stringResource(SettingsRes.string.trackers_key_about))
@@ -125,12 +129,12 @@ fun TrackerKeyScreen(service: TrackerService, onBack: () -> Unit, viewModel: Tra
 }
 
 @Composable
-private fun KeyActions(name: String, state: TrackerKeyUiState, viewModel: TrackerKeyViewModel, canSave: Boolean, open: (String) -> Unit) {
+private fun KeyActions(name: String, state: TrackerKeyUiState, canSave: Boolean, onSave: () -> Unit, onCancel: () -> Unit, onRemove: () -> Unit) {
     var removing by remember { mutableStateOf(false) }
     if (state.waiting) {
-        TextButton(viewModel::cancel, Modifier.fillMaxWidth().testTag("tracker-key-cancel")) { Text(stringResource(SettingsRes.string.trackers_cancel)) }
+        TextButton(onCancel, Modifier.fillMaxWidth().testTag("tracker-key-cancel")) { Text(stringResource(SettingsRes.string.trackers_cancel)) }
     } else {
-        Button({ viewModel.save(open) }, Modifier.fillMaxWidth().testTag("tracker-key-save"), enabled = canSave) { Text(stringResource(SettingsRes.string.trackers_key_save)) }
+        Button(onSave, Modifier.fillMaxWidth().testTag("tracker-key-save"), enabled = canSave) { Text(stringResource(SettingsRes.string.trackers_key_save)) }
         if (state.stored != null) {
             TextButton({ removing = true }, Modifier.fillMaxWidth().testTag("tracker-key-remove")) { Text(stringResource(SettingsRes.string.trackers_key_remove), color = MaterialTheme.colorScheme.error) }
         }
@@ -139,7 +143,7 @@ private fun KeyActions(name: String, state: TrackerKeyUiState, viewModel: Tracke
         ConfirmDialog(
             stringResource(SettingsRes.string.trackers_key_remove_title, name),
             stringResource(SettingsRes.string.trackers_key_remove),
-            onConfirm = viewModel::remove,
+            onConfirm = onRemove,
             onDismiss = { removing = false },
             text = stringResource(SettingsRes.string.trackers_key_remove_text, name),
             destructive = true,
@@ -148,11 +152,11 @@ private fun KeyActions(name: String, state: TrackerKeyUiState, viewModel: Tracke
 }
 
 @Composable
-private fun KeyField(guide: KeyGuideTexts, state: TrackerKeyUiState, viewModel: TrackerKeyViewModel, open: (String) -> Unit) {
-    val paste = rememberTextPaster { viewModel.edit(it.trim()) }
+private fun KeyField(guide: KeyGuideTexts, state: TrackerKeyUiState, text: String, onEdit: (String) -> Unit, onSave: () -> Unit) {
+    val paste = rememberTextPaster { onEdit(it.trim()) }
     OutlinedTextField(
-        viewModel.typed ?: state.stored.orEmpty(),
-        viewModel::edit,
+        text,
+        onEdit,
         Modifier.fillMaxWidth().testTag("tracker-key-id"),
         enabled = !state.waiting,
         label = { Text("Client ID") },
@@ -162,7 +166,7 @@ private fun KeyField(guide: KeyGuideTexts, state: TrackerKeyUiState, viewModel: 
         isError = state.wrong || state.failed,
         singleLine = true,
         keyboardOptions = KeyboardOptions(autoCorrectEnabled = false, keyboardType = guide.keyboard, imeAction = ImeAction.Done),
-        keyboardActions = KeyboardActions(onDone = { viewModel.save(open) }),
+        keyboardActions = KeyboardActions(onDone = { onSave() }),
     )
 }
 

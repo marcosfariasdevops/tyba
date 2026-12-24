@@ -9,8 +9,10 @@ import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.io.readString
+import okio.IOException
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
@@ -44,6 +46,12 @@ class ConnectionRedirectTest {
         assertTrue(redirect.isClosed && sockets.listenerClosed)
     }
 
+    @Test fun bothLoopbackAddressesAreHeld() = runTest {
+        open().close()
+        assertEquals(listOf("127.0.0.1:47615", "::1:47615"), sockets.listenedOn)
+        assertEquals(0, sockets.open)
+    }
+
     @Test fun theWindowClosesOnceTheSignInIsBack() = runTest {
         val redirect = open()
         assertTrue(redirect.show("https://example.com/"))
@@ -69,6 +77,20 @@ class ConnectionRedirectTest {
         sockets.clients.close()
         assertNull(redirect.await())
         assertTrue(redirect.isClosed)
+    }
+
+    // why: a browser tries both addresses for localhost, so whoever answers on the other one would receive the sign-in
+    @Test fun aPortAnotherProgramHoldsOnIpv6IsRefused() = runTest {
+        sockets.taken += "::1:47615"
+        assertFailsWith<IOException> { open() }
+        assertEquals(0, sockets.open)
+    }
+
+    @Test fun aDeviceWithoutIpv6ListensOnIpv4() = runTest {
+        sockets.taken += listOf("::1:47615", "::1:0")
+        open().close()
+        assertEquals(listOf("127.0.0.1:47615"), sockets.listenedOn)
+        assertEquals(0, sockets.open)
     }
 
     @Test fun nobodyComingBackEndsTheWaitInTime() = runTest {

@@ -124,7 +124,7 @@ class TrackerLoginTest {
         val lib = graph(redirects)
         val result = lib.trackerLogin.signIn(TrackerService.MAL, "mine") {
             assertEquals(listOf(47615), redirects.opened)
-            opened += it
+            opened.add(it)
         }
         assertEquals(TrackerLoginResult.SignedIn(TrackerService.MAL, "Mia"), result)
         assertEquals("mine", Url(opened.single()).parameters["client_id"])
@@ -141,7 +141,7 @@ class TrackerLoginTest {
     @Test fun aSignInThatEndedTakesNoLateAnswer() = runBlocking {
         val opened = mutableListOf<String>()
         val lib = graph(FakeLoopbackRedirects { null })
-        lib.trackerLogin.signIn(TrackerService.MAL, "id") { opened += it }
+        lib.trackerLogin.signIn(TrackerService.MAL, "id") { opened.add(it) }
         val late = lib.trackerLogin.complete("http://localhost:47615/callback?code=c&state=${Url(opened.single()).parameters["state"]}")
         assertEquals(TrackerLoginResult.Failed(null, "no sign-in waits for this redirect"), late)
     }
@@ -149,6 +149,25 @@ class TrackerLoginTest {
     @Test fun aTakenPortFailsWithoutOpeningAPage() = runBlocking {
         val lib = graph({ throw IOException("taken") })
         assertEquals(TrackerLoginResult.Failed(TrackerService.MAL, "the port is taken"), lib.trackerLogin.signIn(TrackerService.MAL, "id") { fail("opened $it") })
+    }
+
+    @Test fun aBrowserThatDoesNotOpenEndsTheSignIn() = runBlocking {
+        val lib = graph(FakeLoopbackRedirects { fail("waited") })
+        assertEquals(TrackerLoginResult.Failed(TrackerService.MAL, "no browser opened"), lib.trackerLogin.signIn(TrackerService.MAL, "id") { false })
+    }
+
+    // why: what was sent belongs to the account it was sent to, so another one has none of it yet
+    @Test fun anotherAccountIsSentEverythingAgain() = runBlocking {
+        val lib = graph()
+        val pushed = trackerPushedPref(TrackerService.ANILIST)
+        val sent = mapOf("work" to "entry")
+        for ((name, kept) in listOf("Ann" to sent, "Bob" to emptyMap())) {
+            lib.prefs.set(trackerAccountPref(TrackerService.ANILIST), TrackerAccount("old", null, 9, name, "id", needsLogin = true))
+            lib.prefs.set(pushed, sent)
+            val state = Url(lib.trackerLogin.begin(TrackerService.ANILIST, "id")).parameters["state"]
+            assertIs<TrackerLoginResult.SignedIn>(lib.trackerLogin.complete("http://localhost:47615/callback#access_token=tok&expires_in=5&state=$state"))
+            assertEquals(kept, lib.prefs.prefValue(pushed), name)
+        }
     }
 
     @Test fun eachServiceKnowsItsClientIds() {
