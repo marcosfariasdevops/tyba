@@ -903,7 +903,7 @@ fun MediaRow(
     /** Long press and right click call this instead of opening the menu (a chapter list starts a selection); [selected] marks the row in one. */
     onSelect: (() -> Unit)? = null,
     selected: Boolean? = null,
-    /** Extra rows in the item menu, under the quick actions (a chapter's translations). */
+    /** Extra rows in the item menu, in the first group (a chapter's translations). */
     menuSection: (@Composable ColumnScope.(dismiss: () -> Unit) -> Unit)? = null,
     /** Accessibility actions that move the row ([moveActions]), after the row's own. */
     moveActions: List<CustomAccessibilityAction> = emptyList(),

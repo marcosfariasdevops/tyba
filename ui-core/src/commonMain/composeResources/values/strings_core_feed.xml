@@ -8,6 +8,7 @@
     <string name="feed_playing_next">Playing next</string>
     <string name="feed_failed_show">Show</string>
     <string name="item_menu_audio_only">Audio only</string>
+    <string name="item_menu_original_file">Original file</string>
     <string name="feed_view">View</string>
     <string name="feed_start">Open the Feed on</string>
     <string name="feed_start_hint">The type the Feed shows when the app starts. Last used is the type picked in the Feed last; with any other choice, a type picked there lasts until the app closes.</string>

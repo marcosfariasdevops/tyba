@@ -24,6 +24,7 @@ import androidx.compose.material.icons.filled.Headphones
 import androidx.compose.material.icons.filled.ThumbUp
 import androidx.compose.material.icons.filled.Translate
 import androidx.compose.material.icons.filled.Videocam
+import androidx.compose.material.icons.outlined.AudioFile
 import androidx.compose.material.icons.outlined.Image
 import androidx.compose.material.icons.outlined.Person
 import androidx.compose.material.icons.outlined.ThumbUp
@@ -104,6 +105,7 @@ import io.gitlab.marcosfariasdev.tyba.uicore.resources.dlmenu_download
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.item_menu_artist
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.item_menu_audio_only
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.item_menu_author
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.item_menu_original_file
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.item_menu_rate
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.item_menu_thumbnail
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.playlists_disliked
@@ -280,6 +282,9 @@ private fun creatorLabel(item: PlayItem): StringResource = when {
     else -> CoreRes.string.channel_open
 }
 
+/** Whether the item is something to listen to. */
+private val ContentType.heard: Boolean get() = this == ContentType.MUSIC || this == ContentType.PODCAST || this == ContentType.AUDIOBOOK
+
 private fun creatorIcon(item: PlayItem): ImageVector = when {
     item.entry == null -> Icons.Outlined.Person
     item.type.readable -> Icons.AutoMirrored.Filled.MenuBook
@@ -296,7 +301,9 @@ private fun ColumnScope.MenuLineItem(line: MenuLine, item: PlayItem, shape: Shap
         is MenuLine.Offer -> OfferItem(line.action, item.type, shape, actions)
 
         is MenuLine.Downloads -> Submenu(stringResource(CoreRes.string.dlmenu_download), Icons.Default.Download, shape) {
-            MenuItem(stringResource(CoreRes.string.type_video), Icons.Default.Videocam, MenuDefaults.leadingItemShape, enabled = line.video.enabled) { actions.run { actions.offer(line.video) } }
+            // why: a song or a podcast often has no picture, so its whole download is not called a video
+            val (whole, icon) = if (item.type.heard) CoreRes.string.item_menu_original_file to Icons.Outlined.AudioFile else CoreRes.string.type_video to Icons.Default.Videocam
+            MenuItem(stringResource(whole), icon, MenuDefaults.leadingItemShape, enabled = line.video.enabled) { actions.run { actions.offer(line.video) } }
             MenuItem(stringResource(CoreRes.string.item_menu_audio_only), Icons.Default.Headphones, MenuDefaults.trailingItemShape, enabled = line.audio.enabled) { actions.run { actions.offer(line.audio) } }
         }
 
