@@ -196,6 +196,14 @@ class NavigatorTest {
         assertEquals(SettingsSection.UPDATES_SMART, nav.settingsSection)
     }
 
+    @Test fun telegramsPagesOpenOnceOverSettings() {
+        nav.selectSettings()
+        nav.openTelegram()
+        nav.openTelegram()
+        nav.openTelegramChannels()
+        assertEquals(listOf<NavKey>(FeedRoute, SettingsRoute, TelegramAccountRoute, TelegramChannelsRoute), stack.shown)
+    }
+
     @Test fun openingAPageCollapsesThePlayerButSelectingADestinationDoesNot() {
         player.expanded = true
         nav.select(Destination.Library)

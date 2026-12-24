@@ -82,6 +82,12 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.toPlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.medialink.asMember
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.EngineState
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.telegram.TelegramChannelDetails
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.telegram.TelegramCodeWay
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.telegram.TelegramContent
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.telegram.TelegramPick
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.telegram.TelegramRefusal
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.telegram.TelegramStep
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.withTags
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.updates.NewUploadsPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.views.GROUP_FACET
@@ -144,6 +150,16 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.settings.SettingsSearchResults
 import io.gitlab.marcosfariasdev.tyba.sharedui.shell.rememberSettingsSlots
 import io.gitlab.marcosfariasdev.tyba.sharedui.subscriptions.ChannelScreen
 import io.gitlab.marcosfariasdev.tyba.sharedui.subscriptions.testChannelViewModel
+import io.gitlab.marcosfariasdev.tyba.sharedui.telegram.ChannelRowUi
+import io.gitlab.marcosfariasdev.tyba.sharedui.telegram.SignInWay
+import io.gitlab.marcosfariasdev.tyba.sharedui.telegram.TelegramChannelsEvents
+import io.gitlab.marcosfariasdev.tyba.sharedui.telegram.TelegramChannelsPage
+import io.gitlab.marcosfariasdev.tyba.sharedui.telegram.TelegramChannelsUiState
+import io.gitlab.marcosfariasdev.tyba.sharedui.telegram.TelegramContentPage
+import io.gitlab.marcosfariasdev.tyba.sharedui.telegram.TelegramEvents
+import io.gitlab.marcosfariasdev.tyba.sharedui.telegram.TelegramForm
+import io.gitlab.marcosfariasdev.tyba.sharedui.telegram.TelegramPage
+import io.gitlab.marcosfariasdev.tyba.sharedui.telegram.TelegramUiState
 import io.gitlab.marcosfariasdev.tyba.sharedui.testFixture
 import io.gitlab.marcosfariasdev.tyba.sharedui.testLinkEvents
 import io.gitlab.marcosfariasdev.tyba.sharedui.testPlayerUi
@@ -168,6 +184,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import okio.Buffer
 import okio.Path.Companion.toOkioPath
+import okio.Path.Companion.toPath
 import org.jetbrains.compose.resources.getString
 import java.io.File
 import java.nio.file.Files
@@ -948,6 +965,51 @@ class ScreenshotTest {
     private fun detailShot(name: String, widths: List<Width> = Width.entries, gate: ContentGate = ContentGate(), steps: ComposeUiTest.() -> Unit = {}, model: (LinkEvents, Thumbs) -> DetailModel) = sceneShot(name, widths, gate, steps = steps) { graph, thumbs ->
         val shown = remember { model(testLinkEvents(graph), thumbs) }
         DetailPage(shown, "detail", {}, { bar -> AppBar(bar.title, onBack = {}, container = bar.container) { bar.actions() } }, contents = rows())
+    }
+
+    // why: each step is drawn from its state, so no shot waits for a sign-in; the tests of the page go through them (TelegramScreenTest)
+    private fun telegramShot(name: String, state: TelegramUiState, steps: ComposeUiTest.() -> Unit = {}, fill: TelegramForm.() -> Unit = {}) = sceneShot("telegram-$name", listOf(Width.COMPACT, Width.EXPANDED), steps = steps) { _, _ ->
+        val form = remember { TelegramForm().apply { region = "BR" }.apply(fill) }
+        TelegramContentPage(state, form, noTelegramEvents, {}, {})
+    }
+
+    private val telegramKeyPage = TelegramPage.Key(stored = false, signedIn = false)
+    private val telegramCodePage = TelegramPage.Code(TelegramStep.Code(TelegramCodeWay.TELEGRAM_APP, 5, TelegramCodeWay.SMS))
+
+    private val noTelegramEvents = TelegramEvents({}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {})
+
+    @Test fun telegramKey() = telegramShot("key", TelegramUiState(telegramKeyPage))
+
+    @Test fun telegramKeyRejected() = telegramShot("key-rejected", TelegramUiState(telegramKeyPage, refusal = TelegramRefusal.Key)) {
+        keyId = "20481234"
+        keyHash = "0123456789abcdef".repeat(2)
+    }
+
+    @Test fun telegramKeyHelp() = telegramShot("key-help", TelegramUiState(telegramKeyPage, plainText = true), steps = { onNodeWithTag("telegram-key-trouble").performScrollTo().performClick() })
+
+    @Test fun telegramConnect() = telegramShot("connect", TelegramUiState(TelegramPage.Connect(null, endedElsewhere = false), SignInWay.PHONE))
+
+    @Test fun telegramQrCode() = telegramShot("qr", TelegramUiState(TelegramPage.Connect("tg://login?token=fixture", endedElsewhere = false), SignInWay.QR_CODE))
+
+    @Test fun telegramCode() = telegramShot("code", TelegramUiState(telegramCodePage)) { phone = "11900000000" }
+
+    @Test fun telegramCodeWrong() = telegramShot("code-wrong", TelegramUiState(telegramCodePage, refusal = TelegramRefusal.Code)) {
+        phone = "11900000000"
+        code = "12345"
+    }
+
+    @Test fun telegramPassword() = telegramShot("password", TelegramUiState(TelegramPage.Password("the usual"), waitSeconds = 90))
+
+    @Test fun telegramAccount() = telegramShot("account", TelegramUiState(TelegramPage.Account("Robin Pier", 3, 20_481_234)))
+
+    @Test fun telegramChannelsEmpty() = sceneShot("telegram-channels-empty", listOf(Width.COMPACT, Width.EXPANDED)) { _, _ ->
+        TelegramChannelsPage(TelegramChannelsUiState(emptyList()), TelegramChannelsEvents({}, { _, _ -> }, {}) { null }, {})
+    }
+
+    @Test fun telegramChannels() = sceneShot("telegram-channels", listOf(Width.COMPACT, Width.EXPANDED)) { _, thumbs ->
+        val names = listOf("Harbor Days", "The Bakery", "Paper Press", "Dockside Radio", "Fog Signals")
+        val rows = names.mapIndexed { i, name -> ChannelRowUi(i.toLong(), name, if (i < 3) TelegramPick(i.toLong(), name, TelegramContent.entries[i]) else null) }
+        TelegramChannelsPage(TelegramChannelsUiState(rows), TelegramChannelsEvents({}, { _, _ -> }, {}) { TelegramChannelDetails(48_000 / (it.toInt() + 1), thumbs.square(it.toInt()).toPath()) }, {})
     }
 
     @Test fun detailRich() = detailShot("detail-rich") { links, thumbs -> richDetail(links, cover = thumbs.thumb(5)) }

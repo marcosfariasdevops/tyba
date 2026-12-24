@@ -1,6 +1,8 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.telegram
 
+import io.gitlab.marcosfariasdev.tyba.extensionapi.Audience
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefScope
+import okio.Path.Companion.toPath
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -29,7 +31,14 @@ class TelegramSettingsTest {
         assertNull(TelegramKeyPref.decode("broken"))
     }
 
-    @Test fun neitherSyncs() = listOf(TelegramKeyPref, TelegramSessionPref).forEach { assertEquals(PrefScope.DEVICE, PrefScope.of(it.key), it.key) }
+    @Test fun thePickedChannelsComeBackAsTheyWereStored() {
+        val picks = TelegramPicks(7, listOf(TelegramPick(-100, "Harbor Clips"), TelegramPick(-200, "Paper Press", TelegramContent.COMICS, Audience.ADULT)))
+        assertEquals(picks, TelegramPicksPref.decode(TelegramPicksPref.encode(picks)))
+        assertEquals(TelegramPick(-100, "Harbor Clips", TelegramContent.AUTOMATIC, Audience.MIXED), picks.channels.first())
+        assertNull(TelegramPicksPref.decode("broken"))
+    }
+
+    @Test fun noneSyncs() = listOf(TelegramKeyPref, TelegramSessionPref, TelegramPicksPref).forEach { assertEquals(PrefScope.DEVICE, PrefScope.of(it.key), it.key) }
 
     @Test fun nothingPrivateShowsInText() {
         val texts = listOf(
@@ -38,6 +47,10 @@ class TelegramSettingsTest {
             TelegramAccount(7, "Ana"),
             TelegramStep.QrCode("tg://login?token=12345"),
             TelegramStep.Password("Ana"),
+            TelegramChannel(7, "Ana"),
+            TelegramChannelDetails(7, "Ana".toPath()),
+            TelegramPick(7, "Ana"),
+            TelegramPicks(7, listOf(TelegramPick(7, "Ana"))),
             TelegramRoute.Socks("proxy.example", 1, "Ana", "12345"),
         ).map { it.toString() }
         listOf("12345", hash, "Ana", "c3Q=", "7").forEach { secret -> texts.forEach { assertFalse(secret in it, it) } }
