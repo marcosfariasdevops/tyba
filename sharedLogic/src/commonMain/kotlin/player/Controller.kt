@@ -24,6 +24,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.Opening
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.Progress
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.locale.deviceLanguage
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.Pref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.stream.TranscriptCue
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.subtitle.prepareSubtitles
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.RelayProxy
@@ -523,7 +524,7 @@ public class PlayerController internal constructor(
             val r = streamRepository.resolveMedia(item, from.partIndex, from.reuse)
             index = r.partIndex
             val streams = r.streams.copy(subtitles = prepared(r.streams.subtitles, r.streams.playerHeaders))
-            val playback = prefs.playbackPrefs(device.metered.value)
+            val playback = prefs.playbackPrefs(device.metered.value, seriesKey(item, r.detail))
             val part = r.detail?.parts?.getOrNull(index ?: -1)
             val start = from.startMillis ?: if (part != null) history.resumePartPosition(item, part.id) else history.resumePosition(item)
             val p = plan(item, r.copy(streams = streams), playback, systemLanguage(), start, translatedLabel)
@@ -631,7 +632,7 @@ public class PlayerController internal constructor(
         val np = _nowPlaying.value ?: return
         val sounds = np.audioOnly || np.item.type == ContentType.PODCAST || np.item.type == ContentType.AUDIOBOOK ||
             // why: whether an item plays its sound alone is known once it is loaded, so until then the settings tell
-            (np.loading && wantsAudioOnly(np.item, np.detail, prefs.playbackPrefs(device.metered.value)))
+            (np.loading && wantsAudioOnly(np.item, np.detail, prefs.playbackPrefs(device.metered.value, seriesKey(np.item, np.detail))))
         if (!sounds && watchControl == null) setPlaying(false)
     }
 
@@ -733,6 +734,7 @@ public class PlayerController internal constructor(
         engine.setSpeed(v)
         session?.speed = v
         scope.launch { prefs.set(SpeedPref, v) }
+        keepForSeries(::seriesSpeedPref, v)
     }
 
     /** Changes speed for a hold gesture without saving it as the default speed. */
@@ -746,9 +748,16 @@ public class PlayerController internal constructor(
         setSpeed(SPEEDS[(if (up) i + 1 else i - 1).coerceIn(SPEEDS.indices)])
     }
 
+    /** Keeps [value] for every episode of the playing item's series, when it has one (docs/player.md). */
+    private fun <T : Any> keepForSeries(pref: (SeriesKey) -> Pref<T?>, value: T) {
+        val series = _nowPlaying.value?.let { seriesKey(it.item, it.detail) } ?: return
+        scope.launch { prefs.set(pref(series), value) }
+    }
+
     public fun setQuality(q: Quality) {
         val np = _nowPlaying.value ?: return
         _nowPlaying.value = np.copy(quality = q)
+        keepForSeries(::seriesQualityPref, q)
         if (np.streams?.let(::hasAdaptive) == true) engine.setMaxHeight((q as? Quality.Max)?.height) else reload()
     }
 
@@ -758,6 +767,7 @@ public class PlayerController internal constructor(
         _nowPlaying.value = np.copy(audioLanguage = lang)
         val remember = if (lang == np.streams?.let(::originalAudioOf)) ORIGINAL_AUDIO else lang
         scope.launch { prefs.set(AudioLanguagePref, remember.orEmpty()) }
+        remember?.let { keepForSeries(::seriesAudioPref, it) }
         if (np.streams?.let(::hasAdaptive) == true) {
             val p = lang?.substringBefore('-')?.lowercase()
             engine.state.value.audioTracks.firstOrNull { p != null && it.language?.substringBefore('-')?.lowercase() == p }
@@ -875,6 +885,7 @@ public class PlayerController internal constructor(
         s.subtitleLanguage = engine.state.value.subtitleTracks.firstOrNull { it.id == trackId }?.language.orEmpty()
         val language = s.subtitleLanguage
         scope.launch { prefs.set(SubtitlesLanguagePref, language) }
+        keepForSeries(::seriesSubtitlesPref, language)
     }
 
     /**
@@ -890,6 +901,7 @@ public class PlayerController internal constructor(
         if (translatedSubtitle(streams, language, null) == null) return
         s.subtitleLanguage = language
         scope.launch { prefs.set(SubtitlesLanguagePref, language) }
+        keepForSeries(::seriesSubtitlesPref, language)
         if (np.subtitleTranslation == language) {
             own?.let { engine.selectSubtitle(it.id) }
             return

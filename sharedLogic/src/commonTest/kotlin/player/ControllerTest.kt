@@ -1231,10 +1231,10 @@ class ControllerTest {
     @Test fun aSeriesKeepsTheQualityAndCaptionsPickedInOneOfItsEpisodes() = runTest {
         withSeries { l, e, c ->
             e.opened(c, entry("e11", 1))
-            c.setQuality(Quality.Max(480))
             c.selectSubtitle("2")
-            l.stored("quality", "480")
             l.stored("subtitles", "de")
+            c.setQuality(Quality.Max(480))
+            l.stored("quality", "480")
             e.opened(c, entry("e12", 1))
             assertEquals(Quality.Max(480), c.nowPlaying.value!!.quality)
             assertEquals("2", e.state.value.selectedSubtitle)

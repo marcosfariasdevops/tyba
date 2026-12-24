@@ -47,16 +47,19 @@ public data class PlaybackPrefs(
     /** [SUBTITLES_SETTING], "" = off. */
     val lastSubtitles: String,
     val speed: Float,
+    /** The captions picked in the item's series, "" = off; null: none were, so [captions] and [lastSubtitles] tell. */
+    val seriesSubtitles: String? = null,
 )
 
-/** The playback settings that apply now; [metered]: the Data saver qualities win over the usual ones. */
-public suspend fun PrefStore.playbackPrefs(metered: Boolean): PlaybackPrefs = PlaybackPrefs(
-    playbackQuality(metered),
+/** The playback settings that apply now, those picked in [series] first; [metered]: the Data saver qualities win over the usual ones and the series'. */
+public suspend fun PrefStore.playbackPrefs(metered: Boolean, series: SeriesKey?): PlaybackPrefs = PlaybackPrefs(
+    playbackQuality(metered, series?.let { prefValue(seriesQualityPref(it)) }),
     playbackAudioQuality(metered),
-    prefValue(AudioLanguagePref).ifEmpty { null },
+    series?.let { prefValue(seriesAudioPref(it)) } ?: prefValue(AudioLanguagePref).ifEmpty { null },
     prefValue(AudioOnlyPref),
     prefValue(MusicAudioOnlyPref),
     prefValue(CaptionsLanguagePref).ifEmpty { null },
     prefValue(SubtitlesLanguagePref),
-    prefValue(SpeedPref),
+    series?.let { prefValue(seriesSpeedPref(it)) } ?: prefValue(SpeedPref),
+    series?.let { prefValue(seriesSubtitlesPref(it)) },
 )

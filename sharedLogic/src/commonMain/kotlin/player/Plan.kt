@@ -45,7 +45,7 @@ public fun plan(
     val live = streams.live || item.type == ContentType.LIVE
     val language = pickAudio(streams, prefs.savedAudio, sysLang)
     val audioOnly = local?.audioOnly == true || wantsAudioOnly(item, detail, prefs)
-    val subtitleLanguage = when (val want = prefs.captions) {
+    val subtitleLanguage = prefs.seriesSubtitles ?: when (val want = prefs.captions) {
         null -> prefs.lastSubtitles
 
         else -> {
