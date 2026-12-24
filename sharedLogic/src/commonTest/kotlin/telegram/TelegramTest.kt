@@ -126,7 +126,7 @@ class TelegramTest {
         telegram.sendPhoneNumber("+5511999999999")
         signIn.cancelAndJoin()
         assertEquals(TelegramState.SignedOut(endedElsewhere = false), telegram.state.first())
-        assertEquals(TelegramStep.Over, server.clients.single().step.value)
+        assertEquals(TelegramStep.Stopped, server.clients.single().step.value)
         assertFalse(systemFileSystem().exists(folder))
         assertFailsWith<TelegramSignedOutException> { telegram.checkCode(FAKE_TELEGRAM_CODE) }
     }
@@ -137,7 +137,7 @@ class TelegramTest {
         short.use { outer -> short.use { inner -> assertSame(outer, inner) } }
         val client = server.clients.last()
         assertEquals(2, server.clients.size)
-        client.step.first { it == TelegramStep.Over }
+        client.step.first { it == TelegramStep.Stopped }
         assertEquals(server.account, short.use { it.account() })
         assertEquals(3, server.clients.size)
     }
@@ -229,10 +229,19 @@ class TelegramTest {
         val client = server.clients.single()
         server.routeRefusal = TelegramRefusal.Other
         graph.network.apply(NetworkSettings(tunnel = TunnelRoute(null)))
-        client.step.first { it == TelegramStep.Over }
+        client.step.first { it == TelegramStep.Stopped }
         assertIs<TelegramState.SignedIn>(telegram.state.first())
         server.routeRefusal = null
         assertEquals(server.account, telegram.use { it.account() })
+    }
+
+    @Test fun aClientThatStopsByItselfKeepsTheAccount() = onRealTime {
+        signedIn()
+        server.clients.single().stop()
+        assertEquals(server.account, telegram.use { it.account() })
+        assertEquals(2, server.clients.size)
+        assertTrue(server.sessionOpen)
+        assertEquals(TelegramState.SignedIn(server.account), telegram.state.first())
     }
 
     @Test fun aSignInWhoseRouteFailsLeavesNothing() = onRealTime {
@@ -263,7 +272,7 @@ class TelegramTest {
         val next = telegram()
         server.routeRefusal = TelegramRefusal.Other
         assertFailsWith<TelegramException> { next.use { } }
-        assertEquals(TelegramStep.Over, server.clients.last().step.value)
+        assertEquals(TelegramStep.Stopped, server.clients.last().step.value)
         server.routeRefusal = null
         assertEquals(server.account, next.use { it.account() })
     }
@@ -274,6 +283,6 @@ class TelegramTest {
         val use = async(start = CoroutineStart.UNDISPATCHED) { short.use { awaitCancellation() } }
         while (server.clients.size < 2) delay(5.milliseconds)
         use.cancelAndJoin()
-        server.clients.last().step.first { it == TelegramStep.Over }
+        server.clients.last().step.first { it == TelegramStep.Stopped }
     }
 }

@@ -10,6 +10,7 @@ import kotlin.concurrent.thread
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
@@ -65,8 +66,8 @@ class TdlTelegramClientTest : TelegramClientContract() {
         val client = TdlTelegramClient.create()
         ServerSocket(0, 1, InetAddress.getLoopbackAddress()).use { server ->
             server.soTimeout = 20_000
-            val kept = mutableListOf<Duration>()
-            val proxy = thread { runCatching { kept += server.keepOneSilent() } }
+            var kept: Result<Duration>? = null
+            val proxy = thread { kept = runCatching { server.keepOneSilent() } }
             try {
                 runBlocking {
                     client.start(
@@ -75,7 +76,7 @@ class TdlTelegramClientTest : TelegramClientContract() {
                     )
                 }
                 proxy.join(20_000)
-                assertTrue(kept.single() < 5.seconds, "$kept")
+                assertTrue(assertNotNull(kept).getOrThrow() < 5.seconds, "$kept")
             } finally {
                 runBlocking { client.stop() }
                 folder.toFile().deleteRecursively()

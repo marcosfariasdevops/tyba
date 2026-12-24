@@ -112,7 +112,7 @@ public class FakeTelegramClient(private val telegram: FakeTelegram) : TelegramCl
     }
 
     override suspend fun stop() {
-        step.value = TelegramStep.Over
+        if (step.value != TelegramStep.Over) step.value = TelegramStep.Stopped
     }
 
     internal fun finish() {

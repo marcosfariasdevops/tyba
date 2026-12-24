@@ -50,21 +50,21 @@ public abstract class TelegramClientContract {
             val c = started()
             c.step.first { it == TelegramStep.PhoneOrQrCode }
             c.stop()
-            assertEquals(TelegramStep.Over, c.step.value)
+            assertEquals(TelegramStep.Stopped, c.step.value)
         }
     }
 
     @Test public fun stopsBeforeItStarted(): TestResult = onRealTime {
         val c = client()
         c.stop()
-        assertEquals(TelegramStep.Over, c.step.value)
+        assertEquals(TelegramStep.Stopped, c.step.value)
     }
 
     @Test public fun stopsTwice(): TestResult = onRealTime {
         val c = started()
         c.stop()
         c.stop()
-        assertEquals(TelegramStep.Over, c.step.value)
+        assertEquals(TelegramStep.Stopped, c.step.value)
     }
 
     @Test public fun whatIsStoredOpensOnlyWithItsKey(): TestResult = onRealTime {
