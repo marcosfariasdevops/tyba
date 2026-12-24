@@ -37,6 +37,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.VerticalDivider
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -162,7 +163,6 @@ fun MediaChips(
 ) = MediaChipRow(mediaChips(families, picked, custom, shownMedia, tag, onPick, onCustom, keepsTwo = false), tag, onPick, startMargin, endMargin, scrolls = false, moreLabelled)
 
 /** The chips of [MediaChips]; with [keepsTwo] the first family stays in the row beside All. */
-@Composable
 private fun mediaChips(families: List<FeedKind>, picked: FeedKind?, custom: Boolean, shownMedia: Int, tag: String, onPick: (FeedKind?) -> Unit, onCustom: () -> Unit, keepsTwo: Boolean): List<RowChip> {
     // why: a picked family the list holds nothing of any more still narrows it, so its chip stays until another is picked
     val offered = (families + listOfNotNull(picked)).distinct()
@@ -385,6 +385,7 @@ fun FilterAction(applied: Int, filtersOpen: Boolean, tag: String, onToggleFilter
 }
 
 @Composable
+@ReadOnlyComposable
 private fun filterButtonColors(open: Boolean, tonal: Boolean): Pair<Color, Color> {
     val colors = MaterialTheme.colorScheme
     return when {
