@@ -6,6 +6,7 @@ import android.net.Network
 import android.net.NetworkCapabilities
 import android.net.wifi.WifiManager
 import android.os.Build
+import android.os.StatFs
 import android.provider.Settings
 import androidx.room.Room
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.crash.CrashReports
@@ -46,7 +47,9 @@ public fun androidSyncHost(context: Context): SyncHost {
 /** Android's Telegram client (ADR 0029); its files go where no system backup reaches. */
 public fun androidTelegramHost(context: Context): TelegramHost {
     val app = context.applicationContext
-    return TelegramHost(TdlTelegramClient, File(app.noBackupFilesDir, "telegram").toOkioPath()) {
+    // why: the space only allocateBytes could free is no help to TDLib, which writes by itself; an unreadable folder is not a full one
+    val clients = TdlTelegramClient.Factory { folder -> runCatching { StatFs(folder.toString()).availableBytes }.getOrDefault(Long.MAX_VALUE) }
+    return TelegramHost(clients, File(app.noBackupFilesDir, "telegram").toOkioPath()) {
         TelegramDevice("${Build.MANUFACTURER.replaceFirstChar { c -> c.uppercase() }} ${Build.MODEL}", "Android ${Build.VERSION.RELEASE}", appVersion(app) ?: "unknown")
     }
 }
