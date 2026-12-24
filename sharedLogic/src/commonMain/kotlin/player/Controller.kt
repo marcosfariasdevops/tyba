@@ -18,7 +18,9 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.runCatchingContained
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.runCatchingExceptions
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.crash.CrashReports
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.RSS_SOURCE
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.KeptLanguagesPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.errorText
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.keptLanguagesFor
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.history.PartRef
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.Opening
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
@@ -202,7 +204,8 @@ public class PlayerController internal constructor(
 
     /** The controls' state; null while nothing plays. */
     public val controls: StateFlow<ControlState?> =
-        combine(nowPlaying, engine.state) { np, s -> np?.let { controlState(it, s) } }.stateIn(scope, SharingStarted.Eagerly, null)
+        combine(nowPlaying, engine.state, prefs.prefState(KeptLanguagesPref).map { keptLanguagesFor(it, systemLanguage()) }) { np, s, read -> np?.let { controlState(it, s, read) } }
+            .stateIn(scope, SharingStarted.Eagerly, null)
 
     private val navigation = Navigation(navigationSource)
     internal var actions: Map<SegmentCategory, SegmentAction> = emptyMap()

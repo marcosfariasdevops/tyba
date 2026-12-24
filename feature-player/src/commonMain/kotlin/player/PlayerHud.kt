@@ -744,7 +744,7 @@ fun HudPickers(
                 SubtitleMenu(
                     menu == Menu.Subtitles,
                     { setMenu(null) },
-                    es.subtitleTracks,
+                    c.subtitles,
                     es.selectedSubtitle,
                     controller::selectSubtitle,
                     onTranslate = if (translations.isEmpty()) null else ({ setMenu(Menu.Translate) }),
@@ -888,6 +888,7 @@ fun BoxScope.HudOverlayPanel(
                     showClose = false,
                     n = n,
                     es = es,
+                    c = c,
                     chapters = chapters,
                     translations = translations,
                     optionRows = optionRows,
@@ -946,6 +947,7 @@ fun BoxScope.HudOverlayPanel(
                     showClose = true,
                     n = n,
                     es = es,
+                    c = c,
                     chapters = chapters,
                     translations = translations,
                     optionRows = optionRows,
@@ -974,6 +976,7 @@ private fun HudOverlayPanelContent(
     showClose: Boolean,
     n: NowPlaying,
     es: EngineState,
+    c: ControlState,
     chapters: List<Chapter>,
     translations: List<String>,
     optionRows: List<OptRow>,
@@ -1025,11 +1028,10 @@ private fun HudOverlayPanelContent(
                         colors = ListItemDefaults.colors(containerColor = Color.Transparent),
                         modifier = Modifier.selectable(es.selectedSubtitle == null, role = Role.RadioButton) { onSelectSubtitle(null) },
                     )
-                    es.subtitleTracks.forEach { t ->
-                        val label = t.label ?: languageLabel(t.language)
+                    c.subtitles.forEach { t ->
                         val selected = t.id == es.selectedSubtitle
                         ListItem(
-                            headlineContent = { Text(label) },
+                            headlineContent = { LanguageText(t.language, t.label ?: languageLabel(t.language)) },
                             leadingContent = { RadioButton(selected, null) },
                             colors = ListItemDefaults.colors(containerColor = Color.Transparent),
                             modifier = Modifier.selectable(selected, role = Role.RadioButton) { onSelectSubtitle(t.id) },
