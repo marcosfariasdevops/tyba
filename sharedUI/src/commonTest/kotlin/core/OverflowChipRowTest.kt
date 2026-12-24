@@ -2,6 +2,7 @@ package io.gitlab.marcosfariasdev.tyba.sharedui.core
 
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.width
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Text
 import androidx.compose.runtime.getValue
@@ -10,6 +11,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
@@ -21,6 +23,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.unit.dp
 import io.gitlab.marcosfariasdev.tyba.sharedui.TestHost
 import io.gitlab.marcosfariasdev.tyba.sharedui.UiTest
+import io.gitlab.marcosfariasdev.tyba.sharedui.filter.MoreMediaMenu
 import io.gitlab.marcosfariasdev.tyba.sharedui.runComposeUiTest
 import io.gitlab.marcosfariasdev.tyba.sharedui.testGraph
 import io.gitlab.marcosfariasdev.tyba.sharedui.testShell
@@ -132,6 +135,52 @@ class OverflowChipRowTest : UiTest() {
 
         onNodeWithText("Family 8").assertExists()
         assertEquals(false, "Family 8" in hidden)
+    }
+
+    /** A row [wide] enough for its chips or not, whose own More chip opens a menu that lists the hidden ones and [picks] one. */
+    private fun ComposeUiTest.menuRow(wide: () -> Boolean, picks: () -> Unit) = setContent {
+        TestHost(testGraph()) {
+            Box(Modifier.width(if (wide()) 1200.dp else 200.dp)) {
+                OverflowChipRow(
+                    listOf(ChipSegment((1..5).map { n -> RowChip(n, n == 1) { FilterChip(n == 1, {}, { Text("Family $n") }) } }, 0)),
+                    more = { hidden ->
+                        MoreMediaMenu("own-more", hidden.isNotEmpty()) { close ->
+                            hidden.forEach { n ->
+                                DropdownMenuItem({ Text("Pick $n") }, {
+                                    close()
+                                    picks()
+                                })
+                            }
+                        }
+                    },
+                )
+            }
+        }
+    }
+
+    @Test fun aPickThatLeavesNothingHiddenTakesTheMoreChipAwayWithItsMenu() = runComposeUiTest(1300, 600) {
+        var wide by mutableStateOf(false)
+        menuRow({ wide }) { wide = true }
+        onNodeWithTag("own-more").performClick()
+        onNodeWithText("Pick 5").performClick()
+        waitForIdle()
+        onNodeWithTag("own-more").assertDoesNotExist()
+        onNodeWithText("Family 5").assertExists()
+    }
+
+    @Test fun aRowThatGrowsUnderItsOpenMenuClosesIt() = runComposeUiTest(1300, 600) {
+        var wide by mutableStateOf(false)
+        menuRow({ wide }) {}
+        onNodeWithTag("own-more").performClick()
+        onNodeWithText("Pick 5").assertExists()
+        wide = true
+        waitForIdle()
+        onNodeWithTag("own-more").assertDoesNotExist()
+        onNodeWithText("Pick 5").assertDoesNotExist()
+        wide = false
+        waitForIdle()
+        onNodeWithTag("own-more").assertExists()
+        onNodeWithText("Pick 5").assertDoesNotExist()
     }
 
     @Test fun noMoreChipWhenEverythingFits() = runComposeUiTest {

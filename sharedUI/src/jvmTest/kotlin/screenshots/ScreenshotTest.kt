@@ -358,7 +358,7 @@ class ScreenshotTest {
     /** Every family in one list: the row's overflow, and each family's artwork shape and name. */
     @Test fun feedFamilies() = everyClass("feed-families", ::seedFamilies) { waitUntil(timeoutMillis = 10_000) { onAllNodesWithTag("feed-media-SERIES").fetchSemanticsNodes().isNotEmpty() || onAllNodesWithTag("feed-media-more").fetchSemanticsNodes().isNotEmpty() } }
 
-    @Test fun feedFamiliesMore() = listOf(false, true).forEach { shot(Width.MEDIUM, it, "feed-families-more", ::seedFamilies) { clickTag("feed-media-more") } }
+    @Test fun feedFamiliesMore() = listOf(false, true).forEach { shot(Width.MEDIUM, it, "feed-families-more", ::seedFamilies, 700) { clickTag("feed-media-more") } }
 
     @Test fun feedMediaSeries() = everyClass("feed-media-series", ::seedFamilies) { pickFamily("SERIES") }
 
