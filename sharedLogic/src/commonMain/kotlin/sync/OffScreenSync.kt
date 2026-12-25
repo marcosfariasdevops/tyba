@@ -78,7 +78,7 @@ public class OffScreenSync(
                 delay(graceMillis)
                 // why: an app that comes back while this runs starts again from the end of it, not from half of it
                 withContext(NonCancellable) {
-                    relayed.holdRelayed()
+                    holdRelayed()
                     restart = changing.withLock { !working && closeAll() } || restart
                 }
             } finally {
@@ -100,6 +100,7 @@ public class OffScreenSync(
                 changing.withLock {
                     working = false
                     if (!on) {
+                        holdRelayed()
                         host.deviceSyncAllowed.value = false
                         watch.end()
                         // why: the switch may have been off all along, so nothing but this would close it
@@ -108,6 +109,11 @@ public class OffScreenSync(
                 }
             }
         }
+    }
+
+    // why: a failure that got out would leave sync open, and end [run] for as long as the app runs
+    private suspend fun holdRelayed() {
+        runCatchingContained { relayed.holdRelayed() }.onFailure { CrashReports.error("sync", it) }
     }
 
     /** True when a server ran that [SyncHost.deviceSyncAllowed] does not govern: with sync off, an open pairing dialog holds one. */

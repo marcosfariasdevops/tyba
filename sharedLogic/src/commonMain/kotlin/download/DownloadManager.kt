@@ -53,9 +53,11 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefStore
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.stream.StreamRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.RelayContext
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.RelayProxy
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.RelayRoute
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.RelayedWork
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SourceRelay
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.ThisDevice
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.looksBlocked
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.relayRoutePref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.torrent.TORRENT_SOURCE
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.torrent.TorrentDownloads
@@ -140,7 +142,7 @@ public class DownloadManager(
     /** True between [hold] and [goOn]; nothing is claimed meanwhile. Guarded by [lock]. */
     private var held = false
 
-    /** While what goes through another device waits ([holdRelayed]): the sources that did so as the wait began. Null when nothing waits. */
+    /** While what goes through another device waits ([holdRelayed]): the sources that did so as the wait began, or were blocked since. Null when nothing waits. */
     private val relayedWaits = MutableStateFlow<Set<String>?>(null)
     private val _busy = MutableStateFlow(false)
 
@@ -428,7 +430,7 @@ public class DownloadManager(
     override suspend fun hold(): Unit = putBack({ held = true }) { true }
 
     /** [hold] for the rows whose source goes through another device, until [goOnRelayed]; the others go on. */
-    override suspend fun holdRelayed(): Unit = putBack({ relayedWaits.value = sourceRelay.moved.value.keys }) { waitsForRelay(it.source) }
+    override suspend fun holdRelayed(): Unit = putBack({ relayedWaits.value = relayedWaits.value.orEmpty() + sourceRelay.moved.value.keys }) { waitsForRelay(it.source) }
 
     override suspend fun goOnRelayed() {
         lock.withLock { relayedWaits.value = null }
@@ -586,8 +588,18 @@ public class DownloadManager(
         }
     }
 
+    // why: with device sync closed nothing says which sources the automatic route sent through a device in an earlier run, until one is blocked
+    private suspend fun waitsForItsRelay(source: String, t: Throwable): Boolean {
+        if (relayedWaits.value == null || !looksBlocked(t) || prefs.prefValue(relayRoutePref(source)) != RelayRoute.Auto) return false
+        return lock.withLock { relayedWaits.value?.let { relayedWaits.value = it + source } != null }
+    }
+
     private suspend fun recordFailedAttempt(e: DownloadEntry, t: Throwable) {
         val row = dao.get(e.source, e.itemId)?.takeIf { it.status == DownloadStatus.RUNNING } ?: return
+        if (waitsForItsRelay(e.source, t)) {
+            dao.requeueIfRunning(e.source, e.itemId, row.attempts, 0)
+            return
+        }
         val attempts = row.attempts + 1
         val next = nextStatus(DownloadStatus.RUNNING, DownloadEvent.FAIL, attempts)
         if (next == DownloadStatus.QUEUED) {
