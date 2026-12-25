@@ -132,6 +132,9 @@ internal const val MAX_UNADMITTED = 16
 /** How long [SyncService.syncNow] and [SyncService.stop] let the restart Bye take before they close the connection anyway. */
 private const val RESTART_BYE_MILLIS = 2_000L
 
+/** How long after a start [SyncService.openTunnel] waits for its peer: a dial that times out (4 s) and the next one that answers. */
+internal const val RELAY_RECONNECT_MILLIS = 8_000L
+
 /** How long a rejected connection lets the peer read Bye and close first before closing the socket. */
 private const val REJECT_DRAIN_MILLIS = 500
 private const val REJECT_DRAIN_FRAMES = 8
@@ -250,6 +253,9 @@ public class SyncService(
 
     @Volatile private var running: Job? = null
 
+    /** When [running] started, on [clock]. */
+    @Volatile private var startedAtMillis = 0L
+
     @Volatile private var runScope: CoroutineScope? = null
 
     @Volatile private var server: TlsListener? = null
@@ -360,6 +366,7 @@ public class SyncService(
                     launch { closeTunnelsWhenRelayEnds() }
                     launch { selection.switches.distinctUntilChanged().drop(1).collect { syncNow() } }
                 }
+                startedAtMillis = clock()
                 running = job
                 // why: handlers run under the job stop() cancels, so none outlives it; set before the loops start so none sees it missing
                 runScope = CoroutineScope(scope.coroutineContext + job)
@@ -892,9 +899,10 @@ public class SyncService(
 
     /**
      * Opens a tunnel through [deviceId] to [host]:[port] (ADR 0007) on a new connection to the address the peer's session comes from.
-     * The peer must be connected and offer the relay. Throws [TunnelException] with the peer's reason, or another IOException.
+     * The peer must be connected and offer the relay; just after a start this waits for it, up to [RELAY_RECONNECT_MILLIS]. Throws [TunnelException] with the peer's reason, or another IOException.
      */
     public suspend fun openTunnel(deviceId: String, host: String, port: Int): Upstream {
+        awaitOffer(deviceId)
         val session = sessions[deviceId] ?: throw TunnelException(BYE_NOT_CONNECTED)
         val offered = offers.value[deviceId]?.takeIf { it.relay && it.port > 0 } ?: throw TunnelException(BYE_RELAY_OFF)
         val c = connect(PeerAddress(session.socket.remoteHost ?: throw TunnelException(BYE_UNREACHABLE), offered.port)) ?: throw TunnelException(BYE_UNREACHABLE)
@@ -915,6 +923,13 @@ public class SyncService(
         } finally {
             if (handedOver) open -= c.socket else c.close()
         }
+    }
+
+    // why: iOS closes sync off the screen, and a player opens its stream again as soon as the app is back, maybe before sync has started or reached the peer;
+    // once sync has run for longer, a peer that is not there is away, and the request fails at once
+    private suspend fun awaitOffer(deviceId: String) {
+        val ranMillis = if (isRunning) (clock() - startedAtMillis).coerceAtLeast(0) else 0
+        withTimeoutOrNull(RELAY_RECONNECT_MILLIS - ranMillis) { offers.first { deviceId in it } }
     }
 
     /** The loopback proxy into tunnels through [deviceId], made once per run. */

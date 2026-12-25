@@ -37,6 +37,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertIs
 import kotlin.test.assertTrue
+import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.measureTime
 
@@ -178,6 +179,15 @@ class TunnelTest {
         now.addAndGet(60_000)
         val took = measureTime { assertEquals(BYE_NOT_CONNECTED, assertFailsWith<TunnelException> { a.sync.openTunnel("away", "media.example", 443) }.reason) }
         assertTrue(took < 5.seconds, "it waited $took")
+    }
+
+    @Test fun `the wait for a peer ends when none comes`() = runBlocking<Unit> {
+        val now = AtomicLong(System.currentTimeMillis())
+        val a = node("Phone", clock = now::get)
+        a.sync.start()
+        now.addAndGet(RELAY_RECONNECT_MILLIS - 300)
+        val took = measureTime { assertEquals(BYE_NOT_CONNECTED, assertFailsWith<TunnelException> { a.sync.openTunnel("away", "media.example", 443) }.reason) }
+        assertTrue(took in 300.milliseconds..5.seconds, "it waited $took")
     }
 
     // why: reads the tunnel's upstream until it ends; a read timeout would mean the relaying peer kept the tunnel open

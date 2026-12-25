@@ -183,13 +183,13 @@ stateDiagram-v2
 - "Keep this device reachable" (`device.sync.reachable`, off by default) runs a foreground service (`SyncKeepAliveService`, type `connectedDevice`) with a low-priority notification and a Stop action. Turning it on asks the system for the battery-optimisation exemption; settings shows whether it is granted and links to dontkillmyapp.com. The service restarts after a reboot while the switch is on. Outside the network policy it stays with a "Paused" notification.
 
 ## iOS
-- Sync and watch together run while the app is on screen or plays, and 20 s after (`OffScreenSync`). Then downloads that go through another device stop, and both close with a goodbye, before iOS suspends the app: it is not reachable until it is opened again, when it listens and dials at once. Only a background refresh has sync up in between, for as long as the round takes. A peer's dials fail meanwhile and back off.
+- Sync and watch together run while the app is on screen or plays, and 20 s after (`OffScreenSync`). Then downloads that go through another device stop, and both close with a goodbye, before iOS suspends the app: it is not reachable until it is opened again, when it listens and dials at once and a stream through another device opens again by itself (see [Stream relay](#stream-relay)). Only a background refresh has sync up in between, for as long as the round takes. A peer's dials fail meanwhile and back off.
 - There is no "Keep this device reachable" and no choice of networks: iOS lets no app stay up for it, and gives the Wi-Fi's name only with the location. Settings and their search leave out what only Android can honour (`Setting.androidOnly`).
 - Mobile data and a personal hotspot count as metered, and Low Power Mode as battery saver.
 
 ## Stream relay
 - A paired device can relay one source's traffic when a source blocks this device's address. The relaying device opts in with "Let my devices stream through this one" (`device.sync.relay`, off by default).
-- The relay is a TLS-pinned tunnel on the sync port. Per source (`device.relay.<extension id>`) the route is off, automatic or always through a chosen device. Automatic retries once through a connected peer that relays and has the extension, after a block-like failure (HTTP 403 or 429, or a blocked, region-locked or not-a-bot extension error). A route set to always through a device that is not connected fails the request; it never falls back to a direct one. A second failure through the peer puts the source back on direct.
+- The relay is a TLS-pinned tunnel on the sync port. Per source (`device.relay.<extension id>`) the route is off, automatic or always through a chosen device. Automatic retries once through a connected peer that relays and has the extension, after a block-like failure (HTTP 403 or 429, or a blocked, region-locked or not-a-bot extension error). A route set to always through a device that is not connected fails the request; it never falls back to a direct one. A tunnel asked for just as sync starts waits for its device: up to 8 s after the start (`RELAY_RECONNECT_MILLIS`), and at once after that, it fails as not connected. A second failure through the peer puts the source back on direct.
 - The route covers the source's extension requests, the player and the downloads. Other sources and the app's own requests stay direct. The player shows "Through <device>".
 - A device with a proxy set neither relays nor lets the automatic route move a source; an explicit always-through route still works.
 - The relay refuses non-public addresses and ports other than 80 and 443, accepts at most 16 tunnels, needs the INTERNET and multicast permissions, its upload caps relayed streams, and on Android and iOS relays only on an unmetered network while sync runs. On iOS a relayed request to a local name or address fails before it leaves the asking phone, since NSURLSession connects to this device's own addresses past its proxy (`isRelayableHost`).
@@ -222,6 +222,7 @@ sequenceDiagram
   participant Q as Requesting device<br/>SyncService.openTunnel
   participant L as Relaying device<br/>AdmittedPeers.serveTunnel
   participant S as Source host
+  Note over Q: up to 8 s after sync started, waits until the peer is connected and has made its offer,<br/>and without one that relays, the tunnel fails here
   Q->>L: new mutual TLS connection to the peer's sync port, its certificate id must be the paired device id
   Q->>L: Message.Tunnel with host and port
   L-->>Q: Message.Hello
