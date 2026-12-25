@@ -5,14 +5,19 @@ package io.gitlab.marcosfariasdev.tyba.ios.player
 import cnames.structs.mpv_handle
 import com.guyuuan.kmp.mpv.mpv.MPV_EVENT_LOG_MESSAGE
 import com.guyuuan.kmp.mpv.mpv.MPV_EVENT_NONE
+import com.guyuuan.kmp.mpv.mpv.MPV_FORMAT_BYTE_ARRAY
+import com.guyuuan.kmp.mpv.mpv.MPV_FORMAT_INT64
 import com.guyuuan.kmp.mpv.mpv.mpv_command
+import com.guyuuan.kmp.mpv.mpv.mpv_command_ret
 import com.guyuuan.kmp.mpv.mpv.mpv_command_string
 import com.guyuuan.kmp.mpv.mpv.mpv_create
 import com.guyuuan.kmp.mpv.mpv.mpv_error_string
 import com.guyuuan.kmp.mpv.mpv.mpv_event_log_message
 import com.guyuuan.kmp.mpv.mpv.mpv_free
+import com.guyuuan.kmp.mpv.mpv.mpv_free_node_contents
 import com.guyuuan.kmp.mpv.mpv.mpv_get_property_string
 import com.guyuuan.kmp.mpv.mpv.mpv_initialize
+import com.guyuuan.kmp.mpv.mpv.mpv_node
 import com.guyuuan.kmp.mpv.mpv.mpv_request_log_messages
 import com.guyuuan.kmp.mpv.mpv.mpv_set_option_string
 import com.guyuuan.kmp.mpv.mpv.mpv_set_property_string
@@ -21,14 +26,20 @@ import com.guyuuan.kmp.mpv.mpv.mpv_terminate_destroy
 import com.guyuuan.kmp.mpv.mpv.mpv_wait_event
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.runCatchingExceptions
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.mpv.MpvPort
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.mpv.RawPicture
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.mpv.rawPicture
 import kotlinx.cinterop.CPointer
 import kotlinx.cinterop.ExperimentalForeignApi
 import kotlinx.cinterop.StableRef
+import kotlinx.cinterop.alloc
 import kotlinx.cinterop.allocArrayOf
 import kotlinx.cinterop.asStableRef
 import kotlinx.cinterop.cstr
+import kotlinx.cinterop.get
 import kotlinx.cinterop.memScoped
 import kotlinx.cinterop.pointed
+import kotlinx.cinterop.ptr
+import kotlinx.cinterop.readBytes
 import kotlinx.cinterop.reinterpret
 import kotlinx.cinterop.staticCFunction
 import kotlinx.cinterop.toKString
@@ -98,6 +109,31 @@ internal class LibMpv(private val options: () -> Map<String, String>) : MpvPort 
 
     override fun command(line: String) {
         report(line.substringBefore(' '), mpv_command_string(handle ?: return, line))
+    }
+
+    /** The frame that plays, as pixels and without subtitles; null when there is none. Waits for mpv to make it, so not on the main thread. */
+    fun picture(): RawPicture? = memScoped {
+        val handle = (if (started) handle else null) ?: return null
+        val result = alloc<mpv_node>()
+        val asked = allocArrayOf("screenshot-raw".cstr.ptr, "video".cstr.ptr, "bgr0".cstr.ptr, null)
+        if (mpv_command_ret(handle, asked, result.ptr) < 0) return null
+        try {
+            val answer = result.u.list?.pointed ?: return null
+            val numbers = mutableMapOf<String, Long>()
+            var data: ByteArray? = null
+            for (i in 0 until answer.num) {
+                val name = answer.keys?.get(i)?.toKString() ?: continue
+                val value = answer.values?.get(i) ?: continue
+                when (value.format) {
+                    MPV_FORMAT_INT64 -> numbers[name] = value.u.int64
+                    MPV_FORMAT_BYTE_ARRAY -> data = value.u.ba?.pointed?.run { this.data?.readBytes(size.toInt()) }
+                    else -> Unit
+                }
+            }
+            rawPicture(numbers, data)
+        } finally {
+            mpv_free_node_contents(result.ptr)
+        }
     }
 
     override fun load(path: String) {

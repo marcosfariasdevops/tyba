@@ -1,7 +1,7 @@
 #!/bin/sh
 # Proves on a booted simulator that the installed debug app plays video (docs/player.md), with no extension and no account: a VP9 and Opus
 # clip from a file, the same clip over HTTPS through the app's own network, and a server with a certificate nobody signed, which it must
-# refuse. The app prints its position every second (iosApp's PlayerProof.kt); each run leaves its log and a screenshot in <out dir>.
+# refuse. From the file it also saves a screenshot in Photos. The app prints its position every second (iosApp's PlayerProof.kt); each run leaves its log and a screenshot in <out dir>.
 # The clip is web-platform-tests' (BSD-3-Clause), pinned by commit and sha256. Needs macOS with Xcode, curl, openssl and python3.
 # Usage: sh scripts/ios/proof.sh <simulator udid> <bundle id> <out dir>
 set -eu
@@ -46,7 +46,26 @@ plays() {
 data=$(xcrun simctl get_app_container "$udid" "$bundle" data)
 curl -fsSL --proto '=https' --retry 3 -o "$data/tmp/clip.webm" "$clip"
 echo "$clip_sha256  $data/tmp/clip.webm" | shasum -a 256 -c -
+xcrun simctl privacy "$udid" grant photos-add "$bundle"
 plays proof-file "$data/tmp/clip.webm"
+# why: the simulator's photos are files of the Mac, so this sees the picture itself and not only what the app says of it
+photos=$HOME/Library/Developer/CoreSimulator/Devices/$udid/data/Media/DCIM
+tries=0
+until grep -q '^shot: saved=' "$out/proof-file.log" || [ "$tries" -ge 30 ]; do
+    tries=$((tries + 1))
+    sleep 1
+done
+grep '^shot: ' "$out/proof-file.log" || true
+light=$(sed -n 's/^shot: .* light=\([0-9]*\)$/\1/p' "$out/proof-file.log")
+saved=$(find "$photos" -iname '*.png' -newer "$data/tmp/clip.webm" | head -n 1)
+if [ "${light:-0}" -lt 64 ] || [ -z "$saved" ]; then
+    echo "proof.sh: no screenshot in Photos; light=$light, saved=$saved" >&2
+    find "$photos" -type f >&2 || true
+    exit 1
+fi
+sips -g pixelWidth -g pixelHeight "$saved"
+cp "$saved" "$out/proof-shot.png"
+echo "proof.sh: a screenshot went to Photos"
 plays proof-https "$clip"
 
 keys=$(mktemp -d)
