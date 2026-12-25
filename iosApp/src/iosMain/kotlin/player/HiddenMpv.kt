@@ -23,8 +23,8 @@ import kotlinx.cinterop.CPointer
 import kotlinx.cinterop.ExperimentalForeignApi
 import kotlinx.cinterop.pointed
 import kotlinx.cinterop.reinterpret
-
-private const val WAIT_SECONDS = 0.05
+import kotlin.time.Duration
+import kotlin.time.DurationUnit
 
 /** A second libmpv with no screen and no sound, so it may also run while the app is away. For one thread at a time. */
 internal class HiddenMpv : PreviewMpv {
@@ -42,8 +42,8 @@ internal class HiddenMpv : PreviewMpv {
         handle?.open(path)
     }
 
-    override fun next(): PreviewEvent {
-        val event = handle?.let { mpv_wait_event(it, WAIT_SECONDS) }?.pointed ?: return PreviewEvent.NONE
+    override fun next(wait: Duration): PreviewEvent {
+        val event = handle?.let { mpv_wait_event(it, wait.toDouble(DurationUnit.SECONDS)) }?.pointed ?: return PreviewEvent.NONE
         return when (event.event_id) {
             MPV_EVENT_NONE -> PreviewEvent.NONE
 
