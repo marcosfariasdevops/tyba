@@ -30,6 +30,9 @@ import org.jetbrains.compose.resources.stringResource
 /** The list a cover names for this work [progress] far: the one it is in, but Finished once the one entry of a work still in progress is done. */
 internal fun TrackedWork.coverStatus(progress: WorkProgress): TrackStatus = if (status == TrackStatus.CURRENT && progress == WorkProgress.Finished) TrackStatus.COMPLETED else status
 
+/** This progress on a card that counts [unread] entries: counts that lag behind those entries neither finish the work nor fill its bar. */
+internal fun WorkProgress.unlessUnread(unread: Int): WorkProgress = if (unread > 0 && fraction == 1f) WorkProgress.None else this
+
 /** How much of a cover's bar is filled, all of it on a finished work; null draws none. */
 internal fun coverFraction(status: TrackStatus, progress: WorkProgress): Float? = if (status == TrackStatus.COMPLETED) 1f else progress.fraction?.takeIf { it > 0f }
 

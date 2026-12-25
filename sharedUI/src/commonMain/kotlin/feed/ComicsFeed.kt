@@ -81,6 +81,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.comics_new_chapters
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.comics_work_open
 import io.gitlab.marcosfariasdev.tyba.sharedui.tracking.CoverStatus
 import io.gitlab.marcosfariasdev.tyba.sharedui.tracking.cardProgress
+import io.gitlab.marcosfariasdev.tyba.sharedui.tracking.unlessUnread
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 
@@ -163,7 +164,7 @@ internal fun ComicWorkCard(work: ComicWork, saved: TrackedWork?, onOpen: () -> U
                     decorative = true,
                     blurred = blurred,
                 )
-                if (saved != null) CoverStatus(saved, saved.cardProgress(null))
+                if (saved != null) CoverStatus(saved, saved.cardProgress(null).unlessUnread(work.unread))
                 if (work.unread > 0) {
                     val count = pluralStringResource(Res.plurals.comics_new_chapters, work.unread, work.unread)
                     BadgeBox(Modifier.align(Alignment.TopEnd).padding(Spacing.sm).testTag("comic-unread-$tag"), MaterialTheme.colorScheme.primary) {

@@ -143,7 +143,7 @@ internal sealed interface WorkProgress {
         override val fraction: Float? get() = null
     }
 
-    /** Nothing finished yet: the card names the work's list. */
+    /** Nothing finished yet: the cover's tag alone says where the work is. */
     data object None : WorkProgress {
         override val fraction: Float? get() = null
     }
