@@ -37,10 +37,11 @@ class CollectionFilterTest {
 
     private fun ids(vararg include: FacetValue, exclude: List<FacetValue> = emptyList()) = rows.ids(CollectionFilter(facets = picks(include.toList(), exclude)))
 
-    @Test fun aListHoldsItsStatusOrItsTagAndAllWorksHoldsEverything() {
+    @Test fun aListHoldsItsStatusItsTagOrItsFamilyAndAllWorksHoldsEverything() {
         assertEquals(listOf("show", "seen", "comic", "untagged"), rows.ids(CollectionFilter()))
         assertEquals(listOf("show", "comic", "untagged"), rows.ids(CollectionFilter(CollectionList(TrackStatus.CURRENT))))
         assertEquals(listOf("show", "seen", "comic"), rows.ids(CollectionFilter(CollectionList(tag = "Cozy"))))
+        assertEquals(listOf("comic"), rows.ids(CollectionFilter(CollectionList(family = FeedKind.COMICS))))
     }
 
     @Test fun valuesOfOneFacetAddUpAndFacetsNarrowEachOther() {
@@ -69,11 +70,11 @@ class CollectionFilterTest {
         assertEquals(emptyList(), rows.ids(CollectionFilter(query = "nothing")))
     }
 
-    @Test fun anotherListKeepsTheMediaAlone() {
+    @Test fun anotherListKeepsNothing() {
         val filter = CollectionFilter(CollectionList(), picks(listOf(mediaFacet(FeedKind.COMICS), tag("Cozy"))), "word")
         assertEquals(filter, filter.over(CollectionList()))
         val cozy = CollectionList(tag = "Cozy")
-        assertEquals(CollectionFilter(cozy, picks(listOf(mediaFacet(FeedKind.COMICS)))), filter.over(cozy))
+        assertEquals(CollectionFilter(cozy), filter.over(cozy))
     }
 
     @Test fun aListContinuesItsOwnWorksAndCountsAnItemAsInProgress() {
@@ -86,6 +87,8 @@ class CollectionFilterTest {
         assertEquals(listOf("a", "show"), ids(CollectionFilter(CollectionList(TrackStatus.CURRENT))))
         assertEquals(listOf("b"), ids(CollectionFilter(CollectionList(TrackStatus.REPEATING))))
         assertEquals(listOf("b"), ids(CollectionFilter(CollectionList(tag = "Cozy"))))
+        assertEquals(listOf("show"), ids(CollectionFilter(CollectionList(family = FeedKind.PODCASTS))))
+        assertEquals(listOf("a", "b"), ids(CollectionFilter(CollectionList(family = FeedKind.SERIES))))
         assertEquals(listOf("a", "show"), ids(picks(listOf(status(TrackStatus.CURRENT)))))
         assertEquals(listOf("b"), ids(picks(listOf(tag("Cozy")))))
         assertEquals(listOf("a", "show"), ids(picks(exclude = listOf(tag("Cozy")))))
@@ -103,6 +106,7 @@ class CollectionFilterTest {
         )
         assertNull(offers(CollectionList(TrackStatus.CURRENT))[FacetKind.STATUS])
         assertNull(offers(CollectionList(tag = "Cozy"))[FacetKind.WORK_TAG])
+        assertNull(offers(CollectionList(family = FeedKind.SERIES))[FacetKind.MEDIA])
         assertEquals(emptyMap(), offers(works = listOf(work("only"))))
     }
 
@@ -112,10 +116,14 @@ class CollectionFilterTest {
         assertEquals(mapOf(FacetKind.STATUS to listOf("CURRENT", "DROPPED"), FacetKind.SOURCE to listOf("gone", "x")), offered)
     }
 
-    @Test fun oneIncludedFamilyIsTheQuickChipsAndAnyOtherMixIsNot() {
-        assertEquals(FeedKind.COMICS, picks(listOf(mediaFacet(FeedKind.COMICS), tag("Cozy"))).singleFamily)
-        assertNull(FacetSelection().singleFamily)
-        assertNull(picks(listOf(mediaFacet(FeedKind.COMICS), mediaFacet(FeedKind.BOOKS))).singleFamily)
-        assertNull(picks(listOf(mediaFacet(FeedKind.COMICS)), listOf(mediaFacet(FeedKind.BOOKS))).singleFamily)
+    @Test fun oneIncludedStatusIsTheQuickChipsAndAnyOtherMixIsNot() {
+        val done = status(TrackStatus.COMPLETED)
+        assertEquals(TrackStatus.COMPLETED, picks(listOf(done, tag("Cozy"))).singleStatus)
+        assertEquals(picks(listOf(tag("Cozy"))), picks(listOf(done, tag("Cozy"))).besideChips())
+        assertNull(FacetSelection().singleStatus)
+        val two = picks(listOf(done, status(TrackStatus.CURRENT)))
+        assertNull(two.singleStatus)
+        assertEquals(two, two.besideChips())
+        assertNull(picks(listOf(done), listOf(status(TrackStatus.DROPPED))).singleStatus)
     }
 }

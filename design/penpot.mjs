@@ -22,14 +22,10 @@ const baseOf = (s) => ({
   ...(s.token && { appliedTokens: s.token }),
 });
 
-function pathOf(s) {
+function contentOf(path, name) {
   const content = [],
     add = (command, params) => content.push({ command, params });
-  let path = svgpath(s.svg.match(/<path d="([^"]+)"/)[1]);
-  if (s.flipY) path = path.translate(0, -24).scale(1, -1);
   path
-    .scale(s.w / 24)
-    .translate(s.x, s.y)
     .abs()
     .unarc()
     .unshort()
@@ -40,8 +36,33 @@ function pathOf(s) {
       else if (c === "V") add("line-to", { x, y: v[0] });
       else if (c === "C") add("curve-to", { c1x: v[0], c1y: v[1], c2x: v[2], c2y: v[3], x: v[4], y: v[5] });
       else if (c.toUpperCase() === "Z") add("close-path", {});
-      else throw new Error(`${s.name}: no path command ${c}`);
+      else if (c === "Q") {
+        const third = (a, b) => a + ((b - a) * 2) / 3;
+        add("curve-to", { c1x: third(x, v[0]), c1y: third(y, v[1]), c2x: third(v[2], v[0]), c2y: third(v[3], v[1]), x: v[2], y: v[3] });
+      } else throw new Error(`${name}: no path command ${c}`);
     });
+  return content;
+}
+
+const vectorOf = (s) =>
+  s.layers.map((l) => ({
+    name: s.name,
+    ...(s.opacity !== 1 && { opacity: s.opacity }),
+    ...(s.token && { appliedTokens: s.token }),
+    content: contentOf(
+      svgpath(l.d)
+        .scale(s.w / s.viewWidth, s.h / s.viewHeight)
+        .translate(s.x, s.y),
+      s.name,
+    ),
+    fills: [{ fillColor: l.fill.toLowerCase(), fillOpacity: l.opacity ?? 1 }],
+    strokes: [],
+  }));
+
+function pathOf(s) {
+  let path = svgpath(s.svg.match(/<path d="([^"]+)"/)[1]);
+  if (s.flipY) path = path.translate(0, -24).scale(1, -1);
+  const content = contentOf(path.scale(s.w / 24).translate(s.x, s.y), s.name);
   const strokeColor = s.svg.match(/stroke="(#[0-9a-f]+)"/i)[1].toLowerCase(),
     strokeWidth = (Number(s.svg.match(/stroke-width="([\d.]+)"/)[1]) * s.w) / 24;
   return {
@@ -99,6 +120,7 @@ function textOf(s) {
 function add(context, s) {
   if (s.type === "text") return context.addText(textOf(s));
   if (s.type === "icon") return context.addPath(pathOf(s));
+  if (s.type === "vector") return vectorOf(s).forEach((p) => context.addPath(p));
   const strokes = s.strokes.map((k) => ({ ...k, strokeColor: k.strokeColor.toLowerCase() }));
   const params = { ...baseOf(s), fills: fillsOf(s.fills), strokes };
   if (s.type === "rect") return context.addRect(params);

@@ -15,6 +15,9 @@ import io.ktor.http.contentLength
 import io.ktor.http.isSuccess
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import okio.IOException
 import kotlin.concurrent.Volatile
 import kotlin.time.Duration.Companion.milliseconds
@@ -163,8 +166,11 @@ public data class NetworkSettings(
  * Clients from [httpClient] read the current settings at each new connection; [apply] closes idle ones.
  */
 public class AppNetwork(engineFactory: NetworkEngine.Factory) {
-    @Volatile public var settings: NetworkSettings = NetworkSettings()
-        private set
+    private val applied = MutableStateFlow(NetworkSettings())
+    public val settings: NetworkSettings get() = applied.value
+
+    /** [settings], now and on every change: for what holds its own connections and has to move them. */
+    internal val changes: StateFlow<NetworkSettings> = applied.asStateFlow()
 
     /** Set by [startAppNetwork]; tests set it themselves. */
     @Volatile internal var tunnelHooks: TunnelControl? = null
@@ -239,7 +245,7 @@ public class AppNetwork(engineFactory: NetworkEngine.Factory) {
     public fun apply(next: NetworkSettings) {
         if (next == settings) return
         engine.reconfigure(next)
-        settings = next
+        applied.value = next
         engine.evictConnections()
     }
 }

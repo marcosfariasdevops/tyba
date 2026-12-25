@@ -112,10 +112,12 @@ jobs:
         env:
           BASE_REF: ${{ github.base_ref }}
         run: '"$RUNNER_TEMP/gitleaks" git --no-banner --redact --log-opts="origin/$BASE_REF..HEAD" .'
-      # why: a push to dev or master scans the whole history (about 10 s), so a secret that reached it any other way is found too
+      # why: a push to dev or master scans its whole history (about 10 s), so a secret that reached it any other way is found too. HEAD, since
+      # gitleaks reads every fetched branch by default, and dummy keys on an unmerged one stopped the release of 0.17.0 (#1752); a pull
+      # request scans its own commits above
       - name: secrets (history)
         if: ${{ github.event_name == 'push' }}
-        run: '"$RUNNER_TEMP/gitleaks" git --no-banner --redact .'
+        run: '"$RUNNER_TEMP/gitleaks" git --no-banner --redact --log-opts="--full-history HEAD" .'
       # why: on a pull request each of these passes at once when it changes nothing they read (ADR 0016); a push runs them in full
       - name: docs
         # why: in a benchmark these read an old tree with this branch's CI files, so one may fail; the jobs must be measured all the same
@@ -157,7 +159,7 @@ jobs:
         env:
           BASE_REF: ${{ inputs.base-ref || github.base_ref }}
         run: |
-          if [ -n "$BASE_REF" ] && git diff --quiet "origin/$BASE_REF...HEAD" -- scripts/ci/nightly.sh scripts/ci/nightly-test.sh scripts/ci/affected.sh '*.gradle.kts'; then
+          if [ -n "$BASE_REF" ] && git diff --quiet "origin/$BASE_REF...HEAD" -- scripts/ci/nightly.sh scripts/ci/nightly-test.sh scripts/ci/affected.sh .github/workflows/release.yml .github/workflows/ios.yml .github/workflows/nightly-report.yml '*.gradle.kts'; then
             echo "nightly-test.sh: nothing it reads changed, skipped"
           else
             sh scripts/ci/nightly-test.sh

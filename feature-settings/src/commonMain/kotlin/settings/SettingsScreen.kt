@@ -16,14 +16,8 @@ import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.PlainTooltip
 import androidx.compose.material3.SearchBarValue
-import androidx.compose.material3.Text
-import androidx.compose.material3.TooltipAnchorPosition
-import androidx.compose.material3.TooltipBox
-import androidx.compose.material3.TooltipDefaults
 import androidx.compose.material3.adaptive.layout.PaneExpansionAnchor
-import androidx.compose.material3.rememberTooltipState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
@@ -40,13 +34,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.focusProperties
-import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.PointerEventType
-import androidx.compose.ui.input.pointer.PointerType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.Dp
@@ -67,6 +59,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalShell
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SectionButton
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SectionGroup
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SectionItem
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.SectionTone
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SettingFocus
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SettingsCategory
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SettingsModel
@@ -180,7 +173,7 @@ fun SettingsScreen(
     }
     FollowHit(focus)
 
-    val searchSpec = search.spec(stringResource(SettingsRes.string.settings_search), fieldModifier = searchField, clearOnCollapse = true, margin = Spacing.lg) {
+    val searchSpec = search.spec(stringResource(SettingsRes.string.settings_search), fieldModifier = searchField, clearOnCollapse = true, margin = if (multiPane) Spacing.sm else Spacing.lg) {
         // why: the results are this view's content, a list of rows to pick from, so it scrolls like a page
         Column(Modifier.verticalScroll(rememberScrollState()).padding(horizontal = if (multiPane) 0.dp else (margin - GroupInset).coerceAtLeast(0.dp), vertical = Spacing.sm)) {
             SettingsSearchResults(search.query, pick)
@@ -202,13 +195,14 @@ fun SettingsScreen(
                 info = window,
                 backOnTwoPanes = from != null,
                 cardGap = Spacing.sm,
+                listOnChrome = true,
                 list = { pane ->
                     Column(Modifier.fillMaxSize().barScroll(scroll)) {
-                        AppBar(title, onBack, search = searchSpec, scroll = scroll, container = MaterialTheme.colorScheme.surface) {
+                        AppBar(title, onBack, search = searchSpec, scroll = scroll, container = if (pane.twoPane) MaterialTheme.colorScheme.surfaceContainer else MaterialTheme.colorScheme.surface) {
                             // why: the bar leaves its actions half the margin; with none the field ends as far from the edge as it starts
                             Spacer(Modifier.width(Spacing.sm))
                         }
-                        CategoryList(category.takeIf { pane.twoPane }, listScroll, maxOf(Spacing.lg, pane.handleReach)) { c ->
+                        CategoryList(category.takeIf { pane.twoPane }, listScroll, if (pane.twoPane) maxOf(Spacing.sm, pane.handleReach) else Spacing.lg) { c ->
                             if (c != category || !pane.twoPane) onSection(c.sections.first())
                         }
                     }
@@ -279,63 +273,30 @@ private val SettingsPaneAnchors = listOf(
     PaneExpansionAnchor.Offset.fromStart(Sizes.settingsNav + 80.dp),
 )
 
-/** The categories, one segmented group each; only a screen reader hears the groups' names. [picked] is the one beside the list; null when the list has the window to itself. [end] clears the pane's handle. */
+/** The categories with a line on what each holds, one segmented group each; only a screen reader hears the groups' names. [picked] is the one beside the list; null when the list has the window to itself. [end] clears the pane's handle. */
 @Composable
-private fun CategoryList(picked: SettingsCategory?, scroll: ScrollState, end: Dp, onPick: (SettingsCategory) -> Unit) {
-    // why: opening the list puts the focus on its first item, which must not lay that item's tooltip over the search bar; a person who moves by keyboard gets it
-    var keyboard by remember { mutableStateOf(false) }
-    Box(
-        Modifier.fillMaxSize().onPreviewKeyEvent {
-            keyboard = true
-            false
-        },
-    ) {
-        Column(Modifier.fillMaxSize().verticalScroll(scroll).padding(start = Spacing.lg, top = Spacing.sm, end = end, bottom = Spacing.lg), Arrangement.spacedBy(Spacing.md)) {
-            CategoryGroup.entries.forEach { group ->
-                // why: a radio's place in its group is counted from the node right above it, which is the named group
-                SectionGroup(if (picked == null) Modifier else Modifier.selectableGroup(), stringResource(group.title)) {
-                    SettingsCategory.entries.filter { it.group == group }.forEach { c ->
-                        // why: a list with the window to itself has the room to say what a category holds, so a setting is found without opening them all
-                        if (picked == null) SectionButton(stringResource(c.title), c.icon, { onPick(c) }, stringResource(c.hint)) else CategoryItem(c, c == picked, keyboard) { onPick(c) }
-                    }
+private fun CategoryList(picked: SettingsCategory?, scroll: ScrollState, end: Dp, onPick: (SettingsCategory) -> Unit) = Box(Modifier.fillMaxSize()) {
+    // why: beside a page the list stands on the window's own background, so it needs no card's inset
+    val start = if (picked == null) Spacing.lg else Spacing.sm
+    Column(Modifier.fillMaxSize().verticalScroll(scroll).padding(start = start, top = Spacing.sm, end = end, bottom = Spacing.lg), Arrangement.spacedBy(Spacing.lg)) {
+        CategoryGroup.entries.forEach { group ->
+            // why: a radio's place in its group is counted from the node right above it, which is the named group
+            SectionGroup(group.tone, if (picked == null) Modifier else Modifier.selectableGroup(), stringResource(group.title)) {
+                SettingsCategory.entries.filter { it.group == group }.forEach { c ->
+                    val title = stringResource(c.title)
+                    val hint = stringResource(c.hint)
+                    if (picked == null) SectionButton(title, c.icon, { onPick(c) }, hint) else SectionItem(title, c.icon, c == picked, { onPick(c) }, hint)
                 }
             }
         }
-        ListScrollbar(scroll, Modifier.align(Alignment.CenterEnd).fillMaxHeight())
     }
+    ListScrollbar(scroll, Modifier.align(Alignment.CenterEnd).fillMaxHeight())
 }
 
-// why: beside a page the list shows names alone, so a hover, the keyboard's focus or a long press shows it
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-private fun CategoryItem(category: SettingsCategory, open: Boolean, keyboard: Boolean, onClick: () -> Unit) {
-    val title = stringResource(category.title)
-    val hint = stringResource(category.hint)
-    val tip = rememberTooltipState()
-    var focused by remember { mutableStateOf(false) }
-    var pointed by remember { mutableStateOf(false) }
-    // why: the page beside the list shows what the open category holds, and a click leaves the focus on it: its tooltip would stay over its neighbour and take the click meant for it. Turning the box's input off instead builds the item anew in the middle of a press, and the click is lost
-    SideEffect(open, tip.isVisible) { if (open || (focused && !keyboard && !pointed)) tip.dismiss() }
-    TooltipBox(
-        positionProvider = TooltipDefaults.rememberTooltipPositionProvider(TooltipAnchorPosition.Above),
-        tooltip = { PlainTooltip { Text(hint) } },
-        state = tip,
-        modifier = Modifier.onFocusChanged { focused = it.hasFocus }.onPointed { pointed = it },
-    ) {
-        SectionItem(title, category.icon, open, onClick, description = "$title, $hint")
+private val CategoryGroup.tone: SectionTone
+    get() = when (this) {
+        CategoryGroup.APP -> SectionTone.PRIMARY
+        CategoryGroup.CONTENT -> SectionTone.TERTIARY
+        CategoryGroup.DATA -> SectionTone.SECONDARY
+        CategoryGroup.SAFETY -> SectionTone.NEUTRAL
     }
-}
-
-/** Says whether a mouse rests on this or a finger holds it. */
-private fun Modifier.onPointed(change: (Boolean) -> Unit): Modifier = pointerInput(Unit) {
-    awaitPointerEventScope {
-        while (true) {
-            val event = awaitPointerEvent(PointerEventPass.Initial)
-            when (event.type) {
-                PointerEventType.Enter, PointerEventType.Press -> change(true)
-                PointerEventType.Exit -> change(false)
-                PointerEventType.Release -> change(event.changes.any { it.type == PointerType.Mouse })
-            }
-        }
-    }
-}
