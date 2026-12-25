@@ -127,6 +127,7 @@ echo "$red_sha256  $data/tmp/red.mp4" | shasum -a 256 -c -
 play proof-colour "$data/tmp/red.mp4" -proof-colour
 for look in plain corrected; do
     said proof-colour "^look: $look"
+    grep -q "^look: $look" "$out/proof-colour.log" || { echo "proof.sh: the red clip never came to its $look picture" >&2; tail -n 40 "$out/proof-colour.log" "$out/proof-colour.err" >&2; exit 1; }
     xcrun simctl io "$udid" screenshot "$out/proof-colour-$look.png"
     bitmap "$out/proof-colour-$look.png" "$out/$look.bmp"
 done

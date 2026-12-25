@@ -4,8 +4,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.RenderEffect
 import androidx.compose.ui.graphics.asComposeRenderEffect
 import androidx.compose.ui.graphics.graphicsLayer
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.SRGB_CHAIN
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.concurrent.newLock
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.mpv.SRGB_CHAIN
 import org.jetbrains.skia.ImageFilter
 import org.jetbrains.skia.RuntimeEffect
 import org.jetbrains.skia.RuntimeShaderBuilder
