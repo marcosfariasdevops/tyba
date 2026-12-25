@@ -79,6 +79,45 @@ class TunnelControlTest {
         assertEquals(listOf("a", "a"), tunnel.started)
     }
 
+    @Test fun `a tunnel that is up and gets its sockets back does not start again after a pause, and one that does not starts anew`() = runBlocking {
+        val tunnel = FakeTunnel()
+        val lib = lib(tunnel)
+        lib.tunnelControl.importServer("a.conf", conf("a.example"))
+        lib.prefs.set(TunnelOnPref, true)
+        lib.tunnelControl.reach { it == TunnelState.Up("a") }
+        val before = lib.tunnelControl.restartsAsked
+
+        lib.tunnelControl.goOn { true }
+        assertEquals(before, lib.tunnelControl.restartsAsked)
+
+        lib.tunnelControl.goOn { false }
+        withTimeout(10_000) { while (tunnel.started.size < 2) delay(10) }
+        lib.tunnelControl.reach { it == TunnelState.Up("a") }
+        assertEquals(listOf("a", "a"), tunnel.started)
+    }
+
+    // why: the time a suspended app loses can end a start by itself, and then no tunnel runs whose sockets could open again
+    @Test fun `a tunnel that failed starts again after a pause`() = runBlocking {
+        val tunnel = FakeTunnel().also { it.failNext = true }
+        val lib = lib(tunnel)
+        lib.tunnelControl.importServer("a.conf", conf("a.example"))
+        lib.prefs.set(TunnelOnPref, true)
+        lib.tunnelControl.reach { it is TunnelState.Failed }
+
+        lib.tunnelControl.goOn { true }
+
+        assertEquals(TunnelState.Up("a"), lib.tunnelControl.reach { it is TunnelState.Up })
+    }
+
+    @Test fun `a pause changes nothing while the tunnel is off`() = runBlocking {
+        val lib = lib(FakeTunnel())
+        val before = lib.tunnelControl.restartsAsked
+
+        lib.tunnelControl.goOn { error("no tunnel runs") }
+
+        assertEquals(before, lib.tunnelControl.restartsAsked)
+    }
+
     @Test fun `a start that fails is Failed with no port`() = runBlocking {
         val tunnel = FakeTunnel().also { it.failNext = true }
         val lib = lib(tunnel)
