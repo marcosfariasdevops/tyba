@@ -140,8 +140,7 @@ public data class ContentGate(
      */
     public fun visibility(source: String, rating: ContentRating?, creatorId: String? = null): ContentVisibility {
         val creator = creatorId?.let { creatorRating(source, it) }
-        // why: what nobody rated is what its channel is, not what the most adult channel beside it is
-        val own = if (rating == null) creator ?: effective(source, null) else effective(source, rating)
+        val own = effective(source, rating)
         return contentVisibility(if (creator == null) own else maxOf(own, creator), max, sfwMode, style)
     }
 
