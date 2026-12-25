@@ -120,11 +120,14 @@ private val TelegramPart.shelf: StringResource? get() = when (this) {
 
 /** What the parts of the page draw with: the [state] as the gate leaves it, its [channels], and what a tap does. */
 private class TelegramPageBody(val state: TelegramPageUiState, val channels: List<CreatorRef>, val menu: ItemMenuEvents, val onPick: (TelegramPart) -> Unit, val width: Dp, val onPlay: (PlayItem) -> Unit) {
-    fun of(part: TelegramPart): List<PlayItem> = when (part) {
-        TelegramPart.ALL -> state.shown.items
-        TelegramPart.DOWNLOADED -> state.shown.downloaded
-        else -> state.shown.items.filter { part.holds(it.type) }
-    }
+    fun of(part: TelegramPart): List<PlayItem> = state.shown.of(part)
+}
+
+/** The items that stand in [part]; a channel is not one. */
+private fun KeptFrom.of(part: TelegramPart): List<PlayItem> = when (part) {
+    TelegramPart.ALL -> items
+    TelegramPart.DOWNLOADED -> downloaded
+    else -> items.filter { part.holds(it.type) }
 }
 
 /**
@@ -137,7 +140,9 @@ internal fun TelegramPageScreen(title: String, onSfwOff: () -> Unit, width: Dp, 
     val gate = LocalContentGate.current
     val body = remember(state, width, gate) {
         val words = state.query.words()
-        val channels = state.shelf?.channels.orEmpty().filter { gate.shows(TELEGRAM_SOURCE, gate.creatorRating(TELEGRAM_SOURCE, it.id)) && words.allIn(it.name) }
+        val channels = state.shelf?.channels.orEmpty().filter { gate.shows(TELEGRAM_SOURCE, gate.creatorRating(TELEGRAM_SOURCE, it.id)) && words.allIn(it.name) }.let { found ->
+            if (state.sort == MediaSort.RECENT) found else found.sortedBy { it.name.lowercase() }
+        }
         TelegramPageBody(state.copy(shown = state.shown.filter { gate.visibility(it.source, it.contentRating, it.creatorId) != ContentVisibility.HIDE }), channels, viewModel.menu, viewModel::pick, width, onPlay)
     }
     val shelf = state.shelf
@@ -162,15 +167,16 @@ internal fun TelegramPageScreen(title: String, onSfwOff: () -> Unit, width: Dp, 
             when {
                 shelf == null || kept == null -> Unit
                 nothing -> NothingFrom(shelf.connected)
-                else -> TelegramPartContent(body, shelf, gate.emptied(shelf, kept), onSfwOff) { viewModel.search("") }
+                else -> TelegramPartContent(body, shelf, gate.emptied(state.part, shelf, kept), onSfwOff) { viewModel.search("") }
             }
         }
     }
 }
 
-/** What of the app's settings hides all of the channels and of what is [kept], if that is why nothing shows. */
-private fun ContentGate.emptied(shelf: TelegramShelf, kept: KeptFrom): HiddenBy? {
-    val rows = kept.items.map { it.contentRating to it.creatorId } + shelf.channels.map { creatorRating(TELEGRAM_SOURCE, it.id) to it.id }
+/** What of the app's settings hides all that [part] has of the channels and of what is [kept], if that is why it shows nothing. */
+private fun ContentGate.emptied(part: TelegramPart, shelf: TelegramShelf, kept: KeptFrom): HiddenBy? {
+    val channels = if (part == TelegramPart.ALL || part == TelegramPart.CHANNELS) shelf.channels else emptyList()
+    val rows = kept.of(part).map { it.contentRating to it.creatorId } + channels.map { creatorRating(TELEGRAM_SOURCE, it.id) to it.id }
     return emptiedBy(rows, { TELEGRAM_SOURCE }, { it.first }, { it.second })
 }
 
@@ -288,7 +294,7 @@ private fun Songs(body: TelegramPageBody, songs: List<PlayItem>) {
         LazyColumn(Modifier.fillMaxSize().testTag("telegram-songs"), state, contentPadding = PaddingValues(bottom = Spacing.lg)) {
             items(songs, key = { it.rowKey }) { song ->
                 val ui = remember(song, body.state.statuses) { body.state.statuses.of(song) }
-                SongRow(ui, body.menu, LocalGridMargin.current, paneSizeClass(body.width).atLeastMedium, liked = false, LocalPlayingNow.current.holds(song), { body.onPlay(song) })
+                SongRow(ui, body.menu, LocalGridMargin.current, paneSizeClass(body.width).atLeastMedium, liked = song.itemId in body.state.shown.liked, LocalPlayingNow.current.holds(song), { body.onPlay(song) })
             }
         }
         ListScrollbar(state, Modifier.align(Alignment.CenterEnd).fillMaxHeight())

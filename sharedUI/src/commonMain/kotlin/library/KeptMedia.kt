@@ -111,24 +111,25 @@ private class KeptRows(playlists: List<PlaylistSummary>, entries: List<PlaylistE
     private val DownloadEntry.keptAt: Long get() = completedAtMillis ?: createdAtMillis
 }
 
-/** What the user keeps from one source, whatever its type (docs/library.md): [items] once each, the last kept first, and those of them [downloaded]. */
+/** What the user keeps from one source, whatever its type (docs/library.md): [items] once each, the last kept first, those of them [downloaded], and the ids of those [liked]. */
 @Immutable
-internal data class KeptFrom(val items: List<PlayItem> = emptyList(), val downloaded: List<PlayItem> = emptyList()) {
+internal data class KeptFrom(val items: List<PlayItem> = emptyList(), val downloaded: List<PlayItem> = emptyList(), val liked: Set<String> = emptySet()) {
     /** These with only what [keeps] takes. */
-    fun filter(keeps: (PlayItem) -> Boolean): KeptFrom = KeptFrom(items.filter(keeps), downloaded.filter(keeps))
+    fun filter(keeps: (PlayItem) -> Boolean): KeptFrom = copy(items = items.filter(keeps), downloaded = downloaded.filter(keeps))
 
     /** These with only what holds every word of [query], in the order of [sort]. */
     fun viewed(query: String, sort: MediaSort): KeptFrom {
         val words = query.words()
         fun List<PlayItem>.view() = filter { words.allIn(it.title, it.creatorName) }.sorted(sort, { it.title }, { it.creatorName })
-        return KeptFrom(items.view(), downloaded.view())
+        return copy(items = items.view(), downloaded = downloaded.view())
     }
 }
 
 /** What is kept from [source] among the user's [playlists] with their [entries] and the [downloads]; a card of a series is no item. */
 internal fun keptFrom(source: String, playlists: List<PlaylistSummary>, entries: List<PlaylistEntry>, downloads: List<DownloadEntry>): KeptFrom {
     val rows = KeptRows(playlists, entries, downloads) { it.source == source && it.itemKind == ItemKind.MEDIA }
-    return KeptFrom(rows.all, rows.downloaded.map { it.toPlayItem() })
+    val likes = playlists.filter { it.playlist.builtin == BuiltinPlaylist.LIKED }.mapTo(HashSet()) { it.playlist.id }
+    return KeptFrom(rows.all, rows.downloaded.map { it.toPlayItem() }, rows.listed.filter { it.playlistId in likes }.mapTo(HashSet()) { it.itemId })
 }
 
 /** What [family] has among the user's [playlists] with their [entries], the [downloads], the [history] (newest first) and the [subscriptions]. */
