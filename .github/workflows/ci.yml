@@ -141,6 +141,17 @@ jobs:
           else
             sh scripts/ci/affected-test.sh
           fi
+      # why: Gradle does not know this module; Go fetches the version its go.mod names, checked against Go's checksum database
+      - name: tunnel
+        continue-on-error: ${{ env.FIXED_COMMIT != '' }}
+        env:
+          BASE_REF: ${{ inputs.base-ref || github.base_ref }}
+        run: |
+          if [ -n "$BASE_REF" ] && git diff --quiet "origin/$BASE_REF...HEAD" -- iosApp/tunnel scripts/ios/tunnel.sh; then
+            echo "tunnel.sh: nothing it reads changed, skipped"
+          else
+            sh scripts/ios/tunnel.sh test
+          fi
       # why: the required check's own verdict, which must never pass a job that was skipped or cancelled with work to do (#1505)
       - name: gate-test
         run: sh scripts/ci/gate-test.sh

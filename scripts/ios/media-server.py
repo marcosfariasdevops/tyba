@@ -1,4 +1,4 @@
-"""The server of downloads-proof.sh: serves over TLS a video and an audio file, both fragmented MP4, and manifests of their fragments.
+"""The server of downloads-proof.sh and tunnel-proof.sh: serves over TLS a video and an audio file, both fragmented MP4, and manifests of their fragments.
 
 /master.m3u8 (HLS) and /manifest.mpd (DASH) name them by byte range, as many sites do; /hole.m3u8 names a segment that is not there.
 /counted.mpd gives its segments a length and no list, so a player counts them, and asks for one more than there are.
@@ -9,6 +9,7 @@ Usage: python3 -I media-server.py <port> <certificate> <key> <video> <audio>
 
 import http.server
 import re
+import socketserver
 import ssl
 import struct
 import sys
@@ -17,12 +18,20 @@ import time
 MIB = 1024 * 1024
 WHOLE_MIB = 512
 SLOW_MIB = 30
+# how long the two files last
+SECONDS = 2.06
 MASTER = """#EXTM3U
 #EXT-X-VERSION:7
 #EXT-X-MEDIA:TYPE=AUDIO,GROUP-ID="a",NAME="a",DEFAULT=YES,URI="audio.m3u8"
 #EXT-X-STREAM-INF:BANDWIDTH=200000,RESOLUTION=320x240,AUDIO="a"
 video.m3u8
 """
+
+
+class Server(http.server.ThreadingHTTPServer):
+    def server_bind(self):
+        # why: http.server looks this machine's own name up here, which took over 10 s on a runner, and serves nobody meanwhile
+        socketserver.TCPServer.server_bind(self)
 
 
 def fragments(data):
@@ -42,10 +51,10 @@ def fragments(data):
 
 def playlist(name, data, hole=False):
     header, found = fragments(data)
-    # why: the exact lengths do not matter to FFmpeg, which takes the times from the fragments
+    # why: a player takes the times from the fragments, but the whole length from the sum of these
     lines = ["#EXTM3U", "#EXT-X-VERSION:7", "#EXT-X-TARGETDURATION:1", "#EXT-X-PLAYLIST-TYPE:VOD", f'#EXT-X-MAP:URI="{name}",BYTERANGE="{header}@0"']
     for number, (start, end) in enumerate(found):
-        lines += ["#EXTINF:0.3,"]
+        lines += [f"#EXTINF:{SECONDS / len(found):.4f},"]
         lines += ["gone.mp4"] if hole and number == 2 else [f"#EXT-X-BYTERANGE:{end - start}@{start}", name]
     return "\n".join([*lines, "#EXT-X-ENDLIST", ""]).encode()
 
@@ -102,7 +111,7 @@ def main():
             if self.path == "/slow":
                 self.send_slow()
                 return
-            data = files.get(self.path.lstrip("/"))
+            data = files.get(self.path.partition("?")[0].lstrip("/"))
             if data is None:
                 self.send_error(404)
                 return
@@ -146,7 +155,7 @@ def main():
         def log_message(self, form, *args):
             print(form % args, self.headers.get("Range") if self.headers else "", flush=True)
 
-    server = http.server.ThreadingHTTPServer(("127.0.0.1", int(port)), Media)
+    server = Server(("127.0.0.1", int(port)), Media)
     tls = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
     tls.minimum_version = ssl.TLSVersion.TLSv1_2
     tls.load_cert_chain(certificate, key)

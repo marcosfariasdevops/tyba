@@ -7,7 +7,7 @@ set -eu
 cd "$(dirname "$0")/../.."
 
 # why: one pattern list, shared with scripts/dev/tdd-worktree.sh by hand: keep them equal
-allowed='(^|/)src/[A-Za-z]*[Tt]est/|(^|/)src/test/|Test\.kt$|(^|/)testing/|(^|/)tests?/|(^|/)test_[^/]*\.py$|^config/coverage/|^baselineprofile/|^\.agents/skills/verify-tyba/'
+allowed='(^|/)src/[A-Za-z]*[Tt]est/|(^|/)src/test/|Test\.kt$|_test\.go$|(^|/)testing/|(^|/)tests?/|(^|/)test_[^/]*\.py$|^config/coverage/|^baselineprofile/|^\.agents/skills/verify-tyba/'
 
 bad=0
 for sha in $(git rev-list --no-merges "$1"); do
