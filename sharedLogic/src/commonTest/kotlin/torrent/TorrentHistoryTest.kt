@@ -138,6 +138,7 @@ class TorrentHistoryTest {
         val other = seriesSpeedPref(SeriesKey(TORRENT_SOURCE, "b".repeat(40)))
         listOf<suspend (PlayItem) -> Unit>(
             { here.history.remove(it.source, it.itemId) },
+            { here.history.markUnwatched(it.source, it.itemId) },
             { episode ->
                 val row = assertNotNull(here.db.history().get(episode.source, episode.itemId))
                 here.db.history().upsert(row.copy(lastWatchedAtMillis = 0))

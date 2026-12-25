@@ -309,11 +309,15 @@ class TorrentPlaybackTest {
         val (first, second) = graph.seriesRepository.sectionEntries(TORRENT_SOURCE, link.id, section.id, null).items.map { it.toPlayItem(TORRENT_SOURCE) }
         val scope = CoroutineScope(threads.dispatcher + Job())
         threads.run {
-            val controller = PlayerController(graph, FakeEngine(), scope)
+            val player = FakeEngine()
+            val controller = PlayerController(graph, player, scope)
             controller.open(first)
             controller.nowPlaying.first { it?.arriving != null }
+            // A headset only skips once the engine is told that it can
+            player.navigationFlow.first { it == (false to true) }
             val next = launch { controller.next() }
             controller.nowPlaying.first { it?.item?.itemId == second.itemId && it.arriving != null }
+            player.navigationFlow.first { it == (true to false) }
             next.cancel()
             val previous = launch { controller.previous() }
             controller.nowPlaying.first { it?.item?.itemId == first.itemId && it.arriving != null }

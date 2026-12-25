@@ -160,9 +160,9 @@ class TorrentDownloadsTest {
         running.cancelAndJoin()
         val base = fileBase(assertNotNull(row()))
         listOf("part", "sub.part", "0.pt.srt", "1.srt").forEach { files.write(folder / "a" / "$base.$it") { writeUtf8("x") } }
-        files.write(folder / "a" / "other.srt") { writeUtf8("x") }
+        listOf("$base.jpg", "$base.nfo", "$base.pt.srt", "other.srt").forEach { files.write(folder / "a" / it) { writeUtf8("x") } }
         manager.cancel(TORRENT_SOURCE, item().itemId)
-        assertEquals(listOf("other.srt"), written())
+        assertEquals(listOf("jpg", "nfo", "other.srt", "pt.srt"), written().sorted())
     }
 
     @Test fun deletingADownloadEndsItsSharingAlone() = test {
