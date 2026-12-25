@@ -105,7 +105,7 @@ public class NetworkPreferences(
      */
     public suspend fun setProxy(proxy: ProxySetting?): SecretFailure? {
         // why: asked outside the transaction, so a keyring prompt on the first use of the vault key does not hold the database writer
-        if (!proxy?.password.isNullOrEmpty()) prefs.secrets.refusal(ProxyPasswordPref.key)?.let { return it }
+        if (!proxy?.user.isNullOrEmpty() || !proxy?.password.isNullOrEmpty()) prefs.secrets.refusal(ProxyPasswordPref.key)?.let { return it }
         return secretRefusal {
             prefs.atOnce {
                 prefs.set(ProxyPref, proxy)
