@@ -24,6 +24,7 @@ import platform.CoreMedia.CMVideoDimensions
 import platform.CoreMedia.kCMTimeNegativeInfinity
 import platform.CoreMedia.kCMTimePositiveInfinity
 import platform.Foundation.NSError
+import platform.UIKit.UIApplication
 import platform.UIKit.UIApplicationDidBecomeActiveNotification
 import platform.darwin.NSObject
 
@@ -55,7 +56,10 @@ internal class FloatingWindow(private val platform: IosPlayerPlatform, private v
 
     init {
         // why: a window that iOS opened by itself stays open when the app returns, and one is closed only once the app is active
-        onEvery(UIApplicationDidBecomeActiveNotification) { if (openedByLeaving) close() }
+        onEvery(UIApplicationDidBecomeActiveNotification) {
+            say("active left=$openedByLeaving open=$open")
+            if (openedByLeaving) close()
+        }
     }
 
     val open: Boolean get() = window?.pictureInPictureActive == true
@@ -95,6 +99,7 @@ internal class FloatingWindow(private val platform: IosPlayerPlatform, private v
     private fun paused(state: EngineState) = !(state.playWhenReady ?: state.playing)
 
     override fun pictureInPictureControllerWillStartPictureInPicture(pictureInPictureController: AVPictureInPictureController) {
+        say("willStart")
         keepsPlaying = false
         closesOnceOpen = false
         openedByLeaving = !byButton
@@ -118,17 +123,24 @@ internal class FloatingWindow(private val platform: IosPlayerPlatform, private v
         pictureInPictureController: AVPictureInPictureController,
         restoreUserInterfaceForPictureInPictureStopWithCompletionHandler: (Boolean) -> Unit,
     ) {
+        say("restore")
         keepsPlaying = true
         restoreUserInterfaceForPictureInPictureStopWithCompletionHandler(true)
     }
 
     override fun pictureInPictureControllerDidStopPictureInPicture(pictureInPictureController: AVPictureInPictureController) {
+        say("didStop keeps=$keepsPlaying")
         openedByLeaving = false
         platform.port.floating(false)
         if (!keepsPlaying) controls.setPlaying(false)
     }
 
-    override fun pictureInPictureController(pictureInPictureController: AVPictureInPictureController, setPlaying: Boolean) = controls.setPlaying(setPlaying)
+    override fun pictureInPictureController(pictureInPictureController: AVPictureInPictureController, setPlaying: Boolean) {
+        say("setPlaying $setPlaying")
+        controls.setPlaying(setPlaying)
+    }
+
+    private fun say(what: String) = println("pip: $what state=${UIApplication.sharedApplication.applicationState}")
 
     override fun pictureInPictureControllerIsPlaybackPaused(pictureInPictureController: AVPictureInPictureController): Boolean = paused(state)
 

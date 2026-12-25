@@ -50,6 +50,9 @@ private struct ComposeScreen: UIViewControllerRepresentable {
         if let flag = arguments.firstIndex(of: "-proof-floating"), flag + 1 < arguments.count {
             return MainViewControllerKt.FloatingProofViewController(url: arguments[flag + 1])
         }
+        if arguments.contains("-proof-buffers") {
+            return BuffersScreen()
+        }
         if let flag = arguments.firstIndex(of: "-proof-control"), flag + 1 < arguments.count {
             return ControlScreen(url: URL(fileURLWithPath: arguments[flag + 1]))
         }
@@ -117,5 +120,62 @@ private final class ControlScreen: UIViewController, AVPictureInPictureControlle
         super.viewDidLayoutSubviews()
         picture?.frame = view.bounds
     }
+}
+#endif
+
+#if DEBUG && targetEnvironment(simulator)
+/// Plain orange sample buffers in a picture-in-picture window, to compare with (trial only).
+private final class BuffersScreen: UIViewController, AVPictureInPictureControllerDelegate, AVPictureInPictureSampleBufferPlaybackDelegate {
+    private let layer = AVSampleBufferDisplayLayer()
+    private var window: AVPictureInPictureController?
+    private var pool: CVPixelBufferPool?
+    private var made = 0
+
+    override func viewDidLoad() {
+        super.viewDidLoad()
+        try? AVAudioSession.sharedInstance().setCategory(.playback)
+        try? AVAudioSession.sharedInstance().setActive(true)
+        let attributes: [CFString: Any] = [kCVPixelBufferPixelFormatTypeKey: kCVPixelFormatType_32BGRA, kCVPixelBufferWidthKey: 320, kCVPixelBufferHeightKey: 240, kCVPixelBufferIOSurfacePropertiesKey: [:] as CFDictionary]
+        CVPixelBufferPoolCreate(nil, nil, attributes as CFDictionary, &pool)
+        view.layer.addSublayer(layer)
+        let source = AVPictureInPictureController.ContentSource(sampleBufferDisplayLayer: layer, playbackDelegate: self)
+        window = AVPictureInPictureController(contentSource: source)
+        window?.delegate = self
+        window?.canStartPictureInPictureAutomaticallyFromInline = true
+        Timer.scheduledTimer(withTimeInterval: 0.04, repeats: true) { [weak self] _ in self?.send() }
+    }
+
+    private func send() {
+        var buffer: CVPixelBuffer?
+        guard let pool, CVPixelBufferPoolCreatePixelBuffer(nil, pool, &buffer) == kCVReturnSuccess, let buffer else { return }
+        CVPixelBufferLockBaseAddress(buffer, [])
+        let base = CVPixelBufferGetBaseAddress(buffer)!.assumingMemoryBound(to: UInt8.self)
+        let bytes = CVPixelBufferGetBytesPerRow(buffer)
+        for y in 0..<240 { for x in 0..<320 { let at = y * bytes + x * 4; base[at] = 0; base[at + 1] = 180; base[at + 2] = 255; base[at + 3] = 255 } }
+        CVPixelBufferUnlockBaseAddress(buffer, [])
+        var format: CMVideoFormatDescription?
+        CMVideoFormatDescriptionCreateForImageBuffer(allocator: nil, imageBuffer: buffer, formatDescriptionOut: &format)
+        var timing = CMSampleTimingInfo(duration: .invalid, presentationTimeStamp: CMClockGetTime(CMClockGetHostTimeClock()), decodeTimeStamp: .invalid)
+        var sample: CMSampleBuffer?
+        CMSampleBufferCreateReadyWithImageBuffer(allocator: nil, imageBuffer: buffer, formatDescription: format!, sampleTiming: &timing, sampleBufferOut: &sample)
+        guard let sample else { return }
+        let attachments = CMSampleBufferGetSampleAttachmentsArray(sample, createIfNecessary: true)!
+        let first = unsafeBitCast(CFArrayGetValueAtIndex(attachments, 0), to: CFMutableDictionary.self)
+        CFDictionarySetValue(first, Unmanaged.passUnretained(kCMSampleAttachmentKey_DisplayImmediately).toOpaque(), Unmanaged.passUnretained(kCFBooleanTrue).toOpaque())
+        layer.enqueue(sample)
+        made += 1
+        if made % 50 == 0 { fputs("control: buffers=\(made) possible=\(window?.isPictureInPicturePossible ?? false) open=\(window?.isPictureInPictureActive ?? false) status=\(layer.status.rawValue)\n", stderr) }
+    }
+
+    override func viewDidLayoutSubviews() {
+        super.viewDidLayoutSubviews()
+        layer.frame = view.bounds
+    }
+
+    func pictureInPictureController(_ controller: AVPictureInPictureController, setPlaying playing: Bool) {}
+    func pictureInPictureControllerTimeRangeForPlayback(_ controller: AVPictureInPictureController) -> CMTimeRange { CMTimeRange(start: .negativeInfinity, duration: .positiveInfinity) }
+    func pictureInPictureControllerIsPlaybackPaused(_ controller: AVPictureInPictureController) -> Bool { false }
+    func pictureInPictureController(_ controller: AVPictureInPictureController, didTransitionToRenderSize size: CMVideoDimensions) {}
+    func pictureInPictureController(_ controller: AVPictureInPictureController, skipByInterval interval: CMTime, completion: @escaping () -> Void) { completion() }
 }
 #endif

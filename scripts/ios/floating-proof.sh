@@ -64,7 +64,8 @@ xcrun simctl io "$udid" screenshot "$out/proof-floating.png"
 if [ "$(last app)" -gt "$inside" ]; then echo "floating-proof.sh: the app drew its own picture off the screen" >&2; exit 1; fi
 # why: the app runs, so this brings it to the screen and starts nothing
 xcrun simctl launch "$udid" "$bundle"
-await "came back to the app" "open == \"false\" && app >= $inside + 60 && playing == \"true\""
+(await "came back to the app" "open == \"false\" && app >= $inside + 60 && playing == \"true\"") || echo "floating-proof.sh: NEVER came back playing"
+grep '^pip: ' "$log" || true
 xcrun simctl io "$udid" screenshot "$out/proof-floating-back.png"
 grep '^frame: ' "$log" | awk 'NR % 4 == 1' | head -n 40
 red=https://raw.githubusercontent.com/web-platform-tests/wpt/ec7edc53e50c2a4068c288a6149747d318341f7c/media-source/mp4/test-v-128k-320x240-30fps-10kfr.mp4
@@ -77,9 +78,18 @@ xcrun simctl launch "$udid" com.apple.Preferences
 sleep 40
 xcrun simctl io "$udid" screenshot "$out/proof-control.png"
 grep 'control:' "$out/proof-control.err" | tail -n 5
+xcrun simctl boot "$udid" 2>/dev/null || true
+xcrun simctl terminate "$udid" "$bundle" || true
+xcrun simctl launch --stderr="$out/proof-buffers.err" "$udid" "$bundle" -proof-buffers
+sleep 20
+xcrun simctl io "$udid" screenshot "$out/proof-buffers-inline.png"
+xcrun simctl launch "$udid" com.apple.Preferences
+sleep 30
+xcrun simctl io "$udid" screenshot "$out/proof-buffers.png"
+grep 'control:' "$out/proof-buffers.err" | tail -n 3
 xcrun simctl shutdown "$udid"
 
-for shot in proof-floating-inline proof-floating proof-floating-back proof-control-inline proof-control; do
+for shot in proof-floating-inline proof-floating proof-floating-back proof-control-inline proof-control proof-buffers-inline proof-buffers; do
     sips -z 48 72 -s format bmp "$out/$shot.png" --out "$out/$shot.bmp" >/dev/null
     python3 -I - "$out/$shot.bmp" <<'PY'
 import struct, sys

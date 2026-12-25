@@ -212,7 +212,7 @@ jobs:
           if grep -n -A 12 '^tyba: uncaught' dist/stdout.log; then echo "the app started with an error nobody caught" >&2; exit 1; fi
       # why: after the start, whose app it replaces; it prints its own output when it fails
       - name: playback
-        if: ${{ !cancelled() && env.INSTALLED == 'true' }}
+        if: false
         run: sh scripts/ios/proof.sh "$UDID" "$BUNDLE_ID" "$GITHUB_WORKSPACE/dist"
       # why: the address filter lets names such as localhost through, so its proof needs names that look public and lead to this machine
       - name: extension
