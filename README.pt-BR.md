@@ -62,6 +62,8 @@ Você também pode baixar o APK direto nas [GitHub Releases](https://github.com/
 
 Baixe `tyba-<versão>-ios.ipa` nas [GitHub Releases](https://github.com/marcosfariasdevops/tyba/releases) e instale pelo computador. O arquivo não é assinado, então use uma ferramenta que o assine com a sua própria conta Apple, como o [iloader](https://github.com/nab138/iloader). O Tyba não está na App Store. Com uma conta Apple gratuita a assinatura dura 7 dias, e instalar de novo a renova.
 
+O [AltStore Classic](https://altstore.io) e o [SideStore](https://sidestore.io) também instalam e atualizam o app: adicione a fonte `https://marcosfariasdevops.github.io/tyba/altstore.json` ou use os botões da [página do projeto](https://marcosfariasdevops.github.io/tyba/pt-br/#ios).
+
 Alguns recursos ainda não existem no iOS: a lista está em [Plataformas](docs/platforms.md).
 
 ### Desktop
