@@ -38,6 +38,7 @@ import platform.MediaPlayer.MPRemoteCommandCenter
 import platform.MediaPlayer.MPRemoteCommandEvent
 import platform.MediaPlayer.MPRemoteCommandHandlerStatusSuccess
 import platform.UIKit.UIApplication
+import platform.UIKit.UIApplicationState
 
 private const val MILLIS = 1000.0
 private const val POSITION_STEP_MILLIS = 5000
@@ -48,8 +49,16 @@ private class WindowControls(private val controller: PlayerController) : Floatin
     override fun seekBy(millis: Long) = controller.seekBy(millis)
 }
 
-/** What iOS and the player tell each other while [controller] plays: calls and headphones, the lock screen's controls, the screen that must stay on. */
-internal class PlaybackSession(private val controller: PlayerController, private val platform: IosPlayerPlatform, private val scope: CoroutineScope) {
+/**
+ * What iOS and the player tell each other while [controller] plays: calls and headphones, the lock screen's controls, the screen that must stay on.
+ * [woken] runs before playback goes on in an app that iOS may have suspended.
+ */
+internal class PlaybackSession(
+    private val controller: PlayerController,
+    private val platform: IosPlayerPlatform,
+    private val scope: CoroutineScope,
+    private val woken: () -> Unit,
+) {
     private var interrupted = false
 
     fun start(prefs: PrefStore, device: DeviceState) {
@@ -83,11 +92,19 @@ internal class PlaybackSession(private val controller: PlayerController, private
             controller.setPlaying(false)
             return
         }
+        wakeOffScreen()
         // why: iOS stopped the sound unit, and mpv does not notice
         platform.reopenSound()
         val options = notification.number(AVAudioSessionInterruptionOptionKey) ?: 0uL
         if (interrupted && (options and AVAudioSessionInterruptionOptionShouldResume) != 0uL) controller.setPlaying(true)
         interrupted = false
+    }
+
+    // why: iOS wakes a suspended app for these with no return to the screen; an app that plays was not suspended, unless it waits for data
+    private fun wakeOffScreen() {
+        val hidden = UIApplication.sharedApplication.applicationState == UIApplicationState.UIApplicationStateBackground
+        val state = controller.engine.state.value
+        if (hidden && (!state.playing || state.buffering)) woken()
     }
 
     private fun lockScreenCommands() = with(MPRemoteCommandCenter.sharedCommandCenter()) {
@@ -101,6 +118,7 @@ internal class PlaybackSession(private val controller: PlayerController, private
 
     private fun MPRemoteCommand.runs(action: (MPRemoteCommandEvent?) -> Unit) {
         addTargetWithHandler { event ->
+            wakeOffScreen()
             action(event)
             MPRemoteCommandHandlerStatusSuccess
         }

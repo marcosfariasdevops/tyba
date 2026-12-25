@@ -95,7 +95,7 @@ internal object KtorSockets : Sockets {
 /** What `select`, which the selector waits with, can watch: descriptors below this number. */
 private const val MAX_DESCRIPTORS = 1024uL
 
-// why: an iOS app starts with 256, and a proxied connection takes three. Raised no further than the selector can watch, so opening one past it fails alone
+// why: an iOS app starts with 256, and a proxied connection takes three, or four through the tunnel. Raised no further than the selector can watch, so opening one past it fails alone
 private fun allowDescriptors() = memScoped {
     val limit = alloc<rlimit>()
     if (getrlimit(RLIMIT_NOFILE, limit.ptr) == 0 && limit.rlim_cur != MAX_DESCRIPTORS) {
