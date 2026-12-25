@@ -8,12 +8,18 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.window.ComposeUIViewController
 import io.gitlab.marcosfariasdev.tyba.extensionapi.StreamKind
 import io.gitlab.marcosfariasdev.tyba.ios.player.IosPlayerPlatform
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.diagnostics.heapProbe
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.DownloadHost
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.AppNetwork
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.MediaSource
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.PlayerEngine
+import io.ktor.client.request.prepareGet
+import io.ktor.client.statement.bodyAsChannel
+import io.ktor.utils.io.readFully
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeout
@@ -27,9 +33,19 @@ import platform.Foundation.NSTemporaryDirectory
 import platform.UIKit.UIViewController
 import kotlin.experimental.ExperimentalNativeApi
 import kotlin.time.Duration.Companion.minutes
+import kotlin.time.Duration.Companion.seconds
 
 /** How long the two files of the proof last, in milliseconds. */
 private val WHOLE = 2_000L..2_150L
+
+private const val PIECE_BYTES = 1024 * 1024
+private const val WHOLE_MEBIBYTES = 512
+
+/** How much memory the app may take, in mebibytes, while nobody reads a body, and while it reads one as fast as it can. */
+private const val MOST_STALLED = 48L
+private const val MOST_HELD = 192L
+
+private val STALL = 5.seconds
 
 /** How many packets a join copies before its download is cancelled. */
 private const val STOP_AFTER = 10
@@ -62,6 +78,7 @@ internal fun downloadsProofScreen(koin: Koin, media: DownloadsProofMedia): UIVie
                 }
             }
             prove("playlist-hole") { proveHole(host, media.server + "/hole.m3u8", out) }
+            prove("whole") { proveBounded(koin.get(), media.server + "/whole") }
             println("proof: done")
         }
     }
@@ -115,3 +132,33 @@ private suspend fun proveHole(host: DownloadHost, url: String, out: Path) {
     check(refusal is IOException && "did not arrive" in refusal.message.orEmpty()) { "gave $refusal" }
     check(!FileSystem.SYSTEM.exists(out)) { "it left a file" }
 }
+
+/** A reader that is behind makes the server wait: neither a pause nor the whole of a large body fills the memory. */
+private suspend fun proveBounded(network: AppNetwork, url: String) = network.httpClient().use { http ->
+    http.prepareGet(url).execute { response ->
+        val body = response.bodyAsChannel()
+        val piece = ByteArray(PIECE_BYTES)
+        val before = residentMebibytes()
+        body.readFully(piece)
+        repeat(STALL.inWholeSeconds.toInt()) {
+            delay(1.seconds)
+            println("proof: holds ${residentMebibytes() - before} MiB after ${it + 1} s")
+        }
+        val stalled = residentMebibytes() - before
+        var most = stalled
+        var mebibytes = 1
+        while (body.awaitContent()) {
+            body.readFully(piece)
+            // why: a mebibyte that went missing or came twice shows here
+            check(piece.first() == mebibytes.toByte() && piece.last() == mebibytes.toByte()) { "mebibyte $mebibytes holds ${piece.first()} to ${piece.last()}" }
+            mebibytes++
+            most = maxOf(most, residentMebibytes() - before)
+        }
+        println("proof: read $mebibytes MiB, held $stalled MiB while it waited and $most MiB at most")
+        check(mebibytes == WHOLE_MEBIBYTES) { "only $mebibytes MiB came" }
+        check(stalled < MOST_STALLED) { "it held $stalled MiB while it waited" }
+        check(most < MOST_HELD) { "it held $most MiB" }
+    }
+}
+
+private fun residentMebibytes(): Long = checkNotNull(heapProbe().read()["rss"]) / 1024

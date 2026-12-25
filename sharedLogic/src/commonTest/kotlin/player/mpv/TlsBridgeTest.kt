@@ -169,8 +169,10 @@ class TlsBridgeTest {
         assertEquals("HTTP/1.1 502 Bad Gateway", bridge { throw IOException("no") }.ask().head.first())
     }
 
-    @Test fun aWholeFilmAtOnceIsRefused() = runTest {
-        assertEquals("HTTP/1.1 502 Bad Gateway", bridge { respond(ByteReadChannel("x"), headers = headersOf(HttpHeaders.ContentLength, "300000000")) }.ask(RANGE).head.first())
+    @Test fun aWholeFilmAtOnceComesThrough() = runTest {
+        val answer = bridge { respond(ByteReadChannel("x"), headers = headersOf(HttpHeaders.ContentLength, "300000000")) }.ask(RANGE)
+        assertEquals("HTTP/1.1 200 OK", answer.head.first())
+        assertEquals("x", answer.text)
     }
 
     @Test fun theHeadersOfTheItemWinPerAddress() = runTest {

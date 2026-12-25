@@ -44,10 +44,6 @@ private const val START_BYTES = 4096
 // why: a long video on demand lists thousands of segments, each with a signed address of a kilobyte or two
 private const val MAX_MANIFEST_BYTES = 32L * 1024 * 1024
 
-// why: Ktor on NSURLSession holds what the player has not read yet in memory. Requests are bounded, so only a server that ignores that
-// can send a whole film at once, which would end the app
-private const val MAX_WHOLE_BYTES = 256L * 1024 * 1024
-
 private val HOP_HEADERS = setOf("connection", "keep-alive", "proxy-authenticate", "proxy-authorization", "proxy-connection", "te", "trailer", "transfer-encoding", "upgrade")
 private val DROPPED_FROM_REQUEST = HOP_HEADERS + setOf("host", "accept-encoding")
 private val DROPPED_FROM_ANSWER = HOP_HEADERS + setOf("content-length", "location", "set-cookie")
@@ -142,7 +138,6 @@ internal class TlsBridge(private val http: HttpClient, private val headersFor: (
 
                     else -> {
                         val length = response.contentLength()
-                        if (length != null && length > MAX_WHOLE_BYTES) throw IOException("The server sends only the whole file")
                         responded = true
                         to.writeHead(headOf(response, response.status, length))
                         to.copyOf(start, body, chunked = length == null)

@@ -1,7 +1,8 @@
 """The server of downloads-proof.sh: serves over TLS a video and an audio file, both fragmented MP4, and manifests of their fragments.
 
 /master.m3u8 (HLS) and /manifest.mpd (DASH) name them by byte range, as many sites do; /hole.m3u8 names a segment that is not there.
-/counted.mpd gives its segments a length and no list, so a player counts them, and asks for one more than there are. Prints a line for each request.
+/counted.mpd gives its segments a length and no list, so a player counts them, and asks for one more than there are.
+/whole is 512 MiB, and comes whole whatever range is asked for; every byte of its first mebibyte is 0, of its second 1, and so on. Prints a line for each request.
 Usage: python3 -I media-server.py <port> <certificate> <key> <video> <audio>
 """
 
@@ -10,7 +11,10 @@ import re
 import ssl
 import struct
 import sys
+import time
 
+MIB = 1024 * 1024
+WHOLE_MIB = 512
 MASTER = """#EXTM3U
 #EXT-X-VERSION:7
 #EXT-X-MEDIA:TYPE=AUDIO,GROUP-ID="a",NAME="a",DEFAULT=YES,URI="audio.m3u8"
@@ -90,6 +94,9 @@ def main():
 
     class Media(http.server.BaseHTTPRequestHandler):
         def do_GET(self):
+            if self.path == "/whole":
+                self.send_whole()
+                return
             data = files.get(self.path.lstrip("/"))
             if data is None:
                 self.send_error(404)
@@ -105,6 +112,15 @@ def main():
             self.send_header("Content-Length", str(len(data)))
             self.end_headers()
             self.wfile.write(data)
+
+        def send_whole(self):
+            self.send_response(200)
+            self.send_header("Content-Length", str(WHOLE_MIB * MIB))
+            self.end_headers()
+            for number in range(WHOLE_MIB):
+                self.wfile.write(bytes([number % 256]) * MIB)
+                # why: as fast as a very good phone network; this machine alone would send 100 MiB before iOS heard that it should wait
+                time.sleep(0.01)
 
         def log_message(self, form, *args):
             print(form % args, self.headers.get("Range") if self.headers else "", flush=True)
