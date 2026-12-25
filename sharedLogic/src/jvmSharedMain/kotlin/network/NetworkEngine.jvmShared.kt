@@ -143,7 +143,7 @@ public class OkHttpNetworkEngine internal constructor(private val network: AppNe
     /** The proxy as a [Proxy], its address resolved by the system; null for a direct connection. */
     internal fun proxy(): Proxy? = settings.tunnel?.let {
         // why: port 1 has no listener, so a caller that skips the interceptor still fails closed
-        Proxy(Proxy.Type.SOCKS, InetSocketAddress(InetAddress.getLoopbackAddress(), it.port ?: 1))
+        Proxy(Proxy.Type.SOCKS, InetSocketAddress(loopbackAddress(), it.port ?: 1))
     } ?: proxyOutsideTunnel()
 
     /** [host]'s addresses through the chosen resolver. Local names always ask the system, a public resolver cannot know them. */
@@ -229,18 +229,22 @@ public class OkHttpNetworkEngine internal constructor(private val network: AppNe
         val authority = if (':' in host) "[$host]:$port" else "$host:$port"
         val login = settings.proxy?.takeIf { it.type == ProxyType.HTTP && it.hasCredentials }
             ?.let { "Proxy-Authorization: Basic " + Base64.encode("${it.user}:${it.password}".toByteArray()) + "\r\n" }.orEmpty()
-        socket.getOutputStream().write("CONNECT $authority HTTP/1.1\r\nHost: $authority\r\n$login\r\n".toByteArray())
-        val input = BufferedInputStream(socket.getInputStream())
-        val status = readHead(input)?.lineSequence()?.first()?.split(" ")?.getOrNull(1)
-        if (status == "407") {
-            socket.close()
-            throw ProxyAuthException(network.authMessage())
+        var opened = false
+        try {
+            // why: a proxy that takes the connection and never answers would hold this thread for as long as it likes
+            socket.soTimeout = proxyReplyTimeoutMillis
+            socket.getOutputStream().write("CONNECT $authority HTTP/1.1\r\nHost: $authority\r\n$login\r\n".toByteArray())
+            val input = BufferedInputStream(socket.getInputStream())
+            val status = readHead(input)?.lineSequence()?.first()?.split(" ")?.getOrNull(1)
+            if (status == "407") throw ProxyAuthException(network.authMessage())
+            if (status != "200") throw IOException("proxy refused $authority: $status")
+            // why: what goes through the tunnel may stay quiet for as long as it wants
+            socket.soTimeout = 0
+            opened = true
+            return SocketUpstream(socket, input)
+        } finally {
+            if (!opened) socket.close()
         }
-        if (status != "200") {
-            socket.close()
-            throw IOException("proxy refused $authority: $status")
-        }
-        return SocketUpstream(socket, input)
     }
 
     /** Builds the engine of one [AppNetwork]; the platform modules bind it as the [NetworkEngine.Factory] (ADR 0002). */
