@@ -16,7 +16,11 @@ import kotlin.concurrent.thread
 
 private const val HEAD_TIMEOUT = 30_000
 
-private class SocketLoopbackProxy(private val dial: suspend (String, Int) -> Upstream, private val allowHost: (String) -> Boolean) : LoopbackProxy {
+private class SocketLoopbackProxy(
+    private val dial: suspend (String, Int) -> Upstream,
+    private val allowHost: (String) -> Boolean,
+    private val headTimeoutMillis: Int,
+) : LoopbackProxy {
     private val login = ProxyLogin()
     override val user: String get() = login.user
     override val password: String get() = login.password
@@ -36,7 +40,7 @@ private class SocketLoopbackProxy(private val dial: suspend (String, Int) -> Ups
     }
 
     private fun serve(client: Socket): Unit = client.use {
-        client.soTimeout = HEAD_TIMEOUT
+        client.soTimeout = headTimeoutMillis
         val input = BufferedInputStream(client.getInputStream())
         val out = client.getOutputStream()
         val head = readHead(input) ?: return
@@ -62,8 +66,8 @@ private class SocketLoopbackProxy(private val dial: suspend (String, Int) -> Ups
 }
 
 /** The loopback proxies on java.net sockets, and relay clients on [network]'s OkHttp client; the platform modules bind it. */
-public class SocketLoopbackProxies(private val network: AppNetwork) : LoopbackProxies {
-    override fun open(dial: suspend (String, Int) -> Upstream, allowHost: (String) -> Boolean): LoopbackProxy = SocketLoopbackProxy(dial, allowHost)
+public class SocketLoopbackProxies(private val network: AppNetwork, private val headTimeoutMillis: Int = HEAD_TIMEOUT) : LoopbackProxies {
+    override fun open(dial: suspend (String, Int) -> Upstream, allowHost: (String) -> Boolean): LoopbackProxy = SocketLoopbackProxy(dial, allowHost, headTimeoutMillis)
 
     override fun relayClients(proxy: LoopbackProxy): RelayClients = OkHttpRelayClients(network, proxy)
 }

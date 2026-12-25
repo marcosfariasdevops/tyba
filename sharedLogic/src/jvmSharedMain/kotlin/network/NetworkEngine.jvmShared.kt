@@ -33,7 +33,7 @@ import kotlin.io.encoding.Base64
  * [AppNetwork] on OkHttp, with java.net sockets for the proxies that dial like it. Reads [network]'s settings at each new connection.
  * Its companion is the [NetworkEngine.Factory] the platform modules bind.
  */
-public class OkHttpNetworkEngine internal constructor(private val network: AppNetwork) : NetworkEngine {
+public class OkHttpNetworkEngine internal constructor(private val network: AppNetwork, private val proxyReplyTimeoutMillis: Int = CONNECT_TIMEOUT) : NetworkEngine {
     @Volatile private var resolver: Dns = Dns.SYSTEM
     private val plain = OkHttpClient()
 
