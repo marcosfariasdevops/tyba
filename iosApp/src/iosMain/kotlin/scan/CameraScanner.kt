@@ -2,6 +2,7 @@ package io.gitlab.marcosfariasdev.tyba.ios.scan
 
 import androidx.compose.ui.window.ComposeUIViewController
 import io.gitlab.marcosfariasdev.tyba.ios.AppLinks
+import io.gitlab.marcosfariasdev.tyba.ios.topController
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.looksLikeWireGuardConfig
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.QrScanner
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
@@ -11,10 +12,7 @@ import io.gitlab.marcosfariasdev.tyba.uicore.resources.scan_hint_wireguard
 import org.jetbrains.compose.resources.StringResource
 import platform.AVFoundation.AVCaptureDevice
 import platform.AVFoundation.AVMediaTypeVideo
-import platform.UIKit.UIApplication
 import platform.UIKit.UIModalPresentationFullScreen
-import platform.UIKit.UIViewController
-import platform.UIKit.UIWindowScene
 
 /** Reads the app's QR codes with the camera, on a screen of its own that asks for the camera when it opens. */
 internal class CameraScanner private constructor(private val camera: AVCaptureDevice, private val links: AppLinks) : QrScanner {
@@ -46,9 +44,4 @@ internal class CameraScanner private constructor(private val camera: AVCaptureDe
         /** Null where there is no camera, as on the simulator. */
         fun orNull(links: AppLinks): QrScanner? = AVCaptureDevice.defaultDeviceWithMediaType(AVMediaTypeVideo)?.let { CameraScanner(it, links) }
     }
-}
-
-private fun topController(): UIViewController? {
-    val scene = UIApplication.sharedApplication.connectedScenes.firstNotNullOfOrNull { it as? UIWindowScene }
-    return generateSequence(scene?.keyWindow?.rootViewController) { it.presentedViewController }.lastOrNull()
 }

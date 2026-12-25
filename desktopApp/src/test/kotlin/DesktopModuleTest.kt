@@ -24,11 +24,10 @@ class DesktopModuleTest {
     fun thePlatformModuleCompletesTheSharedOnes() {
         module { includes(listOf(desktopModule(CoroutineScope(EmptyCoroutineContext), { "test" }, vault = { null }) { null }) + sharedLogicModules + uiModule) }.verify(
             // why: the plain values the definitions supply themselves, not from the graph: the HttpClient's engine (AppNetwork.httpClient
-            // picks it), DesktopPlayerPlatform's window (the `() -> WindowState?` main hands desktopModule) and TrackerConfig's clients
-            // (from the build's ids) and loopback (the literal true). DownloadManager,
+            // picks it) and DesktopPlayerPlatform's window (the `() -> WindowState?` main hands desktopModule). DownloadManager,
             // PlayerController and PlayerUi take only graph types, the interface definitions have no constructor, and parameters with defaults are skipped.
             // uiParameterTypes are what the shared destinations pass to Koin.
-            extraTypes = listOf(HttpClientEngine::class, Function0::class, Map::class, Boolean::class) + uiParameterTypes,
+            extraTypes = listOf(HttpClientEngine::class, Function0::class) + uiParameterTypes,
         )
     }
 

@@ -160,6 +160,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.Tab
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.TabMemories
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.TagRoute
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.TitleLanguagesUseCase
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.TrackerKeyRoute
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.TunnelInfoRoute
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.TybaTheme
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.WatchControls
@@ -214,6 +215,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.nav_library
 import io.gitlab.marcosfariasdev.tyba.sharedui.series.SeriesScreen
 import io.gitlab.marcosfariasdev.tyba.sharedui.settings.CrashPrompt
 import io.gitlab.marcosfariasdev.tyba.sharedui.settings.SettingsScreen
+import io.gitlab.marcosfariasdev.tyba.sharedui.settings.TrackerKeyScreen
 import io.gitlab.marcosfariasdev.tyba.sharedui.settings.TunnelInfoScreen
 import io.gitlab.marcosfariasdev.tyba.sharedui.shell.NavIcon
 import io.gitlab.marcosfariasdev.tyba.sharedui.shell.NavMotion
@@ -556,6 +558,7 @@ fun App(modifier: Modifier = Modifier, desktop: DesktopUi? = null, lock: AppLock
                         entry<BrowseResultsRoute>(metadata = { browsePage(it.source) }) { route -> BrowseResultsScreen(search, route, onPlay = player::open, onBack = back) }
                         entry<FailedSubscriptionsRoute> { FailedSubscriptionsScreen(onBack = back) }
                         entry<TunnelInfoRoute> { TunnelInfoScreen(onBack = back) }
+                        entry<TrackerKeyRoute> { route -> TrackerKeyScreen(route.service, onBack = back) }
                         entry<SettingsRoute> { Tab(tabs, SettingsRoute) { SettingsScreen(navigator.settingsSection, { navigator.settingsSection = it }, onBack = null, slots = rememberSettingsSlots(lockUi) { watchUi.setEnteringLink(true) }) } }
                     }
                     // why: the entries' saved state lives with them here, outside the frame the rail and the bar swap

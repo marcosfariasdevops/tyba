@@ -62,7 +62,7 @@ Você também pode baixar o APK direto nas [GitHub Releases](https://github.com/
 
 Baixe `tyba-<versão>-ios.ipa` nas [GitHub Releases](https://github.com/marcosfariasdevops/tyba/releases) e instale pelo computador. O arquivo não é assinado, então use uma ferramenta que o assine com a sua própria conta Apple, como o [iloader](https://github.com/nab138/iloader). O Tyba não está na App Store. Com uma conta Apple gratuita a assinatura dura 7 dias, e instalar de novo a renova.
 
-Alguns recursos ainda não existem no iOS, como o túnel WireGuard e o login nos rastreadores: a lista está em [Plataformas](docs/platforms.md).
+Alguns recursos ainda não existem no iOS, como o túnel WireGuard: a lista está em [Plataformas](docs/platforms.md).
 
 ### Desktop
 
@@ -111,7 +111,7 @@ Alguns recursos ainda não existem no iOS, como o túnel WireGuard e o login nos
 | | Continuar em outro aparelho e retransmissão | Retome em um aparelho o que outro tocou; carregue uma fonte bloqueada por outro aparelho pareado |
 | Privacidade | Proxy e DNS-over-HTTPS | Proxy HTTP ou SOCKS5 para todas as requisições; presets de DNS-over-HTTPS (Cloudflare, Google, Quad9, AdGuard para anúncios e rastreadores, CleanBrowsing, OpenDNS) ou o seu próprio |
 | | WireGuard | Túnel integrado para o tráfego do próprio app, a partir de arquivos de configuração ou de uma conta Mullvad ou Windscribe; bloqueia o tráfego se cair |
-| | Bloqueio do app | Bloqueio opcional de toda a interface, com a credencial do aparelho no Android e PIN ou senha no desktop |
+| | Bloqueio do app | Bloqueio opcional de toda a interface, com a credencial do aparelho no Android e no iOS e PIN ou senha no desktop |
 | Em todo lugar | Idiomas | Inglês, português do Brasil e chinês simplificado; segue o sistema ou pode ser escolhido em **Configurações › Aparência e acessibilidade › Idioma do app** |
 
 <a id="extensions"></a>

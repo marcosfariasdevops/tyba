@@ -29,12 +29,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncHost
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncSockets
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.LoopbackRedirects
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.SocketLoopbackRedirects
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.TrackerClient
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.TrackerClientIds
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.TrackerConfig
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.TrackerRedirects
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.TrackerService
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.PlayerPlatform
+import io.gitlab.marcosfariasdev.tyba.trackers.SignInRedirects
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.MainScope
 import okio.Path
@@ -63,7 +59,7 @@ internal val androidModule: Module get() = module {
     single<SecretVault> { KeystoreVault() }
     single<SyncHost> { androidSyncHost(androidContext()) }
     single<SyncSockets> { JsseSyncSockets() }
-    single<LoopbackRedirects> { SocketLoopbackRedirects(get(IoDispatcher)) }
+    single<LoopbackRedirects> { SignInRedirects(androidContext(), SocketLoopbackRedirects(get(IoDispatcher))) }
     single<NetworkEngine.Factory> { OkHttpNetworkEngine }
     single<LoopbackProxies> { SocketLoopbackProxies(get()) }
     // why: a factory, since who opens one also closes it with its connections, and torrents and Telegram do not share a run
@@ -85,13 +81,4 @@ internal val androidModule: Module get() = module {
     single { AndroidPlayerPlatform(androidContext(), get()) } bind PlayerPlatform::class
     single<PlayerEngine> { get<AndroidPlayerPlatform>().engine }
     single<DownloadHost> { AndroidDownloadHost(androidContext()) }
-    single {
-        TrackerConfig(
-            mapOf(
-                TrackerService.ANILIST to TrackerClient(TrackerClientIds.ANILIST_ANDROID, TrackerRedirects.ANILIST_ANDROID),
-                TrackerService.MAL to TrackerClient(TrackerClientIds.MAL_ANDROID, TrackerRedirects.MAL_ANDROID),
-            ),
-            loopback = false,
-        )
-    }
 }
