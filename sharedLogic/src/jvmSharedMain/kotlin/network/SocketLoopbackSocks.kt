@@ -8,7 +8,6 @@ import java.net.Socket
 import java.util.concurrent.ConcurrentHashMap
 import kotlin.concurrent.thread
 
-private const val LOOPBACK = "127.0.0.1"
 private const val HANDSHAKE_TIMEOUT = 30_000
 private const val VERSION = 5
 private const val LOGIN_VERSION = 1
@@ -33,9 +32,8 @@ public class SocketLoopbackSocks(private val dial: suspend (String, Int) -> Upst
 
     private var running: Running? = null
 
-    // why: by its number, since a system may answer ::1 as its loopback address, and the clients get this one
     @Synchronized
-    private fun start(): Running = running ?: Running(ServerSocket(0, 50, InetAddress.getByName(LOOPBACK))).also { now ->
+    private fun start(): Running = running ?: Running(ServerSocket(0, 50, loopbackAddress())).also { now ->
         running = now
         thread(isDaemon = true, name = "loopback-socks") {
             while (!now.server.isClosed) runCatching { now.server.accept() }.onSuccess { client -> thread(isDaemon = true) { serve(now, client) } }
@@ -50,7 +48,7 @@ public class SocketLoopbackSocks(private val dial: suspend (String, Int) -> Upst
         now.open.forEach { runCatching { it.close() } }
     }
 
-    override suspend fun open(): SocksAddress = start().let { SocksAddress(LOOPBACK, it.server.localPort, it.login.user, it.login.password) }
+    override suspend fun open(): SocksAddress = start().let { SocksAddress(LOOPBACK_IPV4, it.server.localPort, it.login.user, it.login.password) }
 
     override suspend fun close(): Unit = stop()
 

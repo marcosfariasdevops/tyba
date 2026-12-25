@@ -31,6 +31,9 @@ public class WireGuardConfigException(public val problem: ConfigProblem) : Illeg
 private const val MAX_CONFIG_BYTES = 16 * 1024
 private const val DEFAULT_KEEPALIVE = 25
 
+/** The base64 text of a 32 byte key, with its padding. */
+private const val KEY_LENGTH = 44
+
 private fun validKey(text: String): Boolean = runCatching { Base64.withPadding(Base64.PaddingOption.PRESENT_OPTIONAL).decode(text).size == 32 }.getOrDefault(false)
 
 private fun Map<String, List<String>>.list(key: String): List<String> = this[key].orEmpty().flatMap { it.split(',') }.map { it.trim() }.filter { it.isNotEmpty() }
@@ -99,6 +102,9 @@ private fun parseEndpoint(text: String?): Pair<String, Int>? {
     return if (host.isNotBlank() && port in 1..65535) host to port else null
 }
 
+// why: validKey takes a key without its padding, and wireproxy refuses one with an error that quotes it, which Settings shows
+private fun padded(key: String): String = key.padEnd(KEY_LENGTH, '=')
+
 /**
  * The file wireproxy reads: the interface and peer of this config, the endpoint as the literal address [endpoint] (resolved by the app),
  * and a SOCKS5 listener on 127.0.0.1:[socksPort] that asks for [user] and [password].
@@ -108,7 +114,7 @@ internal fun WireGuardConfig.wireproxyConfig(endpoint: String, socksPort: Int, u
     val literal = if (':' in host) "[$host]" else host
     return buildString {
         appendLine("[Interface]")
-        appendLine("PrivateKey = $privateKey")
+        appendLine("PrivateKey = ${padded(privateKey)}")
         appendLine("Address = ${addresses.joinToString(", ")}")
         // why: a config without DNS still has to resolve names inside the tunnel, so it asks a public resolver through it
         appendLine("DNS = ${dns.ifEmpty { listOf("1.1.1.1") }.joinToString(", ")}")
@@ -117,8 +123,8 @@ internal fun WireGuardConfig.wireproxyConfig(endpoint: String, socksPort: Int, u
         checkAlive()?.let { appendLine("CheckAlive = $it") }
         appendLine()
         appendLine("[Peer]")
-        appendLine("PublicKey = ${peer.publicKey}")
-        peer.presharedKey?.let { appendLine("PresharedKey = $it") }
+        appendLine("PublicKey = ${padded(peer.publicKey)}")
+        peer.presharedKey?.let { appendLine("PresharedKey = ${padded(it)}") }
         appendLine("Endpoint = $literal:${peer.endpointPort}")
         appendLine("AllowedIPs = ${peer.allowedIps.joinToString(", ")}")
         peer.keepalive?.let { appendLine("PersistentKeepalive = $it") }
