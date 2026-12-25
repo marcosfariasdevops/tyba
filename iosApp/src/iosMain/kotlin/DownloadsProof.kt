@@ -146,7 +146,10 @@ private suspend fun proveBounded(network: AppNetwork, url: String) = network.htt
         val piece = ByteArray(PIECE_BYTES)
         val before = residentMebibytes()
         body.readFully(piece)
-        delay(STALL)
+        repeat(STALL.inWholeSeconds.toInt()) {
+            delay(1.seconds)
+            println("proof: holds ${residentMebibytes() - before} MiB after ${it + 1} s")
+        }
         val stalled = residentMebibytes() - before
         var most = stalled
         var mebibytes = 1

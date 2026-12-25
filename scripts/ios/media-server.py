@@ -124,6 +124,8 @@ def main():
             self.end_headers()
             for number in range(WHOLE_MIB):
                 self.wfile.write(bytes([number % 256]) * MIB)
+                # why: as fast as a very good phone network; this machine alone would send 100 MiB before iOS heard that it should wait
+                time.sleep(0.01)
 
         def send_slow(self):
             wanted = re.match(r"bytes=(\d+)-$", self.headers.get("Range") or "")
