@@ -71,6 +71,12 @@ interface SettingsModel {
     /** Runs [block] on the background scope, so it outlives the settings screen (moving the downloads folder). */
     fun launchInBackground(block: suspend () -> Unit)
 
+    /**
+     * [block]'s result, run on the background scope: a caller that is cancelled (its page was left) stops waiting, and [block] goes on.
+     * What [block] throws reaches only a caller still waiting, so work that must tell its failure tells it inside [block].
+     */
+    suspend fun <T> outliving(block: suspend () -> T): T
+
     fun restoreRemovedDownload(key: String)
 
     /** Where downloads can go, the app's own folder first. */
