@@ -14,6 +14,7 @@ import com.frostwire.jlibtorrent.SettingsPack
 import com.frostwire.jlibtorrent.TorrentFlags
 import com.frostwire.jlibtorrent.TorrentHandle
 import com.frostwire.jlibtorrent.TorrentInfo
+import com.frostwire.jlibtorrent.TorrentStatus.State
 import com.frostwire.jlibtorrent.alerts.Alert
 import com.frostwire.jlibtorrent.alerts.AlertType
 import com.frostwire.jlibtorrent.alerts.SaveResumeDataAlert
@@ -163,7 +164,9 @@ public class JlibtorrentEngine(
 
     private fun TorrentInfo.path(index: Int) = files().filePath(index).replace(File.separatorChar, '/')
 
-    private fun TorrentInfo.list() = (0 until numFiles()).filterNot(files()::padFileAt).map { TorrentFile(path(it), files().fileSize(it)) }
+    private fun TorrentInfo.numbers() = (0 until numFiles()).filterNot(files()::padFileAt)
+
+    private fun TorrentInfo.list() = numbers().map { TorrentFile(path(it), files().fileSize(it)) }
 
     private fun running() = session ?: throw EngineException("The engine is not running")
 
@@ -172,6 +175,12 @@ public class JlibtorrentEngine(
         val handle = SessionHandle(manager.swig()).addTorrent(params, error)
         if (error.isError || !handle.isValid) throw EngineException("The torrent could not be opened (${error.value()})")
         return handle
+    }
+
+    private suspend fun Session.letGo(handle: TorrentHandle) {
+        manager.remove(handle)
+        // why: the library frees the torrent on a thread of its own, and a question about a freed one is an error
+        while (runCatching { handle.inSession() }.getOrDefault(false)) delay(5)
     }
 
     /** Runs [block] on a thread that may block, alone; every failure comes out as [IOException]. */
@@ -257,10 +266,13 @@ public class JlibtorrentEngine(
         /** Nothing more is sent until a file is wanted again. */
         private var silenced = false
 
+        // why: what still tidies up after a removed torrent would ask about one that the library is freeing right then, which is an error
+        private val isThere get() = !session.ended && !removed && handle.isValid
+
         private val watching = session.scope.launch {
             while (true) {
                 native {
-                    if (session.ended || !handle.isValid) return@native
+                    if (!isThere) return@native
                     val now = handle.status()
                     status.value = read(now)
                     // why: a full disk is no error to libtorrent, which then only stops asking for more
@@ -279,7 +291,7 @@ public class JlibtorrentEngine(
             uploadSpeed = now.uploadPayloadRate().toLong(),
             downloaded = now.allTimeDownload(),
             uploaded = now.allTimeUpload(),
-            checking = now.state() == com.frostwire.jlibtorrent.TorrentStatus.State.CHECKING_FILES || now.state() == com.frostwire.jlibtorrent.TorrentStatus.State.CHECKING_RESUME_DATA,
+            checking = now.state() == State.CHECKING_FILES || now.state() == State.CHECKING_RESUME_DATA,
         )
 
         // why: the details live in the library's memory, which goes with the torrent, so they are read inside the turn and never handed out
@@ -287,7 +299,7 @@ public class JlibtorrentEngine(
 
         private fun open(): TorrentHandle {
             if (broken) throw TorrentDiskException()
-            return handle.takeIf { it.isValid } ?: throw EngineException("The torrent is closed")
+            return handle.takeIf { isThere } ?: throw EngineException("The torrent is closed")
         }
 
         override suspend fun files(): List<TorrentFile> = details { it.list() }
@@ -301,7 +313,7 @@ public class JlibtorrentEngine(
         private fun TorrentInfo.place(index: Int) = Place(index, files().fileOffset(index), files().fileSize(index), pieceLength().toLong(), File(folder.toFile(), files().filePath(index)))
 
         private fun recover() {
-            if (!broken || !handle.isValid) return
+            if (!broken || !isThere) return
             handle.swig().clear_error()
             handle.unsetFlags(TorrentFlags.UPLOAD_MODE)
             // why: some errors pause it as well
@@ -311,7 +323,7 @@ public class JlibtorrentEngine(
 
         /** Adds the torrent again from its own state, with what is wanted of it, so it starts with a clean list of people and asks its trackers again; at rest when [paused], and without the data of [dropped]. */
         suspend fun renew(paused: Boolean = false, dropped: List<Place> = emptyList()) {
-            if (!handle.isValid) return
+            if (!isThere) return
             recover()
             val state = session.stateOf(handle)
             // why: a disk that filled just now is not known to be full yet, and the state would keep the torrent from writing
@@ -320,9 +332,7 @@ public class JlibtorrentEngine(
             state.forget(dropped.flatMap { it.pieces })
             // why: a caller cancelled in between would leave every other holder without the torrent
             withContext(NonCancellable) {
-                val old = handle
-                session.manager.remove(old)
-                while (old.inSession()) delay(5)
+                session.letGo(handle)
                 dropped.forEach { it.file.delete() }
                 handle = session.add(state)
                 leader?.forget()
@@ -345,9 +355,9 @@ public class JlibtorrentEngine(
 
         override suspend fun drop(paths: Set<String>): Unit = withContext(NonCancellable) {
             native {
-                if (session.ended || !handle.isValid) return@native
+                if (!isThere) return@native
                 val info = handle.torrentFile()?.takeIf { it.isValid } ?: return@native
-                val places = (0 until info.numFiles()).filter { info.path(it) in paths }.map { info.place(it) }
+                val places = info.numbers().filter { info.path(it) in paths }.map { info.place(it) }
                 recover()
                 val resting = handle.flags().and_(TorrentFlags.PAUSED).non_zero()
                 // why: libtorrent never forgets a piece it has, so the torrent is added again without them
@@ -379,7 +389,7 @@ public class JlibtorrentEngine(
 
         /** Stops fetching the file at [place] once nobody wants it. */
         private suspend fun leave(place: Place) = native {
-            if (session.ended || !handle.isValid) return@native
+            if (!isThere) return@native
             val left = (wanted[place.index] ?: 1) - 1
             wanted[place.index] = left
             if (left == 0) handle.filePriority(place.index, Priority.IGNORE)
@@ -461,12 +471,12 @@ public class JlibtorrentEngine(
 
         override suspend fun remove(keepData: Boolean): Unit = withContext(NonCancellable) {
             native {
+                val wasThere = isThere
                 removed = true
                 watching.cancel()
                 if (session.ended) return@native
                 session.open -= id
-                if (handle.isValid) session.manager.remove(handle)
-                while (handle.isValid && handle.inSession()) delay(5)
+                if (wasThere) session.letGo(handle)
                 session.news.update { it + 1 }
                 if (!keepData) folder.toFile().deleteRecursively()
             }
@@ -539,7 +549,7 @@ public class JlibtorrentEngine(
                 session.news.update { it + 1 }
                 session.scope.launch {
                     native {
-                        if (!session.ended && handle.isValid) release()
+                        if (isThere) release()
                         if (leader === this@Reader) leader = null
                     }
                     // why: a player that seeks closes one reader and opens the next, and a file nobody wants in between hangs up on everyone
