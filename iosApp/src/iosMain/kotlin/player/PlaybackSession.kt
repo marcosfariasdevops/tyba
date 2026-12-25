@@ -78,18 +78,19 @@ internal class PlaybackSession(
             controller.setPlaying(false)
             return
         }
-        // why: iOS stopped the sound unit, and mpv does not notice
         wakeOffScreen()
+        // why: iOS stopped the sound unit, and mpv does not notice
         platform.reopenSound()
         val options = notification.number(AVAudioSessionInterruptionOptionKey) ?: 0uL
         if (interrupted && (options and AVAudioSessionInterruptionOptionShouldResume) != 0uL) controller.setPlaying(true)
         interrupted = false
     }
 
-    // why: iOS wakes a suspended app for these with no return to the screen; an app that plays was not suspended
+    // why: iOS wakes a suspended app for these with no return to the screen; an app that plays was not suspended, unless it waits for data
     private fun wakeOffScreen() {
         val hidden = UIApplication.sharedApplication.applicationState == UIApplicationState.UIApplicationStateBackground
-        if (hidden && !controller.engine.state.value.playing) woken()
+        val state = controller.engine.state.value
+        if (hidden && (!state.playing || state.buffering)) woken()
     }
 
     private fun lockScreenCommands() = with(MPRemoteCommandCenter.sharedCommandCenter()) {

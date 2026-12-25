@@ -28,8 +28,7 @@ serve_media "$udid" "$port" "$work/video" "$work/audio" "$served" "DNS:localhost
 "$work/peer" "$port" "$config" > "$peered" 2>&1 &
 peer=$!
 trap 'kill "$server" "$peer" 2>/dev/null || true' EXIT
-sleep 2
-grep -q '^peer: ready' "$peered"
+await "$peered" '^peer: ready'
 
 xcrun simctl terminate "$udid" "$bundle" 2>/dev/null || true
 : > "$log"

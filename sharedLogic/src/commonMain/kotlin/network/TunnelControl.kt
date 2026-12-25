@@ -67,6 +67,7 @@ public class TunnelControl internal constructor(
     // why: a test sees the timed switch wait for playback to stop (1) and leave that wait for the switch lock (0) without sleeping
     internal val playbackWaiters: StateFlow<Int> get() = playing.subscriptionCount
 
+    // why: a test sees that a pause asked for no new start
     internal val restartsAsked: Int get() = restarts.value
 
     internal var minuteMillis: Long = 60_000L

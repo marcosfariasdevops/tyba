@@ -9,6 +9,7 @@ Usage: python3 -I media-server.py <port> <certificate> <key> <video> <audio>
 
 import http.server
 import re
+import socketserver
 import ssl
 import struct
 import sys
@@ -23,6 +24,12 @@ MASTER = """#EXTM3U
 #EXT-X-STREAM-INF:BANDWIDTH=200000,RESOLUTION=320x240,AUDIO="a"
 video.m3u8
 """
+
+
+class Server(http.server.ThreadingHTTPServer):
+    def server_bind(self):
+        # why: http.server looks this machine's own name up here, which took over 10 s on a runner, and serves nobody meanwhile
+        socketserver.TCPServer.server_bind(self)
 
 
 def fragments(data):
@@ -146,7 +153,7 @@ def main():
         def log_message(self, form, *args):
             print(form % args, self.headers.get("Range") if self.headers else "", flush=True)
 
-    server = http.server.ThreadingHTTPServer(("127.0.0.1", int(port)), Media)
+    server = Server(("127.0.0.1", int(port)), Media)
     tls = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
     tls.load_cert_chain(certificate, key)
     server.socket = tls.wrap_socket(server.socket, server_side=True)
