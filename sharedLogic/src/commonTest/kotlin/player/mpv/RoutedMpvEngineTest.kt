@@ -406,4 +406,42 @@ class RoutedMpvEngineTest {
         assertEquals(emptyList(), got)
         scope.cancel()
     }
+
+    @Test fun aCachedTimeIsWrittenFromTheCache() {
+        val e = playing(file())
+        mpv.props["demuxer-cache-state"] = """{"seekable-ranges":[{"start":0.0,"end":30.0},{"start":100.0,"end":120.0}]}"""
+
+        assertTrue(e.dumpCache(110_000, "/tmp/a clip.mkv"))
+        assertEquals("dump-cache 110.0 110.1 \"/tmp/a clip.mkv\"", mpv.commands.last())
+        assertFalse(e.dumpCache(60_000, "/tmp/clip.mkv"))
+        assertEquals(1, mpv.commands.count { it.startsWith("dump-cache") })
+    }
+
+    @Test fun nothingIsWrittenWithoutThePictureOfTheLoadedFile() {
+        val e = playing(file().copy(audioOnly = true))
+        assertFalse(e.dumpCache(0, "/tmp/clip.mkv"))
+
+        // why: right after a load mpv still holds the previous file
+        e.load(file())
+        mpv.props["path"] = "http://h:443/previous.mp4"
+        assertFalse(e.dumpCache(0, "/tmp/clip.mkv"))
+
+        e.release()
+        assertFalse(e.dumpCache(0, "/tmp/clip.mkv"))
+        assertTrue(mpv.commands.none { it.startsWith("dump-cache") })
+    }
+
+    @Test fun aLiveTimeIsWrittenAsTheTimeInsideTheOpenedPart() {
+        val e = openLive()
+        val at = e.state.value.positionMillis
+
+        assertTrue(e.dumpCache(at, "/tmp/clip.mkv"))
+        assertEquals("dump-cache 1.0 1.1 \"/tmp/clip.mkv\"", mpv.commands.last())
+    }
+
+    private fun playing(source: MediaSource) = engine().also {
+        it.load(source)
+        mpv.playing(1.0)
+        it.poll()
+    }
 }
