@@ -11,8 +11,6 @@ import io.ktor.client.engine.mock.respond
 import io.ktor.http.HttpStatusCode
 import io.ktor.utils.io.readBuffer
 import kotlinx.coroutines.CompletableDeferred
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.IO
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
@@ -127,7 +125,7 @@ class BridgedManifestsTest {
             } while (goesOn)
             throw IOException("stopped")
         }
-        val job = launch(Dispatchers.IO) { fetch() }
+        val job = launch { fetch() }
         started.await()
         job.cancelAndJoin()
         assertTrue(job.isCancelled && proxies.opened.single().isClosed)
