@@ -46,8 +46,10 @@ import okio.Path
 import java.io.File
 import java.io.RandomAccessFile
 import java.nio.file.Files
+import kotlin.math.abs
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
+import java.nio.file.Path as NioPath
 
 private const val URGENT_BYTES = 4L * 1024 * 1024
 private const val AHEAD_BYTES = 32L * 1024 * 1024
@@ -59,6 +61,7 @@ private val LOOK_AGAIN = 250.milliseconds
 private val STATE_WAIT = 10.seconds
 private val LINGER = 5.seconds
 private const val COPY_BYTES = 256 * 1024
+private const val SAME_ROOM_BYTES = 64L * 1024 * 1024
 
 // why: nothing listens there, so an engine that dialed while blocked would reach nobody
 private val NOWHERE = TorrentRoute.Proxy("127.0.0.1", 1)
@@ -70,6 +73,8 @@ private class EngineException(message: String) : IOException(message)
 public class JlibtorrentEngine(
     /** [IoDispatcher][io.gitlab.marcosfariasdev.tyba.sharedlogic.core.IoDispatcher]. */
     private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
+    /** Gives the second file a second name, the first, for the same data; fails where the system has no such thing. */
+    private val link: (NioPath, NioPath) -> Unit = { name, file -> Files.createLink(name, file) },
     /** The bytes that can be written now to the disk of a folder that exists, without what the system could clear: on Android that counts this very data. */
     private val usableBytes: (File) -> Long,
 ) : TorrentEngine {
@@ -400,6 +405,30 @@ public class JlibtorrentEngine(
         // why: a file not begun yet; how much of one that was is on the disk is not known
         private suspend fun findRoom(place: Place) = files { if (!place.file.exists() && usableBytes(folder.toFile()) < place.size) throw TorrentDiskException() }
 
+        /** Fails when a copy of the file at [place] will not fit beside its data, in the folder of [target], before anything of it is fetched. */
+        private suspend fun findRoomForCopy(place: Place, target: File) = files {
+            val here = folder.toFile()
+            val into = target.folder()
+            if (place.size == 0L || canLink(here, into)) return@files
+            val toCome = if (place.file.exists() || !sharesRoom(here, into)) 0 else place.size
+            // why: a file that is replaced leaves its room to the new one
+            if (usableBytes(into) + target.length() < place.size + toCome) throw TorrentDiskException()
+        }
+
+        private fun File.folder() = absoluteFile.parentFile?.also { it.mkdirs() } ?: throw TorrentDiskException()
+
+        private fun canLink(here: File, into: File): Boolean {
+            val probe = File.createTempFile("probe", null, here)
+            val name = File(into, probe.name)
+            val linked = runCatching { link(name.toPath(), probe.toPath()) }.isSuccess
+            name.delete()
+            probe.delete()
+            return linked
+        }
+
+        // why: Android shows one disk under two names, so its numbers tell, and those move a little while other apps write
+        private fun sharesRoom(one: File, other: File) = one.totalSpace == other.totalSpace && abs(one.freeSpace - other.freeSpace) < SAME_ROOM_BYTES
+
         override suspend fun reader(file: TorrentFile): TorrentReader = place(file).let { place ->
             findRoom(place)
             want(place)
@@ -409,6 +438,7 @@ public class JlibtorrentEngine(
         override suspend fun download(file: TorrentFile, target: Path, onProgress: (Long) -> Unit) {
             val place = place(file)
             findRoom(place)
+            findRoomForCopy(place, target.toFile())
             want(place)
             try {
                 session.await {
@@ -425,34 +455,34 @@ public class JlibtorrentEngine(
 
         /** Puts the whole file at [target]: as a second name of the same data where the system lets it, which takes no room, else as a copy. */
         private suspend fun give(place: Place, target: File) {
-            val into = target.absoluteFile.parentFile ?: throw TorrentDiskException()
-            into.mkdirs()
+            val into = target.folder()
             if (target.isFile) target.delete()
-            val linked = place.size > 0 && runCatching { Files.createLink(target.toPath(), place.file.toPath()) }.isSuccess
+            val linked = place.size > 0 && runCatching { link(target.toPath(), place.file.toPath()) }.isSuccess
             if (linked) return
             if (usableBytes(into) < place.size) throw TorrentDiskException()
-            copy(place, target)
+            if (place.size == 0L) target.createNewFile() else copy(place.file, target)
+            if (target.length() != place.size) {
+                target.delete()
+                throw EngineException("The file is not whole")
+            }
         }
 
         // why: outside the turn, since a large file takes minutes, and a change of route or a stop must not wait for it
-        private suspend fun copy(place: Place, target: File) {
+        private suspend fun copy(file: File, target: File) {
             var whole = false
             try {
                 target.outputStream().use { out ->
-                    if (place.size > 0) {
-                        place.file.inputStream().use { from ->
-                            val part = ByteArray(COPY_BYTES)
-                            while (true) {
-                                currentCoroutineContext().ensureActive()
-                                if (session.ended || removed) throw EngineException("The torrent is closed")
-                                val count = from.read(part)
-                                if (count < 0) break
-                                out.write(part, 0, count)
-                            }
+                    file.inputStream().use { from ->
+                        val part = ByteArray(COPY_BYTES)
+                        while (true) {
+                            currentCoroutineContext().ensureActive()
+                            if (session.ended || removed) throw EngineException("The torrent is closed")
+                            val count = from.read(part)
+                            if (count < 0) break
+                            out.write(part, 0, count)
                         }
                     }
                 }
-                if (target.length() != place.size) throw EngineException("The file is not whole")
                 whole = true
             } finally {
                 if (!whole) target.delete()
