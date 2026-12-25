@@ -20,8 +20,12 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.mpv.AppMpvRoute
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.mpv.BackgroundVideo
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.mpv.CachedFrames
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.mpv.RoutedMpvEngine
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.mpv.correctionCommand
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.mpv.correctionName
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.mpv.correctionShader
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.mpv.mpvOptions
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Levels
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalAccessibility
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.PlayerPlatform
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Screenshots
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.VideoDim
@@ -37,7 +41,10 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import okio.FileSystem
 import okio.Path.Companion.toPath
+import okio.SYSTEM
 import platform.Foundation.NSProcessInfo
 import platform.Foundation.NSTemporaryDirectory
 
@@ -73,8 +80,9 @@ internal class IosPlayerPlatform(
     private val routed = RoutedMpvEngine(scope, port, AppMpvRoute(network, proxies, ::obstacle))
     override val engine: PlayerEngine get() = routed
 
-    // why: one clip and one hidden mpv, so frames are made one at a time
-    private val cached = CachedFrames(routed::dumpCache, HiddenMpv(), NSTemporaryDirectory().toPath() / "seek" / "clip.mkv", ioDispatcher.limitedParallelism(1))
+    // why: one clip and one hidden mpv, and one correction in force, so what runs here runs in order
+    private val files = ioDispatcher.limitedParallelism(1)
+    private val cached = CachedFrames(routed::dumpCache, HiddenMpv(), NSTemporaryDirectory().toPath() / "seek" / "clip.mkv", files)
     override val frames: FrameGrabber<ImageBitmap> = FrameGrabber { millis -> cached.grab(millis)?.image()?.toComposeImageBitmap() }
 
     init {
@@ -96,6 +104,9 @@ internal class IosPlayerPlatform(
         // why: libmpv starts with the first load, which may come after this is on the screen
         val loaded by remember { engine.state.map { it.loaded }.distinctUntilChanged() }.collectAsState(engine.state.value.loaded)
         LaunchedEffect(loaded) { pictures.place() }
+        // why: a filter of Compose would hide the picture, which is a view under a hole in the canvas, so mpv corrects it
+        val matrix = LocalAccessibility.current.mediaMatrix
+        LaunchedEffect(loaded, matrix) { if (loaded) correct(matrix) }
         UIKitView(
             factory = pictures::open,
             modifier = modifier.background(Color.Black),
@@ -103,6 +114,12 @@ internal class IosPlayerPlatform(
             // why: the shared controls take the touches
             properties = UIKitInteropProperties(isInteractive = false, isNativeAccessibilityEnabled = false),
         )
+    }
+
+    private suspend fun correct(matrix: FloatArray?) = withContext(files) {
+        val shader = matrix?.let { NSTemporaryDirectory().toPath() / correctionName(it) }
+        if (shader != null) FileSystem.SYSTEM.write(shader) { writeUtf8(correctionShader(matrix)) }
+        mpv.command(correctionCommand(shader?.toString()))
     }
 
     /** The app left the screen: the picture stops before iOS looks, the sound goes on. */

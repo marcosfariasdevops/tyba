@@ -22,6 +22,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.PlayerPlatform
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Screenshots
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.VideoDim
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.WindowMode
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.mediaCorrection
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -55,7 +56,7 @@ class DesktopPlayerPlatform(
     @Composable
     override fun VideoSurface(modifier: Modifier) {
         val rendered = mpv.state.collectAsStateWithLifecycle().value.rendered
-        Box(modifier.background(Color.Black)) {
+        Box(modifier.mediaCorrection().background(Color.Black)) {
             MpvVideo(mpv.renderer, Modifier.fillMaxSize())
             // why: the renderer keeps drawing the previous item's last frame until mpv decodes the new item's first
             if (!rendered) Box(Modifier.matchParentSize().background(Color.Black))

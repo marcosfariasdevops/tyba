@@ -5,6 +5,7 @@ import io.gitlab.marcosfariasdev.tyba.ios.lock.IosOsAuth
 import io.gitlab.marcosfariasdev.tyba.ios.lock.SnapshotCover
 import io.gitlab.marcosfariasdev.tyba.ios.player.IosPlayerPlatform
 import io.gitlab.marcosfariasdev.tyba.ios.player.PlaybackSession
+import io.gitlab.marcosfariasdev.tyba.ios.player.colourProofScreen
 import io.gitlab.marcosfariasdev.tyba.ios.player.filtersProofScreen
 import io.gitlab.marcosfariasdev.tyba.ios.player.proofScreen
 import io.gitlab.marcosfariasdev.tyba.ios.scan.CameraScanner
@@ -114,6 +115,10 @@ public fun PlayerProofViewController(url: String): UIViewController = lock.let {
 /** The same for [url], a sound, with Skip silence and Normalize volume on. */
 @Suppress("FunctionName", "ktlint:standard:function-naming")
 public fun FiltersProofViewController(url: String): UIViewController = lock.let { filtersProofScreen(KoinPlatform.getKoin().get(), url) }
+
+/** The same for the clip at [url], with and without the colour correction for media. */
+@Suppress("FunctionName", "ktlint:standard:function-naming")
+public fun ColourProofViewController(url: String): UIViewController = lock.let { colourProofScreen(KoinPlatform.getKoin().get(), url) }
 
 /**
  * Installs the first of [ids] (separated by commas) that answers a search, and asks for each address of [refused], for a debug build's proof
