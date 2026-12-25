@@ -103,11 +103,15 @@ public class NetworkPreferences(
      * Stores [proxy] with its login, or clears all three for null; the login is dropped with the proxy so it cannot meet a later one.
      * All or nothing: when the secret store refuses the login, the stored proxy stays as it was and the reason is returned.
      */
-    public suspend fun setProxy(proxy: ProxySetting?): SecretFailure? = secretRefusal {
-        prefs.atOnce {
-            prefs.set(ProxyPref, proxy)
-            prefs.set(ProxyUserPref, proxy?.user.orEmpty())
-            prefs.set(ProxyPasswordPref, proxy?.password.orEmpty())
+    public suspend fun setProxy(proxy: ProxySetting?): SecretFailure? {
+        // why: asked outside the transaction, so a keyring prompt on the first use of the vault key does not hold the database writer
+        if (!proxy?.password.isNullOrEmpty()) prefs.secrets.refusal(ProxyPasswordPref.key)?.let { return it }
+        return secretRefusal {
+            prefs.atOnce {
+                prefs.set(ProxyPref, proxy)
+                prefs.set(ProxyUserPref, proxy?.user.orEmpty())
+                prefs.set(ProxyPasswordPref, proxy?.password.orEmpty())
+            }
         }
     }
 
