@@ -291,6 +291,35 @@ class TrackerPushTest {
         assertNull(library.prefs.prefValue(trackerAccountPref(anilist)))
     }
 
+    // why: the pass for the account before runs on until the runner sees the change, five seconds later
+    @Test fun aPassForTheAccountBeforeKeepsItsListToItself() = runBlocking {
+        signIn(anilist)
+        for (id in listOf("a", "b")) {
+            work(id)
+            link(id, "anilist", (id[0] - 'a' + 1).toString())
+        }
+        val bob = TrackerAccount("bobs", null, now + 10 * 86_400_000L, "Bob", "cid")
+        duringAniList = {
+            library.prefs.set(trackerAccountPref(anilist), bob)
+            library.prefs.set(trackerPushedPref(anilist), emptyMap())
+        }
+        push()
+        assertEquals(emptyMap(), library.prefs.prefValue(trackerPushedPref(anilist)))
+        duringAniList = {}
+        calls.clear()
+        push()
+        assertEquals(listOf<String?>("Bearer bobs", "Bearer bobs"), saves().map { it.auth })
+    }
+
+    @Test fun aNewSignInOfTheSamePersonKeepsWhatThePassSent() = runBlocking {
+        signIn(anilist)
+        work("a")
+        link("a", "anilist", "1")
+        duringAniList = { library.prefs.set(trackerAccountPref(anilist), TrackerAccount("again", null, now + 10 * 86_400_000L, "Ann", "cid")) }
+        push()
+        assertEquals(setOf(LocalKeys.tracked("x", "a")), library.prefs.prefValue(trackerPushedPref(anilist)).keys)
+    }
+
     @Test fun signingOutForgetsWhatWasPushed() = runBlocking {
         signIn(anilist)
         work("a")

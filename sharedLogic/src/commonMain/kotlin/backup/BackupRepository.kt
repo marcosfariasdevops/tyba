@@ -31,6 +31,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.normalizeFeedUrl
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.groups.groupModel
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.groups.rule
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.progress
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.lock.LockCheck
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.medialink.page
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.playlists.PlaylistRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefStore
@@ -132,8 +133,9 @@ internal class RoomBackupRepository(
     private val defaultDispatcher: CoroutineDispatcher,
     /** The extensions a restore installs again. */
     extensions: ExtensionRepository,
+    lockCheck: LockCheck,
 ) : BackupRepository {
-    private val tables = BackupStores(db, prefs, extensions)
+    private val tables = BackupStores(db, prefs, extensions, lockCheck)
 
     override suspend fun export(sections: Set<BackupSection>, password: String?): ByteArray = export(sections, password, DEFAULT_KDF)
 
