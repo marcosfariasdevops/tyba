@@ -6,6 +6,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.DefaultDispatcher
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.IoDispatcher
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.files.systemFileSystem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.toPlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.ArrivalHold
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.ArrivingMedia
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.EngineState
@@ -13,7 +14,12 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.FakeEngine
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.FakeFileServer
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.NowPlaying
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.PlayerController
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.RepositoryNavigation
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.playerParts
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.starves
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.toWire
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.watch.FakeSessionControl
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.watch.SessionState
 import io.gitlab.marcosfariasdev.tyba.testing.TestThreads
 import io.gitlab.marcosfariasdev.tyba.testing.testGraph
 import kotlinx.coroutines.CoroutineScope
@@ -21,6 +27,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
@@ -110,6 +117,11 @@ class TorrentPlaybackTest {
         assertFalse(engine.isRunning)
     }
 
+    @Test fun withoutAnEngineNothingAsksToTurnTorrentsOn() = test {
+        val none = testGraph(torrentEngine = null, fileServer = server)
+        assertFailsWith<TorrentsUnavailableException> { none.get<TorrentPlayback>().open("${link.id}/$FIRST") }
+    }
+
     @Test fun theNextEpisodeFindsTheTorrentStillOpen() = test {
         val playback = playback(TorrentWaits(linger = 1.minutes))
         val starts = engine.starts
@@ -117,11 +129,6 @@ class TorrentPlaybackTest {
         playback.media(SECOND).close()
         assertEquals(starts + 1, engine.starts)
     }
-    @Test fun withoutAnEngineNothingAsksToTurnTorrentsOn() = test {
-        val none = testGraph(torrentEngine = null, fileServer = server)
-        assertFailsWith<TorrentsUnavailableException> { none.get<TorrentPlayback>().open("${link.id}/$FIRST") }
-    }
-
 
     @Test fun anEpisodeThatDoesNotFitBesideTheLastOneTakesItsPlace() = test {
         graph.prefs.set(TorrentSpacePref, 150)
@@ -291,6 +298,48 @@ class TorrentPlaybackTest {
             next.cancel()
             controller.close()
             assertEquals(emptyMap(), server.files.value)
+        }
+        scope.cancel()
+    }
+
+    // why: a torrent that nobody sends now would keep the person at it for minutes
+    @Test fun nextDoesNotWaitForWhatStillArrives() = test {
+        engine.arrived.value = 5
+        val section = graph.seriesRepository.info(TORRENT_SOURCE, link.id).series.sections.first()
+        val (first, second) = graph.seriesRepository.sectionEntries(TORRENT_SOURCE, link.id, section.id, null).items.map { it.toPlayItem(TORRENT_SOURCE) }
+        val scope = CoroutineScope(threads.dispatcher + Job())
+        threads.run {
+            val controller = PlayerController(graph, FakeEngine(), scope)
+            controller.open(first)
+            controller.nowPlaying.first { it?.arriving != null }
+            val next = launch { controller.next() }
+            controller.nowPlaying.first { it?.item?.itemId == second.itemId && it.arriving != null }
+            next.cancel()
+            val previous = launch { controller.previous() }
+            controller.nowPlaying.first { it?.item?.itemId == first.itemId && it.arriving != null }
+            previous.cancel()
+            controller.close()
+        }
+        scope.cancel()
+    }
+
+    // why: nobody in a session gets another's link, and the history keeps the one of the item that plays
+    @Test fun aRetryInAWatchTogetherUsesTheLinkThatIsHereByThen() = test {
+        added().remove(link.id)
+        val scope = CoroutineScope(threads.dispatcher + Job())
+        val item = PlayItem(TORRENT_SOURCE, "${link.id}/$FIRST", ContentType.VIDEO, "The first boat", "")
+        val session = FakeSessionControl("guest") { 0 }
+        threads.run {
+            val navigation = RepositoryNavigation(graph.queueRepository, graph.seriesRepository)
+            val controller = PlayerController(playerParts(graph), FakeEngine(), scope, { "en" }, graph.cacheDir, navigation, MutableStateFlow(session), threads.dispatcher)
+            session.state.value = SessionState(1, "host", item = item.toWire(), playing = false, positionMillis = 0)
+            assertEquals("", controller.nowPlaying.first { it?.error != null }?.item?.url)
+            added().add(link)
+            added().search(link.id)
+            added().torrent(link.id).first { it?.content != null }
+            controller.retry()
+            assertEquals(link.magnet, controller.nowPlaying.first { it?.loading == false && it.error == null }?.item?.url)
+            controller.close()
         }
         scope.cancel()
     }
