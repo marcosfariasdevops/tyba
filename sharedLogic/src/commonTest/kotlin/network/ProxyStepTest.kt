@@ -15,6 +15,14 @@ class ProxyStepTest {
         assertEquals(expected, step("CONNECT example.com:443 HTTP/1.1\r\nProxy-Authorization: Basic d3Jvbmc="))
     }
 
+    // why: FFmpeg takes the start of its range from the answer, and gives a segment up when the 407 names another
+    @Test fun theLoginIsAskedForAtTheStartOfTheRange() {
+        for ((range, start) in mapOf("bytes=500-999" to "500", "bytes=7-" to "7")) {
+            val expected = "HTTP/1.1 407 Proxy Authentication Required\r\nProxy-Authenticate: Basic realm=\"tyba\"\r\nContent-Range: bytes $start-$start\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"
+            assertEquals(ProxyStep.Refuse(expected), step("GET http://h.example/a.mp4 HTTP/1.1\r\nrange: $range"))
+        }
+    }
+
     @Test fun aMalformedRequestLineIsDropped() {
         assertEquals(ProxyStep.Drop, step("CONNECT example.com:443\r\n$login"))
         assertEquals(ProxyStep.Drop, step(""))
