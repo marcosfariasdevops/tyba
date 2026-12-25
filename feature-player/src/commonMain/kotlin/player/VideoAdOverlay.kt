@@ -83,7 +83,11 @@ internal fun VideoAdOverlay(ads: VideoAds, links: LinkEvents, stage: VideoAdStag
     val asked = remember(ads) { AdAsked() }
     var focused by remember { mutableStateOf(false) }
     BoxWithConstraints(Modifier.fillMaxSize()) {
-        val room = roomFor(stage, maxWidth, maxHeight)
+        val free = roomFor(stage, maxWidth, maxHeight)
+        // why: a dialog of the ad is not to go from under the person because the controls came up and left the ad too little room
+        var last by remember { mutableStateOf(free) }
+        val room = free ?: last.takeIf { asked.now }
+        SideEffect(room) { last = room }
         val watched = stage.plays && room != null && !asked.now
         LifecycleStartEffect(ads, watched) {
             ads.watched(watched)
@@ -103,7 +107,7 @@ internal fun VideoAdOverlay(ads: VideoAds, links: LinkEvents, stage: VideoAdStag
                 .padding(start = room.start, top = room.top, end = HUD_INSET, bottom = room.bottom)
                 .widthIn(max = room.width)
                 .onFocusChanged { focused = it.hasFocus }
-            VideoAdBox(AdShown(now.ad, ads, links, asked), now.closesIn, ads::close, small = room.width < WIDTH, locked = stage.locked, place)
+            VideoAdBox(AdShown(now.ad, ads, links, asked), now.closesIn, ads::close, small = room.width < NAMES_SOURCE, locked = stage.locked, place)
         }
     }
 }
@@ -126,7 +130,7 @@ private fun roomFor(stage: VideoAdStage, width: Dp, height: Dp): Room? {
     }
     val bottom = when {
         bar != null -> bar + if (sideways || narrow) Spacing.sm else HUD_INSET_FULLSCREEN
-        stage.controls && narrow -> OVER_UNLOCK
+        stage.controls && !sideways && width / 2 - UNLOCK_HALF < start + WIDTH -> OVER_UNLOCK
         sideways -> SIDE_BOTTOM
         else -> HUD_INSET_FULLSCREEN
     }
@@ -163,6 +167,9 @@ private fun CloseCountdown(seconds: Int) {
 }
 
 private val WIDTH = 344.dp
+
+/** From here on the header has room for who shows the ad. */
+private val NAMES_SOURCE = 300.dp
 private val SIDE_WIDTH = 226.dp
 
 /** What a box needs for its header, a line of each text and its button. */
@@ -176,6 +183,9 @@ private val TRANSPORT_HALF = 44.dp
 /** Clear of the title over it, and of the Unlock button under it. */
 private val UNDER_TITLE = 88.dp
 private val OVER_UNLOCK = 72.dp
+
+/** Half the width of the Unlock button, which stands in the middle under the picture. */
+private val UNLOCK_HALF = 88.dp
 
 /** On a phone on its side: clear of the camera, of the title over it and of the subtitles under it. */
 private val SIDE_START = 32.dp

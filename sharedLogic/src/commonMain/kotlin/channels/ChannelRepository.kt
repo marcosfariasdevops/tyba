@@ -185,7 +185,7 @@ internal class RoomChannelRepository(
         if (!supportsCreator(source)) return local
         // why: a header fetched here, or on a synced device, within the day stands in for the source (docs/network.md)
         val entry = CacheEntry.channelHeader(source, creatorId)
-        val cached = sourceCalls.read(entry)?.let { Cached(it.value.toInfo(source).copy(creatorId = creatorId), it.fresh) }
+        val cached = sourceCalls.read(entry)?.let { Cached(it.value.toInfo(source).copy(creatorId = creatorId, media = sourceCalls.media(source)?.place(creatorId)), it.fresh) }
         if (cached?.fresh == true) return cached.value.let { it.copy(avatar = it.avatar ?: local.avatar) }
         return runCatchingExceptions {
             val c = sourceCalls.callSourceOrNull(source) { it.creator(creatorId) } ?: return local

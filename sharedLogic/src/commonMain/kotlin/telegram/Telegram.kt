@@ -92,6 +92,9 @@ public class Telegram(
     private val signing = MutableStateFlow<TelegramStep?>(null)
     private val endedElsewhere = MutableStateFlow(false)
 
+    /** Whether this build has Telegram at all; [TelegramState.Unavailable] otherwise. */
+    public val available: Boolean get() = host != null
+
     public val state: Flow<TelegramState> = combine(prefs.pref(TelegramKeyPref), prefs.pref(TelegramSessionPref), signing, endedElsewhere) { key, session, step, ended ->
         when {
             host == null -> TelegramState.Unavailable

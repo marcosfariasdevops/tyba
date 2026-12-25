@@ -103,10 +103,17 @@ class AdAsked {
 @Composable
 fun AdAtEnd(place: AdPlace, modifier: Modifier = Modifier, inViewer: Boolean = false) {
     val ad by place.ads.ad.collectAsStateWithLifecycle()
+    val asked = remember(place) { AdAsked() }
+    // why: another ad may come while the person reads of this one or reports it
+    var kept by remember(place) { mutableStateOf<Ad?>(null) }
+    val shown = if (asked.now) kept else ad
+    SideEffect(shown) { kept = shown }
+    val cover = LocalShell.current.nav.cover
+    val onScreen = if (inViewer) place.covers && (cover == null || cover is MediaViewerOverlay) else !place.covers && cover == null
     SideEffect(place) { place.ads.arrive() }
     // why: a grid passes over an item without a size, and this one has to say that it was reached
     Box(modifier.fillMaxWidth().heightIn(min = 1.dp), contentAlignment = Alignment.Center) {
-        ad?.let { AdCard(AdShown(it, place.ads, place.links), onScreen = inViewer == place.covers) }
+        shown?.let { AdCard(AdShown(it, place.ads, place.links, asked), onScreen) }
     }
 }
 
@@ -149,6 +156,7 @@ private fun AdHeader(shown: AdShown) {
         IconAction(Icons.Outlined.Info, stringResource(CoreRes.string.ad_about), { asksAbout = true })
         if (ad.canBeReported) {
             OverflowAction { close ->
+                shown.asked.WhileHere()
                 OverflowItem(stringResource(CoreRes.string.ad_report), Icons.Outlined.Flag) {
                     close()
                     reports = true
@@ -156,6 +164,7 @@ private fun AdHeader(shown: AdShown) {
             }
         }
     }
+    if (asksAbout || reports) shown.asked.WhileHere()
     if (asksAbout) AboutAd(ad) { asksAbout = false }
     if (reports) ReportAd(shown) { reports = false }
 }

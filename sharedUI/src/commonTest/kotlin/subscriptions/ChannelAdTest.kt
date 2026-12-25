@@ -1,6 +1,7 @@
 package io.gitlab.marcosfariasdev.tyba.sharedui.subscriptions
 
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteType
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -46,13 +47,18 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.ChannelRoute
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalCompactWindow
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalNotices
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.MediaViewing
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.NavState
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.Navigator
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Notices
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.Overlays
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.PlayerUi
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.Shell
 import io.gitlab.marcosfariasdev.tyba.sharedui.runComposeUiTest
 import io.gitlab.marcosfariasdev.tyba.sharedui.testGraph
 import io.gitlab.marcosfariasdev.tyba.sharedui.testPlayerUi
+import io.gitlab.marcosfariasdev.tyba.sharedui.windowInfo
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.MutableStateFlow
 import okio.IOException
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -77,15 +83,20 @@ class ChannelAdTest : UiTest() {
         }
     }
 
-    private fun ComposeUiTest.open(ad: Ad?, posts: Int = 1, more: Boolean = false) {
+    private val answers = MutableStateFlow<Ad?>(null)
+
+    private fun ComposeUiTest.open(ad: Ad?, posts: Int = 1, more: Boolean = false, playing: Boolean = false) {
+        answers.value = ad
         val own = FakeBuiltInSources(SOURCE, listOf("harbor"), listOf(Item("upload", ContentType.VIDEO, "An upload", "https://h/upload", CreatorRef("harbor", "Harbor Clips")))).apply {
             media = Media(posts, more)
             ads = object : AdSource {
-                override fun inChannel(creatorId: String): Flow<Ad?> = flowOf(ad)
+                override fun inChannel(creatorId: String): Flow<Ad?> = answers
             }
         }
         val graph = testGraph(builtInSources = listOf(own))
         player = testPlayerUi(graph)
+        player.expanded = playing
+        val shell = Shell(Navigator(NavState(), Overlays(player)), NavigationSuiteType.ShortNavigationBarCompact, windowInfo(420, 1400))
         val viewModel = testChannelViewModel(graph, ROUTE)
         val uri = object : UriHandler {
             override fun openUri(uri: String) {
@@ -94,7 +105,7 @@ class ChannelAdTest : UiTest() {
         }
         setContent {
             CompositionLocalProvider(LocalUriHandler provides uri) {
-                TestHost(graph, player = player) {
+                TestHost(graph, shell = shell, player = player) {
                     CompositionLocalProvider(LocalCompactWindow provides true, LocalNotices provides Notices(notices, rememberCoroutineScope())) {
                         ChannelScreen(ROUTE, {}, onView = { player.viewing = it }, onBack = {}, onOpenPlaylist = {}, viewModel = remember { viewModel })
                         MediaViewer(player)
@@ -185,6 +196,27 @@ class ChannelAdTest : UiTest() {
         assertEquals(listOf("seen", "report", "report Scam"), ad.told)
         onNodeWithTag("ad").assertDoesNotExist()
         assertEquals("Thank you. Telegram got your report.", notices.currentSnackbarData?.visuals?.message)
+    }
+
+    @Test fun anotherAdDoesNotCloseAReport() = runComposeUiTest(420, 1400) {
+        val ad = FakeAd()
+        open(ad)
+        report()
+        answers.value = FakeAd(text = "Another one")
+        waitForIdle()
+        onNodeWithText("Scam").performClick()
+        waitForIdle()
+        assertEquals(listOf("seen", "report", "report Scam"), ad.told)
+        onNodeWithText("Another one").assertExists()
+    }
+
+    @Test fun whatComesUnderThePlayerIsNotSeen() = runComposeUiTest(420, 1400) {
+        val ad = FakeAd()
+        open(ad, playing = true)
+        assertEquals(emptyList(), ad.told)
+        runOnUiThread { player.expanded = false }
+        waitForIdle()
+        assertEquals(listOf("seen"), ad.told)
     }
 
     @Test fun whatAReportIsRefusedWithIsSaid() = runComposeUiTest(420, 1400) {

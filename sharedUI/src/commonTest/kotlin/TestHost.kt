@@ -216,6 +216,7 @@ internal fun testSettingsViewModel(graph: TestGraph, levels: Levels = VideoDim()
     books = graph.localBooks,
     platform = TestPlatform(fixtureOf(graph).engine, levels),
     torrents = graph.get(),
+    telegram = graph.get(),
     background = graph.scope,
     clock = graph.clock,
     ioDispatcher = graph.ioDispatcher,

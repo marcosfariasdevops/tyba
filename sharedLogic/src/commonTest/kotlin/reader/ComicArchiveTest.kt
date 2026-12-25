@@ -14,6 +14,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.zipOf
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.test.runTest
+import okio.Buffer
 import okio.FileSystem
 import okio.Path
 import okio.Path.Companion.toPath
@@ -89,6 +90,45 @@ class ComicArchiveTest {
         assertEquals(ComicRejection.TOO_LARGE, refusal(bomb, ComicLimits(entries = 2)))
         assertEquals(ComicRejection.TOO_LARGE, refusal(bomb, ComicLimits(file = bomb.size - 1L)))
         assertEquals(3, unpack(bomb, ComicLimits(bomb.size.toLong(), 3, 100_000, 300_000)).size)
+    }
+
+    @Test fun aListOfFilesThatFillsTheMemoryIsRefused() = runTest {
+        val deep = zipOf("${"a/".repeat(500)}1.jpg" to "x", "2.jpg" to "y")
+        assertEquals(2, unpack(deep).size)
+        assertEquals(ComicRejection.TOO_LARGE, refusal(deep, ComicLimits(folders = 499)))
+        assertEquals(ComicRejection.TOO_LARGE, refusal(deep, ComicLimits(list = 1_000)))
+        assertEquals(2, unpack(deep, ComicLimits(folders = 500, list = deep.size.toLong())).size)
+        val backslashes = zipOf("${"a\\".repeat(500)}1.jpg" to "x")
+        assertEquals(ComicRejection.TOO_LARGE, refusal(backslashes, ComicLimits(folders = 499)))
+    }
+
+    @Test fun aNameOfTooManyFoldersInsideEachOtherIsRefused() = runTest {
+        assertEquals(1, unpack(zipOf("${"a/".repeat(1_000)}1.jpg" to "x")).size)
+        assertEquals(ComicRejection.TOO_LARGE, refusal(zipOf("${"a/".repeat(8_000)}1.jpg" to "x")))
+    }
+
+    // why: Okio does not look for a wide end there, so a file could show one list to the check and another to Okio
+    @Test fun aWideEndAnnouncedByTheFirstByteIsNotFollowed() {
+        folder.mkdirs()
+        val name = "a/1.jpg"
+        val bytes = Buffer()
+            .writeIntLe(0x07064b50).writeIntLe(0).writeLongLe(42).writeIntLe(1)
+            .writeIntLe(0x06054b50).writeIntLe(0).writeShortLe(1).writeShortLe(1).writeIntLe(46 + name.length).writeIntLe(98).writeShortLe(56 + 46 + name.length)
+            .writeIntLe(0x06064b50).write(ByteArray(44)).writeLongLe(98)
+            .writeIntLe(0x02014b50).write(ByteArray(24)).writeShortLe(name.length).write(ByteArray(16)).writeUtf8(name)
+        val archive = folder / "two-lists.cbz"
+        archive.writeBytes(bytes.readByteArray())
+        assertEquals(1, zipDirectory(archive) { false }.entries)
+    }
+
+    @Test fun theListIsReadAsTheFileHasIt() {
+        folder.mkdirs()
+        val archive = folder / "list.cbz"
+        archive.writeBytes(zipOf("a/b/1.jpg" to "x", "2.jpg" to "y"))
+        val list = zipDirectory(archive) { false }
+        assertEquals(2, list.entries)
+        assertEquals(2, list.folders)
+        assertTrue(list.bytes >= 2 * 46 + "a/b/1.jpg2.jpg".length)
     }
 
     @Test fun numbersOfAnyLengthCompareByValue() {

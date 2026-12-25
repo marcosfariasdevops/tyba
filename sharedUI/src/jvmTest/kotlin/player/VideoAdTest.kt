@@ -186,6 +186,21 @@ class VideoAdTest {
         onNodeWithContentDescription("Close ad").assertDoesNotExist()
     }
 
+    @Test fun unlockIsNotOverItsWords() = open(FakeAd(), width = 700, height = 900) {
+        awaitAd()
+        onNodeWithTag("player-video").performTouchInput { click(topCenter + Offset(0f, 200f)) }
+        waitUntilAtLeastOneExists(hasContentDescription("Lock controls"), WAIT)
+        onNodeWithContentDescription("Lock controls").performClick()
+        waitUntilAtLeastOneExists(hasTestTag("hud-unlock"), WAIT)
+        val unlock = bounds("hud-unlock")
+        assertTrue(bounds("video-ad").bottom <= unlock.top, "$unlock is over ${bounds("video-ad")}")
+    }
+
+    @Test fun anUprightPhoneNamesWhoShowsIt() = open(FakeAd(), width = 360, height = 740) {
+        awaitAd()
+        onNodeWithText("Shown by Telegram").assertExists()
+    }
+
     @Test fun itStaysWhileThePersonReadsOfIt() = open(FakeAd(), goesAfter = 2.seconds) {
         awaitAd()
         menu("About this ad")

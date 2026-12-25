@@ -38,7 +38,7 @@ public class VideoAds internal constructor(scope: CoroutineScope, private val so
     private val showing = MutableStateFlow<ShownAd?>(null)
     private var noMore = false
 
-    /** The ad to show over the video; it stays through a pause. */
+    /** The ad to show over the video; it stays through a pause, for as long as its service knows of it. */
     public val shown: StateFlow<ShownAd?> = showing.asStateFlow()
 
     init {
