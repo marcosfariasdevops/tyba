@@ -1,10 +1,13 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.player.mpv
 
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.runCatchingExceptions
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.files.systemFileSystem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.FrameGrabber
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.withContext
 import okio.Path
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.TimeSource
 
@@ -27,8 +30,8 @@ public interface PreviewMpv {
 
     public fun load(path: String)
 
-    /** The next event, waiting a moment for one. */
-    public fun next(): PreviewEvent
+    /** The next event, waiting up to [wait] for one. */
+    public fun next(wait: Duration): PreviewEvent
 
     /** The picture it stands at; null when there is none. */
     public fun picture(): RawPicture?
@@ -56,12 +59,14 @@ public class CachedFrames(
         withContext(io) { mpv.start() }
     }
 
-    override suspend fun grab(millis: Long): RawPicture? = withContext(io) {
-        if (!mpv.start()) return@withContext null
+    // why: a phone without room cannot hold the clip, and an error would end the screen that asks
+    override suspend fun grab(millis: Long): RawPicture? = withContext(io) { if (mpv.start()) runCatchingExceptions { cut(millis) }.getOrNull() else null }
+
+    private fun cut(millis: Long): RawPicture? {
         clip.parent?.let(files::createDirectories)
         // why: mpv says nothing of a dump that fails, so a clip left by an app that ended could pass for this one
         files.delete(clip)
-        try {
+        return try {
             if (dump(millis, "$clip") && (files.metadataOrNull(clip)?.size ?: 0) > 0) firstPicture() else null
         } finally {
             files.delete(clip)
@@ -70,7 +75,7 @@ public class CachedFrames(
 
     private fun firstPicture(): RawPicture? {
         // why: the stop of the last clip leaves its events queued
-        while (mpv.next() != PreviewEvent.NONE) continue
+        while (mpv.next(Duration.ZERO) != PreviewEvent.NONE) continue
         mpv.load("$clip")
         return try {
             if (decoded()) mpv.picture() else null
@@ -82,7 +87,7 @@ public class CachedFrames(
     private fun decoded(): Boolean {
         val started = time.markNow()
         while (started.elapsedNow() < TIMEOUT) {
-            when (mpv.next()) {
+            when (mpv.next(WAIT)) {
                 PreviewEvent.PICTURE -> return true
                 PreviewEvent.FAILED -> return false
                 PreviewEvent.NONE, PreviewEvent.OTHER -> Unit
@@ -93,3 +98,4 @@ public class CachedFrames(
 }
 
 private val TIMEOUT = 1.seconds
+private val WAIT = 50.milliseconds

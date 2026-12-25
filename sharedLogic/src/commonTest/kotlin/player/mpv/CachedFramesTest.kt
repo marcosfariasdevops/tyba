@@ -10,7 +10,8 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertSame
-import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.seconds
 import kotlin.time.TestTimeSource
 
 class CachedFramesTest {
@@ -69,16 +70,16 @@ class CachedFramesTest {
 
     @Test fun `a clip that never shows a picture is given up after a second`() = runTest {
         mpv.onLoad = emptyList()
-        var waits = 0
+        val waits = mutableListOf<Duration>()
         mpv.onWait = {
-            waits++
-            time += 100.milliseconds
+            waits += it
+            time += it
         }
 
         assertNull(frames().grab(10_000))
 
-        // why: one wait finds out that nothing is left of an earlier clip
-        assertEquals(11, waits)
+        assertEquals(Duration.ZERO, waits.first(), "it waited for what is left of an earlier clip")
+        assertEquals(1.seconds, waits.fold(Duration.ZERO, Duration::plus))
         assertEquals("stop", mpv.seen.last())
     }
 
@@ -94,6 +95,15 @@ class CachedFramesTest {
         mpv.starts = false
 
         assertNull(frames().grab(10_000))
+        assertEquals(emptyList(), dumped)
+    }
+
+    @Test fun `a folder that cannot be made gives no frame`() = runTest {
+        val file = tempDirectory("cached-frames") / "file"
+        systemFileSystem().write(file) { writeUtf8("in the way") }
+        val frames = CachedFrames(::write, mpv, file / "seek" / "clip.mkv", StandardTestDispatcher(testScheduler), time)
+
+        assertNull(frames.grab(10_000))
         assertEquals(emptyList(), dumped)
     }
 

@@ -88,7 +88,7 @@ internal class IosPlayerPlatform(
     init {
         // why: the hidden mpv takes a moment to start, which the first drag of the seek bar would wait for
         scope.launch {
-            routed.state.first { it.loaded }
+            routed.state.first { it.rendered }
             cached.warm()
         }
     }
