@@ -15,6 +15,7 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import okio.IOException
@@ -83,7 +84,7 @@ class FileFetchTest {
     @Test fun theSystemGetsTheRestOnceTheAppLeavesTheScreen() = run {
         val system = FakeSystemDownloads(::append)
         val headers = mapOf("Referer" to "r", "User-Agent" to "ua")
-        assertEquals(data.size.toLong(), FileFetch(server(), system, unmeteredOnly = true).half(headers = headers) { system.wanted.value = true })
+        assertEquals(data.size.toLong(), FileFetch(server(), system, unmeteredOnly = true).half(headers = headers) { system.wanted.value = HandOver.BEGUN })
         assertContentEquals(data, part.readBytes())
         val rest = system.asked.value.single()
         assertEquals("https://x/a", rest.url)
@@ -103,17 +104,65 @@ class FileFetchTest {
     @Test fun theAppGoesOnFromTheSameByteWhenTheSystemMayNot() = run {
         lateinit var system: FakeSystemDownloads
         system = FakeSystemDownloads {
-            system.wanted.value = false
+            system.wanted.value = HandOver.NOTHING
             false
         }
-        FileFetch(server(), system).half { system.wanted.value = true }
+        FileFetch(server(), system).half { system.wanted.value = HandOver.BEGUN }
         assertContentEquals(data, part.readBytes())
         assertEquals(2, requests.size)
     }
 
+    @Test fun whatBeginsOffTheScreenStaysWithTheAppUntilItsTimeIsOver() = run {
+        val system = FakeSystemDownloads(::append)
+        system.wanted.value = HandOver.BEGUN
+        FileFetch(server(), system).half {
+            delay(100)
+            assertTrue(system.asked.value.isEmpty())
+            system.wanted.value = HandOver.ALL
+        }
+        assertContentEquals(data, part.readBytes())
+        assertEquals(1, requests.size)
+    }
+
+    @Test fun whatBeganOffTheScreenGoesTheNextTimeTheAppLeaves() = run {
+        val system = FakeSystemDownloads(::append)
+        system.wanted.value = HandOver.BEGUN
+        FileFetch(server(), system).half {
+            delay(100)
+            system.wanted.value = HandOver.NOTHING
+            delay(100)
+            assertTrue(system.asked.value.isEmpty())
+            system.wanted.value = HandOver.BEGUN
+        }
+        assertEquals(1, system.asked.value.size)
+    }
+
+    @Test fun aRelayChosenMeanwhileKeepsTheRestFromTheSystemAndFromTheOldRoute() = run {
+        val system = FakeSystemDownloads(::append)
+        var direct = true
+        assertFailsWith<IOException> {
+            FileFetch(server(), system, isDirect = { direct }).half {
+                direct = false
+                system.wanted.value = HandOver.BEGUN
+            }
+        }
+        assertTrue(system.asked.value.isEmpty())
+        assertEquals(1, requests.size)
+    }
+
+    @Test fun aRelayChosenWhileTheSystemFetchesEndsTheDirectRoute() = run {
+        var direct = true
+        val system = FakeSystemDownloads {
+            direct = false
+            false
+        }
+        assertFailsWith<IOException> { FileFetch(server(), system, isDirect = { direct }).half { system.wanted.value = HandOver.BEGUN } }
+        assertEquals(1, requests.size)
+    }
+
     @Test fun aFailureOfTheSystemIsOneOfTheDownload() = run {
         val system = FakeSystemDownloads { throw IOException("gone") }
-        assertFailsWith<IOException> { FileFetch(server(), system).half { system.wanted.value = true } }
+        assertFailsWith<IOException> { FileFetch(server(), system).half { system.wanted.value = HandOver.BEGUN } }
         assertEquals(HALF.toLong(), part.size())
     }
 
@@ -127,19 +176,19 @@ class FileFetchTest {
         assertTrue(requests.isEmpty())
     }
 
-    private fun staysWithTheApp(direct: Boolean = true, url: String = "https://x/a", headers: Map<String, String> = emptyMap()) = run {
+    private fun staysWithTheApp(relayed: Boolean = false, url: String = "https://x/a", headers: Map<String, String> = emptyMap()) = run {
         val system = FakeSystemDownloads { awaitCancellation() }
         val goOn = CompletableDeferred<Unit>()
-        FileFetch(server(goOn), system, direct).half(url, headers) {
-            system.wanted.value = true
+        FileFetch(server(goOn), system, relayed).half(url, headers) {
+            system.wanted.value = HandOver.BEGUN
             goOn.complete(Unit)
         }
         assertContentEquals(data, part.readBytes())
         assertTrue(system.asked.value.isEmpty())
-        assertEquals(if (direct) emptyList() else listOf(part), system.stopped)
+        assertEquals(if (relayed) listOf(part) else emptyList(), system.stopped)
     }
 
-    @Test fun aFileThroughARelayStaysWithTheApp() = staysWithTheApp(direct = false)
+    @Test fun aFileThroughARelayStaysWithTheApp() = staysWithTheApp(relayed = true)
 
     @Test fun aFileWithoutTlsStaysWithTheApp() = staysWithTheApp(url = "http://x/a")
 
@@ -176,6 +225,8 @@ class PutRestTest {
     @Test fun anotherRangeIsRefused() = refused(rest, RestAnswer(400, 206, "bytes 300-999/1000"))
 
     @Test fun anotherFileIsRefused() = refused(rest, RestAnswer(400, 206, "bytes 400-999/1001"))
+
+    @Test fun aRangeWithNumbersThatAreNoneIsRefused() = refused(rest, RestAnswer(400, 206, "bytes 400-999/99999999999999999999"))
 
     @Test fun aRangeWithoutItsPlaceIsRefused() = refused(rest, RestAnswer(400, 206, null))
 

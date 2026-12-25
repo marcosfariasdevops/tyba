@@ -60,5 +60,5 @@ internal fun iosModule(scope: CoroutineScope, network: NetworkEngine.Factory, ap
     single<Tunnel> { IosTunnel }
     single { IosPlayerPlatform(scope, get(), get()) } bind PlayerPlatform::class
     single<PlayerEngine> { get<IosPlayerPlatform>().engine }
-    single<DownloadHost> { IosDownloadHost(dataDir(), get(), appRemuxer, get(), get(), IosSystemDownloads(dataDir(), get(), away, scope, ::transfersDelivered)) }
+    single<DownloadHost> { IosDownloadHost(dataDir(), get(), appRemuxer, get(), get(), IosSystemDownloads(dataDir(), get(), handOver, scope, ::transfersDelivered)) }
 }

@@ -31,6 +31,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.shell.appVersion
 import io.gitlab.marcosfariasdev.tyba.sharedui.uiModule
 import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.async
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -55,6 +57,7 @@ import platform.Network.nw_path_uses_interface_type
 import platform.UIKit.UIApplication
 import platform.UIKit.UIApplicationDidBecomeActiveNotification
 import platform.UIKit.UIApplicationDidEnterBackgroundNotification
+import platform.UIKit.UIApplicationState
 import platform.UIKit.UIApplicationWillEnterForegroundNotification
 import platform.UIKit.UIBackgroundTaskInvalid
 import platform.UIKit.UIDevice
@@ -71,12 +74,8 @@ private var network: NetworkEngine.Factory = DarwinNetworkEngine
 private val started = lazy(::start)
 private val lock: AppLock by started
 
-private var startedOffScreen = false
-
 /** Starts what the app does beside its screen, when iOS starts it for its downloads alone. */
 internal fun startOffScreen() {
-    if (started.isInitialized()) return
-    startedOffScreen = true
     started.value
 }
 
@@ -85,10 +84,14 @@ internal fun startOffScreen() {
 public fun MainViewController(): UIViewController {
     val appLock = lock
     val scanner = CameraScanner.orNull(links)
-    return ComposeUIViewController { App(lock = appLock, osAuth = IosOsAuth, pairLink = links.pair, qrScanner = scanner, watchLink = links.watch, backgroundChecks = false) }
+    val checks = systemChecks
+    return ComposeUIViewController { App(lock = appLock, osAuth = IosOsAuth, pairLink = links.pair, qrScanner = scanner, watchLink = links.watch, systemChecks = checks) }
 }
 
 internal val links = AppLinks()
+
+// why: made with the app's own screen, so that a proof is not asked about notifications
+private val systemChecks by lazy { IosSystemChecks().also { MainScope().askToNotify(KoinPlatform.getKoin(), it::read) } }
 
 /** What joins files, which [useRemuxer] sets. */
 internal lateinit var appRemuxer: Remuxer
@@ -155,7 +158,9 @@ private fun start(): AppLock {
     val cover = SnapshotCover(scope)
     val player = koin.get<IosPlayerPlatform>()
     PlaybackSession(controller, player, scope).start(koin.get(), koin.get())
-    syncHost.onScreen.value = !startedOffScreen
+    // why: iOS may start the app, and even ask for its screen, for its downloads alone
+    syncHost.onScreen.value = UIApplication.sharedApplication.applicationState != UIApplicationState.UIApplicationStateBackground
+    if (!syncHost.onScreen.value) player.away()
     onEvery(UIApplicationDidEnterBackgroundNotification) {
         player.away()
         appLock.away()
@@ -169,11 +174,18 @@ private fun start(): AppLock {
         syncHost.onScreen.value = true
     }
     // why: a start off the screen may be followed by the first screen with no return from the background
-    onEvery(UIApplicationDidBecomeActiveNotification) { syncHost.onScreen.value = true }
+    onEvery(UIApplicationDidBecomeActiveNotification) {
+        if (!syncHost.onScreen.value) player.back()
+        syncHost.onScreen.value = true
+    }
     val needed = combine(syncHost.onScreen, controller.engine.state) { onScreen, state -> onScreen || state.playing }
-    scope.launch { OffScreenSync(syncHost, koin.get(), koin.get()).run(needed) { stayAwake("sync") } }
-    scope.keepDownloading(koin.get(), needed)
-    scope.launch { koin.get<DownloadManager>().downloads().finished().collect { if (!syncHost.onScreen.value) notifyDownloaded(it) } }
+    offScreenSync = OffScreenSync(syncHost, koin.get(), koin.get())
+    scope.launch { offScreenSync.run(needed) { stayAwake("sync") } }
+    scope.keepDownloading(koin, needed)
+    scope.launch { syncHost.onScreen.collectLatest { shown -> if (!shown) koin.get<DownloadManager>().downloads().finished().collect { notifyDownloaded(it) } } }
+    koin.get<DeviceState>().onNewUploads = { if (!syncHost.onScreen.value) notifyUploads(it) }
+    scope.keepRefreshing(koin.get())
+    scope.openTapped(koin, appLock)
     return appLock
 }
 
@@ -189,6 +201,13 @@ internal fun stayAwake(task: String): () -> Unit {
     id = app.beginBackgroundTaskWithName(task, ::end)
     return ::end
 }
+
+/** Whether iOS has said what the network is. */
+internal val networkKnown = MutableStateFlow(false)
+
+/** Closes and opens device sync off the screen; made with the app's graph. */
+internal lateinit var offScreenSync: OffScreenSync
+    private set
 
 private val pathMonitor: nw_path_monitor_t = nw_path_monitor_create()
 
@@ -214,6 +233,7 @@ private fun followNetwork(device: DeviceState, syncHost: SyncHost) {
                 vpn = nw_path_uses_interface_type(path, nw_interface_type_other),
             )
         }
+        networkKnown.value = true
     }
     nw_path_monitor_start(pathMonitor)
     onEvery(NSProcessInfoPowerStateDidChangeNotification) { syncHost.network.update { it.copy(powerSave = NSProcessInfo.processInfo.lowPowerModeEnabled) } }

@@ -12,6 +12,8 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import okio.IOException
@@ -48,12 +50,12 @@ private data class Target(val file: String, val from: Long) {
 }
 
 /**
- * [SystemDownloads] on a background NSURLSession, into files under [root], which moves with an update of the app. [away] is true while the app's own
- * requests are about to stop. One per process, made at start, since iOS hands it what ended while the app was gone; [onDelivered] is called, on any
+ * [SystemDownloads] on a background NSURLSession, into files under [root], which moves with an update of the app. [handOver] is what the
+ * app's time allows. One per process, made at start, since iOS hands it what ended while the app was gone; [onDelivered] is called, on any
  * thread, once it has all of that.
  */
 // why: such a session takes no proxy that the app can answer for, since a suspended app answers nobody, so a routed app never uses it (ADR 0009)
-public class IosSystemDownloads(private val root: Path, private val network: AppNetwork, away: Flow<Boolean>, scope: CoroutineScope, private val onDelivered: () -> Unit) : SystemDownloads {
+public class IosSystemDownloads(private val root: Path, private val network: AppNetwork, handOver: Flow<HandOver>, scope: CoroutineScope, private val onDelivered: () -> Unit) : SystemDownloads {
     private class Running(val task: NSURLSessionTask) {
         val end = CompletableDeferred<Boolean>()
 
@@ -74,7 +76,19 @@ public class IosSystemDownloads(private val root: Path, private val network: App
     /** Done once the tasks of an earlier run are in [running]. */
     private val found = CompletableDeferred<Unit>()
 
-    override val wanted: StateFlow<Boolean> = combine(away, network.changes) { off, _ -> off && !network.routed }.stateIn(scope, SharingStarted.Eagerly, false)
+    /** True once the stored settings apply, or cannot be read, which counts as routed; until then nobody knows the route. */
+    private val stored = flow {
+        emit(false)
+        try {
+            network.awaitStored()
+        } catch (_: IOException) {
+            // why: such a network is routed, which is all there is to know
+        }
+        emit(true)
+    }
+
+    override val wanted: StateFlow<HandOver> = combine(handOver, stored, network.changes) { what, known, _ -> what.takeIf { known && !network.routed } ?: HandOver.NOTHING }
+        .stateIn(scope, SharingStarted.Eagerly, HandOver.NOTHING)
 
     private val delegate = object : NSObject(), NSURLSessionDownloadDelegateProtocol {
         override fun URLSession(session: NSURLSession, downloadTask: NSURLSessionDownloadTask, didFinishDownloadingToURL: NSURL) {
@@ -139,17 +153,18 @@ public class IosSystemDownloads(private val root: Path, private val network: App
                 for (task in tasks.orEmpty().filterIsInstance<NSURLSessionTask>()) Target.of(task)?.let { running.getOrPut(it.file) { Running(task) } } ?: task.cancel()
             }
             found.complete(Unit)
-            if (!wanted.value) giveBackWaiting()
+            if (wanted.value == HandOver.NOTHING) giveBackWaiting()
         }
-        scope.launch { wanted.collect { if (!it) giveBackWaiting() } }
+        scope.launch { wanted.collect { if (it == HandOver.NOTHING) giveBackWaiting() } }
         scope.launch {
+            found.await()
             // why: until the stored settings apply nobody knows the route, and what already runs began on a direct one
-            network.awaitStored()
+            stored.first { it }
             network.changes.collect { if (network.routed) giveBackAll() }
         }
     }
 
-    override fun isFetching(base: String): Boolean = lock.withLock { running.keys.any { it.substringAfterLast('/').startsWith("$base.") } }
+    override fun isFetching(base: String): Boolean = lock.withLock { running.keys.any { it.isOf(base) } }
 
     override suspend fun join(part: Path, onProgress: (done: Long, total: Long?) -> Unit): Boolean {
         found.await()
@@ -213,6 +228,13 @@ public class IosSystemDownloads(private val root: Path, private val network: App
         lock.withLock { ours += file }
         landed(file)
     }
+
+    override suspend fun stopAll(base: String) {
+        found.await()
+        lock.withLock { running.filterKeys { it.isOf(base) } }.forEach { (file, task) -> giveBack(file, task) }
+    }
+
+    private fun String.isOf(base: String) = substringAfterLast('/').startsWith("$base.")
 
     /** Stops [running], whose file is the app's own to fetch from here on. */
     private fun giveBack(file: String, running: Running) {

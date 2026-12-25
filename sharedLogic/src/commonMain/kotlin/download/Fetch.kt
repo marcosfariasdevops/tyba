@@ -73,6 +73,8 @@ public suspend fun fetchTo(
                     return@followRedirects RESTART
                 }
             } else {
+                // why: the size of this answer must never stand beside the start of the file that was there before
+                part.deleteQuietly()
                 val len = resp.contentLength()
                 if (len != null) sidecar.writeText(len.toString()) else sidecar.deleteQuietly()
             }

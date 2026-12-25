@@ -53,7 +53,7 @@ internal class ProxyLogin {
 
 /** What a [LoopbackProxy] does with one request head. */
 internal sealed interface ProxyStep {
-    /** Not a request line: close without a reply. */
+    /** Nothing this proxy can read: close without a reply. */
     data object Drop : ProxyStep
 
     /** Answer [reply] and close. */
@@ -77,7 +77,7 @@ private fun escaped(target: String): String {
     return target.take(path) + target.drop(path).replace(BARE_PERCENT, "%25").map { if (it in UNESCAPED) "%" + it.code.toString(HEX).uppercase() else it.toString() }.joinToString("")
 }
 
-// why: FFmpeg takes the start of its range from the answer, and when a 407 names none it gives the segment up instead of sending the password
+// why: FFmpeg takes the start of its range from the answer, and before FFmpeg 9 it gives the segment up when a 407 names none, instead of sending the password
 private fun authRequired(headers: List<String>): String {
     val start = headers.firstOrNull { it.name() == "range" }?.let { RANGE_START.find(it.substringAfter(':').trim()) }?.groupValues?.get(1)
     val range = if (start == null) "" else "Content-Range: bytes $start-$start\r\n"
@@ -99,7 +99,8 @@ internal fun proxyStep(head: String, authorization: String, allowHost: (String) 
         uri != null -> uri.host.orEmpty().removeSurrounding("[", "]") to (if (uri.port > 0) uri.port else 80)
         else -> null
     }
-    if (endpoint == null) return ProxyStep.Refuse(gatewayFailure(IOException("not a proxy request")))
+    // why: with a reply, FFmpeg takes an address that cannot be read for a part that the server lacks, and skips it
+    if (endpoint == null) return ProxyStep.Drop
     if (!allowHost(endpoint.first)) return ProxyStep.Refuse(FORBIDDEN)
     val forward = uri?.let {
         // why: one request per connection, a kept-alive one could carry the next request to another host

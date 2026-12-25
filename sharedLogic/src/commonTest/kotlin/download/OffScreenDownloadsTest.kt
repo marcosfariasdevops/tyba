@@ -72,6 +72,21 @@ class OffScreenDownloadsTest {
         assertEquals(0, time.awake)
     }
 
+    @Test fun theSystemGetsAMomentToTakeOverBeforeItStops() = app { downloads, _ ->
+        needed.value = false
+        advanceTimeBy(21_000)
+        runCurrent()
+        assertFalse(downloads.ending.value)
+        advanceTimeBy(1_500)
+        assertTrue(downloads.ending.value)
+        assertFalse(queue.held)
+        advanceTimeBy(1_000)
+        assertTrue(queue.held)
+        needed.value = true
+        runCurrent()
+        assertFalse(downloads.ending.value)
+    }
+
     @Test fun itLetsTheAppSleepOnceAllIsDone() = app { _, time ->
         needed.value = false
         advanceTimeBy(5_000)
@@ -120,7 +135,7 @@ class OffScreenDownloadsTest {
         val task = launch { downloads.work() }
         runCurrent()
         task.cancel()
-        runCurrent()
+        advanceTimeBy(1_100)
         assertTrue(queue.held)
         assertTrue(task.isCompleted)
         assertEquals(2, heldBack)
