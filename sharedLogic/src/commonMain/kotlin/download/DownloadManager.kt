@@ -53,9 +53,9 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefStore
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.stream.StreamRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.RelayContext
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.RelayProxy
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.RelayRoute
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.RelayedWork
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SourceRelay
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncOnPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.ThisDevice
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.looksBlocked
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.relayRoutePref
@@ -590,7 +590,7 @@ public class DownloadManager(
 
     // why: with device sync closed nothing says which sources the automatic route sent through a device in an earlier run, until one is blocked
     private suspend fun waitsForItsRelay(source: String, t: Throwable): Boolean {
-        if (relayedWaits.value == null || !looksBlocked(t) || prefs.prefValue(relayRoutePref(source)) != RelayRoute.Auto) return false
+        if (relayedWaits.value == null || !looksBlocked(t) || !prefs.prefValue(SyncOnPref) || !sourceRelay.mayMove(source)) return false
         return lock.withLock { relayedWaits.value?.let { relayedWaits.value = it + source } != null }
     }
 
