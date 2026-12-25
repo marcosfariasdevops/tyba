@@ -438,7 +438,7 @@ class DownloadBridgeTest {
         served["https://cdn.example/1.ts"] = { body(header.toResponseBody()).header("Content-Encoding", "gzip") }
         bridge.startSaving()
         assertContentEquals(header, get(bridge.url("https://cdn.example/1.ts"), "Accept-Encoding" to "identity") { it.body.bytes() })
-        assertTrue("damaged gzip" in assertNotNull(bridge.lost).message.orEmpty())
+        assertTrue("or damaged gzip" in assertNotNull(bridge.lost).message.orEmpty())
     }
 
     @Test fun `a body whose reader fails in any way is a loss`() {

@@ -123,6 +123,31 @@ class ArrivalsTest {
         assertEquals(listOf(true, true, true), listOf(lost(audio = 2, video = 3), lost(audio = 2, video = 6, apart = false), lost(audio = 2, video = 6, status = 403)))
     }
 
+    // why: a track of one segment, such as subtitles, is read whole as FFmpeg opens it, and says nothing of the rest of the media
+    @Test fun aTrackThatWasReadWholeAtOnceDoesNotTellHowLongTheMediaIs() {
+        val manifest = "<MPD mediaPresentationDuration=\"PT24S\"><Period><AdaptationSet><SegmentTemplate duration=\"4\" $NAMED/><Representation id=\"v\"/><Representation id=\"b\"/></AdaptationSet>" +
+            "<AdaptationSet><SegmentTemplate duration=\"24\" $NAMED/><Representation id=\"t\"/></AdaptationSet></Period></MPD>"
+        fun lost(between: Arrivals.() -> Unit) = saving(manifest, apart = true).run {
+            track("t", 1..2, last = 1)
+            track("b", 1..1, last = 1)
+            between()
+            track("v", 1..7, last = 2)
+            track("t", 1..1, last = 1)
+            finish() != null
+        }
+        assertEquals(listOf(true, true), listOf(lost {}, lost { track("b", 2..7, last = 6) }))
+    }
+
+    @Test fun tracksThatDifferOnlyInTheirFolderKeepTheirOwnLength() {
+        fun set(folder: String, length: Int) = "<AdaptationSet><BaseURL>$folder/</BaseURL><SegmentTemplate duration=\"$length\" media=\"\$Number\$.m4s\"/><Representation id=\"$folder\"/></AdaptationSet>"
+        for (sets in listOf(set("a", 2) + set("v", 8), set("v", 8) + set("a", 2))) {
+            val arrivals = saving("<MPD mediaPresentationDuration=\"PT24S\"><Period>$sets</Period></MPD>")
+            arrivals.streamsChosen()
+            for (n in 1..12) if (n in 7..8) arrivals.refused("https://h/a/$n.m4s", 404) else arrivals.came("https://h/a/$n.m4s", null)
+            assertEquals("a part of the media did not arrive: h left out a segment", assertNotNull(arrivals.finish(), sets).message)
+        }
+    }
+
     @Test fun aDashTrackThatIsNotSavedMayLackItsFirstSegment() {
         for ((segments, unsaved) in listOf("<SegmentTemplate duration=\"4\" $NAMED/>" to true, "<SegmentTemplate $NAMED><SegmentTimeline><S d=\"4\" r=\"5\"/></SegmentTimeline></SegmentTemplate>" to true, "<SegmentTemplate $NAMED/>" to false)) {
             val arrivals = saving(mpd(segments, "v", "a"))
