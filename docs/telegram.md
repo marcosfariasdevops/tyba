@@ -102,8 +102,9 @@ Telegram knows no series, so `TelegramWorks` puts the videos and comic files of 
 
 - `entryNameOf` reads the title, the season or volume and the number from the file's name, then from the caption: `S02E05`, `2x05`, `Episode 5`, `Temporada 2 Episódio 5`, `EP05`, a hashtag, `Vol. 2 Ch. 14`. A name with no number is no entry, and the message stays in the lists by date, which keep every message either way.
 - The channel's own title stands for a title the name does not say. Case and punctuation do not tell two titles apart.
+- A comic's volumes are the sections of its series, and a file that is a whole volume is an entry apart from the chapters.
 - Messages with the same season and number are versions of one entry, told apart by how good they are.
-- Only what was read can be grouped. Opening the series reads the newest 1,000 messages with a video or a file, and *Read older messages* as many again; how far the person went is kept with the choice of the channel, so the next run reads that far. The page says until which day it was read, and that something may be missing, until there is nothing older. What was read stays in memory only.
+- Only what was read can be grouped. Opening the series reads the newest 1,000 messages with a video or a file, and *Read older messages* as many again; how far the person went is kept with the choice of the channel, so the next run reads that far. The page says until which day it was read, and that something may be missing, until there is nothing older. A reading that was cut short goes on to where it was going. What was read stays in memory only.
 - A series is as sensitive as its most sensitive entry.
 - It is on for each channel shown as Automatic, Video or Comics, and the *Series* chip beside the channel turns it off.
 
