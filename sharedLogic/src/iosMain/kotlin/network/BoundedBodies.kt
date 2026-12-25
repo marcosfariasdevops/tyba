@@ -59,12 +59,12 @@ internal class BoundedBodies(private val ktor: KtorNSURLSessionDelegate) :
             appendAll(request.headers)
             append(MARK, number)
         }
+        var answered = false
         val response = try {
-            execute(HttpRequestData(request.url, request.method, marked, request.body, request.executionContext, request.attributes))
-        } catch (e: Throwable) {
+            execute(HttpRequestData(request.url, request.method, marked, request.body, request.executionContext, request.attributes)).also { answered = true }
+        } finally {
             // why: one that never became a task has no end that would tell
-            forget(number)
-            throw e
+            if (!answered) forget(number)
         }
         val body = response.body as? ByteReadChannel ?: return response
         return HttpResponseData(response.statusCode, response.requestTime, response.headers, response.version, body.under(pressure, response.callContext), response.callContext)
