@@ -45,8 +45,7 @@ class JlibtorrentEngineTest {
         folder.toFile().deleteRecursively()
     }
 
-    private fun session(route: TorrentRoute, block: suspend (TorrentEngine) -> Unit) = runBlocking {
-        val engine = JlibtorrentEngine { it.usableSpace }
+    private fun session(route: TorrentRoute, engine: TorrentEngine = JlibtorrentEngine { it.usableSpace }, block: suspend (TorrentEngine) -> Unit) = runBlocking {
         try {
             engine.start(TorrentSetup(folder.toOkioPath() / "data", route))
             withTimeout(60.seconds) { block(engine) }
@@ -209,11 +208,11 @@ class JlibtorrentEngineTest {
         }
     }
 
-    // why: the system's own message would carry the path into a crash report (ADR 0028)
     @Test fun aLibraryThatDoesNotLoadIsAFailureLikeAnyOther(): Unit = runBlocking {
         assertFailsWith<IOException> { JlibtorrentEngine { throw UnsatisfiedLinkError("no library") }.freeBytes(folder.toOkioPath()) }
     }
 
+    // why: the system's own message would carry the path into a crash report (ADR 0028)
     @Test fun aFailureNeverNamesTheFile() = session(TorrentRoute.Direct) { engine ->
         val torrent = engine.open(link)
         val file = torrent.files().last()
@@ -310,5 +309,53 @@ class JlibtorrentEngineTest {
         delay(2.seconds)
         torrent.download(one, folder.toOkioPath() / "one.bin")
         assertContentEquals(contents.getValue(one.path), folder.resolve("one.bin").toFile().readBytes())
+    }
+
+    // why: the library frees a torrent on a thread of its own, and a question about a freed one is an error there
+    @Test fun aTorrentIsTakenUpAgainHoweverSoonTheLibraryLetsGoOfIt() = session(TorrentRoute.Direct) { engine ->
+        val torrent = engine.open(swarm.file)
+        torrent.download(torrent.files().last(), folder.toOkioPath() / "two.bin")
+        repeat(100) { engine.changeRoute(TorrentRoute.Direct) }
+        torrent.remove(keepData = true)
+        repeat(100) { engine.open(swarm.file).remove(keepData = true) }
+    }
+
+    // why: where the system gives no file a second name, as on Android, the finished file is a copy beside the shared data
+    @Test fun aFileWithoutRoomForItsCopyIsNotFetched() {
+        val engine = JlibtorrentEngine(link = { _, _ -> throw IOException("no links") }) { 4_000_000 }
+        session(TorrentRoute.Direct, engine) {
+            val torrent = engine.open(link)
+            val (one, two) = torrent.files()
+            assertFailsWith<TorrentDiskException> { torrent.download(one, folder.toOkioPath() / "out" / "one.bin") }
+            delay(1.seconds)
+            assertEquals(0, torrent.status.value.downloaded)
+            val target = folder.toOkioPath() / "out" / "two.bin"
+            torrent.download(two, target)
+            assertContentEquals(contents.getValue(two.path), target.toFile().readBytes())
+            assertEquals(listOf("two.bin"), folder.resolve("out").toFile().list()?.toList())
+        }
+    }
+
+    @Test fun aFinishedDownloadThatWasEditedIsNotWrittenOver() = editedDownloadStays(swarm, swarm.link)
+
+    // why: here the first bytes of one file are in the piece with the last bytes of the other
+    @Test fun fetchingAFileDoesNotWriteIntoItsEditedNeighbour() = Swarm(joined = true).use { editedDownloadStays(it, it.file) }
+
+    private fun editedDownloadStays(swarm: Swarm, source: TorrentSource) = session(TorrentRoute.Direct) { engine ->
+        val before = engine.open(swarm.link)
+        val (one, two) = before.files()
+        val targets = listOf(one, two).associateWith { folder.toOkioPath() / it.path.substringAfterLast('/') }
+        targets.forEach { (file, target) -> before.download(file, target) }
+        before.remove(keepData = true)
+        val edited = targets.getValue(two).toNioPath()
+        Files.newByteChannel(edited, StandardOpenOption.WRITE).use { it.write(ByteBuffer.wrap(ByteArray(100))) }
+        val mine = Files.readAllBytes(edited)
+        val torrent = engine.open(source)
+        val again = folder.toOkioPath() / "again.bin"
+        for (file in listOf(one, two)) {
+            torrent.download(file, again)
+            assertContentEquals(swarm.contents.getValue(file.path), again.toFile().readBytes())
+            assertContentEquals(mine, Files.readAllBytes(edited))
+        }
     }
 }
