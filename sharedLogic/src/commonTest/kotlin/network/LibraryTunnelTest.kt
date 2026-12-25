@@ -1,9 +1,9 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.network
 
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.concurrent.copyOnWriteList
+import io.gitlab.marcosfariasdev.tyba.testing.TestThreads
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineDispatcher
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
@@ -11,6 +11,7 @@ import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runTest
 import okio.IOException
+import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertContains
 import kotlin.test.assertEquals
@@ -22,6 +23,11 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class LibraryTunnelTest {
+    private val threads = TestThreads()
+
+    @AfterTest
+    fun closeThreads() = threads.close()
+
     private val key = "A".repeat(43) + "="
     private val server = WireGuardConfig("Home", key, listOf("10.2.0.2/32"), emptyList(), null, WireGuardPeer(key, null, "vpn.example.com", 51820, listOf("0.0.0.0/0"), null))
     private val v4 = IpAddress(byteArrayOf(203.toByte(), 0, 113, 5))
@@ -145,7 +151,7 @@ class LibraryTunnelTest {
                 if (entered.isCompleted) stopped.complete(Unit)
             }
         }
-        val tunnel = tunnel(library, Dispatchers.Default)
+        val tunnel = tunnel(library, threads.dispatcher)
         val start = launch { tunnel.start(server) }
         entered.await()
 
