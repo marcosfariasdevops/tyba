@@ -43,7 +43,7 @@ internal fun namesBuiltIn(name: String): Boolean = name.startsWith(BUILT_IN_MARK
  * they have no signature, trust, domain allowlist or relay. Whoever provides them adds them to Koin under a type of its own, bound to this one
  * (`single { MySources(get()) } bind BuiltInSources::class`); [SourceCalls] then opens them by id for every repository.
  *
- * The id of a work of theirs, such as a series, begins with its creator's id and a colon, so whatever knows only the work finds the creator.
+ * A creator id of theirs holds no colon, and the id of a work, such as a series, begins with it and a colon, so whatever knows only the work finds the creator.
  */
 public interface BuiltInSources {
     /** `@` and then what an extension's id may have, such as `@name`; [LOCAL_SOURCE] and [TORRENT_SOURCE] are taken. */
@@ -70,7 +70,7 @@ public interface BuiltInSources {
      * any more, or come from sync, a backup or a watch together host: the provider itself refuses what the person has not picked.
      *
      * Every item carries a rating, whatever its source's audience: a stored row keeps only [id], also on a device where the feature is off and
-     * nothing else tells its audience. One without counts by the most adult audience among [sources] ([byIdAlone]).
+     * nothing else tells its audience. One without counts as its creator where known, else by the most adult of [sources] ([byIdAlone]).
      *
      * A call must end by itself: no limit is set on it here.
      */
