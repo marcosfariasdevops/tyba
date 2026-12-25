@@ -7,10 +7,13 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Item
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Manifest
 import io.gitlab.marcosfariasdev.tyba.extensionapi.SourceSpec
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.FeedItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.HistoryEntry
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.InstalledExtension
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Repo
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.SourcedItem
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.FeedFilter
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.inbox.follow
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.inbox.inboxEvent
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.toPlayItem
 import io.gitlab.marcosfariasdev.tyba.testing.TestGraph
 import io.gitlab.marcosfariasdev.tyba.testing.testGraph
@@ -90,19 +93,37 @@ class NamedSourceRatingTest {
         assertEquals(emptyList(), l.historyIds())
     }
 
-    @Test fun whatIsListedOrPlayingGoesByItsNamedSource() = runBlocking<Unit> {
+    @Test fun theCardOfAStoredRowGoesByTheSameRule() = runBlocking<Unit> {
         val l = graph()
-        l.prefs.set(MaxContentRatingPref, ContentRating.SUGGESTIVE)
-        val gate = l.gate()
-        assertEquals(ContentVisibility.SHOW, gate.visibility(item.toPlayItem(EXT, "calm")))
-        assertEquals(ContentVisibility.HIDE, gate.visibility(item.toPlayItem(EXT, "other")))
-        assertEquals(null, gate.emptiedBy(listOf(item.toPlayItem(EXT, "calm"))))
-        assertEquals("$EXT#calm", SourcedItem(EXT, item, "calm").gateSource)
-        assertEquals(EXT, SourcedItem(EXT, item).gateSource)
+        l.sfw(SfwStyle.BLUR)
+        assertEquals(ContentVisibility.BLUR, l.gate().visibility(row().toPlayItem()))
     }
 
-    @Test fun anItemOfABuiltInSourceGoesByItsIdAndItsCreator() {
-        assertEquals("@own", SourcedItem("@own", item, "-1").gateSource)
-        assertEquals("@own", item.toPlayItem("@own", "-1").gateSource)
+    @Test fun aStoredEventOfTheInboxGoesByTheSameRule() = runBlocking<Unit> {
+        val l = graph()
+        l.follow(EXT, "c1")
+        l.db.inbox().insertIgnore(listOf(inboxEvent("e", source = EXT)))
+        assertEquals(HiddenBy.AGE_LIMIT, l.gatekeeper.hiddenBy(StoredList.Inbox).first())
+        assertEquals(emptyList(), l.inbox.pendingGroups().first())
+    }
+
+    @Test fun aSeriesOrChannelPageOfAGeneralSourceIsNotHidden() = runBlocking<Unit> {
+        val gate = graph().gate()
+        // why: the page knows only the id, its rows are what the source has just listed
+        assertEquals(ContentVisibility.SHOW, gate.visibility(EXT, null))
+        for (listed in listOf(item.toPlayItem(EXT), item.toPlayItem(EXT, "calm"))) {
+            assertEquals(ContentVisibility.SHOW, gate.visibility(listed))
+            assertEquals(null, gate.emptiedBy(listOf(listed)))
+        }
+    }
+
+    @Test fun aPageThatShowsStoredRowsGoesAsBefore() = runBlocking<Unit> {
+        val l = graph()
+        l.follow(EXT, "c")
+        l.db.feed().upsertAll(listOf(FeedItem(EXT, "i", "c", "Chan", ContentType.VIDEO, "Clip", "https://example.org/i")))
+        assertEquals(emptyList(), l.feed.items(FeedFilter(), limit = 10).first())
+        assertEquals(listOf("i"), l.channels.localItems(EXT, "c").first().map { it.itemId })
+        assertEquals(null, l.gatekeeper.hiddenBy(StoredList.ChannelItems(EXT, "c")).first())
+        assertEquals(ContentVisibility.SHOW, l.gate().livePage().visibility(row()))
     }
 }
