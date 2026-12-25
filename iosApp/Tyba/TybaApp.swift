@@ -4,6 +4,10 @@ import TybaKit
 /// The Swift shell: one window that holds the shared Compose UI (`MainViewController` in `src/iosMain`).
 @main
 struct TybaApp: App {
+    init() {
+        MainViewControllerKt.useRemuxer(remuxer: FFmpegRemuxer())
+    }
+
     var body: some Scene {
         WindowGroup {
             // why: Compose lays out around the notch, the home indicator and the keyboard by itself
@@ -32,6 +36,10 @@ private struct ComposeScreen: UIViewControllerRepresentable {
         // why: and for what protects the user's data and accounts: -proof-accounts
         if arguments.contains("-proof-accounts") {
             return MainViewControllerKt.AccountsProofViewController()
+        }
+        // why: and for downloads: -proof-downloads <file with a video> <file with its audio>
+        if let flag = arguments.firstIndex(of: "-proof-downloads"), flag + 2 < arguments.count {
+            return MainViewControllerKt.DownloadsProofViewController(video: arguments[flag + 1], audio: arguments[flag + 2])
         }
         #endif
         return MainViewControllerKt.MainViewController()

@@ -78,6 +78,15 @@ public fun MainViewController(): UIViewController {
 
 internal val links = AppLinks()
 
+/** What joins files, which [useRemuxer] sets. */
+internal lateinit var appRemuxer: Remuxer
+    private set
+
+/** Gives the app [remuxer], for the Swift shell, before it asks for a screen. */
+public fun useRemuxer(remuxer: Remuxer) {
+    appRemuxer = remuxer
+}
+
 /** A `tyba://` link that another app or the system's camera opened, for the Swift shell. */
 public fun openLink(link: String): Unit = links.open(link, scanned = false)
 
@@ -104,6 +113,10 @@ public fun SyncProofViewController(silent: String, java: String): UIViewControll
 /** Proves what protects the user's data and accounts, for a debug build (`TybaApp.swift`). */
 @Suppress("FunctionName", "ktlint:standard:function-naming")
 public fun AccountsProofViewController(): UIViewController = lock.let { accountsProofScreen(KoinPlatform.getKoin()) }
+
+/** Joins the file [video] with the file [audio] as a download does, and plays the result, for a debug build (`TybaApp.swift`). */
+@Suppress("FunctionName", "ktlint:standard:function-naming")
+public fun DownloadsProofViewController(video: String, audio: String): UIViewController = lock.let { downloadsProofScreen(KoinPlatform.getKoin(), video, audio) }
 
 @Volatile private var knownVersion = "unknown"
 
