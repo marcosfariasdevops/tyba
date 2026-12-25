@@ -630,7 +630,11 @@ public class PlayerController internal constructor(
         // why: a load that was cancelled and taken up again opened its media before
         letGo()
         arriving = media
-        _nowPlaying.update { it?.copy(arriving = media) }
+        val item = _nowPlaying.value?.item
+        // why: the notification and a headset skip only when the engine knows what is beside the item, and the end of the load can be minutes away
+        val ref = item?.entry?.takeIf { it.sectionId != null }
+        _nowPlaying.update { it?.copy(arriving = media, entryRef = ref) }
+        if (ref != null) loadEntries(item, ref)
         arrivingJob = scope.launch {
             val telling = launch { combine(nowPlaying, engine.state) { np, es -> np == null || np.starves(es) }.collect(media::starving) }
             val (np, failure) = combine(nowPlaying, media.arrival) { np, arrival -> np to arrival.failure }
