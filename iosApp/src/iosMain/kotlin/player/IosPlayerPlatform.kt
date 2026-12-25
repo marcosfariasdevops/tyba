@@ -64,7 +64,9 @@ internal class IosPlayerPlatform(
     ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
 ) : PlayerPlatform {
     private val mpv = LibMpv(::iosOptions)
-    private val port = BackgroundVideo(mpv)
+
+    /** libmpv as [engine] reaches it. */
+    val port = BackgroundVideo(mpv)
     private val pictures = PictureFrames { mpv.screen?.view }
     private var away = false
 

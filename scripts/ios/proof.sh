@@ -1,7 +1,9 @@
 #!/bin/sh
 # Proves on a booted simulator that the installed debug app plays video (docs/player.md), with no extension and no account: a VP9 and Opus
-# clip from a file, the same clip over HTTPS through the app's own network, and a server with a certificate nobody signed, which it must
-# refuse. The first run's screenshot has to reach Photos with a picture in it, and the seek bar's frames have to come from the buffer. The app prints its position every second (iosApp's PlayerProof.kt); each run leaves its log and a screenshot in <out dir>.
+# clip from a file, the same clip over HTTPS through the app's own network, a sound with a silence that Skip silence cuts out while Normalize
+# volume runs, and a server with a certificate nobody signed, which it must refuse. The app prints its position every second (iosApp's
+# PlayerProof.kt); each run leaves its log in <out dir>, and those with a picture a screenshot. The first run's own screenshot has to reach
+# Photos with a picture in it, and the seek bar's frames have to come from the buffer.
 # The clip is web-platform-tests' (BSD-3-Clause), pinned by commit and sha256. Needs macOS with Xcode, curl, openssl and python3.
 # Usage: sh scripts/ios/proof.sh <simulator udid> <bundle id> <out dir>
 set -eu
@@ -12,17 +14,18 @@ clip=https://raw.githubusercontent.com/web-platform-tests/wpt/ec7edc53e50c2a4068
 clip_sha256=bf5a64b589e3afe870ebc7c7d6c517184a6a5731ec51ae336ce2cc5375bbaeb0
 port=8443
 
-# <name> <address>: starts the app on the address, in place of the one that runs
+# <name> <address> [flag]: starts the app on the address, in place of the one that runs
 play() {
     xcrun simctl terminate "$udid" "$bundle" 2>/dev/null || true
     : > "$out/$1.log"
-    xcrun simctl launch --stdout="$out/$1.log" --stderr="$out/$1.err" "$udid" "$bundle" -proof "$2"
+    xcrun simctl launch --stdout="$out/$1.log" --stderr="$out/$1.err" "$udid" "$bundle" "${3:--proof}" "$2"
 }
 
-# <name> <awk condition over position, drawn and error>: waits for a line of the app that meets it
+# <name> <awk condition over position, drawn and error, and for the filters ended, elapsed, duration and the line itself>: waits for a line of the
+# app that meets it
 await() {
     tries=0
-    until awk -v FS='[= ]' '/^proof: / { position = $3 + 0; drawn = $7 + 0; error = $9; if ('"$2"') found = 1 } END { exit !found }' "$out/$1.log"; do
+    until awk -v FS='[= ]' '/^proof: / { position = $3 + 0; drawn = $7 + 0; error = $9; ended = $11; elapsed = $13 + 0; duration = $15 + 0; if ('"$2"') found = 1 } END { exit !found }' "$out/$1.log"; do
         tries=$((tries + 1))
         if [ "$tries" -ge 60 ]; then
             echo "proof.sh: $1 did not get there; its last lines:" >&2
@@ -93,6 +96,22 @@ if [ "${colours:-0}" -lt 64 ]; then
     exit 1
 fi
 plays proof-https "$clip"
+
+# why: the file plays for 36 s and its silence for 30, so an end sooner than the silence alone is one that skipped it. The position is no proof:
+# the filter closes the gap in the timestamps, so it stays behind the file
+python3 -I - "$data/tmp/silence.wav" <<'PY'
+import array, math, sys, wave
+rate = 44100
+tone = array.array("h", (int(8000 * math.sin(2 * math.pi * 440 * i / rate)) for i in range(3 * rate))).tobytes()
+with wave.open(sys.argv[1], "wb") as f:
+    f.setnchannels(1)
+    f.setsampwidth(2)
+    f.setframerate(rate)
+    f.writeframes(tone + bytes(30 * rate * 2) + tone)
+PY
+play proof-filters "$data/tmp/silence.wav" -proof-filters
+await proof-filters 'ended == "true" && elapsed < 30000 && duration >= 35000 && error == "null" && /af=.*silenceremove.*dynaudnorm/'
+echo "proof.sh: the silence was skipped: $(grep 'ended=true' "$out/proof-filters.log" | head -n 1)"
 
 keys=$(mktemp -d)
 openssl req -x509 -newkey rsa:2048 -nodes -days 1 -subj /CN=localhost -addext subjectAltName=DNS:localhost \

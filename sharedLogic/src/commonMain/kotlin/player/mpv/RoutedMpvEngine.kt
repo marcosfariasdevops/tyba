@@ -48,7 +48,7 @@ public interface MpvRoute {
 
 /**
  * A [PlayerEngine] on libmpv for a platform where mpv never connects by itself: each load takes its proxy from [route], or is refused in
- * [EngineState.error]. It follows the rules of the desktop's `MpvEngine`, without that one's session bridge and audio filters.
+ * [EngineState.error]. It follows the rules of the desktop's `MpvEngine`, without that one's session bridge.
  */
 public class RoutedMpvEngine(
     private val scope: CoroutineScope,
@@ -91,6 +91,9 @@ public class RoutedMpvEngine(
         var openBack = DEFAULT_LIVE_BACK
         var openElapsedMillis = 0L
 
+        // why: taken from the file's tracks, not from what plays: sound that goes on with the picture off (BackgroundVideo) must keep its time for it
+        var picture = !source.audioOnly
+
         val rewindable get() = source.live && source.kind == StreamKind.HLS && source.audioUrl == null
         val elapsedMillis get() = anchor.elapsedNow().inWholeMilliseconds
 
@@ -110,7 +113,6 @@ public class RoutedMpvEngine(
     private val _events = MutableSharedFlow<EngineEvent>(extraBufferCapacity = 8)
     override val events: SharedFlow<EngineEvent> = _events.asSharedFlow()
     override val subtitleFormats: Set<SubtitleFormat> = setOf(SubtitleFormat.VTT, SubtitleFormat.SRT, SubtitleFormat.ASS)
-    override val audioFilters: Boolean get() = false
 
     // why: the main thread and the poll both read and write what follows, and a poll already running must finish before mpv is closed under it
     private val lock = newLock()
@@ -121,6 +123,8 @@ public class RoutedMpvEngine(
     private var videoScaleMode = VideoScaleMode.FIT
     private var subtitleDelayMillis = 0L
     private var subtitleAppearance = SubtitleAppearance()
+    private var skipSilence = false
+    private var normalizeVolume = false
 
     private val pollJob: Job? = pollOn?.let { dispatcher ->
         scope.launch(dispatcher) {
@@ -156,6 +160,7 @@ public class RoutedMpvEngine(
                 volumeBoost = volumeBoost,
                 subtitleDelayMillis = subtitleDelayMillis,
             )
+            applyFilters(l)
             applyVideoScale()
             applySubtitleAppearance()
             port.set("sub-delay", (subtitleDelayMillis / 1000.0).toString())
@@ -269,6 +274,8 @@ public class RoutedMpvEngine(
         val tracks = parseTracks(port::get)
         if (!l.capApplied && tracks.any { it.type == "video" || it.type == "audio" }) {
             l.capApplied = true
+            l.picture = !l.source.audioOnly && tracks.any { it.type == "video" }
+            applyFilters(l)
             l.source.maxAudioBitsPerSecond?.let { cap -> pickAudioTrack(tracks, l.source.audioLanguage, cap)?.let { port.set("aid", it) } }
             applyCap(l, tracks)
         }
@@ -458,11 +465,18 @@ public class RoutedMpvEngine(
 
     private fun volumeOf(): Float = ((port.get("volume")?.toFloatOrNull() ?: 100f) / (100f * volumeBoost)).coerceIn(0f, 1f)
 
-    /** Does nothing: [audioFilters] says there are none, so the UI offers no switch. */
-    override fun setSkipSilence(enabled: Boolean): Unit = Unit
+    override fun setSkipSilence(enabled: Boolean): Unit = lock.withLock {
+        skipSilence = enabled
+        loaded?.let(::applyFilters)
+    }
 
-    /** Does nothing: [audioFilters] says there are none, so the UI offers no switch. */
-    override fun setNormalizeVolume(enabled: Boolean): Unit = Unit
+    override fun setNormalizeVolume(enabled: Boolean): Unit = lock.withLock {
+        normalizeVolume = enabled
+        loaded?.let(::applyFilters)
+    }
+
+    // why: only with something loaded: the app sets both switches as it starts, and a property set there would start libmpv too early
+    private fun applyFilters(l: Loaded) = port.set("af", audioFilters(skipSilence, normalizeVolume, l.picture))
 
     override fun setVideoScaleMode(mode: VideoScaleMode): Unit = lock.withLock {
         videoScaleMode = mode

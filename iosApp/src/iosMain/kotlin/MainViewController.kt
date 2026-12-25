@@ -5,6 +5,7 @@ import io.gitlab.marcosfariasdev.tyba.ios.lock.IosOsAuth
 import io.gitlab.marcosfariasdev.tyba.ios.lock.SnapshotCover
 import io.gitlab.marcosfariasdev.tyba.ios.player.IosPlayerPlatform
 import io.gitlab.marcosfariasdev.tyba.ios.player.PlaybackSession
+import io.gitlab.marcosfariasdev.tyba.ios.player.filtersProofScreen
 import io.gitlab.marcosfariasdev.tyba.ios.player.proofScreen
 import io.gitlab.marcosfariasdev.tyba.ios.scan.CameraScanner
 import io.gitlab.marcosfariasdev.tyba.ios.webview.IosWebViewBackend
@@ -109,6 +110,10 @@ public fun openLink(link: String): Unit = links.open(link, scanned = false)
 // why: it takes the graph from the lock's start, as the app does, so the proof plays through the app's own network
 @Suppress("FunctionName", "ktlint:standard:function-naming")
 public fun PlayerProofViewController(url: String): UIViewController = lock.let { proofScreen(KoinPlatform.getKoin().get(), url) }
+
+/** The same for [url], a sound, with Skip silence and Normalize volume on. */
+@Suppress("FunctionName", "ktlint:standard:function-naming")
+public fun FiltersProofViewController(url: String): UIViewController = lock.let { filtersProofScreen(KoinPlatform.getKoin().get(), url) }
 
 /**
  * Installs the first of [ids] (separated by commas) that answers a search, and asks for each address of [refused], for a debug build's proof
