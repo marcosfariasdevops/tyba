@@ -145,6 +145,11 @@ jobs:
           TARGET: ${{ matrix.target }}
           CONFIGURATION: ${{ matrix.configuration }}
         run: ./gradlew --console=plain -Pios ":iosApp:link${CONFIGURATION}Framework$TARGET"
+      # why: the image has no Go on its path, and the project's tunnel phase needs it (scripts/ios/tunnel.sh)
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: iosApp/tunnel/go.mod
+          cache: false
       # why: -target needs no scheme, and the project's build phase finds the framework linked above up to date
       - name: xcodebuild
         env:
@@ -191,7 +196,7 @@ jobs:
           xcrun simctl bootstatus "$udid"
           xcrun simctl install "$udid" "$APP"
           echo "INSTALLED=true" >> "$GITHUB_ENV"
-      # why: macOS runs are long, so start, playback, extension, sync, accounts and downloads each run and report once the app is installed, whatever the others said;
+      # why: macOS runs are long, so start, playback, extension, sync, accounts, downloads and tunnel each run and report once the app is installed, whatever the others said;
       # the job fails when any of them does
       - name: start
         if: ${{ !cancelled() && env.INSTALLED == 'true' }}
@@ -227,6 +232,12 @@ jobs:
       - name: downloads
         if: ${{ !cancelled() && env.INSTALLED == 'true' }}
         run: sh scripts/ios/downloads-proof.sh "$UDID" "$BUNDLE_ID" "$GITHUB_WORKSPACE/dist"
+      - name: tunnel
+        if: ${{ !cancelled() && env.INSTALLED == 'true' }}
+        run: |
+          echo '127.0.0.1 direct.tyba-proof.example' | sudo tee -a /etc/hosts
+          sudo dscacheutil -flushcache
+          sh scripts/ios/tunnel-proof.sh "$UDID" "$BUNDLE_ID" "$GITHUB_WORKSPACE/dist" direct.tyba-proof.example
       - name: app-output
         if: ${{ !cancelled() && matrix.sdk == 'iphonesimulator' }}
         run: |
