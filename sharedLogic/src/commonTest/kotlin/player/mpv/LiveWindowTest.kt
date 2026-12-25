@@ -19,8 +19,10 @@ class LiveWindowTest {
         assertNull(hlsWindowOf("https://h/v.m3u8") { null })
     }
 
-    @Test fun readsTheCachedRange() {
-        assertEquals(-0.0..9.966666, cachedRangeOf("""{"cache-end":9.9,"seekable-ranges":[{"start":-0.000000,"end":9.966666}],"eof":false}"""))
-        assertNull(cachedRangeOf("""{"seekable-ranges":[]}"""))
+    @Test fun readsEveryCachedRange() {
+        assertEquals(listOf(-0.0..9.966666), cachedRangesOf("""{"cache-end":9.9,"seekable-ranges":[{"start":-0.000000,"end":9.966666}],"eof":false}"""))
+        assertEquals(listOf(0.0..30.0, 100.0..120.0), cachedRangesOf("""{"seekable-ranges":[{"start":0.0,"end":30.0},{"start":100.0,"end":120.0}],"ts-per-stream":[{"start":1.0,"end":2.0}]}"""))
+        assertEquals(emptyList(), cachedRangesOf("""{"seekable-ranges":[]}"""))
+        assertEquals(emptyList(), cachedRangesOf(null))
     }
 }
