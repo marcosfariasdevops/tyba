@@ -17,7 +17,6 @@
     <string name="notify_system_hint">Android 是否允许 Tyba 通知你</string>
     <string name="notify_follows">每个订阅的铃铛和“待看”</string>
     <string name="notify_follows_hint">在订阅的页面或“订阅”中的卡片上，铃铛决定它是否通知，“在‘待看’中显示”决定“待看”是否列出它。两者都不影响刷新的内容。</string>
-    <string name="notify_unavailable">此设备暂不支持新内容通知</string>
     <string name="refresh_battery">电池限制</string>
     <string name="refresh_battery_hint">Android 的电池设置对后台刷新的影响</string>
 </resources>

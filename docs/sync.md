@@ -183,7 +183,7 @@ stateDiagram-v2
 - "Keep this device reachable" (`device.sync.reachable`, off by default) runs a foreground service (`SyncKeepAliveService`, type `connectedDevice`) with a low-priority notification and a Stop action. Turning it on asks the system for the battery-optimisation exemption; settings shows whether it is granted and links to dontkillmyapp.com. The service restarts after a reboot while the switch is on. Outside the network policy it stays with a "Paused" notification.
 
 ## iOS
-- Sync and watch together run while the app is on screen or plays, and 20 s after (`OffScreenSync`). Then both close with a goodbye, before iOS suspends the app: it is not reachable until it is opened again, when it listens and dials at once. A peer's dials fail meanwhile and back off.
+- Sync and watch together run while the app is on screen or plays, and 20 s after (`OffScreenSync`). Then both close with a goodbye, before iOS suspends the app: it is not reachable until it is opened again, when it listens and dials at once. Only a background refresh has sync up in between, for as long as the round takes. A peer's dials fail meanwhile and back off.
 - There is no "Keep this device reachable" and no choice of networks: iOS lets no app stay up for it, and gives the Wi-Fi's name only with the location. Settings and their search leave out what only Android can honour (`Setting.androidOnly`).
 - Mobile data and a personal hotspot count as metered, and Low Power Mode as battery saver.
 

@@ -16,10 +16,13 @@ import kotlin.concurrent.Volatile
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import kotlin.time.Duration.Companion.seconds
+import kotlin.time.TimeSource
 
 private const val GRACE_MILLIS = 200L
 
@@ -45,7 +48,7 @@ class OffScreenSyncTest {
     @AfterTest
     fun closeThreads() = threads.close()
 
-    private class Phone(val library: TestGraph) {
+    private class Phone(val library: TestGraph, val sync: OffScreenSync) {
         val needed = MutableStateFlow(true)
         val awake = MutableStateFlow(false)
 
@@ -78,11 +81,11 @@ class OffScreenSyncTest {
     }
 
     private fun phone(syncOn: Boolean = true, graceMillis: Long = GRACE_MILLIS, library: TestGraph = testGraph(), block: suspend CoroutineScope.(Phone) -> Unit) = runBlocking<Unit> {
-        val phone = Phone(library)
+        val phone = Phone(library, library.run { OffScreenSync(syncHost, deviceSync, watchTogether, graceMillis) })
         phone.library.prefs.set(SyncOnPref, syncOn)
         val jobs = listOf(
             launch(threads.dispatcher) { phone.library.startup.runDeviceSync() },
-            launch(threads.dispatcher) { phone.library.run { OffScreenSync(syncHost, deviceSync, watchTogether, graceMillis) }.run(phone.needed, phone::stayAwake) },
+            launch(threads.dispatcher) { phone.sync.run(phone.needed, phone::stayAwake) },
         )
         try {
             block(phone)
@@ -144,6 +147,55 @@ class OffScreenSyncTest {
             phone.leaves()
             assertFalse(phone.library.syncHost.deviceSyncAllowed.value)
         }
+    }
+
+    @Test fun workOffTheScreenHasSyncUpAndClosesItAfter() = phone { phone ->
+        withTimeout(10_000) { phone.port.first { it != null } }
+        phone.leaves()
+        assertNotNull(phone.sync.during { phone.port.value })
+        assertNull(phone.port.value)
+        phone.needed.value = true
+        withTimeout(10_000) { phone.port.first { it != null } }
+    }
+
+    @Test fun workThatFailsClosesSyncToo() = phone { phone ->
+        withTimeout(10_000) { phone.port.first { it != null } }
+        phone.leaves()
+        assertFailsWith<IOException> { phone.sync.during { throw IOException("no answer") } }
+        assertNull(phone.port.value)
+    }
+
+    @Test fun anAppOpenedDuringTheWorkKeepsSync() = phone { phone ->
+        withTimeout(10_000) { phone.port.first { it != null } }
+        phone.leaves()
+        phone.sync.during {
+            phone.needed.value = true
+            withTimeout(10_000) { phone.library.syncHost.deviceSyncAllowed.first { it } }
+        }
+        delay(300)
+        assertNotNull(phone.port.value)
+        assertTrue(phone.library.syncHost.deviceSyncAllowed.value)
+    }
+
+    // why: iOS starts the app for the work alone, so the grace runs beside it
+    @Test fun workLongerThanTheGraceKeepsSyncUp() = phone { phone ->
+        phone.needed.value = false
+        withTimeout(10_000) { phone.awake.first { it } }
+        phone.sync.during {
+            withTimeout(10_000) { phone.port.first { it != null } }
+            withTimeout(10_000) { phone.awake.first { !it } }
+            delay(300)
+            assertNotNull(phone.port.value)
+        }
+        assertNull(phone.port.value)
+    }
+
+    @Test fun nothingWaitsForAClosingThatNobodyElseDoes() = phone { phone ->
+        withTimeout(10_000) { phone.port.first { it != null } }
+        phone.leaves()
+        var done = TimeSource.Monotonic.markNow()
+        phone.sync.during { done = TimeSource.Monotonic.markNow() }
+        assertTrue(done.elapsedNow() < 2.seconds, "closing took ${done.elapsedNow()}")
     }
 
     @Test fun nothingStartsWhereSyncIsOff() = phone(syncOn = false) { phone ->
