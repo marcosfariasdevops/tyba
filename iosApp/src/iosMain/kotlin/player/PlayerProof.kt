@@ -9,9 +9,12 @@ import androidx.compose.ui.window.ComposeUIViewController
 import io.gitlab.marcosfariasdev.tyba.extensionapi.StreamKind
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.MediaSource
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import platform.UIKit.UIViewController
 import kotlin.experimental.ExperimentalNativeApi
 import kotlin.time.Duration.Companion.seconds
+
+private const val SHOT_AT = 3000L
 
 /**
  * Plays [url] on the whole screen and prints where it is every second, for the simulator job of `ios.yml`. Only a debug build has a way
@@ -22,12 +25,17 @@ internal fun proofScreen(platform: IosPlayerPlatform, url: String): UIViewContro
     return ComposeUIViewController {
         platform.VideoSurface(Modifier.fillMaxSize())
         LaunchedEffect(url) {
+            var shot = false
             platform.engine.load(MediaSource(url, StreamKind.PROGRESSIVE, title = "proof"))
             platform.engine.play()
             while (true) {
                 delay(1.seconds)
                 val state = platform.engine.state.value
                 println("proof: position=${state.positionMillis} playing=${state.playing} drawn=${platform.drawn} error=${state.error}")
+                if (!shot && state.positionMillis >= SHOT_AT) {
+                    shot = true
+                    launch { println("shot: saved=${platform.screenshots.save()}") }
+                }
             }
         }
     }

@@ -96,8 +96,7 @@ internal class IosPlayerPlatform(scope: CoroutineScope, network: AppNetwork, pro
 
     override val windowMode: WindowMode = OneWindow()
 
-    // why: the photo library takes a permission the app does not ask for, so the UI says that the picture was not saved
-    override val screenshots = Screenshots { null }
+    override val screenshots: Screenshots = PhotoScreenshots(frame = mpv::picture)
 
     override val levels: Levels = VideoDim()
 }
