@@ -220,6 +220,8 @@ private fun refreshIn(task: BGTask) {
                 val syncs = prefs.prefValue(SyncOnPref) && koin.get<NetworkPolicy>().syncNetworkVerdict().first() != NetworkVerdict.NONE
                 val refresh = suspend { feed.refresh(RefreshMode.SMART, RefreshTrigger.BACKGROUND) }
                 if (syncs) offScreenSync.during(refresh) else refresh()
+                // why: the queue is held by now, so what the round added to it (always archive) needs time of its own
+                if (koin.get<DownloadManager>().pending().first()) askForWork()
             }
             whole = true
         } finally {

@@ -152,7 +152,8 @@ private fun start(): AppLock {
     val controller = koin.get<PlayerController>()
     Diagnostics.watchPlayback(controller.nowPlaying, scope)
     koin.get<DownloadManager>().apply {
-        start()
+        // why: device sync opens with the screen, and [OffScreenSync] says when
+        start(relayed = false)
         watchPlayback(controller, scope, clock)
     }
     val appLock = AppLock.following(koin.get(), clock, scope, needsSecret = false)
@@ -180,10 +181,10 @@ private fun start(): AppLock {
         syncHost.onScreen.value = true
     }
     val needed = combine(syncHost.onScreen, controller.engine.state) { onScreen, state -> onScreen || state.playing }
-    offScreenSync = OffScreenSync(syncHost, koin.get(), koin.get())
+    offScreenSync = OffScreenSync(syncHost, koin.get(), koin.get(), koin.get<DownloadManager>())
     scope.launch { offScreenSync.run(needed) { stayAwake("sync") } }
     scope.keepDownloading(koin, needed)
-    scope.launch { syncHost.onScreen.collectLatest { shown -> if (!shown) koin.get<DownloadManager>().downloads().finished().collect { notifyDownloaded(it) } } }
+    scope.launch { syncHost.onScreen.collectLatest { shown -> if (!shown) koin.get<DownloadManager>().downloads().finished().collect { notifyDownloaded(it, koin.get()) } } }
     koin.get<DeviceState>().onNewUploads = { if (!syncHost.onScreen.value) notifyUploads(it) }
     scope.keepRefreshing(koin.get())
     scope.openTapped(koin, syncHost, appLock)

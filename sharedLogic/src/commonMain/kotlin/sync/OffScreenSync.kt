@@ -21,11 +21,28 @@ private const val GRACE_MILLIS = 20_000L
 /** How long the device sync that [SyncHost.deviceSyncAllowed] stops may take to begin closing. */
 private const val CLOSING_MILLIS = 3_000L
 
+/** How long what goes through another device waits for one to connect after a return to the screen, before it tries and says that none did. */
+private const val RELAY_WAIT_MILLIS = 15_000L
+
+/** Work that goes through another device, which has no way out while device sync is closed. */
+public interface RelayedWork {
+    /** Stops it, as if it had not started, until [goOnRelayed]. */
+    public suspend fun holdRelayed()
+    public suspend fun goOnRelayed()
+}
+
 /**
  * Device sync and watch together on a platform that suspends the app soon after it leaves the screen (iOS, docs/sync.md): they are
  * closed with a goodbye before that, since a suspended app answers nobody and loses its listening sockets.
  */
-public class OffScreenSync(private val host: SyncHost, private val sync: SyncService, private val watch: WatchTogether, private val graceMillis: Long = GRACE_MILLIS) {
+public class OffScreenSync(
+    private val host: SyncHost,
+    private val sync: SyncService,
+    private val watch: WatchTogether,
+    private val relayed: RelayedWork,
+    private val graceMillis: Long = GRACE_MILLIS,
+    private val relayWaitMillis: Long = RELAY_WAIT_MILLIS,
+) {
     // why: what [during] closes must not end after what a return to the screen starts
     private val changing = Mutex()
 
@@ -36,6 +53,7 @@ public class OffScreenSync(private val host: SyncHost, private val sync: SyncSer
 
     /**
      * Closes both once the app has not been [needed] (on screen, or playing) for the grace, and lets device sync run again when it is.
+     * What is [relayed] stops before that and goes on after it; the caller starts it held.
      * [stayAwake] asks the platform not to suspend the app until the function it returns is called.
      */
     public suspend fun run(needed: Flow<Boolean>, stayAwake: () -> () -> Unit) {
@@ -51,13 +69,18 @@ public class OffScreenSync(private val host: SyncHost, private val sync: SyncSer
                 // why: with no network the listener may not open, and a failure that got out would end this for as long as the app runs
                 if (restart) runCatchingContained { sync.start() }.onFailure { CrashReports.error("sync", it) }
                 restart = false
+                withTimeoutOrNull(relayWaitMillis) { sync.offers.first { offers -> offers.values.any { it.relay } } }
+                relayed.goOnRelayed()
                 return@collectLatest
             }
             val sleep = stayAwake()
             try {
                 delay(graceMillis)
                 // why: an app that comes back while this runs starts again from the end of it, not from half of it
-                withContext(NonCancellable) { restart = changing.withLock { !working && closeAll() } || restart }
+                withContext(NonCancellable) {
+                    relayed.holdRelayed()
+                    restart = changing.withLock { !working && closeAll() } || restart
+                }
             } finally {
                 sleep()
             }

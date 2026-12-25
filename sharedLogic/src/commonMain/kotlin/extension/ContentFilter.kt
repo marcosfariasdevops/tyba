@@ -128,6 +128,9 @@ public data class ContentGate(
 
     public fun visibility(row: ItemRow): ContentVisibility = visibility(row.source, row.contentRating)
 
+    /** Whether a notification may name [row]: not when the gate blurs it, since a lock screen shows it to anyone. */
+    public fun mayName(row: ItemRow): Boolean = visibility(row) == ContentVisibility.SHOW
+
     /** [rows] without the ones to hide, in order; blurred ones stay for the UI to blur. */
     public fun <T : ItemRow> visible(rows: List<T>): List<T> = rows.filter { visibility(it) != ContentVisibility.HIDE }
 
