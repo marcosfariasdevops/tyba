@@ -1,8 +1,11 @@
 package io.gitlab.marcosfariasdev.tyba.sharedui.subscriptions
 
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.ComposeUiTest
@@ -69,6 +72,10 @@ import kotlin.test.assertTrue
 private const val SOURCE = RSS_SOURCE
 private const val SHORT = 24_000L
 
+/** A little more than a slideshow stays on a picture. */
+private const val PICTURE = 6_000L
+private val sfw = contentGateOf(ContentRating.PORNOGRAPHIC, sfwMode = true, SfwStyle.BLUR, emptyList())
+
 /** #1652: the pictures and videos of a channel one after the other, over its page. */
 @OptIn(ExperimentalTestApi::class, ExperimentalCoilApi::class, DelicateCoilApi::class)
 class MediaViewerTest : UiTest() {
@@ -79,6 +86,9 @@ class MediaViewerTest : UiTest() {
     private val cursors = mutableListOf<String?>()
     private var failing: Exception? = null
     private var sent = 100L
+
+    /** Off while something else has the whole window, as picture-in-picture and the lock screen do. */
+    private var drawn by mutableStateOf(true)
 
     /** The addresses of the pictures that are gone. */
     private val deleted = mutableSetOf<String>()
@@ -112,7 +122,7 @@ class MediaViewerTest : UiTest() {
                         MediaPage(pages[at], (at + 1).takeIf { it < pages.size }?.toString())
                     }).also { it.start() }
                 }
-                CompositionLocalProvider(LocalContentGate provides gate, LocalCompactWindow provides compact) { MediaViewer(player) }
+                CompositionLocalProvider(LocalContentGate provides gate, LocalCompactWindow provides compact) { if (drawn) MediaViewer(player) }
             }
         }
         waitUntil(timeoutMillis = 10_000) { list.state.value.posts != null }
@@ -282,8 +292,7 @@ class MediaViewerTest : UiTest() {
     }
 
     @Test fun whatTheGateBlursIsPassedMasked() = runComposeUiTest(420, 844) {
-        val gate = contentGateOf(ContentRating.PORNOGRAPHIC, sfwMode = true, SfwStyle.BLUR, emptyList())
-        open("a", listOf(post(picture("a")), post(video("b", ContentRating.EROTICA), text = "At night")), gate = gate)
+        open("a", listOf(post(picture("a")), post(video("b", ContentRating.EROTICA), text = "At night")), gate = sfw)
         key(Key.DirectionRight)
         onNodeWithTag("viewer-play").assertDoesNotExist()
         onNodeWithTag("viewer-open-player").assertDoesNotExist()
@@ -302,6 +311,76 @@ class MediaViewerTest : UiTest() {
         engine.finish()
         waitUntilAtLeastOneExists(hasTestTag("viewer-end"), 10_000)
         waitForClip(null)
+    }
+
+    @Test fun aSlideshowOfPicturesGoesThroughThemAll() = runComposeUiTest(420, 844) {
+        open("a", listOf(post(picture("a")), post(picture("b")), post(picture("c", ContentRating.EROTICA)), post(picture("d"))), gate = sfw)
+        onNodeWithTag("viewer-slideshow").performClick()
+        for (id in listOf("b", null, "d")) {
+            mainClock.advanceTimeBy(PICTURE)
+            waitForIdle()
+            if (id != null) at("Picture $id")
+        }
+        mainClock.advanceTimeBy(PICTURE)
+        waitUntilAtLeastOneExists(hasTestTag("viewer-end"), 10_000)
+    }
+
+    @Test fun picturesInAMixedAlbumSayNothingOfItsText() = runComposeUiTest(420, 844) {
+        open("a", listOf(post(picture("a"), picture("b", ContentRating.EROTICA), text = "At night")), gate = sfw)
+        at("Picture a")
+        onNodeWithText("At night").assertDoesNotExist()
+    }
+
+    @Test fun aVideoGoesOnWhereItIsWhileTheViewerIsNotDrawn() = runComposeUiTest(420, 844) {
+        open("a", listOf(post(picture("a")), post(video("b"))))
+        key(Key.DirectionRight)
+        waitForClip("b")
+        val loads = engine.loaded.size
+        drawn = false
+        waitForIdle()
+        assertEquals("b", playing)
+        drawn = true
+        waitForIdle()
+        at("Clip b")
+        assertEquals("b", playing)
+        assertEquals(loads, engine.loaded.size)
+        drawn = false
+        waitForIdle()
+        runOnUiThread { player.viewing = null }
+        waitForClip(null)
+    }
+
+    @Test fun theBarsWaitForADialogOfTheMenu() = runComposeUiTest(420, 844) {
+        open("b", listOf(post(video("b"))))
+        waitForClip("b")
+        onNodeWithTag("viewer-more").performClick()
+        waitForIdle()
+        onNodeWithText("Save to playlist", substring = true).performClick()
+        waitUntilAtLeastOneExists(hasTestTag("save-to-playlist-dialog"), 10_000)
+        mainClock.advanceTimeBy(10_000)
+        waitForIdle()
+        onNodeWithTag("save-to-playlist-dialog").assertExists()
+    }
+
+    @Test fun aSlideshowWaitsForAnOpenMenu() = runComposeUiTest(420, 844) {
+        open("a", listOf(post(picture("a")).copy(url = "https://h/1"), post(picture("b"))))
+        onNodeWithTag("viewer-slideshow").performClick()
+        onNodeWithTag("viewer-more").performClick()
+        mainClock.advanceTimeBy(PICTURE * 2)
+        waitForIdle()
+        at("Picture a")
+    }
+
+    @Test fun thePictureZoomsWithTheKeys() = runComposeUiTest(420, 844) {
+        open("a", listOf(post(picture("a")), post(picture("b"))))
+        repeat(4) { key(Key.Equals) }
+        onNodeWithTag("media-viewer").performTouchInput { swipeLeft(startX = centerX + 60, endX = centerX - 60) }
+        waitForIdle()
+        at("Picture a")
+        key(Key.Zero)
+        onNodeWithTag("media-viewer").performTouchInput { swipeLeft() }
+        waitForIdle()
+        at("Picture b")
     }
 
     @Test fun aWideWindowTurnsWithButtons() = runComposeUiTest(1280, 800) {
