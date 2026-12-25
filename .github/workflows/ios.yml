@@ -183,7 +183,7 @@ jobs:
         if: ${{ !cancelled() && matrix.sdk == 'iphonesimulator' && env.APP != '' }}
         run: |
           xcrun simctl list runtimes
-          udid=$(xcrun simctl list devices available -j | jq -r '[.devices | to_entries[] | select(.key | test("SimRuntime.iOS-")) | .key as $os
+          udid=$(xcrun simctl list devices available -j | jq -r '[.devices | to_entries[] | select(.key | test("SimRuntime.iOS-${{ matrix.runner == 'macos-15' && '18-' || '' }}")) | .key as $os
             | .value[] | select(.name | startswith("iPhone")) | {udid, os: ($os | [scan("[0-9]+") | tonumber])}] | sort_by(.os) | last.udid // empty')
           [ -n "$udid" ] || { echo "no iPhone simulator on this image" >&2; exit 1; }
           echo "UDID=$udid" >> "$GITHUB_ENV"
