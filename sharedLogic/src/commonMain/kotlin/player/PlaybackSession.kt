@@ -34,8 +34,8 @@ internal class PlaybackSession(val item: PlayItem, val startedAtMillis: Long) {
     private var wasPlaying: Boolean = false
     private var lastRecordMillis: Long = startedAtMillis
 
-    /** The captions pick was applied to the current load's tracks; each load clears it. */
-    private var subtitleApplied: Boolean = false
+    /** How many tracks the captions pick was applied to in the current load; each load clears it. */
+    private var pickedAmong: Int = 0
 
     /** The captions language to pick from the tracks ("" = off). */
     var subtitleLanguage: String = ""
@@ -62,7 +62,7 @@ internal class PlaybackSession(val item: PlayItem, val startedAtMillis: Long) {
     /** A new load of this session's item started, at [startMillis]: the captions pick applies again to its tracks. */
     fun loaded(startMillis: Long = 0) {
         this.startMillis = startMillis
-        subtitleApplied = false
+        pickedAmong = 0
     }
 
     /** The item starts over (loop): every segment is skipped or offered again. */
@@ -79,11 +79,9 @@ internal class PlaybackSession(val item: PlayItem, val startedAtMillis: Long) {
         actions: Map<SegmentCategory, SegmentAction>,
     ): Tick {
         if (!es.loaded) return Tick()
-        var pick = false
-        if (!subtitleApplied && es.subtitleTracks.isNotEmpty()) {
-            subtitleApplied = true
-            pick = true
-        }
+        // why: the captions wanted can come after others (a podcast's transcript); captions that show by then stay
+        val pick = es.subtitleTracks.size > pickedAmong && (pickedAmong == 0 || es.selectedSubtitle == null)
+        pickedAmong = maxOf(pickedAmong, es.subtitleTracks.size)
         if (!es.started) return Tick(pickCaptions = pick)
         meter.tick(now, es.playing && !es.buffering)
         val paused = wasPlaying && !es.playing

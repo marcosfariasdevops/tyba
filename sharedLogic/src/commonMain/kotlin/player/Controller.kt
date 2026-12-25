@@ -27,6 +27,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.Progress
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.locale.deviceLanguage
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.Pref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.stream.PodcastExtras
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.stream.TranscriptCue
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.subtitle.prepareSubtitles
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.RelayProxy
@@ -117,7 +118,7 @@ public data class NowPlaying(
     /** 0-based index into [parts] while a parts/entries item plays; null otherwise. */
     val partIndex: Int? = null,
     val audioQuality: AudioQuality = AudioQuality.HIGH,
-    /** The timed transcript of a podcast item (Podcasting 2.0); empty when it has none. */
+    /** The timed transcript of a podcast item (Podcasting 2.0), which comes after it starts, as its chapters do; empty when it has none. */
     val transcript: List<TranscriptCue> = emptyList(),
     /** The paired device this item loads through (ADR 0007); null when it loads directly. */
     val relay: RelayProxy? = null,
@@ -248,6 +249,7 @@ public class PlayerController internal constructor(
     /** Whether the item being loaded plays once it is ready: as it was opened, or as [setPlaying] asked since. A failed start keeps it for its retry. */
     private var playWhenLoaded = true
     private var segmentsJob: Job? = null
+    private var extrasJob: Job? = null
     private val _loop = MutableStateFlow(false)
 
     /** Replay the current item when it ends instead of moving on in the queue. */
@@ -511,6 +513,28 @@ public class PlayerController internal constructor(
         }
     }
 
+    // why: the sound never waits for a podcast's chapters and transcript, which can be on a slow server
+    private fun loadExtras(s: PlaybackSession) {
+        extrasJob = scope.launch {
+            guarded { streamRepository.podcastExtras(s.item.source, s.item.itemId).collect { if (session === s) attach(it) } }
+        }
+    }
+
+    /** Puts what has come of the playing item's [extras] on it; the transcript is one more subtitle track of what plays. */
+    private fun attach(extras: PodcastExtras) {
+        val np = _nowPlaying.value ?: return
+        val transcript = extras.transcript
+        val new = transcript?.takeIf { it.track !in np.streams?.subtitles.orEmpty() }
+        _nowPlaying.update {
+            it?.copy(
+                detail = extras.detail(it.item) ?: it.detail,
+                streams = if (new == null) it.streams else it.streams?.let { s -> s.copy(subtitles = s.subtitles + new.track) },
+                transcript = transcript?.cues.orEmpty(),
+            )
+        }
+        if (new != null && np.error == null) engine.addSubtitles(new.track, new.cues)
+    }
+
     private suspend fun start(start: Start, push: Boolean, autoplay: Boolean = true) {
         prelude(start, push, autoplay)
         load(start)
@@ -533,6 +557,7 @@ public class PlayerController internal constructor(
         val item = start.item
         failedStart = null
         segmentsJob?.cancel()
+        extrasJob?.cancel()
         val current = _nowPlaying.value
         // why: a failed save must not stop the next item from loading
         guarded {
@@ -590,10 +615,11 @@ public class PlayerController internal constructor(
             _nowPlaying.value = NowPlaying(
                 item = shown, loading = false, error = null, errorCause = null, detail = r.detail, streams = streams, live = p.live,
                 quality = p.quality, audioLanguage = p.audioLanguage, audioOnly = p.audioOnly, offline = r.local != null,
-                subtitleTranslation = translation?.language, partIndex = index, audioQuality = p.audioQuality, transcript = r.transcript, relay = relay, entryRef = entry, arriving = r.arriving, clip = from.clip,
+                subtitleTranslation = translation?.language, partIndex = index, audioQuality = p.audioQuality, relay = relay, entryRef = entry, arriving = r.arriving, clip = from.clip,
             )
             updateNavigation()
             if (r.partIndex == null && item.source != RSS_SOURCE) loadSegments(item)
+            if (r.local == null && item.source == RSS_SOURCE) loadExtras(s)
             val entries = entry?.let { loadEntries(shown, it) }
             if (p.live) history.recordProgress(item, 0, null, true)
             entries?.join()
@@ -1125,6 +1151,7 @@ public class PlayerController internal constructor(
     private suspend fun shut() {
         entriesJob?.cancel()
         segmentsJob?.cancel()
+        extrasJob?.cancel()
         sleepTimer.cancel()
         saveProgress()
         saveSession()

@@ -34,6 +34,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.DownloadDao
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.DownloadStatus
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.ExtensionDao
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.FeedDao
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.FeedItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.RSS_SOURCE
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.key
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.row
@@ -108,6 +109,9 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.flow.merge
+import kotlinx.coroutines.flow.runningReduce
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import okio.Path
@@ -120,8 +124,8 @@ import okio.Path.Companion.toPath
  */
 public interface StreamRepository {
     /**
-     * The finished download when there is one (not [forDownload]; a downloaded audiobook plays its chapter's file), else the RSS enclosure, else the file of a
-     * torrent, which the caller closes ([ResolvedMedia.arriving]), else the extension:
+     * The finished download when there is one (not [forDownload]; a downloaded audiobook plays its chapter's file), else the RSS enclosure (with its [podcastExtras]
+     * only [forDownload]), else the file of a torrent, which the caller closes ([ResolvedMedia.arriving]), else the extension:
      * detail ([reuse] when given) and the streams of part [part] (else the resumed part, else the first) for a parts item.
      * [forDownload]: skips local media and parts and asks for the item's own streams, as the downloader always did.
      */
@@ -131,10 +135,11 @@ public interface StreamRepository {
     public suspend fun located(item: PlayItem): PlayItem
 
     /**
-     * The chapters and timed transcript of podcast item [itemId] of [source], fetched through the shared client (so the proxy and DoH apply) when
-     * the item plays; a body over 2 MB counts as not fetched. The best transcript that fetches and is timed wins.
+     * The chapters and timed transcript of podcast item [itemId] of [source], asked for together through the shared client (so the proxy and DoH
+     * apply): what has come so far each time one does, and nothing when neither does. A body over 2 MB counts as not fetched. The best transcript
+     * that fetches and is timed wins.
      */
-    public suspend fun podcastExtras(source: String, itemId: String): PodcastExtras
+    public fun podcastExtras(source: String, itemId: String): Flow<PodcastExtras>
 
     /** The lines of [captions], a track of streams played with [headers], to read as a transcript; empty when they cannot be read. */
     public suspend fun captionLines(captions: Subtitle, headers: Map<String, String>): List<TranscriptCue>
@@ -227,7 +232,7 @@ public class RoomStreamRepository(
         if (!forDownload) localAudiobookMedia(item, part)?.let { return it }
         val local = if (forDownload) null else localMedia(item.source, item.itemId)
         if (local != null) return ResolvedMedia(local.detail, Streams(listOf(Stream(local.path, StreamKind.PROGRESSIVE)), local.subtitles), null, local)
-        if (item.source == RSS_SOURCE) return podcastMedia(item)
+        if (item.source == RSS_SOURCE) return if (forDownload) podcastDownload(item) else ResolvedMedia(null, podcastStreams(item), null, null)
         if (item.source == TORRENT_SOURCE && !forDownload) return torrents.open(item.itemId, item.url)
         if (!forDownload) sourceCalls.play(item.source, item.itemId)?.let { return it }
         // why: only a source's output is gated; finished downloads and transcripts are the app's own files and come from the branches above
@@ -248,15 +253,25 @@ public class RoomStreamRepository(
         }
     }
 
-    override suspend fun podcastExtras(source: String, itemId: String): PodcastExtras {
-        val row = feedDao.get(source, itemId) ?: return PodcastExtras(emptyList(), null)
-        val chapters = row.chaptersUrl?.let { fetchText(it) }?.let(::parseChaptersJson).orEmpty()
-        var vtt: String? = null
-        for (t in rankTranscripts(decodeTranscripts(row.transcripts))) {
-            vtt = fetchText(t.url)?.let { transcriptToVtt(it, t.type) }
-            if (vtt != null) break
-        }
-        return PodcastExtras(chapters, vtt)
+    // why: off the caller's thread, which is the main one while the item plays: a transcript of hours is parsed and written here
+    override fun podcastExtras(source: String, itemId: String): Flow<PodcastExtras> = flow {
+        val row = feedDao.get(source, itemId) ?: return@flow
+        val chapters = flow { row.chaptersUrl?.let { fetchText(it) }?.let(::parseChaptersJson)?.takeIf { it.isNotEmpty() }?.let { emit(PodcastExtras(it)) } }
+        val transcript = flow { transcriptOf(row)?.let { emit(PodcastExtras(transcript = it)) } }
+        emitAll(merge(chapters, transcript).runningReduce { come, one -> PodcastExtras(come.chapters + one.chapters, come.transcript ?: one.transcript) })
+    }.flowOn(ioDispatcher)
+
+    private suspend fun transcriptOf(row: FeedItem): PodcastTranscript? {
+        val vtt = rankTranscripts(decodeTranscripts(row.transcripts)).firstNotNullOfOrNull { t -> fetchText(t.url)?.let { transcriptToVtt(it, t.type) } } ?: return null
+        // why: a cache that cannot be written to leaves the transcript out, as a failed fetch does, and not the chapters
+        return runCatchingExceptions {
+            val fs = systemFileSystem()
+            val dir = cacheDir / TRANSCRIPTS_DIR
+            fs.createDirectories(dir)
+            val file = dir / "${sha1Of(row.itemId.encodeToByteArray()).toHexString()}.vtt"
+            fs.write(file) { writeUtf8(vtt) }
+            PodcastTranscript(Subtitle(file.toString(), "und", "Transcript", format = "vtt"), parseVttCues(vtt))
+        }.getOrNull()
     }
 
     override suspend fun captionLines(captions: Subtitle, headers: Map<String, String>): List<TranscriptCue> = subtitleCues(captions, headers, http, ioDispatcher)
@@ -279,23 +294,12 @@ public class RoomStreamRepository(
         }
     }
 
-    /** The enclosure, with the feed's chapters as a Detail and its timed transcript as a subtitle track and as cues; a slow or failing fetch leaves them out. */
-    private suspend fun podcastMedia(item: PlayItem): ResolvedMedia {
-        val extras = withTimeoutOrNull(EXTRAS_TIMEOUT_MILLIS) { podcastExtras(item.source, item.itemId) }
-        val base = podcastStreams(item)
-        val vtt = extras?.transcriptVtt
-        val track = vtt?.let {
-            val f = withContext(ioDispatcher) {
-                val fs = systemFileSystem()
-                val dir = cacheDir / TRANSCRIPTS_DIR
-                fs.createDirectories(dir)
-                val name = sha1Of(item.itemId.encodeToByteArray()).toHexString()
-                (dir / "$name.vtt").also { f -> fs.write(f) { writeUtf8(it) } }
-            }
-            Subtitle(f.toString(), "und", "Transcript", format = "vtt")
-        }
-        val detail = extras?.chapters?.takeIf { it.isNotEmpty() }?.let { Detail(Item(item.itemId, item.type, item.title, item.url), chapters = it) }
-        return ResolvedMedia(detail, if (track == null) base else base.copy(subtitles = base.subtitles + track), null, null, extras?.cues.orEmpty())
+    /** The enclosure, with the feed's chapters as a Detail and its timed transcript as a subtitle track, which the download keeps; one that is slow or fails is left out. */
+    private suspend fun podcastDownload(item: PlayItem): ResolvedMedia {
+        var extras = PodcastExtras()
+        withTimeoutOrNull(EXTRAS_TIMEOUT_MILLIS) { podcastExtras(item.source, item.itemId).collect { extras = it } }
+        val streams = podcastStreams(item)
+        return ResolvedMedia(extras.detail(item), streams.copy(subtitles = streams.subtitles + listOfNotNull(extras.transcript?.track)), null, null)
     }
 
     // why: user-triggered (a player opening); a source that cannot answer has no comments, whatever it throws, but a cancelled caller gets no answer
