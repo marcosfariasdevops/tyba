@@ -3,7 +3,10 @@ package io.gitlab.marcosfariasdev.tyba.sharedui.core
 import coil3.Bitmap
 import org.jetbrains.skia.ColorAlphaType
 import org.jetbrains.skia.ColorType
+import org.jetbrains.skia.EncodedImageFormat
+import org.jetbrains.skia.Image
 import org.jetbrains.skia.ImageInfo
+import org.jetbrains.skia.impl.use
 
 actual fun bitmapWidth(bitmap: Bitmap): Int = bitmap.width
 
@@ -26,3 +29,5 @@ actual fun bitmapOf(width: Int, height: Int, argb: IntArray): Bitmap {
 }
 
 actual fun bitmapPixels(bitmap: Bitmap): (x: Int, y: Int) -> Int = { x, y -> bitmap.getColor(x, y) }
+
+actual fun encodePng(bitmap: Bitmap): ByteArray = Image.makeFromBitmap(bitmap).use { image -> checkNotNull(image.encodeToData(EncodedImageFormat.PNG)) { "the picture did not encode as PNG" }.bytes }

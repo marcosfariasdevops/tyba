@@ -57,6 +57,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.LoadingBar
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalContentGate
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalGridMargin
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalShell
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.MediaViewing
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.RefreshBox
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SkeletonBlock
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Spacing
@@ -73,7 +74,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.subscriptions.ChannelMediaEvents
 import io.gitlab.marcosfariasdev.tyba.sharedui.subscriptions.ChannelMediaView
 import io.gitlab.marcosfariasdev.tyba.sharedui.subscriptions.JointChannelCard
 import io.gitlab.marcosfariasdev.tyba.sharedui.subscriptions.MediaTile
-import io.gitlab.marcosfariasdev.tyba.sharedui.subscriptions.PictureViewer
 import io.gitlab.marcosfariasdev.tyba.sharedui.subscriptions.mediaChannel
 import io.gitlab.marcosfariasdev.tyba.sharedui.subscriptions.rememberMediaView
 import kotlinx.coroutines.CoroutineScope
@@ -117,7 +117,7 @@ internal class JointShelves(scope: CoroutineScope, val source: String, channels:
 
 /** What the channels' cards and shelves do besides opening; [links] is not used by a tile. */
 @Immutable
-internal class JointEvents(val menu: ItemMenuEvents, val links: LinkEvents, val onPlay: (PlayItem) -> Unit, val onSfwOff: () -> Unit)
+internal class JointEvents(val menu: ItemMenuEvents, val links: LinkEvents, val onPlay: (PlayItem) -> Unit, val onView: (MediaViewing) -> Unit, val onSfwOff: () -> Unit)
 
 /** The page of the [joint] channels chosen in one source: their cards, then shelves of the newest videos and pictures of all of them. */
 @Composable
@@ -126,9 +126,8 @@ internal fun JointChannels(joint: JointUi, shelves: JointShelves, env: ShelfEnv,
     val source = shelves.source
     val videos by shelves.videos.state.collectAsStateWithLifecycle()
     val pictures by shelves.pictures.state.collectAsStateWithLifecycle()
-    var picture by remember { mutableStateOf<MediaPiece?>(null) }
     var all by rememberSaveable(source) { mutableStateOf(false) }
-    val media = rememberMediaView(source, null, shelves.pictures, MediaLayout.GRID, LocalContentGate.current, null, ChannelMediaEvents(events.menu, events.links, events.onPlay, { picture = it }, {}, {}, events.onSfwOff))
+    val media = rememberMediaView(source, null, shelves.pictures, MediaLayout.GRID, LocalContentGate.current, null, ChannelMediaEvents(events.menu, events.links, events.onPlay, { post, piece -> events.onView(MediaViewing(source, null, shelves.pictures, post.id, piece.id)) }, {}, {}, events.onSfwOff))
     val gate = LocalContentGate.current
     val margin = LocalGridMargin.current
     val columns = ((env.width - margin * 2) / CARD_WIDTH).toInt().coerceIn(1, 3)
@@ -158,7 +157,6 @@ internal fun JointChannels(joint: JointUi, shelves: JointShelves, env: ShelfEnv,
             shelf("pictures", Res.string.browse_channels_pictures, pictures, shelves.pictures, { nav.openJointMedia(JointMediaRoute(source, MediaFilter.PICTURES)) }) { PictureRow(media, env.width) }
         }
     }
-    picture?.let { shownPicture -> PictureViewer(shownPicture, source) { picture = null } }
 }
 
 /** One shelf of [list], titled [title]; one with nothing in it is left out. */

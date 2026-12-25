@@ -17,6 +17,7 @@ val subscriptionsModule: Module = module {
     viewModel { params -> ChannelViewModel(get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), params.get(), get()) }
     viewModel { params -> JointMediaViewModel(get(), get(), get(), get(), params.get()) }
     viewModelOf(::FailedSubscriptionsViewModel)
+    viewModelOf(::MediaViewerViewModel)
 }
 
 /** The Koin parameters of the [JointMediaViewModel] of [route]. */

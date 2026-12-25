@@ -48,6 +48,8 @@ public data class MediaPiece(
     val sizeBytes: Long? = null,
     /** What the players or the readers open; null for a picture and for a file nothing in the app opens. */
     val item: Item? = null,
+    /** False where its publisher forbids that a copy of it stays. */
+    val mayBeKept: Boolean = true,
 )
 
 /** What a channel published at once: one piece, or the pieces of an album in their order. */

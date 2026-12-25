@@ -181,7 +181,8 @@ class ChannelMediaEvents(
     val menu: ItemMenuEvents,
     val links: LinkEvents,
     val onPlay: (PlayItem) -> Unit,
-    val onPicture: (MediaPiece) -> Unit,
+    /** Opens the viewer on this picture or video. */
+    val onView: (MediaPost, MediaPiece) -> Unit,
     val onLayout: (MediaLayout) -> Unit,
     val onDownloads: () -> Unit,
     val onSfwOff: () -> Unit,
@@ -225,7 +226,10 @@ class ChannelMediaView(
 }
 
 /** Who published this post: the one channel of the page, else its own. */
-private fun MediaPost.by(creatorId: String?): String? = creatorId ?: creator?.id
+internal fun MediaPost.by(creatorId: String?): String? = creatorId ?: creator?.id
+
+/** Whether the viewer goes through [piece] of this post: a chapter opens in the reader instead. */
+internal fun MediaPost.views(piece: MediaPiece): Boolean = chapter == null && (piece.kind == MediaKind.PICTURE || (piece.kind == MediaKind.VIDEO && piece.item != null))
 
 /** What a tap on [piece] of this post plays or reads: a picture of a chapter opens the chapter. */
 private fun MediaPost.itemOf(piece: MediaPiece): Item? = chapter?.takeIf { piece.kind == MediaKind.PICTURE } ?: piece.item
@@ -249,15 +253,17 @@ private fun rememberMediaDays(posts: List<MediaPost>?, source: String, creatorId
     val zone = remember { TimeZone.currentSystemDefault() }
     val today = remember(posts) { Clock.System.todayIn(zone) }
     return remember(posts, source, creatorId, gate, search, today) {
-        val shown = posts.orEmpty().mapNotNull { post ->
-            val pieces = post.pieces.filter { gate.shows(source, it.contentRating, post.by(creatorId)) }
-            val whole = pieces.size == post.pieces.size
-            // why: the text may be that of a piece the gate hides, and a chapter has all of its pages
-            val left = post.copy(pieces = pieces, text = if (whole) post.text else "", chapter = post.chapter?.takeIf { whole && gate.shows(source, it.contentRating, post.by(creatorId)) })
-            left.takeIf { pieces.isNotEmpty() && (search == null || search.finds(left.text, pieces.joinToString(" ") { it.title })) }
-        }
-        groupByDay(shown, today, zone) { it.publishedAtMillis }
+        groupByDay(shownPosts(posts.orEmpty(), source, creatorId, gate, search), today, zone) { it.publishedAtMillis }
     }
+}
+
+/** What [gate] and [search] leave of [posts] of [source], by [creatorId] or, where it is null, by whoever each one says. */
+internal fun shownPosts(posts: List<MediaPost>, source: String, creatorId: String?, gate: ContentGate, search: ChannelSearch?): List<MediaPost> = posts.mapNotNull { post ->
+    val pieces = post.pieces.filter { gate.shows(source, it.contentRating, post.by(creatorId)) }
+    val whole = pieces.size == post.pieces.size
+    // why: the text may be that of a piece the gate hides, and a chapter has all of its pages
+    val left = post.copy(pieces = pieces, text = if (whole) post.text else "", chapter = post.chapter?.takeIf { whole && gate.shows(source, it.contentRating, post.by(creatorId)) })
+    left.takeIf { pieces.isNotEmpty() && (search == null || search.finds(left.text, pieces.joinToString(" ") { it.title })) }
 }
 
 /** The grid that the tiles and the cards of the media are rows of, [width] wide. */
@@ -469,7 +475,7 @@ private fun fileSize(bytes: Long): String = when {
 
 /** What is read of [piece], and of the album of [count] that it stands for. */
 @Composable
-private fun described(piece: MediaPiece, blurred: Boolean, count: Int = 1): String {
+internal fun described(piece: MediaPiece, blurred: Boolean, count: Int = 1): String {
     if (blurred) return stringResource(CoreRes.string.sfw_blurred)
     val words = listOfNotNull(stringResource(piece.kindLabel), piece.title.takeIf { it.isNotBlank() }, if (piece.pictured) piece.durationSeconds?.let(::duration) else piece.measure()).joinToString(", ")
     return if (count == 1) words else stringResource(SubscriptionsRes.string.channel_media_album, pluralStringResource(SubscriptionsRes.plurals.channel_media_items, count, count)) + ", " + words
@@ -483,10 +489,12 @@ private fun openerOf(view: ChannelMediaView, post: MediaPost, piece: MediaPiece)
     val item = post.itemOf(piece)
     val url = post.url
     return when {
+        // why: the viewer has nothing to show of one that is blurred
+        post.views(piece) && !view.blurs(post, piece) -> ({ view.events.onView(post, piece) })
+
         item != null -> ({ view.events.onPlay(item.toPlayItem(view.source)) })
 
-        // why: the viewer shows it as it is, so one that is blurred here does not open
-        piece.kind == MediaKind.PICTURE -> if (view.blurs(post, piece)) null else ({ view.events.onPicture(piece) })
+        piece.kind == MediaKind.PICTURE -> null
 
         url != null -> ({ uri.openWeb(url) })
 
