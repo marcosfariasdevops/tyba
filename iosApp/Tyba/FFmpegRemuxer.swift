@@ -16,7 +16,10 @@ final class FFmpegRemuxer: Remuxer {
         var error = [CChar](repeating: 0, count: size)
         // why: C gets a pointer that keeps nothing alive
         let result = withExtendedLifetime(context) {
-            tyba_join(video, audio, out, { Unmanaged<Proceed>.fromOpaque($0!).takeUnretainedValue().ask().boolValue }, Unmanaged.passUnretained(context).toOpaque(), &error, size)
+            tyba_join(video, audio, out, { context in
+                // why: the answer is an object, and nothing on this thread would free one per packet before the end
+                autoreleasepool { Unmanaged<Proceed>.fromOpaque(context!).takeUnretainedValue().ask().boolValue }
+            }, Unmanaged.passUnretained(context).toOpaque(), &error, size)
         }
         return result == 0 ? nil : String(cString: error)
     }

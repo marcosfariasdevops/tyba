@@ -33,11 +33,11 @@ done
 xcrun simctl io "$udid" screenshot "$out/proof-downloads.png" || true
 grep '^proof: ' "$log" || true
 missing=
-for part in join join-refused join-stopped; do
+for part in join join-refused join-cancelled; do
     grep -q "^proof: passed=$part\$" "$log" || missing="$missing $part"
 done
 if [ -z "$missing" ] && ! grep -q '^tyba: uncaught' "$log"; then
-    echo "downloads-proof.sh: the join, the refusal and the stop passed"
+    echo "downloads-proof.sh: the join, the refusal and the cancellation passed"
 else
     echo "downloads-proof.sh: FAILED:$missing; the app's last lines:" >&2
     tail -n 60 "$log" "$out/proof-downloads.err" >&2 || true

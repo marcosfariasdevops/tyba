@@ -3,9 +3,11 @@
 package io.gitlab.marcosfariasdev.tyba.ios
 
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.DeviceState
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.runCatchingExceptions
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.DownloadHost
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.DownloadLocation
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.ManifestFetcher
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.files.systemFileSystem
 import kotlinx.cinterop.ExperimentalForeignApi
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
@@ -43,10 +45,17 @@ internal class IosDownloadHost(
     override val muxExtension: String = "mkv"
 
     override suspend fun mux(video: Path, audio: Path, out: Path): Unit = withContext(ioDispatcher) {
-        val failure = remuxer.join(video.toString(), audio.toString(), out.toString()) { isActive }
-        // why: a cancelled join says that it was stopped, which is no fault of the files
-        ensureActive()
-        if (failure != null) throw IOException("Could not join the video with its audio: $failure")
+        var joined = false
+        try {
+            val failure = remuxer.join(video.toString(), audio.toString(), out.toString()) { isActive }
+            // why: a cancelled join says that it was stopped, which is no fault of the files
+            ensureActive()
+            if (failure != null) throw IOException("Could not join the video with its audio: $failure")
+            joined = true
+        } finally {
+            // why: the queue keeps partial files for the next try, which would take half a join for a download to go on with
+            if (!joined) runCatchingExceptions { systemFileSystem().delete(out) }
+        }
     }
 
     override val manifests: ManifestFetcher? = null

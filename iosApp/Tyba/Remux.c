@@ -22,11 +22,11 @@ typedef struct {
 
 static int open_input(Track *track, const char *path, enum AVMediaType type) {
     AVDictionary *options = NULL;
-    av_dict_set(&options, "protocol_whitelist", "file", 0);
-    av_dict_set(&options, "format_whitelist", LOCAL_FORMATS, 0);
+    int result = av_dict_set(&options, "protocol_whitelist", "file", 0);
+    if (result >= 0) result = av_dict_set(&options, "format_whitelist", LOCAL_FORMATS, 0);
     // why: a path with a colon would read as a protocol
-    char *url = av_asprintf("file:%s", path);
-    int result = url ? avformat_open_input(&track->input, url, NULL, &options) : AVERROR(ENOMEM);
+    char *url = result < 0 ? NULL : av_asprintf("file:%s", path);
+    result = url ? avformat_open_input(&track->input, url, NULL, &options) : AVERROR(ENOMEM);
     av_free(url);
     av_dict_free(&options);
     if (result < 0) return result;
