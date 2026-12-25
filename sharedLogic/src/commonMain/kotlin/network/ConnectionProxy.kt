@@ -34,7 +34,7 @@ private const val MAX_ACCEPT_FAILURES = 10
 private const val MAX_LOGIN_HEADS = 3
 private const val CLOSE_HEADER = "Connection: close\r\n"
 
-/** Three descriptors a connection, since the client's end is in this process too, against the 1024 it may hold. */
+/** Three descriptors a connection, since the client's end is in this process too, and four through the tunnel on iOS, against the 1024 it may hold. */
 internal const val MAX_PROXY_CONNECTIONS: Int = 128
 
 /**
