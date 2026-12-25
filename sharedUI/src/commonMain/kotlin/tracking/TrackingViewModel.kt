@@ -97,7 +97,7 @@ internal data class TrackingUiState(
     fun draft(list: CollectionList): FacetSelection? = draft?.takeIf { it.list == list }?.facets
 
     /** What [gate] does with [work], by the rating known of it, else by its source's. */
-    fun visibility(gate: ContentGate, work: TrackedWork): ContentVisibility = gate.visibility(work.source, ratings[SubKey(work.source, work.seriesId)])
+    fun visibility(gate: ContentGate, work: TrackedWork): ContentVisibility = gate.visibility(work.source, ratings[SubKey(work.source, work.seriesId)], work.seriesId)
 
     /** What [gate] does with [item]: the stricter of its entry's and its work's. */
     fun visibility(gate: ContentGate, item: ContinueItem): ContentVisibility = maxOf(gate.visibility(item.last), item.work?.let { visibility(gate, it) } ?: ContentVisibility.SHOW)
@@ -109,7 +109,7 @@ internal data class TrackingUiState(
     )
 
     /** Why [gate] hides every work of [list]; null when it holds none or one shows. */
-    fun hiddenBy(gate: ContentGate, list: CollectionList): HiddenBy? = gate.emptiedBy(rows.orEmpty().collection(CollectionFilter(list)), { it.source }, { ratings[SubKey(it.source, it.seriesId)] })
+    fun hiddenBy(gate: ContentGate, list: CollectionList): HiddenBy? = gate.emptiedBy(rows.orEmpty().collection(CollectionFilter(list)), { it.source }, { ratings[SubKey(it.source, it.seriesId)] }, { it.seriesId })
 
     /** The scale that scores of [type] show in; lives share the videos' and audiobooks the books', as their settings do. */
     fun scaleOf(type: ContentType): ScoreScale = scales.getValue(
