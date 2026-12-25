@@ -11,7 +11,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.DownloadHost
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.IosSystemDownloads
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.files.systemFileSystem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.IosLoopbackProxies
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.IosTunnel
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.LoopbackProxies
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.NetworkEngine
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.Tunnel
@@ -57,7 +56,7 @@ internal fun iosModule(scope: CoroutineScope, network: NetworkEngine.Factory, ap
     single<LoopbackRedirects> { IosLoopbackRedirects(::showSignIn) }
     single<NetworkEngine.Factory> { network }
     single<LoopbackProxies> { IosLoopbackProxies() }
-    single<Tunnel> { IosTunnel }
+    single { iosTunnel(appWireGuard, get()) } bind Tunnel::class
     single { IosPlayerPlatform(scope, get(), get()) } bind PlayerPlatform::class
     single<PlayerEngine> { get<IosPlayerPlatform>().engine }
     single<DownloadHost> { IosDownloadHost(dataDir(), get(), appRemuxer, get(), get(), IosSystemDownloads(dataDir(), get(), handOver, scope, ::transfersDelivered)) }

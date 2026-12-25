@@ -90,13 +90,19 @@ internal fun downloadsProofScreen(koin: Koin, media: DownloadsProofMedia): UIVie
     }
 }
 
-private suspend fun DownloadHost.save(url: String, out: Path) = checkNotNull(manifests) { "no manifests" }.fetch(url, emptyMap(), null, false, out) {}
+internal suspend fun DownloadHost.save(url: String, out: Path) = checkNotNull(manifests) { "no manifests" }.fetch(url, emptyMap(), null, false, out) {}
 
 private suspend fun provePlays(engine: PlayerEngine, out: Path) {
-    engine.load(MediaSource(out.toString(), StreamKind.PROGRESSIVE, title = "proof"))
+    println("proof: made ${FileSystem.SYSTEM.metadata(out).size} bytes")
+    provePlays(engine, out.toString(), StreamKind.PROGRESSIVE)
+}
+
+/** Plays the proof's clip at [url], a path or an address, to its end. */
+internal suspend fun provePlays(engine: PlayerEngine, url: String, kind: StreamKind) {
+    engine.load(MediaSource(url, kind, title = "proof"))
     engine.play()
     val state = withTimeout(1.minutes) { engine.state.first { it.ended || it.error != null } }
-    println("proof: made ${FileSystem.SYSTEM.metadata(out).size} bytes, position=${state.positionMillis} duration=${state.durationMillis} audio=${state.audioTracks.size}")
+    println("proof: played position=${state.positionMillis} duration=${state.durationMillis} audio=${state.audioTracks.size}")
     check(state.error == null) { "the player said ${state.error}" }
     check(state.rendered) { "no picture" }
     check(state.audioTracks.size == 1) { "${state.audioTracks.size} audio tracks" }
