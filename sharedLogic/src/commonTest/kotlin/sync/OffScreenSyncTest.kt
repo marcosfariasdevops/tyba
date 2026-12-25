@@ -153,6 +153,17 @@ class OffScreenSyncTest {
         withTimeout(10_000) { phone.relayed.runs.first { it } }
     }
 
+    // why: a round that ends within the grace closes sync before the grace does
+    @Test fun workOffTheScreenStopsWhatGoesThroughAnotherDeviceBeforeItCloses() = phone(graceMillis = 60_000) { phone ->
+        withTimeout(10_000) { phone.port.first { it != null } }
+        withTimeout(10_000) { phone.relayed.runs.first { it } }
+        phone.needed.value = false
+        withTimeout(10_000) { phone.awake.first { it } }
+        phone.sync.during { assertTrue(phone.relayed.runs.value) }
+        assertEquals(true, phone.relayed.stoppedInTime)
+        assertNull(phone.port.value)
+    }
+
     // why: the person who pairs with sync off leaves for the system's settings to allow the local network, and comes back to the open dialog
     @Test fun theServerOfAnOpenPairingComesBackToo() = phone { phone ->
         phone.pairsWithSyncOff()

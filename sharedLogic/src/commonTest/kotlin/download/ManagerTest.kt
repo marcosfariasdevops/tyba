@@ -355,9 +355,34 @@ class ManagerTest {
         t.m.holdRelayed()
         peers.relaying = emptyList()
         assertFalse(t.m.runNext())
+        // why: any look at the route while the device is gone puts the source back on direct
+        assertNull(t.lib.sourceRelay.peerFor("ext"))
+        t.m.holdRelayed()
+        assertFalse(t.m.runNext())
         peers.relaying = listOf("peer-1")
         t.m.goOnRelayed()
         assertTrue(t.m.runNext())
+    }
+
+    @Test fun aBlockedRowWaitsForRelaysAndKeepsItsAttempts() = runTest {
+        val t = Env(peers = FakePeers(emptyList()), resolve = { throw IOException("HTTP 403") })
+        t.m.download(item("1"))
+        t.m.holdRelayed()
+        assertTrue(t.m.runNext())
+        assertEquals(DownloadStatus.QUEUED to 0, t.row("1").let { it.status to it.attempts })
+        assertFalse(t.m.runNext())
+        t.m.goOnRelayed()
+        assertTrue(t.m.runNext())
+        assertEquals(1, t.row("1").attempts)
+    }
+
+    @Test fun aBlockedRowOfASourceThatNeverUsesRelaysFails() = runTest {
+        val t = Env(peers = FakePeers(emptyList()), resolve = { throw IOException("HTTP 403") })
+        t.lib.prefs.set(relayRoutePref("ext"), RelayRoute.Off)
+        t.m.download(item("1"))
+        t.m.holdRelayed()
+        assertTrue(t.m.runNext())
+        assertEquals(1, t.row("1").attempts)
     }
 
     @Test fun aQueueStartedWithoutRelaysStartsOnlyWhatNeedsNone() = runTest {
