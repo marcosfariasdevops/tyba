@@ -17,7 +17,6 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentRating
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ContentGate
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ContentVisibility
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.HiddenBy
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.gateSource
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.SourcedItem
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
@@ -46,11 +45,11 @@ fun <T> List<T>.withoutHidden(source: (T) -> String, rating: (T) -> ContentRatin
 
 /** [this] without the extension results the gate hides, so no lazy grid or list is left an empty cell; [MediaCard] and [MediaRow] drawing nothing for a hidden item stay as a safety net. */
 @Composable
-fun List<SourcedItem>.withoutHiddenSourced(): List<SourcedItem> = withoutHidden({ it.gateSource }, { it.item.contentRating }, { it.item.creator?.id })
+fun List<SourcedItem>.withoutHiddenSourced(): List<SourcedItem> = withoutHidden({ it.source }, { it.item.contentRating }, { it.item.creator?.id })
 
 /** [this] without the items the gate hides: for lists of [PlayItem]s. */
 @Composable
-fun List<PlayItem>.withoutHiddenPlay(): List<PlayItem> = withoutHidden({ it.gateSource }, { it.contentRating }, { it.creatorId })
+fun List<PlayItem>.withoutHiddenPlay(): List<PlayItem> = withoutHidden({ it.source }, { it.contentRating }, { it.creatorId })
 
 /** Whether [this] gate draws an item of [source] rated [rating], by [creatorId] where that is known, at all: for lists a lazy scope builds without a composition. */
 fun ContentGate.shows(source: String, rating: ContentRating?, creatorId: String? = null): Boolean = visibility(source, rating, creatorId) != ContentVisibility.HIDE

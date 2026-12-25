@@ -90,7 +90,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Subscription
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.BrowseSource
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ExtensionRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.HiddenBy
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.gateSource
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.parseSourceKey
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.CardShape
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
@@ -538,7 +537,7 @@ internal fun Shelf(
                 device = device,
             )
         }
-        val gateHid = LocalContentGate.current.emptiedBy(feed.items, { it.gateSource }, { it.item.contentRating }, { it.item.creator?.id })
+        val gateHid = LocalContentGate.current.emptiedBy(feed.items, { it.source }, { it.item.contentRating }, { it.item.creator?.id })
         if (gateHid != null) {
             // why: a shelf is a row, not a screen: the reason is a line of text, and the way out is in Settings and the SFW switch
             GateHidNote(gateHid)

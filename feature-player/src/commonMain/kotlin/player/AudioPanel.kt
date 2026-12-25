@@ -25,7 +25,6 @@ import io.gitlab.marcosfariasdev.tyba.featureplayer.resources.audio_all_comments
 import io.gitlab.marcosfariasdev.tyba.featureplayer.resources.player_comments
 import io.gitlab.marcosfariasdev.tyba.featureplayer.resources.player_read_by
 import io.gitlab.marcosfariasdev.tyba.featureplayer.resources.player_through
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.gateSource
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.CommentsMode
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.EngineState
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.NowPlaying
@@ -95,7 +94,7 @@ fun AudioPanel(
 ) {
     val host = LocalPlayerActions.current
     val upNext = host.upNext()
-    val related = upNext.items.withoutHidden({ n.item.gateSource }, { it.contentRating }, { it.creator?.id })
+    val related = upNext.items.withoutHidden({ n.item.source }, { it.contentRating }, { it.creator?.id })
     val feedback = LocalQueueFeedback.current
     val controller = player.controller
     val comments = data.comments

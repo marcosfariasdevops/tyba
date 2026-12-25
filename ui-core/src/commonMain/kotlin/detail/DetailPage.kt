@@ -390,7 +390,7 @@ fun DetailPage(
                     ),
                 )
                 if (hidden) {
-                    Box(Modifier.weight(1f)) { GateOrEmpty(gate.emptiedBy(listOf(identity), { it.gateSource.orEmpty() }, { it.rating }) ?: HiddenBy.AGE_LIMIT, onSfwOff) {} }
+                    Box(Modifier.weight(1f)) { GateOrEmpty(gate.emptiedBy(listOf(identity), { it.source.orEmpty() }, { it.rating }) ?: HiddenBy.AGE_LIMIT, onSfwOff) {} }
                 } else {
                     RefreshBox(refreshing, onRefresh ?: {}, enabled = onRefresh != null) {
                         DetailColumn(model, about, contents, columnWidth, headerBeside, chrome.takeIf { headerGone }, state, onSfwOff, onArt)

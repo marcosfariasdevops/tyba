@@ -23,7 +23,6 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.CreatorRef
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.browse.ShelfPin
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.DeviceState
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ExtensionRepository
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.gateSource
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.parseSourceKey
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.cardShape
@@ -184,7 +183,7 @@ internal fun BrowseResultsScreen(session: BrowseViewModel, route: BrowseResultsR
             val layout = gridLayout(env.density, width)
             val list = st.results
             val shape = lastShape.value
-            val gateHid = list?.let { LocalContentGate.current.emptiedBy(it, { r -> r.gateSource }, { r -> r.item.contentRating }, { r -> r.item.creator?.id }) }
+            val gateHid = list?.let { LocalContentGate.current.emptiedBy(it, { r -> r.source }, { r -> r.item.contentRating }, { r -> r.item.creator?.id }) }
             when {
                 list == null -> if (st.loading) MediaGrid(layout) { loadingSkeletons(layout, shape = shape) }
 

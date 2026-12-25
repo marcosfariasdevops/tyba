@@ -156,7 +156,6 @@ import io.gitlab.marcosfariasdev.tyba.featureplayer.resources.player_volume_boos
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.Gesture
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.GestureSettings
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ContentVisibility
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.gateSource
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.CardShape
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.DownloadOffer
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.AbLoop
@@ -201,7 +200,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberBranded
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberPerform
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberThumbnailCandidates
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberTitleLanguage
-import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberVisibility
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.shows
 import io.gitlab.marcosfariasdev.tyba.sharedui.detail.Backdrop
 import io.gitlab.marcosfariasdev.tyba.sharedui.detail.DetailArt
@@ -401,14 +399,14 @@ private class NextPlay(val title: String, val queued: Boolean = false)
 @Composable
 private fun nextPlay(n: NowPlaying, queue: PlayerQueue): NextPlay? {
     val gate = LocalContentGate.current
-    val source = n.item.gateSource
+    val source = n.item.source
     val related = LocalPlayerActions.current.upNext()
     fun title(source: String, rating: ContentRating?, creatorId: String?, title: String) = if (gate.visibility(source, rating, creatorId) == ContentVisibility.BLUR) title.masked() else title
     val part = partPosition(n)?.let { n.parts.getOrNull((n.partIndex ?: -1) + 1) }
-    val queued = queue.entries.upNext().firstOrNull { gate.shows(it.source, it.contentRating, it.creatorId) }
+    val queued = queue.entries.upNext().firstOrNull { gate.visibility(it) != ContentVisibility.HIDE }
     val entry = n.takeIf(::showsEntries)?.let { it.entries.drop((it.entryIndex ?: -1) + 1) }?.firstOrNull { gate.shows(source, it.contentRating, it.creator?.id) }
     return part?.let { NextPlay(it.title) }
-        ?: queued?.let { NextPlay(title(it.source, it.contentRating, it.creatorId, it.title), queued = true) }
+        ?: queued?.let { NextPlay(if (gate.visibility(it) == ContentVisibility.BLUR) it.title.masked() else it.title, queued = true) }
         ?: entry?.let { NextPlay(title(source, it.contentRating, it.creator?.id, numberedTitle(it.entry?.number, it.title))) }
         ?: related.items.takeIf { !related.hidden }?.firstOrNull { gate.shows(source, it.contentRating, it.creator?.id) }?.let { NextPlay(title(source, it.contentRating, it.creator?.id, it.title)) }
 }
@@ -457,7 +455,8 @@ private fun AudioPage(
     contentPadding: PaddingValues,
     failure: @Composable () -> Unit,
 ) {
-    val blurred = rememberVisibility(n.item) != ContentVisibility.SHOW
+    // why: the player is no list of stored rows, wherever its item was opened from
+    val blurred = LocalContentGate.current.visibility(n.item.source, n.item.contentRating, n.item.creatorId) != ContentVisibility.SHOW
     val candidates = rememberThumbnailCandidates(n.item, CardShape.SQUARE)
     var loaded by remember(n.item.source, n.item.itemId) { mutableStateOf<String?>(null) }
     val colour = backdropColour(remember(candidates, n.item.type) { DetailArt.Cover(candidates, n.item.type, CardShape.SQUARE) }, n.item.source, blurred, loaded)

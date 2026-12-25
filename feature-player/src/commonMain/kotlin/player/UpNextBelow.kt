@@ -65,7 +65,7 @@ fun UpNextBelow(player: PlayerUi, n: NowPlaying, queue: PlayerQueue, done: Parts
 
         else -> related.items.take(NEXT_ROWS).map { item ->
             item.id to {
-                val play = remember(item, n.item.source, n.item.sourceId) { item.toPlayItem(n.item.source, n.item.sourceId) }
+                val play = remember(item, n.item.source) { item.toPlayItem(n.item.source) }
                 MediaRow(MediaItemUi(play), host.menu, { player.open(play) })
             }
         }

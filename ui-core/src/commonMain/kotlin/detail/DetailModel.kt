@@ -90,8 +90,6 @@ class DetailIdentity(
     val status: PublicationStatus? = null,
     /** The title in the work's own language, for About. */
     val originalTitle: String? = null,
-    /** The key the content gate goes by, where it is narrower than [source] (`PlayItem.gateSource`). */
-    val gateSource: String? = source,
     /** What the page is or counts, in words, where the fields above cannot say it ("1.2M subscribers", "Media link"). Left out, as a count is, while the content gate blurs the page. */
     val summary: String? = null,
 )

@@ -211,7 +211,7 @@ internal fun PanelContent(
 
         PanelTab.UP_NEXT -> LazyColumn(modifier, contentPadding = PaddingValues(vertical = Spacing.xs)) {
             items(related, key = { it.id }) {
-                val play = remember(it, n.item.source, n.item.sourceId) { it.toPlayItem(n.item.source, n.item.sourceId) }
+                val play = remember(it, n.item.source) { it.toPlayItem(n.item.source) }
                 MediaRow(MediaItemUi(play), host.menu, { player.open(play) }, thumbnail = thumbnail)
             }
         }
