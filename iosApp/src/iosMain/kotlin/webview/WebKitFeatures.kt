@@ -39,7 +39,11 @@ internal fun WKPreferences.leaveOutWhatPassesTheProxy() {
     val features = features().associateBy { it.valueForKey("key") as? String }
     val missing = ALWAYS_THERE - features.keys.filterNotNull().toSet()
     if (missing.isNotEmpty()) throw ExtensionRejected("this iOS cannot keep a web view to its proxy: it does not know ${missing.joinToString()}")
-    for (key in ALWAYS_THERE + WHERE_KNOWN) turnOff(features[key] ?: continue)
+    for (key in ALWAYS_THERE + WHERE_KNOWN) {
+        val feature = features[key]
+        // why: a later iOS may have the feature under another name
+        if (feature == null) println("tyba: WebKit does not list $key") else turnOff(feature)
+    }
 }
 
 private fun features(): List<NSObject> {

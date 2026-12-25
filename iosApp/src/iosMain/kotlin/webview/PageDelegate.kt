@@ -82,7 +82,8 @@ internal class PageDelegate(private val proxy: WebViewProxy, private val route: 
     override fun webView(webView: WKWebView, requestDeviceOrientationAndMotionPermissionForOrigin: WKSecurityOrigin, initiatedByFrame: WKFrameInfo, decisionHandler: (WKPermissionDecision) -> Unit) = decisionHandler(WKPermissionDecision.WKPermissionDecisionDeny)
 
     override fun webView(webView: WKWebView, didReceiveAuthenticationChallenge: NSURLAuthenticationChallenge, completionHandler: (NSURLSessionAuthChallengeDisposition, NSURLCredential?) -> Unit) {
-        val login = proxyLogin(didReceiveAuthenticationChallenge, proxy.port, proxy.user, proxy.password)
+        // why: the proxy may have no port to give, and an error that left a call of WebKit's would end the app
+        val login = runCatchingExceptions { proxyLogin(didReceiveAuthenticationChallenge, proxy.port, proxy.user, proxy.password) }.getOrNull()
         when {
             login != null -> completionHandler(NSURLSessionAuthChallengeUseCredential, login)
 

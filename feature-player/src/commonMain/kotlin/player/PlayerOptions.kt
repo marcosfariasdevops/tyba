@@ -82,10 +82,6 @@ import io.gitlab.marcosfariasdev.tyba.featureplayer.resources.player_speed
 import io.gitlab.marcosfariasdev.tyba.featureplayer.resources.player_speed_faster
 import io.gitlab.marcosfariasdev.tyba.featureplayer.resources.player_speed_reset
 import io.gitlab.marcosfariasdev.tyba.featureplayer.resources.player_speed_slower
-import io.gitlab.marcosfariasdev.tyba.featureplayer.resources.player_subtitle_background
-import io.gitlab.marcosfariasdev.tyba.featureplayer.resources.player_subtitle_delay
-import io.gitlab.marcosfariasdev.tyba.featureplayer.resources.player_subtitle_delay_reset
-import io.gitlab.marcosfariasdev.tyba.featureplayer.resources.player_subtitle_size
 import io.gitlab.marcosfariasdev.tyba.featureplayer.resources.player_volume_boost_value
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.AbLoop
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.AudioChoice
@@ -93,7 +89,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.OptionId
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.PlayerCommand
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.Quality
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.SPEEDS
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.SubtitleAppearance
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.VideoScaleMode
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.speedLabel
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Spacing
@@ -153,7 +148,7 @@ fun PlayerOptions(open: Boolean, onDismiss: () -> Unit, sheet: Boolean, rows: Li
     }
 }
 
-/** Shared drill-in body used by [PlayerOptions] and the fullscreen/theater overlay panel. */
+/** Shared drill-in body of [PlayerOptions]. */
 @Composable
 fun PlayerOptionsBody(rows: List<OptRow>, onDismiss: () -> Unit, sub: OptRow.Drillable?, onSub: (OptRow.Drillable?) -> Unit) {
     when (sub) {
@@ -183,28 +178,31 @@ fun PlayerOptionsBody(rows: List<OptRow>, onDismiss: () -> Unit, sub: OptRow.Dri
             }
         }
 
-        is OptRow.Sub -> {
+        else -> {
             DrillHeader(sub.label) { onSub(null) }
-            Column(Modifier.selectableGroup()) {
-                sub.choices.forEach { c ->
-                    ListItem(
-                        headlineContent = { if (c.audio == null) Text(c.label) else LanguageText(c.audio.language, c.label) },
-                        leadingContent = { RadioButton(c.selected, null) },
-                        colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-                        modifier = Modifier.selectable(c.selected, role = Role.RadioButton) {
-                            c.pick()
-                            onDismiss()
-                        },
-                    )
-                }
-            }
-        }
-
-        is OptRow.CustomSub -> {
-            DrillHeader(sub.label) { onSub(null) }
-            sub.content(onDismiss)
+            PlayerOptionPage(sub, onDismiss)
         }
     }
+}
+
+/** What a row drills into: its choices, or its own controls. */
+@Composable
+fun PlayerOptionPage(row: OptRow.Drillable, onDismiss: () -> Unit) = when (row) {
+    is OptRow.Sub -> Column(Modifier.selectableGroup()) {
+        row.choices.forEach { c ->
+            ListItem(
+                headlineContent = { if (c.audio == null) Text(c.label) else LanguageText(c.audio.language, c.label) },
+                leadingContent = { RadioButton(c.selected, null) },
+                colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+                modifier = Modifier.selectable(c.selected, role = Role.RadioButton) {
+                    c.pick()
+                    onDismiss()
+                },
+            )
+        }
+    }
+
+    is OptRow.CustomSub -> row.content(onDismiss)
 }
 
 @Composable
@@ -233,10 +231,7 @@ private fun DrillHeader(title: String, onBack: () -> Unit) {
 
 private val SPEED_PRESETS = listOf(0.5f, 1f, 1.25f, 1.5f, 2f, 3f)
 private val BOOST_PRESETS = listOf(1f, 1.25f, 1.5f, 2f)
-private val SUB_SCALE_PRESETS = listOf(0.75f, 1f, 1.25f, 1.5f, 1.75f)
-private val SUB_BG_PRESETS = listOf(0f, 0.5f, 0.65f, 0.85f, 1f)
 private const val SPEED_STEP = 0.05f
-private const val DELAY_STEP_MS = 250L
 
 @Composable
 fun ExpressiveSpeedPanel(currentSpeed: Float, onSpeed: (Float) -> Unit) {
@@ -341,70 +336,6 @@ fun AbLoopPanel(
         if (loop.startMillis != null || loop.endMillis != null) {
             OutlinedButton(onClear, Modifier.fillMaxWidth().testTag("ab-clear")) {
                 Text(stringResource(PlayerRes.string.player_ab_loop_clear))
-            }
-        }
-    }
-}
-
-@Composable
-fun SubtitleTuningSection(
-    appearance: SubtitleAppearance,
-    delayMillis: Long,
-    delayRange: LongRange,
-    onScale: (Float) -> Unit,
-    onBgAlpha: (Float) -> Unit,
-    onDelay: (Long) -> Unit,
-) {
-    Column(Modifier.fillMaxWidth().padding(horizontal = Spacing.md, vertical = Spacing.sm), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-        Text(stringResource(PlayerRes.string.player_subtitle_size), style = MaterialTheme.typography.labelLarge)
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.xs), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
-            SUB_SCALE_PRESETS.forEach { preset ->
-                val pct = (preset * 100f).roundToInt()
-                FilterChip(
-                    selected = abs(appearance.scale - preset) < 0.05f,
-                    onClick = { onScale(preset) },
-                    label = { Text(stringResource(PlayerRes.string.player_volume_boost_value, pct)) },
-                    modifier = Modifier.testTag("sub-scale-$pct"),
-                )
-            }
-        }
-        Text(stringResource(PlayerRes.string.player_subtitle_background), style = MaterialTheme.typography.labelLarge)
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.xs), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
-            SUB_BG_PRESETS.forEach { preset ->
-                val pct = (preset * 100f).roundToInt()
-                FilterChip(
-                    selected = abs(appearance.backgroundAlpha - preset) < 0.05f,
-                    onClick = { onBgAlpha(preset) },
-                    label = { Text(stringResource(PlayerRes.string.player_volume_boost_value, pct)) },
-                    modifier = Modifier.testTag("sub-bg-$pct"),
-                )
-            }
-        }
-        Text(stringResource(PlayerRes.string.player_subtitle_delay), style = MaterialTheme.typography.labelLarge)
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.xs)) {
-            FilledTonalIconButton(
-                { onDelay((delayMillis - DELAY_STEP_MS).coerceIn(delayRange.first, delayRange.last)) },
-                enabled = delayMillis > delayRange.first,
-                modifier = Modifier.testTag("sub-delay-minus"),
-            ) {
-                Icon(Icons.Default.Remove, "-0.25 s")
-            }
-            Text(
-                formatDelaySeconds(delayMillis),
-                Modifier.weight(1f).testTag("sub-delay-readout"),
-                style = MaterialTheme.typography.labelLarge.copy(fontFeatureSettings = "tnum"),
-            )
-            FilledTonalIconButton(
-                { onDelay((delayMillis + DELAY_STEP_MS).coerceIn(delayRange.first, delayRange.last)) },
-                enabled = delayMillis < delayRange.last,
-                modifier = Modifier.testTag("sub-delay-plus"),
-            ) {
-                Icon(Icons.Default.Add, "+0.25 s")
-            }
-            if (delayMillis != 0L) {
-                TextButton({ onDelay(0L) }, Modifier.testTag("sub-delay-reset")) {
-                    Text(stringResource(PlayerRes.string.player_subtitle_delay_reset))
-                }
             }
         }
     }

@@ -20,6 +20,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeout
 import kotlinx.coroutines.withTimeoutOrNull
 import okio.use
+import platform.UIKit.UIDevice
 import platform.UIKit.UINavigationController
 import platform.WebKit.WKWebView
 import kotlin.experimental.ExperimentalNativeApi
@@ -107,7 +108,7 @@ internal suspend fun proveWebView(network: AppNetwork, proxies: LoopbackProxies,
 
     val blocked = refused + local + OTHER_SITE
     val first = load("https://$SITE/", script = script(blocked, refused))
-    println("proof: web view url=${first.result.url} script=${first.result.scriptResult} cookies=${first.cookies.map { it.name }} dialed=$dialed agent=${first.userAgent}")
+    println("proof: web view on iOS ${UIDevice.currentDevice.systemVersion} url=${first.result.url} script=${first.result.scriptResult} cookies=${first.cookies.map { it.name }} dialed=$dialed agent=${first.userAgent}")
     check("Example Domain" in first.result.html) { "the page did not load: ${first.result.html.take(200)}" }
     check(SITE in dialed) { "the page went around the proxy" }
     check(first.result.scriptResult == "|" + (blocked.map { "refused" } + "worker:" + List(2 * (1 + refused.size)) { "silent" } + "refused").joinToString(",")) { "the page reached an address it may not: ${first.result.scriptResult}" }

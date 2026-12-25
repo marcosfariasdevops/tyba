@@ -1,5 +1,5 @@
 <resources>
-    <string name="tracking_library_heading">Library</string>
+    <string name="library_lists">Lists</string>
     <string name="tracking_planned">Planned</string>
     <string name="tracking_completed">Completed</string>
     <string name="tracking_paused">On hold</string>
@@ -73,7 +73,7 @@
         <item quantity="other">It comes off %1$d works. They stay in your lists.</item>
     </plurals>
     <string name="tracking_tag_delete_body_uncounted">It is removed from every work that has it; the works stay in your lists.</string>
-    <string name="tracking_collection">Collection</string>
+    <string name="library_media">Media</string>
     <string name="tracking_search">Search %1$s</string>
     <string name="tracking_no_match">No works match</string>
     <string name="tracking_continue">Continue</string>
@@ -90,5 +90,29 @@
     <plurals name="tracking_card_heard">
         <item quantity="one">%1$d listened</item>
         <item quantity="other">%1$d listened</item>
+    </plurals>
+    <plurals name="tracking_count_works">
+        <item quantity="one">%1$d work</item>
+        <item quantity="other">%1$d works</item>
+    </plurals>
+    <plurals name="tracking_count_series">
+        <item quantity="one">%1$d series</item>
+        <item quantity="other">%1$d series</item>
+    </plurals>
+    <plurals name="tracking_count_comics">
+        <item quantity="one">%1$d comic</item>
+        <item quantity="other">%1$d comics</item>
+    </plurals>
+    <plurals name="tracking_count_podcasts">
+        <item quantity="one">%1$d podcast</item>
+        <item quantity="other">%1$d podcasts</item>
+    </plurals>
+    <plurals name="tracking_count_books">
+        <item quantity="one">%1$d book</item>
+        <item quantity="other">%1$d books</item>
+    </plurals>
+    <plurals name="tracking_count_audiobooks">
+        <item quantity="one">%1$d audiobook</item>
+        <item quantity="other">%1$d audiobooks</item>
     </plurals>
 </resources>

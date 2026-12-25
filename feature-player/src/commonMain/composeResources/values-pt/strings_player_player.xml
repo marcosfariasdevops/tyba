@@ -31,11 +31,10 @@
     <string name="player_brightness">Brilho</string>
     <string name="player_mute">Silenciar</string>
     <string name="player_unmute">Ativar som</string>
-    <string name="player_settings">Configurações</string>
     <string name="player_queue_show">Mostrar painel</string>
     <string name="player_queue_hide">Ocultar painel</string>
     <string name="player_views">%1$s visualizações</string>
-    <string name="player_subtitles_translate">Tradução automática</string>
+    <string name="player_subtitles_translate">Traduzir legendas</string>
     <string name="player_subtitles_translated">%1$s (tradução automática)</string>
     <string name="player_audio_original">%1$s (original)</string>
     <string name="player_seek_back">−%1$d s</string>
@@ -86,7 +85,7 @@
     <string name="player_lock">Bloquear controles</string>
     <string name="player_unlock">Desbloquear controles</string>
     <string name="player_hold_speed">Velocidade %1$s</string>
-    <string name="player_aspect_ratio">Proporção da tela</string>
+    <string name="player_aspect_ratio">Escala do vídeo</string>
     <string name="player_aspect_fit">Ajustar</string>
     <string name="player_aspect_crop">Preencher</string>
     <string name="player_aspect_stretch">Esticar</string>
@@ -107,4 +106,17 @@
     <string name="player_speed_slower">Mais devagar</string>
     <string name="player_speed_faster">Mais rápido</string>
     <string name="player_speed_reset">Voltar para 1×</string>
+    <string name="player_options">Opções</string>
+    <string name="player_tracks">Áudio e legendas</string>
+    <string name="player_tracks_yours">Seus idiomas</string>
+    <string name="player_tracks_other">Outros idiomas</string>
+    <string name="player_tracks_edit">Editar idiomas</string>
+    <string name="player_audio">Áudio</string>
+    <string name="player_audio_is_original">Original</string>
+    <string name="player_group_picture">Imagem</string>
+    <string name="player_group_sound">Som</string>
+    <string name="player_group_playback">Reprodução</string>
+    <string name="player_subtitle_sample">As legendas ficam assim</string>
+    <string name="player_subtitle_delay_less">Adiantar legendas</string>
+    <string name="player_subtitle_delay_more">Atrasar legendas</string>
 </resources>

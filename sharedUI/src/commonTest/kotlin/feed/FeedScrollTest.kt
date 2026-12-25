@@ -8,6 +8,7 @@ import androidx.compose.ui.test.hasScrollToIndexAction
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onLast
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.test.performTextInput
@@ -116,6 +117,7 @@ class FeedScrollTest : UiTest() {
         val sent = mutableListOf<String>()
         setContent { TestHost(lib) { FeedScreen({}, onOpenSubscriptions = {}, onSearchSources = { sent += it }) } }
         val field = hasSetTextAction()
+        onNodeWithTag("bar-search").performClick()
         onAllNodes(field).onLast().performTextInput("video 7")
         waitUntil(timeoutMillis = 10_000) { onAllNodes(card("Video 0")).fetchSemanticsNodes().isEmpty() }
         onNode(card("Video 7")).assertExists()

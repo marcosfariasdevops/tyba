@@ -82,6 +82,12 @@ class ControlsTest {
         assertTrue(controlState(np, s.copy(subtitleTracks = listOf(Track("1", null, "en")))).subtitlesMenu)
     }
 
+    @Test fun aLanguageIsReadByItsPrimarySubtag() {
+        val c = controlState(NowPlaying(PlayItem("s", "i", ContentType.VIDEO, "t", "u")), EngineState(), listOf("pt-BR", "en"))
+        assertTrue(c.reads("pt") && c.reads("en-US"))
+        assertFalse(c.reads("es") || c.reads(null))
+    }
+
     @Test fun speedLabels() {
         assertEquals("1×", speedLabel(1f))
         assertEquals("1.15×", speedLabel(1.15f))

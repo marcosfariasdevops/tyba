@@ -44,6 +44,9 @@ public interface PlaylistRepository {
 
     public fun playlistEntries(id: Long): Flow<List<PlaylistEntry>>
 
+    /** The entries of every playlist, each playlist's in its order. */
+    public fun entries(): Flow<List<PlaylistEntry>>
+
     public fun playlistsContaining(item: PlayItem): Flow<Set<Long>>
 
     public fun builtinsContaining(item: PlayItem): Flow<Set<BuiltinPlaylist>>
@@ -129,7 +132,7 @@ internal class RoomPlaylistRepository(
     override val thumbnailCache: PlaylistThumbnailCache = PlaylistThumbnailCache()
 
     // shortcut: counts are computed in memory over all entries; move to SQL if playlists grow large.
-    override fun playlists(): Flow<List<PlaylistSummary>> = combine(db.playlists().observe(), gatekeeper.gated(db.playlists().observeAllEntries())) { ps, es ->
+    override fun playlists(): Flow<List<PlaylistSummary>> = combine(db.playlists().observe(), entries()) { ps, es ->
         val byList = es.groupBy { it.playlistId }
         ps.map { p ->
             val items = byList[p.id].orEmpty()
@@ -138,6 +141,8 @@ internal class RoomPlaylistRepository(
     }.onStart { ensureBuiltins() }
 
     override fun playlistEntries(id: Long): Flow<List<PlaylistEntry>> = gatekeeper.gated(db.playlists().observeEntries(id))
+
+    override fun entries(): Flow<List<PlaylistEntry>> = gatekeeper.gated(db.playlists().observeAllEntries())
 
     override fun playlistsContaining(item: PlayItem): Flow<Set<Long>> = db.playlists().observeContaining(item.source, item.itemId).map { it.toSet() }
 

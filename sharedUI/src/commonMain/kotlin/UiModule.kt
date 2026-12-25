@@ -1,6 +1,7 @@
 package io.gitlab.marcosfariasdev.tyba.sharedui
 
 import androidx.lifecycle.SavedStateHandle
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.FeedKind
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.TrackerService
 import io.gitlab.marcosfariasdev.tyba.sharedui.book.bookModule
@@ -42,12 +43,13 @@ import kotlin.reflect.KClass
 
 /**
  * The types the shared destinations pass to Koin when they make a ViewModel, for the platform modules' Koin checks: the entry's
- * SavedStateHandle, a pushed page's route, and what the smart playlist editor, the save-to-playlist picker, the comic reader, the channel list and a tracker's Client ID page open with.
+ * SavedStateHandle, a pushed page's route, and what the smart playlist editor, the save-to-playlist picker, the comic reader, the channel list,
+ * a media page and a tracker's Client ID page open with.
  */
 // why: one list for the three verify() checks, so the routes stay internal to sharedUI
 val uiParameterTypes: List<KClass<*>> = listOf(
     SavedStateHandle::class, ChannelRoute::class, SeriesRoute::class, MediaLinkRoute::class, RemotePlaylistRoute::class, TagRoute::class,
-    SmartEditorStart::class, PlayItem::class, ReaderOpen::class, ChannelListOpening::class, TrackerService::class,
+    SmartEditorStart::class, PlayItem::class, ReaderOpen::class, ChannelListOpening::class, FeedKind::class, TrackerService::class,
 )
 
 /**
