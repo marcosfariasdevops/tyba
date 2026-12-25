@@ -34,6 +34,7 @@ interface Texts {
     unsignedWindows: string;
     unsignedMac: string;
     iosNote: string;
+    addSource: string;
     iosSteps: string;
     iosComputer: string;
     /** The README's installation steps in this language, from the repository's root. */
@@ -108,6 +109,7 @@ export const texts: Record<Lang, Texts> = {
       unsignedWindows: "Not signed yet, so Windows shows a warning the first time.",
       unsignedMac: "Not signed yet, so macOS shows a warning the first time.",
       iosNote: "Not on the App Store. You install it from a computer and sign it with your own Apple account; with a free account, you repeat that every 7 days. Not on iOS yet: the WireGuard tunnel and downloading some videos. Your own servers need HTTPS.",
+      addSource: "add the source",
       iosSteps: "How to install",
       iosComputer: "from a computer",
       iosGuide: "README.md#iphone-and-ipad-ios-17",
@@ -179,6 +181,7 @@ export const texts: Record<Lang, Texts> = {
       unsignedWindows: "Ainda não é assinado, então o Windows mostra um aviso na primeira vez.",
       unsignedMac: "Ainda não é assinado, então o macOS mostra um aviso na primeira vez.",
       iosNote: "Não está na App Store. Você instala pelo computador e assina com a sua própria conta Apple; com uma conta gratuita, repete isso a cada 7 dias. Ainda não existem no iOS: o túnel WireGuard e o download de alguns vídeos. Seus próprios servidores precisam de HTTPS.",
+      addSource: "adicionar a fonte",
       iosSteps: "Como instalar",
       iosComputer: "pelo computador",
       iosGuide: "README.pt-BR.md#iphone-e-ipad-ios-17",
@@ -250,6 +253,7 @@ export const texts: Record<Lang, Texts> = {
       unsignedWindows: "安装包尚未签名，首次打开时 Windows 会显示警告。",
       unsignedMac: "安装包尚未签名，首次打开时 macOS 会显示警告。",
       iosNote: "未在 App Store 上架。需要在电脑上安装，并用你自己的 Apple 账户签名；使用免费账户时，每 7 天需重新安装一次。iOS 上暂不支持 WireGuard 隧道，部分视频也无法下载。你自己的服务器需使用 HTTPS。",
+      addSource: "添加软件源",
       iosSteps: "安装方法",
       iosComputer: "需要电脑",
       iosGuide: "README.zh-CN.md#iphone-与-ipadios-17",
