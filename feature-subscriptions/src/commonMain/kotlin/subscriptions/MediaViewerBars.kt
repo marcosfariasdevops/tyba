@@ -173,7 +173,7 @@ private fun VideoActions(video: PlayItem, stop: MediaStop, viewing: MediaViewing
     val download = offers.firstNotNullOfOrNull { it as? ItemOffer.Download }
     val perform = rememberItemPerform(menu.perform, video) {}
     if (download != null) IconAction(Icons.Default.Download, stringResource(SubscriptionsRes.string.viewer_download), { perform(download.copy(keepsFormat = true)) }, Modifier.testTag("viewer-download"), enabled = download.enabled)
-    ViewerMenu(events) { open, close, onDialog -> ItemMenu(open, close, video, menu, creatorLink = viewing.creator == null, onDialog = onDialog) }
+    ViewerMenu(events) { open, close, onDialog -> ItemMenu(open, close, video, menu, creatorLink = viewing.creator == null, blurred = stop.masked, onDialog = onDialog) }
 }
 
 /** These events for a video that its channel forbids to save. */

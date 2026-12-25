@@ -48,7 +48,7 @@ internal class MediaClips(private val player: PlayerUi) {
     /** Whether [now] plays, or will once it has loaded enough. */
     private fun goesOn(now: NowPlaying?): Boolean {
         val s = controller.engine.state.value
-        return now != null && now.error == null && !s.ended && (now.loading || (s.playWhenReady ?: s.playing))
+        return now != null && now.error == null && (now.loading || (!s.ended && (s.playWhenReady ?: s.playing)))
     }
 
     /** Plays or pauses [video], in place of anything else that plays. */

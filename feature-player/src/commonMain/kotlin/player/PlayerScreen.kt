@@ -891,6 +891,8 @@ private fun Controls(
                         onCloseDrawer()
                         if (fullscreen) onFullscreen()
                         nav.openSettings(SettingsSection.TITLES)
+                        // why: a channel's viewer is over every page, so Settings would open behind it
+                        player.viewing = null
                         player.expanded = false
                     },
                 ),
