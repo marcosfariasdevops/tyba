@@ -165,7 +165,7 @@ fun BackupSection(model: SettingsModel, shown: SettingsSection?, slots: Settings
 private fun DataSettings(model: SettingsModel, section: SettingsSection, shown: SettingsSection?, slots: SettingsSlots) {
     val scope = rememberCoroutineScope()
     val notices = LocalNotices.current
-    val ops = rememberActionRunner(describe = { getString(CoreRes.string.common_failed, it.errorText()) }, report = { notices.show(it) })
+    val ops = rememberActionRunner()
     var pendingRestore by remember { mutableStateOf<RestorePreview?>(null) }
     var pickingBackup by remember { mutableStateOf(false) }
     var backupSections by remember { mutableStateOf(DEFAULT_BACKUP_SECTIONS) }
@@ -185,8 +185,15 @@ private fun DataSettings(model: SettingsModel, section: SettingsSection, shown: 
         folderName = if (folderValue == null) null else runCatchingContained { folder(model.prefs)?.name }.getOrNull()
     }
 
-    fun launchOp(block: suspend () -> String) {
-        ops.run { notices.show(block()) }
+    // why: a restore cut off half way installs only some of its extensions and an export leaves an empty file, so the whole action, its notice included, outlives the page; [ops] only waits for it, for the busy bar
+    fun launchOp(block: suspend () -> String?) {
+        ops.run {
+            model.outliving {
+                // why: user-triggered; an Error is told too, since nobody is left to receive it once the page is gone; a cancellation is not caught
+                runCatchingContained { block()?.let { notices.show(it) } }
+                    .onFailure { notices.show(getString(CoreRes.string.common_failed, it.errorText())) }
+            }
+        }
     }
 
     suspend fun show(o: ImportOutcome): String? = when (o) {
@@ -212,7 +219,7 @@ private fun DataSettings(model: SettingsModel, section: SettingsSection, shown: 
         }
     }
     val open: (PlatformFile?) -> Unit = { file ->
-        if (file != null) ops.run { show(model.openFile(file.name, file.readBytes()))?.let { notices.show(it) } }
+        if (file != null) launchOp { show(model.openFile(file.name, file.readBytes())) }
     }
     val importer = rememberFilePickerLauncher(type = FileKitType.File(), onResult = open)
     val opmlSaver = rememberFileSaverLauncher(FileKitDialogSettings.createDefault()) { file ->
