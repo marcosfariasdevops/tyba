@@ -324,7 +324,8 @@ fun App(modifier: Modifier = Modifier, desktop: DesktopUi? = null, lock: AppLock
             val system = systemTheme()
             val colors = themeColors(look.palette, look.mode, system)
             TybaTheme(Accessibility(look.highContrast, look.animations.reduced(systemReducedMotion(io)), look.correction, look.correctionIntensity, wholeApp), colors) {
-                SystemBars(MaterialTheme.colorScheme.background.luminance() < 0.5f)
+                // why: the viewer of a channel's media is black in every theme
+                SystemBars(MaterialTheme.colorScheme.background.luminance() < 0.5f || (player.viewing != null && !player.expanded))
                 val navState = rememberNavState()
                 val reduce = reduceMotion()
                 val scope = rememberCoroutineScope()

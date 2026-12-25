@@ -18,9 +18,10 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.watch.WatchTogether
 
 /**
  * What the viewer goes through: the pictures and videos of [list], which the page it covers holds and shows, narrowed to the [search] in use there.
- * It opens on the [piece] of [post]. [creator] is whose media it is, null for that of several.
+ * It opens on the [piece] of [post] and keeps there where it has come to, for when something else had the whole window. [creator] is whose media it
+ * is, null for that of several.
  */
-class MediaViewing(val source: String, val creator: CreatorRef?, val list: ChannelMedia, val post: String, val piece: String, val search: String = "")
+class MediaViewing(val source: String, val creator: CreatorRef?, val list: ChannelMedia, var post: String, var piece: String, val search: String = "")
 
 /**
  * The player's shell state, one per app (Koin's single): what plays ([controller]) on which [platform], the downloads it offers, and what covers the
@@ -46,8 +47,15 @@ class PlayerUi(internal val watch: WatchTogether, val controller: PlayerControll
     var readingBookStart by mutableStateOf<Int?>(null)
     var readingBookWatchStart by mutableStateOf<ReaderPosition?>(null)
 
-    /** The media of a channel open in the viewer, which covers the app while it is set (docs/ui.md). */
-    var viewing by mutableStateOf<MediaViewing?>(null)
+    private var viewed by mutableStateOf<MediaViewing?>(null)
+
+    /** The media of a channel open in the viewer, which covers the app while it is set (docs/ui.md); a clip ends with it, wherever it is closed from. */
+    var viewing: MediaViewing?
+        get() = viewed
+        set(value) {
+            viewed = value
+            if (value == null) controller.closeClip()
+        }
 
     /** Shows a series' page; the app wires it to its navigation, which a [PlayerUi] does not know. */
     var showSeries: (Opening.SeriesPage) -> Unit = {}

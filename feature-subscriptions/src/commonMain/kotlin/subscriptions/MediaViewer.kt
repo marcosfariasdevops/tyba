@@ -43,6 +43,7 @@ import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -72,8 +73,9 @@ import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.PointerInputScope
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.clearAndSetSemantics
-import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.coerceAtLeast
@@ -83,11 +85,13 @@ import io.gitlab.marcosfariasdev.tyba.featuresubscriptions.resources.Subscriptio
 import io.gitlab.marcosfariasdev.tyba.featuresubscriptions.resources.viewer_controls
 import io.gitlab.marcosfariasdev.tyba.featuresubscriptions.resources.viewer_next
 import io.gitlab.marcosfariasdev.tyba.featuresubscriptions.resources.viewer_previous
+import io.gitlab.marcosfariasdev.tyba.featuresubscriptions.resources.viewer_zoom_in
+import io.gitlab.marcosfariasdev.tyba.featuresubscriptions.resources.viewer_zoom_out
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.channels.MediaKind
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.channels.MediaPiece
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.channels.MediaPost
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.channels.MediaState
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.ListEnd
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.DownloadStatus.FAILED
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ContentVisibility
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.ControlsAutoHide
@@ -138,8 +142,11 @@ private fun rememberStops(posts: List<MediaPost>?, viewing: MediaViewing): List<
     return remember(posts, gate) {
         shownPosts(posts.orEmpty(), viewing.source, viewing.creator?.id, gate, search).flatMap { post ->
             val pieces = post.pieces.filter(post::views)
+            fun blurs(piece: MediaPiece) = gate.visibility(viewing.source, piece.contentRating, post.by(viewing.creator?.id)) == ContentVisibility.BLUR
+            // why: the text is that of the whole post, as on the page
+            val masked = post.pieces.any(::blurs)
             pieces.mapIndexed { i, piece ->
-                MediaStop(post, piece, i + 1, pieces.size, viewing.source, gate.visibility(viewing.source, piece.contentRating, post.by(viewing.creator?.id)) == ContentVisibility.BLUR)
+                MediaStop(post, piece, i + 1, pieces.size, viewing.source, blurs(piece), masked)
             }
         }
     }
@@ -187,8 +194,13 @@ private fun MediaViewerScreen(player: PlayerUi, viewing: MediaViewing, viewModel
     }
 
     BackHandler(enabled = !player.expanded, onBack = back)
-    SideEffect(stop?.key) { clips.stopAt(stop) }
-    DisposableEffect(clips) { onDispose { clips.close() } }
+    SideEffect(stop?.key, stop?.blurred) {
+        clips.stopAt(stop)
+        if (stop != null) {
+            viewing.post = stop.post.id
+            viewing.piece = stop.piece.id
+        }
+    }
 
     val now by player.controller.nowPlaying.collectAsStateWithLifecycle()
     val here = now?.takeIf { np -> stop?.video?.let { clips.plays(np, it) } == true }
@@ -197,34 +209,33 @@ private fun MediaViewerScreen(player: PlayerUi, viewing: MediaViewing, viewModel
     val plays = here != null && !here.loading && playback.playing
 
     var slideshow by remember { mutableStateOf(false) }
-    var shown by remember { mutableStateOf<String?>(null) }
-    Slideshow(slideshow && !player.expanded, stop, shown, here, playback.ended, viewModel::keepAwake) {
-        // why: a page still on its way is waited for, and the end stops it
-        if (pager.settledPage < stops.size) {
-            go(pager.settledPage + 1)
-        } else if (tail == MediaTail.END) {
-            slideshow = false
-        }
-    }
-    SideEffect(pager.settledPage, tail) { if (stop == null && tail == MediaTail.END) slideshow = false }
-
+    // why: the pages beside this one load ahead, and each says so once
+    var ready by remember { mutableStateOf(emptySet<String>()) }
     val chrome = rememberChrome(plays || slideshow)
-    val events = remember(viewing, viewModel, stops.size) { MediaViewerEvents(back, { slideshow = !slideshow }, { go(pager.currentPage + it) }, ::go, chrome::menu, viewModel.menu) }
+    Slideshow(slideshow && !player.expanded && !chrome.menuOpen, stop, stop?.key in ready, here, playback.ended, viewModel::keepAwake) { go(pager.settledPage + 1) }
+    // why: a page still on its way is waited for, and anything else at the end needs the person
+    SideEffect(pager.settledPage, tail) { if (stop == null && tail != MediaTail.LOADING) slideshow = false }
+
+    val events = remember(viewing, viewModel, stops.size) { MediaViewerEvents(back, { slideshow = !slideshow }, { go(pager.currentPage + it) }, ::go, chrome::menu, viewModel.menu, viewModel::finish) }
     val focus = remember { FocusRequester() }
     var focused by remember { mutableStateOf(false) }
     // why: a button that goes away takes the focus with it, and the keys would do nothing until a click
     SideEffect(player.expanded, focused) { if (!player.expanded && !focused) focus.requestFocus() }
     val toggle = stringResource(SubscriptionsRes.string.viewer_controls)
+    val zoom = chrome.zooms[stop?.key]
+    val closer = stringResource(SubscriptionsRes.string.viewer_zoom_in)
+    val farther = stringResource(SubscriptionsRes.string.viewer_zoom_out)
     Box(
         Modifier.fillMaxSize().background(Color.Black).testTag("media-viewer")
             .pointerInput(chrome) { chrome.watchPointer(this) }
-            .onKeyEvent { e -> viewerKey(e, events, player.controller, stop?.video, clips).also { if (it) chrome.touch() } }
+            .onKeyEvent { e -> (viewerKey(e, events, player.controller, stop?.video, clips) || zoomKey(e, zoom)).also { if (it) chrome.touch() } }
             .onFocusChanged { focused = it.hasFocus }.focusRequester(focus).focusable()
             .semantics {
                 onClick(toggle) {
                     chrome.toggle()
                     true
                 }
+                if (zoom != null) customActions = listOf(CustomAccessibilityAction(closer) { zoom.step(ZOOM_STEP) }, CustomAccessibilityAction(farther) { zoom.step(1 / ZOOM_STEP) })
             },
     ) {
         CompositionLocalProvider(LocalContentColor provides Color.White) {
@@ -237,7 +248,7 @@ private fun MediaViewerScreen(player: PlayerUi, viewing: MediaViewing, viewModel
                     if (each == null) {
                         MediaTailPage(tail, viewing, state, viewing.list::loadMore, back)
                     } else {
-                        MediaPage(player, clips, each, viewing.source, here.takeIf { page == pager.settledPage }, chrome) { shown = each.key }
+                        MediaPage(player, clips, each, viewing.source, here.takeIf { page == pager.settledPage }, chrome) { ready += each.key }
                     }
                 }
             }
@@ -262,6 +273,12 @@ private fun mediaPadding(compact: Boolean, stop: MediaStop?): PaddingValues = wh
 @Composable
 private fun MediaPage(player: PlayerUi, clips: MediaClips, stop: MediaStop, source: String, here: NowPlaying?, chrome: ViewerChrome, onDone: () -> Unit) = Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
     val zoom = remember(stop.key) { MediaZoom() }
+    if (stop.piece.kind == MediaKind.PICTURE && !stop.blurred) {
+        DisposableEffect(zoom) {
+            chrome.zooms[stop.key] = zoom
+            onDispose { chrome.zooms -= stop.key }
+        }
+    }
     val engine by player.controller.engine.state.collectAsStateWithLifecycle()
     val drawn = here != null && !here.loading && engine.rendered
     if (here != null && !player.expanded) player.platform.VideoSurface(Modifier.fillMaxSize().testTag("viewer-video"))
@@ -320,9 +337,9 @@ private fun Chrome(player: PlayerUi, clips: MediaClips, viewing: MediaViewing, s
     }
 }
 
-/** Goes on by itself while [on]: a picture stays a while once it is [shown], a video until it ends, and one that fails is passed over. */
+/** Goes on by itself while [on]: a picture stays a while once it is [ready], a video until it ends, and one that fails is passed over. */
 @Composable
-private fun Slideshow(on: Boolean, stop: MediaStop?, shown: String?, here: NowPlaying?, ended: Boolean, keepAwake: (Boolean) -> Unit, onNext: () -> Unit) {
+private fun Slideshow(on: Boolean, stop: MediaStop?, ready: Boolean, here: NowPlaying?, ended: Boolean, keepAwake: (Boolean) -> Unit, onNext: () -> Unit) {
     val next by rememberUpdatedState(onNext)
     val awake by rememberUpdatedState(keepAwake)
     DisposableEffect(on) {
@@ -330,7 +347,7 @@ private fun Slideshow(on: Boolean, stop: MediaStop?, shown: String?, here: NowPl
         onDispose { if (on) awake(false) }
     }
     val over = here != null && !here.loading && (ended || here.error != null)
-    val waits = if (stop?.video != null && here != null) over else stop != null && shown == stop.key
+    val waits = if (stop?.video != null && here != null) over else stop != null && ready
     LaunchedEffect(on, stop?.key, waits, here != null) {
         if (!on || !waits) return@LaunchedEffect
         if (here == null || here.error != null) delay(PICTURE_MILLIS)
@@ -343,7 +360,11 @@ private fun Slideshow(on: Boolean, stop: MediaStop?, shown: String?, here: NowPl
 private class ViewerChrome {
     var focused by mutableStateOf(false)
     private var hide by mutableStateOf(ControlsAutoHide())
-    private var menuOpen by mutableStateOf(false)
+    var menuOpen by mutableStateOf(false)
+        private set
+
+    /** How far each picture laid out now is zoomed, by its stop. */
+    val zooms = mutableStateMapOf<String, MediaZoom>()
     private val clock = TimeSource.Monotonic.markNow()
 
     val shown: Boolean get() = hide.shown
@@ -385,6 +406,17 @@ private fun rememberChrome(playing: Boolean): ViewerChrome {
     val chrome = remember { ViewerChrome() }
     LaunchedEffect(chrome, playing) { chrome.run(playing) }
     return chrome
+}
+
+private fun zoomKey(e: KeyEvent, zoom: MediaZoom?): Boolean {
+    if (zoom == null || e.type != KeyEventType.KeyDown || e.isCtrlPressed || e.isAltPressed || e.isMetaPressed) return false
+    when (e.key) {
+        Key.Equals, Key.Plus, Key.NumPadAdd -> zoom.step(ZOOM_STEP)
+        Key.Minus, Key.NumPadSubtract -> zoom.step(1 / ZOOM_STEP)
+        Key.Zero, Key.NumPad0 -> zoom.reset()
+        else -> return false
+    }
+    return true
 }
 
 private fun viewerKey(e: KeyEvent, events: MediaViewerEvents, controller: PlayerController, video: PlayItem?, clips: MediaClips): Boolean {

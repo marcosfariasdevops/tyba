@@ -103,7 +103,7 @@ The viewer of a channel's pictures and videos ([UI](ui.md#overlays-and-dialogs))
 - A clip has no queue: no previous or next, no repeat, and nothing follows it by itself. Media keys do not leave it, and going on from it does not put it among the items to go back to.
 - It always has its picture, whatever the audio-only settings say, and no mini player shows it.
 - One of three minutes or less, or whose length is not known yet, leaves no trace: History, the archive of watched items and the handoff to other devices do not hear of it. A longer one keeps its place like any video.
-- *Open in player* (`keepClip`) makes it an ordinary item at the position it has reached. Closing the viewer ends a clip, and leaves what was handed to the player.
+- *Open in player* (`keepClip`) makes it an ordinary item at the position it has reached. Closing the viewer ends a clip, and leaves what was handed to the player; picture-in-picture and the lock screen cover the viewer without closing it, so the clip goes on and the viewer comes back where it was.
 - What was playing before goes on until the person presses Play on a video. In a watch session clips do not play, and the video opens for everybody instead.
 
 ## Watch together

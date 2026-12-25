@@ -48,7 +48,6 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -115,7 +114,7 @@ import io.gitlab.marcosfariasdev.tyba.uicore.resources.channel_open
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.common_more_options
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.feed_open_in_browser
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.nav_back
-import kotlinx.coroutines.launch
+import kotlinx.coroutines.flow.map
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.todayIn
 import org.jetbrains.compose.resources.getString
@@ -130,9 +129,11 @@ internal class MediaViewerEvents(
     val onSlideshow: () -> Unit,
     val onTurn: (Int) -> Unit,
     val onGo: (Int) -> Unit,
-    /** The menu of the header is open, so nothing may hide it. */
+    /** The menu of the header or a dialog of it is open, so nothing may hide it or turn the page under it. */
     val onMenu: (Boolean) -> Unit,
     val menu: ItemMenuEvents,
+    /** Does something to its end, whatever the viewer goes on to. */
+    val onFinish: (suspend () -> Unit) -> Unit,
 )
 
 @Composable
@@ -167,29 +168,36 @@ private fun whenAndWhere(stop: MediaStop): String {
 @Composable
 private fun VideoActions(video: PlayItem, stop: MediaStop, viewing: MediaViewing, events: MediaViewerEvents) {
     val context = ItemContext.Menu(queue = false, channel = false)
-    val offers by remember(video) { events.menu.offered(video, context) }.collectAsStateWithLifecycle(remember(video) { events.menu.offeredNow(video, context) })
+    val menu = remember(events.menu, stop.piece.mayBeKept) { events.menu.let { if (stop.piece.mayBeKept) it else it.withoutDownload() } }
+    val offers by remember(video, menu) { menu.offered(video, context) }.collectAsStateWithLifecycle(remember(video, menu) { menu.offeredNow(video, context) })
     val download = offers.firstNotNullOfOrNull { it as? ItemOffer.Download }
-    val perform = rememberItemPerform(events.menu.perform, video) {}
-    if (download != null && stop.piece.mayBeKept) IconAction(Icons.Default.Download, stringResource(SubscriptionsRes.string.viewer_download), { perform(download.copy(keepsFormat = true)) }, Modifier.testTag("viewer-download"), enabled = download.enabled)
-    ViewerMenu(events) { open, close -> ItemMenu(open, close, video, events.menu, creatorLink = viewing.creator == null) }
+    val perform = rememberItemPerform(menu.perform, video) {}
+    if (download != null) IconAction(Icons.Default.Download, stringResource(SubscriptionsRes.string.viewer_download), { perform(download.copy(keepsFormat = true)) }, Modifier.testTag("viewer-download"), enabled = download.enabled)
+    ViewerMenu(events) { open, close, onDialog -> ItemMenu(open, close, video, menu, creatorLink = viewing.creator == null, onDialog = onDialog) }
 }
 
-/** The button of a menu that keeps the controls up while it is open. */
+/** These events for a video that its channel forbids to save. */
+private fun ItemMenuEvents.withoutDownload(): ItemMenuEvents {
+    val kept = { offers: List<ItemOffer> -> offers.filter { it !is ItemOffer.Download } }
+    return ItemMenuEvents({ item, context -> offered(item, context).map { kept(it) } }, { item, context -> kept(offeredNow(item, context)) }, perform, markUnwatched)
+}
+
+/** The button of a menu that keeps the controls up while it, or a dialog it says is there, is open. */
 @Composable
-private fun ViewerMenu(events: MediaViewerEvents, menu: @Composable (open: Boolean, close: () -> Unit) -> Unit) = Box {
+private fun ViewerMenu(events: MediaViewerEvents, menu: @Composable (open: Boolean, close: () -> Unit, onDialog: (Boolean) -> Unit) -> Unit) = Box {
     var open by remember { mutableStateOf(false) }
-    val change = { on: Boolean ->
-        open = on
-        events.onMenu(on)
+    var dialog by remember { mutableStateOf(false) }
+    val held = open || dialog
+    DisposableEffect(held) {
+        if (held) events.onMenu(true)
+        onDispose { if (held) events.onMenu(false) }
     }
-    DisposableEffect(Unit) { onDispose { if (open) events.onMenu(false) } }
-    IconAction(Icons.Default.MoreVert, stringResource(CoreRes.string.common_more_options), { change(true) }, Modifier.testTag("viewer-more"))
-    menu(open) { change(false) }
+    IconAction(Icons.Default.MoreVert, stringResource(CoreRes.string.common_more_options), { open = true }, Modifier.testTag("viewer-more"))
+    menu(open, { open = false }) { dialog = it }
 }
 
 @Composable
 private fun PictureActions(channel: MediaChannel?, stop: MediaStop, viewing: MediaViewing, actions: PageActions, events: MediaViewerEvents) {
-    val scope = rememberCoroutineScope()
     val context = LocalPlatformContext.current
     val notices = LocalNotices.current
     val uri = LocalUriHandler.current
@@ -199,9 +207,8 @@ private fun PictureActions(channel: MediaChannel?, stop: MediaStop, viewing: Med
     val copied = stringResource(SubscriptionsRes.string.viewer_copied)
     val name = pictureFileName(channel?.name?.takeIf { !channel.blurred }.orEmpty(), stop.piece.id)
 
-    // why: what [act] did is told after the viewer went on to the next picture, too
     fun keep(act: suspend (ByteArray) -> String?) {
-        if (url != null) scope.launch { (picturePng(SingletonImageLoader.get(context), context, url, viewing.source)?.let { act(it) } ?: failed).takeIf { it.isNotEmpty() }?.let { notices.show(it) } }
+        if (url != null) events.onFinish { (picturePng(SingletonImageLoader.get(context), context, url, viewing.source)?.let { act(it) } ?: failed).takeIf { it.isNotEmpty() }?.let { notices.show(it) } }
     }
     val mayBeKept = stop.piece.mayBeKept && url != null
     if (mayBeKept && actions.canSave) {
@@ -210,7 +217,7 @@ private fun PictureActions(channel: MediaChannel?, stop: MediaStop, viewing: Med
     val web = stop.post.url
     val open = channel?.takeIf { viewing.creator == null }
     if (web == null && open == null && !(mayBeKept && (actions.canShare || actions.canCopy))) return
-    ViewerMenu(events) { shown, close ->
+    ViewerMenu(events) { shown, close, _ ->
         DropdownMenu(shown, close) {
             @Composable
             fun Entry(label: String, icon: ImageVector, act: () -> Unit) = OverflowItem(label, icon) {
@@ -228,7 +235,7 @@ private fun PictureActions(channel: MediaChannel?, stop: MediaStop, viewing: Med
 /** What is written with the post; a tap shows all of it. */
 @Composable
 internal fun ViewerCaption(stop: MediaStop, modifier: Modifier = Modifier) {
-    if (stop.blurred || stop.post.text.isBlank()) return Spacer(modifier)
+    if (stop.masked || stop.post.text.isBlank()) return Spacer(modifier)
     var whole by remember(stop.post.id) { mutableStateOf(false) }
     val style = MaterialTheme.typography.bodyMedium
     val scroll = if (whole) Modifier.heightIn(max = CAPTION_MAX).verticalScroll(rememberScrollState()) else Modifier
