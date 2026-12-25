@@ -33,6 +33,7 @@
         <item quantity="other">%1$d 首新曲目</item>
     </plurals>
     <string name="out_of_memory_notice">Tyba 内存不足，可能无法正常工作。请重新启动。详情见 %1$s</string>
+    <string name="notify_downloaded">下载完成</string>
     <string name="notify_for_all">所有频道</string>
     <string name="notify_for_often">我常看的频道</string>
     <string name="notify_for_chosen">仅我开启的频道</string>

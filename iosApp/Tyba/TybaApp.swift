@@ -4,8 +4,12 @@ import TybaKit
 /// The Swift shell: one window that holds the shared Compose UI (`MainViewController` in `src/iosMain`).
 @main
 struct TybaApp: App {
+    @UIApplicationDelegateAdaptor private var delegate: TybaDelegate
+
     init() {
         MainViewControllerKt.useRemuxer(remuxer: FFmpegRemuxer())
+        // why: iOS takes this only until the app has started
+        BackgroundKt.registerBackgroundWork()
     }
 
     var body: some Scene {
@@ -14,6 +18,13 @@ struct TybaApp: App {
             ComposeScreen().ignoresSafeArea()
                 .onOpenURL { url in MainViewControllerKt.openLink(link: url.absoluteString) }
         }
+    }
+}
+
+/// What iOS says to an app's delegate alone.
+private final class TybaDelegate: NSObject, UIApplicationDelegate {
+    func application(_ application: UIApplication, handleEventsForBackgroundURLSession identifier: String, completionHandler: @escaping () -> Void) {
+        BackgroundKt.transfersEnded(done: completionHandler)
     }
 }
 

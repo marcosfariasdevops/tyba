@@ -16,6 +16,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.crash.CrashStore
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.di.sharedLogicModules
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.diagnostics.Diagnostics
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.DownloadManager
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.finished
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.watchPlayback
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.lock.AppLock
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.DarwinNetworkEngine
@@ -52,6 +53,7 @@ import platform.Network.nw_path_monitor_t
 import platform.Network.nw_path_status_satisfied
 import platform.Network.nw_path_uses_interface_type
 import platform.UIKit.UIApplication
+import platform.UIKit.UIApplicationDidBecomeActiveNotification
 import platform.UIKit.UIApplicationDidEnterBackgroundNotification
 import platform.UIKit.UIApplicationWillEnterForegroundNotification
 import platform.UIKit.UIBackgroundTaskInvalid
@@ -66,7 +68,17 @@ import kotlin.native.setUnhandledExceptionHook
 private var network: NetworkEngine.Factory = DarwinNetworkEngine
 
 // why: per process, so the graph is built once whatever iOS does with the view controller
-private val lock: AppLock by lazy(::start)
+private val started = lazy(::start)
+private val lock: AppLock by started
+
+private var startedOffScreen = false
+
+/** Starts what the app does beside its screen, when iOS starts it for its downloads alone. */
+internal fun startOffScreen() {
+    if (started.isInitialized()) return
+    startedOffScreen = true
+    started.value
+}
 
 /** The app's one screen, for the Swift shell. */
 @Suppress("FunctionName", "ktlint:standard:function-naming")
@@ -143,6 +155,7 @@ private fun start(): AppLock {
     val cover = SnapshotCover(scope)
     val player = koin.get<IosPlayerPlatform>()
     PlaybackSession(controller, player, scope).start(koin.get(), koin.get())
+    syncHost.onScreen.value = !startedOffScreen
     onEvery(UIApplicationDidEnterBackgroundNotification) {
         player.away()
         appLock.away()
@@ -155,21 +168,25 @@ private fun start(): AppLock {
         cover.lift()
         syncHost.onScreen.value = true
     }
+    // why: a start off the screen may be followed by the first screen with no return from the background
+    onEvery(UIApplicationDidBecomeActiveNotification) { syncHost.onScreen.value = true }
     val needed = combine(syncHost.onScreen, controller.engine.state) { onScreen, state -> onScreen || state.playing }
-    scope.launch { OffScreenSync(syncHost, koin.get(), koin.get()).run(needed, ::stayAwake) }
+    scope.launch { OffScreenSync(syncHost, koin.get(), koin.get()).run(needed) { stayAwake("sync") } }
+    scope.keepDownloading(koin.get(), needed)
+    scope.launch { koin.get<DownloadManager>().downloads().finished().collect { if (!syncHost.onScreen.value) notifyDownloaded(it) } }
     return appLock
 }
 
 /** Asks iOS to let the app run on off the screen, for about 30 s, until the returned function is called. */
-private fun stayAwake(): () -> Unit {
+internal fun stayAwake(task: String): () -> Unit {
     val app = UIApplication.sharedApplication
-    var task = UIBackgroundTaskInvalid
+    var id = UIBackgroundTaskInvalid
     fun end() {
-        if (task != UIBackgroundTaskInvalid) app.endBackgroundTask(task)
-        task = UIBackgroundTaskInvalid
+        if (id != UIBackgroundTaskInvalid) app.endBackgroundTask(id)
+        id = UIBackgroundTaskInvalid
     }
     // why: iOS ends the app when its time is over and the task is not
-    task = app.beginBackgroundTaskWithName("sync", ::end)
+    id = app.beginBackgroundTaskWithName(task, ::end)
     return ::end
 }
 

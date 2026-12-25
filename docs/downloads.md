@@ -16,6 +16,15 @@ How Tyba downloads streams and comic chapters, and how it archives what the user
 - On the desktop, ffprobe and ffmpeg fetch a manifest download only through a `DownloadBridge`, a loopback proxy that lives as long as the download ([Network](network.md#one-network-for-the-app)): it opens each address over `AppNetwork.okHttp(relay)` with the item's headers, resolved per address when they are `ExtensionRequestHeaders`, and ffmpeg has no headers in its arguments and no other way out. ffmpeg skips a segment it cannot get and still ends well, so the bridge tries a 5xx answer or a failed connection up to three times, and a playlist, key or segment that then did not arrive whole while ffmpeg was saving fails the attempt, which the queue retries as any other. Two things are no loss: a variant whose playlist ffprobe did not get either, and up to two missing segments at the end of a DASH track that counts them from a duration, since ffmpeg asks for more than there are. Cancellation, failure or completion closes the bridge and cancels its calls. `Arrivals` keeps these rules for both platforms.
 - iOS runs no other program, so `BridgedManifests` hands the libraries (`ManifestCopier`, `Remux.c`) a loopback proxy that lives as long as the download, whose requests the player's `TlsBridge` makes with the app's own client, always over TLS. It adds the item's headers per address and holds to the same retries and losses. A download or a join that does not finish leaves no file.
 
+### Off the screen on iOS
+
+iOS suspends the app soon after it leaves the screen, unless it plays.
+
+- A file on a direct route goes on: as the app leaves, `FileFetch` hands the rest of it to a background NSURLSession (`IosSystemDownloads`), which works in a process of the system's, also while the app is gone, and wakes the app at the end. It gets a file only when the server told its size, the address is `https`, the route has no proxy, tunnel, DNS over HTTPS or relay, and the item needs no header beyond the user agent, referrer, origin and what is accepted, since iOS repeats every header to a site it is redirected to. When the route changes, the app cancels its tasks.
+- Anything else (a manifest, pages, a join, a file with a cookie) runs for the half minute iOS allows (`OffScreenDownloads`). A few seconds before the end the queue is held: rows go back to `QUEUED` with their partial files and no failed attempt, and go on when the app returns, or in a processing task (`BGProcessingTask`), which iOS runs when it likes, mostly while charging.
+- iOS puts off what is asked for off the screen, until Wi-Fi and power if it likes, so on return the app takes back each task that has no byte yet. Pausing a file that iOS fetches loses what only iOS had. Force-quitting the app cancels its tasks.
+- A download the user asked for that finishes off the screen posts a notification, where the user allowed them.
+
 The path of one download, from the choice to the library row, and the relay route for a relayed source.
 
 ```mermaid

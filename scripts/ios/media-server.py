@@ -2,6 +2,7 @@
 
 /master.m3u8 (HLS) and /manifest.mpd (DASH) name them by byte range, as many sites do; /hole.m3u8 names a segment that is not there.
 /whole is 512 MiB, and comes whole whatever range is asked for; every byte of its first mebibyte is 0, of its second 1, and so on. Prints a line for each request.
+/slow is made the same way, but 30 MiB, a mebibyte a second and from the byte asked for; a line says when it was sent to its end.
 Usage: python3 -I media-server.py <port> <certificate> <key> <video> <audio>
 """
 
@@ -10,9 +11,11 @@ import re
 import ssl
 import struct
 import sys
+import time
 
 MIB = 1024 * 1024
 WHOLE_MIB = 512
+SLOW_MIB = 30
 MASTER = """#EXTM3U
 #EXT-X-VERSION:7
 #EXT-X-MEDIA:TYPE=AUDIO,GROUP-ID="a",NAME="a",DEFAULT=YES,URI="audio.m3u8"
@@ -78,6 +81,9 @@ def main():
             if self.path == "/whole":
                 self.send_whole()
                 return
+            if self.path == "/slow":
+                self.send_slow()
+                return
             data = files.get(self.path.lstrip("/"))
             if data is None:
                 self.send_error(404)
@@ -100,6 +106,21 @@ def main():
             self.end_headers()
             for number in range(WHOLE_MIB):
                 self.wfile.write(bytes([number % 256]) * MIB)
+
+        def send_slow(self):
+            wanted = re.match(r"bytes=(\d+)-$", self.headers.get("Range") or "")
+            start, size = int(wanted[1]) if wanted else 0, SLOW_MIB * MIB
+            self.send_response(206 if wanted else 200)
+            if wanted:
+                self.send_header("Content-Range", f"bytes {start}-{size - 1}/{size}")
+            self.send_header("Content-Length", str(size - start))
+            self.end_headers()
+            while start < size:
+                end = (start // MIB + 1) * MIB
+                self.wfile.write(bytes([start // MIB]) * (end - start))
+                start = end
+                time.sleep(1)
+            print("sent /slow", flush=True)
 
         def log_message(self, form, *args):
             print(form % args, self.headers.get("Range") if self.headers else "", flush=True)

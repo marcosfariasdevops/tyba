@@ -6,6 +6,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.readOrThrow
 import io.ktor.client.HttpClient
 import io.ktor.client.request.header
 import io.ktor.client.statement.bodyAsChannel
+import io.ktor.client.statement.request
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.contentLength
@@ -30,7 +31,7 @@ private const val RESTART = -1L
  * the server serves the same file: the full size is kept in [totalFile] and must match the response's Content-Range.
  * Otherwise (no sidecar, 416 with another size, a different range or total) it restarts from byte 0.
  * Sends [headers] (Streams.playerHeaders). Returns the final length. Throws IOException on an HTTP error or a body shorter than announced; the part file stays for the retry.
- * Cancellation leaves [part] as is, so the next call resumes.
+ * Cancellation leaves [part] as is, so the next call resumes. [onAnswer] gets the address the file came from in the end, and its full size.
  */
 public suspend fun fetchTo(
     http: HttpClient,
@@ -38,6 +39,7 @@ public suspend fun fetchTo(
     headers: Map<String, String>,
     part: Path,
     ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
+    onAnswer: (address: String, total: Long?) -> Unit = { _, _ -> },
     onProgress: (done: Long, total: Long?) -> Unit = { _, _ -> },
 ): Long {
     val sidecar = totalFile(part)
@@ -47,7 +49,7 @@ public suspend fun fetchTo(
     }
     repeat(2) {
         var have = part.size()
-        val known = sidecar.takeIf { it.exists() }?.readText()?.trim()?.toLongOrNull()
+        val known = knownTotal(part)
         if (have > 0 && known == null) {
             reset()
             have = 0
@@ -75,6 +77,7 @@ public suspend fun fetchTo(
                 if (len != null) sidecar.writeText(len.toString()) else sidecar.deleteQuietly()
             }
             val total = if (append) known else resp.contentLength()
+            onAnswer(resp.request.url.toString(), total)
             val channel = resp.bodyAsChannel()
             withContext(ioDispatcher) {
                 part.openSink(append).buffer().use { out ->

@@ -8,6 +8,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.BridgedManifests
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.DownloadHost
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.DownloadLocation
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.ManifestFetcher
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.SystemDownloads
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.files.systemFileSystem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.AppNetwork
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.LoopbackProxies
@@ -31,6 +32,7 @@ internal class IosDownloadHost(
     private val remuxer: Remuxer,
     network: AppNetwork,
     proxies: LoopbackProxies,
+    override val systemDownloads: SystemDownloads? = null,
     private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
 ) : DownloadHost {
     override fun locations(): List<DownloadLocation> = listOf(DownloadLocation((dataDir / "downloads").toString()))
