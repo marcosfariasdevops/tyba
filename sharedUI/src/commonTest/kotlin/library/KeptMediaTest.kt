@@ -106,6 +106,7 @@ class KeptMediaTest {
         val found = keptFrom("x", lists, entries, listOf(download("song", 3), download("late", 4, DownloadStatus.RUNNING)))
         assertEquals(listOf("clip", "song"), found.items.map { it.itemId })
         assertEquals(listOf("song"), found.downloaded.map { it.itemId })
+        assertEquals(setOf("song"), found.liked)
     }
 
     @Test fun aSearchAndAnOrderHoldForBothListsOfASource() {

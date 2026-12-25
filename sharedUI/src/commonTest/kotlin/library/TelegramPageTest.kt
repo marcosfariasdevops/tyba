@@ -24,6 +24,7 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.BuiltinPlaylist
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ContentGate
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.SfwStyle
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.sourceKey
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.telegram.TELEGRAM_SOURCE
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.telegram.TelegramKeyPref
@@ -156,6 +157,35 @@ class TelegramPageTest : UiTest() {
         runOnIdle { gate = gate.copy(sfwMode = true, style = SfwStyle.HIDE) }
         waitUntilDoesNotExist(hasTestTag("shelf-VIDEOS"), 10_000)
         onNodeWithTag("joint-channel").assertDoesNotExist()
+    }
+
+    @Test fun aPartThatTheGateEmptiesSaysSoWhileTheOthersShow() = runComposeUiTest(1300, 900) {
+        val adult = sourceKey(TELEGRAM_SOURCE, "1")
+        val gate = ContentGate(sfwMode = true, style = SfwStyle.HIDE, adultSources = setOf(adult), builtInSources = setOf(adult, sourceKey(TELEGRAM_SOURCE, "2")))
+        val graph = seeded(channels = 2, kept = listOf(item("10", ContentType.VIDEO), item("11", ContentType.MUSIC).copy(creatorId = "2")))
+        setContent {
+            TestHost(graph, shell = testShell(rail = true, large = true)) { CompositionLocalProvider(LocalContentGate provides gate) { LibraryScreen(onPlay = {}, onPlayFrom = { _, _ -> }, onShowPlayer = {}) } }
+        }
+        waitFor("shelf-MUSIC")
+        assertEquals(1, onAllNodesWithTag("joint-channel").fetchSemanticsNodes().size)
+        onNodeWithTag("shelf-VIDEOS").assertDoesNotExist()
+        onNodeWithTag("telegram-part-VIDEOS").performClick()
+        waitFor("gate-empty")
+        onNodeWithTag("telegram-part-COMICS").performClick()
+        waitUntilDoesNotExist(hasTestTag("gate-empty"), 10_000)
+    }
+
+    @Test fun theOrderHoldsForTheChannelsToo() = runComposeUiTest(1300, 900) {
+        val graph = seeded(channels = 3)
+        runBlocking { graph.prefs.set(TelegramPicksPref, TelegramPicks(ACCOUNT, listOf("Tide", "bells", "Fog").mapIndexed { i, name -> TelegramPick(i + 1L, name) })) }
+        open(graph)
+        waitUntilAtLeastOneExists(hasText("bells"), 10_000)
+        fun names() = listOf("Tide", "bells", "Fog").sortedBy { onNode(hasText(it)).fetchSemanticsNode().boundsInRoot.left }
+        assertEquals(listOf("Tide", "bells", "Fog"), names())
+        onNodeWithTag("volume-sort").performClick()
+        waitFor("media-sort-title")
+        onNodeWithTag("media-sort-title").performClick()
+        waitUntil(timeoutMillis = 10_000) { names() == listOf("bells", "Fog", "Tide") }
     }
 
     @Test fun theListCountsTheChannels() = runComposeUiTest(1300, 900) {
