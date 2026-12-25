@@ -45,6 +45,7 @@ import org.koin.compose.KoinIsolatedContext
 import org.koin.dsl.koinApplication
 import org.koin.dsl.module
 import kotlin.test.Test
+import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 import io.gitlab.marcosfariasdev.tyba.testing.testGraph as coreTestGraph
@@ -177,6 +178,37 @@ class ReaderTopBarTest : UiTest() {
         answer.complete(Unit)
         waitUntilExactlyOneExists(hasText("This file has no pages"), 10_000)
         onNodeWithText("Retry").assertDoesNotExist()
+    }
+
+    @Test fun leavingStopsAChapterOnItsWayAndClosesAnOpenOne() = runComposeUiTest(400, 800) {
+        val graph = testGraph()
+        val fetching = MutableStateFlow(0)
+        val stopped = MutableStateFlow(0)
+        val closed = MutableStateFlow(0)
+        val file = object : SeriesRepository by graph.seriesRepository {
+            override suspend fun openChapter(source: String, itemId: String, onProgress: (done: Long, total: Long) -> Unit): OpenedChapter {
+                if (itemId == "c1") return OpenedChapter(Pages(listOf(PageImage("file:///absent.png")))) { closed.value++ }
+                fetching.value++
+                try {
+                    awaitCancellation()
+                } finally {
+                    stopped.value++
+                }
+            }
+        }
+        val slow = chapter.copy(itemId = "c2", entry = null)
+        openChapter(graph, file, slow)
+        waitFor { fetching.value == 1 }
+        runOnIdle { ui.reading = null }
+        waitFor { stopped.value == 1 }
+        runOnIdle { ui.reading = chapter.copy(entry = null) }
+        waitFor { shows("reader-bottom-bar") }
+        assertEquals(0, closed.value)
+        runOnIdle { ui.reading = slow }
+        waitFor { closed.value == 1 && fetching.value == 2 }
+        runOnIdle { ui.reading = null }
+        waitFor { stopped.value == 2 }
+        assertEquals(1, closed.value)
     }
 
     @Test fun aChapterWhoseWorkIsStillUnknownHasItsBar() = runComposeUiTest(400, 800) {
