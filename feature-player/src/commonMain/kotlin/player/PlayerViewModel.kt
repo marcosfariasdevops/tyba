@@ -9,6 +9,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.SystemBrightnessPre
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.SystemVolumePref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.gestures
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.bookmarks.BookmarkRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.channels.ChannelRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.channels.VideoAds
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Bookmark
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.HistoryEntry
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.PartProgress
@@ -134,6 +136,7 @@ class PlayerViewModel(
     linkTrust: LinkTrustUseCase,
     private val autoload: AutoloadUseCase,
     titleLanguagesUseCase: TitleLanguagesUseCase,
+    channels: ChannelRepository,
 ) : ViewModel() {
     /** The stored languages the user reads, raw (comma-separated); screens resolve them against the app language. */
     val keptLanguages: StateFlow<String> = prefs.prefState(KeptLanguagesPref)
@@ -149,6 +152,9 @@ class PlayerViewModel(
 
     private val playing = MutableStateFlow<NowPlaying?>(null)
     private val subscribing = MutableStateFlow<ChannelTarget?>(null)
+
+    /** The ads that the source's service has shown over the video. */
+    val ads: VideoAds = channels.videoAds(viewModelScope, playing.map { it?.item })
 
     private val systemVolume = prefs.prefState(SystemVolumePref)
     private val systemBrightness = prefs.prefState(SystemBrightnessPref)

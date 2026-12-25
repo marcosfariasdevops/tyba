@@ -11,4 +11,5 @@
     <string name="ad_report_needs_payment">%1$s keeps this for people who pay for it.</string>
     <string name="ad_report_too_old">This ad is too old to report.</string>
     <string name="ad_report_failed">The report did not reach %1$s. Try again.</string>
+    <string name="ad_view_channel">View channel</string>
 </resources>

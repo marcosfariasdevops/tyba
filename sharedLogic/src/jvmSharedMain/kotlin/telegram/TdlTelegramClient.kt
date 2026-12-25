@@ -62,9 +62,12 @@ import dev.g000sha256.tdl.dto.Thumbnail
 import dev.g000sha256.tdl.dto.ThumbnailFormatJpeg
 import dev.g000sha256.tdl.dto.ThumbnailFormatPng
 import dev.g000sha256.tdl.dto.ThumbnailFormatWebp
+import dev.g000sha256.tdl.dto.VideoMessageAdvertisement
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.channels.Ad
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.channels.AdReport
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.channels.AdReportOption
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.channels.VideoAd
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.channels.VideoAdBreaks
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.files.systemFileSystem
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
@@ -524,6 +527,40 @@ public class TdlTelegramClient private constructor(
         }
 
         override suspend fun report(option: AdReportOption?): AdReport = reportOf(client.reportChatSponsoredMessage(channel, message.messageId, option?.id?.toByteArray() ?: ByteArray(0)).orThrow())
+    }
+
+    override suspend fun videoAds(channel: Long, message: Long): VideoAdBreaks? {
+        chat(channel)
+        // why: TDLib says of a message only what it has loaded in this run, and a downloaded video plays without that
+        val id = message(channel, message)?.id ?: return null
+        if (!client.getMessageProperties(channel, id).orThrow().canGetVideoAdvertisements) return null
+        val answer = client.getVideoMessageAdvertisements(channel, id).orThrow()
+        return answer.advertisements.takeIf { it.isNotEmpty() }?.let { ads ->
+            VideoAdBreaks(ads.map { VideoAd(TdlVideoAd(it), it.minDisplayDuration.seconds, it.maxDisplayDuration.seconds) }, answer.startDelay.seconds, answer.betweenDelay.seconds)
+        }
+    }
+
+    private inner class TdlVideoAd(private val message: VideoMessageAdvertisement) : Ad {
+        override val title: String get() = message.title
+        override val text: String get() = message.text
+        override val button: String get() = ""
+        override val url: String get() = message.sponsor.url
+        override val ownPage: Boolean get() = isTelegramPage(url)
+        override val picture: ByteString? get() = null
+        override val recommended: Boolean get() = false
+        override val shownBy: String get() = "Telegram"
+        override val about: List<String> get() = listOf(message.sponsor.info, message.additionalInfo).filter { it.isNotBlank() }
+        override val canBeReported: Boolean get() = message.canBeReported
+
+        override suspend fun seen() {
+            client.viewVideoMessageAdvertisement(message.uniqueId).orThrow()
+        }
+
+        override suspend fun opened() {
+            client.clickVideoMessageAdvertisement(message.uniqueId).orThrow()
+        }
+
+        override suspend fun report(option: AdReportOption?): AdReport = reportOf(client.reportVideoMessageAdvertisement(message.uniqueId, option?.id?.toByteArray() ?: ByteArray(0)).orThrow())
     }
 
     override suspend fun signOut() {

@@ -10,11 +10,8 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.stateIn
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.withTimeoutOrNull
 import okio.ByteString
 import okio.IOException
-import kotlin.time.Duration.Companion.seconds
 
 /** How long an answer is used, as Telegram asks: what is reported of an older one does not count. */
 internal const val AD_FRESH_MILLIS: Long = 5 * 60_000L
@@ -83,20 +80,22 @@ public sealed interface AdReport {
 public interface AdSource {
     /** Asks for the ad of a creator's page once it is collected, and keeps it valid for as long as it is; null for none. It never throws. */
     public fun inChannel(creatorId: String): Flow<Ad?>
+
+    /** The same for the ads over a video; none for a service that has no such ads. */
+    public fun inVideo(itemId: String): Flow<VideoAdBreaks?> = flowOf(null)
 }
 
 // why: the service gives the same ad again, as another answer
-private fun Ad.sameAs(other: Ad) = title == other.title && text == other.text && url == other.url
+internal fun Ad.sameAs(other: Ad) = title == other.title && text == other.text && url == other.url
 
 /** The ad at the end of a creator's page. Not thread-safe: call from one dispatcher (the UI's). */
-public class ChannelAds internal constructor(private val scope: CoroutineScope, private val source: AdSource?, private val creatorId: String, private val clock: () -> Long) {
+public class ChannelAds internal constructor(scope: CoroutineScope, private val source: AdSource?, private val creatorId: String, private val clock: () -> Long) : AdEvents(scope) {
     private val asks = MutableStateFlow(0)
     private val reported = MutableStateFlow(emptyList<Ad>())
     private var askedAt = 0L
 
     /** Whether the source has ads at all. */
     public val any: Boolean get() = source != null
-    private var seen: Ad? = null
 
     /** Asked for each time the page opens; null while there is none, or once the person reported it. */
     // why: a page that is only behind another one for a while keeps its ad, and one that stays there lets the service go
@@ -114,35 +113,11 @@ public class ChannelAds internal constructor(private val scope: CoroutineScope, 
         if (clock() - askedAt >= AD_FRESH_MILLIS) asks.value++
     }
 
-    /** All of the text of [ad] is on screen; only the first time counts. */
-    public fun onSeen(ad: Ad) {
-        if (seen === ad) return
-        seen = ad
-        tell { ad.seen() }
-    }
-
-    public fun onOpened(ad: Ad): Unit = tell { ad.opened() }
-
-    /** See [Ad.report]; null when the service could not be told. */
-    public suspend fun report(ad: Ad, option: AdReportOption?): AdReport? = try {
-        // why: a service that lost its connection meanwhile may keep the report and answer nothing
-        withTimeoutOrNull(ANSWER_WITHIN) { ad.report(option) }.also { if (it == AdReport.Done || it == AdReport.NoMoreAds) reported.value += ad }
-    } catch (_: IOException) {
-        null
-    }
-
-    private fun tell(what: suspend () -> Unit) {
-        scope.launch {
-            try {
-                what()
-            } catch (_: IOException) {
-                // why: an ad that the service does not hear of is no matter of the person's
-            }
-        }
+    override fun gone(ad: Ad, noMore: Boolean) {
+        reported.value += ad
     }
 
     private companion object {
         const val STOP_AFTER_MILLIS = 5_000L
-        val ANSWER_WITHIN = 30.seconds
     }
 }

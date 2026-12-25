@@ -40,6 +40,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.parseSourceKey
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.FeedWrites
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.storeDetails
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.toFeedItem
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefStore
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.rememberCreatorIds
 import kotlinx.coroutines.CoroutineScope
@@ -96,6 +97,9 @@ public interface ChannelRepository {
 
     /** The ad that the source's service has the channel's page show, held in [scope]; none for most sources. */
     public fun ads(scope: CoroutineScope, source: String, creatorId: String): ChannelAds
+
+    /** The ads that the source's service has shown over the video of [playing], held in [scope]; none for most sources. */
+    public fun videoAds(scope: CoroutineScope, playing: Flow<PlayItem?>): VideoAds
 
     /** The creators the person chose in each of the app's own sources with such media, by its id; a source with none is not there. */
     public fun mediaCreators(): Flow<Map<String, List<CreatorRef>>>
@@ -229,6 +233,8 @@ internal class RoomChannelRepository(
     }
 
     override fun ads(scope: CoroutineScope, source: String, creatorId: String): ChannelAds = ChannelAds(scope, sourceCalls.ads(source), creatorId, clock)
+
+    override fun videoAds(scope: CoroutineScope, playing: Flow<PlayItem?>): VideoAds = VideoAds(scope, sourceCalls::ads, playing, clock)
 
     override fun mediaCreators(): Flow<Map<String, List<CreatorRef>>> = sourceCalls.mediaCreators
 

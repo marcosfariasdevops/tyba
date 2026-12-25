@@ -2,6 +2,7 @@ package io.gitlab.marcosfariasdev.tyba.sharedlogic.telegram
 
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.channels.Ad
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.channels.AdSource
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.channels.VideoAdBreaks
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.linkDomain
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.awaitCancellation
@@ -14,13 +15,20 @@ import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import okio.IOException
 
-/** Telegram's sponsored messages, which its terms ask of every app that shows a channel (docs/telegram.md): only of the picked channels, and only on their pages. */
+/** Telegram's ads (docs/telegram.md): the sponsored messages that its terms ask of every app that shows a channel, and those over its videos. Only of the picked channels. */
 internal class TelegramAds(private val telegram: Telegram) : AdSource {
+    override fun inChannel(creatorId: String): Flow<Ad?> = inPicked(creatorId.toLongOrNull()) { client, channel -> client.ad(channel) }
+
+    override fun inVideo(itemId: String): Flow<VideoAdBreaks?> {
+        val (channel, message) = messageOf(itemId) ?: return flowOf(null)
+        return inPicked(channel) { client, picked -> client.videoAds(picked, message) }
+    }
+
     @OptIn(ExperimentalCoroutinesApi::class)
-    override fun inChannel(creatorId: String): Flow<Ad?> = telegram.picks
-        .map { picks -> picks.firstOrNull { it.id.toString() == creatorId }?.id }
+    private fun <T : Any> inPicked(channel: Long?, ask: suspend (client: TelegramClient, channel: Long) -> T?): Flow<T?> = telegram.picks
+        .map { picks -> picks.firstOrNull { it.id == channel }?.id }
         .distinctUntilChanged()
-        .flatMapLatest { channel -> if (channel == null) flowOf(null) else held { it.ad(channel) } }
+        .flatMapLatest { picked -> if (picked == null) flowOf(null) else held { ask(it, picked) } }
 
     /** What [ask] answers, with the library kept running for as long as this is collected: an ad is known to Telegram only in the run it came in. */
     private fun <T : Any> held(ask: suspend (TelegramClient) -> T?): Flow<T?> = flow {

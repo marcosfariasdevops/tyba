@@ -176,7 +176,7 @@ An app that lists only a channel's media still gives access to its content, so 3
 - Asked for each time a channel's page opens, used for 5 minutes, and asked for again when its place comes on screen later than that. The library runs for as long as an ad is held, since Telegram knows it only in the run it came in.
 - Shown after the last item of a list that is there to its end, and at the end of the viewer. A search, a closed channel and a list of several channels have none, nor have Feed and search.
 - An ad that does not come leaves no trace, and holds nothing up. Its picture has 10 seconds, and the words count without it.
-- Inside a video there are none yet (#1864).
+- Over a video there are those that Telegram names for it (`VideoAds`), only in fullscreen. The start delay, the delay between them, and the least and most time on screen are Telegram's, and count only while the video plays. One can be closed after the least time and goes after the most, and each shows once per video. They are asked for the first time the video plays in fullscreen, and again when the answer is older than 5 minutes by the next one's turn.
 - Labelled as an ad or a recommendation, with who shows it. The information button gives what Telegram says of the advertiser, and that Telegram is told.
 - Telegram is told once that it was seen, when its whole text was on screen; that it was opened, only when it was; and of a report, with the reason chosen. Reported, it goes from the page, also when Telegram gives the same one again.
 - A link outside Telegram's own addresses asks first, as any other link does.
