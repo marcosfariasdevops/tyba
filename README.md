@@ -108,7 +108,7 @@ Some features are not on iOS yet, such as the WireGuard tunnel and signing in to
 | Privacy | Proxy and DNS-over-HTTPS | HTTP or SOCKS5 proxy for every request; DNS-over-HTTPS presets (Cloudflare, Google, Quad9, AdGuard for ads and trackers, CleanBrowsing, OpenDNS) or your own |
 | | WireGuard | Built-in tunnel for the app's own traffic from config files or a Mullvad or Windscribe account; fails closed |
 | | App lock | Optional lock for the whole UI, with the device credential on Android and a PIN or password on desktop |
-| Telegram | Your own channels | Connect your account with your own API key and pick the channels Tyba may read; it sends nothing and marks nothing as read. Tyba uses the Telegram API and is part of the Telegram ecosystem; it is not an official Telegram app |
+| Telegram | Your own channels | Connect your account with your own API key and pick the channels Tyba may read; it sends no messages and marks nothing as read. Channels end with the ads that Telegram asks every app to show, and Telegram is told when you see, open or report one. Tyba uses the Telegram API and is part of the Telegram ecosystem; it is not an official Telegram app |
 | Everywhere | Languages | English, Brazilian Portuguese and Simplified Chinese; follows the system or pick one in **Settings › Appearance & accessibility › App language** |
 
 ## Extensions

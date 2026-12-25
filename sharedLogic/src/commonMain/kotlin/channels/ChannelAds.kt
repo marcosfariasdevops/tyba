@@ -11,8 +11,10 @@ import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 import okio.ByteString
 import okio.IOException
+import kotlin.time.Duration.Companion.seconds
 
 /** How long an answer is used, as Telegram asks: what is reported of an older one does not count. */
 internal const val AD_FRESH_MILLIS: Long = 5 * 60_000L
@@ -86,7 +88,7 @@ public interface AdSource {
 /** The ad at the end of a creator's page. Not thread-safe: call from one dispatcher (the UI's). */
 public class ChannelAds internal constructor(private val scope: CoroutineScope, private val source: AdSource?, private val creatorId: String, private val clock: () -> Long) {
     private val asks = MutableStateFlow(0)
-    private val reported = MutableStateFlow(false)
+    private val reported = MutableStateFlow<Ad?>(null)
     private var askedAt = 0L
 
     /** Whether the source has ads at all. */
@@ -102,12 +104,11 @@ public class ChannelAds internal constructor(private val scope: CoroutineScope, 
             source?.inChannel(creatorId) ?: flowOf(null)
         },
         reported,
-    ) { ad, gone -> ad.takeUnless { gone } }.stateIn(scope, SharingStarted.WhileSubscribed(STOP_AFTER_MILLIS), null)
+    ) { ad, gone -> ad.takeUnless { it === gone } }.stateIn(scope, SharingStarted.WhileSubscribed(STOP_AFTER_MILLIS), null)
 
     /** The place of the ad comes on screen: an answer that is too old by then is asked for again. */
     public fun arrive() {
-        val shown = ad.value
-        if ((shown == null || shown !== seen) && clock() - askedAt >= AD_FRESH_MILLIS) asks.value++
+        if (clock() - askedAt >= AD_FRESH_MILLIS) asks.value++
     }
 
     /** All of the text of [ad] is on screen; only the first time counts. */
@@ -121,7 +122,8 @@ public class ChannelAds internal constructor(private val scope: CoroutineScope, 
 
     /** See [Ad.report]; null when the service could not be told. */
     public suspend fun report(ad: Ad, option: AdReportOption?): AdReport? = try {
-        ad.report(option).also { if (it == AdReport.Done || it == AdReport.NoMoreAds) reported.value = true }
+        // why: a service that lost its connection meanwhile may keep the report and answer nothing
+        withTimeoutOrNull(ANSWER_WITHIN) { ad.report(option) }.also { if (it == AdReport.Done || it == AdReport.NoMoreAds) reported.value = ad }
     } catch (_: IOException) {
         null
     }
@@ -138,5 +140,6 @@ public class ChannelAds internal constructor(private val scope: CoroutineScope, 
 
     private companion object {
         const val STOP_AFTER_MILLIS = 5_000L
+        val ANSWER_WITHIN = 30.seconds
     }
 }

@@ -5,7 +5,7 @@
     <string name="telegram_unsupported">O Telegram pede algo que só o aplicativo dele faz. Conclua no aplicativo do Telegram e depois conecte aqui.</string>
     <string name="telegram_unsupported_back">Tentar outro número</string>
     <string name="telegram_fact_chosen">Só os canais que você escolhe são lidos</string>
-    <string name="telegram_fact_chosen_hint">O Tyba nunca envia, entra ou marca nada como lido.</string>
+    <string name="telegram_fact_chosen_hint">O Tyba nunca envia mensagens, entra em canais ou marca nada como lido.</string>
     <string name="telegram_fact_device">O login fica neste aparelho</string>
     <string name="telegram_fact_device_hint">Ele não é sincronizado nem entra em backups. Sair encerra o login.</string>
     <string name="telegram_fact_unofficial">O Tyba é um aplicativo não oficial</string>

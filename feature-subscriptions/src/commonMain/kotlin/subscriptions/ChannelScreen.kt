@@ -383,7 +383,7 @@ fun ChannelScreen(route: ChannelRoute, onPlay: (PlayItem) -> Unit, onView: (Medi
         mediaLayout.value,
         gate,
         find,
-        ChannelMediaEvents(viewModel.menu, viewModel.links, onPlay, { post, piece -> onView(MediaViewing(route.source, CreatorRef(route.creatorId, name, avatar), viewModel.media, post.id, piece.id, find?.text.orEmpty(), ads)) }, mediaLayout::set, nav::openDownloads, { viewModel.setSfw(false) }),
+        ChannelMediaEvents(viewModel.menu, viewModel.links, onPlay, { post, piece -> onView(MediaViewing(route.source, CreatorRef(route.creatorId, name, avatar), viewModel.media, post.id, piece.id, find?.text.orEmpty(), ads.takeIf { find == null })) }, mediaLayout::set, nav::openDownloads, { viewModel.setSfw(false) }),
     )
     val worksView = rememberWorksView(route.source, route.creatorId, works, gate, find, ChannelWorksEvents(viewModel.works::refresh, { viewModel.works.readOlder() }, { nav.openSeries(SeriesRoute(route.source, it.id, it.title, it.poster)) }) { viewModel.setSfw(false) })
     val uploads = DetailContents(
@@ -403,7 +403,7 @@ fun ChannelScreen(route: ChannelRoute, onPlay: (PlayItem) -> Unit, onView: (Medi
             }
             val over = when {
                 find != null -> false
-                showsWorks -> !works.loading && works.error == null
+                showsWorks -> !works.loading && works.error == null && worksView.shown.isNotEmpty()
                 showsMedia -> mediaView.over
                 else -> body.over
             }
@@ -618,8 +618,10 @@ class ChannelBody(
     /** Where the uploads come from, the open tab's first page or the stored list is still to come, so there are only loading rows. */
     val loading: Boolean get() = if (uploads == ChannelUploads.LOCAL) local == null else state?.page == null
 
-    /** All that its source lists in the open tab is there. */
-    val over: Boolean get() = remote && !more && state != null && state.page != null && !state.loading && state.error == null
+    /** All that its source lists in the open tab is there and shown, and there is something. */
+    val over: Boolean get() = remote && !more && state != null && !state.loading && state.error == null && state.page?.let(::showsAny) == true
+
+    private fun showsAny(page: TabPage) = page.playlists.isNotEmpty() || page.items.any { gate.shows(source, it.contentRating, creatorId) } || page.posts.any { gate.shows(source, it.video?.contentRating, creatorId) }
 }
 
 /**

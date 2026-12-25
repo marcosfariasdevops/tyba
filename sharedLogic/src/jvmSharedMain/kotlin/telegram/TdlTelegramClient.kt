@@ -95,6 +95,7 @@ import kotlin.time.Duration.Companion.days
 import kotlin.time.Duration.Companion.seconds
 
 private val STOP_WAIT = 5.seconds
+private val AD_PICTURE_WAIT = 10.seconds
 
 // why: TDLib looks for Telegram's addresses at Google and others by itself, past the proxy, once it has been connecting for 5 seconds (measured with tdl-coroutines 20.0.0)
 private val PROXY_PATIENCE = 4.seconds
@@ -487,7 +488,7 @@ public class TdlTelegramClient private constructor(
         val message = client.getChatSponsoredMessages(channel).orThrow().messages.firstOrNull() ?: return null
         val picture = pictureFile(message.content, whole = true)?.let {
             try {
-                bytes(it)
+                withTimeoutOrNull(AD_PICTURE_WAIT) { bytes(it) }
             } catch (_: TelegramException) {
                 // why: the words of an ad count without its picture
                 null
