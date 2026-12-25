@@ -137,6 +137,33 @@ class BrowseCatalogTest {
         assertEquals(3, f.sectionLoads.size)
     }
 
+    @Test fun anOpenFeedStartsOverWhenTheTypesChange() = runTest {
+        val f = CatalogFx(this)
+        f.sections["a"] = listOf(catSec("s"))
+        f.pages[Triple("a", "s", null)] = Page(listOf(catItem("1")), "p2")
+        f.pages[Triple("a", "s", "p2")] = Page(listOf(catItem("2")), "p3")
+        f.pages[Triple("a", "s", "p3")] = Page(listOf(catItem("3")))
+        f.catalog.show(listOf(catSource("a", ContentType.VIDEO)))
+        val feed = f.catalog.section("a", "s")
+        runCurrent()
+        feed.loadMore()
+        runCurrent()
+        assertEquals(listOf("1", "2"), feed.state.value.items.map { it.item.id })
+        val gate = CompletableDeferred<Unit>()
+        f.gate = gate
+        feed.loadMore()
+        runCurrent()
+        f.gate = null
+        f.pages[Triple("a", "s", null)] = Page(listOf(catItem("comic", ContentType.COMIC)))
+        f.catalog.show(listOf(catSource("a", ContentType.COMIC)))
+        runCurrent()
+        assertEquals(listOf("comic"), feed.state.value.items.map { it.item.id })
+        gate.complete(Unit)
+        runCurrent()
+        assertEquals(listOf("comic"), feed.state.value.items.map { it.item.id }, "a page asked for before is no page of it")
+        assertFalse(feed.state.value.loading)
+    }
+
     @Test fun whatWasAskedBeforeTheTypesChangedIsNoAnswer() = runTest {
         val f = CatalogFx(this)
         val gate = CompletableDeferred<Unit>()
