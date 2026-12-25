@@ -4,8 +4,8 @@ How Tyba downloads streams and comic chapters, and how it archives what the user
 
 ## Downloader
 
-- The built-in downloader fetches the streams an extension resolved. Separate audio and video streams are muxed with ffmpeg on desktop and the Media3 MP4 muxer on Android.
-- A stream that is only an HLS or DASH manifest downloads on desktop only; on Android such an item is "Download unavailable".
+- The built-in downloader fetches the streams an extension resolved. Separate audio and video streams are muxed with ffmpeg on desktop, with the FFmpeg libraries of its player on iOS (`iosApp/Tyba/Remux.c`; both write Matroska, which takes any codec) and with the Media3 MP4 muxer on Android.
+- A stream that is only an HLS or DASH manifest downloads on desktop only; elsewhere such an item is "Download unavailable".
 - An optional desktop setting may use a yt-dlp the user installed. Tyba never bundles it.
 - Files live in app storage, movable to an SD card or the desktop Videos folder. There is no re-encoding.
 - Each archived item costs a second fetch of the stream.

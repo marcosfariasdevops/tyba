@@ -18,7 +18,7 @@ if command -v sha256sum >/dev/null; then sha() { sha256sum "$@"; }; else sha() {
 # why: the stamp is this script's own hash, so a new pin fetches again
 version=$(sha "$0" | cut -d' ' -f1)
 if [ "$(cat "$out/version" 2>/dev/null || true)" = "$version" ]; then exit 0; fi
-mkdir -p "$out"
+mkdir -p "$out/include"
 
 fetch() { # <sha256> <url> <file>
     curl -fsSL --proto '=https' --retry 3 --retry-all-errors --connect-timeout 20 -o "$3" "$2"
@@ -32,6 +32,12 @@ while read -r sha256 path; do
     case $name in MoltenVK) file=libMoltenVK.a ;; *) file=$name.framework/$name ;; esac
     fetch "$sha256" "https://github.com/mpvkit/$path" "$archive"
     unzip -p "$archive" "$name.xcframework/$slice/$file" > "$out/lib$name.a"
+    # why: iosApp/Tyba/Remux.c calls these three, and FFmpeg's headers name each other by such a folder
+    case $name in
+        Libavcodec | Libavformat | Libavutil)
+            unzip -qoj "$archive" "$name.xcframework/$slice/$name.framework/Headers/*.h" -d "$out/include/$(echo "$name" | tr L l)"
+            ;;
+    esac
 done <<'LIBS'
 593283be2a90f7fd66f6e6ed331b2f099cf403e0926fe3b4ac09a7062b793965 openssl-build/releases/download/3.3.5/Libcrypto.xcframework.zip
 ff5ffd43d015d7285fd37e4a3145b25cbd8d2842740bd629a711c299a20e226a openssl-build/releases/download/3.3.5/Libssl.xcframework.zip
