@@ -100,7 +100,7 @@ Some features are not on iOS yet, such as picture-in-picture: [Platforms](docs/p
 | Player | Skip segments | SponsorBlock and AniSkip, plus segments from extensions |
 | | Titles and ratings | DeArrow titles and thumbnails, Return YouTube Dislike counts |
 | | Controls | Chapters, seek-bar frame previews, speed from 0.25× to 3×, A–B loop, volume boost to 200%, touch gestures, keyboard shortcuts |
-| | Queue and background | A persistent queue, background audio, picture-in-picture on Android; the player is Media3 on Android and libmpv on desktop |
+| | Queue and background | A persistent queue, background audio, picture-in-picture on Android and iOS; the player is Media3 on Android and libmpv on desktop |
 | Downloads | Offline downloads | Videos, comic chapters, books and audiobooks, with the downloader built in |
 | | Archive as you go | Optional: saves what you watch, with a size cap, rules by source and type, and never evicts pinned items |
 | Sync | Direct device sync | Subscriptions, history, progress, playlists, queue and extensions between your devices over LAN, QR pairing or VPN, with no server, no account and no telemetry |

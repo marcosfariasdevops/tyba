@@ -104,7 +104,7 @@ Alguns recursos ainda não existem no iOS, como o picture-in-picture: a lista es
 | Player | Pular trechos | SponsorBlock e AniSkip, além de trechos vindos de extensões |
 | | Títulos e avaliações | Títulos e miniaturas do DeArrow, contagens do Return YouTube Dislike |
 | | Controles | Capítulos, pré-visualização de quadros na barra de progresso, velocidade de 0,25× a 3×, repetição A–B, aumento de volume até 200%, gestos de toque, atalhos de teclado |
-| | Fila e segundo plano | Fila persistente, áudio em segundo plano, picture-in-picture no Android; o player é o Media3 no Android e o libmpv no desktop |
+| | Fila e segundo plano | Fila persistente, áudio em segundo plano, picture-in-picture no Android e no iOS; o player é o Media3 no Android e o libmpv no desktop |
 | Downloads | Downloads offline | Vídeos, capítulos de quadrinhos, livros e audiolivros, com o downloader integrado |
 | | Arquivo automático | Opcional: guarda o que você assiste, com limite de espaço, regras por fonte e tipo, e nunca remove itens fixados |
 | Sincronização | Sincronização direta | Inscrições, histórico, progresso, playlists, fila e extensões entre seus aparelhos por rede local, pareamento por QR ou VPN, sem servidor, sem conta e sem telemetria |

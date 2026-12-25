@@ -7,6 +7,7 @@ import io.gitlab.marcosfariasdev.tyba.ios.player.IosPlayerPlatform
 import io.gitlab.marcosfariasdev.tyba.ios.player.PlaybackSession
 import io.gitlab.marcosfariasdev.tyba.ios.player.colourProofScreen
 import io.gitlab.marcosfariasdev.tyba.ios.player.filtersProofScreen
+import io.gitlab.marcosfariasdev.tyba.ios.player.floatingProofScreen
 import io.gitlab.marcosfariasdev.tyba.ios.player.proofScreen
 import io.gitlab.marcosfariasdev.tyba.ios.scan.CameraScanner
 import io.gitlab.marcosfariasdev.tyba.ios.webview.IosWebViewBackend
@@ -129,6 +130,10 @@ public fun FiltersProofViewController(url: String): UIViewController = lock.let 
 /** The same for the clip at [url], with and without the colour correction for media. */
 @Suppress("FunctionName", "ktlint:standard:function-naming")
 public fun ColourProofViewController(url: String): UIViewController = lock.let { colourProofScreen(KoinPlatform.getKoin().get(), url) }
+
+/** The same for the clip at [url], with a picture-in-picture window when the app leaves the screen. */
+@Suppress("FunctionName", "ktlint:standard:function-naming")
+public fun FloatingProofViewController(url: String): UIViewController = lock.let { floatingProofScreen(KoinPlatform.getKoin().get(), url) }
 
 /**
  * Installs the first of [ids] (separated by commas) that answers a search, and asks for each address of [refused], for a debug build's proof

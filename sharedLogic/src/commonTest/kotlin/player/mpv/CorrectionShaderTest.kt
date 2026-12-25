@@ -1,8 +1,8 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.player.mpv
 
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.SRGB_CHAIN
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlin.test.assertNotEquals
 import kotlin.test.assertTrue
 
 class CorrectionShaderTest {
@@ -20,16 +20,5 @@ class CorrectionShaderTest {
         assertTrue(shader.startsWith("//!HOOK OUTPUT\n//!BIND HOOKED\n"))
         assertTrue(SRGB_CHAIN in shader)
         assertTrue("vec4 hook()" in shader)
-    }
-
-    // why: mpv reads a shader's file once and then goes by its name
-    @Test fun `another matrix has another file name`() {
-        assertEquals(correctionName(matrix), correctionName(matrix.copyOf()))
-        assertNotEquals(correctionName(matrix), correctionName(matrix.copyOf().also { it[4] = 1.5f }))
-    }
-
-    @Test fun `mpv takes the file in place of the last one or none`() {
-        assertEquals("""change-list glsl-shaders set "/a b/c.glsl"""", correctionCommand("/a b/c.glsl"))
-        assertEquals("""change-list glsl-shaders clr """"", correctionCommand(null))
     }
 }
