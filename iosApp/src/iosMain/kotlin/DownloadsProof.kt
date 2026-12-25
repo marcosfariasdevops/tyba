@@ -8,7 +8,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.window.ComposeUIViewController
 import io.gitlab.marcosfariasdev.tyba.extensionapi.StreamKind
 import io.gitlab.marcosfariasdev.tyba.ios.player.IosPlayerPlatform
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.DeviceState
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.DownloadHost
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.MediaSource
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.PlayerEngine
