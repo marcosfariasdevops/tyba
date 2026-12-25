@@ -1,13 +1,17 @@
 package io.gitlab.marcosfariasdev.tyba.sharedui.library
 
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isSelected
@@ -15,6 +19,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.waitUntilAtLeastOneExists
+import androidx.compose.ui.unit.Density
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.RSS_SOURCE
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
@@ -40,23 +45,59 @@ class LibraryPanesTest : UiTest() {
 
     private fun androidx.compose.ui.test.ComposeUiTest.back() = onNode(hasContentDescription("Back")).performClick()
 
-    @Test fun onAOnePaneWindowLibraryOpensOnItsSectionWithTheListOneBackAway() = runComposeUiTest(400, 800) {
+    @Test fun onAOnePaneWindowLibraryOpensOnItsTilesAndASectionIsOneBackAway() = runComposeUiTest(400, 800) {
         sections(wide = false)
-        onNodeWithTag("library-detail-pane").assertExists()
-        onNodeWithTag("library-list-pane").assertDoesNotExist()
-        back()
-        waitForIdle()
         onNodeWithTag("library-list-pane").assertExists()
         onNodeWithTag("library-detail-pane").assertDoesNotExist()
         // why: nothing is open beside the list
         onAllNodes(isSelected() and hasAnyAncestor(hasTestTag("library-list-pane"))).assertCountEquals(0)
-        onNode(hasText("Downloads")).performScrollTo().performClick()
+        onNodeWithTag("library-tile-MUSIC").performClick()
         waitForIdle()
         onNodeWithTag("library-detail-pane").assertExists()
         onNodeWithTag("library-list-pane").assertDoesNotExist()
         back()
         waitForIdle()
+        onNode(hasText("Downloads")).performScrollTo().performClick()
+        waitForIdle()
+        onNodeWithTag("library-detail-pane").assertExists()
+        back()
+        waitForIdle()
         onNodeWithTag("library-list-pane").assertExists()
+    }
+
+    @Test fun aStartSectionOfTheUsersOwnOpensWithTheTilesOneBackAway() = runComposeUiTest(400, 800) {
+        val graph = testGraph()
+        runBlocking { graph.prefs.set(StartSectionPref, LibrarySection.DOWNLOADS) }
+        setContent { TestHost(graph) { LibraryScreen(onPlay = {}, onPlayFrom = { _, _ -> }, onShowPlayer = {}) } }
+        waitForIdle()
+        onNodeWithTag("library-detail-pane").assertExists()
+        back()
+        waitForIdle()
+        onNodeWithTag("library-tile-WORKS").assertExists()
+    }
+
+    @Test fun theTilesStandInTwoColumnsAndInOneWithALargeFont() {
+        fun tops(fontScale: Float): Set<Float> {
+            var found = emptySet<Float>()
+            runComposeUiTest(360, 800) {
+                setContent { CompositionLocalProvider(LocalDensity provides Density(1f, fontScale)) { TestHost(testGraph()) { LibraryScreen(onPlay = {}, onPlayFrom = { _, _ -> }, onShowPlayer = {}) } } }
+                waitForIdle()
+                val tiles = listOf("WORKS", "VIDEOS").map { onNodeWithTag("library-tile-$it").fetchSemanticsNode().boundsInRoot }
+                assertTrue(tiles.all { it.height >= 48f }, "$tiles")
+                found = tiles.map { it.top }.toSet()
+            }
+            return found
+        }
+        assertEquals(1, tops(1f).size)
+        assertEquals(2, tops(2f).size)
+    }
+
+    @Test fun theSearchOfTheTilesOpensOnEveryWork() = runComposeUiTest(400, 800) {
+        sections(wide = false)
+        onNodeWithTag("library-search").performClick()
+        waitForIdle()
+        onNodeWithTag("library-detail-pane").assertExists()
+        onNode(hasSetTextAction()).assertIsFocused()
     }
 
     @Test fun onATwoPaneWindowTheSectionsAndTheChosenSectionShowSideBySide() = runComposeUiTest(1300, 900) {
@@ -96,24 +137,23 @@ class LibraryPanesTest : UiTest() {
         assertTrue(rows.all { it.right <= handle.center.x - 24f }, "$rows reach under $handle")
     }
 
-    @Test fun withAMouseEverySectionFitsAnExpandedWindow() = runComposeUiTest(1176, 784) {
+    @Test fun withAMouseEverySectionIsInTheList() = runComposeUiTest(1176, 1000) {
         setContent { TestHost(testGraph(), shell = testShell(rail = true, large = true), desktop = true) { LibraryScreen(onPlay = {}, onPlayFrom = { _, _ -> }, onShowPlayer = {}) } }
         waitForIdle()
         val rows = rows()
-        assertEquals(12, rows.size)
-        assertTrue(rows.all { it.height >= 44f }, "$rows")
-        assertTrue(rows.last().bottom <= 784f, "$rows")
+        assertEquals(13, rows.size)
+        assertTrue(rows.all { it.height >= 56f }, "$rows")
         val handle = onNodeWithTag("library-pane-handle").fetchSemanticsNode().boundsInRoot
         assertEquals(24f, handle.width)
         assertTrue(rows.all { it.right <= handle.left }, "$rows reach under $handle")
     }
 
-    @Test fun theTwoPanesAreCardsWithAGapBetweenThem() = runComposeUiTest(1176, 784) {
+    @Test fun theListIsAGapAwayFromTheCardOfItsSection() = runComposeUiTest(1176, 784) {
         sections(wide = true)
         waitForIdle()
         val list = onNodeWithTag("library-list-pane").fetchSemanticsNode().boundsInRoot
         val detail = onNodeWithTag("library-detail-pane").fetchSemanticsNode().boundsInRoot
-        assertEquals(264f, list.width)
+        assertEquals(320f, list.width)
         assertEquals(8f, detail.left - list.right)
     }
 

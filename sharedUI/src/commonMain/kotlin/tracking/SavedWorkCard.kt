@@ -192,11 +192,11 @@ private fun progressWords(work: TrackedWork, progress: WorkProgress): String = w
     }
 }
 
-/** The work's poster in the shape every series has, or the user's own cover ([custom]); [blurred] by the content gate, it says only that it is adult. */
+/** The work's poster in the shape every series has unless told another ([aspect]), or the user's own cover ([custom]); [blurred] by the content gate, it says only that it is adult. */
 @Composable
-internal fun WorkPoster(w: TrackedWork, custom: ByteArray?, blurred: Boolean, modifier: Modifier, shape: Shape = MaterialTheme.shapes.medium, overlay: @Composable BoxScope.() -> Unit = {}) {
+internal fun WorkPoster(w: TrackedWork, custom: ByteArray?, blurred: Boolean, modifier: Modifier, shape: Shape = MaterialTheme.shapes.medium, aspect: CardShape = CardShape.PORTRAIT, overlay: @Composable BoxScope.() -> Unit = {}) {
     val context = LocalPlatformContext.current
-    Box(modifier.aspectRatio(CardShape.PORTRAIT.aspect).clip(shape).background(MaterialTheme.colorScheme.surfaceContainerHighest)) {
+    Box(modifier.aspectRatio(aspect.aspect).clip(shape).background(MaterialTheme.colorScheme.surfaceContainerHighest)) {
         (custom ?: w.poster?.let { sourceImageModel(context, it, w.source) })?.let { AsyncImage(it, null, Modifier.fillMaxSize().mediaCorrection().sfwBlur(blurred, 24.dp), contentScale = ContentScale.Crop) }
         if (blurred) {
             Box(Modifier.matchParentSize().background(sfwScrim()))
@@ -208,10 +208,10 @@ internal fun WorkPoster(w: TrackedWork, custom: ByteArray?, blurred: Boolean, mo
 
 /**
  * A saved work in the grid (docs/ui.md): its cover with the score and a check once finished, its title, and how far it is in words behind a bar. A tap opens the work;
- * the menu, also on a right click, moves it to another list. [last] is the entry opened last.
+ * the menu, also on a right click, moves it to another list. [last] is the entry opened last. Its cover is a poster, as those of the grid are, unless [shape] says otherwise.
  */
 @Composable
-internal fun TrackedCard(w: TrackedWork, last: HistoryEntry?, scale: ScoreScale, custom: ByteArray?, blurred: Boolean, onStatus: (TrackStatus) -> Unit) {
+internal fun TrackedCard(w: TrackedWork, last: HistoryEntry?, scale: ScoreScale, custom: ByteArray?, blurred: Boolean, shape: CardShape = CardShape.PORTRAIT, onStatus: (TrackStatus) -> Unit) {
     val nav = LocalShell.current.nav
     var menu by remember { mutableStateOf(false) }
     val more = stringResource(CoreRes.string.common_more_options)
@@ -241,7 +241,7 @@ internal fun TrackedCard(w: TrackedWork, last: HistoryEntry?, scale: ScoreScale,
             },
         ) {
             Column {
-                WorkPoster(w, custom, blurred, Modifier.fillMaxWidth()) {
+                WorkPoster(w, custom, blurred, Modifier.fillMaxWidth(), aspect = shape) {
                     w.score?.let { ScoreBadge(scoreText(it, scale), star = scale != ScoreScale.STARS_5 && scale != ScoreScale.FACES_3, Modifier.align(Alignment.TopEnd)) }
                     if (progress == WorkProgress.Finished) BadgeBox(Modifier.align(Alignment.TopStart).padding(6.dp)) { BadgeIcon(Icons.Default.Check, null) }
                 }

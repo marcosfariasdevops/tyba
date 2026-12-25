@@ -212,8 +212,8 @@ object Sizes {
     val playerColumnMax = 1000.dp // the details and comments under the video
     val postColumn = 440.dp // minimum width of a column of community posts
     val formMax = 720.dp // settings and forms
-    val settingsNav = 336.dp // the category list pane of two-pane Settings, wide enough for its search bar and one-line names
-    val sideNav = 264.dp // a desktop screen's side list (Library sections)
+    val settingsNav = 360.dp // the category list pane of two-pane Settings, wide enough for its search bar and a line on what a category holds
+    val sideNav = 320.dp // a desktop screen's side list (Library sections)
     val textMax = 420.dp
     val floatingPlayer = 360.dp
     val snackbarMax = 600.dp // why: Material's widest snackbar, which the mini-player's lift assumes

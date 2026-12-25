@@ -78,6 +78,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.ReadOnlyComposable
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -89,6 +90,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
@@ -245,7 +248,9 @@ private fun ScrollToTopOnReselect(place: PlaceRoot, state: Any, toTop: suspend (
 /**
  * A screen's bar: [title], back, [actions], then its [filters] row (beside the title from rail width).
  * Under the desktop header a top-level screen drops the title (the selected tab already names it) and puts filters and actions in one row.
- * A [search] replaces the title with Material's search bar ([ScreenSearchBar]). [scroll] (from [rememberBarScroll], its [BarKind] matching the
+ * [lead] stands in the title's place, for a bar whose first item is a control, and then [filters] is always the row below. [under] is what stands below the bar at every
+ * width: the filters in use, or the chips of a pane too narrow to have them beside its title.
+ * A [search] replaces the title with Material's search bar ([ScreenSearchBar]); one with a [SearchToggle] is the first action until it opens. [scroll] (from [rememberBarScroll], its [BarKind] matching the
  * bar drawn) hides or collapses the bar with the screen's content, which carries [barScroll]. A [flexible] bar is Material's medium flexible
  * one, for a page named by its content: the title is large over the content and collapses on scroll, to two lines when long. A [subtitle] sits under a small bar's title.
  * [container] is the bar's colour, [barColour] unless the page draws something behind its bar; [overImage], that is an image, so the back button
@@ -263,19 +268,22 @@ fun AppBar(
     subtitle: String? = null,
     container: Color = barColour(),
     overImage: Boolean = false,
+    lead: (@Composable () -> Unit)? = null,
+    under: (@Composable () -> Unit)? = null,
     actions: @Composable RowScope.() -> Unit = {},
 ) {
     val shell = LocalShell.current
-    if (search != null) {
+    if (search != null && search.toggle?.open != false) {
         ScreenSearchBar(search, container, onBack, scroll?.search, actions)
         filters?.invoke()
+        under?.invoke()
         return
     }
     // why: from rail width the chips fit beside the title (they scroll), so they share its row instead of adding one
-    val filtersBesideTitle = filters != null && shell.rail && !flexible
+    val filtersBesideTitle = filters != null && shell.rail && !flexible && lead == null
     // why: a button's scrim is as wide as its target, so it needs a gap to the edge that a bare icon has within its own
     val extraMargin = (LocalGridMargin.current - Spacing.gutter).coerceAtLeast(if (overImage) Spacing.xs else 0.dp)
-    val titleContent: @Composable () -> Unit = {
+    val titleContent: @Composable () -> Unit = lead ?: {
         Row(verticalAlignment = Alignment.CenterVertically) {
             if (subtitle == null) {
                 // why: a page whose content shows the title passes none, and an empty heading is a stop with no name for a screen reader
@@ -315,14 +323,35 @@ fun AppBar(
             modifier = Modifier.semantics { isTraversalGroup = true },
             title = titleContent,
             navigationIcon = navigationIcon,
-            actions = { Row(verticalAlignment = Alignment.CenterVertically) { actions() } },
+            actions = {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    search?.toggle?.let { SearchAction(it, search.hint) }
+                    actions()
+                }
+            },
             windowInsets = insets,
             colors = colors,
             scrollBehavior = scroll?.top,
         )
     }
     if (!filtersBesideTitle) filters?.invoke()
+    under?.invoke()
 }
+
+/** The icon that opens a bar's search, which takes the focus back when its field closes. */
+@Composable
+private fun SearchAction(toggle: SearchToggle, hint: String) {
+    val focus = remember { FocusRequester() }
+    SideEffect(Unit) {
+        if (toggle.focusIcon) focus.requestFocus()
+        toggle.focusIcon = false
+    }
+    SearchAction(hint, Modifier.testTag("bar-search").focusRequester(focus), toggle::show)
+}
+
+/** The search icon of a bar, for one whose search is another page's. */
+@Composable
+fun SearchAction(hint: String, modifier: Modifier = Modifier, onClick: () -> Unit) = IconAction(Icons.Default.Search, hint, onClick, modifier)
 
 /** An [AppBar]'s colour. */
 // why: the rail layout draws content as a rounded card on the chrome, so its bar sits on the card's colour
@@ -440,8 +469,7 @@ fun EmptyState(
     actionLabel: String? = null,
     onAction: () -> Unit = {},
     actionIcon: ImageVector? = null,
-    /** What it means or what to expect, under the [message], which is then its heading. */
-    detail: String? = null,
+    title: String? = null,
 ) {
     // why: scrollable so pull-to-refresh still works over an empty screen
     Column(
@@ -453,16 +481,14 @@ fun EmptyState(
             Modifier.size(Sizes.emptyIcon * 2).background(MaterialTheme.colorScheme.surfaceContainerHigh, CircleShape),
             contentAlignment = Alignment.Center,
         ) { Icon(icon, null, Modifier.size(Sizes.emptyIcon), tint = MaterialTheme.colorScheme.primary) }
+        if (title != null) Text(title, Modifier.padding(top = Spacing.xl), style = MaterialTheme.typography.titleLarge, textAlign = TextAlign.Center)
         Text(
             message,
-            Modifier.padding(top = Spacing.xl).widthIn(max = Sizes.textMax).semantics { liveRegion = LiveRegionMode.Polite },
-            style = if (detail == null) MaterialTheme.typography.bodyLarge else MaterialTheme.typography.titleMedium,
-            color = if (detail == null) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface,
+            Modifier.padding(top = if (title == null) Spacing.xl else Spacing.sm).widthIn(max = Sizes.textMax).semantics { liveRegion = LiveRegionMode.Polite },
+            style = MaterialTheme.typography.bodyLarge,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
             textAlign = TextAlign.Center,
         )
-        if (detail != null) {
-            Text(detail, Modifier.padding(top = Spacing.sm).widthIn(max = Sizes.textMax), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
-        }
         if (actionLabel != null) {
             FilledTonalButton(onAction, Modifier.padding(top = Spacing.lg)) {
                 if (actionIcon != null) {
@@ -549,24 +575,15 @@ fun SkeletonCard(large: Boolean = false, shape: CardShape = CardShape.LANDSCAPE,
     }
 }
 
-/** Measures like the Feed's quick row (the views' chip, media chips, then the View and Filters buttons); keep in step when it changes. */
+/** Measures like the Feed's media chips and the filters' icon after them ([icon]); keep in step when they change. */
 @Composable
-fun ChipBarSkeleton(modifier: Modifier = Modifier) = Row(
-    modifier.fillMaxWidth().padding(end = LocalGridMargin.current),
-    verticalAlignment = Alignment.CenterVertically,
-) {
-    Row(
-        Modifier.weight(1f).padding(horizontal = LocalGridMargin.current),
-        Arrangement.spacedBy(Spacing.sm),
-        Alignment.CenterVertically,
-    ) {
-        SkeletonBlock(Modifier.minimumInteractiveComponentSize().size(width = 120.dp, height = 32.dp))
-        // why: real chips take the 48dp touch height, so the row keeps the same height when they replace the skeletons
-        repeat(3) { SkeletonBlock(Modifier.minimumInteractiveComponentSize().size(width = 72.dp, height = 32.dp)) }
+fun ChipBarSkeleton(icon: Boolean, modifier: Modifier = Modifier) = Row(modifier, Arrangement.spacedBy(Spacing.sm), Alignment.CenterVertically) {
+    // why: real chips take the 48dp touch height, so the row keeps the same height when they replace the skeletons
+    repeat(3) { SkeletonBlock(Modifier.minimumInteractiveComponentSize().size(width = 72.dp, height = 32.dp)) }
+    if (icon) {
+        Spacer(Modifier.weight(1f))
+        SkeletonBlock(Modifier.minimumInteractiveComponentSize().size(24.dp))
     }
-    // why: docs/ui.md, View and Filters stay fixed at the trailing end, whatever the chips before them do
-    SkeletonBlock(Modifier.minimumInteractiveComponentSize().size(width = 32.dp, height = 32.dp))
-    SkeletonBlock(Modifier.minimumInteractiveComponentSize().size(width = 48.dp, height = 32.dp))
 }
 
 /** A progress bar laid over the top of what follows, so content does not move when loading starts or ends. */

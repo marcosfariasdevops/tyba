@@ -84,7 +84,6 @@ private sealed interface Slot {
     data class Chip(val segment: Int, val key: Any) : Slot
     data class Divider(val before: Int) : Slot
     data object More : Slot
-    data object Cramped : Slot
 }
 
 // why: as many filter chips as fit, then a compact filter icon trigger (docs/ui.md) opening all filters in a popup or sheet; a mouse cannot swipe a row sideways, and a measured rule fits any width
@@ -92,7 +91,7 @@ private sealed interface Slot {
 /**
  * The chips of [segments] on one line; the ones that do not fit go behind a More chip that opens all of them, or [overflow], in a popup.
  * [more] draws that chip and what it opens itself, from the [RowChip.key] of each chip the row has no room for; with none it is not shown and closes what it opened. [startMargin] and [endMargin]
- * are the room kept before the first chip and after the last. [cramped] stands in for the row where even the chips that may not go behind More do not fit.
+ * are the room kept before the first chip and after the last.
  */
 @Composable
 fun OverflowChipRow(
@@ -101,7 +100,6 @@ fun OverflowChipRow(
     startMargin: Dp = LocalGridMargin.current,
     endMargin: Dp = LocalGridMargin.current,
     more: (@Composable (hidden: List<Any>) -> Unit)? = null,
-    cramped: (@Composable () -> Unit)? = null,
     overflow: (@Composable () -> Unit)? = null,
 ) {
     val flat = segments.flatMapIndexed { si, seg -> seg.chips.map { si to it } }
@@ -127,9 +125,7 @@ fun OverflowChipRow(
         }
         val hidden = hiddenChips(slots, c.maxWidth, spacing, divider, dividers, moreGuess)
         val shown = slots.indices.filter { it !in hidden }
-        val moreWidth = if (hidden.isEmpty()) 0 else spacing + moreGuess
-        val tooNarrow = cramped != null && rowWidth(shown.map { slots[it] }, spacing, divider, dividers) + moreWidth > c.maxWidth
-        val behind = if (tooNarrow) emptyList() else hidden.sorted().map { flat[it].second.key }
+        val behind = hidden.sorted().map { flat[it].second.key }
         // why: its menu may still be on the way out when the last chip comes back into the row, and a popup taken away in the middle of a measure crashes the window;
         // so the chip stays composed, unplaced and without semantics, and the menu leaves by itself
         val moreChip = if (segments.none { it.collapseRank != null }) {
@@ -138,10 +134,6 @@ fun OverflowChipRow(
             subcompose(Slot.More) { Box(if (behind.isEmpty()) Modifier.clearAndSetSemantics {} else Modifier) { trigger(behind) } }.single().measure(loose)
         }
         val moreSlot = moreChip.takeIf { behind.isNotEmpty() }
-        if (tooNarrow) {
-            val row = subcompose(Slot.Cramped, cramped).map { it.measure(loose.copy(maxWidth = c.maxWidth)) }
-            return@SubcomposeLayout layout(c.maxWidth, row.maxOfOrNull { it.height } ?: 0) { row.forEach { it.placeRelative(0, 0) } }
-        }
         val chips = shown.associateWith { i -> flat[i].let { (si, chip) -> subcompose(Slot.Chip(si, chip.key)) { chip.content() }.map { it.measure(loose) } } }
         val dividerSlots = shown.zipWithNext().filter { (a, b) -> slots[a].segment != slots[b].segment && slots[b].segment in dividers }.map { it.second }
         val dividerPlaceables = dividerSlots.associateWith { subcompose(Slot.Divider(it)) { RowDivider() }.single().measure(loose) }

@@ -38,9 +38,29 @@
 	<!-- Compose stops at start without it: it draws at the display's own rate, 120 Hz included -->
 	<key>CADisableMinimumFrameDurationOnPhone</key>
 	<true/>
-	<!-- iOS asks before the first connection to an address of the local network, with or without TLS -->
+	<!-- Pairing and watch invite links (AppLinks); the first is what the system's camera opens from the code on another device -->
+	<key>CFBundleURLTypes</key>
+	<array>
+		<dict>
+			<key>CFBundleURLName</key>
+			<string>$(PRODUCT_BUNDLE_IDENTIFIER)</string>
+			<key>CFBundleURLSchemes</key>
+			<array>
+				<string>tyba</string>
+			</array>
+		</dict>
+	</array>
+	<!-- Asked when the scanner opens (CameraScanner) -->
+	<key>NSCameraUsageDescription</key>
+	<string>Tyba reads the QR codes of your other devices and of watch invites.</string>
+	<!-- iOS asks before the first connection to an address of the local network, with or without TLS, and before the first search for devices,
+	which finds only the services named here (BonjourDiscovery) -->
+	<key>NSBonjourServices</key>
+	<array>
+		<string>_tyba._tcp</string>
+	</array>
 	<key>NSLocalNetworkUsageDescription</key>
-	<string>Tyba connects to the servers you add on your own network.</string>
+	<string>Tyba finds and connects to your other devices and to the servers you add on your own network.</string>
 	<key>UIApplicationSceneManifest</key>
 	<dict>
 		<!-- The Koin graph, the player and the app lock belong to the process, so there is one window -->

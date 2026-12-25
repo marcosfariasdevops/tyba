@@ -285,12 +285,12 @@ fun LazyGridScope.channelMedia(view: ChannelMediaView, layout: GridLayout) {
             EmptyRoom {
                 EmptyState(
                     Icons.Default.Lock,
-                    stringResource(SubscriptionsRes.string.channel_media_closed),
+                    stringResource(SubscriptionsRes.string.channel_media_closed_hint),
                     Modifier.testTag("media-closed"),
                     actionLabel = stringResource(SubscriptionsRes.string.channel_media_downloads),
                     onAction = events.onDownloads,
                     actionIcon = Icons.Default.Download,
-                    detail = stringResource(SubscriptionsRes.string.channel_media_closed_hint),
+                    title = stringResource(SubscriptionsRes.string.channel_media_closed),
                 )
             }
         }
@@ -298,7 +298,7 @@ fun LazyGridScope.channelMedia(view: ChannelMediaView, layout: GridLayout) {
     }
     if (posts != null && posts.isEmpty() && state.filter == MediaFilter.ALL && error == null && !view.more) {
         wide("media-empty", "empty") {
-            EmptyRoom { EmptyState(Icons.Default.FilterNone, stringResource(SubscriptionsRes.string.channel_media_empty), Modifier.testTag("media-empty"), detail = stringResource(SubscriptionsRes.string.channel_media_empty_hint)) }
+            EmptyRoom { EmptyState(Icons.Default.FilterNone, stringResource(SubscriptionsRes.string.channel_media_empty_hint), Modifier.testTag("media-empty"), title = stringResource(SubscriptionsRes.string.channel_media_empty)) }
         }
         return
     }

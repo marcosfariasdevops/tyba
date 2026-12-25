@@ -14,7 +14,7 @@ A journey is a text file with one command per line. `#` starts a comment, and so
 | `clear` | Empties the last text field (a prefilled search) |
 | `fill <label>\|<text>` | Types into the field labelled `<label>` when a form has several (a group's `Name`) |
 | `settings [category]` | Opens Settings (gear or rail item), then a category by its full title, such as `Sources & extensions`, `Content & languages`, `Devices, sync & backup` or `About & diagnostics`; `click` opens a page inside it (`click Backup`, `click Keyboard shortcuts`) |
-| `library <section>` | Library tab (Back to the section list first on a phone), then `All works`, `Queue`, `History`, `Bookmarks`, `Downloads` or `Playlists` |
+| `library <section>` | Library tab (Back to the section list first on a phone), then `All` (on a phone, `tag library-tile-WORKS`), a type of media such as `Music`, `Queue`, `History`, `Bookmarks`, `Downloads` or `Playlists` |
 | `history-stats` | History's `Stats` page, from the overflow menu of its bar |
 | `subscriptions` | The Subscriptions button in the **Feed** top bar (run `click Feed` first when elsewhere) |
 | `chip <label>` | A section chip of a source's page in Browse, opening its More chip (`chips-more`) when needed. The filters of the Feed and of Subscriptions are in their editor (`tag feed-filter-action`) |

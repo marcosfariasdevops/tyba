@@ -22,11 +22,9 @@ import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.click
-import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasAnyDescendant
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
-import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.hasScrollToNodeAction
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
@@ -58,6 +56,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.ThemeModePref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.ThemePalette
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.ThemePalettePref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.LOCAL_SOURCE
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.BuiltinPlaylist
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.ChannelCacheEntry
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.FeedItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.FollowState
@@ -65,6 +64,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.HistoryEntry
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.InboxDiscovery
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.InboxEvent
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.InstalledExtension
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Playlist
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Repo
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Subscription
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.SubscriptionKind
@@ -173,7 +173,6 @@ import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.about_changelog
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.feed_view
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.layout_list
-import io.gitlab.marcosfariasdev.tyba.uicore.resources.nav_back
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.nav_settings
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.nav_subscriptions
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.net_doh_filter
@@ -196,6 +195,7 @@ private const val NOW = 1_760_000_000_000L
 
 // why: the showcase's source, and just refreshed (these chapters come hours apart, so an older stamp would make the startup refresh find them due) and no "needs an extension" notice shows over the comics shots
 private const val COMICS_SOURCE = "fake-tube"
+private const val MUSIC_SOURCE = "harbor.songs"
 
 private enum class Width(val label: String, val dp: Int, val height: Int, val desktop: Boolean) {
     COMPACT("compact", 411, 891, false),
@@ -341,11 +341,9 @@ class ScreenshotTest {
     @Test fun feedMediaComics() = every("feed-media-comics", seedMore = ::seedComics) { pickFamily("COMICS") }
 
     @Test fun feedComicsList() = every("feed-comics-list", seedMore = ::startOnComics) {
-        open(s(CoreRes.string.feed_view), description = true)
-        open(s(CoreRes.string.layout_list))
-        // why: the View options stay open over the list until dismissed; a click on the corner outside the sheet and the menu closes either
-        onAllNodes(isRoot()).onLast().performMouseInput { click(Offset(2f, 2f)) }
-        waitForIdle()
+        clickTag("feed-filter-action")
+        clickTag("feed-layout-list")
+        clickTag("feed-filter-apply")
     }
 
     @Test fun feedMusic() = every("feed-music", seedMore = ::startOnMusic)
@@ -379,13 +377,11 @@ class ScreenshotTest {
     }
 
     // why: on a phone the later families wait in the row's More menu
-    private fun ComposeUiTest.pickFamily(family: String, list: String = "feed") {
-        waitUntil(timeoutMillis = 10_000) { onAllNodesWithTag("$list-media-more").fetchSemanticsNodes().isNotEmpty() || onAllNodesWithTag("$list-media-$family").fetchSemanticsNodes().isNotEmpty() }
-        if (onAllNodesWithTag("$list-media-$family").fetchSemanticsNodes().isEmpty()) clickTag("$list-media-more")
-        waitUntil(timeoutMillis = 10_000) { onAllNodesWithTag("$list-media-$family").fetchSemanticsNodes().isNotEmpty() }
-        // why: beside the views' chip a phone's media chips scroll; a chip of the More menu has nothing to scroll
-        if (onAllNodes(hasTestTag("$list-media-$family") and hasAnyAncestor(hasScrollAction())).fetchSemanticsNodes().isNotEmpty()) onNodeWithTag("$list-media-$family").performScrollTo()
-        clickTag("$list-media-$family")
+    private fun ComposeUiTest.pickFamily(family: String) {
+        waitUntil(timeoutMillis = 10_000) { onAllNodesWithTag("feed-media-more").fetchSemanticsNodes().isNotEmpty() || onAllNodesWithTag("feed-media-$family").fetchSemanticsNodes().isNotEmpty() }
+        if (onAllNodesWithTag("feed-media-$family").fetchSemanticsNodes().isEmpty()) clickTag("feed-media-more")
+        waitUntil(timeoutMillis = 10_000) { onAllNodesWithTag("feed-media-$family").fetchSemanticsNodes().isNotEmpty() }
+        clickTag("feed-media-$family")
     }
 
     /** Every family in one list: the row's overflow, and each family's artwork shape and name. */
@@ -564,14 +560,22 @@ class ScreenshotTest {
         }
     }
 
-    private fun ComposeUiTest.openWork(title: String) {
+    /** Library's list of every saved work, which a phone keeps behind a tile. */
+    private fun ComposeUiTest.openAll() {
         open(s(Res.string.nav_library))
+        waitUntil(timeoutMillis = 10_000) { onAllNodesWithTag("library-tile-WORKS").fetchSemanticsNodes().isNotEmpty() || onAllNodesWithTag("tracked-card").fetchSemanticsNodes().isNotEmpty() }
+        if (onAllNodesWithTag("library-tile-WORKS").fetchSemanticsNodes().isNotEmpty()) clickTag("library-tile-WORKS")
+        waitForIdle()
+    }
+
+    private fun ComposeUiTest.openWork(title: String) {
+        openAll()
         waitUntil(timeoutMillis = 10_000) { onAllNodes(hasTestTag("tracked-card") and hasContentDescription(title)).fetchSemanticsNodes().isNotEmpty() }
         onNode(hasTestTag("tracked-card") and hasContentDescription(title)).performScrollTo().performClick()
         waitForIdle()
     }
 
-    /** All works: the Continue row, the filters and the grid. */
+    /** The types of media beside every work, or as tiles on a phone, with the Continue row. */
     @Test fun library() = everyClass("library", ::seedCollection) {
         open(s(Res.string.nav_library))
         waitUntil(timeoutMillis = 10_000) { onAllNodesWithTag("continue-row").fetchSemanticsNodes().isNotEmpty() }
@@ -586,20 +590,20 @@ class ScreenshotTest {
             graph.prefs.set(SfwModePref, true)
         }
         shot(Width.COMPACT, dark, "library-blurred", adult) {
-            open(s(Res.string.nav_library))
+            openAll()
             waitUntil(timeoutMillis = 10_000) { onAllNodesWithTag("continue-row").fetchSemanticsNodes().isNotEmpty() }
         }
     }
 
     @Test fun libraryNoMatches() = everyClass("library-no-matches", ::seedCollection) {
-        open(s(Res.string.nav_library))
+        openAll()
         filterCollection(shown = listOf("status-DROPPED", "tag-Cozy"))
         clickTag("collection-filter-apply")
     }
 
     /** What narrows the collection: a media family, a status left out and a tag. */
     @Test fun libraryFiltered() = everyClass("library-filtered", ::seedCollection) {
-        open(s(Res.string.nav_library))
+        openAll()
         filterCollection(shown = listOf("media-SERIES"), hidden = listOf("status-DROPPED", "tag-Cozy"))
         clickTag("collection-filter-apply")
     }
@@ -614,13 +618,15 @@ class ScreenshotTest {
         views.reorder(ViewSurface.COLLECTION, listOf(calm, old))
         views.setStartView(ViewSurface.COLLECTION, calm)
     }) {
-        open(s(Res.string.nav_library))
-        pickFamily("COMICS", list = "collection")
+        openAll()
+        clickTag("collection-status-CURRENT")
+        clickTag("collection-filter-action")
         clickTag("collection-views-action")
     }
 
     /** The Feed's saved views in their dialog: one pinned to open first, one whose source is gone. */
     @Test fun feedManageViews() = everyClass("feed-manage-views", { graph, _ -> seedFeedViews(graph) }) {
+        clickTag("feed-filter-action")
         clickTag("feed-views-action")
         open(s(CoreRes.string.views_manage))
     }
@@ -641,7 +647,7 @@ class ScreenshotTest {
     }
 
     @Test fun libraryFilterEditor() = everyClass("library-filter-editor", ::seedCollection) {
-        open(s(Res.string.nav_library))
+        openAll()
         filterCollection(shown = listOf("media-SERIES"), hidden = listOf("status-DROPPED"))
     }
 
@@ -653,11 +659,48 @@ class ScreenshotTest {
         waitForIdle()
     }
 
-    /** The list of statuses, tags and sections, a pane of its own on a phone. */
-    @Test fun librarySections() = listOf(false, true).forEach { dark ->
-        shot(Width.COMPACT, dark, "library-sections", ::seedCollection) {
+    /** Every saved work on a phone, behind its tile. */
+    @Test fun libraryAll() = listOf(false, true).forEach { dark -> shot(Width.COMPACT, dark, "library-all", ::seedCollection) { openAll() } }
+
+    // why: the showcase keeps videos alone, so these shots keep some music in every way the page shows
+    private suspend fun seedKeptMusic(graph: TestGraph, thumbs: Thumbs) {
+        graph.prefs.set(StartSectionPref, LibrarySection.MUSIC)
+        val artists = listOf("Kite Season", "Mira Vale", "Neon Harbor", "The Quiet Fleet")
+        artists.forEachIndexed { i, name -> graph.db.subscriptions().upsert(Subscription(MUSIC_SOURCE, "a$i", name, avatar = thumbs.square(i), addedAtMillis = NOW - i, lastRefreshMillis = NOW, family = ContentType.MUSIC.name)) }
+        val songs = listOf("Paper Lanterns", "Glasshouse", "Low Orbit", "Saltwater Radio", "Northbound", "Amber Hours", "Slow Tide", "3AM Drive").mapIndexed { i, title ->
+            PlayItem(MUSIC_SOURCE, "s$i", ContentType.MUSIC, title, "https://harbor.songs/s$i", "a${i % 4}", artists[i % 4], thumbs.square(i), 180L + i * 17)
+        }
+        // why: a round takes a follow's family from its items in the feed
+        graph.db.feed().upsertAll(songs.take(4).map { FeedItem(it.source, it.itemId, it.creatorId!!, it.creatorName!!, it.type, it.title, it.url, thumbnail = it.thumbnail, publishedAtMillis = NOW, fetchedAtMillis = NOW) })
+        val lists = graph.playlistRepository
+        // why: the clock stands still here, so lists made in turn would share a time and be told apart by a random id
+        listOf("Evening walk" to songs.take(5), "Focus" to songs.drop(4)).forEachIndexed { i, (name, items) ->
+            val id = graph.db.playlists().insert(Playlist(id = 1_000L + i, name = name, createdAtMillis = NOW + i))
+            items.forEach { lists.addToPlaylist(id, it) }
+        }
+        songs.take(3).forEach { lists.toggleBuiltin(BuiltinPlaylist.LIKED, it) }
+        songs.takeLast(2).forEach { graph.history.recordProgress(it, 30_000, 200_000, live = false) }
+        listOf("Tidal Rooms" to 2, "Night Ferries" to 5, "Harbor Lights EP" to 7).forEachIndexed { i, (title, cover) ->
+            graph.db.tracked().upsert(saved(MUSIC_SOURCE, "album$i", title, ContentType.MUSIC, thumbs.square(cover), TrackStatus.CURRENT, 0))
+        }
+    }
+
+    @Test fun libraryMusic() = everyClass("library-music", ::seedKeptMusic) {
+        open(s(Res.string.nav_library))
+        waitUntil(timeoutMillis = 10_000) { onAllNodesWithTag("shelf-ALBUMS").fetchSemanticsNodes().isNotEmpty() }
+    }
+
+    @Test fun libraryMusicSongs() = listOf(Width.COMPACT, Width.EXPANDED).forEach { w ->
+        shot(w, true, "library-music-songs", ::seedKeptMusic) {
             open(s(Res.string.nav_library))
-            open(s(CoreRes.string.nav_back), description = true)
+            clickTag("media-part-ITEMS")
+        }
+    }
+
+    @Test fun libraryVideos() = listOf(Width.COMPACT, Width.EXPANDED).forEach { w ->
+        shot(w, true, "library-videos", seedMore = { graph, _ -> graph.prefs.set(StartSectionPref, LibrarySection.VIDEOS) }) {
+            open(s(Res.string.nav_library))
+            waitUntil(timeoutMillis = 10_000) { onAllNodesWithTag("media-parts").fetchSemanticsNodes().isNotEmpty() }
         }
     }
 
@@ -750,14 +793,14 @@ class ScreenshotTest {
         val id = "hs-album"
         val title = "Songs for a Slipway"
         val url = "https://fake-tube.example.com/$id"
-        graph.db.tracked().upsert(saved("harbor.songs", id, title, ContentType.MUSIC, thumbs.square(2), TrackStatus.CURRENT, 0))
+        graph.db.tracked().upsert(saved(MUSIC_SOURCE, id, title, ContentType.MUSIC, thumbs.square(2), TrackStatus.CURRENT, 0))
         val songs = listOf("Low Orbit", "Saltwater Radio", "Paper Lanterns", "The Tide Is a Clock", "Northbound", "Amber Hours")
         fun song(side: Int, n: Int): String {
             val artist = if (n == 3) """{"id":"guest","name":"Mira Vale"}""" else """{"id":"fleet","name":"The Quiet Fleet"}"""
             return """{"id":"$id-$side-$n","type":"music","title":"${songs[(side * 3 + n) % 6]}","url":"$url/$side/$n","durationSeconds":${160 + side * 23 + n * 17},"creator":$artist,"entry":{"seriesId":"$id","seriesTitle":"$title","sectionId":"d$side","section":$side,"number":$n}}"""
         }
         val series = """{"id":"$id","title":"$title","url":"$url","type":"music","poster":"${thumbs.square(2)}","year":2022,"genres":["Folk","Ambient"],"ongoing":false,"creator":{"id":"fleet","name":"The Quiet Fleet"},"description":"Recorded in one night in a boathouse, with the doors open.","sections":[{"id":"d1","title":"Side one","number":1},{"id":"d2","title":"Side two","number":2}]}"""
-        serve(graph, "harbor.songs", "Harbor Songs", id, series, (1..2).associate { d -> "d$d" to """{"items":[${(1..6).joinToString(",") { song(d, it) }}]}""" })
+        serve(graph, MUSIC_SOURCE, "Harbor Songs", id, series, (1..2).associate { d -> "d$d" to """{"items":[${(1..6).joinToString(",") { song(d, it) }}]}""" })
     }
 
     /** A followed podcast, newest first: two episodes new, one part heard and the oldest two heard. */

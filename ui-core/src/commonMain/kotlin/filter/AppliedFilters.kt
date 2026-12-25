@@ -40,6 +40,7 @@ import io.gitlab.marcosfariasdev.tyba.uicore.resources.filter_excluded
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.filter_hidden
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.filter_remove
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.filter_remove_exclusion
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.views_changed
 import org.jetbrains.compose.resources.stringResource
 
 /** One choice [T] that narrows a list, as a chip: [id] tells it from the others and ends its test tag, [name] is what it picks or, [excluded], leaves out. */
@@ -52,11 +53,13 @@ class AppliedFilter<out T>(val choice: T, val id: String, val name: String, val 
 
 /**
  * What narrows a list as removable chips (docs/ui.md): nothing while [filters] is empty, else one Material 3 [InputChip] per choice in a horizontally scrolling
- * row, followed by a Clear filters button. [tag] names the list in the test tags.
+ * row, followed by a Clear filters button. [view] is the saved view the list shows, for a list whose view is named nowhere else: it comes first, and removing it
+ * goes back to the default. [tag] names the list in the test tags.
  */
 @Composable
-fun <T> AppliedFilters(filters: List<AppliedFilter<T>>, tag: String, onRemove: (T) -> Unit, onClear: () -> Unit, modifier: Modifier = Modifier) {
-    if (filters.isEmpty()) return
+fun <T> AppliedFilters(filters: List<AppliedFilter<T>>, tag: String, onRemove: (T) -> Unit, onClear: () -> Unit, modifier: Modifier = Modifier, view: SavedViewsPicker? = null) {
+    val active = view?.views?.active
+    if (filters.isEmpty() && active == null) return
     val state = rememberLazyListState()
     val clearLabel = stringResource(CoreRes.string.filter_clear)
     HorizontalScrollFrame(state, modifier.testTag("$tag-active-filters")) {
@@ -67,10 +70,19 @@ fun <T> AppliedFilters(filters: List<AppliedFilter<T>>, tag: String, onRemove: (
             horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
             verticalAlignment = Alignment.CenterVertically,
         ) {
+            if (view != null && active != null) {
+                item(key = "view") {
+                    val name = if (view.views.changed) stringResource(CoreRes.string.views_changed, active.name) else active.name
+                    AppliedFilterChip(AppliedFilter(active, "view", name, excluded = false), tag) { view.events.open(null) }
+                }
+            }
             items(filters, key = { it.id }) { filter -> AppliedFilterChip(filter, tag) { onRemove(filter.choice) } }
-            item(key = "clear") {
-                TextButton(onClick = onClear, modifier = Modifier.testTag("$tag-active-clear")) {
-                    Text(clearLabel, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            // why: a view alone goes with its own chip
+            if (filters.isNotEmpty()) {
+                item(key = "clear") {
+                    TextButton(onClick = onClear, modifier = Modifier.testTag("$tag-active-clear")) {
+                        Text(clearLabel, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
                 }
             }
         }

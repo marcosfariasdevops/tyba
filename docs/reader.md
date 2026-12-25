@@ -60,7 +60,7 @@ The zones overlay draws each region over a scrim with its action in words (previ
 
 ### Android extras
 
-- **Orientation** (`reader.orientation`: system, portrait, landscape) and **Volume keys** (`reader.volumeKeys`: off, down is next, up is next) apply to comics and books, per work; both are hidden on the desktop. Orientation is a `WindowMode.setReaderOrientation` hook held while a chapter is open; portrait and landscape request the sensor variants; the player's fullscreen landscape wins over it. Volume keys are read only while the reader has focus and are not taken while the player engine is playing. A turn is always in reading order.
+- **Orientation** (`reader.orientation`: system, portrait, landscape) and **Volume keys** (`reader.volumeKeys`: off, down is next, up is next) apply to comics and books, per work; both are hidden on the desktop and iOS. Orientation is a `WindowMode.setReaderOrientation` hook held while a chapter is open; portrait and landscape request the sensor variants; the player's fullscreen landscape wins over it. Volume keys are read only while the reader has focus and are not taken while the player engine is playing. A turn is always in reading order.
 - Fullscreen on Android hides the system bars and leaves the orientation alone.
 
 ## Image formats
