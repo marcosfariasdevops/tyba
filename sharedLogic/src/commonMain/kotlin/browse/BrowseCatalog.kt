@@ -268,6 +268,7 @@ public class BrowseCatalog internal constructor(
         shelves.filterKeys { it.sourceKey == sourceKey }.values.forEach { l ->
             l.first = null
             l.queuedAt = null
+            l.feed?.startOver()
         }
     }
 
@@ -495,6 +496,13 @@ public class BrowseCatalog internal constructor(
             publish()
         }
 
+        /** Lets go of all pages: the first one comes again, of what the source holds now. */
+        fun startOver() {
+            paged = false
+            raw = null
+            publish()
+        }
+
         fun publish() {
             flow.value = view(raw)
             val r = raw
@@ -515,14 +523,17 @@ public class BrowseCatalog internal constructor(
             publish()
             val (source, section) = key
             val (ext, sid) = parseSourceKey(source)
+            val edition = source(source).edition
             scope.launch {
-                raw = runCatchingExceptions {
+                val next = runCatchingExceptions {
                     val page = loadPage(source, section, r.cursor)
                     val items = page.items.map { SourcedItem(ext, it, sid) }
                     FeedState((r.items + items).distinctBy { it.item.id }, page.nextCursor?.takeIf { items.isNotEmpty() }, loading = false)
                 }.getOrElse { e ->
                     r.copy(loading = false, error = e.errorText(), errorCause = e)
                 }
+                if (source(source).edition != edition) return@launch
+                raw = next
                 publish()
             }
         }
