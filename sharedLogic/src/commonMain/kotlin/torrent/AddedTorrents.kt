@@ -97,7 +97,7 @@ public class AddedTorrents(
         return link.id
     }
 
-    /** Adds the torrent of a `.torrent` [file] and returns its id; its list of files is known at once. Throws [IOException] when it is not one, and [TorrentsOffException] while torrents are off. */
+    /** Adds the torrent of a `.torrent` [file] and returns its id; its list of files is known at once. Throws [IOException] when it is not one, and as [Torrents.details] does. */
     public suspend fun add(file: ByteString): String {
         if (file.size > MAX_TORRENT_FILE_BYTES) throw IOException("The file is too large for a torrent")
         val details = torrents.details(TorrentSource.File(file))

@@ -27,8 +27,11 @@ import okio.FileSystem
 import okio.IOException
 import okio.Path
 
-/** Torrents are off, or this build has no engine for them. */
+/** Torrents are off. */
 public class TorrentsOffException : IOException("Torrents are off")
+
+/** Nothing here can open torrents: this build has no engine for them, or the device cannot load it. */
+public class TorrentsUnavailableException : IOException("There is no engine for torrents")
 
 /** A file of [size] bytes does not fit in the [allowed] space for temporary data. */
 public class TorrentSpaceException(public val size: Long, public val allowed: Long) : IOException("The file does not fit in the space for torrents")
@@ -95,7 +98,7 @@ public class Torrents(
         return Plan(on, access, torrentWay(access, settings))
     }
 
-    /** Opens [source], starting the engine for the first one; the caller closes it. Throws [TorrentsOffException] while torrents are off. */
+    /** Opens [source], starting the engine for the first one; the caller closes it. Throws [TorrentsUnavailableException] without an engine and [TorrentsOffException] while torrents are off. */
     public suspend fun open(source: TorrentSource): OpenTorrent {
         val opened = hold(source)
         try {
@@ -107,9 +110,10 @@ public class Torrents(
         return opened
     }
 
-    /** See [TorrentEngine.details]; throws [TorrentsOffException] while torrents are off. */
+    /** See [TorrentEngine.details]; throws as [open] does without an engine or while torrents are off. */
     public suspend fun details(file: TorrentSource.File): TorrentDetails {
-        if (engine == null || !prefs.prefValue(TorrentsOnPref)) throw TorrentsOffException()
+        if (engine == null) throw TorrentsUnavailableException()
+        if (!prefs.prefValue(TorrentsOnPref)) throw TorrentsOffException()
         return engine.details(file)
     }
 
@@ -138,7 +142,8 @@ public class Torrents(
         // why: the stored proxy or tunnel applies in a start-up coroutine, and the first connection must not leave before it (ADR 0009)
         network.awaitStored()
         val plan = plans().first()
-        if (engine == null || !plan.on) throw TorrentsOffException()
+        if (engine == null) throw TorrentsUnavailableException()
+        if (!plan.on) throw TorrentsOffException()
         // why: a crash leaves what was being watched behind
         clear()
         fileSystem.createDirectories(folder)

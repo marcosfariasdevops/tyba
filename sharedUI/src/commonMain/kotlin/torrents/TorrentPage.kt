@@ -74,11 +74,13 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.torrents_remove_text
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.torrents_try_again
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.torrents_unnamed
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.torrents_waiting
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.torrents_unavailable
 import org.jetbrains.compose.resources.stringResource
 
-/** What the page of a torrent shows of it: the [torrent], null when it is not here, whether torrents are [on], what the network lets them do ([access]) and the link the history or the library has [kept] of it. */
+/** What the page of a torrent shows of it: the [torrent], null when it is not here, whether this device can open torrents ([available]), whether they are [on], what the network lets them do ([access]) and the link the history or the library has [kept] of it. */
 @Immutable
-internal data class TorrentPage(val torrent: AddedTorrent?, val on: Boolean, val access: TorrentAccess, val kept: TorrentLink? = null)
+internal data class TorrentPage(val available: Boolean, val torrent: AddedTorrent?, val on: Boolean, val access: TorrentAccess, val kept: TorrentLink? = null)
 
 /** The room of the files while their list is not known: what it waits for, and trying again, or adding the torrent from its kept link, where that can help. */
 @Composable
@@ -86,6 +88,7 @@ internal fun TorrentWait(page: TorrentPage, onLookAgain: () -> Unit, onAdd: () -
     val note = page.access.note
     val again = NoteAction(Icons.Default.Refresh, stringResource(Res.string.torrents_try_again), onLookAgain)
     when {
+        !page.available -> TorrentNote(MagnetIcon, stringResource(CoreRes.string.torrents_unavailable), null)
         page.torrent == null && page.kept == null -> TorrentNote(MagnetIcon, stringResource(Res.string.torrents_gone), stringResource(Res.string.torrents_gone_text))
         !page.on -> TorrentNote(MagnetIcon, stringResource(Res.string.torrents_off), stringResource(Res.string.torrents_off_text))
         page.torrent == null -> TorrentNote(MagnetIcon, stringResource(Res.string.torrents_gone), stringResource(Res.string.torrents_kept_text), NoteAction(Icons.Default.Add, stringResource(Res.string.torrents_add), onAdd))
@@ -102,14 +105,14 @@ internal class NoteAction(val icon: ImageVector, val label: String, val onClick:
 /** A title and a text in the middle, under [icon], or a loading indicator with null. */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-internal fun TorrentNote(icon: ImageVector?, title: String, text: String, action: NoteAction? = null) = Column(
+internal fun TorrentNote(icon: ImageVector?, title: String, text: String?, action: NoteAction? = null) = Column(
     Modifier.fillMaxWidth().padding(horizontal = Spacing.xxl, vertical = 64.dp).semantics { liveRegion = LiveRegionMode.Polite },
     horizontalAlignment = Alignment.CenterHorizontally,
     verticalArrangement = Arrangement.spacedBy(Spacing.sm),
 ) {
     if (icon == null) LoadingIndicator(Modifier.size(48.dp)) else Icon(icon, null, Modifier.size(48.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
     Text(title, Modifier.padding(top = Spacing.sm), style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.Center)
-    Text(text, Modifier.widthIn(max = Sizes.textMax), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium, textAlign = TextAlign.Center)
+    if (text != null) Text(text, Modifier.widthIn(max = Sizes.textMax), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium, textAlign = TextAlign.Center)
     if (action != null) {
         FilledTonalButton(action.onClick, Modifier.padding(top = Spacing.md)) {
             Icon(action.icon, null, Modifier.padding(end = ButtonDefaults.IconSpacing).size(ButtonDefaults.IconSize))
