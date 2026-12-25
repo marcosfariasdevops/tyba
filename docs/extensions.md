@@ -15,13 +15,13 @@ Sources live outside the app: it ships no scraping code. An extension is a sandb
 - **Async scripts and interception (API 2.3.0).** `webview.load(url, { script })` evaluates the script in the page and awaits a returned Promise across driver polls inside the same load timeout budget; strings stay strings, other non-null values are `JSON.stringify`-encoded, null/undefined become `scriptResult` null, and rejection or a thrown script error yields null. A script that never settles times out the load as `ExtensionRejected` without hanging past the budget; the temporary page state global is non-enumerable and deleted after use. Interception covers `webview.load(url, { intercept: [...] })`: native sub-resources on Android (URL, method, request headers) and WebKitGTK (URL, method, `SoupMessageHeaders`) are combined with a document-start fetch/XHR hook on every engine that records URL, method and request headers from fetch `Headers`/init and XHR `setRequestHeader`. The hook and the host both enforce the allowlist and intercept patterns, and native plus hook entries for the same URL and method merge instead of double-reporting. With `captureResponseBody: true`, matched allowlisted fetch/XHR responses also capture `responseStatus` and a bounded `responseBody` plus `responseBodyTruncated`; the hook reads streams with a 256 KiB (262,144-character) per-body cap, the host enforces that same per-body cap, a 1 MiB (1,048,576-character) total-body cap across entries, 64 headers (name 128 and value 4096 characters), and at most 500 intercepted entries, stripping bodies when capture was not requested. Capture failures never break the page's fetch/XHR. When `Response.body.getReader` or `TextDecoder` is unavailable, the fetch/XHR hook skips fetch response-body capture fail-closed: `responseBody` stays null and `responseBodyTruncated` false while `responseStatus` is still captured. The GTK interactive window provides Back, Reload, Clear cookies (clears the isolated session's website data and reloads), Done and a blocked-domain notice; Android shows its blocked-domain notice as a toast.
 - **Challenges and recovery.** `ChallengeDetector` diagnoses a challenge from an extension's HTTP response using its allowlisted final URL. A case-insensitive `cf-mitigated: challenge` header diagnoses `VERIFY`. An HTML body with a Cloudflare interstitial marker does the same on 403 or 503, while a 403 or 503 status alone does not. An HTML sign-in wall diagnoses `SIGN_IN`: a password input with a login-specific document title, primary heading or explicit sign-in-required text on 200 or 403, or a password input on 401. `WWW-Authenticate` alone is not evidence of sign-in, and a programmatic 401 (JSON, plain text or Bearer with no real password form) is returned unchanged to extension code. A diagnosis throws `ExtensionChallengeException` with `kind` `VERIFY` or `SIGN_IN`, the extension id and the final URL; its message never contains the URL, query or credentials. Generic 403/429 responses, normal HTML, optional sign-in forms, incidental sign-in links, and body markers in JSON, plain text or binary bodies are ignored. The runtime host fetch throws the typed challenge and typed network failures (`ProxyAuthException`, `TunnelDownException`, policy and rate-limit `ExtensionRejected`, missing WebView backend) directly; when QuickJS instead wraps a host failure in a `QuickJsException`, the runtime restores the original exception by matching its message, without reconstructing URLs or identities from JS error text, and a JS handler may catch it and succeed. Only actionable failures from HTTP fetch and WebView policy/engine bindings are retained until the extension call ends: unrelated host bindings and successful calls do not clear the failure, and the call boundary clears it. `diagnoseSourceError` classifies typed failures through wrapped causes (`SourceErrorKind`), and `SourceRelay.looksBlocked` recognizes typed challenges while ignoring policy rejections. The shared `SourceRecovery` composable shows a localized diagnostic and Material action: for `VERIFY`/`SIGN_IN` it uses the installed extension's `WEBVIEW` capability and an available device backend to call `ExtensionRepository.openInteractiveWebView(extensionId, url)`, which revalidates the URL against the extension policy; a completed, non-cancelled session retries once. An unavailable device WebView backend shows the localized missing-browser diagnostic, and an open failure shows a localized browser error. Cancelled sessions, open errors and stale results never retry, and no challenge state or raw URL is persisted. Generic errors stay on the existing UI.
 
-The call path of one extension request, from `SourceCalls` through the QuickJS sandbox to the network and back:
+The repositories reach a source through the interface `ExtensionRuntime` (`extension/Runtime.kt`), which `QuickJsRuntime` answers with an extension's bundle and a [built-in source](#built-in-sources) with its own class. The call path of one extension request, from `SourceCalls` through the QuickJS sandbox to the network and back:
 
 ```mermaid
 sequenceDiagram
     participant L as SourceCalls
     participant X as ExtensionRepository
-    participant Q as ExtensionRuntime in QuickJS
+    participant Q as QuickJsRuntime
     participant A as AllowlistedHttp
     participant R as RateLimitedHttp
     participant K as KtorFetcher
@@ -60,7 +60,7 @@ On iOS each load or sign-in window is a WKWebView in the app's process on a webs
 
 ```mermaid
 sequenceDiagram
-    participant Q as ExtensionRuntime in QuickJS
+    participant Q as QuickJsRuntime
     participant C as Pacers rate limit and Mutex
     participant R as SourceRelay
     participant B as WebViewBackend
@@ -93,6 +93,31 @@ sequenceDiagram
     Q->>S: replace cookies and userAgent inside the lock
     Note over S: CookieJarHttp reuses them for http.fetch
     Note over Q,C: failure, timeout or cancellation releases the lock
+```
+
+## Built-in sources
+
+A source the app has itself is Kotlin code behind the same calls (`extension/BuiltInSources.kt`), so search, Browse, channels, the feed, series, streams and downloads need no branch for it. RSS and the books on the device are older and stay branches in the repositories.
+
+- **Registering.** A provider implements `BuiltInSources` and binds it in Koin (`single { MySources(get()) } bind BuiltInSources::class`). It has one id, such as `@name`, and `sources`, a flow of the `BrowseSource`s there are now, so they come and go while the app runs. `SourceCalls` opens one by its key, `@name#source`; a source not in the flow answers as one that is not installed. A call that names only an item or a channel (a feed refresh, a download) reaches the provider while it lists any source, so the provider refuses what the person has not picked.
+- **Ids.** The leading `@` decides who answers, before anything is looked up. An extension's id cannot have it, whether installed from a repo, by hand or through sync, so none can take a built-in id, and an extension row under one is never opened. An extension whose `idSpace` or `segmentSources` names such an id does not load, so it cannot stand in for a built-in source in a merged search or be told what plays from it. A provider with an id without the mark, `@device` (the books on the device) or another provider's id is refused.
+- **What it skips.** Signatures, repo trust, the domain allowlist, the WebView session and the relay through a paired device, since it is the app's own code. It also picks no image size, so a source gives the one `thumbnail` to show. An extension's stream must be a web address; a built-in source's stands as given, so it can be a server on 127.0.0.1.
+- **What still holds.** The age limit, the reading languages, the content gate, and the pick between a title and its translation. A provider rates every item it returns, because a stored row keeps only the id, `@name`, also on a device where the feature is off. An item without a rating counts by the most adult audience among the provider's sources.
+- **What it is not asked.** Links and `@handles` to claim, segments and live chat, which only extensions answer. Nothing limits how long its call takes, so it sets its own limit.
+
+```mermaid
+flowchart LR
+    R["Repositories and DownloadManager"] --> C["SourceCalls"]
+    C --> M{"id starts with @?"}
+    M -->|"no"| E["ExtensionRepository: signature, trust, relay"]
+    E --> Q["QuickJsRuntime"]
+    M -->|"yes"| B["BuiltInSourceRegistry: is it in sources now?"]
+    B --> K["The provider's own ExtensionRuntime"]
+    K --> H["HostedBuiltIn: age limit, languages, titles"]
+    Q --> S{"Streams.fromSource"}
+    H --> S
+    S -->|"extension: web addresses only"| P["Players and downloads"]
+    S -->|"built in: as given"| P
 ```
 
 ## Comic page reconstruction (API 2.4.0)

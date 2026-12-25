@@ -76,7 +76,9 @@ class TrackingViewModelTest : UiTest() {
 
     private val calm = FacetValue(FacetKind.WORK_TAG, "Calm")
 
-    private val series = FacetSelection().include(mediaFacet(FeedKind.SERIES), collectionFacets)
+    private val seriesOnly = mediaFacet(FeedKind.SERIES)
+
+    private val series = FacetSelection().include(seriesOnly, collectionFacets)
 
     /** Picks [facets] in the editor of [list] and applies them. */
     private fun TrackingViewModel.filterBy(list: CollectionList, vararg facets: Pair<FacetValue, Polarity>) {
@@ -122,8 +124,8 @@ class TrackingViewModelTest : UiTest() {
         val graph = testGraph()
         val handle = SavedStateHandle()
         val vm = viewModel(graph, handle)
-        vm.filterBy(cozy, completed to Polarity.INCLUDE)
-        vm.pickMedia(cozy, FeedKind.SERIES)
+        vm.filterBy(cozy, seriesOnly to Polarity.INCLUDE)
+        vm.pickStatus(cozy, TrackStatus.COMPLETED)
         vm.search(cozy, "work")
         vm.openEditor(cozy)
         vm.edit(calm, Polarity.EXCLUDE)
@@ -143,8 +145,8 @@ class TrackingViewModelTest : UiTest() {
 
     @Test fun clearingTheFiltersAndClosingTheDialogsResetsThem() = runTest {
         val vm = viewModel(testGraph())
-        vm.filterBy(cozy, completed to Polarity.EXCLUDE)
-        vm.pickMedia(cozy, FeedKind.SERIES)
+        vm.filterBy(cozy, seriesOnly to Polarity.EXCLUDE)
+        vm.pickStatus(cozy, TrackStatus.COMPLETED)
         vm.search(cozy, "work")
         vm.showStats(true)
         vm.renaming(true)
@@ -157,19 +159,26 @@ class TrackingViewModelTest : UiTest() {
         assertFalse(state.stats || state.renaming || state.deleting)
     }
 
-    @Test fun theFiltersOfOneListDoNotReachAnotherButItsMediaDoes() = runTest {
+    @Test fun whatNarrowsOneListDoesNotReachAnother() = runTest {
         val vm = viewModel(testGraph())
-        val all = CollectionList()
-        vm.filterBy(all, completed to Polarity.INCLUDE, calm to Polarity.EXCLUDE)
-        vm.pickMedia(all, FeedKind.SERIES)
-        vm.search(all, "work")
-        val picks = series.include(completed, collectionFacets).exclude(calm, collectionFacets)
-        val inAll = vm.uiState.first { it.filter(all) == CollectionFilter(all, picks, "work") }
-        assertEquals(CollectionFilter(cozy, series), inAll.filter(cozy))
+        val comics = CollectionList(family = FeedKind.COMICS)
+        vm.filterBy(comics, calm to Polarity.EXCLUDE)
+        vm.pickStatus(comics, TrackStatus.COMPLETED)
+        vm.search(comics, "work")
+        val inComics = vm.uiState.first { it.filter(comics) == CollectionFilter(comics, FacetSelection().include(completed, collectionFacets).exclude(calm, collectionFacets), "work") }
+        assertEquals(CollectionFilter(), inComics.filter(CollectionList()))
+        assertEquals(CollectionFilter(cozy), inComics.filter(cozy))
         assertEquals("", vm.query(cozy))
-        vm.filterBy(cozy, completed to Polarity.INCLUDE)
-        val inCozy = vm.uiState.first { it.filter(cozy) == CollectionFilter(cozy, series.include(completed, collectionFacets)) }
-        assertEquals(CollectionFilter(all, series), inCozy.filter(all))
+    }
+
+    @Test fun aStatusChipReplacesEveryOtherStatusAndAllLiftsIt() = runTest {
+        val vm = viewModel(testGraph())
+        val comics = CollectionList(family = FeedKind.COMICS)
+        vm.filterBy(comics, completed to Polarity.EXCLUDE, statusFacet(TrackStatus.PLANNED) to Polarity.INCLUDE, calm to Polarity.INCLUDE)
+        vm.pickStatus(comics, TrackStatus.COMPLETED)
+        vm.uiState.first { it.filter(comics).facets == FacetSelection().include(completed, collectionFacets).include(calm, collectionFacets) }
+        vm.pickStatus(comics, null)
+        vm.uiState.first { it.filter(comics).facets == FacetSelection().include(calm, collectionFacets) }
     }
 
     @Test fun theEditorStagesItsPicksUntilTheyAreApplied() = runTest {
@@ -193,17 +202,18 @@ class TrackingViewModelTest : UiTest() {
         assertNull(vm.uiState.first { it.filter(all) == CollectionFilter() && it.draft == null }.draft(all))
     }
 
-    @Test fun removingAndClearingChipsKeepTheSearchAndTheQuickMediaPick() = runTest {
+    @Test fun removingAndClearingChipsKeepTheSearchAndTheQuickStatus() = runTest {
         val vm = viewModel(testGraph())
         val all = CollectionList()
-        vm.filterBy(all, completed to Polarity.INCLUDE, calm to Polarity.EXCLUDE)
-        vm.pickMedia(all, FeedKind.SERIES)
+        val done = FacetSelection().include(completed, collectionFacets)
+        vm.filterBy(all, seriesOnly to Polarity.INCLUDE, calm to Polarity.EXCLUDE)
+        vm.pickStatus(all, TrackStatus.COMPLETED)
         vm.search(all, "work")
         vm.removeFilter(all, calm)
         vm.uiState.first { it.filter(all) == CollectionFilter(all, series.include(completed, collectionFacets), "work") }
         vm.clearApplied(all)
-        vm.uiState.first { it.filter(all) == CollectionFilter(all, series, "work") }
-        vm.filterBy(all, mediaFacet(FeedKind.COMICS) to Polarity.INCLUDE)
+        vm.uiState.first { it.filter(all) == CollectionFilter(all, done, "work") }
+        vm.filterBy(all, statusFacet(TrackStatus.PLANNED) to Polarity.INCLUDE)
         vm.clearApplied(all)
         assertEquals("work", vm.uiState.first { it.filter(all) == CollectionFilter(all, query = "work") }.filter(all).query)
     }
@@ -212,9 +222,9 @@ class TrackingViewModelTest : UiTest() {
     @Test fun aChipUsedWhileTheEditorIsOpenOutlivesItsApply() = runTest {
         val vm = viewModel(testGraph())
         val all = CollectionList()
-        vm.filterBy(all, completed to Polarity.INCLUDE, calm to Polarity.EXCLUDE)
+        vm.filterBy(all, seriesOnly to Polarity.INCLUDE, calm to Polarity.EXCLUDE)
         vm.openEditor(all)
-        vm.pickMedia(all, FeedKind.SERIES)
+        vm.pickStatus(all, TrackStatus.COMPLETED)
         vm.removeFilter(all, calm)
         vm.applyEditor()
         vm.uiState.first { it.draft == null && it.filter(all).facets == series.include(completed, collectionFacets) }
@@ -224,7 +234,7 @@ class TrackingViewModelTest : UiTest() {
         vm.clearApplied(all)
         vm.applyEditor()
         // why: the edit made in the editor is no chip, so clearing the chips leaves it
-        assertEquals(series.include(calm, collectionFacets), vm.uiState.first { it.draft == null && completed !in it.filter(all).facets.included[FacetKind.STATUS].orEmpty() }.filter(all).facets)
+        assertEquals(FacetSelection().include(completed, collectionFacets).include(calm, collectionFacets), vm.uiState.first { it.draft == null && seriesOnly !in it.filter(all).facets.included[FacetKind.MEDIA].orEmpty() }.filter(all).facets)
     }
 
     private fun opened(finished: Boolean) = HistoryEntry("s", "a-1", ContentType.VIDEO, "E1", "u", lastWatchedAtMillis = 5, finished = finished, entry = EntryRef("a", "Work a", null, null, 1.0))

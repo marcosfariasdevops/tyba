@@ -48,7 +48,8 @@ public fun audioLanguagesOf(streams: Streams): List<String?> = streams.streams.f
 
 public fun hasAdaptive(streams: Streams): Boolean = streams.streams.any { it.kind == StreamKind.HLS || it.kind == StreamKind.DASH }
 
-internal fun primary(tag: String?): String? = tag?.substringBefore('-')?.substringBefore('_')?.lowercase()
+// why: a language picked before the engines gave two-letter codes may still be saved with three
+internal fun primary(tag: String?): String? = tag?.let(::shortLanguage)?.substringBefore('-')?.substringBefore('_')?.lowercase()
 
 /** The original audio's language: the track marked original, else the first listed. */
 public fun originalAudioOf(streams: Streams): String? {

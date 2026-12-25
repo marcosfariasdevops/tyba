@@ -1,7 +1,7 @@
 size desktop
-# Feed on a large desktop window: collapsed rail with no expand button, tag bar with fixed filter action (types, sources, Hide finished, frequencies in its panel), View holds only Layout
+# Feed on a large desktop window: collapsed rail with no expand button, one line of controls, View and filters opens the panel with the saved view, the layout and the filters
 expect Feed
 shot feed-collapsed-rail
-desc View
-expect Columns
+tag feed-filter-action
+expect Layout
 shot feed-view-menu

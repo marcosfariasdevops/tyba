@@ -23,9 +23,8 @@ import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.launch
 import kotlin.time.TimeSource
 
-enum class Menu { Settings, Subtitles, Translate }
-
-enum class PlayerDrawerTab { OPTIONS, SUBTITLES, CHAPTERS, QUEUE }
+/** What the one panel over the video shows. The chapters and the queue have the side panel instead outside fullscreen and theater. */
+enum class PlayerDrawerTab { TRACKS, SPEED, OPTIONS, CHAPTERS, QUEUE }
 
 const val SEEK_STEP_MS = 10_000L
 private const val FLASH_MS = 500L
@@ -74,12 +73,17 @@ class PlayerScreenState(
         private set
     var showStats by mutableStateOf(false)
         private set
-    var menu by mutableStateOf<Menu?>(null)
-    var showRemainingTime by mutableStateOf(false)
+
+    /** The dialog with the languages to translate the subtitles into is up. */
+    var translating by mutableStateOf(false)
+
+    /** A press on the bar's time swapped the time left with the length. */
+    var timeSwapped by mutableStateOf(false)
         private set
     var drawerTab by mutableStateOf<PlayerDrawerTab?>(null)
         private set
 
+    /** The list the panel button brings back. */
     var lastDrawerTab by mutableStateOf(PlayerDrawerTab.QUEUE)
         private set
     var controlsLocked by mutableStateOf(false)
@@ -163,7 +167,7 @@ class PlayerScreenState(
 
     fun lockControls() {
         controlsLocked = true
-        menu = null
+        translating = false
         drawerTab = null
         endHoldSpeed()
         poke()
@@ -178,7 +182,7 @@ class PlayerScreenState(
     fun leaveVideo() {
         controlsLocked = false
         drawerTab = null
-        menu = null
+        translating = false
     }
 
     fun startHoldSpeed(enabled: Boolean) {
@@ -214,18 +218,18 @@ class PlayerScreenState(
     fun toggleFullscreen() = windowMode.setFullscreen(!windowMode.fullscreen.value)
     fun toggleTheater() {
         theater = !theater
-        menu = null
-        if (!theater && !windowMode.fullscreen.value) drawerTab = null
+        translating = false
+        if (!theater && !windowMode.fullscreen.value) closeList()
     }
 
-    fun toggleRemainingTime() {
-        showRemainingTime = !showRemainingTime
+    fun swapTime() {
+        timeSwapped = !timeSwapped
     }
 
     fun openDrawer(tab: PlayerDrawerTab) {
         drawerTab = tab
-        lastDrawerTab = tab
-        menu = null
+        if (tab.isList) lastDrawerTab = tab
+        translating = false
     }
 
     fun toggleDrawer(tab: PlayerDrawerTab) {
@@ -234,6 +238,11 @@ class PlayerScreenState(
 
     fun closeDrawer() {
         drawerTab = null
+    }
+
+    /** Closes the chapters or the queue, which the side panel shows from here on; the other panels stay. */
+    fun closeList() {
+        if (drawerTab?.isList == true) drawerTab = null
     }
 
     /** The tab the panel should switch to, set by [showTab] and cleared by the panel once it has switched. */
@@ -277,8 +286,8 @@ class PlayerScreenState(
     /** A key press or pointer event: keeps the controls up. */
     fun poke() = updateAutoHide(autoHide.interact(now()))
 
-    /** Call when playback, [menu], [drawerTab] or [controlsFocused] changes. */
-    fun syncAutoHide(playing: Boolean) = updateAutoHide(autoHide.inputs(playing, menu != null || drawerTab != null, controlsFocused, now()))
+    /** Call when playback, [translating], [drawerTab] or [controlsFocused] changes. */
+    fun syncAutoHide(playing: Boolean) = updateAutoHide(autoHide.inputs(playing, translating || drawerTab != null, controlsFocused, now()))
 
     /** A pointer event on the video; [touch] says whether it came from a touchscreen, null when it carries no pointer. */
     fun pointer(touch: Boolean?) {

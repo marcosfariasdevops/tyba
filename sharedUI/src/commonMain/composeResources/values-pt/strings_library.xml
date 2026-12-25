@@ -1,0 +1,27 @@
+<resources>
+    <string name="library_part_songs">Músicas</string>
+    <string name="library_part_albums">Álbuns</string>
+    <string name="library_part_artists">Artistas</string>
+    <string name="library_part_channels">Canais</string>
+    <string name="library_part_downloaded">Baixados</string>
+    <string name="library_part_recent">Tocados recentemente</string>
+    <string name="library_part_empty">Nada aqui ainda</string>
+    <string name="library_sort_creator">Criador</string>
+    <string name="library_play_named">Tocar %1$s</string>
+    <string name="library_no_music">Nenhuma música ainda</string>
+    <string name="library_no_music_body">As músicas que você curte, os álbuns que salva e os artistas que segue ficam aqui.</string>
+    <string name="library_find_music">Procurar música</string>
+    <string name="library_no_videos">Nenhum vídeo ainda</string>
+    <string name="library_no_videos_body">Os vídeos que você curte, salva ou baixa e os canais que segue ficam aqui.</string>
+    <string name="library_find_videos">Procurar vídeos</string>
+    <plurals name="library_songs">
+        <item quantity="one">%1$d música</item>
+        <item quantity="many">%1$d de músicas</item>
+        <item quantity="other">%1$d músicas</item>
+    </plurals>
+    <plurals name="library_videos">
+        <item quantity="one">%1$d vídeo</item>
+        <item quantity="many">%1$d de vídeos</item>
+        <item quantity="other">%1$d vídeos</item>
+    </plurals>
+</resources>
