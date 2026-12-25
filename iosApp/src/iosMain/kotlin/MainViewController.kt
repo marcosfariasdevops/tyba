@@ -31,6 +31,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.shell.appVersion
 import io.gitlab.marcosfariasdev.tyba.sharedui.uiModule
 import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.async
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.update
@@ -83,10 +84,14 @@ internal fun startOffScreen() {
 public fun MainViewController(): UIViewController {
     val appLock = lock
     val scanner = CameraScanner.orNull(links)
-    return ComposeUIViewController { App(lock = appLock, osAuth = IosOsAuth, pairLink = links.pair, qrScanner = scanner, watchLink = links.watch, backgroundChecks = false) }
+    val checks = systemChecks
+    return ComposeUIViewController { App(lock = appLock, osAuth = IosOsAuth, pairLink = links.pair, qrScanner = scanner, watchLink = links.watch, systemChecks = checks) }
 }
 
 internal val links = AppLinks()
+
+// why: made with the app's own screen, so that a proof is not asked about notifications
+private val systemChecks by lazy { IosSystemChecks().also { MainScope().askToNotify(KoinPlatform.getKoin(), it::read) } }
 
 /** What joins files, which [useRemuxer] sets. */
 internal lateinit var appRemuxer: Remuxer
@@ -174,9 +179,13 @@ private fun start(): AppLock {
         syncHost.onScreen.value = true
     }
     val needed = combine(syncHost.onScreen, controller.engine.state) { onScreen, state -> onScreen || state.playing }
-    scope.launch { OffScreenSync(syncHost, koin.get(), koin.get()).run(needed) { stayAwake("sync") } }
+    offScreenSync = OffScreenSync(syncHost, koin.get(), koin.get())
+    scope.launch { offScreenSync.run(needed) { stayAwake("sync") } }
     scope.keepDownloading(koin, needed)
     scope.launch { syncHost.onScreen.collectLatest { shown -> if (!shown) koin.get<DownloadManager>().downloads().finished().collect { notifyDownloaded(it) } } }
+    koin.get<DeviceState>().onNewUploads = { if (!syncHost.onScreen.value) notifyUploads(it) }
+    scope.keepRefreshing(koin.get())
+    scope.openTapped(koin, appLock)
     return appLock
 }
 
@@ -192,6 +201,13 @@ internal fun stayAwake(task: String): () -> Unit {
     id = app.beginBackgroundTaskWithName(task, ::end)
     return ::end
 }
+
+/** Whether iOS has said what the network is. */
+internal val networkKnown = MutableStateFlow(false)
+
+/** Closes and opens device sync off the screen; made with the app's graph. */
+internal lateinit var offScreenSync: OffScreenSync
+    private set
 
 private val pathMonitor: nw_path_monitor_t = nw_path_monitor_create()
 
@@ -217,6 +233,7 @@ private fun followNetwork(device: DeviceState, syncHost: SyncHost) {
                 vpn = nw_path_uses_interface_type(path, nw_interface_type_other),
             )
         }
+        networkKnown.value = true
     }
     nw_path_monitor_start(pathMonitor)
     onEvery(NSProcessInfoPowerStateDidChangeNotification) { syncHost.network.update { it.copy(powerSave = NSProcessInfo.processInfo.lowPowerModeEnabled) } }

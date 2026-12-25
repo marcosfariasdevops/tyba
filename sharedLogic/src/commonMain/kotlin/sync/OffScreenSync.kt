@@ -9,8 +9,11 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
+import kotlin.concurrent.Volatile
 
 // why: iOS lets an app that leaves the screen run about 30 s more when it asks; what is left after the grace is for the goodbyes
 private const val GRACE_MILLIS = 20_000L
@@ -23,14 +26,22 @@ private const val CLOSING_MILLIS = 3_000L
  * closed with a goodbye before that, since a suspended app answers nobody and loses its listening sockets.
  */
 public class OffScreenSync(private val host: SyncHost, private val sync: SyncService, private val watch: WatchTogether, private val graceMillis: Long = GRACE_MILLIS) {
+    // why: what [during] closes must not end after what a return to the screen starts
+    private val changing = Mutex()
+
+    @Volatile private var on = true
+
     /**
      * Closes both once the app has not been [needed] (on screen, or playing) for the grace, and lets device sync run again when it is.
      * [stayAwake] asks the platform not to suspend the app until the function it returns is called.
      */
     public suspend fun run(needed: Flow<Boolean>, stayAwake: () -> () -> Unit) {
         var restart = false
-        needed.distinctUntilChanged().collectLatest { on ->
-            if (on) {
+        needed.distinctUntilChanged().collectLatest { isNeeded ->
+            on = isNeeded
+            if (isNeeded) {
+                // why: waits for a closing that is under way
+                changing.withLock {}
                 host.deviceSyncAllowed.value = true
                 // why: every member is due now, whatever failed before the app slept
                 sync.networkChanged()
@@ -43,10 +54,21 @@ public class OffScreenSync(private val host: SyncHost, private val sync: SyncSer
             try {
                 delay(graceMillis)
                 // why: an app that comes back while this runs starts again from the end of it, not from half of it
-                withContext(NonCancellable) { restart = closeAll() || restart }
+                withContext(NonCancellable) { restart = changing.withLock { closeAll() } || restart }
             } finally {
                 sleep()
             }
+        }
+    }
+
+    /** Runs [work], for which the platform woke the app off the screen, with device sync up, and closes it again unless the app is needed by then. */
+    public suspend fun <T> during(work: suspend () -> T): T {
+        // why: a sync that cannot start only means that the work does without it
+        if (!on) runCatchingContained { sync.start() }
+        try {
+            return work()
+        } finally {
+            withContext(NonCancellable) { changing.withLock { if (!on) closeAll() } }
         }
     }
 

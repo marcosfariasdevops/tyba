@@ -28,7 +28,6 @@
     <string name="subs_transfer">导入和导出</string>
     <string name="subs_bell">%1$s 的通知：%2$s</string>
     <string name="subs_bell_off">已在设置中关闭</string>
-    <string name="subs_bell_unavailable">此设备暂不支持</string>
     <string name="subs_bell_default_off">默认，已关闭</string>
     <string name="subs_bell_settings">在设置中开启“新上传”</string>
     <string name="subs_more">%1$s 的更多选项</string>

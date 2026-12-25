@@ -62,7 +62,6 @@ import io.gitlab.marcosfariasdev.tyba.featuresubscriptions.resources.subs_bell
 import io.gitlab.marcosfariasdev.tyba.featuresubscriptions.resources.subs_bell_default_off
 import io.gitlab.marcosfariasdev.tyba.featuresubscriptions.resources.subs_bell_off
 import io.gitlab.marcosfariasdev.tyba.featuresubscriptions.resources.subs_bell_settings
-import io.gitlab.marcosfariasdev.tyba.featuresubscriptions.resources.subs_bell_unavailable
 import io.gitlab.marcosfariasdev.tyba.featuresubscriptions.resources.subs_failed_badge
 import io.gitlab.marcosfariasdev.tyba.featuresubscriptions.resources.subs_groups_menu
 import io.gitlab.marcosfariasdev.tyba.featuresubscriptions.resources.subs_more
@@ -83,7 +82,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.Avatar
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ContextMenuBox
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.IconAction
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.InboxMenuItem
-import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalBackgroundChecks
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalShell
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.MediaLinkRoute
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.MemberIcons
@@ -286,7 +284,7 @@ private val NotifyMode.outlined: ImageVector
 
 /**
  * The bell of [sub]: when its uploads notify, and whether the Inbox lists it. It is dim while nothing of the channel can notify, and its name says why.
- * With [newUploads] off no mode does anything, so its menu leads to that switch instead, unless the platform cannot notify at all. The [round] one is the button of the channel's own page, which
+ * With [newUploads] off no mode does anything, so its menu leads to that switch instead. The [round] one is the button of the channel's own page, which
  * says what it does and not whose it is.
  */
 @Composable
@@ -294,10 +292,8 @@ internal fun ChannelBell(sub: Subscription, newUploads: Boolean, notifyFor: Noti
     var open by remember { mutableStateOf(false) }
     val nav = LocalShell.current.nav
     // why: how often a channel is watched is not read here, and one watched often enough is what the choice is about
-    val checks = LocalBackgroundChecks.current
-    val notifies = checks && newUploads && notifies(notifyFor, sub.notify, WatchTier.FREQUENT)
+    val notifies = newUploads && notifies(notifyFor, sub.notify, WatchTier.FREQUENT)
     val mode = when {
-        !checks -> stringResource(SubscriptionsRes.string.subs_bell_unavailable)
         !newUploads -> stringResource(SubscriptionsRes.string.subs_bell_off)
         sub.notify == NotifyMode.DEFAULT && !notifies -> stringResource(SubscriptionsRes.string.subs_bell_default_off)
         else -> sub.notify.label()
@@ -316,7 +312,7 @@ internal fun ChannelBell(sub: Subscription, newUploads: Boolean, notifyFor: Noti
             IconAction(sub.notify.outlined, stringResource(SubscriptionsRes.string.subs_bell, sub.name, mode), { open = true }, Modifier.testTag("channel-bell"), tint = tint)
         }
         DropdownMenu(open, { open = false }) {
-            if (newUploads || !checks) {
+            if (newUploads) {
                 NotifyMenuItems(sub.notify, onNotify) { open = false }
             } else {
                 OverflowItem(stringResource(SubscriptionsRes.string.subs_bell_settings), Icons.Outlined.Settings) {
