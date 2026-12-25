@@ -94,6 +94,9 @@ class Navigator(
         collapsing { select(Destination.Library) }
     }
 
+    /** What is over the pages now: the player, a reader or the media viewer; null while the pages show. */
+    val cover: Overlay? get() = overlays.open
+
     fun openSubscriptions() = open(SubscriptionsRoute, singleTop = true)
     fun openGroups(focus: GroupsFocus? = null) {
         groupsFocus = focus

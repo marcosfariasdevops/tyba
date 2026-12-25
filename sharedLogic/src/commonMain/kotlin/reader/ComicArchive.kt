@@ -2,7 +2,6 @@ package io.gitlab.marcosfariasdev.tyba.sharedlogic.reader
 
 import io.gitlab.marcosfariasdev.tyba.extensionapi.PageImage
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Pages
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.fileZipEntryCount
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.IMAGE_EXTENSIONS
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.children
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.deleteTree
@@ -44,10 +43,18 @@ public enum class ComicRejection { TOO_LARGE, BROKEN, EMPTY }
 /** A comic file the app does not open: anyone may have made it, so it is held to [ComicLimits]. */
 public class ComicRejected(public val reason: ComicRejection, message: String, cause: Throwable? = null) : IOException(message, cause)
 
-/** How large a comic file may be: the [file], its number of [entries] (pages or not), one [page] and all pages together ([unpacked]). */
-internal data class ComicLimits(val file: Long = 1024 * MB, val entries: Int = 10_000, val page: Long = 64 * MB, val unpacked: Long = 2048 * MB) {
+/**
+ * How large a comic file may be: the [file], its number of [entries] (pages or not), one [page] and all pages together ([unpacked]), and what its list of
+ * entries takes in memory: the [list] in the file and the [folders] in all of its names.
+ */
+internal data class ComicLimits(val file: Long = 1024 * MB, val entries: Int = 10_000, val page: Long = 64 * MB, val unpacked: Long = 2048 * MB, val list: Long = 8 * MB, val folders: Int = 100_000) {
     fun checkFile(size: Long) {
         if (size > file) throw ComicRejected(ComicRejection.TOO_LARGE, "the comic is larger than $file bytes")
+    }
+
+    fun checkList(archive: Path) {
+        fun past(list: ZipDirectory) = list.entries > entries || list.bytes > this.list || list.folders > folders
+        if (past(zipDirectory(archive, ::past))) throw ComicRejected(ComicRejection.TOO_LARGE, "the comic's list of files is longer than the app accepts")
     }
 }
 
@@ -99,7 +106,7 @@ internal class ComicArchives(
 internal suspend fun unpackComic(archive: Path, into: Path, limits: ComicLimits = ComicLimits()): List<String> {
     limits.checkFile(archive.size())
     val zip = reading {
-        if (fileZipEntryCount(archive) > limits.entries) throw ComicRejected(ComicRejection.TOO_LARGE, "more than ${limits.entries} entries")
+        limits.checkList(archive)
         archive.openZip()
     }
     val pages = reading { zip.listRecursively(zipRoot).filter { zip.isPage(it) }.toList() }.sortedWith(readingOrder)
