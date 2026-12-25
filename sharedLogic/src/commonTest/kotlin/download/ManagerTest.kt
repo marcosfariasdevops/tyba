@@ -27,6 +27,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.PlaybackStats
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.PlayerController
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.SeriesKey
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.seriesAudioPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.RelayRoute
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.relayRoutePref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.tempDirectory
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.tempFile
 import io.gitlab.marcosfariasdev.tyba.testing.FakeDownloadHost
@@ -307,12 +309,34 @@ class ManagerTest {
         t.m.start()
         t.m.download(item("1"))
         threads.run { withTimeout(10_000) { t.answered.await() } }
-        system.wanted.value = true
+        system.wanted.value = HandOver.BEGUN
         system.asked.await { it.isNotEmpty() }
         t.m.hold()
         assertEquals(DownloadStatus.RUNNING, t.row("1").status)
         finish.complete(Unit)
         t.dao.observe().await { rows -> rows.single().status == DownloadStatus.DONE }
+        scope.cancel()
+    }
+
+    @Test fun pauseAndDeleteStopWhatAnEarlierRunLeftToTheSystem() = runTest {
+        val t = Env()
+        val system = FakeSystemDownloads().also { t.host.systemDownloads = it }
+        t.m.download(item("1"))
+        val base = fileBase(t.row("1"))
+        t.m.pause("ext", "1")
+        assertEquals(listOf(base), system.stoppedBases.value)
+        t.m.delete("ext", "1")
+        assertEquals(listOf(base, base), system.stoppedBases.value)
+    }
+
+    @Test fun aRelayStopsWhatTheSystemFetchesDirectly() = runTest {
+        val scope = threads.scope()
+        val t = Env(scope = scope)
+        val system = FakeSystemDownloads().also { t.host.systemDownloads = it }
+        t.dao.upsert(item("1").toDownloadEntry(DownloadKind.MANUAL, false, null, 1).copy(retryAtMillis = t.now + 600_000))
+        t.m.start()
+        t.lib.prefs.set(relayRoutePref("ext"), RelayRoute.Through("peer"))
+        assertEquals(fileBase(t.row("1")), system.stoppedBases.await { it.isNotEmpty() }.first())
         scope.cancel()
     }
 
