@@ -84,6 +84,14 @@ class TelegramSourcesTest {
         assertEquals(emptyList(), graph.get<BuiltInSourceRegistry>().sources.first())
     }
 
+    /** #1769: what was saved from a channel is as sensitive after a sign-out as before it. */
+    @Test fun aSignOutLeavesTheRatingOfTheChannels() = signedIn(harbor.copy(audience = Audience.ADULT)) {
+        telegram.signOut()
+        val gate = graph.gatekeeper.contentGate().first()
+        assertEquals(Audience.ADULT, gate.creatorAudience(TELEGRAM_SOURCE, HARBOR.toString()))
+        assertEquals(ContentRating.EROTICA, gate.effective(TELEGRAM_SOURCE, null))
+    }
+
     @Test fun everyKindOfFileOpensAsWhatItIs() = signedIn {
         server.media = listOf(
             video(20), audio(19), file(18, "Tide.MKV"), file(17, "waves.flac"), file(16, "log.m4b"), file(15, "log.epub"), file(14, "log.cbz"),
