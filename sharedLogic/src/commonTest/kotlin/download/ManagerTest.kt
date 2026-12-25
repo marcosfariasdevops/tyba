@@ -21,6 +21,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Subscription
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TybaDatabase
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.toDownloadEntry
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.TunnelOnPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.EngineState
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.FakeEngine
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.PlaybackStats
@@ -29,6 +30,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.SeriesKey
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.seriesAudioPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.FakePeers
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.RelayRoute
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncOnPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.relayRoutePref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.tempDirectory
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.tempFile
@@ -366,6 +368,7 @@ class ManagerTest {
 
     @Test fun aBlockedRowWaitsForRelaysAndKeepsItsAttempts() = runTest {
         val t = Env(peers = FakePeers(emptyList()), resolve = { throw IOException("HTTP 403") })
+        t.lib.prefs.set(SyncOnPref, true)
         t.m.download(item("1"))
         t.m.holdRelayed()
         assertTrue(t.m.runNext())
@@ -376,13 +379,24 @@ class ManagerTest {
         assertEquals(1, t.row("1").attempts)
     }
 
-    @Test fun aBlockedRowOfASourceThatNeverUsesRelaysFails() = runTest {
-        val t = Env(peers = FakePeers(emptyList()), resolve = { throw IOException("HTTP 403") })
-        t.lib.prefs.set(relayRoutePref("ext"), RelayRoute.Off)
-        t.m.download(item("1"))
-        t.m.holdRelayed()
-        assertTrue(t.m.runNext())
-        assertEquals(1, t.row("1").attempts)
+    @Test fun aBlockedRowThatNoDeviceCanHelpFailsAndTheNextOneRuns() = runTest {
+        suspend fun check(what: String, source: String = "ext", setUp: suspend (Env) -> Unit) {
+            val t = Env(peers = FakePeers(emptyList()), resolve = { if (it.itemId == "1") throw IOException("HTTP 403") else Detail(Item("x", ContentType.VIDEO, "T", "u")) to Streams(listOf(prog("https://m/v.mp4"))) })
+            t.lib.prefs.set(SyncOnPref, true)
+            setUp(t)
+            t.m.download(item("1").copy(source = source))
+            t.now++
+            t.m.download(item("2").copy(source = source))
+            t.m.holdRelayed()
+            assertTrue(t.m.runNext(), what)
+            assertEquals(1, t.dao.get(source, "1")?.attempts, what)
+            assertTrue(t.m.runNext(), what)
+            assertEquals(DownloadStatus.DONE, t.dao.get(source, "2")?.status, what)
+        }
+        check("the route is off") { it.lib.prefs.set(relayRoutePref("ext"), RelayRoute.Off) }
+        check("sync is off") { it.lib.prefs.set(SyncOnPref, false) }
+        check("the tunnel is on") { it.lib.prefs.set(TunnelOnPref, true) }
+        check("a podcast", RSS_SOURCE) {}
     }
 
     @Test fun aQueueStartedWithoutRelaysStartsOnlyWhatNeedsNone() = runTest {
