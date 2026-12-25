@@ -271,7 +271,8 @@ private class LastKey<K : Any> {
  * list shows iff [selected] is null, else the detail; on two panes both show. Back, the system's or [ListDetailPane.back], calls
  * [onSelect] with null; on two panes only when [backOnTwoPanes]. [detail] gets the selection, or on one pane the last one while its pane
  * animates out; null only on two panes with nothing picked. Panes are tagged "$tag-list-pane", "$tag-detail-pane", "$tag-pane-handle";
- * [listWidth] and [anchors] size the list pane on two panes. With [cardGap], two panes are cards with edges of their own, that far apart on the chrome's colour.
+ * [listWidth] and [anchors] size the list pane on two panes. With [cardGap], two panes are cards with edges of their own, that far apart on the chrome's colour;
+ * with [listOnChrome] too, the list stands on that colour with no card, for rows that are cards themselves.
  */
 @OptIn(ExperimentalMaterial3AdaptiveApi::class, ExperimentalComposeUiApi::class)
 @Composable
@@ -285,6 +286,7 @@ fun <K : Any> ListDetail(
     info: WindowAdaptiveInfo = currentWindowAdaptiveInfoV2(),
     backOnTwoPanes: Boolean = false,
     cardGap: Dp? = null,
+    listOnChrome: Boolean = false,
     list: @Composable (ListDetailPane) -> Unit,
     detail: @Composable (key: K?, pane: ListDetailPane) -> Unit,
 ) {
@@ -295,7 +297,11 @@ fun <K : Any> ListDetail(
     val reach = if (twoPane) ((handle - directive.horizontalPartitionSpacerSize) / 2).coerceAtLeast(0.dp) else 0.dp
     // why: one card fills the pane the shell draws, so only two have edges; the surface stays, so a resize keeps what is in it
     val card = if (twoPane) MaterialTheme.shapes.large else RectangleShape
-    val paneCard: @Composable (@Composable () -> Unit) -> Unit = { content -> if (cardGap == null) content() else Surface(Modifier.fillMaxSize(), shape = card, content = content) }
+    val chrome = MaterialTheme.colorScheme.surfaceContainer
+    // why: one Surface for every width, whose shape and colour alone change, since another composable in its place would forget what the pane holds
+    val paneCard: @Composable (Boolean, @Composable () -> Unit) -> Unit = { onChrome, content ->
+        if (cardGap == null) content() else Surface(Modifier.fillMaxSize(), shape = if (onChrome) RectangleShape else card, color = if (onChrome) chrome else MaterialTheme.colorScheme.surface, content = content)
+    }
     val navigator = rememberListDetailPaneScaffoldNavigator<Nothing>(
         scaffoldDirective = directive,
         initialDestinationHistory = listOfNotNull(
@@ -327,16 +333,16 @@ fun <K : Any> ListDetail(
         scaffoldState = navigator.scaffoldState,
         listPane = {
             AnimatedPane(Modifier.testTag("$tag-list-pane").then(if (twoPane) Modifier.preferredWidth(listWidth) else Modifier)) {
-                paneCard { BoxWithConstraints(Modifier.fillMaxSize()) { list(ListDetailPane(maxWidth, twoPane, null, reach)) } }
+                paneCard(listOnChrome && twoPane) { BoxWithConstraints(Modifier.fillMaxSize()) { list(ListDetailPane(maxWidth, twoPane, null, reach)) } }
             }
         },
         detailPane = {
             AnimatedPane(Modifier.testTag("$tag-detail-pane")) {
-                paneCard { BoxWithConstraints(Modifier.fillMaxSize()) { detail(shown, ListDetailPane(maxWidth, twoPane, back, reach)) } }
+                paneCard(false) { BoxWithConstraints(Modifier.fillMaxSize()) { detail(shown, ListDetailPane(maxWidth, twoPane, back, reach)) } }
             }
         },
         paneExpansionState = expansion,
         paneExpansionDragHandle = { state -> PaneDragHandle(state, tag, handle) },
-        modifier = modifier.onSizeChanged { widthPx = it.width }.then(if (cardGap != null && twoPane) Modifier.background(MaterialTheme.colorScheme.surfaceContainer) else Modifier),
+        modifier = modifier.onSizeChanged { widthPx = it.width }.then(if (cardGap != null && twoPane) Modifier.background(chrome) else Modifier),
     )
 }

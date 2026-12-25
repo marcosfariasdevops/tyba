@@ -72,5 +72,6 @@ class SettingsGroupsTest : UiTest() {
             assertFalse(it.shownOn(desktop = false), it.id)
         }
         assertTrue(Setting.all.none { it.androidOnly && it.desktopOnly })
+        assertEquals(Setting.all.filter { !it.androidOnly && !it.desktopOnly }, Setting.all.filter { it.shownOn(desktop = false, ios = true) })
     }
 }

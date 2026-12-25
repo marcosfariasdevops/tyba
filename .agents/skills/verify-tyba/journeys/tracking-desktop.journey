@@ -34,7 +34,6 @@ shot dialog-watched
 click Save
 expect Watched
 click Library
-click Watched
 expect-card Fixture Show
 shot library-watched
 tag collection-more

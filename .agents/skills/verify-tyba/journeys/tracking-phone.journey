@@ -2,8 +2,7 @@
 size phone
 seed showcase
 click Library
-desc Back
-expect All works
+expect Audiobooks
 shot library-empty-lists
 click Browse
 click Fake Channel
@@ -36,7 +35,7 @@ shot dialog-watched
 click Save
 expect Watched
 click Library
-click Watched
+tag library-tile-WORKS
 expect-card Fixture Show
 shot library-watched
 tag collection-more

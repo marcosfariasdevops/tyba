@@ -91,7 +91,8 @@ internal fun extensionProofScreen(koin: Koin, traffic: ProofTraffic, ids: List<S
     }
 }
 
-private suspend fun prove(part: String, proof: suspend () -> Unit) {
+/** Runs [proof] and prints how it went, for the script that reads the lines. */
+internal suspend fun prove(part: String, proof: suspend () -> Unit) {
     val failure = refusalOf(proof)
     println(if (failure == null) "proof: passed=$part" else "proof: failed=$part ${failure.stackTraceToString()}")
 }

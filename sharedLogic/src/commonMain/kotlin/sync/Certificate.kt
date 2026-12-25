@@ -21,6 +21,9 @@ private const val LONG_LENGTH = 0x80
 // why: a year past this one does not fit UTCTime's two digits (RFC 5280, 4.1.2.5)
 private const val LAST_SHORT_YEAR = 2049
 
+/** A GeneralizedTime as RFC 5280 (4.1.2.5.2) writes it: to the second, in UTC. */
+private val FULL_TIME = Regex("""(\d{4})(\d{2})(\d{2})(\d{2})(\d{2})(\d{2})Z""")
+
 /** `ecdsa-with-SHA256`, as an AlgorithmIdentifier. */
 private val ECDSA_SHA256 = "300a06082a8648ce3d040302".hexToByteArray()
 
@@ -46,19 +49,45 @@ internal fun selfSignedCertificate(publicKey: ByteArray, serial: ByteArray, notB
 }
 
 /** The SubjectPublicKeyInfo in the X.509 certificate [certificate]; IllegalArgumentException when it is not one certificate, or its key is not an uncompressed P-256 one. */
-internal fun p256KeyOf(certificate: ByteArray): ByteArray {
+internal fun p256KeyOf(certificate: ByteArray): ByteArray = read(certificate).key
+
+/**
+ * Refuses [certificate] with IllegalArgumentException unless it is valid at [now] and its own P-256 key signed it with SHA256withECDSA, for a
+ * platform whose TLS leaves that check to the app. [verify] says whether a key (SubjectPublicKeyInfo) made the DER signature of the signed bytes.
+ */
+internal fun requireSelfSigned(certificate: ByteArray, now: Instant, verify: (key: ByteArray, signed: ByteArray, signature: ByteArray) -> Boolean) {
+    val read = read(certificate)
+    val validity = DerReader(read.validity).enter(SEQUENCE)
+    require(now >= validity.time()) { "not valid yet" }
+    require(now <= validity.time()) { "expired" }
+    validity.end()
+    require(read.algorithm.contentEquals(ECDSA_SHA256)) { "not signed with SHA256withECDSA" }
+    // why: the first octet of a bit string counts its unused bits, and a signature has none
+    val signature = DerReader(read.signature).content(BIT_STRING)
+    require(signature.isNotEmpty() && signature[0] == 0.toByte()) { "a signature of odd bits" }
+    require(verify(read.key, read.signed, signature.copyOfRange(1, signature.size))) { "not self-signed" }
+}
+
+/** The parts of a certificate that are read here, each with its tag and length. */
+private class Certificate(val signed: ByteArray, val algorithm: ByteArray, val signature: ByteArray, val validity: ByteArray, val key: ByteArray)
+
+private fun read(certificate: ByteArray): Certificate {
     val whole = DerReader(certificate)
     val parts = whole.enter(SEQUENCE)
     whole.end()
-    val signed = parts.enter(SEQUENCE)
-    parts.take(SEQUENCE)
-    parts.take(BIT_STRING)
+    val signed = parts.take(SEQUENCE)
+    val algorithm = parts.take(SEQUENCE)
+    val signature = parts.take(BIT_STRING)
     parts.end()
-    if (signed.tag() == VERSION) signed.take(VERSION)
-    signed.take(INTEGER)
-    // why: the algorithm, the issuer, the validity and the subject come between the serial number and the key
-    repeat(4) { signed.take(SEQUENCE) }
-    return signed.take(SEQUENCE).also(::requireP256)
+    val fields = DerReader(signed).enter(SEQUENCE)
+    if (fields.tag() == VERSION) fields.take(VERSION)
+    fields.take(INTEGER)
+    // why: the algorithm and the issuer come between the serial number and the validity
+    repeat(2) { fields.take(SEQUENCE) }
+    val validity = fields.take(SEQUENCE)
+    // why: the subject
+    fields.take(SEQUENCE)
+    return Certificate(signed, algorithm, signature, validity, fields.take(SEQUENCE).also(::requireP256))
 }
 
 private fun requireP256(publicKey: ByteArray) = require(publicKey.size == P256_PREFIX.size + P256_POINT_SIZE && P256_PREFIX.indices.all { publicKey[it] == P256_PREFIX[it] }) { "not an uncompressed P-256 public key" }
@@ -102,6 +131,22 @@ private class DerReader(private val bytes: ByteArray, private var at: Int = 0, p
     fun enter(tag: Int): DerReader {
         val body = skip(tag)
         return DerReader(bytes, body, at)
+    }
+
+    /** What is inside the next value, which must have [tag]. */
+    fun content(tag: Int): ByteArray {
+        val body = skip(tag)
+        return bytes.copyOfRange(body, at)
+    }
+
+    /** The next value, which must be a time as [derTime] writes it. */
+    fun time(): Instant {
+        val short = tag() == UTC_TIME
+        val text = content(if (short) UTC_TIME else GENERALIZED_TIME).decodeToString()
+        // why: RFC 5280 (4.1.2.5.1) puts the two digits of a year below 50 in this century, the others in the last
+        val full = if (!short) text else (if (text < "50") "20" else "19") + text
+        val (year, month, day, hour, minute, second) = requireNotNull(FULL_TIME.matchEntire(full)) { "a time that is not one" }.destructured
+        return Instant.parse("$year-$month-${day}T$hour:$minute:${second}Z")
     }
 
     fun end() = require(at == end) { "more after the end" }

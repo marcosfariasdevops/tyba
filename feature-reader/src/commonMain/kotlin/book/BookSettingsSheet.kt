@@ -122,6 +122,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.reader.VolumeKeysPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefStore
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.IconAction
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalDesktop
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.Setting
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Spacing
 import io.gitlab.marcosfariasdev.tyba.sharedui.reader.PanelSettings
 import io.gitlab.marcosfariasdev.tyba.sharedui.reader.ReaderPanel
@@ -278,7 +279,7 @@ fun BookSettingsSheet(
                         onShowZones()
                         close {}
                     }
-                    if (!LocalDesktop.current) {
+                    if (Setting.readerVolumeKeys.shownOn(LocalDesktop.current)) {
                         WorkChoice(prefs, item, VolumeKeysPref, CoreRes.string.reader_volume_keys, CoreRes.string.reader_volume_keys_hint, VolumeKeys.entries) { it.label }
                         WorkChoice(prefs, item, ReaderOrientationPref, CoreRes.string.reader_orientation, CoreRes.string.reader_orientation_hint, ReaderOrientation.entries) { it.label }
                     }

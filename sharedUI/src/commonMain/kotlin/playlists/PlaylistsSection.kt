@@ -160,11 +160,11 @@ import kotlin.random.Random
 
 /**
  * Library › Playlists (docs/ui.md): the playlists grid with its folders, an open playlist, the dialogs over them and the smart playlist editor. Its state is [viewModel]'s;
- * an item, Play all and Continue play through [onPlay].
+ * an item, Play all and Continue play through [onPlay]. A page that opens its own playlists here names them with [key].
  */
 @OptIn(ExperimentalComposeUiApi::class)
 @Composable
-internal fun PlaylistsScreen(onPlay: (PlayItem) -> Unit, width: Dp, bar: SectionBar, viewModel: PlaylistsViewModel = koinViewModel()) {
+internal fun PlaylistsScreen(onPlay: (PlayItem) -> Unit, width: Dp, bar: SectionBar, key: String? = null, viewModel: PlaylistsViewModel = koinViewModel(key = key)) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     // why: null until the first query answers, so the first frame is a skeleton
     val summaries = state.playlists

@@ -14,6 +14,7 @@ import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsOff
+import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.getBoundsInRoot
@@ -120,7 +121,7 @@ class FeedHighlightsTest : UiTest() {
     private fun ComposeUiTest.awaitScope(shown: String, hidden: String) {
         waitUntilAtLeastOneExists(hasTestTag("feed-inbox-group-publisher/rss/$shown"))
         waitUntil { onAllNodes(hasTestTag("feed-inbox-group-publisher/rss/$hidden")).fetchSemanticsNodes().isEmpty() }
-        onNodeWithTag("feed-mode-inbox").assertIsSelected()
+        onNodeWithTag("feed-mode-inbox").assertIsOn()
     }
 
     @Test fun tappingACardOpensTheInboxOnItsWorkAndBackReturns() = runComposeUiTest(500, 900) {
@@ -141,7 +142,7 @@ class FeedHighlightsTest : UiTest() {
         waitUntilAtLeastOneExists(hasTestTag("feed-highlight-work-rss-weekly"))
         onNodeWithTag("feed-media-all").assertIsSelected()
         onNodeWithTag("feed-media-custom").assertDoesNotExist()
-        onNodeWithTag("feed-mode-recent").assertIsSelected()
+        onNodeWithTag("feed-mode-recent").assertIsOn()
         waitUntilAtLeastOneExists(hasContentDescription("Hourly upload", substring = true))
     }
 
@@ -202,7 +203,7 @@ class FeedHighlightsTest : UiTest() {
         onNodeWithTag("feed-highlights-inbox").performClick()
 
         listOf("hourly", "weekly", "pod").forEach { waitUntilAtLeastOneExists(hasTestTag("feed-inbox-group-publisher/rss/$it")) }
-        onNodeWithTag("feed-mode-inbox").assertIsSelected()
+        onNodeWithTag("feed-mode-inbox").assertIsOn()
     }
 
     @Test fun closingThePaneHidesItUntilTheOverflowBringsItBack() = runComposeUiTest(1300, 900) {

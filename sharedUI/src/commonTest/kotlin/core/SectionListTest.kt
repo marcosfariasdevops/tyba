@@ -74,15 +74,21 @@ class SectionListTest : UiTest() {
         return text.lineCount
     }
 
-    @Test fun aNameOfOneLineKeepsTheHeightOfTheTarget() = runComposeUiTest(400, 400) {
-        setContent { Column(Modifier.width(320.dp)) { SectionItem("Rede", Icons.Outlined.Devices, true, {}) } }
-        onNode(hasText("Rede") and isSelectable()).assertHeightIsEqualTo(48.dp)
+    @Test fun aRowIsAsTallAsMaterialsListItem() = runComposeUiTest(400, 400) {
+        setContent {
+            Column(Modifier.width(344.dp)) {
+                SectionItem("Rede", Icons.Outlined.Devices, true, {}, count = 3)
+                SectionItem("Tela", Icons.Outlined.Devices, false, {}, supporting = "Tema")
+            }
+        }
+        onNode(hasText("Rede") and hasText("3") and isSelectable()).assertHeightIsEqualTo(56.dp)
+        onNode(hasText("Tela") and hasText("Tema") and isSelectable()).assertHeightIsEqualTo(72.dp)
     }
 
     @Test fun theItemsOfAGroupAreSplitByTheSegmentedGap() = runComposeUiTest(400, 400) {
         setContent {
             Column(Modifier.width(320.dp)) {
-                SectionGroup(label = "Dados") {
+                SectionGroup(SectionTone.PRIMARY, label = "Dados") {
                     SectionItem("Rede", Icons.Outlined.Devices, true, {})
                     SectionItem("Tela", Icons.Outlined.Devices, false, {})
                 }

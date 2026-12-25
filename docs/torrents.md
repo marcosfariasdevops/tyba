@@ -4,11 +4,11 @@ How Tyba opens, plays, downloads and shares a torrent the person brings as a mag
 
 ## Adding a torrent
 
-- Library › Torrents lists the torrents the person added, above Downloads. While torrents are off it says what others can see and turns them on. A device without an engine has no such section.
+- Library › Torrents stands last under Media, with how many torrents the person added, and lists them. While torrents are off it says what others can see and turns them on. A device without an engine has no such section.
 - *Add torrent* takes a magnet link of up to 64 KiB or a `.torrent` file of up to 10 MB. Nothing connects until the torrent's page opens.
 - A magnet link submitted in the search of the Feed or of Browse opens *Add torrent*. No source sees it, and it is not kept among past searches.
 - A link or a file from another app opens *Add torrent* filled in, after the app lock ([ADR 0012](adr/0012-app-lock-gates-ui.md)). Adding it is the person's own tap. Android takes `magnet:` links and `application/x-bittorrent` files; the Flatpak registers both.
-- On desktop an app that is already open gets the link over the socket `open.sock` in its data directory, and the second one closes. One started with nothing to open stays, and keeps the data of its torrents in a folder of its own, so neither deletes what the other plays. Once that one is closed the next start deletes its folder, and a download it had not finished is fetched again.
+- On desktop an app that is already open gets the link over the socket `open.sock` in its data directory, and the second one closes. One started with nothing to open stays, and keeps the data of its torrents in a folder of its own, so neither deletes what the other plays. Once that one is closed, the next start with no other app open deletes its folder, and a download it had not finished is fetched again.
 - A torrent's page is the page of a work: seasons are its sections and files are its entries, in the order their names give. Other files are listed below them. It has no Follow, and its seasons cannot be rearranged. *Add to library* saves it like any work.
 - A torrent brings no cover, so the first of its videos to play past a tenth of its length, or five minutes, gives a frame (`TorrentCovers`), taken from the screen and kept on the device as its cover. It never replaces a cover the person chose, does not come back once reset, and goes when the torrent is removed.
 - The page asks for the file list when it opens. After two minutes without anyone it says so and offers to try again; the torrent stays in the list.
