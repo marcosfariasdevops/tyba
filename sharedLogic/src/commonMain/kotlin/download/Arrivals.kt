@@ -60,10 +60,10 @@ public class Arrivals(private val resolve: (base: String, reference: String) -> 
         firstLoss = firstLoss ?: IOException("a part of the media did not arrive: $host $why")
     }
 
-    /** The address without its query and without the segment number, the last one in its file name. */
+    /** The address without the segment number, the last one in its file name. The query stays, since it may be all that tells two tracks apart. */
     private fun track(url: String): String {
         val path = url.substringBefore('?')
         val name = path.substringAfterLast('/')
-        return path.removeSuffix(name) + LAST_NUMBER.replace(name.substringBeforeLast('.'), "")
+        return path.removeSuffix(name) + LAST_NUMBER.replace(name.substringBeforeLast('.'), "") + url.removePrefix(path)
     }
 }
