@@ -18,6 +18,8 @@ import time
 MIB = 1024 * 1024
 WHOLE_MIB = 512
 SLOW_MIB = 30
+# how long the two files last
+SECONDS = 2.06
 MASTER = """#EXTM3U
 #EXT-X-VERSION:7
 #EXT-X-MEDIA:TYPE=AUDIO,GROUP-ID="a",NAME="a",DEFAULT=YES,URI="audio.m3u8"
@@ -49,10 +51,10 @@ def fragments(data):
 
 def playlist(name, data, hole=False):
     header, found = fragments(data)
-    # why: the exact lengths do not matter to FFmpeg, which takes the times from the fragments
+    # why: a player takes the times from the fragments, but the whole length from the sum of these
     lines = ["#EXTM3U", "#EXT-X-VERSION:7", "#EXT-X-TARGETDURATION:1", "#EXT-X-PLAYLIST-TYPE:VOD", f'#EXT-X-MAP:URI="{name}",BYTERANGE="{header}@0"']
     for number, (start, end) in enumerate(found):
-        lines += ["#EXTINF:0.3,"]
+        lines += [f"#EXTINF:{SECONDS / len(found):.4f},"]
         lines += ["gone.mp4"] if hole and number == 2 else [f"#EXT-X-BYTERANGE:{end - start}@{start}", name]
     return "\n".join([*lines, "#EXT-X-ENDLIST", ""]).encode()
 
