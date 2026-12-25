@@ -9,6 +9,7 @@ import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isEnabled
 import androidx.compose.ui.test.isSelected
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.waitUntilAtLeastOneExists
@@ -120,6 +121,8 @@ class LocalBookUiTest : UiTest() {
         open(lib, hash)
         waitFor(hasContentDescription("More options"))
         onNode(hasContentDescription("More options")).performClick()
+        // why: the item is there before the work is loaded, and enabled only after it
+        waitFor(hasText("Remove from this device") and isEnabled())
         onNode(hasText("Remove from this device")).performClick()
         waitFor(hasText("Remove the file of", substring = true))
         assertTrue(lib.localBooks.hasCopy(hash), "nothing is deleted before the user confirms")
