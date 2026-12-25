@@ -23,13 +23,14 @@ internal class ArtifactFetcher(private val http: HttpClient, private val host: D
         dir: Path,
         base: String,
         language: String,
-        http: HttpClient = this.http,
+        files: FileFetch = FileFetch(http),
+        subtitles: HttpClient = http,
         onProgress: (done: Long, total: Long?) -> Unit,
     ): Artifact {
         val part = dir / "$base.part"
         val ext = when (choice) {
             is DownloadChoice.Single -> {
-                fetchTo(http, choice.stream.url, streams.playerHeaders, part, onProgress = onProgress)
+                files.to(part, choice.stream.url, streams.playerHeaders, onProgress)
                 fileExtension(choice.stream)
             }
 
@@ -40,12 +41,12 @@ internal class ArtifactFetcher(private val http: HttpClient, private val host: D
                 var vt: Long? = null
                 var ad = 0L
                 var at: Long? = null
-                fetchTo(http, choice.video.url, streams.playerHeaders, v) { d, t ->
+                files.to(v, choice.video.url, streams.playerHeaders) { d, t ->
                     vd = d
                     vt = t
                     onProgress(vd + ad, vt?.let { x -> at?.let { x + it } })
                 }
-                fetchTo(http, choice.audio.url, streams.playerHeaders, a) { d, t ->
+                files.to(a, choice.audio.url, streams.playerHeaders) { d, t ->
                     ad = d
                     at = t
                     onProgress(vd + ad, vt?.let { x -> at?.let { x + it } })
@@ -71,7 +72,7 @@ internal class ArtifactFetcher(private val http: HttpClient, private val host: D
                 val sub = dir / "$base.$lang.sub.part"
                 sub.deleteQuietly()
                 totalFile(sub).deleteQuietly()
-                fetchTo(http, s.url, streams.playerHeaders, sub)
+                fetchTo(subtitles, s.url, streams.playerHeaders, sub)
                 // shortcut: a 10 MiB cap, no streaming; real subtitles are far smaller
                 if (sub.size() > 10L shl 20) {
                     sub.deleteQuietly()

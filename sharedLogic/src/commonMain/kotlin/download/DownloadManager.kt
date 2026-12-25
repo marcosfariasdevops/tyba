@@ -17,6 +17,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.openEpubPackage
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.DeviceState
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.isFatal
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.runCatchingContained
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.runCatchingExceptions
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.crash.CrashReports
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.DownloadEntry
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.DownloadKind
@@ -50,8 +51,10 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.series.openable
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefStore
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.stream.StreamRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.RelayContext
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.RelayProxy
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SourceRelay
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.ThisDevice
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.relayRoutePref
 import io.ktor.client.HttpClient
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
@@ -70,6 +73,7 @@ import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -111,7 +115,7 @@ public class DownloadManager(
     internal val resolve: suspend (PlayItem) -> Pair<Detail?, Streams> = { streamRepository.resolveMedia(it, forDownload = true).let { r -> r.detail to r.streams } },
     // why: tests replace it
     internal val pages: suspend (PlayItem) -> Pages = { seriesRepository.chapterPages(it.source, it.itemId, forDownload = true) },
-) {
+) : DownloadQueue {
     private val dao get() = db.downloads()
     private val store = DownloadStore(prefs, host)
     private val fetcher = ArtifactFetcher(http, host)
@@ -124,6 +128,9 @@ public class DownloadManager(
 
     /** True while [moveTo] runs; nothing is claimed meanwhile. Guarded by [lock]. */
     private var moving = false
+
+    /** True between [hold] and [goOn]; nothing is claimed meanwhile. Guarded by [lock]. */
+    private var held = false
     private val _busy = MutableStateFlow(false)
 
     public fun downloads(): Flow<List<DownloadEntry>> = gatekeeper.gated(dao.observe())
@@ -142,7 +149,7 @@ public class DownloadManager(
      * True while a row runs or is queued, also waiting for its retry, but not an archive waiting for Wi-Fi (that one starts on a
      * network change, which makes it RUNNING); keeps the Android worker, and its notification, alive.
      */
-    public fun pending(): Flow<Boolean> = combine(dao.observeActive().distinctUntilChanged(), prefs.pref(ArchiveWifiOnlyPref)) { rows, wifiOnly ->
+    override fun pending(): Flow<Boolean> = combine(dao.observeActive().distinctUntilChanged(), prefs.pref(ArchiveWifiOnlyPref)) { rows, wifiOnly ->
         rows.any { it.status == DownloadStatus.RUNNING || (it.status == DownloadStatus.QUEUED && !(it.kind == DownloadKind.ARCHIVE && wifiOnly && !host.unmetered())) }
     }.distinctUntilChanged()
 
@@ -264,6 +271,7 @@ public class DownloadManager(
     public suspend fun pause(source: String, itemId: String) {
         if (dao.pause(source, itemId) == 0) return
         lock.withLock { running[downloadKey(source, itemId)] }?.cancel()
+        dao.get(source, itemId)?.let { stopSystem(it) }
     }
 
     /** Resume, Retry and "Download again" (PAUSED, FAILED, MISSING -> QUEUED, attempts reset). */
@@ -284,10 +292,28 @@ public class DownloadManager(
         removeRow(source, itemId, keepFinished)?.let { rememberRemoved(listOf(it)) }
     }
 
+    /** Stops what the system fetches for [e], also what no job here waits for since an earlier run of the app asked for it. */
+    private suspend fun stopSystem(e: DownloadEntry) {
+        host.systemDownloads?.stopAll(fileBase(e))
+    }
+
+    /** Stops what the system fetches directly for a source as soon as that source goes through a relay. */
+    private suspend fun followRoutes() {
+        if (host.systemDownloads == null) return
+        dao.observeStates().map { rows -> rows.filter { it.status != DownloadStatus.DONE }.map { it.source }.toSet() }.distinctUntilChanged().collectLatest { sources ->
+            sources.map { source -> prefs.pref(relayRoutePref(source)).map { source } }.merge().collect { source ->
+                if (!isDirect(source)) dao.list().filter { it.source == source && it.status != DownloadStatus.DONE }.forEach { stopSystem(it) }
+            }
+        }
+    }
+
+    private suspend fun isDirect(source: String): Boolean = runCatchingExceptions { sourceRelay.peerFor(source) == null }.getOrDefault(false)
+
     private suspend fun removeRow(source: String, itemId: String, keepFinished: Boolean): RemovedDownload? {
         lock.withLock { running[downloadKey(source, itemId)] }?.cancelAndJoin()
         val e = dao.get(source, itemId) ?: return null
         if (keepFinished && e.status == DownloadStatus.DONE) return null
+        stopSystem(e)
         store.deleteFiles(e, fileBase(e))
         dao.delete(source, itemId)
         return RemovedDownload(source, itemId, e.title, e.creatorName, clock())
@@ -318,6 +344,7 @@ public class DownloadManager(
             for (e in rows) {
                 if (e.status == DownloadStatus.DONE) continue
                 if (e.status == DownloadStatus.RUNNING) dao.upsert(e.copy(status = DownloadStatus.QUEUED))
+                stopSystem(e)
                 // why: only what a new start can do without; a file found again (an SD card put back) stays until its replacement is there
                 store.deletePartials(fileBase(e))
             }
@@ -354,6 +381,7 @@ public class DownloadManager(
             }
             launch { db.feed().observeAlwaysArchive().collect { queueAlwaysArchive(it) } }
             launch { followReading() }
+            launch { followRoutes() }
             while (true) {
                 while (true) {
                     val e = claim(MAX_PARALLEL_DOWNLOADS) ?: break
@@ -373,6 +401,29 @@ public class DownloadManager(
         }
     }
 
+    /**
+     * Stops cleanly before the system suspends the app: what runs goes back to the queue with its partial files and no failed attempt, and
+     * nothing starts until [goOn]. What the system fetches ([SystemDownloads]) goes on.
+     */
+    override suspend fun hold() {
+        val jobs = lock.withLock {
+            held = true
+            running.toMap()
+        }
+        val stopped = dao.list().filter { it.status == DownloadStatus.RUNNING && host.systemDownloads?.isFetching(fileBase(it)) != true }
+        stopped.forEach { jobs[it.key]?.cancelAndJoin() }
+        // why: conditional, so one that finished or was paused meanwhile keeps what it became
+        stopped.forEach { dao.requeueIfRunning(it.source, it.itemId, it.attempts, 0) }
+        // why: a row that was being claimed had no job yet, and one that starts now ends at once
+        lock.withLock { stopped.mapNotNull { running[it.key] } }.forEach { it.cancelAndJoin() }
+    }
+
+    /** Lets the queue run again after [hold]. */
+    override suspend fun goOn() {
+        lock.withLock { held = false }
+        kick()
+    }
+
     /** Re-check the queue now (new row, network change). */
     public fun kick() {
         kicks.trySend(Unit)
@@ -390,7 +441,7 @@ public class DownloadManager(
 
     /** Marks the oldest runnable row RUNNING and registers it, or null. [limit]: free slots required (null for inline runs). */
     private suspend fun claim(limit: Int?): DownloadEntry? = lock.withLock {
-        if (moving || (limit != null && running.size >= limit)) return null
+        if (moving || held || (limit != null && running.size >= limit)) return null
         val wifiOnly = prefs.pref(ArchiveWifiOnlyPref).first()
         val now = clock()
         for (e in dao.runnable(now)) {
@@ -454,7 +505,7 @@ public class DownloadManager(
             }
             val relay = sourceRelay.proxyFor(e.source)
             // why: the manifest fetcher may dial outside the app's clients (ffmpeg), so it reads the relay from the context
-            val art = withContext(RelayContext(relay)) { fetcher.fetch(choice, streams, e.audioOnly, dir, base, systemLanguage(), relay?.http ?: http, ::report) }
+            val art = withContext(RelayContext(relay)) { fetcher.fetch(choice, streams, e.audioOnly, dir, base, systemLanguage(), filesOf(e, relay), relay?.http ?: http, ::report) }
             val file = art.file
             // why: one conditional write, so a pause between a read and the write cannot be overwritten with DONE
             if (dao.completeIfRunning(e.source, e.itemId, file.toString(), file.size(), clock(), encodeDetail(detail), encodeSubtitles(art.subtitles)) == 0) {
@@ -474,6 +525,14 @@ public class DownloadManager(
             if (t.isFatal()) throw t
         }
     }
+
+    private suspend fun filesOf(e: DownloadEntry, relay: RelayProxy?): FileFetch = FileFetch(
+        relay?.http ?: http,
+        host.systemDownloads,
+        relayed = relay != null,
+        unmeteredOnly = e.kind == DownloadKind.ARCHIVE && prefs.prefValue(ArchiveWifiOnlyPref),
+        isDirect = { isDirect(e.source) },
+    )
 
     private suspend fun recordFailedAttempt(e: DownloadEntry, t: Throwable) {
         val row = dao.get(e.source, e.itemId)?.takeIf { it.status == DownloadStatus.RUNNING } ?: return
@@ -547,7 +606,7 @@ public class DownloadManager(
                     return
                 }
                 // why: the manifest fetcher may dial outside the app's clients (ffmpeg), so it reads the relay from the context; bytes go unreported because the bar counts chapters (pagesDone) on purpose, the book's byte total being unknown up front
-                val art = withContext(RelayContext(relay)) { fetcher.fetch(choice, streams, true, temp, chapterFileBase(i, count), systemLanguage(), relay?.http ?: http) { _, _ -> } }
+                val art = withContext(RelayContext(relay)) { fetcher.fetch(choice, streams, true, temp, chapterFileBase(i, count), systemLanguage(), FileFetch(relay?.http ?: http), relay?.http ?: http) { _, _ -> } }
                 dao.setPages(e.source, e.itemId, ++done, count)
                 art.file.name
             }

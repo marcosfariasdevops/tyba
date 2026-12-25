@@ -27,9 +27,12 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.PlaybackStats
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.PlayerController
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.SeriesKey
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.seriesAudioPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.RelayRoute
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.relayRoutePref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.tempDirectory
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.tempFile
 import io.gitlab.marcosfariasdev.tyba.testing.FakeDownloadHost
+import io.gitlab.marcosfariasdev.tyba.testing.FakeSystemDownloads
 import io.gitlab.marcosfariasdev.tyba.testing.TestGraph
 import io.gitlab.marcosfariasdev.tyba.testing.TestThreads
 import io.ktor.client.HttpClient
@@ -38,6 +41,8 @@ import io.ktor.client.engine.mock.respond
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.headersOf
+import io.ktor.utils.io.ByteChannel
+import io.ktor.utils.io.ByteReadChannel
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.SupervisorJob
@@ -79,6 +84,10 @@ private class Env(manifests: Boolean = false, scope: CoroutineScope? = null, res
     val host = fakeHost(dir, manifests)
     val requests = mutableListOf<Pair<String, String?>>()
     var status = HttpStatusCode.OK
+
+    /** A server that announces a file and sends none of it. */
+    var stalled = false
+    val answered = CompletableDeferred<Unit>()
     val bodies = mutableMapOf<String, ByteArray>()
     var streams = Streams(listOf(prog("https://m/v.mp4")), playerHeaders = mapOf("Referer" to "r"))
     val detail = Detail(Item("x", ContentType.VIDEO, "T", "u"), description = "d")
@@ -90,7 +99,8 @@ private class Env(manifests: Boolean = false, scope: CoroutineScope? = null, res
                 respond("", status)
             } else {
                 val b = bodies[u] ?: u.encodeToByteArray()
-                respond(b, HttpStatusCode.OK, headersOf(HttpHeaders.ContentLength, b.size.toString()))
+                answered.complete(Unit)
+                respond(if (stalled) ByteChannel() else ByteReadChannel(b), HttpStatusCode.OK, headersOf(HttpHeaders.ContentLength, b.size.toString()))
             }
         },
     )
@@ -255,6 +265,79 @@ class ManagerTest {
         val r = t.row("1")
         assertEquals(DownloadStatus.RUNNING, r.status)
         assertEquals(0, r.attempts)
+    }
+
+    @Test fun holdPutsWhatRunsBackAndStartsNothingUntilGoOn() = runTest {
+        val reached = CompletableDeferred<Unit>()
+        val scope = threads.scope()
+        var stuck = true
+        val done = prog("https://m/v.mp4")
+        val t = Env(scope = scope, resolve = {
+            if (stuck) {
+                reached.complete(Unit)
+                awaitCancellation()
+            }
+            Detail(Item("x", ContentType.VIDEO, "T", "u")) to Streams(listOf(done))
+        })
+        t.m.start()
+        t.m.download(item("1"))
+        threads.run { withTimeout(10_000) { reached.await() } }
+        t.m.hold()
+        val r = t.row("1")
+        assertEquals(DownloadStatus.QUEUED, r.status)
+        assertEquals(0, r.attempts)
+        assertFalse(t.m.runNext())
+        stuck = false
+        t.m.goOn()
+        t.dao.observe().await { rows -> rows.single().status == DownloadStatus.DONE }
+        scope.cancel()
+    }
+
+    @Test fun holdLeavesWhatTheSystemFetches() = runTest {
+        val finish = CompletableDeferred<Unit>()
+        val scope = threads.scope()
+        val t = Env(scope = scope)
+        val system = FakeSystemDownloads {
+            finish.await()
+            it.part.writeBytes(ByteArray(1000))
+            true
+        }
+        t.host.systemDownloads = system
+        t.bodies["https://m/v.mp4"] = ByteArray(1000)
+        t.stalled = true
+        t.streams = t.streams.copy(playerHeaders = emptyMap())
+        t.m.start()
+        t.m.download(item("1"))
+        threads.run { withTimeout(10_000) { t.answered.await() } }
+        system.wanted.value = HandOver.BEGUN
+        system.asked.await { it.isNotEmpty() }
+        t.m.hold()
+        assertEquals(DownloadStatus.RUNNING, t.row("1").status)
+        finish.complete(Unit)
+        t.dao.observe().await { rows -> rows.single().status == DownloadStatus.DONE }
+        scope.cancel()
+    }
+
+    @Test fun pauseAndDeleteStopWhatAnEarlierRunLeftToTheSystem() = runTest {
+        val t = Env()
+        val system = FakeSystemDownloads().also { t.host.systemDownloads = it }
+        t.m.download(item("1"))
+        val base = fileBase(t.row("1"))
+        t.m.pause("ext", "1")
+        assertEquals(listOf(base), system.stoppedBases.value)
+        t.m.delete("ext", "1")
+        assertEquals(listOf(base, base), system.stoppedBases.value)
+    }
+
+    @Test fun aRelayStopsWhatTheSystemFetchesDirectly() = runTest {
+        val scope = threads.scope()
+        val t = Env(scope = scope)
+        val system = FakeSystemDownloads().also { t.host.systemDownloads = it }
+        t.dao.upsert(item("1").toDownloadEntry(DownloadKind.MANUAL, false, null, 1).copy(retryAtMillis = t.now + 600_000))
+        t.m.start()
+        t.lib.prefs.set(relayRoutePref("ext"), RelayRoute.Through("peer"))
+        assertEquals(fileBase(t.row("1")), system.stoppedBases.await { it.isNotEmpty() }.first())
+        scope.cancel()
     }
 
     @Test fun pauseResume() = runTest {

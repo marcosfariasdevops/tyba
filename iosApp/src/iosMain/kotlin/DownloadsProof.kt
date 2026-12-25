@@ -10,6 +10,8 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.StreamKind
 import io.gitlab.marcosfariasdev.tyba.ios.player.IosPlayerPlatform
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.diagnostics.heapProbe
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.DownloadHost
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.RestOfFile
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.SystemDownloads
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.AppNetwork
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.MediaSource
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.PlayerEngine
@@ -18,6 +20,7 @@ import io.ktor.client.statement.bodyAsChannel
 import io.ktor.utils.io.readFully
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
@@ -34,12 +37,14 @@ import platform.UIKit.UIViewController
 import kotlin.experimental.ExperimentalNativeApi
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
+import kotlin.time.TimeSource
 
 /** How long the two files of the proof last, in milliseconds. */
 private val WHOLE = 2_000L..2_150L
 
 private const val PIECE_BYTES = 1024 * 1024
 private const val WHOLE_MEBIBYTES = 512
+private const val SLOW_MEBIBYTES = 30
 
 /** How much memory the app may take, in mebibytes, while nobody reads a body, and while it reads one as fast as it can. */
 private const val MOST_STALLED = 48L
@@ -79,6 +84,7 @@ internal fun downloadsProofScreen(koin: Koin, media: DownloadsProofMedia): UIVie
             }
             prove("playlist-hole") { proveHole(host, media.server + "/hole.m3u8", out) }
             prove("whole") { proveBounded(koin.get(), media.server + "/whole") }
+            prove("off-screen") { proveOffScreen(checkNotNull(host.systemDownloads), media.server + "/slow") }
             println("proof: done")
         }
     }
@@ -159,6 +165,29 @@ private suspend fun proveBounded(network: AppNetwork, url: String) = network.htt
         check(stalled < MOST_STALLED) { "it held $stalled MiB while it waited" }
         check(most < MOST_HELD) { "it held $most MiB" }
     }
+}
+
+/** iOS fetches the rest of a file while the script has another app on the screen, and this one suspended. */
+private suspend fun proveOffScreen(system: SystemDownloads, url: String) {
+    val part = dataDir() / "slow.part"
+    val start = ByteArray(PIECE_BYTES)
+    // why: what the downloader leaves of a file that it began: its first bytes, and its size beside them
+    FileSystem.SYSTEM.write(part) { write(start) }
+    FileSystem.SYSTEM.write("$part.total".toPath()) { writeUtf8("${SLOW_MEBIBYTES * PIECE_BYTES}") }
+    val left = TimeSource.Monotonic.markNow()
+    val whole = coroutineScope {
+        val rest = async { system.fetch(RestOfFile(url, emptyMap(), part, unmeteredOnly = false)) { _, _ -> } }
+        launch {
+            delay(STALL)
+            println("proof: leaving")
+        }
+        withTimeout(3.minutes) { rest.await() }
+    }
+    val bytes = FileSystem.SYSTEM.read(part) { readByteArray() }
+    println("proof: iOS fetched the rest of ${bytes.size} bytes, and the app had it after ${left.elapsedNow()}")
+    check(whole) { "iOS did not take it" }
+    check(bytes.size == SLOW_MEBIBYTES * PIECE_BYTES) { "it holds ${bytes.size} bytes" }
+    check(bytes.indices.all { bytes[it] == (it / PIECE_BYTES).toByte() }) { "its bytes are not those of the file" }
 }
 
 private fun residentMebibytes(): Long = checkNotNull(heapProbe().read()["rss"]) / 1024
