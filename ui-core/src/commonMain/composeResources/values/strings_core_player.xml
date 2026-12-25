@@ -14,4 +14,5 @@
     <string name="queue_removed">Removed from queue</string>
     <string name="queue_now_playing">Now playing</string>
     <string name="queue_clear_played">Clear played</string>
+    <string name="screenshot_photos">Photos</string>
 </resources>

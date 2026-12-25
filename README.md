@@ -60,7 +60,7 @@ You can also install directly from [GitHub Releases](https://github.com/marcosfa
 
 Download `tyba-<version>-ios.ipa` from [GitHub Releases](https://github.com/marcosfariasdevops/tyba/releases) and install it from a computer. The file is unsigned, so use a tool that signs it with your own Apple account, such as [iloader](https://github.com/nab138/iloader). Tyba is not on the App Store. With a free Apple account the signature lasts 7 days, and installing again renews it.
 
-Some features are not on iOS yet, such as picture-in-picture: [Platforms](docs/platforms.md) lists them.
+Some features are not on iOS yet: [Platforms](docs/platforms.md) lists them.
 
 ### Desktop
 
@@ -100,7 +100,7 @@ Some features are not on iOS yet, such as picture-in-picture: [Platforms](docs/p
 | Player | Skip segments | SponsorBlock and AniSkip, plus segments from extensions |
 | | Titles and ratings | DeArrow titles and thumbnails, Return YouTube Dislike counts |
 | | Controls | Chapters, seek-bar frame previews, speed from 0.25× to 3×, A–B loop, volume boost to 200%, touch gestures, keyboard shortcuts |
-| | Queue and background | A persistent queue, background audio, picture-in-picture on Android; the player is Media3 on Android and libmpv on desktop |
+| | Queue and background | A persistent queue, background audio, picture-in-picture on Android and iOS; the player is Media3 on Android and libmpv on desktop |
 | Downloads | Offline downloads | Videos, comic chapters, books and audiobooks, with the downloader built in |
 | | Archive as you go | Optional: saves what you watch, with a size cap, rules by source and type, and never evicts pinned items |
 | Sync | Direct device sync | Subscriptions, history, progress, playlists, queue and extensions between your devices over LAN, QR pairing or VPN, with no server, no account and no telemetry |

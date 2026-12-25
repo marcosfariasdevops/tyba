@@ -1,5 +1,6 @@
-The iOS app of Tyba (GPL-3.0-or-later) contains these libraries, unchanged, as scripts/ios/libmpv.sh fetches them. The build scripts and the
-patches are at https://github.com/mpvkit/MPVKit (tag 1.1.1, LGPL-3.0) and the *-build repositories beside it.
+The iOS app of Tyba (GPL-3.0-or-later) contains these libraries, as scripts/ios/libmpv.sh fetches them. The build scripts and the patches are
+at https://github.com/mpvkit/MPVKit (tag 1.1.1, LGPL-3.0) and the *-build repositories beside it. They are unchanged but for FFmpeg's
+libavfilter, as the note under the list says.
 
 mpv 0.42.0, built without GPL parts      LGPL-2.1-or-later                  https://github.com/mpv-player/mpv
 FFmpeg n9.1, built without GPL parts     LGPL-3.0-or-later                  https://github.com/FFmpeg/FFmpeg
@@ -21,3 +22,9 @@ libdovi 3.3.2                            MIT                                http
 Little CMS 2.17                          MIT                                https://github.com/mm2/Little-CMS
 shaderc 2025.5                           Apache-2.0                         https://github.com/google/shaderc
 MoltenVK 1.4.2                           Apache-2.0                         https://github.com/KhronosGroup/MoltenVK
+
+FFmpeg's libavfilter was built without the audio filters silenceremove and dynaudnorm, so the app adds them. scripts/ios/libmpv.sh compiles these
+files of FFmpeg n9.1, unchanged, from commit 74e4393595cf2b5857f0da925c4e0dd74ea306e5 of https://github.com/FFmpeg/FFmpeg, each LGPL-2.1-or-later:
+libavfilter/af_silenceremove.c (with silenceremove_template.c), libavfilter/af_dynaudnorm.c and libavfilter/allfilters.c. The last holds the list
+of filters, which the script writes as FFmpeg's configure does: the library's own and these two. It takes the place of the library's allfilters.o.
+That script, in the app's source at https://github.com/marcosfariasdevops/tyba, fetches the same files and builds the same result.

@@ -196,7 +196,7 @@ jobs:
           xcrun simctl bootstatus "$udid"
           xcrun simctl install "$udid" "$APP"
           echo "INSTALLED=true" >> "$GITHUB_ENV"
-      # why: macOS runs are long, so start, playback, extension, sync, accounts, downloads and tunnel each run and report once the app is installed, whatever the others said;
+      # why: macOS runs are long, so start, playback, extension, sync, accounts, downloads, tunnel and floating each run and report once the app is installed, whatever the others said;
       # the job fails when any of them does
       - name: start
         if: ${{ !cancelled() && env.INSTALLED == 'true' }}
@@ -238,6 +238,12 @@ jobs:
           echo '127.0.0.1 direct.tyba-proof.example' | sudo tee -a /etc/hosts
           sudo dscacheutil -flushcache
           sh scripts/ios/tunnel-proof.sh "$UDID" "$BUNDLE_ID" "$GITHUB_WORKSPACE/dist" direct.tyba-proof.example
+      # why: last, on a simulator of its own, since only an iPad has picture-in-picture there; the runner has memory for one at a time
+      - name: floating
+        if: ${{ !cancelled() && env.INSTALLED == 'true' }}
+        run: |
+          xcrun simctl shutdown "$UDID"
+          sh scripts/ios/floating-proof.sh "$APP" "$BUNDLE_ID" "$GITHUB_WORKSPACE/dist"
       - name: app-output
         if: ${{ !cancelled() && matrix.sdk == 'iphonesimulator' }}
         run: |
