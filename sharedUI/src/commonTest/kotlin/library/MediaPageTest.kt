@@ -27,6 +27,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.HistoryEntry
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Subscription
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ContentGate
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.SfwStyle
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.sourceKey
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedui.TestHost
 import io.gitlab.marcosfariasdev.tyba.sharedui.UiTest
@@ -138,6 +139,28 @@ class MediaPageTest : UiTest() {
         }
         waitUntilAtLeastOneExists(hasTestTag("media-creator"), 10_000)
         runOnIdle { gate = gate.copy(sfwMode = true, style = SfwStyle.HIDE) }
+        waitUntilDoesNotExist(hasTestTag("media-creator"), 10_000)
+    }
+
+    // why: a built-in source's channel has an audience of its own, which only its creator id finds (docs/telegram.md)
+    @Test fun aBuiltInSourcesAdultChannelAndItsCoversAreHiddenOrBlurredHere() = runComposeUiTest(1300, 900) {
+        val source = "@built"
+        val channel = sourceKey(source, "7")
+        val graph = testGraph()
+        runBlocking {
+            graph.prefs.set(StartSectionPref, LibrarySection.MUSIC)
+            graph.db.subscriptions().upsert(Subscription(source, "7", "Night band", family = ContentType.MUSIC.name))
+            graph.playlistRepository.toggleBuiltin(BuiltinPlaylist.LIKED, item("liked"))
+        }
+        var gate by mutableStateOf(ContentGate(adultSources = setOf(channel), builtInSources = setOf(channel)))
+        setContent {
+            TestHost(graph, shell = testShell(rail = true, large = true)) { CompositionLocalProvider(LocalContentGate provides gate) { LibraryScreen(onPlay = {}, onPlayFrom = { _, _ -> }, onShowPlayer = {}) } }
+        }
+        waitUntilAtLeastOneExists(hasText("Night band"), 10_000)
+        runOnIdle { gate = gate.copy(sfwMode = true, style = SfwStyle.BLUR) }
+        waitUntilDoesNotExist(hasText("Night band"), 10_000)
+        onNodeWithTag("media-creator").assertExists()
+        runOnIdle { gate = gate.copy(style = SfwStyle.HIDE) }
         waitUntilDoesNotExist(hasTestTag("media-creator"), 10_000)
     }
 
