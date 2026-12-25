@@ -7,6 +7,7 @@ import com.guyuuan.kmp.mpv.mpv.MPV_EVENT_LOG_MESSAGE
 import com.guyuuan.kmp.mpv.mpv.MPV_EVENT_NONE
 import com.guyuuan.kmp.mpv.mpv.MPV_FORMAT_BYTE_ARRAY
 import com.guyuuan.kmp.mpv.mpv.MPV_FORMAT_INT64
+import com.guyuuan.kmp.mpv.mpv.MPV_FORMAT_NODE_MAP
 import com.guyuuan.kmp.mpv.mpv.mpv_command
 import com.guyuuan.kmp.mpv.mpv.mpv_command_ret
 import com.guyuuan.kmp.mpv.mpv.mpv_command_string
@@ -118,7 +119,7 @@ internal class LibMpv(private val options: () -> Map<String, String>) : MpvPort 
         val asked = allocArrayOf("screenshot-raw".cstr.ptr, "video".cstr.ptr, "bgr0".cstr.ptr, null)
         if (mpv_command_ret(handle, asked, result.ptr) < 0) return null
         try {
-            val answer = result.u.list?.pointed ?: return null
+            val answer = result.takeIf { it.format == MPV_FORMAT_NODE_MAP }?.u?.list?.pointed ?: return null
             val numbers = mutableMapOf<String, Long>()
             var data: ByteArray? = null
             for (i in 0 until answer.num) {

@@ -15,7 +15,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.LoopbackProxies
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.PlayerEngine
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.mpv.AppMpvRoute
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.mpv.BackgroundVideo
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.mpv.RawPicture
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.mpv.RoutedMpvEngine
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.mpv.mpvOptions
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Levels
@@ -97,10 +96,7 @@ internal class IosPlayerPlatform(scope: CoroutineScope, network: AppNetwork, pro
 
     override val windowMode: WindowMode = OneWindow()
 
-    override val screenshots: Screenshots = PhotoScreenshots(frame = ::picture)
-
-    /** The frame that plays, without subtitles; null when there is none. Not for the main thread. */
-    fun picture(): RawPicture? = mpv.picture()
+    override val screenshots: Screenshots = PhotoScreenshots(frame = mpv::picture)
 
     override val levels: Levels = VideoDim()
 }

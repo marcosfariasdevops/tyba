@@ -36,10 +36,12 @@ import kotlin.time.Clock
 
 /** Saves what [frame] gives in Photos, with leave to add alone: the app cannot read what is there. */
 internal class PhotoScreenshots(private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO, private val frame: () -> RawPicture?) : Screenshots {
-    override suspend fun save(): String? = withContext(ioDispatcher) {
+    override suspend fun save(): String? = if (saved()) getString(CoreRes.string.screenshot_photos) else null
+
+    private suspend fun saved(): Boolean = withContext(ioDispatcher) {
         // why: the frame comes before iOS asks for the permission, since the video may go on meanwhile
         val png = frame()?.png()
-        if (png != null && mayAdd() && add(png, screenshotName(Clock.System.now().toEpochMilliseconds()))) getString(CoreRes.string.screenshot_photos) else null
+        png != null && mayAdd() && add(png, screenshotName(Clock.System.now().toEpochMilliseconds()))
     }
 
     private suspend fun mayAdd(): Boolean = suspendCancellableCoroutine { answer ->
