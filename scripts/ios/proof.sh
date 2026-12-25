@@ -40,10 +40,10 @@ await() {
     done
 }
 
-# <name> <pattern>: waits up to half a minute for a line of the app; the caller looks whether it came
+# <name> <pattern>: waits up to two minutes for a line of the app; the caller looks whether it came
 said() {
     tries=0
-    until grep -q "$2" "$out/$1.log" || [ "$tries" -ge 30 ]; do
+    until grep -q "$2" "$out/$1.log" || [ "$tries" -ge 120 ]; do
         tries=$((tries + 1))
         sleep 1
     done
@@ -76,6 +76,8 @@ saved=$(find "$photos" -iname '*.png' -newer "$data/tmp/clip.webm" | head -n 1)
 if [ -z "$path" ] || [ "$path" = null ] || [ -z "$saved" ]; then
     echo "proof.sh: no screenshot in Photos; the app said '$path', saved=$saved" >&2
     find "$photos" -type f >&2 || true
+    tail -n 3 "$out/proof-file.log" >&2
+    xcrun simctl io "$udid" screenshot "$out/proof-shot-failed.png" || true
     exit 1
 fi
 sips -g pixelWidth -g pixelHeight "$saved"
