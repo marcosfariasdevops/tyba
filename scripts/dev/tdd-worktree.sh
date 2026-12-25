@@ -1,7 +1,7 @@
 #!/bin/sh
 # Makes a worktree for one step of TDD in which the other side does not exist on disk, whichever tool the agent is:
 #   test-writer  has no implementation (src/*Main, src/main): it writes the failing tests from the behaviour and interface it was given
-#   implementer  has no tests (src/*Test, src/test, *Test.kt, testing/): it writes the code from the behaviour and the CI output
+#   implementer  has no tests (src/*Test, src/test, *Test.kt, *_test.go, testing/): it writes the code from the behaviour and the CI output
 # CI is the only gate, so neither needs the other side to run anything locally.
 # Usage: sh scripts/dev/tdd-worktree.sh test-writer|implementer <branch> [<path>]
 #   An existing branch is checked out; a new one starts at origin/dev. The path defaults to ../tyba.worktrees/tdd-<role>-<branch>.
@@ -15,7 +15,7 @@ path=${3:-../tyba.worktrees/tdd-$role-$(printf '%s' "$branch" | tr / -)}
 # why: last match wins in a sparse-checkout file, so the hidden patterns come after /* and the module that both sides share comes back last
 case $role in
   test-writer) hide='!**/src/*Main/ !**/src/main/'; show='/testing/**' ;;
-  implementer) hide='!**/src/*Test/ !**/src/test/ !*Test.kt !/testing/'; show='' ;;
+  implementer) hide='!**/src/*Test/ !**/src/test/ !*Test.kt !*_test.go !/testing/'; show='' ;;
   *) echo "role must be test-writer or implementer, not $role" >&2; exit 1 ;;
 esac
 

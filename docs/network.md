@@ -269,6 +269,13 @@ Where the binary comes from (`WireproxyTunnel` takes it from a `binary` lookup, 
 | Android | `FetchArchive` task in `androidApp`, sha256 per ABI | `libwireproxy.so` in `nativeLibraryDir` |
 | Dev run | none | `wireproxy` on `PATH` |
 
+iOS lets no app start a program, so the iOS app links wireproxy's code instead ([ADR 0009](adr/0009-one-app-network.md)): `iosApp/tunnel` is a Go module over wireproxy 1.1.3 and wireguard-go, which `scripts/ios/tunnel.sh` builds as a static library in an Xcode build phase, with the versions and hashes of its `go.mod` and `go.sum`.
+
+- It takes the same config as the child process, in memory, and exports three C functions: `tyba_tunnel_start` waits until the server answers the `CheckAlive` ping and returns the SOCKS5 port, `tyba_tunnel_resume` opens the sockets again after iOS suspended the app, SOCKS5 on the same port, and agrees new keys with the server, which drops the old ones after 3 minutes, and `tyba_tunnel_stop` also ends a start that still waits.
+- One tunnel runs at a time. Its SOCKS5 port asks for the login and serves connections only (no `BIND`, no `UDP ASSOCIATE`). It writes no log, and the reason it gives for a refused config quotes no key. A packet size (`MTU`) outside 576 (1280 with IPv6) to 1668 bytes becomes the nearest one inside.
+- wireproxy's own servers end the process on an error, and wireguard-go's `netstack` may when a tunnel closes under traffic. So the module has its own server and a changed copy of `netstack`.
+- The licences are in `docs/licenses/tunnel-ios.txt`, which the app carries.
+
 ## Cache instead of the source
 
 - A fresh cached page is the answer: within its window the source is not called; past it, the cached page is drawn and the fetch replaces it. A row stamped ahead of the device clock is not fresh.
