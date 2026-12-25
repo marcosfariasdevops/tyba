@@ -106,7 +106,7 @@ class MainActivity : FragmentActivity() {
             get<DownloadManager>().busy.first { it }
             if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) notifications.launch(Manifest.permission.POST_NOTIFICATIONS)
         }
-        val l = lock ?: AppLock.following(prefs, clock, get<CoroutineScope>(AppScope), needsSecret = false).also { lock = it }
+        val l = lock ?: AppLock.following(prefs, clock, get<CoroutineScope>(AppScope), get()).also { lock = it }
         val auth = AndroidOsAuth(this)
         val reach = AndroidBackgroundReach(this).also { backgroundReach = it }
         // why: the ongoing notification of the keep-alive service shows only with the permission, asked when the user turns the switch on

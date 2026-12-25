@@ -2,6 +2,8 @@ package io.gitlab.marcosfariasdev.tyba.sharedlogic.network
 
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.runCatchingExceptions
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.lenientJson
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.secrets.SecretFailure
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.secrets.secretRefusal
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.Pref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefScope
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefStore
@@ -338,8 +340,8 @@ public class TunnelControl internal constructor(
         } catch (e: WireGuardConfigException) {
             return TunnelImport.Invalid(e.problem)
         }
-        prefs.set(TunnelServersPref, servers + TunnelServer(name, text))
-        return TunnelImport.Added(name)
+        val refusal = secretRefusal { prefs.set(TunnelServersPref, servers + TunnelServer(name, text)) }
+        return if (refusal == null) TunnelImport.Added(name) else TunnelImport.NotStored(refusal)
     }
 
     /** Removes the server named [name], keeping the current one selected, and turns the tunnel off when none is left and the source is files. */
@@ -368,4 +370,7 @@ public sealed interface TunnelImport {
 
     /** The file was refused and nothing was stored. */
     public data class Invalid(val problem: ConfigProblem) : TunnelImport
+
+    /** The file is fine, but the secret store refused its keys, so nothing was stored. */
+    public data class NotStored(val failure: SecretFailure) : TunnelImport
 }

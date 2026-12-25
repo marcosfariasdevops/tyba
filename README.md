@@ -60,6 +60,8 @@ You can also install directly from [GitHub Releases](https://github.com/marcosfa
 
 Download `tyba-<version>-ios.ipa` from [GitHub Releases](https://github.com/marcosfariasdevops/tyba/releases) and install it from a computer. The file is unsigned, so use a tool that signs it with your own Apple account, such as [iloader](https://github.com/nab138/iloader). Tyba is not on the App Store. With a free Apple account the signature lasts 7 days, and installing again renews it.
 
+[AltStore Classic](https://altstore.io) and [SideStore](https://sidestore.io) can also install and update it: add the source `https://marcosfariasdevops.github.io/tyba/altstore.json`, or use the buttons on the [home page](https://marcosfariasdevops.github.io/tyba/#ios).
+
 Some features are not on iOS yet: [Platforms](docs/platforms.md) lists them.
 
 ### Desktop

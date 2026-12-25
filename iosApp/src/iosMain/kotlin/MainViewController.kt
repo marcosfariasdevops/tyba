@@ -185,7 +185,7 @@ private fun start(): AppLock {
         start(relayed = false)
         watchPlayback(controller, scope, clock)
     }
-    val appLock = AppLock.following(koin.get(), clock, scope, needsSecret = false)
+    val appLock = AppLock.following(koin.get(), clock, scope, koin.get())
     val cover = SnapshotCover(scope)
     val player = koin.get<IosPlayerPlatform>()
     PlaybackSession(controller, player, scope) { resumeTunnel(koin) }.start(koin.get(), koin.get())

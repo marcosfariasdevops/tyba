@@ -2,11 +2,17 @@ package io.gitlab.marcosfariasdev.tyba.sharedui.extension
 
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.InstalledExtension
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.RSS_SOURCE
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Repo
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.extensionSecretPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.secrets.FakeSecretVault
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.secrets.SecretFailure
 import io.gitlab.marcosfariasdev.tyba.sharedui.UiTest
 import io.gitlab.marcosfariasdev.tyba.sharedui.joinViewModels
 import io.gitlab.marcosfariasdev.tyba.sharedui.library.sectionExtensionsViewModel
 import io.gitlab.marcosfariasdev.tyba.sharedui.testGraph
+import io.gitlab.marcosfariasdev.tyba.testing.TestGraph
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.first
@@ -39,7 +45,7 @@ class ExtensionsViewModelTest : UiTest() {
     // why: what Android does across process death: the handle's saved state, read back into a new handle
     private fun SavedStateHandle.restored(): SavedStateHandle = SavedStateHandle.createHandle(savedStateProvider().saveState(), null)
 
-    private fun TestScope.viewModel(handle: SavedStateHandle = SavedStateHandle()): ExtensionsViewModel = sectionExtensionsViewModel(testGraph(), handle).also { vm ->
+    private fun TestScope.viewModel(handle: SavedStateHandle = SavedStateHandle(), graph: TestGraph = testGraph()): ExtensionsViewModel = sectionExtensionsViewModel(graph, handle).also { vm ->
         made += vm
         backgroundScope.launch { vm.uiState.collect {} }
     }
@@ -67,6 +73,25 @@ class ExtensionsViewModelTest : UiTest() {
         val state = vm.uiState.first { it.installed != null }
         assertNull(state.page)
         assertNull(state.openId)
+    }
+
+    @Test fun aSecretTheStoreRefusesIsNamedWithTheReasonUntilOneIsStored() = runTest {
+        val vault = FakeSecretVault()
+        val graph = testGraph(secretVault = vault)
+        val manifest = """{"id":"tube","name":"Tube","version":"1","minApi":"2.0.0","audience":"general","domains":[],"capabilities":[],"settings":[{"key":"password","type":"secret","title":"Password"}]}"""
+        graph.db.extensions().insertRepos(listOf(Repo("https://r/index.json", "k")))
+        graph.db.extensions().upsertInstalled(InstalledExtension("tube", "https://r/index.json", "Tube", "1", manifest, "", "sig", 0))
+        val vm = viewModel(graph = graph)
+        vm.openExtension("tube")
+        vault.available = false
+        vault.failure = SecretFailure.LOCKED
+        vm.setSecret("tube", "password", "hunter2")
+        assertEquals(mapOf("password" to SecretFailure.LOCKED), vm.uiState.first { it.extension?.refusedSecrets?.isNotEmpty() == true }.extension?.refusedSecrets)
+        assertNull(graph.prefs.prefValue(extensionSecretPref("tube", "password")))
+        vault.available = true
+        vm.setSecret("tube", "password", "hunter2")
+        assertEquals(setOf("password"), vm.uiState.first { it.extension?.refusedSecrets?.isEmpty() == true && it.extension.secrets.isNotEmpty() }.extension?.secrets)
+        assertEquals("hunter2", graph.prefs.prefValue(extensionSecretPref("tube", "password")))
     }
 
     @Test fun theSearchTriggerIsStoredAndShownBack() = runTest {

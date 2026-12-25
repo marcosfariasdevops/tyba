@@ -3,6 +3,8 @@ package io.gitlab.marcosfariasdev.tyba.sharedlogic.network
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.runCatchingContained
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.runCatchingExceptions
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.lenientJson
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.secrets.SecretFailure
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.secrets.secretRefusal
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.Pref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefScope
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefStore
@@ -92,15 +94,15 @@ internal fun tunnelWanted(on: Boolean, source: TunnelSource, servers: List<Tunne
 }
 
 /** Why a provider could not be added. */
-public enum class ProviderFailure { BAD_ACCOUNT_NUMBER, INVALID_ACCOUNT, TOO_MANY_DEVICES, BAD_CONFIG, NO_PRESHARED_KEY, NO_SERVERS, NETWORK }
+public enum class ProviderFailure { BAD_ACCOUNT_NUMBER, INVALID_ACCOUNT, TOO_MANY_DEVICES, BAD_CONFIG, NO_PRESHARED_KEY, NO_SERVERS, NETWORK, SECRET_NOT_STORED }
 
 /** The result of adding a provider account. */
 public sealed interface ProviderAdd {
     /** The account is stored with [servers] relays. */
     public data class Added(val kind: ProviderKind, val servers: Int) : ProviderAdd
 
-    /** Nothing was stored; [reason] says why. */
-    public data class Failed(val reason: ProviderFailure, val detail: String? = null, val problem: ConfigProblem? = null) : ProviderAdd
+    /** Nothing was stored; [reason] says why, and [secret] what the secret store failed with for [ProviderFailure.SECRET_NOT_STORED]. */
+    public data class Failed(val reason: ProviderFailure, val detail: String? = null, val problem: ConfigProblem? = null, val secret: SecretFailure? = null) : ProviderAdd
 }
 
 /** How long a stored relay list stays fresh. */
@@ -125,19 +127,35 @@ public class TunnelProviders(
     /** [AppNetwork.outsideTunnelHttp], for adding a provider and its first server list (ADR 0009). */
     private val outside: HttpClient,
 ) {
-    private suspend fun storeProvider(account: ProviderAccount, servers: List<ProviderServer>) {
-        // why: cleared before the account is stored, so the tunnel never tries the old account's port first on the new one
-        prefs.set(TunnelWindscribePortPref, 0)
-        prefs.set(TunnelRelaysPref, ProviderRelays(clock(), servers))
-        prefs.set(TunnelProviderPref, account)
-        prefs.set(TunnelProviderCurrentPref, "")
-        prefs.set(TunnelFilterPref, ServerFilter())
-        prefs.set(TunnelSourcePref, TunnelSource.PROVIDER)
+    // why: one transaction, so the tunnel never tries the old account's port on the new one, and an account the secret store refuses leaves no servers behind
+    private suspend fun storeProvider(account: ProviderAccount, servers: List<ProviderServer>): ProviderAdd {
+        val refusal = secretRefusal {
+            prefs.atOnce {
+                prefs.set(TunnelWindscribePortPref, 0)
+                prefs.set(TunnelRelaysPref, ProviderRelays(clock(), servers))
+                prefs.set(TunnelProviderPref, account)
+                prefs.set(TunnelProviderCurrentPref, "")
+                prefs.set(TunnelFilterPref, ServerFilter())
+                prefs.set(TunnelSourcePref, TunnelSource.PROVIDER)
+            }
+        }
+        return refusal?.notStored() ?: ProviderAdd.Added(account.kind, servers.size)
+    }
+
+    private fun SecretFailure.notStored() = ProviderAdd.Failed(ProviderFailure.SECRET_NOT_STORED, secret = this)
+
+    // why: asked before the stored account is removed and a new device is registered, since neither can be taken back
+    private suspend fun accountRefusal(): ProviderAdd.Failed? = prefs.secrets.refusal(TunnelProviderPref.key)?.notStored()
+
+    // why: a device left on the account would use up one of its slots; user-triggered and best effort, so a failure of its own is dropped, but a cancellation is not caught
+    private suspend fun giveBackDevice(api: MullvadApi, account: MullvadAccount) {
+        runCatchingContained { api.removeDevice(api.token(account.accountNumber), account.deviceId) }
     }
 
     /** Registers this device on a Mullvad account and stores it with the relay list, replacing any stored account. */
     public suspend fun addMullvad(accountNumber: String, outside: HttpClient = this.outside): ProviderAdd {
         val number = normalizeMullvadAccount(accountNumber) ?: return ProviderAdd.Failed(ProviderFailure.BAD_ACCOUNT_NUMBER)
+        accountRefusal()?.let { return it }
         if (prefs.prefValue(TunnelProviderPref) != null) remove(outside)
         val api = MullvadApi(outside)
         val account = try {
@@ -157,13 +175,10 @@ public class TunnelProviders(
         val servers = runCatchingExceptions {
             fetchProviderServers(outside, ProviderKind.MULLVAD, clock())
         }.getOrElse { e ->
-            // why: the device was registered a moment ago; leaving it would use up one of the account's device slots
-            // why: user-triggered; the rollback is best effort, so a failure of its own is dropped, but a cancellation is not caught
-            runCatchingContained { api.removeDevice(api.token(account.accountNumber), account.deviceId) }
+            giveBackDevice(api, account)
             return e.listFailure()
         }
-        storeProvider(account, servers)
-        return ProviderAdd.Added(ProviderKind.MULLVAD, servers.size)
+        return storeProvider(account, servers).also { if (it is ProviderAdd.Failed) giveBackDevice(api, account) }
     }
 
     /** Stores the Windscribe account in [text] (a WireGuard config with a preshared key) with the relay list, replacing any stored account. */
@@ -173,14 +188,14 @@ public class TunnelProviders(
             is WindscribeImport.Invalid -> return ProviderAdd.Failed(ProviderFailure.BAD_CONFIG, problem = r.problem)
             WindscribeImport.NoPresharedKey -> return ProviderAdd.Failed(ProviderFailure.NO_PRESHARED_KEY)
         }
+        accountRefusal()?.let { return it }
         if (prefs.prefValue(TunnelProviderPref) != null) remove(outside)
         val servers = runCatchingExceptions {
             fetchProviderServers(outside, ProviderKind.WINDSCRIBE, clock())
         }.getOrElse { e ->
             return e.listFailure()
         }
-        storeProvider(account, servers)
-        return ProviderAdd.Added(ProviderKind.WINDSCRIBE, servers.size)
+        return storeProvider(account, servers)
     }
 
     /** Removes the stored account; a Mullvad device is deleted on the account first. Returns whether that worked; the local removal always happens. */

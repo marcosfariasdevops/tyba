@@ -4,10 +4,10 @@ name: site
 # release.yml and ios.yml start it after a release, since the page reads the version and the download links at build time.
 on:
   pull_request:
-    paths: ['site/**', .github/workflows/site.yml]
+    paths: ['site/**', .github/workflows/site.yml, iosApp/Tyba/Info.plist]
   push:
     branches: [dev]
-    paths: ['site/**', .github/workflows/site.yml]
+    paths: ['site/**', .github/workflows/site.yml, iosApp/Tyba/Info.plist]
   workflow_dispatch:
 
 concurrency:

@@ -176,6 +176,7 @@ class Media3Engine(private val context: Context, private val network: AppNetwork
     }
 
     init {
+        askNoTimeServer()
         exo.addListener(object : Player.Listener {
             override fun onEvents(player: Player, events: Player.Events) = publish()
             override fun onAudioSessionIdChanged(audioSessionId: Int) = applyAudioGain()

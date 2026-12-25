@@ -27,6 +27,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.reinstallExtensions
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.restoreStore
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.restoreTrust
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.lock.AppLockPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.lock.LockCheck
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.lock.LockFailuresPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.lock.LockRecoveryPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.lock.LockRetryAtPref
@@ -57,6 +58,13 @@ internal val PROXY_LOGIN_KEYS: Set<String> = setOf(ProxyUserPref.key, ProxyPassw
 
 // why: not the failure count or the wait, which belong to the tries made on this device
 internal val LOCK_KEYS: Set<String> = setOf(AppLockPref.key, LockTimeoutPref.key, LockSecretPref.key, LockSecretKindPref.key, LockRecoveryPref.key)
+
+/** The [LOCK_KEYS] a device with this check exports and restores: where the system checks the owner, the app's PIN and recovery code open nothing. */
+private val LockCheck.backedUpKeys: Set<String>
+    get() = when (this) {
+        LockCheck.SYSTEM -> LOCK_KEYS - setOf(LockSecretPref.key, LockSecretKindPref.key, LockRecoveryPref.key)
+        LockCheck.SECRET -> LOCK_KEYS
+    }
 
 // why: an allowlist, so a new device setting stays out of backups until someone decides it belongs to one
 private val PERSONALIZATION_KEYS = listOf(
@@ -96,8 +104,8 @@ internal enum class MergeRule {
     BACKUP_WINS,
 }
 
-/** What the backup tables read and write: the database, the settings (whose secrets are sealed) and the extensions a restore installs again. */
-internal class BackupStores(val db: TybaDatabase, val prefs: PrefStore, val extensions: ExtensionRepository)
+/** What the backup tables read and write: the database, the settings (whose secrets are sealed), the extensions a restore installs again and who opens this device's lock. */
+internal class BackupStores(val db: TybaDatabase, val prefs: PrefStore, val extensions: ExtensionRepository, val lockCheck: LockCheck)
 
 /** What an export carries from one table to the next (indexes other tables refer to). */
 internal class ExportRun {
@@ -571,7 +579,7 @@ private suspend fun BackupStores.exportedSettings(section: BackupSection): Map<S
 
 /**
  * The Secrets section, only ever in an encrypted file (ADR 0008). [proxyLogin] belongs to the proxy address [proxy] (its encoded setting) and is
- * restored only onto that address; [lock] holds the app lock's settings, its hashed secret and recovery code; [extensionSecrets] are the extensions' `secret` settings (ADR 0003);
+ * restored only onto that address; [lock] holds the app lock's settings and, from a device whose lock asks for them ([LockCheck]), its hashed secret and recovery code; [extensionSecrets] are the extensions' `secret` settings (ADR 0003);
  * [telegramKey] is the person's own API key, without the sign-in made with it (ADR 0029).
  */
 @Serializable internal data class BSecrets(
@@ -585,8 +593,8 @@ private suspend fun BackupStores.exportedSettings(section: BackupSection): Map<S
 
 /**
  * The backup's values win for the keys it holds, in merge and replace alike, so a restore never turns the lock off or drops a login. The proxy login
- * only goes onto the proxy address it was made for, and the Telegram key only where no account is connected; the lock's secret starts with no
- * failed tries. Stored values of installed extensions follow once the extensions are installed again (ADR 0008): on a merge only the keys this device lacks.
+ * only goes onto the proxy address it was made for, and the Telegram key only where no account is connected; the lock comes back as fits
+ * this device (ADR 0012), its secret with no failed tries. Stored values of installed extensions follow once the extensions are installed again (ADR 0008): on a merge only the keys this device lacks.
  */
 private fun secrets() = backupTable(
     "secrets",
@@ -602,7 +610,7 @@ private fun secrets() = backupTable(
         BSecrets(
             proxy = settings.firstOrNull { it.key == PROXY_KEY }?.value,
             proxyLogin = settings.filter { it.key in PROXY_LOGIN_KEYS }.associate { it.key to it.value },
-            lock = settings.filter { it.key in LOCK_KEYS }.associate { it.key to it.value },
+            lock = settings.filter { it.key in lockCheck.backedUpKeys }.associate { it.key to it.value },
             telegramKey = settings.firstOrNull { it.key == TelegramKeyPref.key }?.value,
             extensionSecrets = settings.filter { isExtensionSecretKey(it.key) }.associate { it.key to it.value },
             extensionStore = db.extensions().listStore().filter { it.extensionId in signed }.map { BStored(it.extensionId, it.key, it.value) },
@@ -612,11 +620,15 @@ private fun secrets() = backupTable(
     if (s.proxy != null && db.settings().get(PROXY_KEY) == s.proxy) {
         for ((k, v) in s.proxyLogin) if (k in PROXY_LOGIN_KEYS) prefs.secrets.putRestored(k, v, run)
     }
-    for ((k, v) in s.lock) if (k in LOCK_KEYS) db.settings().put(Setting(k, v))
+    val lock = s.lock.filterKeys { it in lockCheck.backedUpKeys }
+    for ((k, v) in lock) if (k != AppLockPref.key) db.settings().put(Setting(k, v))
+    // why: read after the backup's own PIN is written; a lock with nothing to open it would show as on and never lock (AppLock.following)
+    val opens = lockCheck == LockCheck.SYSTEM || db.settings().get(LockSecretPref.key) != null
+    lock[AppLockPref.key]?.takeIf { opens }?.let { db.settings().put(Setting(AppLockPref.key, it)) }
     for ((k, v) in s.extensionSecrets) if (isExtensionSecretKey(k)) prefs.secrets.putRestored(k, v, run)
     // why: the session of this device works only with the key it was made with
     if (s.telegramKey != null && db.settings().get(TelegramSessionPref.key) == null) prefs.secrets.putRestored(TelegramKeyPref.key, s.telegramKey, run)
-    if (LockSecretPref.key in s.lock) {
+    if (LockSecretPref.key in lock) {
         db.settings().delete(LockFailuresPref.key)
         db.settings().delete(LockRetryAtPref.key)
     }

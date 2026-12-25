@@ -24,6 +24,7 @@ import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.secrets_group_ot
 import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.secrets_group_telegram
 import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.secrets_group_trackers
 import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.secrets_no_store
+import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.secrets_not_saved
 import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.secrets_sign_in_unreadable
 import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.secrets_store_android_keystore
 import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.secrets_store_keychain
@@ -78,11 +79,7 @@ fun SecretsRow(model: SettingsModel) {
 
         SecretStore.PLAIN -> stringResource(SettingsRes.string.secrets_no_store)
 
-        SecretStore.UNAVAILABLE -> if (vault != null) {
-            stringResource(unavailableText(state.failure), storeName(vault))
-        } else {
-            stringResource(SettingsRes.string.secrets_store_unavailable_unknown)
-        }
+        SecretStore.UNAVAILABLE -> storeFailureText(vault, state.failure)
     }
     SettingRow(
         Setting.secrets,
@@ -119,6 +116,18 @@ private fun WarningLine(text: String) {
         Text(text, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.error)
     }
 }
+
+/** Why [store] keeps no secret now, and when it will; [store] is null when this device has none and [failure] when it is not known. */
+@Composable
+internal fun storeFailureText(store: SecretBackend?, failure: SecretFailure?): String = if (store != null) {
+    stringResource(unavailableText(failure), storeName(store))
+} else {
+    stringResource(SettingsRes.string.secrets_store_unavailable_unknown)
+}
+
+/** What to say where the user entered a secret that [store] refused with [failure]: that it was not saved, and why. */
+@Composable
+fun secretNotSavedText(store: SecretBackend?, failure: SecretFailure?): String = stringResource(SettingsRes.string.secrets_not_saved, storeFailureText(store, failure))
 
 private fun unavailableText(failure: SecretFailure?): StringResource = when (failure) {
     SecretFailure.LOCKED -> SettingsRes.string.secrets_store_locked

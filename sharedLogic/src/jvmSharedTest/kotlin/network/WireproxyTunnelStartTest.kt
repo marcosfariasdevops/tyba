@@ -6,12 +6,18 @@ import kotlinx.coroutines.withTimeout
 import java.io.File
 import java.net.InetAddress
 import java.nio.file.Files
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.LinkedBlockingQueue
+import java.util.concurrent.TimeUnit
 import kotlin.test.Test
 import kotlin.test.assertContains
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import kotlin.time.Duration.Companion.seconds
+import kotlin.time.measureTime
 
 class WireproxyTunnelStartTest {
     private val key = "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA="
@@ -29,7 +35,7 @@ class WireproxyTunnelStartTest {
         setExecutable(true)
     }
 
-    private fun tunnel(dir: File, bin: File) = WireproxyTunnel({ bin }, File(dir, "tunnel"), resolve = { listOf(InetAddress.getByName("203.0.113.5")) })
+    private fun tunnel(dir: File, bin: File, readyTimeoutMillis: Long = 15_000, logFile: () -> File? = { null }) = WireproxyTunnel({ bin }, File(dir, "tunnel"), resolve = { listOf(InetAddress.getByName("203.0.113.5")) }, logFile, readyTimeoutMillis = readyTimeoutMillis)
 
     private fun noConfigFiles(dir: File) = File(dir, "tunnel").listFiles().orEmpty().none { it.name.startsWith("wg-") }
 
@@ -70,6 +76,61 @@ class WireproxyTunnelStartTest {
             val e = assertFailsWith<TunnelDownException> { runBlocking { tunnel(dir, bin).start(server) } }
             assertEquals("bad flag", e.message)
         } finally {
+            dir.deleteRecursively()
+        }
+    }
+
+    // why: the thread that reads the output asks for the log file first, so holding that up is a reader that falls behind the child's exit
+    @Test fun `the message of a child that exits waits for output not read yet`() {
+        val dir = Files.createTempDirectory("start").toFile()
+        try {
+            val bin = fake(dir, "echo bad flag >&2\nexit 2")
+            val slow = tunnel(dir, bin) {
+                Thread.sleep(1500)
+                null
+            }
+            val e = assertFailsWith<TunnelDownException> { runBlocking { slow.start(server) } }
+            assertEquals("bad flag", e.message)
+        } finally {
+            dir.deleteRecursively()
+        }
+    }
+
+    @Test fun `a cancelled start does not wait for the output`() {
+        val dir = Files.createTempDirectory("start").toFile()
+        val read = CountDownLatch(1)
+        try {
+            val stuck = tunnel(dir, fake(dir, "exit 2")) {
+                read.await()
+                null
+            }
+            val took = measureTime {
+                assertFailsWith<TimeoutCancellationException> { runBlocking { withTimeout(500) { stuck.start(server) } } }
+            }
+            assertTrue(took < 4.seconds, "took $took")
+        } finally {
+            read.countDown()
+            dir.deleteRecursively()
+        }
+    }
+
+    @Test fun `a child ended while its output is read throws nothing in the reading thread`() {
+        val dir = Files.createTempDirectory("start").toFile()
+        val before = Thread.getDefaultUncaughtExceptionHandler()
+        val uncaught = LinkedBlockingQueue<Throwable>()
+        val ended = CountDownLatch(1)
+        try {
+            Thread.setDefaultUncaughtExceptionHandler { _, e -> uncaught += e }
+            val late = tunnel(dir, fake(dir, "exec sleep 60"), readyTimeoutMillis = 300) {
+                ended.await()
+                null
+            }
+            assertFailsWith<TunnelNoAnswerException> { runBlocking { late.start(server) } }
+            ended.countDown()
+            assertNull(uncaught.poll(500, TimeUnit.MILLISECONDS))
+        } finally {
+            ended.countDown()
+            Thread.setDefaultUncaughtExceptionHandler(before)
             dir.deleteRecursively()
         }
     }
