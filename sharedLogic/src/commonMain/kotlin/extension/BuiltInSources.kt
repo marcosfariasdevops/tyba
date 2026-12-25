@@ -10,6 +10,7 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.Post
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Series
 import io.gitlab.marcosfariasdev.tyba.extensionapi.normalizedExternalIds
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.LOCAL_SOURCE
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.torrent.TORRENT_SOURCE
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
@@ -36,7 +37,7 @@ internal fun namesBuiltIn(name: String): Boolean = name.startsWith(BUILT_IN_MARK
  * (`single { MySources(get()) } bind BuiltInSources::class`); [SourceCalls] then opens them by id for every repository.
  */
 public interface BuiltInSources {
-    /** `@` and then what an extension's id may have, such as `@name`; [LOCAL_SOURCE] is taken. */
+    /** `@` and then what an extension's id may have, such as `@name`; [LOCAL_SOURCE] and [TORRENT_SOURCE] are taken. */
     public val id: String
 
     /**
@@ -65,7 +66,7 @@ public class BuiltInSourceRegistry internal constructor(
 ) {
     private val byId: Map<String, BuiltInSources> by lazy {
         val all = providers.value
-        for (p in all) require(BUILT_IN_ID.matches(p.id) && p.id != LOCAL_SOURCE) { "not a built-in source id: ${p.id}" }
+        for (p in all) require(BUILT_IN_ID.matches(p.id) && p.id != LOCAL_SOURCE && p.id != TORRENT_SOURCE) { "not a built-in source id: ${p.id}" }
         all.associateBy { it.id }.also { require(it.size == all.size) { "two providers share a built-in source id: ${all.map { p -> p.id }}" } }
     }
 

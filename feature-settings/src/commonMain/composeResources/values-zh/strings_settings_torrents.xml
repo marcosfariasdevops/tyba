@@ -1,0 +1,10 @@
+<resources>
+    <string name="torrents_connection">连接</string>
+    <string name="torrents_sharing">空间与分享</string>
+    <string name="torrents_off_note">关闭时，不会运行任何种子，也不会建立任何连接。</string>
+    <string name="torrents_ratio_none">下载完成后立即停止</string>
+    <string name="torrents_ratio_half">上传量达到下载量的一半后</string>
+    <string name="torrents_ratio_same">上传量与下载量相同后</string>
+    <string name="torrents_ratio_double">上传量达到下载量的两倍后</string>
+    <string name="torrents_ratio_five">上传量达到下载量的五倍后</string>
+</resources>

@@ -11,6 +11,7 @@ How Tyba downloads streams and comic chapters, and how it archives what the user
 - Each archived item costs a second fetch of the stream.
 - A plain retry or resume keeps the row's format, full or audio only, and its partial files, and so does the Download of a work group or of an entry's row. Only the player's menu offers the other format, for a failed or missing row: picking it drops the partial files, wherever they are, and a queued, running or finished row keeps its format.
 - A file a stopped row still points at (an SD card put back) goes only once its replacement is there, also when the downloads move to another folder.
+- A file of a torrent goes through the same queue ([torrents](torrents.md#downloading-to-keep)): `DownloadManager` hands it to `TorrentDownloads` instead of resolving streams.
 - Downloads are not synced (rows are backed up, files are not).
 - A relayed source downloads through the relay peer: `SourceRelay.proxyFor(source)` hands the fetch its HTTP client, and what fetches a manifest for ffmpeg (the desktop's `DownloadBridge`, `BridgedManifests` on iOS) takes the same route from `RelayContext`.
 - On the desktop, ffprobe and ffmpeg fetch a manifest download only through a `DownloadBridge`, a loopback proxy that lives as long as the download ([Network](network.md#one-network-for-the-app)): it opens each address over `AppNetwork.okHttp(relay)` with the item's headers, resolved per address when they are `ExtensionRequestHeaders`, and ffmpeg has no headers in its arguments and no other way out. ffmpeg skips a segment it cannot get and still ends well, so the bridge tries a 5xx answer or a failed connection up to three times, and a playlist, key or segment that then did not arrive whole while ffmpeg was saving fails the attempt, which the queue retries as any other. Two things are no loss: a variant whose playlist ffprobe did not get either, and up to two missing segments at the end of a DASH track that counts them from a duration, since ffmpeg asks for more than there are. Cancellation, failure or completion closes the bridge and cancels its calls. `Arrivals` keeps these rules for both platforms.
@@ -34,6 +35,7 @@ flowchart TD
     C --> R["status RUNNING, process"]
     R --> T{"entry type"}
     T -->|"paged, BOOK, downloadsChapters"| O["processChapter, processBook,<br/>processAudiobook:<br/>pages, content or streams resolved"]
+    T -->|"@torrent"| TO["TorrentDownloads.fetch:<br/>arrives in the torrent's data,<br/>then shared until the ratio"]
     T -->|"video, music, podcast"| S["resolve streams, chooseDownload"]
     S --> U{"DownloadChoice"}
     U -->|"Unavailable: error unavailable"| F["FAILED"]
@@ -43,6 +45,7 @@ flowchart TD
     P1 --> FE["ArtifactFetcher.fetch<br/>keeps ExtensionRequestHeaders wrapper<br/>RelayContext for the DownloadBridge of ffmpeg"]
     P2 --> D["fetch into the download location"]
     FE --> D
+    TO --> DONE
     D --> DONE["status DONE: completeIfRunning (streams, EPUB),<br/>completeChapterIfRunning (paged, HTML book),<br/>completeAudiobookIfRunning (audiobook)"]
 ```
 

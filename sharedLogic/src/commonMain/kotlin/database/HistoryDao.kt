@@ -78,6 +78,10 @@ public interface HistoryDao {
     @Query("SELECT * FROM history WHERE source = :source AND json_extract(episode, '$.seriesId') = :seriesId ORDER BY lastWatchedAtMillis DESC LIMIT 1")
     public fun observeLastOfSeries(source: String, seriesId: String): Flow<HistoryEntry?>
 
+    /** The newest address the entries of a work were opened by; null when none has one. */
+    @Query("SELECT url FROM history WHERE source = :source AND json_extract(episode, '$.seriesId') = :seriesId AND url != '' ORDER BY lastWatchedAtMillis DESC LIMIT 1")
+    public fun observeAddressOfSeries(source: String, seriesId: String): Flow<String?>
+
     // why: SQLite fills h.* from the row that holds the only MAX; the CROSS JOIN reads history once and finds each saved work by its key
     // why: the episode column holds EntryRef as JSON; keep '$.seriesId' in step with its field name
 

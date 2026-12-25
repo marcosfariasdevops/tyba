@@ -46,6 +46,10 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.reader.PagesUnsupported
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefStore
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.read
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.stream.StreamRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.torrent.AddedTorrents
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.torrent.TORRENT_SOURCE
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.torrent.entries
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.torrent.work
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.rememberSeriesIds
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -204,6 +208,9 @@ public interface SeriesRepository {
     public fun shelf(scope: CoroutineScope, source: String, series: Series, chosen: String? = null, selectable: Boolean = false): SeriesShelf
 }
 
+/** Whether the works of [source] are kept on this device, with no extension to ask. */
+private fun onDevice(source: String) = source == LOCAL_SOURCE || source == TORRENT_SOURCE
+
 /** The entries that [SeriesRepository.entriesAhead] found; [complete] is false when it could not tell what follows them: it stopped before that, or its section does not list the entry it starts from. */
 public data class EntriesAhead(val items: List<Item>, val complete: Boolean)
 
@@ -234,11 +241,13 @@ internal class RoomSeriesRepository(
     private val localBooks: LocalBookRepository,
     private val groups: GroupRepository,
     private val streams: StreamRepository,
+    private val torrents: AddedTorrents,
 ) : SeriesRepository {
     private val continues = ContinueLookups(clock)
     private val keptPages = KeptPages(clock) { prefs.prefValue(ReusePagesPref).minutes * 60_000 }
 
     override suspend fun info(source: String, seriesId: String): SeriesInfo {
+        if (source == TORRENT_SOURCE) return SeriesInfo(source, torrents.work(seriesId), followed = false)
         if (source == LOCAL_SOURCE) return localBooks.work(seriesId).let { SeriesInfo(source, it.series, followed = false, contents = it.contents) }
         val sub = db.subscriptions().get(source, seriesId)?.takeIf { it.kind == SubscriptionKind.SERIES }
         val entry = CacheEntry.series(source, seriesId)
@@ -258,14 +267,14 @@ internal class RoomSeriesRepository(
     override suspend fun storedRating(source: String, seriesId: String): ContentRating? = sourceCalls.read(CacheEntry.series(source, seriesId))?.value?.contentRating
 
     override suspend fun cachedSectionEntries(source: String, seriesId: String, sectionId: String, series: Series?): Page<Item>? {
-        if (source == LOCAL_SOURCE) return localEntries(seriesId)
+        if (onDevice(source)) return deviceEntries(source, seriesId, sectionId)
         val page = sourceCalls.read(CacheEntry.section(source, seriesId, sectionId))?.value ?: return null
         val work = series ?: sourceCalls.read(CacheEntry.series(source, seriesId))?.value
         val rated = page.withCachedSeriesRating(work?.contentRating, prefs.prefValue(MaxContentRatingPref))
         return rated.copy(items = rated.items.inLanguageOrder(languageOrder(source, seriesId, work?.languages)))
     }
 
-    override suspend fun sectionEntries(source: String, seriesId: String, sectionId: String, cursor: String?, series: Series?): Page<Item> = if (source == LOCAL_SOURCE) localEntries(seriesId) else fetchPage(askOf(source, seriesId, sectionId, series), cursor)
+    override suspend fun sectionEntries(source: String, seriesId: String, sectionId: String, cursor: String?, series: Series?): Page<Item> = if (onDevice(source)) deviceEntries(source, seriesId, sectionId) else fetchPage(askOf(source, seriesId, sectionId, series), cursor)
 
     private suspend fun askOf(source: String, seriesId: String, sectionId: String, series: Series?): SectionAsk {
         val work = series ?: sourceCalls.read(CacheEntry.series(source, seriesId))?.value
@@ -313,7 +322,7 @@ internal class RoomSeriesRepository(
         suspend fun askOf(source: String, seriesId: String, sectionId: String, series: Series?): SectionAsk = asks.getOrPut(sectionId) { real.askOf(source, seriesId, sectionId, series) }
 
         override suspend fun sectionEntries(source: String, seriesId: String, sectionId: String, cursor: String?, series: Series?): Page<Item> {
-            if (source == LOCAL_SOURCE) return real.sectionEntries(source, seriesId, sectionId, cursor, series)
+            if (onDevice(source)) return real.sectionEntries(source, seriesId, sectionId, cursor, series)
             return read.getOrPut(sectionId to cursor) {
                 val ask = askOf(source, seriesId, sectionId, series)
                 runCatchingExceptions {
@@ -344,7 +353,7 @@ internal class RoomSeriesRepository(
 
         override suspend fun missed(source: String, ref: EntryRef, id: String): Boolean {
             val sectionId = ref.sectionId
-            if (sectionId == null || source == LOCAL_SOURCE) return false
+            if (sectionId == null || onDevice(source)) return false
             val ask = askOf(source, ref.seriesId, sectionId, null)
             val kept = sectionId in usedKept
             if (!kept) real.keptPages.notListed(ask, id)
@@ -358,10 +367,13 @@ internal class RoomSeriesRepository(
         }
     }
 
+    /** The entries of a work that no extension gives: a book on this device or a torrent. */
+    private suspend fun deviceEntries(source: String, id: String, sectionId: String): Page<Item> = if (source == TORRENT_SOURCE) Page(torrents.entries(id, sectionId)) else localEntries(id)
+
     private suspend fun localEntries(hash: String): Page<Item> = Page(if (localBooks.hasCopy(hash)) listOf(localBooks.entry(hash)) else emptyList())
 
     override suspend fun followSeries(source: String, series: Series, groupIds: Set<Long>, newGroups: List<String>): List<Long> {
-        require(source != LOCAL_SOURCE) { "a book on this device cannot be followed" }
+        require(!onDevice(source)) { "a book on this device or a torrent cannot be followed" }
         val row = Subscription(
             source, series.id, series.title, url = series.url, avatar = series.poster, addedAtMillis = clock(),
             description = series.description.orEmpty(), tags = tagsText(series.genres), kind = SubscriptionKind.SERIES,
@@ -397,7 +409,7 @@ internal class RoomSeriesRepository(
                 // why: what follows is not known, which is not the end
                 return SeriesContinue(last.toPlayItem(), resume = true, known = false)
             }
-            println("(tyba.series) continue after ${last.itemId} failed: ${e.errorText()}")
+            println("(tyba.series) continue after an entry of ${last.source} failed: ${e.errorText()}")
             null
         }
         return next?.let { SeriesContinue(it, resume = true) }
@@ -438,7 +450,7 @@ internal class RoomSeriesRepository(
     private suspend fun previousEntry(source: String, ref: EntryRef, currentId: String, visit: ChapterVisit?, pages: Int): Item? = walkTo(Walked(this), source, ref, currentId).previous(currentId, visit, pages)
 
     private suspend fun walkTo(walked: Walked, source: String, ref: EntryRef, id: String): SectionWalk {
-        val section = ref.sectionId.takeIf { walked.unasked && source != LOCAL_SOURCE }
+        val section = ref.sectionId.takeIf { walked.unasked && !onDevice(source) }
         if (section != null && keptPages.isUnlisted(walked.askOf(source, ref.seriesId, section, null), id)) throw EntryNotListedException()
         return SectionWalk(walked, source, ref).load(id)
     }

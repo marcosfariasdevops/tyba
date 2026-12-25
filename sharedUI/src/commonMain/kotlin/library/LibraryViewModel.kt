@@ -10,13 +10,17 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.SfwModePref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.sfwModeOffered
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.FeedKind
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefStore
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.torrent.AddedTorrents
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.torrent.Torrents
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ContentGateUseCase
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LibrarySection
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SfwToggle
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.StartSectionPref
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
@@ -39,7 +43,15 @@ internal data class LibraryUiState(
  * the rememberSaveable it replaces: the handle belongs to the Library back stack entry, so the state persists while the entry is on the back stack (leaving
  * and returning to the tab) and resets when the entry is popped.
  */
-internal class LibraryViewModel(private val handle: SavedStateHandle, private val prefs: PrefStore, gate: ContentGateUseCase, private val books: LocalBookRepository, media: KeptMediaUseCase) : ViewModel() {
+internal class LibraryViewModel(
+    private val handle: SavedStateHandle,
+    private val prefs: PrefStore,
+    gate: ContentGateUseCase,
+    private val books: LocalBookRepository,
+    media: KeptMediaUseCase,
+    engine: Torrents,
+    added: AddedTorrents,
+) : ViewModel() {
     private val picked = handle.getMutableStateFlow<String?>(PICKED, null)
 
     // why: null until the user goes to a section or back to the list, so the start section says which of the two a phone opens on
@@ -69,6 +81,9 @@ internal class LibraryViewModel(private val handle: SavedStateHandle, private va
 
     /** How many items the user keeps of each type whose page has more than the saved works. */
     val kept: StateFlow<Map<FeedKind, Int>> = media.counts().stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_AFTER_MILLIS), emptyMap())
+
+    /** How many torrents the user added, or null where this build can open none and Library has no section for them. */
+    val torrents: StateFlow<Int?> = if (engine.available) added.all.map { it.size }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_AFTER_MILLIS), 0) else MutableStateFlow(null)
 
     /** Shows [section]'s page. */
     fun select(section: LibrarySection) {

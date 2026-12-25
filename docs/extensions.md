@@ -97,7 +97,7 @@ sequenceDiagram
 
 ## Built-in sources
 
-A source the app has itself is Kotlin code behind the same calls (`extension/BuiltInSources.kt`), so search, Browse, channels, the feed, series, streams and downloads need no branch for it. RSS and the books on the device are older and stay branches in the repositories.
+A source the app has itself is Kotlin code behind the same calls (`extension/BuiltInSources.kt`), so search, Browse, channels, the feed, series, streams and downloads need no branch for it. RSS, torrents and the books on the device stay branches in the repositories.
 
 - **Registering.** A provider implements `BuiltInSources` and binds it in Koin (`single { MySources(get()) } bind BuiltInSources::class`). It has one id, such as `@name`, and `sources`, a flow of the `BrowseSource`s there are now, so they come and go while the app runs. `SourceCalls` opens one by its key, `@name#source`; a source not in the flow answers as one that is not installed. A call that names only an item or a channel (a feed refresh, a download) reaches the provider while it lists any source, so the provider refuses what the person has not picked.
 - **Ids.** The leading `@` decides who answers, before anything is looked up. An extension's id cannot have it, whether installed from a repo, by hand or through sync, so none can take a built-in id, and an extension row under one is never opened. An extension whose `idSpace` or `segmentSources` names such an id does not load, so it cannot stand in for a built-in source in a merged search or be told what plays from it. A provider with an id without the mark, `@device` (the books on the device) or another provider's id is refused.
