@@ -402,8 +402,24 @@ public class RoutedMpvEngine(
     private fun seekLive(l: Loaded, w: HlsWindow, millis: Long) {
         val target = millis.coerceIn(l.oldest(w), l.edge(w))
         val inFile = target - l.openAt
-        val cached = cachedRangeOf(port.get("demuxer-cache-state"))
-        if (cached != null && inFile / 1000.0 in cached) seekInFile(target, inFile) else reopenLive(l, l.segmentsBack(w, target), target)
+        if (isCached(inFile / 1000.0)) seekInFile(target, inFile) else reopenLive(l, l.segmentsBack(w, target), target)
+    }
+
+    private fun isCached(seconds: Double) = cachedRangesOf(port.get("demuxer-cache-state")).any { seconds in it }
+
+    /**
+     * Writes what mpv holds from the keyframe before [millis] up to it into the file at [path], reading nothing from the network; false when
+     * that time is not held or there is no picture. True says only that mpv was asked: the file tells whether it worked.
+     */
+    public fun dumpCache(millis: Long, path: String): Boolean = lock.withLock {
+        val l = loaded
+        // why: mpv holds the previous file for a moment after a load
+        if (l == null || l.source.audioOnly || port.get("path") != l.path) return@withLock false
+        val at = (millis - if (l.source.live) l.openAt else 0) / 1000.0
+        if (!isCached(at)) return@withLock false
+        // why: the end only has to pass the time; mpv starts at the keyframe before the start, so the clip opens on a picture
+        port.command("dump-cache $at ${at + DUMP_SECONDS} ${quoted(path)}")
+        true
     }
 
     override fun seekToLiveEdge(): Unit = lock.withLock {
@@ -512,6 +528,7 @@ private val POLL = 250.milliseconds
 // why: FFmpeg's own default live_start_index
 private const val DEFAULT_LIVE_BACK = 3
 private const val NO_PROXY = "The player could not open its connection to the app's network"
+private const val DUMP_SECONDS = 0.1
 private const val LIVE_EDGE_MILLIS = 10_000L
 
 // why: mpv handles loadfile on its own thread and is idle for a moment after the call
