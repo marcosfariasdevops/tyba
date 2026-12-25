@@ -81,11 +81,12 @@ func tell(text string, out *C.char, size C.int) {
 	room[copy(room[:len(room)-1], text)] = 0
 }
 
-// tyba_tunnel_resume opens the running tunnel's sockets again after iOS suspended the app; returns 0, or -1 when there is no tunnel or a socket stayed closed.
+// tyba_tunnel_resume opens the running tunnel's sockets again after iOS suspended the app; returns 0, also with no tunnel,
+// or -1 when a socket stayed closed.
 //
 //export tyba_tunnel_resume
 func tyba_tunnel_resume() C.int {
-	if t := current(); t == nil || t.resume() != nil {
+	if t := current(); t != nil && t.resume() != nil {
 		return failed
 	}
 	return 0
