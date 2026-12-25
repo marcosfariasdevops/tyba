@@ -33,6 +33,7 @@ import kotlinx.coroutines.withContext
 import okio.IOException
 
 private const val PLAIN_PORT = 80
+private val REDIRECTS = 300..399
 private const val BYTE = 0xff
 private const val HEX = 16
 private const val CHUNK_BYTES = 16 * 1024
@@ -91,12 +92,17 @@ internal class TlsBridge(private val http: HttpClient, private val headersFor: (
     private suspend fun answer(host: String, port: Int, from: ByteReadChannel, to: ByteWriteChannel) {
         val head = from.readHead()?.split("\r\n") ?: return
         val (method, path) = head[0].split(" ")
-        // why: withoutTls writes every port, so an address on this one was plain http in the playlist, and nothing goes out unencrypted
-        if (method != "GET" || port == PLAIN_PORT) return to.refuse(HttpStatusCode.Forbidden)
         val headers = head.drop(1).map { it.substringBefore(':').trim() to it.substringAfter(':').trim() }.filter { (name, _) -> name.isNotEmpty() && name.lowercase() !in DROPPED_FROM_REQUEST }
         val address = "https://${if (':' in host) "[$host]" else host}:$port$path"
-        val asked = withoutTls(address)
+        // why: withoutTls writes every port, so an address on this one was plain http in the playlist
+        val plain = port == PLAIN_PORT
+        val asked = withoutTls(address).let { if (plain) it.replaceFirst(":$PLAIN_PORT$path", path) else it }
         if (arrivals?.isGivenUp(asked) == true) return to.refuse(HttpStatusCode.NotFound)
+        // why: nothing goes out unencrypted
+        if (method != "GET" || plain) {
+            arrivals?.failed(asked, "is not encrypted")
+            return to.refuse(HttpStatusCode.Forbidden)
+        }
         // why: the file has a hole already, so the rest would only cost traffic
         if (arrivals?.lost != null) return to.refuse(HttpStatusCode.BadGateway)
         val own = headersFor(address).filterKeys { it.lowercase() !in DROPPED_FROM_REQUEST }
@@ -150,10 +156,11 @@ internal class TlsBridge(private val http: HttpClient, private val headersFor: (
 
     private fun note(address: String, response: HttpResponse) {
         val asked = withoutTls(address)
-        if (response.status.value >= HttpStatusCode.BadRequest.value) {
-            arrivals?.failed(asked, "answered ${response.status.value}", missing = true)
-        } else {
-            arrivals?.came(asked, response.headers[HttpHeaders.Location]?.let { resolved(asked, it) })
+        val target = response.headers[HttpHeaders.Location]?.let { resolved(asked, it) }
+        when {
+            response.status.value >= HttpStatusCode.BadRequest.value -> arrivals?.failed(asked, "answered ${response.status.value}", missing = true)
+            response.status.value in REDIRECTS && target == null -> arrivals?.failed(asked, "redirects to no address")
+            else -> arrivals?.came(asked, target)
         }
     }
 }

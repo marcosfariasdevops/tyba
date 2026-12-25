@@ -24,6 +24,9 @@ public interface DownloadHost {
 
     /** Null where manifests cannot be saved (Android): manifest-only items are "Download unavailable". */
     public val manifests: ManifestFetcher?
+
+    /** Null where the app itself goes on off the screen (Android, the desktop). */
+    public val systemDownloads: SystemDownloads? get() = null
 }
 
 /**

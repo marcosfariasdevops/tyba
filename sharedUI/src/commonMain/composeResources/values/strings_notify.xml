@@ -40,6 +40,7 @@
         <item quantity="other">%1$d new tracks</item>
     </plurals>
     <string name="out_of_memory_notice">Tyba ran out of memory and may stop working properly. Please restart it. Details are in %1$s</string>
+    <string name="notify_downloaded">Download finished</string>
     <string name="notify_for_all">All channels</string>
     <string name="notify_for_often">Channels I watch often</string>
     <string name="notify_for_chosen">Only channels I turn on</string>

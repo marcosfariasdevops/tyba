@@ -8,11 +8,11 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.writeHead
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.RelayContext
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.RelayProxy
 import io.ktor.client.engine.mock.respond
+import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
+import io.ktor.http.headersOf
 import io.ktor.utils.io.readBuffer
 import kotlinx.coroutines.CompletableDeferred
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.IO
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
@@ -38,11 +38,13 @@ class BridgedManifestsTest {
     private val proxies = FakeLoopbackProxies()
     private val calls = mutableListOf<String>()
     private val asked = mutableListOf<String>()
+    private var reading: () -> Unit = {}
     private var saving: (proceed: (Long) -> Boolean) -> Unit = { it(0) }
 
     private val copier = object : ManifestCopier {
         override fun streams(url: String, proxy: String, proceed: () -> Boolean): List<ManifestStream> {
             calls += "streams $url $proxy"
+            reading()
             return listOf(ManifestStream(0, "video", 1080, null), ManifestStream(1, "video", 720, null), ManifestStream(2, "audio", null, null))
         }
 
@@ -54,8 +56,8 @@ class BridgedManifestsTest {
     private val manifests = BridgedManifests(AppNetwork { engine }, proxies, copier)
 
     /** What FFmpeg does with the proxy, which hands over a request in origin form. */
-    private fun get(path: String): String = runBlocking {
-        val connection = (proxies.opened.last().dial("h.example", 443) as ConnectionUpstream).connection
+    private fun get(path: String, port: Int = 443): String = runBlocking {
+        val connection = (proxies.opened.last().dial("h.example", port) as ConnectionUpstream).connection
         connection.output.writeHead("GET $path HTTP/1.1\r\nCookie: theirs\r\n\r\n")
         connection.use { it.input.readBuffer().readByteArray() }.decodeToString().substringBefore("\r\n")
     }
@@ -101,6 +103,29 @@ class BridgedManifestsTest {
         assertTrue(proxies.opened.all { it.isClosed })
     }
 
+    @Test fun aSegmentWithoutTlsFailsTheDownload() = runTest {
+        saving = { get("/1.ts", port = 80) }
+        assertTrue("h.example is not encrypted" in assertFailsWith<IOException> { fetch() }.message.orEmpty())
+    }
+
+    @Test fun aRedirectThatLeadsNowhereFailsTheDownload() = runTest {
+        for (location in listOf("ftp://h.example/1.ts", null)) {
+            engine.answer = { respond("", HttpStatusCode.Found, location?.let { headersOf(HttpHeaders.Location, it) } ?: headersOf()) }
+            saving = { get("/1.ts") }
+            assertTrue("redirects to no address" in assertFailsWith<IOException> { fetch() }.message.orEmpty())
+        }
+    }
+
+    @Test fun aVariantWithoutTlsIsLeftOut() = runTest {
+        engine.answer = { respond("#EXTM3U\n#EXT-X-STREAM-INF:BANDWIDTH=9\nhttp://h.example/plain.m3u8\n#EXT-X-STREAM-INF:BANDWIDTH=8\nlow.m3u8\n") }
+        reading = {
+            get("/m.m3u8")
+            get("/plain.m3u8", port = 80)
+        }
+        saving = { assertEquals("HTTP/1.1 404 Not Found", get("/plain.m3u8", port = 80)) }
+        fetch()
+    }
+
     @Test fun onlyAWholeDownloadLeavesAFile() = runTest {
         val out = FileSystem.SYSTEM_TEMPORARY_DIRECTORY / "tyba-manifest-${Random.nextLong()}"
         saving = { FileSystem.SYSTEM.write(out) { writeUtf8("media") } }
@@ -127,7 +152,7 @@ class BridgedManifestsTest {
             } while (goesOn)
             throw IOException("stopped")
         }
-        val job = launch(Dispatchers.IO) { fetch() }
+        val job = launch { fetch() }
         started.await()
         job.cancelAndJoin()
         assertTrue(job.isCancelled && proxies.opened.single().isClosed)

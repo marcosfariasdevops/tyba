@@ -40,6 +40,7 @@
         <item quantity="other">%1$d novas faixas</item>
     </plurals>
     <string name="out_of_memory_notice">O Tyba ficou sem memória e pode parar de funcionar direito. Reinicie o app. Os detalhes estão em %1$s</string>
+    <string name="notify_downloaded">Download concluído</string>
     <string name="notify_for_all">Todos os canais</string>
     <string name="notify_for_often">Canais que assisto com frequência</string>
     <string name="notify_for_chosen">Só os canais que eu ativar</string>
