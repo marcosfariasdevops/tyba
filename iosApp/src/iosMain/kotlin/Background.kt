@@ -63,6 +63,7 @@ private const val PROCESSING = "io.gitlab.marcosfariasdev.tyba.processing"
 private const val REFRESH = "io.gitlab.marcosfariasdev.tyba.refresh"
 private const val MILLIS = 1_000
 private const val NETWORK_WAIT_MILLIS = 2_000L
+private const val QUEUED_WAIT_MILLIS = 1_000L
 private const val ENDING_MILLIS = 2_000L
 private const val CLOSING_MILLIS = 1_000L
 private const val SECONDS_PER_MINUTE = 60.0
@@ -220,6 +221,8 @@ private fun refreshIn(task: BGTask) {
                 val syncs = prefs.prefValue(SyncOnPref) && koin.get<NetworkPolicy>().syncNetworkVerdict().first() != NetworkVerdict.NONE
                 val refresh = suspend { feed.refresh(RefreshMode.SMART, RefreshTrigger.BACKGROUND) }
                 if (syncs) offScreenSync.during(refresh) else refresh()
+                // why: what the round adds to the queue (always archive) arrives a moment after it, and may need time of its own
+                if (withTimeoutOrNull(QUEUED_WAIT_MILLIS) { koin.get<DownloadManager>().pending().first { it } } == true) askForWork()
             }
             whole = true
         } finally {

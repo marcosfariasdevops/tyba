@@ -1,6 +1,7 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.sync
 
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.concurrent.concurrentMap
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.RSS_SOURCE
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ExtensionChallengeException
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ExtensionRejected
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.HttpFetcher
@@ -163,6 +164,9 @@ public class SourceRelay internal constructor(private val prefs: PrefStore, priv
         return RelayWatch(source, blocks[source]?.load() ?: 0)
     }
 
+    /** Whether the automatic route may send [source] through a peer, once one that relays and has it is connected: only an extension's source, and only with no proxy set on this device. */
+    public suspend fun mayMove(source: String): Boolean = !isBuiltInSource(source) && source != RSS_SOURCE && prefs.prefValue(relayRoutePref(source)) == RelayRoute.Auto && !proxySet()
+
     /**
      * After [w]'s operation failed with [e]: true when it should run again, now through a peer. Only on the automatic route, only
      * when it looked blocked (a 403 or 429, or a block message), only once, only with no proxy set on this device, and only with a connected peer
@@ -174,10 +178,8 @@ public class SourceRelay internal constructor(private val prefs: PrefStore, priv
             forget(w.source, it)
             return false
         }
-        if (isBuiltInSource(w.source)) return false
-        if (prefs.prefValue(relayRoutePref(w.source)) != RelayRoute.Auto || active.containsKey(w.source)) return false
+        if (active.containsKey(w.source) || !mayMove(w.source)) return false
         if ((blocks[w.source]?.load() ?: 0) <= w.blocksAtStart && !looksBlocked(e)) return false
-        if (proxySet()) return false
         val candidates = peers.relaying(w.source)
         val peer = lastWorked[w.source]?.takeIf { it in candidates } ?: candidates.firstOrNull() ?: return false
         active[w.source] = peer

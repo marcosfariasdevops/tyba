@@ -4,6 +4,7 @@ package io.gitlab.marcosfariasdev.tyba.ios
 
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.DownloadEntry
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.DownloadManager
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ContentGatekeeper
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.FeedRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.toPlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.lock.AppLock
@@ -90,8 +91,8 @@ internal fun CoroutineScope.askToNotify(koin: Koin, onAnswer: () -> Unit) {
     }
 }
 
-/** Says that [entry] is there. iOS shows it only where the person allowed notifications. */
-internal suspend fun notifyDownloaded(entry: DownloadEntry) = post("downloaded ${entry.source}/${entry.itemId}", downloadDoneTitle(), entry.title, ItemId(entry.source, entry.itemId))
+/** Says that [entry] is there, by its name when [gatekeeper] shows it. iOS shows it only where the person allowed notifications. */
+internal suspend fun notifyDownloaded(entry: DownloadEntry, gatekeeper: ContentGatekeeper) = post("downloaded ${entry.source}/${entry.itemId}", downloadDoneTitle(), entry.title.takeIf { gatekeeper.contentGate().first().mayName(entry) }, ItemId(entry.source, entry.itemId))
 
 private var sounded: TimeMark? = null
 
