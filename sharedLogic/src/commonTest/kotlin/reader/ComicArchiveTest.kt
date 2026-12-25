@@ -14,6 +14,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.zipOf
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.test.runTest
+import okio.Buffer
 import okio.FileSystem
 import okio.Path
 import okio.Path.Companion.toPath
@@ -99,6 +100,25 @@ class ComicArchiveTest {
         assertEquals(2, unpack(deep, ComicLimits(folders = 500, list = deep.size.toLong())).size)
         val backslashes = zipOf("${"a\\".repeat(500)}1.jpg" to "x")
         assertEquals(ComicRejection.TOO_LARGE, refusal(backslashes, ComicLimits(folders = 499)))
+    }
+
+    @Test fun aNameOfTooManyFoldersInsideEachOtherIsRefused() = runTest {
+        assertEquals(1, unpack(zipOf("${"a/".repeat(1_000)}1.jpg" to "x")).size)
+        assertEquals(ComicRejection.TOO_LARGE, refusal(zipOf("${"a/".repeat(8_000)}1.jpg" to "x")))
+    }
+
+    // why: Okio does not look for a wide end there, so a file could show one list to the check and another to Okio
+    @Test fun aWideEndAnnouncedByTheFirstByteIsNotFollowed() {
+        folder.mkdirs()
+        val name = "a/1.jpg"
+        val bytes = Buffer()
+            .writeIntLe(0x07064b50).writeIntLe(0).writeLongLe(42).writeIntLe(1)
+            .writeIntLe(0x06054b50).writeIntLe(0).writeShortLe(1).writeShortLe(1).writeIntLe(46 + name.length).writeIntLe(98).writeShortLe(56 + 46 + name.length)
+            .writeIntLe(0x06064b50).write(ByteArray(44)).writeLongLe(98)
+            .writeIntLe(0x02014b50).write(ByteArray(24)).writeShortLe(name.length).write(ByteArray(16)).writeUtf8(name)
+        val archive = folder / "two-lists.cbz"
+        archive.writeBytes(bytes.readByteArray())
+        assertEquals(1, zipDirectory(archive) { false }.entries)
     }
 
     @Test fun theListIsReadAsTheFileHasIt() {
