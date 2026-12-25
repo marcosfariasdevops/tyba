@@ -55,6 +55,7 @@ import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.about_changelog
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.about_libraries
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.about_license
+import kotlinx.coroutines.CoroutineDispatcher
 import org.jetbrains.compose.resources.stringResource
 
 const val SOURCE_URL = "https://github.com/marcosfariasdevops/tyba"
@@ -81,7 +82,7 @@ private enum class AboutPage { CHANGELOG, LICENSE, LIBRARIES, DIAGNOSTICS }
 private fun aboutFile(name: String, readAbout: suspend (String) -> String): String? = produceState<String?>(null, name, readAbout) { value = runCatchingContained { readAbout(name) }.getOrDefault("") }.value
 
 @Composable
-fun AboutSettings(shown: SettingsSection?, readAbout: suspend (String) -> String) {
+fun AboutSettings(shown: SettingsSection?, readAbout: suspend (String) -> String, ioDispatcher: CoroutineDispatcher) {
     var page by rememberSaveable { mutableStateOf<AboutPage?>(null) }
     val uri = LocalUriHandler.current
     val version = aboutFile("version.txt", readAbout)?.trim().orEmpty()
@@ -134,7 +135,7 @@ fun AboutSettings(shown: SettingsSection?, readAbout: suspend (String) -> String
             })
         }
 
-        AboutPage.DIAGNOSTICS -> DiagnosticsPage { page = null }
+        AboutPage.DIAGNOSTICS -> DiagnosticsPage(ioDispatcher) { page = null }
 
         AboutPage.CHANGELOG, null -> {}
     }
