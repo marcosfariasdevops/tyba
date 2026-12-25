@@ -8,15 +8,19 @@ import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onFirst
+import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performImeAction
+import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.waitUntilAtLeastOneExists
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentRating
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
@@ -111,6 +115,19 @@ class JointChannelsTest : UiTest() {
         onAllNodes(hasClickAction() and (hasText("Clip v2", substring = true) or hasContentDescription("Clip v2", substring = true))).onFirst().performClick()
         assertEquals(listOf("v2"), played.map { it.itemId })
         assertEquals(OWN, runBlocking { graph.prefs.prefValue(BrowseChannelsPref) })
+    }
+
+    @Test fun itsSearchAsksTheChannelsAloneAndSaysSo() = runComposeUiTest(1280, 1000) {
+        open()
+        pick()
+        // why: the open search draws its own field over the page's
+        val field = { onAllNodes(hasSetTextAction()).onLast() }
+        onNode(hasSetTextAction()).performClick()
+        waitForIdle()
+        field().performTextInput("Clip")
+        field().performImeAction()
+        waitUntilAtLeastOneExists(hasText("in $OWN", substring = true), 10_000)
+        onNodeWithText("in all sources", substring = true).assertDoesNotExist()
     }
 
     @Test fun aChannelOpensItsPageAndSeeAllOpensTheListOfThatKind() = runComposeUiTest(1280, 1000) {

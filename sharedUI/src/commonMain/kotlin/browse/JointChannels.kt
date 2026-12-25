@@ -139,7 +139,7 @@ internal fun JointChannels(joint: JointUi, shelves: JointShelves, env: ShelfEnv,
     val shown = if (all) channels else channels.take(few)
     val follows = remember(env.subs) { env.subs.filter { it.source == source }.associateBy { it.creatorId } }
     LoadingBar(videos.loading || pictures.loading)
-    RefreshBox(videos.loading && videos.posts != null, shelves::reload) {
+    RefreshBox(videos.loading && !videos.loadingMore && videos.posts != null, shelves::reload) {
         LazyVerticalGrid(GridCells.Fixed(1), Modifier.fillMaxSize().testTag("joint-channels"), grid, contentPadding = PaddingValues(bottom = Spacing.xl)) {
             item(key = "channels-header") {
                 ShelfHeader(stringResource(Res.string.browse_channels), null, null) { TextButton(nav::openTelegramChannels) { Text(stringResource(Res.string.browse_channels_choose)) } }
