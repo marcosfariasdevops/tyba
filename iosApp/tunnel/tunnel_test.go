@@ -9,15 +9,17 @@ import (
 	"net/http"
 	"net/netip"
 	"net/url"
+	"regexp"
 	"runtime"
 	"strings"
 	"testing"
 	"time"
 
+	"tyba/tunnel/netstack"
+
 	"golang.org/x/crypto/curve25519"
 	"golang.zx2c4.com/wireguard/conn"
 	"golang.zx2c4.com/wireguard/device"
-	"golang.zx2c4.com/wireguard/tun/netstack"
 )
 
 const (
@@ -34,10 +36,10 @@ func key(b byte) (private, public [32]byte) {
 	return private, public
 }
 
-// server is a WireGuard peer in this process, with a web server on 10.9.0.1 inside the tunnel; it returns its UDP port.
-func server(t *testing.T, private, client [32]byte) int {
+// server is a WireGuard peer in this process, with a web server on 10.9.0.1 inside the tunnel; and on fd09::1; it returns its UDP port.
+func server(t *testing.T, private, client [32]byte) (*device.Device, int) {
 	t.Helper()
-	tun, inside, err := netstack.CreateNetTUN([]netip.Addr{netip.MustParseAddr("10.9.0.1")}, nil, 1420)
+	tun, inside, err := netstack.CreateNetTUN([]netip.Addr{netip.MustParseAddr("10.9.0.1"), netip.MustParseAddr("fd09::1")}, nil, 1420)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -49,7 +51,7 @@ func server(t *testing.T, private, client [32]byte) int {
 	_ = probe.Close()
 	dev := device.NewDevice(tun, conn.NewDefaultBind(), device.NewLogger(device.LogLevelSilent, ""))
 	t.Cleanup(dev.Close)
-	settings := fmt.Sprintf("private_key=%s\nlisten_port=%d\npublic_key=%s\nallowed_ip=10.9.0.2/32\n", hex.EncodeToString(private[:]), port, hex.EncodeToString(client[:]))
+	settings := fmt.Sprintf("private_key=%s\nlisten_port=%d\npublic_key=%s\nallowed_ip=10.9.0.2/32\nallowed_ip=fd09::2/128\n", hex.EncodeToString(private[:]), port, hex.EncodeToString(client[:]))
 	if err := dev.IpcSet(settings); err != nil {
 		t.Fatal(err)
 	}
@@ -69,7 +71,7 @@ func server(t *testing.T, private, client [32]byte) int {
 			_, _ = fmt.Fprint(w, r.RemoteAddr)
 		}))
 	}()
-	return port
+	return dev, port
 }
 
 func config(private, server [32]byte, port int) string {
@@ -98,9 +100,17 @@ ResolveStrategy = ipv4
 // connected is a tunnel to a server that answers.
 func connected(t *testing.T) *tunnel {
 	t.Helper()
+	_, tn := pair(t, func(config string) string { return config })
+	return tn
+}
+
+// pair is a server and a tunnel to it, with what edit makes of the config.
+func pair(t *testing.T, edit func(string) string) (*device.Device, *tunnel) {
+	t.Helper()
 	clientPrivate, clientPublic := key(1)
 	serverPrivate, serverPublic := key(2)
-	tn, err := start(config(clientPrivate, serverPublic, server(t, serverPrivate, clientPublic)))
+	dev, port := server(t, serverPrivate, clientPublic)
+	tn, err := start(edit(config(clientPrivate, serverPublic, port)))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -108,7 +118,7 @@ func connected(t *testing.T) *tunnel {
 	if !tn.answers(10 * time.Second) {
 		t.Fatal("no answer")
 	}
-	return tn
+	return dev, tn
 }
 
 func get(tn *tunnel, password, path string) (string, error) {
@@ -237,6 +247,88 @@ func TestABadConfigIsRefused(t *testing.T) {
 		if tn, err := start(text); err == nil {
 			tn.close()
 			t.Error(name, "was taken")
+		}
+	}
+}
+
+func TestAServerWithIPv6AloneAnswers(t *testing.T) {
+	pair(t, func(config string) string {
+		return strings.NewReplacer("Address = 10.9.0.2/32", "Address = fd09::2/128", "CheckAlive = 10.9.0.1", "CheckAlive = fd09::1").Replace(config)
+	})
+}
+
+// why: a server drops a key after 3 minutes, and the clock that would tell the client stops while the phone sleeps
+func TestResumeMakesNewKeys(t *testing.T) {
+	var port string
+	dev, tn := pair(t, func(config string) string {
+		port = regexp.MustCompile(`Endpoint = .*:(\d+)`).FindStringSubmatch(config)[1]
+		return config
+	})
+	if err := dev.Down(); err != nil {
+		t.Fatal(err)
+	}
+	// why: the device forgets its port as it goes down
+	if err := dev.IpcSet("listen_port=" + port + "\n"); err != nil {
+		t.Fatal(err)
+	}
+	if err := dev.Up(); err != nil {
+		t.Fatal(err)
+	}
+	if err := tn.resume(); err != nil {
+		t.Fatal(err)
+	}
+	at := time.Now()
+	if !tn.answers(10 * time.Second) {
+		t.Fatal("nothing passes after", time.Since(at))
+	}
+}
+
+// why: a packet on its way out used to meet a closed channel, which ends the process
+func TestClosingUnderTrafficEndsNothing(t *testing.T) {
+	tn := connected(t)
+	for range 8 {
+		go func() {
+			for tn.ctx.Err() == nil {
+				_, _ = get(tn, login, "/")
+				_, _ = tn.inside.LookupContextHost(tn.ctx, "example.com")
+			}
+		}()
+		go func() {
+			for tn.ctx.Err() == nil {
+				tn.ping(tn.ctx, tn.alive[0])
+			}
+		}()
+	}
+	time.Sleep(300 * time.Millisecond)
+	tn.close()
+}
+
+func TestTheReasonNamesNoKey(t *testing.T) {
+	private, _ := key(1)
+	_, public := key(2)
+	good := config(private, public, 9)
+	secret := strings.TrimRight(base64.StdEncoding.EncodeToString(private[:]), "=")
+	for name, text := range map[string]string{
+		"no padding": strings.Replace(good, secret+"=", secret, 1),
+		"too short":  strings.Replace(good, secret+"=", secret[:40], 1),
+		"not a line": strings.Replace(good, "PrivateKey = ", "PrivateKey ", 1),
+	} {
+		_, err := start(text)
+		if err == nil {
+			t.Fatal(name, "passed")
+		}
+		if strings.Contains(err.Error(), secret[:10]) {
+			t.Fatal(name, "shows the key")
+		}
+	}
+}
+
+func TestThePortIsOnThisDeviceAlone(t *testing.T) {
+	private, _ := key(1)
+	_, public := key(2)
+	for _, address := range []string{"", ":1080", "0.0.0.0:0", "192.0.2.1:0"} {
+		if _, err := start(strings.Replace(config(private, public, 9), "127.0.0.1:0", address, 1)); err == nil {
+			t.Fatal("listens on", address)
 		}
 	}
 }

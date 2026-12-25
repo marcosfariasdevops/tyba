@@ -9,15 +9,15 @@ import (
 
 func TestSwapStopsTheLastTunnel(t *testing.T) {
 	first, second := silent(t), silent(t)
-	swap(first)
-	swap(second)
+	publish(first, next())
+	publish(second, next())
 	if first.ctx.Err() == nil {
 		t.Fatal("two tunnels run")
 	}
 	if current() != second {
 		t.Fatal("the new tunnel is not the running one")
 	}
-	swap(nil)
+	next()
 	if second.ctx.Err() == nil || current() != nil {
 		t.Fatal("a tunnel runs after the stop")
 	}
@@ -25,8 +25,8 @@ func TestSwapStopsTheLastTunnel(t *testing.T) {
 
 func TestDropLeavesTheNextTunnelAlone(t *testing.T) {
 	first, second := silent(t), silent(t)
-	swap(first)
-	swap(second)
+	publish(first, next())
+	publish(second, next())
 	drop(first)
 	if current() != second || second.ctx.Err() != nil {
 		t.Fatal("dropping an old tunnel stopped the new one")
@@ -38,12 +38,12 @@ func TestDropLeavesTheNextTunnelAlone(t *testing.T) {
 }
 
 func TestResumeFailsOnlyForATunnelThatStayedClosed(t *testing.T) {
-	swap(nil)
+	next()
 	if tyba_tunnel_resume() != 0 {
 		t.Fatal("there was nothing to open, and it failed")
 	}
 	tn := silent(t)
-	swap(tn)
+	publish(tn, next())
 	if tyba_tunnel_resume() != 0 {
 		t.Fatal("the running tunnel did not open its sockets")
 	}
@@ -51,7 +51,16 @@ func TestResumeFailsOnlyForATunnelThatStayedClosed(t *testing.T) {
 	if tyba_tunnel_resume() == 0 {
 		t.Fatal("a closed tunnel counts as open")
 	}
-	swap(nil)
+	next()
+}
+
+func TestAStopEndsTheTurnOfAStartThatIsNotReady(t *testing.T) {
+	its := next()
+	tyba_tunnel_stop()
+	tn := silent(t)
+	if publish(tn, its) || current() != nil || tn.ctx.Err() == nil {
+		t.Fatal("a stopped start runs")
+	}
 }
 
 func TestNoNameIsLogged(t *testing.T) {
