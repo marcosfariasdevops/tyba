@@ -10,15 +10,16 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.CreatorRef
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.FeedDensity
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.LayoutScreen
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.pref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.browse.BrowseChannelsPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.browse.BrowseRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.browse.BrowseShelfLabelsPref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.browse.BrowseShelvesPref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.browse.BrowseSourcePinsPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.browse.BrowseTypePref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.browse.ShelfLabel
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.browse.ShelfPin
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.browse.movePin
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.browse.togglePin
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.channels.ChannelRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.SubKey
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Subscription
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.distractions.HideExploreFeedsPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.MaxContentRatingPref
@@ -26,6 +27,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.SfwModePref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.sfwModeOffered
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.groups.GroupRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.groups.GroupedSubscriptions
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.inbox.FollowNews
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.inbox.InboxRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.ItemActions
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefStore
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.subscriptions.SubscriptionRepository
@@ -36,20 +39,23 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.InstalledSourcesUseCase
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ItemStatusUseCase
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ItemStatuses
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LayoutDensityUseCase
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.LinkTrustUseCase
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SearchKeys
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SearchKeysUseCase
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SfwToggle
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.menuEvents
 import io.gitlab.marcosfariasdev.tyba.sharedui.filter.FacetFilters
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.sync.Mutex
-import kotlinx.coroutines.sync.withLock
 
 /**
  * What Browse's pages read besides the searches (docs/ui.md): the type picked on the home, the pinned shelves with their labels, the pinned sources and whether explore feeds are hidden.
@@ -80,6 +86,7 @@ internal data class BrowseUiState(
  * The search field's query and the scope it searches live in [field], over the handle, so they survive process death; the searches, the catalog and the
  * suggestions run on [viewModelScope].
  */
+@OptIn(ExperimentalCoroutinesApi::class)
 internal class BrowseViewModel(
     private val browse: BrowseRepository,
     private val prefs: PrefStore,
@@ -92,6 +99,9 @@ internal class BrowseViewModel(
     private val subscriptions: SubscriptionRepository,
     groups: GroupRepository,
     actions: ItemActions,
+    private val channels: ChannelRepository,
+    inbox: InboxRepository,
+    linkTrust: LinkTrustUseCase,
 ) : ViewModel() {
     /** What the item menu of a card does. */
     val menu = actions.menuEvents()
@@ -116,9 +126,9 @@ internal class BrowseViewModel(
     val sourcesList = LazyListState()
 
     private val type = prefs.prefState(BrowseTypePref)
-    private val pins = prefs.prefState(BrowseShelvesPref)
+    private val pins = browse.shelfPins()
     private val labels = prefs.prefState(BrowseShelfLabelsPref)
-    private val sourcePins = prefs.prefState(BrowseSourcePinsPref)
+    private val sourcePins = browse.sourcePins()
     private val hideFeeds = prefs.prefState(HideExploreFeedsPref)
 
     private val density = layout.density(LayoutScreen.BROWSE)
@@ -154,6 +164,23 @@ internal class BrowseViewModel(
         ),
     )
 
+    /** The channels chosen in the app's own sources, and whether Browse shows those of one together. */
+    val joint: StateFlow<JointUi> = combine(
+        prefs.pref(BrowseChannelsPref),
+        channels.mediaCreators(),
+        // why: they can be on screen without being picked, where there is nothing else to browse
+        channels.mediaCreators().map { it.isNotEmpty() }.distinctUntilChanged().flatMapLatest { chosen -> if (!chosen) flowOf(null) else inbox.pendingByFollow().map<_, Map<SubKey, FollowNews>?> { it }.onStart { emit(null) } },
+        ::JointUi,
+    ).stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_AFTER_MILLIS), JointUi(prefs.prefState(BrowseChannelsPref).value))
+
+    private var jointShelves: JointShelves? = null
+
+    /** What is new in the channels chosen in [source]; the same shelves until another source is picked. */
+    fun shelvesOf(source: String): JointShelves = jointShelves?.takeIf { it.source == source } ?: JointShelves(viewModelScope, source, channels).also { jointShelves = it }
+
+    /** What a tappable link does. */
+    val links = linkTrust.events()
+
     private class Around(val sources: InstalledSources, val keys: SearchKeys, val subs: List<Subscription>, val groups: GroupedSubscriptions?, val statuses: ItemStatuses)
 
     private class Chrome(val density: FeedDensity, val searchDensity: FeedDensity, val hideSubscribed: Boolean, val sfw: SfwToggle)
@@ -161,7 +188,16 @@ internal class BrowseViewModel(
     /** Picks the type the home shows. */
     fun selectType(picked: ContentType) {
         field.widened = false
-        viewModelScope.launch { prefs.set(BrowseTypePref, picked) }
+        viewModelScope.launch {
+            prefs.set(BrowseTypePref, picked)
+            prefs.set(BrowseChannelsPref, null)
+        }
+    }
+
+    /** Shows the channels chosen in [source] together, in place of a type. */
+    fun selectChannels(source: String) {
+        field.widened = false
+        viewModelScope.launch { prefs.set(BrowseChannelsPref, source) }
     }
 
     /** Sets the density of Browse's home and shelves ([LayoutScreen.BROWSE]) or of its search results ([LayoutScreen.SEARCH]). */
@@ -211,11 +247,8 @@ internal class BrowseViewModel(
     /** Moves the pinned source [key] by [by] places among all the stored pins (negative: earlier). */
     fun moveSourcePin(key: String, by: Int) = editSourcePins { it.movePin(key, by) }
 
-    // why: each edit reads what the one before it stored, so two quick moves are two places
-    private val sourcePinEdits = Mutex()
-
     private fun editSourcePins(change: (List<String>) -> List<String>) {
-        viewModelScope.launch { sourcePinEdits.withLock { prefs.set(BrowseSourcePinsPref, change(prefs.prefValue(BrowseSourcePinsPref))) } }
+        viewModelScope.launch { browse.editSourcePins(change) }
     }
 
     /** Subscribes to [creator] of [source], into the [ticked] groups and the [pending] new ones. */

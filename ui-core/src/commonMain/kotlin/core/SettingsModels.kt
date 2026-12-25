@@ -98,6 +98,7 @@ import io.gitlab.marcosfariasdev.tyba.uicore.resources.settings_section_hide
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.settings_section_library
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.settings_section_rating
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.settings_section_screen_layouts
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.settings_section_telegram
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.settings_section_trackers
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.settings_section_transfer
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.settings_section_video_audio
@@ -186,6 +187,7 @@ enum class SettingsSection(val category: SettingsCategory, val title: StringReso
     AVAILABLE(SettingsCategory.SOURCES, CoreRes.string.ext_available_title),
     MANUAL_INSTALL(SettingsCategory.SOURCES, CoreRes.string.ext_manual_section),
     TRACKERS(SettingsCategory.INTEGRATIONS, CoreRes.string.settings_section_trackers),
+    TELEGRAM(SettingsCategory.INTEGRATIONS, CoreRes.string.settings_section_telegram),
     SPONSORBLOCK(SettingsCategory.INTEGRATIONS, CoreRes.string.sponsorblock_title, SectionPage(CoreRes.string.sponsorblock_enable_hint)),
     DEARROW(SettingsCategory.INTEGRATIONS, CoreRes.string.dearrow_title, SectionPage(CoreRes.string.dearrow_enable_hint)),
     RYD(SettingsCategory.INTEGRATIONS, CoreRes.string.ryd_title, SectionPage(CoreRes.string.ryd_enable_hint)),

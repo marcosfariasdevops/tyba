@@ -34,25 +34,25 @@ val LocalContentGate = staticCompositionLocalOf { ContentGate() }
 /** What the gate does with [item]: show, blur or hide it. */
 @Composable
 @ReadOnlyComposable
-fun rememberVisibility(item: PlayItem): ContentVisibility = LocalContentGate.current.visibility(item.source, item.contentRating)
+fun rememberVisibility(item: PlayItem): ContentVisibility = LocalContentGate.current.visibility(item)
 
-/** [this] without the items the gate hides; [source] and [rating] read them. */
+/** [this] without the items the gate hides; [source], [rating] and [creatorId] read them. */
 @Composable
-fun <T> List<T>.withoutHidden(source: (T) -> String, rating: (T) -> ContentRating?): List<T> {
+fun <T> List<T>.withoutHidden(source: (T) -> String, rating: (T) -> ContentRating?, creatorId: (T) -> String? = { null }): List<T> {
     val gate = LocalContentGate.current
-    return remember(this, gate) { filter { gate.visibility(source(it), rating(it)) != ContentVisibility.HIDE } }
+    return remember(this, gate) { filter { gate.visibility(source(it), rating(it), creatorId(it)) != ContentVisibility.HIDE } }
 }
 
 /** [this] without the extension results the gate hides, so no lazy grid or list is left an empty cell; [MediaCard] and [MediaRow] drawing nothing for a hidden item stay as a safety net. */
 @Composable
-fun List<SourcedItem>.withoutHiddenSourced(): List<SourcedItem> = withoutHidden({ it.source }, { it.item.contentRating })
+fun List<SourcedItem>.withoutHiddenSourced(): List<SourcedItem> = withoutHidden({ it.source }, { it.item.contentRating }, { it.item.creator?.id })
 
 /** [this] without the items the gate hides: for lists of [PlayItem]s. */
 @Composable
-fun List<PlayItem>.withoutHiddenPlay(): List<PlayItem> = withoutHidden({ it.source }, { it.contentRating })
+fun List<PlayItem>.withoutHiddenPlay(): List<PlayItem> = withoutHidden({ it.source }, { it.contentRating }, { it.creatorId })
 
-/** Whether [this] gate draws an item of [source] rated [rating] at all: for lists a lazy scope builds without a composition. */
-fun ContentGate.shows(source: String, rating: ContentRating?): Boolean = visibility(source, rating) != ContentVisibility.HIDE
+/** Whether [this] gate draws an item of [source] rated [rating], by [creatorId] where that is known, at all: for lists a lazy scope builds without a composition. */
+fun ContentGate.shows(source: String, rating: ContentRating?, creatorId: String? = null): Boolean = visibility(source, rating, creatorId) != ContentVisibility.HIDE
 
 /** [this] blurred while [on]. */
 fun Modifier.sfwBlur(on: Boolean, radius: Dp = 6.dp): Modifier = if (on) blur(radius) else this

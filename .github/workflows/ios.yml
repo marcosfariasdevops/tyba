@@ -130,8 +130,8 @@ jobs:
         with:
           cache: 'false'
           android-sdk: 'false'
-      # why: Kotlin/Native compiles and links inside the Gradle daemon, which gradle.properties holds to 2 GB; the heap leaves the runner
-      # (7 GB, or 14 GB on Intel) the rest, and no Kotlin daemon of 4 GB runs beside it, since these tasks compile nothing for the JVM besides build-logic
+      # why: Kotlin/Native compiles and links inside the Gradle daemon, which gradle.properties holds to 2 GB; the simulator's 5 GB fits the
+      # runner's 7 GB and the release's 9 GB swaps (the matrix above), and no Kotlin daemon of 4 GB runs beside it, since these tasks compile nothing for the JVM besides build-logic
       - name: heap
         env:
           HEAP: ${{ matrix.heap }}

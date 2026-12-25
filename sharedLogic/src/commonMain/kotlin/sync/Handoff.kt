@@ -75,7 +75,7 @@ public class Handoff(
     public suspend fun run(onEvent: suspend (HandoffEvent) -> Unit): Unit = coroutineScope {
         // why: read before any child starts, so a request that arrives before the collector below subscribes (the first child can hold the thread on a Room call) is still seen; drop(1) took it for the baseline and the pause never happened (#793)
         val seen = pauseRequests.value
-        launch { combine(controller.nowPlaying, controller.engine.state) { np, s -> np to s }.collect { (np, s) -> onLocal(np, s.positionMillis, s.playing, s.started) } }
+        launch { combine(controller.nowPlaying, controller.engine.state) { np, s -> np?.takeUnless { it.passes(s.durationMillis) } to s }.collect { (np, s) -> onLocal(np, s.positionMillis, s.playing, s.started) } }
         launch {
             pauseRequests.dropWhile { it <= seen }.collect {
                 if (watchTogether.session.value != null) return@collect

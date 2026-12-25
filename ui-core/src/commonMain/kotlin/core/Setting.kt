@@ -133,6 +133,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefScope
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.RelayOnPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncNetworkPolicyPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncWifiVpnPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.telegram.TelegramSessionPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.torrent.TorrentRatioPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.torrent.TorrentSpacePref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.torrent.TorrentsOnPref
@@ -546,6 +547,8 @@ import io.gitlab.marcosfariasdev.tyba.uicore.resources.sync_type_settings
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.sync_type_settings_hint
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.sync_type_subscriptions
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.sync_type_subscriptions_hint
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.telegram_channels
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.telegram_channels_hint
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.torrents_on
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.torrents_on_hint
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.torrents_ratio
@@ -774,6 +777,7 @@ class Setting private constructor(
         val trackersAnilistId = add(SettingsSection.TRACKERS, CoreRes.string.trackers_anilist_id, under = trackersAnilist, scope = trackerClientIdPref(TrackerService.ANILIST).scope)
         val trackersMal = add(SettingsSection.TRACKERS, CoreRes.string.trackers_mal, CoreRes.string.trackers_mal_hint, scope = trackerAccountPref(TrackerService.MAL).scope, words = CoreRes.string.settings_words_mal)
         val trackersMalId = add(SettingsSection.TRACKERS, CoreRes.string.trackers_mal_id, under = trackersMal, scope = trackerClientIdPref(TrackerService.MAL).scope)
+        val telegram = add(SettingsSection.TELEGRAM, CoreRes.string.telegram_channels, CoreRes.string.telegram_channels_hint, scope = TelegramSessionPref.scope)
 
         val failedTitle = add(SettingsSection.SUBSCRIPTIONS, CoreRes.string.failed_title)
         val dataAddFeed = add(SettingsSection.SUBSCRIPTIONS, CoreRes.string.data_add_feed, CoreRes.string.data_add_feed_hint)

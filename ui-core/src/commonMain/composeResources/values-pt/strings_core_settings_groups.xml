@@ -17,7 +17,7 @@
     <string name="settings_cat_sources">Fontes e extensões</string>
     <string name="settings_cat_sources_hint">Extensões, repositórios, ordem das fontes, chaves de busca</string>
     <string name="settings_cat_integrations">Integrações e rastreadores</string>
-    <string name="settings_cat_integrations_hint">AniList, MyAnimeList, SponsorBlock, DeArrow, AniSkip</string>
+    <string name="settings_cat_integrations_hint">AniList, MyAnimeList, Telegram, SponsorBlock, DeArrow, AniSkip</string>
     <string name="settings_cat_downloads">Downloads e armazenamento</string>
     <string name="settings_cat_downloads_hint">Arquivo, local, capítulos, imagens, dados móveis</string>
     <string name="settings_cat_devices">Dispositivos, sincronização e backup</string>
@@ -32,6 +32,9 @@
     <string name="settings_section_video_audio">Vídeo e áudio</string>
     <string name="settings_section_library">Biblioteca</string>
     <string name="settings_section_trackers">Rastreadores</string>
+    <string name="settings_section_telegram">Telegram</string>
+    <string name="telegram_channels">Canais do Telegram</string>
+    <string name="telegram_channels_hint">Assista, ouça e leia os canais que você segue, com a sua própria conta</string>
     <string name="settings_section_transfer">Importar e exportar</string>
     <string name="settings_transfer_hint">Inscrições de outros apps e para outros apps</string>
     <string name="settings_backup_hint">Criar, restaurar, backups automáticos</string>

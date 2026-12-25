@@ -7,6 +7,7 @@
     <string name="series_comments">%1$s 条评论</string>
     <string name="series_unavailable">不可用</string>
     <string name="series_unavailable_reason">不可用：%1$s</string>
+    <string name="series_unavailable_format">不可用：应用无法打开 %1$s 文件</string>
     <string name="series_volume_per_group">每组章节数</string>
     <string name="series_season_per_group">每组集数</string>
     <string name="series_group_custom">自定义</string>
@@ -121,4 +122,8 @@
     <string name="series_organize_other">其他</string>
     <string name="series_organize_replace_title">删除你自己的分组？</string>
     <string name="series_organize_replace_body">将删除你为此系列创建的分组。条目和你的进度会保留。</string>
+    <string name="series_read_back">已读取到 %1$s。更早的剧集可能缺失。</string>
+    <string name="series_read_back_chapters">已读取到 %1$s。更早的章节可能缺失。</string>
+    <string name="series_read_older">读取更早的消息</string>
+    <string name="series_reading_older">正在读取更早的消息</string>
 </resources>

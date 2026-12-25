@@ -27,6 +27,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Forum
 import androidx.compose.material.icons.filled.GridView
 import androidx.compose.material.icons.filled.PushPin
 import androidx.compose.material3.DropdownMenu
@@ -52,6 +53,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.CustomAccessibilityAction
@@ -285,35 +287,38 @@ internal fun SourcesChip(list: SourceList, label: String) {
     }
 }
 
-/** The chip that says which type is [picked] and opens a menu of the [types] the sources offer. */
+/** The chip that says which type, or which of the [joint] entries, is [picked] and opens a menu of the [types] the sources offer and of those entries. */
 @Composable
-internal fun BrowseTypeChip(types: List<ContentType>, picked: ContentType, onPick: (ContentType) -> Unit) {
+internal fun BrowseTypeChip(types: List<ContentType>, picked: ContentType?, joint: JointEntries = JointEntries(), onPick: (ContentType) -> Unit) {
     var open by remember { mutableStateOf(false) }
     Box {
-        MenuChip(browseTypeName(picked), open, selected = true, "browse-type-chip") { open = true }
+        MenuChip(joint.picked?.let { joint.names[it] } ?: picked?.let { browseTypeName(it) }.orEmpty(), open, selected = true, "browse-type-chip") { open = true }
         DropdownMenu(open, { open = false }) {
             TypeItems(types, picked) {
                 open = false
                 onPick(it)
+            }
+            joint.names.forEach { (source, name) ->
+                EntryItem(name, Icons.Default.Forum, source == joint.picked) {
+                    open = false
+                    joint.onPick(source)
+                }
             }
         }
     }
 }
 
 @Composable
-private fun ColumnScope.TypeItems(types: List<ContentType>, picked: ContentType, onPick: (ContentType) -> Unit) = types.forEach { t ->
-    DropdownMenuItem(
-        { Text(browseTypeName(t)) },
-        { onPick(t) },
-        leadingIcon = { Icon(typeIcon(t), null) },
-        trailingIcon = if (t == picked) {
-            { Icon(Icons.Default.Check, null) }
-        } else {
-            null
-        },
-        modifier = Modifier.semantics { selected = t == picked },
-    )
-}
+private fun ColumnScope.TypeItems(types: List<ContentType>, picked: ContentType?, onPick: (ContentType) -> Unit) = types.forEach { t -> EntryItem(browseTypeName(t), typeIcon(t), t == picked) { onPick(t) } }
+
+@Composable
+private fun EntryItem(label: String, icon: ImageVector, picked: Boolean, onPick: () -> Unit) = DropdownMenuItem(
+    { Text(label) },
+    onPick,
+    leadingIcon = { Icon(icon, null) },
+    trailingIcon = if (picked) ({ Icon(Icons.Default.Check, null) }) else null,
+    modifier = Modifier.semantics { selected = picked },
+)
 
 /** A chip whose pick is made in what it opens. */
 @Composable

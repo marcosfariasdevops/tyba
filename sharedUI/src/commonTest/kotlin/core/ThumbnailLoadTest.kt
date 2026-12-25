@@ -1,5 +1,7 @@
 package io.gitlab.marcosfariasdev.tyba.sharedui.core
 
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.telegram.TelegramException
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.telegram.TelegramRefusal
 import okio.IOException
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -19,6 +21,7 @@ class ThumbnailLoadTest {
         assertEquals(LoadFailure.TRANSIENT, classify(null as Throwable?))
         assertEquals(LoadFailure.PERMANENT, classify(IllegalStateException("empty")))
         assertEquals(LoadFailure.TRANSIENT, classify(IOException("offline")))
+        assertEquals(LoadFailure.REFUSED, classify(TelegramException(TelegramRefusal.TooMany(null))))
     }
 
     @Test fun permanentFailureMovesToNextCandidateAndResetsRetries() {

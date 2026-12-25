@@ -37,6 +37,9 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.BookParagraphSpacingPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.BookStatusBarPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.BookTextSizePref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.BookThemePref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.browse.BrowseChannelsPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.browse.BrowseLocalShelvesPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.browse.BrowseLocalSourcePinsPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.browse.BrowseShelfLabelsPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.browse.BrowseShelvesPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.browse.BrowseSourcePinsPref
@@ -46,6 +49,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.browse.SearchHistoryPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.browse.SearchTriggerPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.browse.SourceSuggestionsPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.browse.searchKeyPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.channels.MediaLayoutPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.AutoloadList
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.MeteredAudioQualityPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.MeteredImagesOffPref
@@ -209,6 +213,9 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncWifiNetworksPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncWifiVpnPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.onPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.relayRoutePref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.telegram.TelegramKeyPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.telegram.TelegramPicksPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.telegram.TelegramSessionPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.titles.titlesSeenLanguagePref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.titles.titlesStaleBeforePref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.torrent.TorrentRatioPref
@@ -260,7 +267,7 @@ internal val AllPrefs: List<Pref<*>> by lazy {
         HistoryPausedPref, HistoryKeepPref, historyRecordPref(SAMPLE_ID), historyKeepPref(SAMPLE_ID), AutoCategoryPref, VideoCategoriesPref, HiddenCategoriesPref, CategoriesSplitPref,
         TrustedLinkDomains, SmartUpdatesPref, sourceStatsPref(SAMPLE_ID), ReusePagesPref, ReuseHeadersPref,
         HideWatchedPref, RecentWindowPref, ReadingModePref, PageGapPref, PagesPerScreenPref, PageFitPref, ZoomStartPref, ReaderBackgroundPref, TapZonesPref, TapZonesSeenPref, PageChipPref, SkipReadPref, FirstPageAlonePref, SplitWidePagesPref, CropBordersPref, GrayscalePref, InvertColorsPref, PageDimPref, ReaderFullscreenPref, ReaderOrientationPref, VolumeKeysPref, BookFlowPref, BookPagesPerScreenPref, BookFontPref, BookCustomFontPref, BookTextSizePref, BookAlignmentPref, BookHyphenationPref, BookLineSpacingPref, BookParagraphSpacingPref, BookMarginsPref, BookColumnWidthPref, BookThemePref, BookStatusBarPref, VolumeBlockPref, EpisodeBlockPref, workReadingModePref(SAMPLE_ID, SAMPLE_ID), workReaderPref(PageGapPref, SAMPLE_ID, SAMPLE_ID), remoteSyncPref(SAMPLE_ID, SAMPLE_ID), SearchHistoryPref, SourceSuggestionsPref, SearchHistoryListPref,
-        NewUploadsPref, NotifyForPref, BackgroundCheckPref, BackgroundRefreshPref, CloseMinimizesPref, SourceOrderPref, DismissedLinksPref, BrowseShelvesPref, BrowseSourcePinsPref, BrowseShelfLabelsPref, BrowseTypePref, FeedKindPref, FeedStartPref, AlsoNewPref,
+        NewUploadsPref, NotifyForPref, BackgroundCheckPref, BackgroundRefreshPref, CloseMinimizesPref, SourceOrderPref, DismissedLinksPref, BrowseShelvesPref, BrowseSourcePinsPref, BrowseLocalShelvesPref, BrowseLocalSourcePinsPref, BrowseShelfLabelsPref, BrowseTypePref, BrowseChannelsPref, MediaLayoutPref, FeedKindPref, FeedStartPref, AlsoNewPref,
         CommentsBelowPref, HideShortsPref, HideLivesPref, HideUpNextPref, HideExploreFeedsPref, HideMembersOnlyPref, HiddenWordsPref, HiddenChannelsPref,
         DownloadLocationPref, DownloadQualityPref, ArchivePref, ArchiveCapPref, ArchiveWifiOnlyPref, ArchiveCardPref, RemovedDownloadsPref, ArchiveRulesPref, DownloadAheadPref, DeleteReadPref, SaveThumbnailVariantsPref,
         rateLimitPref(SAMPLE_ID), extensionSettingPref(SAMPLE_ID, "region"), extensionSecretPref(SAMPLE_ID, "password"), commentsPref(SAMPLE_ID), webViewCookiesPref(SAMPLE_ID), webViewUserAgentPref(SAMPLE_ID),
@@ -272,6 +279,7 @@ internal val AllPrefs: List<Pref<*>> by lazy {
         QualityPref, AudioQualityPref, CommentsModePref, CommentOrderPref, MiniPlayerAnchorPref, ReaderPlayerTuckPref, ShortcutsPref,
         TorrentsOnPref, TorrentsRoutedOnlyPref, TorrentsWifiOnlyPref, TorrentSpacePref, TorrentRatioPref,
         SyncOnPref, SyncReachablePref, SyncNetworkPolicyPref, SyncWifiNetworksPref, SyncWifiVpnPref, DeviceNamePref, IdentityPref, DeviceIdPref, HandoffPref, SyncPausedPref, RefetchPref, RefetchFromPref, SyncOffSincePref, LastSeenPref, PeerDetailsPref, RelayOnPref, relayRoutePref(SAMPLE_ID),
+        TelegramKeyPref, TelegramSessionPref, TelegramPicksPref,
     ) +
         ViewSurface.entries.flatMap { listOf(savedViewPref(it, SAMPLE_ID), savedViewOrderPref(it), startViewPref(it)) } +
         SyncType.entries.map { it.onPref } +

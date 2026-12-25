@@ -34,6 +34,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncHost
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncOnPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncReachablePref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncService
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.telegram.Telegram
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.updates.BackgroundCheck
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.updates.BackgroundCheckPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.updates.BackgroundRefreshPref
@@ -147,6 +148,8 @@ class UploadsWorker(context: Context, params: WorkerParameters) :
         if (prefs.prefValue(SyncOnPref) && get<NetworkPolicy>().syncNetworkVerdict().first() != NetworkVerdict.NONE) runCatchingContained { deviceSync.start() }
         get<DeviceState>().onBattery.value = !isCharging(applicationContext)
         get<FeedRepository>().refresh(RefreshMode.SMART, RefreshTrigger.BACKGROUND)
+        // why: the system may freeze the process once this returns, with Telegram's library still connected
+        if (!AndroidUploads.inForeground) get<Telegram>().rest()
         if ((!get<SyncHost>().deviceSyncAllowed.value || !AndroidUploads.inForeground) && !prefs.prefValue(SyncReachablePref)) runCatchingContained { deviceSync.stop() }
         return Result.success()
     }

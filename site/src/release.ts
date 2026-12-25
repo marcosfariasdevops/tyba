@@ -40,7 +40,7 @@ function assetOf(release: GitHubRelease, ending: string) {
   return release.assets.find((a) => a.state === "uploaded" && a.name === `tyba-${versionOf(release)}-${ending}`);
 }
 
-// why: the iOS file is attached over an hour after the others (ios.yml), so the page offers the one before until then, instead of waiting
+// why: the iOS file is attached some time after the others (ios.yml), so the page offers the one before until then, instead of waiting
 function newestIos(releases: GitHubRelease[]): Release["ios"] {
   for (const release of releases) {
     const asset = assetOf(release, "ios.ipa");

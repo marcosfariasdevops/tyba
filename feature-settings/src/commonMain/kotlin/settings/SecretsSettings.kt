@@ -21,6 +21,7 @@ import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.SettingsRes
 import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.secrets_group_extensions
 import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.secrets_group_network
 import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.secrets_group_other
+import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.secrets_group_telegram
 import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.secrets_group_trackers
 import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.secrets_no_store
 import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.secrets_sign_in_unreadable
@@ -139,5 +140,6 @@ private fun groupLabel(group: SecretGroup): StringResource = when (group) {
     SecretGroup.NETWORK -> SettingsRes.string.secrets_group_network
     SecretGroup.TRACKERS -> SettingsRes.string.secrets_group_trackers
     SecretGroup.EXTENSIONS -> SettingsRes.string.secrets_group_extensions
+    SecretGroup.TELEGRAM -> SettingsRes.string.secrets_group_telegram
     SecretGroup.OTHER -> SettingsRes.string.secrets_group_other
 }

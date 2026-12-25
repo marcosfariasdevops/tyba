@@ -144,7 +144,7 @@ fun ComicWorkCardSkeleton(modifier: Modifier = Modifier) {
 @Composable
 internal fun ComicWorkCard(work: ComicWork, saved: TrackedWork?, onOpen: () -> Unit, onContinue: (FeedItem) -> Unit, modifier: Modifier = Modifier) {
     val chapter = work.next ?: work.newest
-    val visibility = LocalContentGate.current.visibility(chapter.source, chapter.contentRating)
+    val visibility = LocalContentGate.current.visibility(chapter)
     if (visibility == ContentVisibility.HIDE) return
     val blurred = visibility == ContentVisibility.BLUR
     val shape = MaterialTheme.shapes.largeIncreased

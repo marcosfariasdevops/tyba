@@ -15,5 +15,6 @@
     <string name="secrets_group_network">网络（代理、隧道）</string>
     <string name="secrets_group_trackers">追踪服务</string>
     <string name="secrets_group_extensions">扩展（扩展设置）</string>
+    <string name="secrets_group_telegram">Telegram</string>
     <string name="secrets_group_other">其他</string>
 </resources>

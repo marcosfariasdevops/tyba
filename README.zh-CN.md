@@ -112,6 +112,7 @@
 | 隐私 | 代理与 DNS-over-HTTPS | 为所有请求使用 HTTP 或 SOCKS5 代理；提供 DNS-over-HTTPS 预设（Cloudflare、Google、Quad9、过滤广告与追踪器的 AdGuard、CleanBrowsing、OpenDNS），也可自定义 |
 | | WireGuard | 内置隧道，承载应用自身的流量，配置来自配置文件或 Mullvad、Windscribe 账号；断开时阻断流量 |
 | | 应用锁 | 可选的整个界面锁定，Android 和 iOS 使用设备凭据，桌面端使用 PIN 或密码 |
+| Telegram | 你自己的频道 | 用你自己的 API 密钥连接账号，并选择 Tyba 可以读取的频道；它不发送消息，也不会将任何内容标为已读。频道末尾会显示 Telegram 要求所有应用展示的广告；当你看到、打开或举报广告时，Telegram 会得知。Tyba 使用 Telegram API，是 Telegram 生态系统的一部分，但不是 Telegram 官方应用 |
 | 通用 | 语言 | 英语、巴西葡萄牙语与简体中文；默认跟随系统，也可在 **设置 › 外观与无障碍 › 应用语言** 中选择 |
 
 <a id="extensions"></a>

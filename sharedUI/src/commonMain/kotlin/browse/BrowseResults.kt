@@ -144,9 +144,9 @@ internal fun SearchResults(
     }
     val list = st.results?.let { if (hideSubscribed) withoutSubscribed(it, env.subs) else it }
     val gate = LocalContentGate.current
-    val gateHid = list?.let { gate.emptiedBy(it, { r -> r.source }, { r -> r.item.contentRating }) }
+    val gateHid = list?.let { gate.emptiedBy(it, { r -> r.source }, { r -> r.item.contentRating }, { r -> r.item.creator?.id }) }
     // why: a result the gate blurs or hides does not name its channel, so the strip does not name it either
-    val channels = list?.let { all -> searchChannels(all.filter { gate.visibility(it.source, it.item.contentRating) == ContentVisibility.SHOW }, env.subs, st.searched, keys, hideSubscribed) }.orEmpty()
+    val channels = list?.let { all -> searchChannels(all.filter { gate.visibility(it.source, it.item.contentRating, it.item.creator?.id) == ContentVisibility.SHOW }, env.subs, st.searched, keys, hideSubscribed) }.orEmpty()
     var channelsOnly by remember(st.searched) { mutableStateOf(false) }
     val canWiden = !session.widened && keys.size < everything.size
     val widen = {

@@ -6,10 +6,12 @@ import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.getBoundsInRoot
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.waitUntilExactlyOneExists
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.EntryRef
 import io.gitlab.marcosfariasdev.tyba.extensionapi.PageImage
@@ -19,6 +21,9 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.HttpFetcher
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.HttpResponse
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.parseUnsignedExtension
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.reader.ComicRejected
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.reader.ComicRejection
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.reader.OpenedChapter
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.series.SeriesInfo
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.series.SeriesRepository
 import io.gitlab.marcosfariasdev.tyba.sharedui.PlayerTestHost
@@ -40,6 +45,7 @@ import org.koin.compose.KoinIsolatedContext
 import org.koin.dsl.koinApplication
 import org.koin.dsl.module
 import kotlin.test.Test
+import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 import io.gitlab.marcosfariasdev.tyba.testing.testGraph as coreTestGraph
@@ -70,9 +76,9 @@ private class NoHeader(real: SeriesRepository) : SeriesRepository by real {
     var pagesGiven = false
         private set
 
-    override suspend fun chapterPages(source: String, itemId: String, forDownload: Boolean): Pages {
+    override suspend fun openChapter(source: String, itemId: String, onProgress: (done: Long, total: Long) -> Unit): OpenedChapter {
         pagesGiven = true
-        return Pages(listOf(PageImage("file:///absent.png")))
+        return OpenedChapter(Pages(listOf(PageImage("file:///absent.png"))))
     }
 
     override suspend fun info(source: String, seriesId: String): SeriesInfo = awaitCancellation()
@@ -141,9 +147,7 @@ class ReaderTopBarTest : UiTest() {
         answer.complete(Unit)
     }
 
-    @Test fun aChapterWhoseWorkIsStillUnknownHasItsBar() = runComposeUiTest(400, 800) {
-        val graph = testGraph()
-        val series = NoHeader(graph.seriesRepository)
+    private fun ComposeUiTest.openChapter(graph: TestGraph, series: SeriesRepository, chapter: PlayItem) {
         setContent {
             PlayerTestHost(graph) { player ->
                 ui = player
@@ -154,8 +158,63 @@ class ReaderTopBarTest : UiTest() {
         }
         runOnIdle {
             ui.readingStartPage = 0
-            ui.reading = PlayItem(SRC, "c1", ContentType.COMIC, "Chapter 1", "https://bar.test/c1", entry = EntryRef("w", "Work", "v1", 1, 1.0))
+            ui.reading = chapter
         }
+    }
+
+    private val chapter = PlayItem(SRC, "c1", ContentType.COMIC, "Chapter 1", "https://bar.test/c1", entry = EntryRef("w", "Work", "v1", 1, 1.0))
+
+    @Test fun aChapterThatComesWholeSaysHowMuchIsHereAndWhyItIsRefused() = runComposeUiTest(400, 800) {
+        val graph = testGraph()
+        val file = object : SeriesRepository by graph.seriesRepository {
+            override suspend fun openChapter(source: String, itemId: String, onProgress: (done: Long, total: Long) -> Unit): OpenedChapter {
+                onProgress(42, 100)
+                answer.await()
+                throw ComicRejected(ComicRejection.EMPTY, "no pages")
+            }
+        }
+        openChapter(graph, file, chapter.copy(entry = null))
+        waitUntilExactlyOneExists(hasText("Getting the chapter, 42%"), 10_000)
+        answer.complete(Unit)
+        waitUntilExactlyOneExists(hasText("This file has no pages"), 10_000)
+        onNodeWithText("Retry").assertDoesNotExist()
+    }
+
+    @Test fun leavingStopsAChapterOnItsWayAndClosesAnOpenOne() = runComposeUiTest(400, 800) {
+        val graph = testGraph()
+        val fetching = MutableStateFlow(0)
+        val stopped = MutableStateFlow(0)
+        val closed = MutableStateFlow(0)
+        val file = object : SeriesRepository by graph.seriesRepository {
+            override suspend fun openChapter(source: String, itemId: String, onProgress: (done: Long, total: Long) -> Unit): OpenedChapter {
+                if (itemId == "c1") return OpenedChapter(Pages(listOf(PageImage("file:///absent.png")))) { closed.value++ }
+                fetching.value++
+                try {
+                    awaitCancellation()
+                } finally {
+                    stopped.value++
+                }
+            }
+        }
+        val slow = chapter.copy(itemId = "c2", entry = null)
+        openChapter(graph, file, slow)
+        waitFor { fetching.value == 1 }
+        runOnIdle { ui.reading = null }
+        waitFor { stopped.value == 1 }
+        runOnIdle { ui.reading = chapter.copy(entry = null) }
+        waitFor { shows("reader-bottom-bar") }
+        assertEquals(0, closed.value)
+        runOnIdle { ui.reading = slow }
+        waitFor { closed.value == 1 && fetching.value == 2 }
+        runOnIdle { ui.reading = null }
+        waitFor { stopped.value == 2 }
+        assertEquals(1, closed.value)
+    }
+
+    @Test fun aChapterWhoseWorkIsStillUnknownHasItsBar() = runComposeUiTest(400, 800) {
+        val graph = testGraph()
+        val series = NoHeader(graph.seriesRepository)
+        openChapter(graph, series, chapter)
         waitFor { series.pagesGiven }
         waitForIdle()
         assertFalse(shows("reader-bottom-bar"), "no page is drawn before the work is known")

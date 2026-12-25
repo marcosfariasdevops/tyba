@@ -11,7 +11,7 @@ The project's page, <https://marcosfariasdevops.github.io/tyba/>, is an [Astro](
 
 ## Downloads
 
-`site/src/release.ts` asks the GitHub API, while the page is built, for the newest release that has every package, and the page links straight to the files. A release still being uploaded is skipped. The iOS file comes over an hour after the others, so the page offers the previous one until `.github/workflows/ios.yml` attaches it and starts a new build. The script in the page only picks the button for the visitor's system; without it, the button leads to the list of downloads. Visitors' browsers never call GitHub's API, and the page loads nothing from another host.
+`site/src/release.ts` asks the GitHub API, while the page is built, for the newest release that has every package, and the page links straight to the files. A release still being uploaded is skipped. The iOS file comes some time after the others, so the page offers the previous one until `.github/workflows/ios.yml` attaches it and starts a new build. The script in the page only picks the button for the visitor's system; without it, the button leads to the list of downloads. Visitors' browsers never call GitHub's API, and the page loads nothing from another host.
 
 ## App captures
 

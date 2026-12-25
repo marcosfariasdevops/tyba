@@ -50,6 +50,15 @@
     <string name="browse_where_all">all sources</string>
     <string name="browse_type_audiobook">Audiobooks</string>
     <string name="browse_source_no_search">This source has no search</string>
+    <string name="browse_channels">Your channels</string>
+    <string name="browse_channels_choose">Choose channels</string>
+    <string name="browse_channels_videos">New videos</string>
+    <string name="browse_channels_pictures">New pictures</string>
+    <string name="browse_channels_all">Show all %1$d channels</string>
+    <plurals name="browse_channels_hint">
+        <item quantity="one">Search your %1$d channel</item>
+        <item quantity="other">Search your %1$d channels</item>
+    </plurals>
     <plurals name="browse_results_loaded">
         <item quantity="one">Showing %1$d of %2$d loaded result</item>
         <item quantity="other">Showing %1$d of %2$d loaded results</item>

@@ -13,7 +13,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.work.WorkKey
  * such parts is left out; a blurred part counts. The title comes from a part that shows while there is one.
  */
 internal fun inboxGroups(parts: List<InboxGroupRow>, gate: ContentGate): List<InboxGroup> = parts
-    .map { it to gate.visibility(it.source, it.contentRating) }
+    .map { it to gate.visibility(it.source, it.contentRating, it.creatorId) }
     .filter { (_, visibility) -> visibility != ContentVisibility.HIDE }
     .groupBy { (part, _) -> part.groupKey() }
     .map { (key, kept) ->
@@ -48,12 +48,15 @@ internal data class FollowPending(val pending: Int, val streams: List<Long>) {
 
 /** What [parts] hold of each follow under [gate]; the entries the gate hides count nowhere, as in [inboxGroups]. */
 internal fun followsPending(parts: List<InboxGroupRow>, gate: ContentGate): Map<SubKey, FollowPending> = parts
-    .filter { gate.visibility(it.source, it.contentRating) != ContentVisibility.HIDE }
+    .filter { gate.visibility(it.source, it.contentRating, it.creatorId) != ContentVisibility.HIDE }
     .groupBy { SubKey(it.subSource, it.subCreatorId) }
     .mapValues { (_, own) -> FollowPending(own.sumOf { it.pendingCount }, own.flatMap { it.streams }) }
 
 // why: the newest alone can be a stream scheduled ahead, which would hide the one that already runs
 private val InboxGroupRow.streams: List<Long> get() = streamTimes?.split(',')?.map { it.toLong() }.orEmpty()
+
+/** Whose entries these are, where the follow is of a creator of the entries' own source. */
+internal val InboxGroupRow.creatorId: String? get() = subCreatorId.takeIf { subSource == source }
 
 /** The group this event is listed in. */
 public val InboxEvent.groupKey: InboxGroupKey

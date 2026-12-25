@@ -331,7 +331,7 @@ fun LinkedText(
 
 /** Asks before leaving the app: the full link with its domain in bold, Open, Copy, Cancel, and "Don't ask again for <domain>". */
 @Composable
-private fun ExternalLinkDialog(url: String, onDismiss: () -> Unit, onOpen: (trust: Boolean) -> Unit) {
+internal fun ExternalLinkDialog(url: String, onDismiss: () -> Unit, onOpen: (trust: Boolean) -> Unit) {
     val domain = linkDomain(url)
     var trust by remember(url) { mutableStateOf(false) }
     val copyText = rememberTextCopier()

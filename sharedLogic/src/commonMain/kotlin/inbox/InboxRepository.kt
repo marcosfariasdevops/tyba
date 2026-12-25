@@ -284,7 +284,7 @@ internal class RoomInboxRepository(
         val narrowed = if (filter.narrows) {
             readCopies(rules).standing(filter, rules)
                 .filter { it.part.groupKey() in keys && (olderThanMillis == null || it.part.newestAtMillis < olderThanMillis) }
-                .filter { gate.visibility(it.part.source, it.part.contentRating) != ContentVisibility.HIDE }
+                .filter { gate.visibility(it.part.source, it.part.contentRating, it.part.creatorId) != ContentVisibility.HIDE }
                 .mapTo(HashSet()) { it.entryKey }
         } else {
             null

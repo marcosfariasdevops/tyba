@@ -67,6 +67,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalGridMargin
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalShell
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.MediaCard
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.MediaEntry
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.MediaViewing
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.OverflowAction
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.OverflowItem
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ScrollToTopOnReselect
@@ -85,6 +86,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberSearchSources
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberVisibility
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.searchedKeys
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.shows
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.sourceLabel
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.text
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.title
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.viewIcon
@@ -93,6 +95,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.filter.FacetFilters
 import io.gitlab.marcosfariasdev.tyba.sharedui.medialink.AddToMediaLinkScreen
 import io.gitlab.marcosfariasdev.tyba.sharedui.medialink.asMember
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.browse_channels_hint
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.browse_hint
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.browse_hint_type
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.browse_manage
@@ -108,6 +111,7 @@ import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.feed_view
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.media_link_menu
 import kotlinx.coroutines.launch
+import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.koinInject
 
@@ -245,8 +249,9 @@ internal fun BrowseFrame(
 
 /** Browse's home, all sources: the type bar, then the picked type's pinned shelves; a search from it asks the type's sources. Without the list of sources beside it, a chip opens the list and another picks the type. A card's tap goes to [onPlay]. */
 @Composable
-internal fun BrowseScreen(session: BrowseViewModel, onPlay: (PlayItem) -> Unit) {
+internal fun BrowseScreen(session: BrowseViewModel, onView: (MediaViewing) -> Unit, onPlay: (PlayItem) -> Unit) {
     val state by session.uiState.collectAsStateWithLifecycle()
+    val joint by session.joint.collectAsStateWithLifecycle()
     val extensions = koinInject<ExtensionRepository>()
     val device = koinInject<DeviceState>()
     val prefs = koinInject<PrefStore>()
@@ -254,13 +259,17 @@ internal fun BrowseScreen(session: BrowseViewModel, onPlay: (PlayItem) -> Unit) 
     val feedable = browse.feedable()
     val searchable = browse.filter { Capability.SEARCH in it.capabilities }
     val view = rememberCatalogView(session, feedable)
-    val type = pickedType(view.state.types, state.type)
+    // why: with nothing of a type to browse, which is so when the sources pane leaves out every channel chosen, they are all there is
+    val channelsOf = joint.open ?: joint.creators?.keys?.firstOrNull()?.takeIf { view.state.types.isEmpty() && !view.state.loading && !view.provisional }
+    val type = if (channelsOf == null) pickedType(view.state.types, state.type) else null
     val homeGrid = rememberLazyGridState()
+    val jointGrid = rememberLazyGridState()
     var scrolledType by remember { mutableStateOf(type) }
     var managing by rememberSaveable { mutableStateOf(false) }
     val shell = LocalShell.current
     ScrollToTopOnReselect(BrowseRoute, session.field.grid)
     ScrollToTopOnReselect(BrowseRoute, homeGrid)
+    ScrollToTopOnReselect(BrowseRoute, jointGrid)
     LaunchedEffect(type) {
         if (scrolledType != type) {
             scrolledType = type
@@ -268,11 +277,20 @@ internal fun BrowseScreen(session: BrowseViewModel, onPlay: (PlayItem) -> Unit) 
         }
     }
     val everything = searchable.map { it.key }
-    val own = homeScope(type, searchable, view.state)
-    val whole = own.isEmpty() || type == null
-    val typeName = type?.let { browseTypeName(it).lowercase() }
-    // why: a phone's field has no room for the type
-    val hint = if (typeName == null || !shell.window.atLeastMedium) stringResource(Res.string.browse_hint) else stringResource(Res.string.browse_hint_type, typeName)
+    val own = if (channelsOf == null) homeScope(type, searchable, view.state) else searchable.filter { it.extensionId == channelsOf }.map { it.key }
+    val whole = own.isEmpty() || (type == null && channelsOf == null)
+    val typeName = type?.let { browseTypeName(it).lowercase() } ?: channelsOf?.takeIf { own.isNotEmpty() }?.let { sourceLabel(it, emptyList()) }
+    // why: channels that Browse leaves out are not searched either
+    val chosen = own.size.takeIf { channelsOf != null && it > 0 }
+    val hint = when {
+        chosen != null -> pluralStringResource(Res.plurals.browse_channels_hint, chosen, chosen)
+
+        // why: a phone's field has no room for the type
+        typeName == null || !shell.window.atLeastMedium -> stringResource(Res.string.browse_hint)
+
+        else -> stringResource(Res.string.browse_hint_type, typeName)
+    }
+    val entries = JointEntries(joint.creators.orEmpty().keys.associateWith { sourceLabel(it, emptyList()) }, channelsOf, session::selectChannels)
     val beside = LocalSourcesPane.current
     val sources = rememberSourceList(session, state, view, null)
     BrowseFrame(
@@ -287,15 +305,15 @@ internal fun BrowseScreen(session: BrowseViewModel, onPlay: (PlayItem) -> Unit) 
         onPlay = onPlay,
         actions = { width ->
             SfwAction(state.sfw, session::setSfw)
-            BrowseActions(state.density, width, { managing = true }.takeIf { view.shelvesCanChange }, state.sfw, session::setSfw) { session.setDensity(LayoutScreen.BROWSE, it) }
+            BrowseActions(state.density, width, { managing = true }.takeIf { view.shelvesCanChange && channelsOf == null }, state.sfw, session::setSfw) { session.setDensity(LayoutScreen.BROWSE, it) }
         },
         header = {
             if (beside) {
-                BrowseTypeBar(view.state.types, type, session::selectType)
+                BrowseTypeBar(view.state.types, type, session::selectType, joint = entries)
             } else if (browse.any { it.hasPage }) {
                 Row(Modifier.padding(horizontal = LocalGridMargin.current).padding(top = Spacing.xs), Arrangement.spacedBy(Spacing.sm)) {
                     SourcesChip(sources, stringResource(Res.string.browse_sources_all))
-                    if (type != null && view.state.types.size > 1) BrowseTypeChip(view.state.types, type, session::selectType)
+                    if (view.state.types.size + entries.names.size > 1 && (type != null || channelsOf != null)) BrowseTypeChip(view.state.types, type, entries, session::selectType)
                 }
             }
         },
@@ -304,6 +322,8 @@ internal fun BrowseScreen(session: BrowseViewModel, onPlay: (PlayItem) -> Unit) 
         prefs = prefs,
     ) { env ->
         when {
+            channelsOf != null -> JointChannels(joint, session.shelvesOf(channelsOf), env, JointEvents(session.menu, session.links, onPlay, onView, session::turnSfwOff), jointGrid)
+
             searchable.isEmpty() && feedable.isEmpty() -> EmptyState(
                 Icons.Default.Explore,
                 stringResource(Res.string.browse_no_extensions),

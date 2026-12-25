@@ -41,6 +41,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.medialink.MediaLinkRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.AppNetwork
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.FakeLoopbackProxies
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.LoopbackProxies
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.LoopbackSocks
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.NetworkEngine
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.NetworkPreferences
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.OkHttpNetworkEngine
@@ -69,6 +70,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncService
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncSockets
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.ThisDevice
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.syncModule
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.telegram.TelegramHost
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.telegram.telegramModule
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.titles.TitlesReload
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.titles.titlesModule
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.torrent.FakeTorrentEngine
@@ -188,7 +191,7 @@ public class TestGraph(public val koin: Koin) {
  * A [TestGraph] over [db], each piece of the core graph a parameter with the value the app's own definition gives it (`coreModule`): a
  * null client, fetcher or chat connector keeps the graph's own over its [AppNetwork]. The directories go to the temp dir. The platform's
  * services ([syncSockets], [loopbackRedirects], [networkEngine], [loopbackProxies]) are the real ones unless the test passes a fake from
- * :testing; a null [loopbackProxies] follows [networkEngine], real over `OkHttpNetworkEngine` and [FakeLoopbackProxies] over any other.
+ * :testing; a null [loopbackProxies] follows [networkEngine], real over `OkHttpNetworkEngine` and [FakeLoopbackProxies] over any other. Telegram is unavailable without a [telegramHost].
  */
 public fun TestGraph(
     db: TybaDatabase,
@@ -211,6 +214,8 @@ public fun TestGraph(
     loopbackRedirects: LoopbackRedirects = SocketLoopbackRedirects(ioDispatcher),
     networkEngine: NetworkEngine.Factory = OkHttpNetworkEngine,
     loopbackProxies: LoopbackProxies? = null,
+    telegramHost: TelegramHost? = null,
+    loopbackSocks: LoopbackSocks? = null,
     torrentEngine: TorrentEngine? = FakeTorrentEngine(),
     fileServer: FileServer = FakeFileServer(),
     builtInSources: List<BuiltInSources> = emptyList(),
@@ -232,6 +237,7 @@ public fun TestGraph(
                 titlesModule,
                 readerModule,
                 lockModule,
+                telegramModule,
                 startupModule,
                 module {
                     single<TybaDatabase> { db }
@@ -254,6 +260,8 @@ public fun TestGraph(
                     single { networkEngine }
                     // why: SocketLoopbackProxies' relay clients extend the OkHttp engine's client, so another engine gets the fake proxies
                     single<LoopbackProxies> { loopbackProxies ?: if (networkEngine === OkHttpNetworkEngine) SocketLoopbackProxies(get()) else FakeLoopbackProxies() }
+                    telegramHost?.let { t -> single<TelegramHost> { t } }
+                    loopbackSocks?.let { s -> single<LoopbackSocks> { s } }
                     tunnel?.let { t -> single<Tunnel> { t } }
                     torrentEngine?.let { e -> single<TorrentEngine> { e } }
                     single<FileServer> { fileServer }
@@ -284,6 +292,8 @@ public fun testGraph(
     loopbackRedirects: LoopbackRedirects = SocketLoopbackRedirects(Dispatchers.IO),
     networkEngine: NetworkEngine.Factory = OkHttpNetworkEngine,
     loopbackProxies: LoopbackProxies? = null,
+    telegramHost: TelegramHost? = null,
+    loopbackSocks: LoopbackSocks? = null,
     torrentEngine: TorrentEngine? = FakeTorrentEngine(),
     fileServer: FileServer = FakeFileServer(),
     builtInSources: List<BuiltInSources> = emptyList(),
@@ -303,6 +313,8 @@ public fun testGraph(
     loopbackRedirects = loopbackRedirects,
     networkEngine = networkEngine,
     loopbackProxies = loopbackProxies,
+    telegramHost = telegramHost,
+    loopbackSocks = loopbackSocks,
     torrentEngine = torrentEngine,
     fileServer = fileServer,
     builtInSources = builtInSources,
