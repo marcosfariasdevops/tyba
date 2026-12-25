@@ -19,6 +19,7 @@ import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isOff
 import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -41,6 +42,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.parseUnsignedExtensi
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.FeedKind
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.medialink.asMember
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.torrent.TORRENT_SOURCE
 import io.gitlab.marcosfariasdev.tyba.sharedui.TestHost
 import io.gitlab.marcosfariasdev.tyba.sharedui.UiTest
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ChannelRoute
@@ -139,6 +141,18 @@ class MediaLinkScreenTest : UiTest() {
         waitUntilAtLeastOneExists(hasTestTag("detail-follow") and isOff(), 5_000)
         assertEquals(setOf("Alpha"), follows(graph))
         onAllNodesWithTag("link-tab-member").assertCountEquals(2)
+    }
+
+    @Test fun aTorrentOffersNoFollow() = runComposeUiTest(420, 1000) {
+        open { mediaLinkRepository.addToMediaLink(it, Subscription(TORRENT_SOURCE, "a".repeat(40), "Harbor Lights", kind = SubscriptionKind.SERIES).asMember(ContentType.VIDEO)) }
+        openMember(2)
+        onNodeWithTag("detail-follow").assertDoesNotExist()
+        onNodeWithText("Go to series").assertExists()
+        onNodeWithText("Edit members").performClick()
+        waitUntilAtLeastOneExists(hasTestTag("link-edit-list"), 5_000)
+        onNodeWithText("Not followed").assertDoesNotExist()
+        onAllNodesWithText("Unfollow").assertCountEquals(2)
+        onNodeWithText("Follow").assertDoesNotExist()
     }
 
     @Test fun aMemberOpensItsOwnPage() = runComposeUiTest(420, 1000) {
