@@ -192,4 +192,14 @@ class ContentFilterTest {
         assertEquals(ContentVisibility.HIDE, gate.visibility(TORRENT_SOURCE, null))
         assertEquals(ContentVisibility.SHOW, gate.copy(max = ContentRating.SUGGESTIVE).visibility(TORRENT_SOURCE, null))
     }
+
+    @Test fun aNotificationNamesOnlyWhatTheGateShows() {
+        val erotica = row("a", "1", ContentRating.EROTICA)
+        assertTrue(ContentGate().mayName(erotica))
+        assertFalse(ContentGate(max = ContentRating.SUGGESTIVE).mayName(erotica))
+        for (style in SfwStyle.entries) {
+            assertFalse(ContentGate(sfwMode = true, style = style).mayName(erotica), "$style")
+            assertTrue(ContentGate(sfwMode = true, style = style).mayName(row("a", "2", ContentRating.SAFE)))
+        }
+    }
 }

@@ -7,14 +7,16 @@ import io.ktor.client.engine.HttpClientEngine
 import io.ktor.client.engine.HttpClientEngineBase
 import io.ktor.client.engine.HttpClientEngineConfig
 import io.ktor.client.engine.HttpClientEngineFactory
+import io.ktor.client.engine.darwin.ChallengeHandler
 import io.ktor.client.engine.darwin.Darwin
-import io.ktor.client.engine.darwin.DarwinClientEngineConfig
+import io.ktor.client.engine.darwin.KtorNSURLSessionDelegate
 import io.ktor.client.plugins.HttpTimeoutCapability
 import io.ktor.client.plugins.websocket.WebSocketCapability
 import io.ktor.client.request.HttpRequestData
 import io.ktor.client.request.HttpResponseData
 import io.ktor.utils.io.InternalAPI
 import platform.Foundation.NSURLRequestReloadIgnoringLocalCacheData
+import platform.Foundation.NSURLSession
 import platform.Foundation.NSURLSessionAuthChallengePerformDefaultHandling
 import platform.Foundation.NSURLSessionAuthChallengeUseCredential
 import platform.Foundation.NSURLSessionConfiguration
@@ -25,7 +27,14 @@ import platform.Foundation.NSURLSessionConfiguration
  */
 internal class RoutedDarwinEngine(override val config: HttpClientEngineConfig, private val proxyFor: suspend (host: String) -> ConnectionProxy?, private val onClose: (RoutedDarwinEngine) -> Unit) : HttpClientEngineBase("tyba-darwin") {
     /** A session with its own connections. [starting] counts the requests handed to it that have no response yet. */
-    private class Session(val engine: HttpClientEngine, val proxy: ConnectionProxy?) {
+    private class Session(val proxy: ConnectionProxy?) {
+        private val delegate = KtorNSURLSessionDelegate(proxy?.let(::answeringLogin))
+        val bodies = BoundedBodies(delegate)
+        private val native = NSURLSession.sessionWithConfiguration(configuration(proxy), bodies, delegateQueue = null)
+        val engine: HttpClientEngine = Darwin.create {
+            usePreconfiguredSession(native, delegate)
+            configureRequest { bodies.unmark(this) }
+        }
         var starting = 0
         var retired = false
     }
@@ -38,7 +47,7 @@ internal class RoutedDarwinEngine(override val config: HttpClientEngineConfig, p
     override suspend fun execute(data: HttpRequestData): HttpResponseData {
         val session = start(proxyFor(data.url.host))
         try {
-            return session.engine.execute(data)
+            return session.bodies.bounded(data, session.engine::execute)
         } finally {
             lock.withLock {
                 session.starting--
@@ -48,7 +57,7 @@ internal class RoutedDarwinEngine(override val config: HttpClientEngineConfig, p
     }
 
     private fun start(proxy: ConnectionProxy?): Session = lock.withLock {
-        val session = current?.takeIf { it.proxy === proxy } ?: Session(darwin(proxy), proxy).also {
+        val session = current?.takeIf { it.proxy === proxy } ?: Session(proxy).also {
             retire()
             current = it
         }
@@ -81,18 +90,16 @@ internal class RoutedDarwinEngine(override val config: HttpClientEngineConfig, p
     }
 }
 
-private fun darwin(proxy: ConnectionProxy?): HttpClientEngine = Darwin.create {
-    configureSession {
-        // why: the other platforms' client keeps no cache, and what a source answered must not stay on disk
-        setURLCache(null)
-        setRequestCachePolicy(NSURLRequestReloadIgnoringLocalCacheData)
-        if (proxy != null) goOnlyThrough(proxy.port, proxy.user, proxy.password)
-    }
-    if (proxy != null) answerLogin(proxy)
+private fun configuration(proxy: ConnectionProxy?): NSURLSessionConfiguration = NSURLSessionConfiguration.defaultSessionConfiguration().apply {
+    // why: the other platforms' client keeps neither cookies nor a cache, and what a source answered must not stay on disk
+    setHTTPCookieStorage(null)
+    setURLCache(null)
+    setRequestCachePolicy(NSURLRequestReloadIgnoringLocalCacheData)
+    if (proxy != null) goOnlyThrough(proxy.port, proxy.user, proxy.password)
 }
 
 /** Answers the loopback [proxy]'s own login challenge. Every other challenge, a server's certificate first of all, is left to the system. */
-private fun DarwinClientEngineConfig.answerLogin(proxy: ConnectionProxy) = handleChallenge { _, _, challenge, done ->
+private fun answeringLogin(proxy: ConnectionProxy): ChallengeHandler = { _, _, challenge, done ->
     val login = proxyLogin(challenge, proxy.port, proxy.user, proxy.password)
     if (login != null) {
         done(NSURLSessionAuthChallengeUseCredential, login)

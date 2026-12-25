@@ -81,7 +81,7 @@ Out of scope: casting.
 
 ### Downloads and archive-as-you-go
 [ADR 0010](adr/0010-downloads-and-archive.md).
-- A built-in downloader works from streams the extensions resolve and muxes DASH (ffmpeg on desktop, Media3 muxer on Android).
+- A built-in downloader works from streams the extensions resolve and muxes DASH (ffmpeg on desktop, its libraries on iOS, Media3 muxer on Android).
 - Optional: use the user's own yt-dlp on desktop.
 - A comic chapter downloads as a folder of its pages ([ADR 0010](adr/0010-downloads-and-archive.md)). While a chapter is read, the next ones can download ahead as archived items, and read chapters can be deleted once another chapter of the work opens ([ADR 0010](adr/0010-downloads-and-archive.md)).
 - A book entry downloads as its EPUB file, or as its chapter's HTML and images, as a manual download that is never archived ([docs/reader.md](reader.md)).

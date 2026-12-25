@@ -4,12 +4,27 @@ import TybaKit
 /// The Swift shell: one window that holds the shared Compose UI (`MainViewController` in `src/iosMain`).
 @main
 struct TybaApp: App {
+    @UIApplicationDelegateAdaptor private var delegate: TybaDelegate
+
+    init() {
+        MainViewControllerKt.useRemuxer(remuxer: FFmpegRemuxer())
+        // why: iOS takes this only until the app has started
+        BackgroundKt.registerBackgroundWork()
+    }
+
     var body: some Scene {
         WindowGroup {
             // why: Compose lays out around the notch, the home indicator and the keyboard by itself
             ComposeScreen().ignoresSafeArea()
                 .onOpenURL { url in MainViewControllerKt.openLink(link: url.absoluteString) }
         }
+    }
+}
+
+/// What iOS says to an app's delegate alone.
+private final class TybaDelegate: NSObject, UIApplicationDelegate {
+    func application(_ application: UIApplication, handleEventsForBackgroundURLSession identifier: String, completionHandler: @escaping () -> Void) {
+        BackgroundKt.transfersEnded(done: completionHandler)
     }
 }
 
@@ -32,6 +47,10 @@ private struct ComposeScreen: UIViewControllerRepresentable {
         // why: and for what protects the user's data and accounts: -proof-accounts
         if arguments.contains("-proof-accounts") {
             return MainViewControllerKt.AccountsProofViewController()
+        }
+        // why: and for downloads: -proof-downloads <file with a video> <file with its audio> <address of their playlists>
+        if let flag = arguments.firstIndex(of: "-proof-downloads"), flag + 3 < arguments.count {
+            return MainViewControllerKt.DownloadsProofViewController(video: arguments[flag + 1], audio: arguments[flag + 2], server: arguments[flag + 3])
         }
         #endif
         return MainViewControllerKt.MainViewController()
