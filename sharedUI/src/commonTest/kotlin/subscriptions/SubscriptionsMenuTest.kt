@@ -36,7 +36,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.updates.NotifyForPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.updates.NotifyMode
 import io.gitlab.marcosfariasdev.tyba.sharedui.TestHost
 import io.gitlab.marcosfariasdev.tyba.sharedui.UiTest
-import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalBackgroundChecks
 import io.gitlab.marcosfariasdev.tyba.sharedui.runComposeUiTest
 import io.gitlab.marcosfariasdev.tyba.sharedui.testGraph
 import io.gitlab.marcosfariasdev.tyba.sharedui.testShell
@@ -55,9 +54,9 @@ class SubscriptionsMenuTest : UiTest() {
 
     private fun state(value: ToggleableState) = SemanticsMatcher.expectValue(SemanticsProperties.ToggleableState, value)
 
-    private fun ComposeUiTest.show(rail: Boolean = false, checks: Boolean = true) {
+    private fun ComposeUiTest.show(rail: Boolean = false) {
         runBlocking { graph.db.subscriptions().insertIgnore(listOf(alpha)) }
-        setContent { TestHost(graph, shell = testShell(rail)) { CompositionLocalProvider(LocalBackgroundChecks provides checks) { SubscriptionsScreen({}, {}, viewModel = testSubscriptionsViewModel(graph)) } } }
+        setContent { TestHost(graph, shell = testShell(rail)) { SubscriptionsScreen({}, {}, viewModel = testSubscriptionsViewModel(graph)) } }
         waitUntilAtLeastOneExists(entry, timeoutMillis = 30_000)
     }
 
@@ -95,16 +94,6 @@ class SubscriptionsMenuTest : UiTest() {
         onNodeWithTag("channel-bell").performClick()
         onNodeWithText("Turn on New uploads in Settings").assertExists()
         onAllNodesWithText("Notify: Never").assertCountEquals(0)
-        toggles("Show in Inbox", on = true)
-    }
-
-    @Test fun theBellSaysThatThePlatformCannotNotifyWhateverIsStored() = runComposeUiTest(1000, 800) {
-        runBlocking { graph.prefs.set(NewUploadsPref, true) }
-        show(checks = false)
-        waitUntilAtLeastOneExists(hasContentDescription("Notifications of Alpha: not available on this device yet"))
-        onNodeWithTag("channel-bell").performClick()
-        onNodeWithText("Notifications of new releases are not available on this device yet").assertExists()
-        listOf("Notify: Never", "Turn on New uploads in Settings").forEach { onAllNodesWithText(it).assertCountEquals(0) }
         toggles("Show in Inbox", on = true)
     }
 

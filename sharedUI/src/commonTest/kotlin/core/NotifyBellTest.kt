@@ -26,7 +26,6 @@ import io.gitlab.marcosfariasdev.tyba.uicore.resources.inbox_show
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.notify_channel
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.notify_channel_mode
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.notify_mode_never
-import io.gitlab.marcosfariasdev.tyba.uicore.resources.notify_unavailable
 import kotlinx.coroutines.runBlocking
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.getString
@@ -54,20 +53,5 @@ class NotifyBellTest : UiTest() {
         assertEquals(NotifyMode.NEVER, mode)
         assertEquals(false, shown)
         onNodeWithText(inbox).assertDoesNotExist()
-    }
-
-    @Test fun withoutBackgroundChecksTheBellSaysSoAndKeepsTheInboxCheckbox() = runComposeUiTest {
-        var shown by mutableStateOf(true)
-        var mode by mutableStateOf(NotifyMode.DEFAULT)
-        setContent {
-            TestHost(testGraph()) {
-                CompositionLocalProvider(LocalBackgroundChecks provides false) { NotifyBellAction(mode, { mode = it }, shown) { shown = it } }
-            }
-        }
-        onNodeWithContentDescription(str(CoreRes.string.notify_channel)).performClick()
-        onNodeWithText(str(CoreRes.string.notify_unavailable)).assertIsNotEnabled().performClick()
-        onNodeWithText(str(CoreRes.string.notify_channel_mode, str(CoreRes.string.notify_mode_never))).assertDoesNotExist()
-        onNodeWithText(str(CoreRes.string.inbox_show)).performClick()
-        assertEquals(NotifyMode.DEFAULT to false, mode to shown)
     }
 }
