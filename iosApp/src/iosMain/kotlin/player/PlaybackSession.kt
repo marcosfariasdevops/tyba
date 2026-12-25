@@ -8,6 +8,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.NowPlaying
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.PlayerAction
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.PlayerController
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.awake
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.hasPicture
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefStore
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -41,6 +42,12 @@ import platform.UIKit.UIApplication
 private const val MILLIS = 1000.0
 private const val POSITION_STEP_MILLIS = 5000
 
+private class WindowControls(private val controller: PlayerController) : FloatingControls {
+    override fun setPlaying(playing: Boolean) = controller.setPlaying(playing)
+
+    override fun seekBy(millis: Long) = controller.seekBy(millis)
+}
+
 /** What iOS and the player tell each other while [controller] plays: calls and headphones, the lock screen's controls, the screen that must stay on. */
 internal class PlaybackSession(private val controller: PlayerController, private val platform: IosPlayerPlatform, private val scope: CoroutineScope) {
     private var interrupted = false
@@ -57,6 +64,13 @@ internal class PlaybackSession(private val controller: PlayerController, private
             combine(controller.nowPlaying, controller.engine.state) { now, state -> now to state }
                 .distinctUntilChangedBy { (now, state) -> now?.let { info(it, state) - MPNowPlayingInfoPropertyElapsedPlaybackTime to state.positionMillis / POSITION_STEP_MILLIS } }
                 .collect { (now, state) -> MPNowPlayingInfoCenter.defaultCenter().nowPlayingInfo = now?.let { info(it, state) } }
+        }
+        val window = FloatingWindow(platform, WindowControls(controller))
+        platform.window = window
+        scope.launch(Dispatchers.Main) {
+            // why: whether an item has a picture is known only once it is loaded, and until then the window waits for it
+            combine(controller.nowPlaying, controller.engine.state) { now, state -> (now != null && !now.audioOnly && (now.streams == null || hasPicture(now))) to state }
+                .collect { (shows, state) -> window.follow(shows, state) }
         }
         scope.launch(Dispatchers.Main) {
             controller.awake(prefs, device).collect { UIApplication.sharedApplication.idleTimerDisabled = it == Awake.SCREEN }

@@ -44,6 +44,10 @@ private struct ComposeScreen: UIViewControllerRepresentable {
         if let flag = arguments.firstIndex(of: "-proof-colour"), flag + 1 < arguments.count {
             return MainViewControllerKt.ColourProofViewController(url: arguments[flag + 1])
         }
+        // why: and for picture-in-picture: -proof-floating <file with a video>
+        if let flag = arguments.firstIndex(of: "-proof-floating"), flag + 1 < arguments.count {
+            return MainViewControllerKt.FloatingProofViewController(url: arguments[flag + 1])
+        }
         // why: the same for a source: -proof-extension <ids> -proof-refused <addresses>, each list separated by commas
         if let flag = arguments.firstIndex(of: "-proof-extension"), flag + 3 < arguments.count, arguments[flag + 2] == "-proof-refused" {
             return MainViewControllerKt.ExtensionProofViewController(ids: arguments[flag + 1], refused: arguments[flag + 3])
