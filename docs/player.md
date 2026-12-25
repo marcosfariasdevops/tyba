@@ -202,11 +202,12 @@ iOS plays with libmpv inside the app: the static LGPL libraries of MPVKit, which
 - Refused: plain `http`, other schemes, and media of an extension's signed-in session, since there is no `SessionMediaBridge`.
 - Skip silence and Normalize volume are the desktop's `af` chain by the desktop's rules (`audioFilters`): silence is skipped only in a file without a picture, by its tracks, so a video whose picture is off in the background keeps its time. The position of a sound lags behind its file by the silence that was cut.
 - MPVKit's FFmpeg lacks their filters, `silenceremove` and `dynaudnorm`. `scripts/ios/libmpv.sh` compiles both from the same version's sources, fetched by hash, into `libTybaFilters.a`, with FFmpeg's own `allfilters.c` over a list of the library's filters and these two. Linked first, it takes the place of the library's `allfilters.o`. The build stops when the library is another FFmpeg version or its filter struct has another size.
-- There is no picture-in-picture, and the media colour correction does not reach the picture.
+- There is no picture-in-picture.
+- The [colour correction](ui.md#color-correction) for media is an mpv shader (`correctionShader`, one file per matrix in the temporary folder), since a Compose filter would hide the native view. Subtitles are drawn over it, uncorrected.
 - Picture: `VideoScreen` draws with OpenGL ES through mpv's render API, on its own queue, into one `PictureView` that moves between the places that show the player. VideoToolbox decodes, 10-bit video as 8-bit; dav1d and FFmpeg decode the rest.
 - A screenshot is mpv's frame as pixels (`screenshot-raw`), since FFmpeg there has no image encoder; the app makes the PNG and adds it to Photos, with leave to add alone (`PhotoScreenshots`). HDR is saved as decoded, with no tone mapping.
 - Background: the picture stops before the app leaves the screen (`BackgroundVideo` turns `vid` off, as iOS ends an app that draws there) and the sound goes on. A call or unplugged headphones pause; the lock screen shows the title, the position and the controls (`PlaybackSession`).
-- `scripts/ios/proof.sh` plays a clip on the simulator in `.github/workflows/ios.yml`, from a file and over HTTPS, saves a screenshot, takes frames for the seek bar, and checks that a sound with 30 s of silence ends sooner than that silence is long, with both filters on, and that a server with an unsigned certificate is refused.
+- `scripts/ios/proof.sh` plays a clip on the simulator in `.github/workflows/ios.yml`, from a file and over HTTPS, saves a screenshot, takes frames for the seek bar, compares the colours of a clip with and without the correction, and checks that a sound with 30 s of silence ends sooner than that silence is long, with both filters on, and that a server with an unsigned certificate is refused.
 
 ## Readers
 
