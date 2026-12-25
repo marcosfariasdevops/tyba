@@ -46,6 +46,7 @@ import okio.Path
 import java.io.File
 import java.io.RandomAccessFile
 import java.nio.file.Files
+import java.nio.file.StandardCopyOption
 import kotlin.math.abs
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
@@ -403,6 +404,34 @@ public class JlibtorrentEngine(
             }
         }
 
+        /**
+         * Ends that a finished download is one with the torrent's data where a piece of it that [place] needs is missing: it was edited since, and the engine would
+         * write what others send into it.
+         */
+        private suspend fun partFromEdited(place: Place) {
+            val near = details { info -> info.numbers().map { info.place(it) }.filter { it.pieces.any(place.pieces::contains) } }
+            val twice = files { near.filter { it.file.hasTwoNames() } }
+            if (twice.isEmpty()) return
+            val edited = session.await {
+                val missing = twice.filter { other -> other.pieces.any { it in place.pieces && !open().havePiece(it) } }
+                val known = missing.isEmpty() || !open().isChecking()
+                // why: a torrent at rest is not looked through
+                if (!known) handle.unsetFlags(TorrentFlags.PAUSED)
+                missing.takeIf { known }
+            }
+            files {
+                for (one in edited) {
+                    if (usableBytes(folder.toFile()) < one.file.length()) throw TorrentDiskException()
+                    val own = File.createTempFile("own", null, folder.toFile())
+                    copy(one.file, own)
+                    Files.move(own.toPath(), one.file.toPath(), StandardCopyOption.REPLACE_EXISTING)
+                }
+            }
+        }
+
+        // why: Windows does not say how many names a file has
+        private fun File.hasTwoNames() = isFile && runCatching { Files.getAttribute(toPath(), "unix:nlink") as Int > 1 }.getOrDefault(false)
+
         /** Starts to fetch the file at [place]; the caller calls [leave] for it. */
         // why: a caller cancelled once the file is wanted would never leave it
         private suspend fun want(place: Place) = withContext(NonCancellable) { native { start(place) } }
@@ -462,6 +491,7 @@ public class JlibtorrentEngine(
 
         override suspend fun reader(file: TorrentFile): TorrentReader = place(file).let { place ->
             findRoom(place)
+            partFromEdited(place)
             want(place)
             Reader(place)
         }
@@ -470,6 +500,7 @@ public class JlibtorrentEngine(
             val place = place(file)
             findRoom(place)
             findRoomForCopy(place, target.toFile())
+            partFromEdited(place)
             want(place)
             try {
                 session.await {
