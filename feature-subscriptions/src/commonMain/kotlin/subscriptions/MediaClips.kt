@@ -11,8 +11,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.toPlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.NowPlaying
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.PlayerUi
 
-/** One picture or video that the viewer stops at: [piece] of [post], the [position]th of the [count] that the viewer shows of it. */
-internal class MediaStop(val post: MediaPost, val piece: MediaPiece, val position: Int, val count: Int, source: String, val blurred: Boolean) {
+/** One picture or video that the viewer stops at: [piece] of [post], the [position]th of the [count] that the viewer shows of it; [masked] hides its text. */
+internal class MediaStop(val post: MediaPost, val piece: MediaPiece, val position: Int, val count: Int, source: String, val blurred: Boolean, val masked: Boolean) {
     val key: String = "${post.id}/${piece.id}"
 
     /** What plays here; null for a picture, and for a video that is blurred. */
@@ -35,7 +35,7 @@ internal class MediaClips(private val player: PlayerUi) {
         kept = null
         when {
             // why: what was on before the viewer goes on until the person asks for this video
-            !own && controller.engine.state.value.playing -> Unit
+            !own && goesOn(now) -> Unit
 
             video != null && controller.playsClips -> controller.clip(video)
 
@@ -43,6 +43,12 @@ internal class MediaClips(private val player: PlayerUi) {
 
             own -> controller.setPlaying(false)
         }
+    }
+
+    /** Whether [now] plays, or will once it has loaded enough. */
+    private fun goesOn(now: NowPlaying?): Boolean {
+        val s = controller.engine.state.value
+        return now != null && now.error == null && !s.ended && (now.loading || (s.playWhenReady ?: s.playing))
     }
 
     /** Plays or pauses [video], in place of anything else that plays. */
@@ -58,8 +64,6 @@ internal class MediaClips(private val player: PlayerUi) {
         kept = video
         player.expand()
     }
-
-    fun close() = controller.closeClip()
 
     fun plays(now: NowPlaying?, video: PlayItem): Boolean = now?.item?.source == video.source && now.item.itemId == video.itemId
 }

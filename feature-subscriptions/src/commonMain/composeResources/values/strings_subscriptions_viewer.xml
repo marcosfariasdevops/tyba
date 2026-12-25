@@ -23,4 +23,6 @@
     <string name="viewer_end_newer">There is nothing newer here.</string>
     <string name="viewer_back_channel">Back to the channel</string>
     <string name="viewer_back_list">Back to the list</string>
+    <string name="viewer_zoom_in">Zoom in</string>
+    <string name="viewer_zoom_out">Zoom out</string>
 </resources>

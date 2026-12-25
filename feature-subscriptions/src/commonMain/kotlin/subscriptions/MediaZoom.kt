@@ -49,6 +49,12 @@ internal class MediaZoom {
         return factor != 1f || offset.x != before.x
     }
 
+    /** Zooms the middle by [factor], for a key or an assistive action; true, as either wants for what it has done. */
+    fun step(factor: Float): Boolean {
+        transform(factor)
+        return true
+    }
+
     fun toggle(at: Offset) {
         if (zoomed) reset() else transform(TAP_ZOOM, at = at)
     }

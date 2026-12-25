@@ -13,6 +13,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.withTimeout
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -110,6 +111,15 @@ class ClipTest {
         controller.closeClip()
         assertNotNull(controller.nowPlaying.value)
         assertTrue(engine.state.value.playing)
+    }
+
+    @Test fun oneClosedBeforeItIsOpenNeverPlays() = player {
+        controller.clip(video("a"))
+        controller.closeClip()
+        // why: the load answers on real time, and nothing says that it will not come
+        val came = withTimeoutOrNull(1_000) { controller.nowPlaying.first { it?.loading == false } }
+        assertNull(came)
+        assertNull(item)
     }
 
     @Test fun aClipHasItsPictureWhateverThePlayerIsSetTo() = player {

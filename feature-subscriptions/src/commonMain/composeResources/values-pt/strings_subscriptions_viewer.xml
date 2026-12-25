@@ -23,4 +23,6 @@
     <string name="viewer_end_newer">Não há nada mais novo aqui.</string>
     <string name="viewer_back_channel">Voltar ao canal</string>
     <string name="viewer_back_list">Voltar à lista</string>
+    <string name="viewer_zoom_in">Aproximar</string>
+    <string name="viewer_zoom_out">Afastar</string>
 </resources>

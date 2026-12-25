@@ -236,6 +236,9 @@ public class PlayerController internal constructor(
     )
     private var failedStart: FailedStart? = null
     private var loadJob: Job? = null
+
+    /** The load of the last [clip], cancelled by any other. */
+    private var clipJob: Job? = null
     private var entriesJob: Job? = null
 
     /** What the engine reads while it arrives, let go of when playback moves on; [arrivingJob] stops the item when it fails. */
@@ -453,7 +456,7 @@ public class PlayerController internal constructor(
     /** Plays [item] in place, as one of a run of clips ([NowPlaying.clip]), from where History left it. */
     public fun clip(item: PlayItem) {
         if (!playsClips || Opening.of(item) != Opening.Play) return
-        launchLoad { start(Start(item, clip = true), push = true) }
+        clipJob = launchLoad { start(Start(item, clip = true), push = true) }
     }
 
     /** The clip goes on as anything else that plays, at the same position. */
@@ -466,7 +469,8 @@ public class PlayerController internal constructor(
 
     /** Ends the clip that plays; whatever else plays goes on. */
     public fun closeClip() {
-        if (_nowPlaying.value?.clip == true) launchLoad { if (_nowPlaying.value?.clip == true) shut() }
+        // why: one asked for a moment ago is not on yet, and would play on with nothing to stop it by
+        if (_nowPlaying.value?.clip == true || clipJob?.isActive == true) launchLoad { if (_nowPlaying.value?.clip == true) shut() }
     }
 
     private fun requestOpen(item: PlayItem, startMillis: Long?, autoplay: Boolean): Job? {

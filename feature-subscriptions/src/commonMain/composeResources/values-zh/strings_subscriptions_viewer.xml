@@ -23,4 +23,6 @@
     <string name="viewer_end_newer">这里没有更新的内容。</string>
     <string name="viewer_back_channel">返回频道</string>
     <string name="viewer_back_list">返回列表</string>
+    <string name="viewer_zoom_in">放大</string>
+    <string name="viewer_zoom_out">缩小</string>
 </resources>
