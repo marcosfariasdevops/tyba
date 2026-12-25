@@ -8,6 +8,7 @@ import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.mapNotNull
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
@@ -45,11 +46,18 @@ private class Unplugged(private val real: SyncSockets = JsseSyncSockets()) : Syn
 /** Work through another device, and whether sync was still up as it stopped. */
 private class Relayed(private val isUp: () -> Boolean) : RelayedWork {
     val runs = MutableStateFlow(false)
+
+    /** How often it was told to look for its devices. */
+    val looks = MutableStateFlow(0)
     var stoppedInTime: Boolean? = null
 
     override suspend fun holdRelayed() {
         stoppedInTime = isUp()
         runs.value = false
+    }
+
+    override suspend fun goOnWhereRelayed() {
+        looks.value++
     }
 
     override suspend fun goOnRelayed() {
@@ -95,9 +103,9 @@ class OffScreenSyncTest {
         }
     }
 
-    private fun phone(syncOn: Boolean = true, graceMillis: Long = GRACE_MILLIS, library: TestGraph = testGraph(), block: suspend CoroutineScope.(Phone) -> Unit) = runBlocking<Unit> {
+    private fun phone(syncOn: Boolean = true, graceMillis: Long = GRACE_MILLIS, relayWaitMillis: Long = GRACE_MILLIS, library: TestGraph = testGraph(), block: suspend CoroutineScope.(Phone) -> Unit) = runBlocking<Unit> {
         val relayed = Relayed { library.deviceSync.boundPort.value != null }
-        val phone = Phone(library, relayed, library.run { OffScreenSync(syncHost, deviceSync, watchTogether, relayed, graceMillis, relayWaitMillis = GRACE_MILLIS) })
+        val phone = Phone(library, relayed, library.run { OffScreenSync(syncHost, deviceSync, watchTogether, relayed, graceMillis, relayWaitMillis) })
         phone.library.prefs.set(SyncOnPref, syncOn)
         val jobs = listOf(
             launch(threads.dispatcher) { phone.library.startup.runDeviceSync() },
@@ -151,6 +159,28 @@ class OffScreenSyncTest {
         phone.sync.during { assertFalse(phone.relayed.runs.value) }
         phone.needed.value = true
         withTimeout(10_000) { phone.relayed.runs.first { it } }
+    }
+
+    // why: the first device to relay may not be the one that a source goes through
+    @Test fun eachDeviceThatConnectsIsToldAndTheWaitGoesOn() = phone(relayWaitMillis = 60_000) { phone ->
+        val other = testGraph()
+        other.prefs.set(RelayOnPref, true)
+        withTimeout(10_000) { phone.port.first { it != null } }
+        withTimeout(10_000) { phone.relayed.looks.first { it == 1 } }
+        try {
+            other.deviceSync.openPairing()
+            val here = phone.library.deviceSync
+            here.pair("127.0.0.1:${other.deviceSync.boundPort.value}")
+            val ours = withTimeout(30_000) { here.pairing.mapNotNull { it as? PairingState.Compare }.first() }
+            val theirs = withTimeout(30_000) { other.deviceSync.pairing.mapNotNull { it as? PairingState.Compare }.first() }
+            here.answer(ours.peerId, true)
+            other.deviceSync.answer(theirs.peerId, true)
+            withTimeout(30_000) { here.offers.first { it.isNotEmpty() } }
+            withTimeout(10_000) { phone.relayed.looks.first { it > 1 } }
+            assertFalse(phone.relayed.runs.value)
+        } finally {
+            other.deviceSync.stop()
+        }
     }
 
     // why: a round that ends within the grace closes sync before the grace does
