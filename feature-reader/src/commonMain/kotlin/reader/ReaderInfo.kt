@@ -25,6 +25,7 @@ import io.gitlab.marcosfariasdev.tyba.featurereader.resources.reader_info
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.BookDocument
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ExtensionRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.LinkContext
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.gateSource
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.CardShape
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.isWebUrl
@@ -84,6 +85,7 @@ fun readerDetail(item: PlayItem, work: InfoWork, sourceName: String?, events: Re
         DetailIdentity(
             title = item.title,
             source = item.source,
+            gateSource = item.gateSource,
             art = if (covers.isEmpty()) null else DetailArt.Cover(covers, item.type, CardShape.PORTRAIT),
             rating = item.contentRating ?: series?.contentRating,
             ratingPending = work.loading && item.contentRating == null,
@@ -135,7 +137,7 @@ internal fun ReaderInfo(
 @Composable
 fun ReaderInfoDialog(model: DetailModel, onSfwOff: () -> Unit, onClose: () -> Unit, onDismiss: () -> Unit) {
     val nav = LocalShell.current.nav
-    val hiddenBy = LocalContentGate.current.emptiedBy(listOf(model.identity), { it.source.orEmpty() }, { it.rating })
+    val hiddenBy = LocalContentGate.current.emptiedBy(listOf(model.identity), { it.gateSource.orEmpty() }, { it.rating })
     AdaptiveDialog(
         stringResource(ReaderRes.string.reader_info),
         onDismiss,

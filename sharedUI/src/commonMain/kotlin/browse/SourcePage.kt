@@ -41,6 +41,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.browse.SectionFeed
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.DeviceState
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ExtensionRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.HiddenBy
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.gateSource
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.parseSourceKey
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.cardShape
@@ -327,7 +328,7 @@ internal fun SectionGrid(
         written.value = true
         if (lastShape.value != majority) prefs.set(shapePref, majority)
     }
-    val gateHid = LocalContentGate.current.emptiedBy(st.items, { it.source }, { it.item.contentRating }, { it.item.creator?.id })
+    val gateHid = LocalContentGate.current.emptiedBy(st.items, { it.gateSource }, { it.item.contentRating }, { it.item.creator?.id })
     when {
         st.loading && st.loaded == 0 -> MediaGrid(layout) { loadingSkeletons(layout, shape = shape) }
 

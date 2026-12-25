@@ -6,6 +6,7 @@ import androidx.compose.ui.platform.LocalUriHandler
 import io.gitlab.marcosfariasdev.tyba.extensionapi.LocalizedText
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ContentVisibility
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.LinkContext
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.gateSource
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.NowPlaying
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.isWebUrl
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalContentGate
@@ -52,6 +53,7 @@ fun playerDetail(n: NowPlaying, onSeek: (Long) -> Unit, text: LocalizedText? = n
         DetailIdentity(
             title = text?.title ?: rememberBranded(item).title,
             source = item.source,
+            gateSource = item.gateSource,
             rating = n.contentRating,
             creatorId = item.creatorId,
             ratingPending = d == null && n.error == null && item.contentRating == null,
@@ -75,7 +77,7 @@ fun playingTitle(n: NowPlaying, text: LocalizedText? = null): String = numberedT
 /** Whether the content gate shows the About of [n]. A blurred item's description and facts would tell what it is, so there is then nothing to open. */
 @Composable
 @ReadOnlyComposable
-fun showsAbout(n: NowPlaying): Boolean = LocalContentGate.current.visibility(n.item.source, n.contentRating, n.item.creatorId) == ContentVisibility.SHOW
+fun showsAbout(n: NowPlaying): Boolean = LocalContentGate.current.visibility(n.item.gateSource, n.contentRating, n.item.creatorId) == ContentVisibility.SHOW
 
 private val NowPlaying.contentRating get() = detail?.item?.contentRating ?: item.contentRating
 

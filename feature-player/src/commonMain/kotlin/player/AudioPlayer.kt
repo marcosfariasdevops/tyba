@@ -156,6 +156,7 @@ import io.gitlab.marcosfariasdev.tyba.featureplayer.resources.player_volume_boos
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.Gesture
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.GestureSettings
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ContentVisibility
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.gateSource
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.CardShape
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.DownloadOffer
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.AbLoop
@@ -400,7 +401,7 @@ private class NextPlay(val title: String, val queued: Boolean = false)
 @Composable
 private fun nextPlay(n: NowPlaying, queue: PlayerQueue): NextPlay? {
     val gate = LocalContentGate.current
-    val source = n.item.source
+    val source = n.item.gateSource
     val related = LocalPlayerActions.current.upNext()
     fun title(source: String, rating: ContentRating?, creatorId: String?, title: String) = if (gate.visibility(source, rating, creatorId) == ContentVisibility.BLUR) title.masked() else title
     val part = partPosition(n)?.let { n.parts.getOrNull((n.partIndex ?: -1) + 1) }

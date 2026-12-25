@@ -5,6 +5,8 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentRating
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Item
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Manifest
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.ItemRow
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.SourcedItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.Pref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefScope
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.boolPref
@@ -105,8 +107,8 @@ public fun adultSourcesShown(max: ContentRating, sfwMode: Boolean): Boolean = ad
 
 /**
  * What every list applies to stored and listed rows (docs/library.md): the limit, SFW mode and its [style].
- * [adultSources] and [mixedSources] are the keys rows carry in [ItemRow.source] for installed adult and mixed sources; [builtInSources] are the
- * keys of the app's own ones, whatever their audience.
+ * [adultSources] and [mixedSources] are the keys of adult and mixed sources: of each named source, for what is listed or playing ([gateSource]),
+ * and of each id alone, for stored rows. [builtInSources] are the keys of the app's own ones, whatever their audience.
  */
 public data class ContentGate(
     val max: ContentRating = ContentRating.PORNOGRAPHIC,
@@ -144,7 +146,7 @@ public data class ContentGate(
         return contentVisibility(if (creator == null) own else maxOf(own, creator), max, sfwMode, style)
     }
 
-    public fun visibility(row: ItemRow): ContentVisibility = visibility(row.source, row.contentRating, row.creatorId)
+    public fun visibility(row: ItemRow): ContentVisibility = visibility(keyOf(row), row.contentRating, row.creatorId)
 
     /** Whether a notification may name [row]: not when the gate blurs or hides it, since a lock screen shows it to anyone. */
     public fun mayName(row: ItemRow): Boolean = visibility(row) == ContentVisibility.SHOW
@@ -160,8 +162,23 @@ public data class ContentGate(
         return if (sfwMode && items.any { open.visibility(source(it), rating(it), creatorId(it)) != ContentVisibility.HIDE }) HiddenBy.SFW_MODE else HiddenBy.AGE_LIMIT
     }
 
-    public fun emptiedBy(rows: List<ItemRow>): HiddenBy? = emptiedBy(rows, { it.source }, { it.contentRating }, { it.creatorId })
+    public fun emptiedBy(rows: List<ItemRow>): HiddenBy? = emptiedBy(rows, ::keyOf, { it.contentRating }, { it.creatorId })
+
+    // why: of the rows, only a PlayItem made from what a source listed knows its named source
+    private fun keyOf(row: ItemRow): String = if (row is PlayItem) row.gateSource else row.source
 }
+
+/**
+ * The key the content gate goes by for something listed or playing: its named source where that is known, so what an extension's general source
+ * lists stays general. A stored row keeps only the id and counts by the most adult of the extension's sources; what a built-in source lists
+ * goes by its id and its creator.
+ */
+public val PlayItem.gateSource: String get() = gateSourceOf(source, sourceId)
+
+/** As [PlayItem.gateSource]. */
+public val SourcedItem.gateSource: String get() = gateSourceOf(source, sourceId)
+
+private fun gateSourceOf(source: String, sourceId: String?): String = if (isBuiltInSource(source)) source else sourceKey(source, sourceId)
 
 /** The gate for [max], [sfwMode] and [style] over the installed [sources], with the keys of the adult and mixed ones. */
 public fun contentGateOf(max: ContentRating, sfwMode: Boolean, style: SfwStyle, sources: List<BrowseSource>): ContentGate = ContentGate(
