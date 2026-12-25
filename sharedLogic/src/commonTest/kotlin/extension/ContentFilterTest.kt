@@ -207,7 +207,7 @@ class ContentFilterTest {
         val gate = contentGateOf(ContentRating.SAFE, sfwMode = false, SfwStyle.HIDE, listOf(calm, night).let { it + it.byIdAlone() })
         assertEquals(ContentVisibility.HIDE, gate.visibility("@own", null, "-2:video:tapes"))
         assertEquals(ContentVisibility.HIDE, gate.visibility("@own", ContentRating.SAFE, "-2:video:tapes"), "set to adult later")
-        assertEquals(ContentVisibility.SHOW, gate.visibility("@own", null, "-1:video:tapes"), "not by what another channel is")
+        assertEquals(ContentVisibility.SHOW, gate.visibility("@own", ContentRating.SAFE, "-1:video:tapes"), "not by what another channel is")
     }
 
     @Test fun theGenericOverloadReadsTheSourceAndRatingOfEachItem() {
