@@ -73,4 +73,12 @@ class WorkProgressTest {
         assertNull(coverFraction(TrackStatus.PLANNED, WorkProgress.None))
         assertNull(coverFraction(TrackStatus.CURRENT, WorkProgress.Count(11)))
     }
+
+    @Test fun countsDoNotFinishAWorkThatStillHasUnreadEntries() {
+        val entries = WorkProgress.Entries(12, 12)
+        assertEquals(WorkProgress.None, entries.unlessUnread(2))
+        assertEquals(WorkProgress.None, WorkProgress.Finished.unlessUnread(2))
+        assertEquals(entries, entries.unlessUnread(0))
+        assertEquals(WorkProgress.Entries(3, 12), WorkProgress.Entries(3, 12).unlessUnread(2))
+    }
 }
