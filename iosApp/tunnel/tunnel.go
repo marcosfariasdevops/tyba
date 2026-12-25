@@ -6,6 +6,7 @@ package main
 import (
 	"context"
 	"errors"
+	"fmt"
 	"net"
 	"net/netip"
 	"sync"
@@ -18,8 +19,13 @@ import (
 	"golang.org/x/net/icmp"
 	"golang.org/x/net/ipv4"
 	"golang.org/x/net/ipv6"
+	"golang.zx2c4.com/wireguard/conn"
 	"golang.zx2c4.com/wireguard/device"
+	"tyba/tunnel/netstack"
 )
+
+// why: the parsers' own words quote the value they refuse, which may be the private key, and the reason is shown on the screen
+var errConfig = errors.New("the configuration of the tunnel cannot be read")
 
 const (
 	pingTimeout = time.Second
@@ -28,7 +34,9 @@ const (
 
 // tunnel is a running WireGuard interface with a SOCKS5 port on it.
 type tunnel struct {
-	tun    *wireproxy.VirtualTun
+	dev    *device.Device
+	inside *netstack.Net
+	alive  []netip.Addr
 	server *socks5.Server
 	addr   string
 	ctx    context.Context
@@ -38,53 +46,129 @@ type tunnel struct {
 	listener net.Listener
 }
 
+// settings is what the config says, in the form each part takes it.
+type settings struct {
+	device   *wireproxy.DeviceSetting
+	alive    []netip.Addr
+	resolver resolver
+	port     string
+	login    socks5.StaticCredentials
+}
+
 // parse reads the file that WireGuardConfig.wireproxyConfig writes; wireproxy's own reader takes only a path, and the config holds a private key.
-func parse(config string) (*wireproxy.Configuration, *wireproxy.Socks5Config, error) {
+func parse(config string) (*settings, error) {
 	file, err := ini.LoadSources(ini.LoadOptions{Insensitive: true, AllowShadows: true, AllowNonUniqueSections: true}, []byte(config))
 	if err != nil {
-		return nil, nil, err
+		return nil, errConfig
 	}
-	dev := &wireproxy.DeviceConfig{MTU: 1420}
-	if err := wireproxy.ParseInterface(file, dev); err != nil {
-		return nil, nil, err
+	conf := &wireproxy.DeviceConfig{MTU: 1420}
+	if wireproxy.ParseInterface(file, conf) != nil || wireproxy.ParsePeers(file, &conf.Peers) != nil {
+		return nil, errConfig
 	}
-	if err := wireproxy.ParsePeers(file, &dev.Peers); err != nil {
-		return nil, nil, err
+	setting, err := wireproxy.CreateIPCRequest(conf)
+	if err != nil {
+		return nil, errConfig
 	}
 	socks := file.Section("Socks5")
-	conf := &wireproxy.Socks5Config{BindAddress: socks.Key("BindAddress").String(), Username: socks.Key("Username").String(), Password: socks.Key("Password").String()}
-	if conf.Username == "" || conf.Password == "" {
-		return nil, nil, errors.New("no login for the local port")
+	user, password := socks.Key("Username").String(), socks.Key("Password").String()
+	if user == "" || password == "" {
+		return nil, errors.New("no login for the local port")
 	}
-	strategy := file.Section("Resolve").Key("ResolveStrategy").MustString("auto")
-	return &wireproxy.Configuration{Device: dev, Resolve: &wireproxy.ResolveConfig{ResolveStrategy: strategy}}, conf, nil
+	port := socks.Key("BindAddress").String()
+	if addr, err := netip.ParseAddrPort(port); err != nil || !addr.Addr().IsLoopback() {
+		return nil, errors.New("the local port would be open to the network")
+	}
+	return &settings{
+		device:   setting,
+		alive:    conf.CheckAlive,
+		resolver: resolver{system: len(setting.DNS) == 0, v6: prefersV6(file.Section("Resolve").Key("ResolveStrategy").String(), setting.DeviceAddr)},
+		port:     port,
+		login:    socks5.StaticCredentials{user: password},
+	}, nil
+}
+
+// prefersV6 is wireproxy's rule: IPv6 unless the config says otherwise or the tunnel has IPv4 alone.
+func prefersV6(strategy string, addresses []netip.Addr) bool {
+	if strategy == "ipv4" || strategy == "ipv6" {
+		return strategy == "ipv6"
+	}
+	for _, addr := range addresses {
+		if addr.Is6() {
+			return true
+		}
+	}
+	return false
+}
+
+// resolver looks names up through the tunnel, or as the system does when the config names no DNS server.
+type resolver struct {
+	inside *netstack.Net
+	system bool
+	v6     bool
+}
+
+func (r resolver) Resolve(ctx context.Context, name string) (context.Context, net.IP, error) {
+	lookup := r.inside.LookupContextHost
+	if r.system {
+		lookup = net.DefaultResolver.LookupHost
+	}
+	found, err := lookup(ctx, name)
+	if err != nil {
+		return ctx, nil, err
+	}
+	var other net.IP
+	for _, text := range found {
+		addr, err := netip.ParseAddr(text)
+		if err != nil {
+			continue
+		}
+		if addr.Is6() == r.v6 {
+			return ctx, addr.AsSlice(), nil
+		}
+		other = addr.AsSlice()
+	}
+	if other == nil {
+		return ctx, nil, errors.New("no address")
+	}
+	return ctx, other, nil
 }
 
 // start opens the tunnel and its port; answers says when traffic flows.
 func start(config string) (*tunnel, error) {
-	conf, socks, err := parse(config)
+	conf, err := parse(config)
 	if err != nil {
 		return nil, err
 	}
-	tun, err := wireproxy.StartWireguard(conf, device.LogLevelSilent)
+	link, inside, err := netstack.CreateNetTUN(conf.device.DeviceAddr, conf.device.DNS, conf.device.MTU)
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("the tunnel's network: %w", err)
 	}
 	ctx, cancel := context.WithCancel(context.Background())
-	t := &tunnel{tun: tun, ctx: ctx, stop: cancel, addr: socks.BindAddress}
+	t := &tunnel{dev: device.NewDevice(link, conn.NewDefaultBind(), device.NewLogger(device.LogLevelSilent, "")), inside: inside, alive: conf.alive, ctx: ctx, stop: cancel, addr: conf.port}
+	conf.resolver.inside = inside
 	t.server = socks5.NewServer(
-		socks5.WithDial(tun.Tnet.DialContext),
-		socks5.WithResolver(tun),
-		socks5.WithAuthMethods([]socks5.Authenticator{socks5.UserPassAuthenticator{Credentials: socks5.StaticCredentials{socks.Username: socks.Password}}}),
+		socks5.WithDial(inside.DialContext),
+		socks5.WithResolver(conf.resolver),
+		socks5.WithAuthMethods([]socks5.Authenticator{socks5.UserPassAuthenticator{Credentials: conf.login}}),
 		// why: the app only connects; the server's other commands open sockets that every device on the network reaches
 		socks5.WithRule(&socks5.PermitCommand{EnableConnect: true}),
 		socks5.WithBufferPool(bufferpool.NewPool(32*1024)),
 	)
-	if err := t.listen(); err != nil {
+	if err := t.open(conf.device.IpcRequest); err != nil {
 		t.close()
 		return nil, err
 	}
 	return t, nil
+}
+
+func (t *tunnel) open(request string) error {
+	if t.dev.IpcSet(request) != nil {
+		return errConfig
+	}
+	if err := t.dev.Up(); err != nil {
+		return err
+	}
+	return t.listen()
 }
 
 func (t *tunnel) listen() error {
@@ -108,7 +192,7 @@ func (t *tunnel) port() int {
 func (t *tunnel) answers(timeout time.Duration) bool {
 	ctx, cancel := context.WithTimeout(t.ctx, timeout)
 	defer cancel()
-	for _, addr := range t.tun.Conf.CheckAlive {
+	for _, addr := range t.alive {
 		for !t.ping(ctx, addr) {
 			select {
 			case <-ctx.Done():
@@ -121,7 +205,7 @@ func (t *tunnel) answers(timeout time.Duration) bool {
 }
 
 func (t *tunnel) ping(ctx context.Context, addr netip.Addr) bool {
-	socket, err := t.tun.Tnet.DialContext(ctx, "ping", addr.String())
+	socket, err := t.inside.DialContext(ctx, "ping", addr.String())
 	if err != nil {
 		return false
 	}
@@ -154,7 +238,12 @@ func (t *tunnel) resume() error {
 	if t.ctx.Err() != nil {
 		return t.ctx.Err()
 	}
-	if err := t.tun.Dev.BindUpdate(); err != nil {
+	// why: down and up also forgets the keys. The clock that ages them stops while the phone sleeps, so the client would go on for up to half
+	// a minute with one that the server has dropped. Connections inside the tunnel stay open
+	if err := t.dev.Down(); err != nil {
+		return err
+	}
+	if err := t.dev.Up(); err != nil {
 		return err
 	}
 	// why: the same port, which the app's connections already go to
@@ -170,5 +259,5 @@ func (t *tunnel) close() {
 	if t.listener != nil {
 		_ = t.listener.Close()
 	}
-	t.tun.Dev.Close()
+	t.dev.Close()
 }

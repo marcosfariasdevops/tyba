@@ -13,8 +13,9 @@ script=$(cd "$(dirname "$0")" && pwd)/tunnel.sh
 # why: Xcode gives its build phases a PATH without the places Go is installed in
 PATH=$PATH:/usr/local/go/bin:/opt/homebrew/bin:/usr/local/bin
 command -v go >/dev/null || { echo "tunnel.sh: Go is not installed (https://go.dev/dl)" >&2; exit 1; }
-# why: a distribution's Go may be set to never fetch the version that go.mod names
-export GOTOOLCHAIN=auto
+# why: Go takes the version in go.mod for the lowest that will do, and the licence text names this one
+GOTOOLCHAIN=go$(sed -n 's/^go //p' "$module/go.mod")
+export GOTOOLCHAIN
 
 case "${1:-}" in
     test)
@@ -35,7 +36,7 @@ mkdir -p "$2"
 out=$(cd "$2" && pwd)
 
 # why: Go takes seconds to find that nothing changed, on every build of the app
-version=$(cat "$script" "$module"/*.go "$module/go.mod" "$module/go.sum" | shasum -a 256 | cut -d' ' -f1)
+version=$(cat "$script" "$module"/*.go "$module"/netstack/*.go "$module/go.mod" "$module/go.sum" | shasum -a 256 | cut -d' ' -f1)
 if [ "$(cat "$out/version" 2>/dev/null || true)" = "$version" ]; then exit 0; fi
 
 # why: Xcode sets these for its own compilers, and Go's build would take them for a tool that runs on the Mac
