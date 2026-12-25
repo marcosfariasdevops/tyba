@@ -105,7 +105,8 @@ class CollectionScreenTest : UiTest() {
 
     private fun podcast(at: Long = 9) = HistoryEntry("x", "talk", ContentType.PODCAST, "Pier talk", "https://x.test/talk", creatorName = "Dockside", positionMillis = 1_200_000, durationMillis = 3_600_000, lastWatchedAtMillis = at)
 
-    private fun count(n: Int) = hasText("All") and hasText(n.toString())
+    // why: the section of the side list, not the status chip that counts the same works
+    private fun count(n: Int) = hasText("All") and hasText(n.toString()) and hasTestTag("collection-status-all").not()
 
     private fun card(title: String) = hasTestTag("tracked-card") and hasContentDescription(title)
 
@@ -122,6 +123,19 @@ class CollectionScreenTest : UiTest() {
         onNode(card("Beta")).assertExists()
         onNode(card("Gamma")).assertExists()
         onNodeWithTag("continue-row").assertDoesNotExist()
+    }
+
+    @Test fun everyCardSaysWhetherItsWorkIsBeingSeenOrFinished() = runComposeUiTest(1300, 900) {
+        open(library())
+        onNode(hasTestTag("cover-status") and hasText("Watching"), useUnmergedTree = true).assertExists()
+        onNode(hasTestTag("cover-status") and hasText("Finished"), useUnmergedTree = true).assertExists()
+        onNode(hasTestTag("cover-status") and hasText("Planned"), useUnmergedTree = true).assertExists()
+    }
+
+    @Test fun eachStatusChipCountsItsWorks() = runComposeUiTest(1300, 900) {
+        open(library())
+        onNode(hasTestTag("collection-status-all") and hasText("3")).assertExists()
+        onNode(hasTestTag("collection-status-COMPLETED") and hasText("1")).assertExists()
     }
 
     @Test fun mediaStatusAndTagNarrowTheWorksAndClearBringsThemBack() = runComposeUiTest(1300, 900) {
@@ -376,7 +390,7 @@ class CollectionScreenTest : UiTest() {
 
     @Test fun aCardSaysHowFarItsWorkIs() = runComposeUiTest(390, 844) {
         open(library(), wide = false)
-        onNode(card("Gamma") and hasStateDescription("Planned")).assertExists()
+        onNode(card("Gamma") and hasStateDescription("Planned, Not started")).assertExists()
         onNode(card("Beta") and hasStateDescription("Finished")).assertExists()
     }
 
@@ -387,8 +401,8 @@ class CollectionScreenTest : UiTest() {
             graph.tracking.save(work("left", "Left", TrackStatus.DROPPED).copy(total = 1))
         }
         open(graph, wide = false)
-        waitUntilAtLeastOneExists(card("Held") and hasStateDescription("42%"), 10_000)
-        waitUntilAtLeastOneExists(card("Left") and hasStateDescription("42%"), 10_000)
+        waitUntilAtLeastOneExists(card("Held") and hasStateDescription("On hold, 42%"), 10_000)
+        waitUntilAtLeastOneExists(card("Left") and hasStateDescription("Dropped, 42%"), 10_000)
         // why: how far it is does not make it something to continue
         onNodeWithTag("continue-row").assertDoesNotExist()
     }

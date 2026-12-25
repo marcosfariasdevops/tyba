@@ -214,7 +214,7 @@ class SkeletonShapeTest : UiTest() {
             TestHost(testGraph()) {
                 Column(Modifier.width(200.dp)) {
                     ComicWorkCardSkeleton()
-                    ComicWorkCard(work, {}, {})
+                    ComicWorkCard(work, null, {}, {})
                 }
             }
         }

@@ -84,7 +84,7 @@ private fun CategoryContent(model: SettingsModel, category: SettingsCategory, se
 
     SettingsCategory.SOURCES -> slots.sources(section)
 
-    SettingsCategory.ABOUT -> AboutSettings(null, slots.readAbout)
+    SettingsCategory.ABOUT -> AboutSettings(null, slots.readAbout, model.ioDispatcher)
 
     SettingsCategory.PRIVACY -> {
         SectionsPage(model, category, section, slots, onSection)

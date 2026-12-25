@@ -36,15 +36,15 @@ import org.jetbrains.compose.resources.stringResource
 internal const val COLLECTION_TAG = "collection"
 
 /**
- * The [statuses] of a list of the collection (docs/library.md) as quick chips in the words of [type], the single one of [picks] picked, with [action] after them.
+ * The [statuses] of a list of the collection (docs/library.md) as quick chips in the words of [type], each with its number of works from [counts] where given, the single one of [picks] picked, with [action] after them.
  */
 @Composable
-internal fun CollectionStatusChips(statuses: List<TrackStatus>, picks: FacetSelection, type: ContentType?, onPick: (TrackStatus?) -> Unit, action: (@Composable () -> Unit)? = null) {
+internal fun CollectionStatusChips(statuses: List<TrackStatus>, counts: Map<TrackStatus, Int>?, picks: FacetSelection, type: ContentType?, onPick: (TrackStatus?) -> Unit, action: (@Composable () -> Unit)? = null) {
     val margin = LocalGridMargin.current
     val single = picks.singleStatus
     // why: an icon button is 48dp around a 24dp icon, so this puts the icon under the last one of the bar
     Row(Modifier.fillMaxWidth().padding(end = if (action == null) 0.dp else (margin - 12.dp).coerceAtLeast(0.dp)), verticalAlignment = Alignment.CenterVertically) {
-        val choices = listOf(Choice<TrackStatus?>(null, stringResource(CoreRes.string.feed_kind_all), "$COLLECTION_TAG-status-all")) + statuses.map { Choice(it, trackStatusLabel(it, type), "$COLLECTION_TAG-status-${it.name}") }
+        val choices = listOf(Choice<TrackStatus?>(null, stringResource(CoreRes.string.feed_kind_all), "$COLLECTION_TAG-status-all", counts?.values?.sum())) + statuses.map { Choice(it, trackStatusLabel(it, type), "$COLLECTION_TAG-status-${it.name}", counts?.let { c -> c[it] ?: 0 }) }
         // why: several statuses, or one left out, are no single choice, so no chip reads as picked and the chips below say what holds
         val custom = single == null && picks.only(FacetKind.STATUS).activeCount > 0
         ChoiceChips(choices, single, onPick, Modifier.weight(1f), startMargin = margin, endMargin = if (action == null) margin else Spacing.xs, custom = custom)
