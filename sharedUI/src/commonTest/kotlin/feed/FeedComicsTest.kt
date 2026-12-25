@@ -97,7 +97,7 @@ class FeedComicsTest : UiTest() {
     @Test fun aWorkWithUnreadChaptersIsNeverTaggedFinishedByItsCounts() = runComposeUiTest(1300, 900) {
         val lib = seeded()
         // why: saved while it had one chapter, which was read; the Feed has newer ones
-        runBlocking { lib.tracking.save(TrackedWork("rss", "w1", ContentType.COMIC, "Work one", status = TrackStatus.CURRENT, progress = 1, total = 1, addedAtMillis = 1, updatedAtMillis = 1)) }
+        runBlocking { lib.db.tracked().upsert(TrackedWork("rss", "w1", ContentType.COMIC, "Work one", status = TrackStatus.CURRENT, progress = 1, total = 1, addedAtMillis = 1, updatedAtMillis = 1)) }
         setContent { TestHost(lib) { FeedScreen({}, onOpenSubscriptions = {}) } }
         waitUntil(timeoutMillis = 10_000) { onAllNodesWithTag("cover-status", useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty() }
         onNode(hasTestTag("cover-status") and hasText("Reading"), useUnmergedTree = true).assertExists()
