@@ -72,6 +72,7 @@
 			buildConfigurationList = 7B0000000000000000000072 /* Build configuration list for PBXNativeTarget "Tyba" */;
 			buildPhases = (
 				7B0000000000000000000034 /* libmpv */,
+				7B0000000000000000000035 /* tunnel */,
 				7B0000000000000000000031 /* TybaKit */,
 				7B0000000000000000000032 /* Sources */,
 				7B0000000000000000000033 /* Frameworks */,
@@ -132,6 +133,25 @@
 			runOnlyForDeploymentPostprocessing = 0;
 			shellPath = /bin/sh;
 			shellScript = "# Fetches the libraries the app links with for this SDK (docs/player.md) and puts their licence notice into the app\nset -e\nsh \"$SRCROOT/../scripts/ios/libmpv.sh\" \"$PLATFORM_NAME\" \"$SRCROOT/build/libmpv/$PLATFORM_NAME\"\nresources=\"$TARGET_BUILD_DIR/$UNLOCALIZED_RESOURCES_FOLDER_PATH\"\nmkdir -p \"$resources\"\ncp \"$SRCROOT/../docs/licenses/libmpv-ios.txt\" \"$resources/\"\n";
+		};
+		7B0000000000000000000035 /* tunnel */ = {
+			isa = PBXShellScriptBuildPhase;
+			alwaysOutOfDate = 1;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			inputFileListPaths = (
+			);
+			inputPaths = (
+			);
+			name = tunnel;
+			outputFileListPaths = (
+			);
+			outputPaths = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+			shellPath = /bin/sh;
+			shellScript = "# Builds the WireGuard client the app links with for this SDK (docs/network.md) and puts its licences into the app\nset -e\nsh \"$SRCROOT/../scripts/ios/tunnel.sh\" \"$PLATFORM_NAME\" \"$SRCROOT/build/tunnel/$PLATFORM_NAME\"\nresources=\"$TARGET_BUILD_DIR/$UNLOCALIZED_RESOURCES_FOLDER_PATH\"\nmkdir -p \"$resources\"\ncp \"$SRCROOT/../docs/licenses/tunnel-ios.txt\" \"$resources/\"\n";
 		};
 		7B0000000000000000000031 /* TybaKit */ = {
 			isa = PBXShellScriptBuildPhase;
