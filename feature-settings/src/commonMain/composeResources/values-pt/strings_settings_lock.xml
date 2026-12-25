@@ -15,5 +15,6 @@
     <string name="secrets_group_network">Rede (proxy, túnel)</string>
     <string name="secrets_group_trackers">Rastreadores</string>
     <string name="secrets_group_extensions">Extensões (configurações da extensão)</string>
+    <string name="secrets_group_telegram">Telegram</string>
     <string name="secrets_group_other">Outros</string>
 </resources>

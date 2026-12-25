@@ -9,8 +9,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.DownloadStatus
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.distractions.HiddenChannel
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.DownloadChoice
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.DownloadManager
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.UNAVAILABLE_ERROR
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.chooseDownload
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.isLasting
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.history.HistoryRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.NowPlaying
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.playlists.PlaylistRepository
@@ -144,7 +144,7 @@ internal fun downloadOffer(status: DownloadStatus?, error: String?): DownloadOff
     null -> DownloadOffer.AVAILABLE
     DownloadStatus.DONE -> DownloadOffer.DONE
     DownloadStatus.QUEUED, DownloadStatus.RUNNING, DownloadStatus.PAUSED -> DownloadOffer.QUEUED
-    DownloadStatus.FAILED -> if (error == UNAVAILABLE_ERROR) DownloadOffer.UNAVAILABLE else DownloadOffer.RETRY
+    DownloadStatus.FAILED -> if (isLasting(error)) DownloadOffer.UNAVAILABLE else DownloadOffer.RETRY
     DownloadStatus.MISSING -> DownloadOffer.RETRY
 }
 

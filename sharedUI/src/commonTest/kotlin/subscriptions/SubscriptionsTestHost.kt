@@ -27,7 +27,7 @@ internal class TestCore(graph: TestGraph) {
     val links = LinkTrustUseCase(graph.linkResolver, graph.gatekeeper)
     val gate = ContentGateUseCase(graph.prefs, graph.gatekeeper)
     val density = LayoutDensityUseCase(graph.prefs)
-    val sources = InstalledSourcesUseCase(graph.extensions, graph.prefs)
+    val sources = InstalledSourcesUseCase(graph.extensions, graph.prefs, graph.get())
     val titles = TitlesChangesUseCase(graph.titles)
 }
 
@@ -68,6 +68,6 @@ internal fun TestGroupEditor(graph: TestGraph, groupId: Long?, onDone: () -> Uni
 internal fun TestGroupEditor(graph: TestGraph, draft: GroupDraft, onDone: () -> Unit) {
     val grouped by remember { graph.groups.grouped() }.collectAsState(null)
     val categories by remember { graph.groups.channelCategories() }.collectAsState(emptyMap())
-    val sources by remember { InstalledSourcesUseCase(graph.extensions, graph.prefs).sources() }.collectAsState(InstalledSources())
+    val sources by remember { InstalledSourcesUseCase(graph.extensions, graph.prefs, graph.get()).sources() }.collectAsState(InstalledSources())
     GroupEditor(sources, grouped, categories, draft, onSave = { draft.save(graph.groups) }, onDone = onDone)
 }

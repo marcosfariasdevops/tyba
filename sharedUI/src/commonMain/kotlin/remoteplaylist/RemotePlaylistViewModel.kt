@@ -84,11 +84,11 @@ internal data class RemotePlaylistUiState(
 private class GatedEntries(val shown: List<RemoteEntry>, val partial: Boolean, val hiddenBy: HiddenBy?, val covers: List<String?>)
 
 private fun gated(all: List<RemoteEntry>, gate: ContentGate): GatedEntries {
-    val verdicts = all.map { it to gate.visibility(it.ui.item.source, it.ui.item.contentRating) }
+    val verdicts = all.map { it to gate.visibility(it.ui.item) }
     val shown = verdicts.filter { it.second != ContentVisibility.HIDE }.map { it.first }
     // why: the page is not masked for one of its items, so a cover the gate blurs on its row is left out of the header
     val covers = verdicts.filter { it.second == ContentVisibility.SHOW }.take(PREVIEW_COUNT).map { it.first.ui.item.thumbnail }
-    return GatedEntries(shown, shown.size < all.size, gate.emptiedBy(all, { it.ui.item.source }, { it.ui.item.contentRating }), covers)
+    return GatedEntries(shown, shown.size < all.size, gate.emptiedBy(all.map { it.ui.item }), covers)
 }
 
 /**

@@ -7,6 +7,7 @@
     <string name="series_comments">%1$s comentários</string>
     <string name="series_unavailable">Indisponível</string>
     <string name="series_unavailable_reason">Indisponível: %1$s</string>
+    <string name="series_unavailable_format">Indisponível: o app não abre arquivos %1$s</string>
     <string name="series_volume_per_group">Capítulos por grupo</string>
     <string name="series_season_per_group">Episódios por grupo</string>
     <string name="series_group_custom">Personalizado</string>
@@ -127,4 +128,8 @@
     <string name="series_organize_other">Outro</string>
     <string name="series_organize_replace_title">Excluir seus grupos?</string>
     <string name="series_organize_replace_body">Os grupos que você criou para esta série são excluídos. Os itens dela, e até onde você chegou neles, ficam.</string>
+    <string name="series_read_back">Lido até %1$s. Episódios mais antigos podem estar faltando.</string>
+    <string name="series_read_back_chapters">Lido até %1$s. Capítulos mais antigos podem estar faltando.</string>
+    <string name="series_read_older">Ler mensagens mais antigas</string>
+    <string name="series_reading_older">Lendo mensagens mais antigas</string>
 </resources>

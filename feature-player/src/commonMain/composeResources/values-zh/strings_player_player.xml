@@ -119,4 +119,6 @@
     <string name="player_subtitle_sample">字幕显示效果</string>
     <string name="player_subtitle_delay_less">字幕提前</string>
     <string name="player_subtitle_delay_more">字幕延后</string>
+    <string name="player_ad_close">关闭广告</string>
+    <string name="player_ad_closes_in">此广告可在 %1$d 秒后关闭</string>
 </resources>

@@ -52,6 +52,7 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.Section
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Series
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.reader.FirstPageAlonePref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.reader.OpenedChapter
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.reader.ReadingModePref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.reader.TapZonesSeenPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.series.SectionWalk
@@ -100,7 +101,7 @@ private class OneVolume(real: SeriesRepository, private val pages: Int, private 
     var lost = false
     private val chapters = listOf("The storm glass", "The keeper’s first night", "Ninety-two stairs").mapIndexed { i, title -> Item("c${10 + i}", ContentType.COMIC, title, "https://bar.test/${10 + i}", entry = entry(10 + i)) }
 
-    override suspend fun chapterPages(source: String, itemId: String, forDownload: Boolean): Pages = Pages(List(pages) { PageImage("file:///absent-$it.png", 1000, 1500) })
+    override suspend fun openChapter(source: String, itemId: String, onProgress: (done: Long, total: Long) -> Unit): OpenedChapter = OpenedChapter(Pages(List(pages) { PageImage("file:///absent-$it.png", 1000, 1500) }))
     override suspend fun info(source: String, seriesId: String): SeriesInfo = SeriesInfo(source, Series("w", "The Lighthouse Ledger", "", type = ContentType.COMIC, sections = listOf(Section("v3", "Volume 3", 3))), followed = false)
     override suspend fun cachedSectionEntries(source: String, seriesId: String, sectionId: String, series: Series?): Page<Item>? = null
     override suspend fun sectionEntries(source: String, seriesId: String, sectionId: String, cursor: String?, series: Series?): Page<Item> = if (failing) error("offline") else page(cursor?.toInt() ?: 0)

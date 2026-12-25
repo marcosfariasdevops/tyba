@@ -41,6 +41,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.DEVICE_PREFIX
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefScope
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefStore
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.SecretSettings
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.telegram.TelegramKeyPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.telegram.TelegramSessionPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.views.GROUP_FACET
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.views.isSavedViewKey
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.views.withViewFacets
@@ -68,7 +70,7 @@ private val PERSONALIZATION_KEYS = listOf(
  * Personalization or Network for the device keys listed for them, null for one never backed up. Export and restore ask only this.
  */
 public fun backupSectionOf(key: String): BackupSection? = when {
-    key in PROXY_LOGIN_KEYS || key in LOCK_KEYS || isExtensionSecretKey(key) -> BackupSection.SECRETS
+    key in PROXY_LOGIN_KEYS || key in LOCK_KEYS || key == TelegramKeyPref.key || isExtensionSecretKey(key) -> BackupSection.SECRETS
     PrefScope.of(key) == PrefScope.SYNCED -> BackupSection.SETTINGS
     !key.startsWith(DEVICE_PREFIX) -> null
     key.endsWith(".density") || PERSONALIZATION_KEYS.any { key == it || key.startsWith(if (it.endsWith(".")) it else "$it.") } -> BackupSection.PERSONALIZATION
@@ -569,7 +571,8 @@ private suspend fun BackupStores.exportedSettings(section: BackupSection): Map<S
 
 /**
  * The Secrets section, only ever in an encrypted file (ADR 0008). [proxyLogin] belongs to the proxy address [proxy] (its encoded setting) and is
- * restored only onto that address; [lock] holds the app lock's settings, its hashed secret and recovery code; [extensionSecrets] are the extensions' `secret` settings (ADR 0003).
+ * restored only onto that address; [lock] holds the app lock's settings, its hashed secret and recovery code; [extensionSecrets] are the extensions' `secret` settings (ADR 0003);
+ * [telegramKey] is the person's own API key, without the sign-in made with it (ADR 0029).
  */
 @Serializable internal data class BSecrets(
     val proxy: String? = null,
@@ -577,12 +580,13 @@ private suspend fun BackupStores.exportedSettings(section: BackupSection): Map<S
     val lock: Map<String, String> = emptyMap(),
     val extensionStore: List<BStored> = emptyList(),
     val extensionSecrets: Map<String, String> = emptyMap(),
+    val telegramKey: String? = null,
 )
 
 /**
  * The backup's values win for the keys it holds, in merge and replace alike, so a restore never turns the lock off or drops a login. The proxy login
- * only goes onto the proxy address it was made for; the lock's secret starts with no failed tries. Stored values of installed extensions follow
- * once the extensions are installed again (ADR 0008): on a merge only the keys this device lacks.
+ * only goes onto the proxy address it was made for, and the Telegram key only where no account is connected; the lock's secret starts with no
+ * failed tries. Stored values of installed extensions follow once the extensions are installed again (ADR 0008): on a merge only the keys this device lacks.
  */
 private fun secrets() = backupTable(
     "secrets",
@@ -599,6 +603,7 @@ private fun secrets() = backupTable(
             proxy = settings.firstOrNull { it.key == PROXY_KEY }?.value,
             proxyLogin = settings.filter { it.key in PROXY_LOGIN_KEYS }.associate { it.key to it.value },
             lock = settings.filter { it.key in LOCK_KEYS }.associate { it.key to it.value },
+            telegramKey = settings.firstOrNull { it.key == TelegramKeyPref.key }?.value,
             extensionSecrets = settings.filter { isExtensionSecretKey(it.key) }.associate { it.key to it.value },
             extensionStore = db.extensions().listStore().filter { it.extensionId in signed }.map { BStored(it.extensionId, it.key, it.value) },
         )
@@ -609,6 +614,8 @@ private fun secrets() = backupTable(
     }
     for ((k, v) in s.lock) if (k in LOCK_KEYS) db.settings().put(Setting(k, v))
     for ((k, v) in s.extensionSecrets) if (isExtensionSecretKey(k)) prefs.secrets.putRestored(k, v, run)
+    // why: the session of this device works only with the key it was made with
+    if (s.telegramKey != null && db.settings().get(TelegramSessionPref.key) == null) prefs.secrets.putRestored(TelegramKeyPref.key, s.telegramKey, run)
     if (LockSecretPref.key in s.lock) {
         db.settings().delete(LockFailuresPref.key)
         db.settings().delete(LockRetryAtPref.key)

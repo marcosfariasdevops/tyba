@@ -34,6 +34,7 @@
     <string name="settings_words_available">来源、安装、扩展、插件、附加组件、目录</string>
     <string name="settings_words_manual_install">来源、旁加载、文件、扩展、插件、sideload</string>
     <string name="settings_words_trackers">媒体库与动态、账号、登录、追踪、AniList、MyAnimeList</string>
+    <string name="settings_words_telegram">Telegram、频道、账号、登录、二维码、api_id、api_hash、集成</string>
     <string name="settings_words_sponsorblock">观看与收听、广告、赞助、跳过、片段、片头、YouTube</string>
     <string name="settings_words_dearrow">观看与收听、标题党、标题、缩略图、YouTube、clickbait</string>
     <string name="settings_words_ryd">观看与收听、Return YouTube Dislike、不喜欢、点踩、点赞、YouTube</string>

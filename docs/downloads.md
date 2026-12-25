@@ -100,6 +100,7 @@ flowchart TD
 ## Comic chapters
 
 - A chapter is an ordinary `downloads` row (`type = COMIC`) whose `path` is a directory of page files with `pages.json`. Pages are fetched into `<fileBase>.chapter.part/`, renamed when complete; `pagesDone` and `pageCount` track progress.
+- A comic that its source gives as one file (CBZ, [reader](reader.md#comic-model)) is saved like any such file and then unpacked into the same directory, so it reads, moves and is deleted as any chapter. A refused one fails at once.
 - A directory is deleted or moved only under a managed location, never at a location root, and only when it holds `pages.json`.
 - The reader reads local pages first, so chapters work offline.
 - Signed page URLs can expire: a resumed row may fail, and a changed page list restarts the chapter.

@@ -24,4 +24,14 @@
         <item quantity="many">%1$d de vídeos</item>
         <item quantity="other">%1$d vídeos</item>
     </plurals>
+    <string name="library_telegram_videos">Vídeos salvos</string>
+    <string name="library_telegram_music">Músicas salvas</string>
+    <string name="library_telegram_comics">Quadrinhos salvos</string>
+    <string name="library_telegram_books">Livros salvos</string>
+    <string name="library_telegram_off">O Telegram não está conectado</string>
+    <string name="library_telegram_off_body">Conecte sua conta e escolha canais. O que você salvar deles fica aqui.</string>
+    <string name="library_telegram_unchosen">Nenhum canal escolhido ainda</string>
+    <string name="library_telegram_unchosen_body">Os canais que você escolher, e o que você salvar deles, ficam aqui.</string>
+    <string name="library_telegram_off_note">Conecte sua conta para ver seus canais.</string>
+    <string name="library_telegram_unchosen_note">Nenhum canal escolhido ainda.</string>
 </resources>

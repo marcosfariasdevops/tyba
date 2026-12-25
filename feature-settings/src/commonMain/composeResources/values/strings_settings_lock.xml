@@ -15,5 +15,6 @@
     <string name="secrets_group_network">Network (proxy, tunnel)</string>
     <string name="secrets_group_trackers">Trackers</string>
     <string name="secrets_group_extensions">Extensions (extension settings)</string>
+    <string name="secrets_group_telegram">Telegram</string>
     <string name="secrets_group_other">Other</string>
 </resources>

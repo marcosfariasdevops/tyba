@@ -83,7 +83,7 @@ private fun TagContent(state: TagUiState, events: TagEvents, route: TagRoute, on
             LoadingBar(state.busy)
             val d = density
             val layout = gridLayout(d, width)
-            val shownItems = items?.withoutHidden({ it.item.source }, { it.item.contentRating })
+            val shownItems = items?.withoutHidden({ it.item.source }, { it.item.contentRating }, { it.item.creatorId })
             val shape = remember(items) { majorityCardShape(items.orEmpty().map { it.item.cardShape }) ?: CardShape.LANDSCAPE }
             RefreshBox(state.busy, events.onRefresh) {
                 MediaGrid(layout) {
@@ -98,7 +98,7 @@ private fun TagContent(state: TagUiState, events: TagEvents, route: TagRoute, on
 
                         list.isEmpty() -> if (state.error == null) {
                             item(key = "empty", span = { GridItemSpan(maxLineSpan) }) {
-                                GateOrEmpty(LocalContentGate.current.emptiedBy(items.orEmpty(), { it.item.source }, { it.item.contentRating }), events.onSfwOff) {
+                                GateOrEmpty(LocalContentGate.current.emptiedBy(items.orEmpty().map { it.item }), events.onSfwOff) {
                                     EmptyState(Icons.Outlined.VideoLibrary, stringResource(Res.string.series_tag_empty), Modifier.heightIn(max = 320.dp))
                                 }
                             }

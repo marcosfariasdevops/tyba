@@ -33,6 +33,9 @@ class Navigator(
     var settingsSection by mutableStateOf(settingsSection)
     var groupsFocus by mutableStateOf<GroupsFocus?>(null)
 
+    /** The section that the Library shows next, whatever it was left on; the Library takes it. */
+    var libraryFocus by mutableStateOf<LibrarySection?>(null)
+
     private val reselectedRoots = MutableSharedFlow<PlaceRoot>(extraBufferCapacity = 1)
 
     /** The place of a destination selected again while at its own page, for its screen to scroll to the top. */
@@ -85,6 +88,15 @@ class Navigator(
         if (!inSettings) openSettings(settingsSection?.category)
     }
 
+    /** Shows the Library on its Downloads. */
+    fun openDownloads() {
+        libraryFocus = LibrarySection.DOWNLOADS
+        collapsing { select(Destination.Library) }
+    }
+
+    /** What is over the pages now: the player, a reader or the media viewer; null while the pages show. */
+    val cover: Overlay? get() = overlays.open
+
     fun openSubscriptions() = open(SubscriptionsRoute, singleTop = true)
     fun openGroups(focus: GroupsFocus? = null) {
         groupsFocus = focus
@@ -93,6 +105,8 @@ class Navigator(
     fun openFailedSubscriptions() = open(FailedSubscriptionsRoute, singleTop = true)
     fun openTunnelInfo() = open(TunnelInfoRoute, singleTop = true)
     fun openTrackerKey(service: TrackerService) = open(TrackerKeyRoute(service), singleTop = true)
+    fun openTelegram() = open(TelegramAccountRoute, singleTop = true)
+    fun openTelegramChannels() = open(TelegramChannelsRoute, singleTop = true)
     fun openChannel(r: ChannelRoute) = open(r)
     fun openSeries(r: SeriesRoute) = open(r)
 
@@ -117,6 +131,7 @@ class Navigator(
         moved()
     }
 
+    fun openJointMedia(r: JointMediaRoute) = open(r)
     fun openBrowseResults(r: BrowseResultsRoute) = open(r)
 
     /** Back on the stack: system back through `NavDisplay`, and the ← of a page. */

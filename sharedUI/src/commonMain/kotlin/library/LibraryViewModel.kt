@@ -8,8 +8,9 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.LocalBookRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.MaxContentRatingPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.SfwModePref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.sfwModeOffered
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.FeedKind
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefStore
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.telegram.Telegram
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.telegram.TelegramState
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.torrent.AddedTorrents
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.torrent.Torrents
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ContentGateUseCase
@@ -51,6 +52,7 @@ internal class LibraryViewModel(
     media: KeptMediaUseCase,
     engine: Torrents,
     added: AddedTorrents,
+    telegram: Telegram,
 ) : ViewModel() {
     private val picked = handle.getMutableStateFlow<String?>(PICKED, null)
 
@@ -79,11 +81,9 @@ internal class LibraryViewModel(
         ),
     )
 
-    /** How many items the user keeps of each type whose page has more than the saved works. */
-    val kept: StateFlow<Map<FeedKind, Int>> = media.counts().stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_AFTER_MILLIS), emptyMap())
-
-    /** How many torrents the user added, or null where this build can open none and Library has no section for them. */
-    val torrents: StateFlow<Int?> = if (engine.available) added.all.map { it.size }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_AFTER_MILLIS), 0) else MutableStateFlow(null)
+    /** What the list counts besides the saved works. */
+    val counts: StateFlow<LibraryCounts> = combine(media.counts(), added.all, telegram.state, telegram.picks) { kept, torrents, state, picks -> LibraryCounts(kept, torrents.size.takeIf { engine.available }, picks.size.takeIf { state != TelegramState.Unavailable }) }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_AFTER_MILLIS), LibraryCounts(torrents = 0.takeIf { engine.available }))
 
     /** Shows [section]'s page. */
     fun select(section: LibrarySection) {

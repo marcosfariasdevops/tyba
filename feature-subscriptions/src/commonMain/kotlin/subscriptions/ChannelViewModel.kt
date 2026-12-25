@@ -11,10 +11,13 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.CreatorRef
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.FeedDensity
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.LayoutScreen
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.pref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.channels.ChannelAds
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.channels.ChannelInfo
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.channels.ChannelMedia
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.channels.ChannelRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.channels.ChannelTabs
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.channels.ChannelUploads
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.channels.ChannelWorks
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.channels.uploads
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Group
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.SubKey
@@ -57,6 +60,7 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
@@ -167,6 +171,15 @@ class ChannelViewModel(
     /** The uploads tabs' holder (`ChannelRepository.tabs`), living as long as this page's state. */
     val holder: ChannelTabs = channels.tabs(viewModelScope, source, creatorId)
 
+    /** The channel's pictures, videos, sounds and files, where [ChannelInfo.media] says that its source lists them. */
+    val media: ChannelMedia = channels.media(viewModelScope, source, creatorId)
+
+    /** The series found among what the channel published, where its source puts them together by their names. */
+    val works: ChannelWorks = channels.works(viewModelScope, source, creatorId)
+
+    /** The ad at the end of its lists, where its source has any. */
+    val ads: ChannelAds = channels.ads(viewModelScope, source, creatorId)
+
     private val queryFlow = handle.getMutableStateFlow<String?>(QUERY, null)
 
     /** What the open tab's loaded rows are searched for; null while there is no search. */
@@ -185,6 +198,14 @@ class ChannelViewModel(
 
     init {
         reload()
+        // why: the page goes on by itself once the account and the choice are there, and says so when they go
+        viewModelScope.launch {
+            channels.lacks(source, creatorId).drop(1).collect {
+                reload()
+                val shown = media.state.value
+                if (shown.posts != null || shown.error != null) media.refresh()
+            }
+        }
         // why: the open channel loads again in a new titles language at once; the old text stays until the new arrives (docs/library.md)
         viewModelScope.launch {
             titles.changes(source).collect { changed ->
