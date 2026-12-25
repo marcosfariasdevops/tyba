@@ -1,6 +1,8 @@
 package main
 
 import (
+	"io"
+	"log"
 	"testing"
 	"time"
 )
@@ -32,6 +34,12 @@ func TestDropLeavesTheNextTunnelAlone(t *testing.T) {
 	drop(second)
 	if current() != nil {
 		t.Fatal("the dropped tunnel is still the running one")
+	}
+}
+
+func TestNoNameIsLogged(t *testing.T) {
+	if log.Writer() != io.Discard {
+		t.Fatal("wireproxy would log the names the app looks up")
 	}
 }
 
