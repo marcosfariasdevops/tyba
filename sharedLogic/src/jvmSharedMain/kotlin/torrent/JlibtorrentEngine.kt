@@ -59,6 +59,7 @@ private const val WEBSOCKET = "ws"
 private val STATUS_EVERY = 500.milliseconds
 private val LOOK_AGAIN = 250.milliseconds
 private val STATE_WAIT = 10.seconds
+private val GIVE_BACK_WAIT = 2.seconds
 private val LINGER = 5.seconds
 private const val COPY_BYTES = 256 * 1024
 private const val SAME_ROOM_BYTES = 64L * 1024 * 1024
@@ -181,6 +182,8 @@ public class JlibtorrentEngine(
         if (error.isError || !handle.isValid) throw EngineException("The torrent could not be opened (${error.value()})")
         return handle
     }
+
+    private fun TorrentHandle.isChecking() = status().state().let { it == State.CHECKING_FILES || it == State.CHECKING_RESUME_DATA }
 
     private suspend fun Session.letGo(handle: TorrentHandle) {
         manager.remove(handle)
@@ -363,12 +366,40 @@ public class JlibtorrentEngine(
                 if (!isThere) return@native
                 val info = handle.torrentFile()?.takeIf { it.isValid } ?: return@native
                 val places = info.numbers().filter { info.path(it) in paths }.map { info.place(it) }
+                val here = places.filter { it.file.exists() }
+                val edges = info.edges(here)
                 recover()
                 val resting = handle.flags().and_(TorrentFlags.PAUSED).non_zero()
                 // why: libtorrent never forgets a piece it has, so the torrent is added again without them
-                if (places.any { it.file.exists() }) renew(paused = true, places)
+                if (here.isNotEmpty()) renew(paused = true, here)
                 places.forEach { handle.filePriority(it.index, Priority.IGNORE) }
+                giveBack(edges)
                 if (!resting) handle.unsetFlags(TorrentFlags.PAUSED)
+            }
+        }
+
+        /** The pieces that hold both the end of a file of [gone] and a part of one that stays, as the files have them now. */
+        private fun TorrentInfo.edges(gone: List<Place>): Map<Int, ByteArray> {
+            val all = numbers().map { place(it) }
+            val leaving = gone.map { it.index }.toSet()
+            return gone.filter { it.size > 0 }.flatMap { listOf(it.pieces.first, it.pieces.last) }.distinct().filter(handle::havePiece).mapNotNull { piece ->
+                val parts = all.filter { piece in it.pieces }
+                // why: what came with a piece of a file nobody chose is not in that file
+                val readable = parts.any { it.index !in leaving } && parts.all { it.file.exists() }
+                val bytes = ByteArray(pieceSize(piece))
+                // why: a file that was cut short since has nothing to give back
+                if (readable && runCatching { parts.forEach { it.read(piece, bytes) } }.isSuccess) piece to bytes else null
+            }.toMap()
+        }
+
+        /** Puts the pieces of [edges] back, so the file that stays is still whole and can be shared. */
+        private suspend fun giveBack(edges: Map<Int, ByteArray>) {
+            if (edges.isEmpty()) return
+            // why: libtorrent ignores what it is given before it has looked at its own state; without the pieces the file only has to fetch them again
+            withTimeoutOrNull(GIVE_BACK_WAIT) {
+                while (handle.isChecking()) delay(5)
+                edges.forEach { (piece, bytes) -> handle.addPiece(piece, bytes) }
+                while (!edges.keys.all(handle::havePiece)) delay(5)
             }
         }
 
@@ -621,5 +652,16 @@ public class JlibtorrentEngine(
     /** A file's number, first byte and size in the torrent, and the [file] on disk that holds what arrived of it. */
     private class Place(val index: Int, val offset: Long, val size: Long, val pieceLength: Long, val file: File) {
         val pieces: IntRange = if (size == 0L) IntRange.EMPTY else (offset / pieceLength).toInt()..((offset + size - 1) / pieceLength).toInt()
+
+        /** Puts what [piece] has of this file where it belongs in the [bytes] of that piece. */
+        fun read(piece: Int, bytes: ByteArray) {
+            val start = piece * pieceLength
+            val from = maxOf(offset, start)
+            val until = minOf(offset + size, start + bytes.size)
+            RandomAccessFile(file, "r").use {
+                it.seek(from - offset)
+                it.readFully(bytes, (from - start).toInt(), (until - from).toInt())
+            }
+        }
     }
 }
