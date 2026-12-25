@@ -96,6 +96,16 @@ What plays by itself once an item ends. The setting `player.autoplay` (`Autoplay
 - The switch is in Settings > Playback > Video and audio, and in the player's panel over the queue and the episodes, beside or below the video and on the audio page, and over the queue in full screen. A work's own parts and the related items have none, as it does not rule them.
 - A [watch session](#watch-together) follows its host's autoplay and not this one, and the panel's switch is away while it runs.
 
+## Clips in place
+
+The viewer of a channel's pictures and videos ([UI](ui.md#overlays-and-dialogs)) plays a video where its picture stands: `PlayerController.clip` starts it with `NowPlaying.clip` set, through the same steps as anything else.
+
+- A clip has no queue: no previous or next, no repeat, and nothing follows it by itself. Media keys do not leave it, and going on from it does not put it among the items to go back to.
+- It always has its picture, whatever the audio-only settings say, and no mini player shows it.
+- One of three minutes or less, or whose length is not known yet, leaves no trace: History, the archive of watched items and the handoff to other devices do not hear of it. A longer one keeps its place like any video.
+- *Open in player* (`keepClip`) makes it an ordinary item at the position it has reached. Closing the viewer ends a clip, and leaves what was handed to the player; picture-in-picture and the lock screen cover the viewer without closing it, so the clip goes on and the viewer comes back where it was.
+- What was playing before goes on until the person presses Play on a video. In a watch session clips do not play, and the video opens for everybody instead.
+
 ## Watch together
 
 Each participant opens the session's video, live stream or music through their own library and extensions. The [watch session](watch-together.md) controls the item, play state, seek position and speed. The host chooses what opens next through the shared session queue, Previous, Next or end-of-item autoplay; the queue is separate from everyone's personal queue and can mix videos, live items, music, comics and books, each opening in the player or the reader. Repeat can be off, item or queue, and autoplay follows the session's own switch, which the host sets in its queue, whatever each device's [Autoplay](#autoplay) says. A guest with permission to change the current item can open a live stream, video, track, comic or book directly. Automatic segment skips use the current host's settings and send a shared seek. Manual skips and undo also send shared seeks.

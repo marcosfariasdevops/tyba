@@ -1057,7 +1057,7 @@ class ScreenshotTest {
     }
 
     private fun channelShot(name: String, route: ChannelRoute, widths: List<Width> = Width.entries, steps: ComposeUiTest.() -> Unit = {}) = sceneShot(name, widths, seed = ::seedLanterns, steps = steps) { graph, _ ->
-        ChannelScreen(route, {}, onBack = {}, onOpenPlaylist = {}, viewModel = remember { testChannelViewModel(graph, route) })
+        ChannelScreen(route, {}, onView = {}, onBack = {}, onOpenPlaylist = {}, viewModel = remember { testChannelViewModel(graph, route) })
     }
 
     private val lanternFilms = ChannelRoute("fake-tube", "lantern-films", "Lantern Films")

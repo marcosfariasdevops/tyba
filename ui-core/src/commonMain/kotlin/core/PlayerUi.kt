@@ -5,6 +5,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.unit.dp
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
+import io.gitlab.marcosfariasdev.tyba.extensionapi.CreatorRef
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.channels.ChannelMedia
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.DownloadManager
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.Opening
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
@@ -13,6 +15,13 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.UnplayableSink
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.watch.ReaderPosition
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.watch.SessionState
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.watch.WatchTogether
+
+/**
+ * What the viewer goes through: the pictures and videos of [list], which the page it covers holds and shows, narrowed to the [search] in use there.
+ * It opens on the [piece] of [post] and keeps there where it has come to, for when something else had the whole window. [creator] is whose media it
+ * is, null for that of several.
+ */
+class MediaViewing(val source: String, val creator: CreatorRef?, val list: ChannelMedia, var post: String, var piece: String, val search: String = "")
 
 /**
  * The player's shell state, one per app (Koin's single): what plays ([controller]) on which [platform], the downloads it offers, and what covers the
@@ -37,6 +46,16 @@ class PlayerUi(internal val watch: WatchTogether, val controller: PlayerControll
     /** The text offset the open book starts at: from a bookmark (docs/reader.md); null starts where history left it. */
     var readingBookStart by mutableStateOf<Int?>(null)
     var readingBookWatchStart by mutableStateOf<ReaderPosition?>(null)
+
+    private var viewed by mutableStateOf<MediaViewing?>(null)
+
+    /** The media of a channel open in the viewer, which covers the app while it is set (docs/ui.md); a clip ends with it, wherever it is closed from. */
+    var viewing: MediaViewing?
+        get() = viewed
+        set(value) {
+            viewed = value
+            if (value == null) controller.closeClip()
+        }
 
     /** Shows a series' page; the app wires it to its navigation, which a [PlayerUi] does not know. */
     var showSeries: (Opening.SeriesPage) -> Unit = {}
@@ -74,6 +93,12 @@ class PlayerUi(internal val watch: WatchTogether, val controller: PlayerControll
 
             Opening.Unavailable -> blocked = item
         }
+    }
+
+    /** Shows what plays over the app; a clip leaves its viewer for it and is then as anything else that plays. */
+    fun expand() {
+        controller.keepClip()
+        expanded = true
     }
 
     // why: watch navigation applies an authoritative item here without proposing another command

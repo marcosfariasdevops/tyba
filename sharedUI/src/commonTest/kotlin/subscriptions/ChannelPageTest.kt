@@ -135,7 +135,7 @@ globalThis.extension = {
                         onDispose { dispatcher?.removeInput(input) }
                     }
                     systemBack = { input.backCompleted() }
-                    ChannelScreen(route, {}, onBack = {}, onOpenPlaylist = {}, viewModel = remember { viewModel })
+                    ChannelScreen(route, {}, onView = {}, onBack = {}, onOpenPlaylist = {}, viewModel = remember { viewModel })
                 }
             }
         }
@@ -474,7 +474,7 @@ globalThis.extension = {
         val page = ReopenedPage()
         setContent {
             TestHost(graph) {
-                page.Content { ChannelScreen(local, {}, onBack = {}, onOpenPlaylist = {}, viewModel = remember { testChannelViewModel(graph, local) }) }
+                page.Content { ChannelScreen(local, {}, onView = {}, onBack = {}, onOpenPlaylist = {}, viewModel = remember { testChannelViewModel(graph, local) }) }
             }
         }
         waitUntilAtLeastOneExists(item("Upload 10"), 5_000)

@@ -103,5 +103,6 @@ private fun TelegramMedia.piece(pick: TelegramPick): MediaPiece {
         item.durationSeconds,
         files.firstOrNull()?.size,
         item.takeIf { kind != TelegramMediaKind.PICTURE && it.unavailable == null },
+        canBeSaved,
     )
 }

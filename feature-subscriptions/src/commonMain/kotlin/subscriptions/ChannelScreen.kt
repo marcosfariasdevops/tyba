@@ -75,7 +75,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import coil3.compose.LocalPlatformContext
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Audience
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.CreatorRef
@@ -106,7 +105,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.channels.ChannelRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.channels.ChannelTabs
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.channels.ChannelUploads
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.channels.MediaLayoutPref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.channels.MediaPiece
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.channels.MediaPlace
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.channels.TabPage
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.channels.TabState
@@ -136,7 +134,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.Badge
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.BadgeIcon
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ChannelRoute
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ConfirmDialog
-import io.gitlab.marcosfariasdev.tyba.sharedui.core.CoverViewer
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.EmptyState
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ErrorDetailsButton
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.GateOrEmpty
@@ -153,6 +150,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalShell
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.MediaEntry
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.MediaGrid
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.MediaLinkRoute
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.MediaViewing
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Mosaic
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.OnScrim
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.RemotePlaylistRoute
@@ -184,7 +182,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberBarSearch
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberPref
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.sectionHeader
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.shows
-import io.gitlab.marcosfariasdev.tyba.sharedui.core.sourceImageModel
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.sourceLabel
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.span
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.text
@@ -262,7 +259,7 @@ private fun SkeletonBox(modifier: Modifier) = Box(modifier.background(MaterialTh
  * [rememberChannelBody]'s, shared with a media link's channel tab, and their tabs are the page's own. An item's tap goes to [onPlay].
  */
 @Composable
-fun ChannelScreen(route: ChannelRoute, onPlay: (PlayItem) -> Unit, onBack: () -> Unit, onOpenPlaylist: (RemotePlaylistRoute) -> Unit, viewModel: ChannelViewModel = koinViewModel(parameters = channelParameters(route))) {
+fun ChannelScreen(route: ChannelRoute, onPlay: (PlayItem) -> Unit, onView: (MediaViewing) -> Unit, onBack: () -> Unit, onOpenPlaylist: (RemotePlaylistRoute) -> Unit, viewModel: ChannelViewModel = koinViewModel(parameters = channelParameters(route))) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val info = state.info
     val sub = state.subscription
@@ -287,7 +284,6 @@ fun ChannelScreen(route: ChannelRoute, onPlay: (PlayItem) -> Unit, onBack: () ->
     val media by viewModel.media.state.collectAsStateWithLifecycle()
     SideEffect(showsMedia) { if (showsMedia) viewModel.media.start() }
     val mediaLayout = rememberPref(prefs, MediaLayoutPref)
-    var picture by remember { mutableStateOf<MediaPiece?>(null) }
     val items = remember(state.statuses, state.hiddenBy, onPlay) { ChannelItemsUi(state.statuses, viewModel.menu, viewModel.links, state.hiddenBy, { viewModel.setSfw(false) }, viewModel.playlistArt, onPlay) }
 
     val tabs = body.state
@@ -373,7 +369,7 @@ fun ChannelScreen(route: ChannelRoute, onPlay: (PlayItem) -> Unit, onBack: () ->
         mediaLayout.value,
         gate,
         find,
-        ChannelMediaEvents(viewModel.menu, viewModel.links, onPlay, { picture = it }, mediaLayout::set, nav::openDownloads, { viewModel.setSfw(false) }),
+        ChannelMediaEvents(viewModel.menu, viewModel.links, onPlay, { post, piece -> onView(MediaViewing(route.source, CreatorRef(route.creatorId, name, avatar), viewModel.media, post.id, piece.id, find?.text.orEmpty())) }, mediaLayout::set, nav::openDownloads, { viewModel.setSfw(false) }),
     )
     val uploads = DetailContents(
         stringResource(SubscriptionsRes.string.channel_uploads),
@@ -425,7 +421,6 @@ fun ChannelScreen(route: ChannelRoute, onPlay: (PlayItem) -> Unit, onBack: () ->
         )
     }
 
-    picture?.let { shown -> PictureViewer(shown, route.source) { picture = null } }
     if (state.linking && !blurred) AddToMediaLinkScreen(sub?.asMember() ?: ChannelRoute(route.source, route.creatorId, info?.name ?: route.name, avatar).asMember()) { viewModel.showLinking(false) }
     if (state.subscribing) {
         val creator = CreatorRef(route.creatorId, info?.name ?: route.name.orEmpty(), info?.avatar ?: route.avatar)
@@ -535,7 +530,7 @@ private fun ChannelNotice(error: String?, lacks: SourceErrorKind?, local: Boolea
 
 /** A search of the loaded rows for [text], which is not blank; [clear] shows them all again. */
 @Stable
-class ChannelSearch(text: String, val clear: () -> Unit) {
+class ChannelSearch(val text: String, val clear: () -> Unit) {
     private val words = TextSearch(text)
 
     fun finds(vararg texts: String?): Boolean = words.matches(*texts)

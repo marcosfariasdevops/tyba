@@ -93,7 +93,7 @@ class JointChannelsTest : UiTest() {
         val session = testBrowseViewModel(graph)
         setContent {
             TestHost(graph, shell = shell) {
-                CompositionLocalProvider(LocalContentGate provides gate, LocalCompactWindow provides !wide, LocalSourcesPane provides wide) { BrowseScreen(session) { played += it } }
+                CompositionLocalProvider(LocalContentGate provides gate, LocalCompactWindow provides !wide, LocalSourcesPane provides wide) { BrowseScreen(session, onView = {}) { played += it } }
             }
         }
     }
@@ -198,7 +198,7 @@ class JointChannelsTest : UiTest() {
         graph = testGraph(builtInSources = listOf(FakeBuiltInSources(OWN, listOf("harbor", "buses")).apply { media = Media() }))
         val route = JointMediaRoute(OWN, MediaFilter.PICTURES)
         val page = JointMediaViewModel(graph.channels, graph.prefs, sectionItemActions(graph), sectionLinks(graph), route)
-        setContent { TestHost(graph, shell = testShell(stack = stack)) { CompositionLocalProvider(LocalCompactWindow provides true) { JointMediaScreen(route, { played += it }, onBack = {}, viewModel = page) } } }
+        setContent { TestHost(graph, shell = testShell(stack = stack)) { CompositionLocalProvider(LocalCompactWindow provides true) { JointMediaScreen(route, { played += it }, onView = {}, onBack = {}, viewModel = page) } } }
         waitUntilAtLeastOneExists(hasContentDescription("Picture p1", substring = true), 10_000)
         onNodeWithTag("media-filter-pictures").assertIsSelected()
         onNodeWithContentDescription("Clip v1", substring = true).assertDoesNotExist()

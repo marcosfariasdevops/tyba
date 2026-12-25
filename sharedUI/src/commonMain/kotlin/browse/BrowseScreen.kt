@@ -67,6 +67,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalGridMargin
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalShell
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.MediaCard
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.MediaEntry
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.MediaViewing
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.OverflowAction
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.OverflowItem
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ScrollToTopOnReselect
@@ -248,7 +249,7 @@ internal fun BrowseFrame(
 
 /** Browse's home, all sources: the type bar, then the picked type's pinned shelves; a search from it asks the type's sources. Without the list of sources beside it, a chip opens the list and another picks the type. A card's tap goes to [onPlay]. */
 @Composable
-internal fun BrowseScreen(session: BrowseViewModel, onPlay: (PlayItem) -> Unit) {
+internal fun BrowseScreen(session: BrowseViewModel, onView: (MediaViewing) -> Unit, onPlay: (PlayItem) -> Unit) {
     val state by session.uiState.collectAsStateWithLifecycle()
     val joint by session.joint.collectAsStateWithLifecycle()
     val extensions = koinInject<ExtensionRepository>()
@@ -321,7 +322,7 @@ internal fun BrowseScreen(session: BrowseViewModel, onPlay: (PlayItem) -> Unit) 
         prefs = prefs,
     ) { env ->
         when {
-            channelsOf != null -> JointChannels(joint, session.shelvesOf(channelsOf), env, JointEvents(session.menu, session.links, onPlay, session::turnSfwOff), jointGrid)
+            channelsOf != null -> JointChannels(joint, session.shelvesOf(channelsOf), env, JointEvents(session.menu, session.links, onPlay, onView, session::turnSfwOff), jointGrid)
 
             searchable.isEmpty() && feedable.isEmpty() -> EmptyState(
                 Icons.Default.Explore,

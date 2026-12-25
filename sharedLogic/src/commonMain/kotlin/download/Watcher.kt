@@ -17,7 +17,7 @@ public fun DownloadManager.watchPlayback(controller: PlayerController, scope: Co
                 current = np?.item
                 trigger.reset()
             }
-            if (np == null || np.loading || np.error != null || np.live || np.offline) return@collect
+            if (np == null || np.loading || np.error != null || np.live || np.offline || np.passes(s.durationMillis)) return@collect
             // with "Auto", stats.height is the height being played; audio-only mode archives audio only
             if (trigger.onState(s.playing && !s.buffering, clock())) {
                 launch { archiveWatched(np.item, s.stats.height ?: (np.quality as? Quality.Max)?.height, np.audioOnly) }

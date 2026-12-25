@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="viewer_position">第 %1$d 个，共 %2$d 个</string>
+    <string name="viewer_previous">上一个</string>
+    <string name="viewer_next">下一个</string>
+    <string name="viewer_slideshow">开始幻灯片放映</string>
+    <string name="viewer_slideshow_stop">停止幻灯片放映</string>
+    <string name="viewer_save">保存图片</string>
+    <string name="viewer_share">分享图片</string>
+    <string name="viewer_copy">复制图片</string>
+    <string name="viewer_saved">已保存到 %1$s</string>
+    <string name="viewer_copied">图片已复制</string>
+    <string name="viewer_save_failed">无法保留该图片</string>
+    <string name="viewer_download">下载视频</string>
+    <string name="viewer_open_player">在播放器中打开</string>
+    <string name="viewer_mute">静音</string>
+    <string name="viewer_unmute">取消静音</string>
+    <string name="viewer_controls">显示或隐藏控件</string>
+    <string name="viewer_failed">未能加载，可能已被删除。</string>
+    <string name="viewer_end">你已全部看完</string>
+    <string name="viewer_end_first">这是该频道的第一条消息。</string>
+    <string name="viewer_end_older">这里没有更早的内容。</string>
+    <string name="viewer_end_newer">这里没有更新的内容。</string>
+    <string name="viewer_back_channel">返回频道</string>
+    <string name="viewer_back_list">返回列表</string>
+    <string name="viewer_zoom_in">放大</string>
+    <string name="viewer_zoom_out">缩小</string>
+</resources>

@@ -85,7 +85,7 @@ class FollowedWithoutTelegramTest : UiTest() {
     fun theChannelsPageShowsWhatIsStoredAndTheWayToTheSetUp() = runComposeUiTest {
         val graph = graphLacking(SourceErrorKind.NOT_CHOSEN)
         val stack = NavState()
-        setContent { TestHost(graph, shell = testShell(stack = stack)) { ChannelScreen(ROUTE, {}, onBack = {}, onOpenPlaylist = {}, viewModel = remember { testChannelViewModel(graph, ROUTE) }) } }
+        setContent { TestHost(graph, shell = testShell(stack = stack)) { ChannelScreen(ROUTE, {}, onView = {}, onBack = {}, onOpenPlaylist = {}, viewModel = remember { testChannelViewModel(graph, ROUTE) }) } }
         waitUntilAtLeastOneExists(hasText("Choose on this device the Telegram channels to see here."))
         opens(TelegramChannelsRoute, "Choose channels", stack)
     }
