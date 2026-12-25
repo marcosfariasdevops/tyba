@@ -114,7 +114,21 @@ class TelegramWorksTest {
     @Test fun chaptersOfOneNumberInTwoVolumesAndAWholeVolumeAreEntriesOfTheirOwn() = signedIn {
         fun file(message: Long, name: String) = TelegramMedia(PIER, message, TelegramMediaKind.DOCUMENT, fileName = name)
         server.media = listOf(file(4, "Salt on the Stairs v2 001 (2024).cbz"), file(3, "Salt on the Stairs v1 001 (2023).cbz"), file(2, "Salt on the Stairs v1.cbz"), file(1, "Salt on the Stairs Chapter 1.cbz"))
-        assertEquals(listOf(1 to 1, 2 to 1, null to 1, null to 1), series("$PIER:comic:salt-on-the-stairs").sections.map { it.number to it.entryCount })
+        assertEquals(listOf(null to 1, null to 1, 1 to 1, 2 to 1), series("$PIER:comic:salt-on-the-stairs").sections.map { it.number to it.entryCount })
+    }
+
+    @Test fun newChaptersOfAFollowedComicAreFoundBesideLooseOnesAndWholeVolumes() = signedIn {
+        val id = "$PIER:comic:salt-on-the-stairs"
+        fun file(message: Long, name: String) = TelegramMedia(PIER, message, TelegramMediaKind.DOCUMENT, fileName = "Salt on the Stairs $name.cbz")
+        val old = listOf(file(1, "Volume 1"), file(2, "Chapter 9"))
+        suspend fun newest(vararg more: TelegramMedia): String {
+            server.media = old + more
+            now += 61_000
+            return section(series(id).sections.last().id, id).last().id
+        }
+        assertEquals("$PIER:2", newest())
+        assertEquals("$PIER:4", newest(file(3, "v2 010"), file(4, "v2 011")))
+        assertEquals("$PIER:5", newest(file(3, "v2 010"), file(4, "v2 011"), file(5, "Chapter 12")))
     }
 
     @Test fun continueGoesOnWithTheNextEpisode() = signedIn {
