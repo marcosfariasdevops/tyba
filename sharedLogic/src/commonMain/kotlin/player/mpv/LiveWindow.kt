@@ -25,10 +25,10 @@ private fun windowOf(media: String): HlsWindow? {
     return HlsWindow(durations.size, (durations.average() * 1000).toLong())
 }
 
-private val SEEKABLE_RANGE = Regex("\"seekable-ranges\":\\[\\{\"start\":(-?[0-9.]+),\"end\":(-?[0-9.]+)")
+private val SEEKABLE_RANGE = Regex("\\{\"start\":(-?[0-9.]+),\"end\":(-?[0-9.]+)\\}")
 
-/** The demuxer cache's seekable range in seconds of `time-pos`, from mpv's `demuxer-cache-state` JSON. */
-internal fun cachedRangeOf(cacheState: String?): ClosedFloatingPointRange<Double>? {
-    val (start, end) = cacheState?.let(SEEKABLE_RANGE::find)?.destructured ?: return null
-    return start.toDouble()..end.toDouble()
+/** Every seekable range of the demuxer cache (a seek leaves the old one beside the new), in seconds of `time-pos`, from mpv's `demuxer-cache-state` JSON. */
+internal fun cachedRangesOf(cacheState: String?): List<ClosedFloatingPointRange<Double>> {
+    val ranges = cacheState?.substringAfter("\"seekable-ranges\":[", "")?.substringBefore(']').orEmpty()
+    return SEEKABLE_RANGE.findAll(ranges).map { it.groupValues[1].toDouble()..it.groupValues[2].toDouble() }.toList()
 }

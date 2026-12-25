@@ -2,7 +2,8 @@
 # Proves on a booted simulator that the installed debug app plays video (docs/player.md), with no extension and no account: a VP9 and Opus
 # clip from a file, the same clip over HTTPS through the app's own network, a sound with a silence that Skip silence cuts out while Normalize
 # volume runs, and a server with a certificate nobody signed, which it must refuse. The app prints its position every second (iosApp's
-# PlayerProof.kt); each run leaves its log in <out dir>, and those with a picture a screenshot.
+# PlayerProof.kt); each run leaves its log in <out dir>, and those with a picture a screenshot. The first run's own screenshot has to reach
+# Photos with a picture in it, and the seek bar's frames have to come from the buffer.
 # The clip is web-platform-tests' (BSD-3-Clause), pinned by commit and sha256. Needs macOS with Xcode, curl, openssl and python3.
 # Usage: sh scripts/ios/proof.sh <simulator udid> <bundle id> <out dir>
 set -eu
@@ -48,7 +49,52 @@ plays() {
 data=$(xcrun simctl get_app_container "$udid" "$bundle" data)
 curl -fsSL --proto '=https' --retry 3 -o "$data/tmp/clip.webm" "$clip"
 echo "$clip_sha256  $data/tmp/clip.webm" | shasum -a 256 -c -
+xcrun simctl privacy "$udid" grant photos-add "$bundle"
 plays proof-file "$data/tmp/clip.webm"
+# why: the simulator's photos are files of the Mac, so this sees the picture itself and not only what the app says of it
+photos=$HOME/Library/Developer/CoreSimulator/Devices/$udid/data/Media/DCIM
+tries=0
+until grep -q '^shot: saved=' "$out/proof-file.log" || [ "$tries" -ge 30 ]; do
+    tries=$((tries + 1))
+    sleep 1
+done
+said=$(sed -n 's/^shot: saved=//p' "$out/proof-file.log")
+saved=$(find "$photos" -iname '*.png' -newer "$data/tmp/clip.webm" | head -n 1)
+if [ -z "$said" ] || [ "$said" = null ] || [ -z "$saved" ]; then
+    echo "proof.sh: no screenshot in Photos; the app said '$said', saved=$saved" >&2
+    find "$photos" -type f >&2 || true
+    exit 1
+fi
+sips -g pixelWidth -g pixelHeight "$saved"
+cp "$saved" "$out/proof-shot.png"
+sips -s format bmp "$saved" --out "$out/proof-shot.bmp" >/dev/null
+# why: a black picture is saved as well as a good one
+python3 -I - "$out/proof-shot.bmp" <<'PY'
+import struct, sys
+data = open(sys.argv[1], "rb").read()
+start, width, height, depth = struct.unpack_from("<I4xii2xH", data, 10)
+pixel = depth // 8
+row = (width * pixel + 3) // 4 * 4
+at = [start + y * row + x * pixel for y in range(abs(height)) for x in range(width)]
+spread = max(max(data[i + c] for i in at) - min(data[i + c] for i in at) for c in range(3))
+print(f"proof.sh: the saved picture is {width}x{abs(height)}, its colours spread over {spread}")
+if spread < 64:
+    sys.exit("proof.sh: the saved picture is one plain colour")
+PY
+rm "$out/proof-shot.bmp"
+echo "proof.sh: a screenshot went to Photos"
+tries=0
+until grep -q '^frames: ' "$out/proof-file.log" || [ "$tries" -ge 30 ]; do
+    tries=$((tries + 1))
+    sleep 1
+done
+frames=$(grep '^frames: ' "$out/proof-file.log" || true)
+echo "proof.sh: the seek bar's $frames"
+colours=$(echo "$frames" | sed -n 's/^frames: width=256 colours=\([0-9]*\) different=true outside=null$/\1/p')
+if [ "${colours:-0}" -lt 64 ]; then
+    echo "proof.sh: the seek bar has no frames of what is buffered" >&2
+    exit 1
+fi
 plays proof-https "$clip"
 
 # why: the file plays for 36 s and its silence for 30, so an end sooner than the silence alone is one that skipped it. The position is no proof:
