@@ -48,6 +48,7 @@ import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -149,6 +150,7 @@ fun ItemMenu(
     menuSection: (@Composable ColumnScope.(dismiss: () -> Unit) -> Unit)? = null,
     copies: List<FeedItem> = emptyList(),
     blurred: Boolean = false,
+    onDialog: (Boolean) -> Unit = {},
 ) {
     val masked = blurred || rememberVisibility(item) == ContentVisibility.BLUR
     val targets = remember(item, copies) { item.channelTargets(copies) }
@@ -200,6 +202,9 @@ fun ItemMenu(
             DropdownMenuPopup(true, onDismiss) { MenuColumn(opener, onDismiss, Modifier.width(MENU_WIDTH)) { ItemMenuBody(item, creator, masked, groups, actions) } }
         }
     }
+    val dialog = saving || variantsOpen || channelsDialog != null
+    val onDialogChange by rememberUpdatedState(onDialog)
+    SideEffect(dialog) { onDialogChange(dialog) }
     if (saving) SaveToPlaylistScreen(item) { saving = false }
     if (variantsOpen) ThumbnailVariantsScreen(item, onDismiss = { variantsOpen = false })
     channelsDialog?.let { ChannelListScreen(it, onDismiss = { channelsDialog = null }) }

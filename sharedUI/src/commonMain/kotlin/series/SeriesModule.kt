@@ -11,7 +11,7 @@ import org.koin.dsl.module
 /** The series page's Koin module (ADR 0002): its ViewModel, made for the series its route names, with the SavedStateHandle Koin hands each destination. */
 val seriesModule: Module = module {
     // why: a lambda, not viewModelOf, so the file check's dispatcher keeps its default (Dispatchers.Default); a test passes its own
-    viewModel { params -> SeriesViewModel(get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get(BackgroundScope), params.get(), get()) }
+    viewModel { params -> SeriesViewModel(get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get(BackgroundScope), params.get(), get()) }
 }
 
 /** The Koin parameters of the [SeriesViewModel] of [route]. */

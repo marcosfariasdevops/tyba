@@ -72,6 +72,7 @@ kotlin {
             implementation(libs.okhttp)
             implementation(libs.okhttp.doh)
             implementation(libs.ktor.client.okhttp)
+            implementation(libs.tdl.coroutines)
             implementation(files(jlibtorrent.map { it.into.file(Jlibtorrent.CLASSES.file) }))
         }
         if (ios) {

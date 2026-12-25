@@ -8,6 +8,12 @@
   only takes names known when the app is made; that one turns the protection off for every source, so it needs a decision of its own.
 -->
 <dict>
+	<!-- The tasks that go on with downloads and look for new uploads later (Background.kt) -->
+	<key>BGTaskSchedulerPermittedIdentifiers</key>
+	<array>
+		<string>io.gitlab.marcosfariasdev.tyba.processing</string>
+		<string>io.gitlab.marcosfariasdev.tyba.refresh</string>
+	</array>
 	<key>CFBundleDevelopmentRegion</key>
 	<string>en</string>
 	<key>CFBundleDisplayName</key>
@@ -64,16 +70,21 @@
 	</array>
 	<key>NSLocalNetworkUsageDescription</key>
 	<string>Tyba finds and connects to your other devices and to the servers you add on your own network.</string>
+	<!-- Asked at the first screenshot of a video (PhotoScreenshots) -->
+	<key>NSPhotoLibraryAddUsageDescription</key>
+	<string>Tyba saves your screenshots of videos in Photos.</string>
 	<key>UIApplicationSceneManifest</key>
 	<dict>
 		<!-- The Koin graph, the player and the app lock belong to the process, so there is one window -->
 		<key>UIApplicationSupportsMultipleScenes</key>
 		<false/>
 	</dict>
-	<!-- What plays goes on, without its picture, when the app leaves the screen or the phone locks -->
+	<!-- What plays goes on, without its picture, when the app leaves the screen or the phone locks; downloads and the look for new uploads go on when iOS gives them time -->
 	<key>UIBackgroundModes</key>
 	<array>
 		<string>audio</string>
+		<string>fetch</string>
+		<string>processing</string>
 	</array>
 	<key>UILaunchScreen</key>
 	<dict/>

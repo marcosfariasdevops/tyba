@@ -203,6 +203,8 @@ fun SectionContent(model: SettingsModel, section: SettingsSection, shown: Settin
 
         SettingsSection.TRACKERS -> TrackersSection(model, shown)
 
+        SettingsSection.TELEGRAM -> TelegramSection(model, shown)
+
         SettingsSection.RATING -> RatingSection(model, shown)
 
         SettingsSection.READING -> ReadingLanguagesSection(model, shown)
@@ -253,6 +255,6 @@ fun SectionContent(model: SettingsModel, section: SettingsSection, shown: Settin
 
         SettingsSection.WIREGUARD -> WireGuardRows(model)
 
-        SettingsSection.ABOUT -> AboutSettings(shown, slots.readAbout)
+        SettingsSection.ABOUT -> AboutSettings(shown, slots.readAbout, model.ioDispatcher)
     }
 }

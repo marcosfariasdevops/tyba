@@ -54,4 +54,31 @@ class WorkProgressTest {
         assertEquals(WorkProgress.None, work(TrackStatus.PAUSED, 0, null).cardProgress(null))
         assertEquals(WorkProgress.Entries(2, 40), work(TrackStatus.PLANNED, 2, 40).cardProgress(null))
     }
+
+    @Test fun aWorkFinishedWhileInProgressIsTaggedFinished() {
+        val work = work(TrackStatus.CURRENT, 1, 1)
+        assertEquals(TrackStatus.COMPLETED, work.coverStatus(work.cardProgress(null)))
+    }
+
+    @Test fun theListAWorkIsInTagsItOtherwise() {
+        val dropped = work(TrackStatus.DROPPED, 1, 1)
+        assertEquals(TrackStatus.DROPPED, dropped.coverStatus(dropped.cardProgress(null)))
+        val behind = work(TrackStatus.CURRENT, 12, 12)
+        assertEquals(TrackStatus.CURRENT, behind.coverStatus(behind.cardProgress(null)))
+    }
+
+    @Test fun theBarIsFullOnAFinishedWorkAndAbsentWithNothingDone() {
+        assertEquals(1f, coverFraction(TrackStatus.COMPLETED, WorkProgress.Entries(3, 12)))
+        assertEquals(0.25f, coverFraction(TrackStatus.CURRENT, WorkProgress.Entries(3, 12)))
+        assertNull(coverFraction(TrackStatus.PLANNED, WorkProgress.None))
+        assertNull(coverFraction(TrackStatus.CURRENT, WorkProgress.Count(11)))
+    }
+
+    @Test fun countsDoNotFinishAWorkThatStillHasUnreadEntries() {
+        val entries = WorkProgress.Entries(12, 12)
+        assertEquals(WorkProgress.None, entries.unlessUnread(2))
+        assertEquals(WorkProgress.None, WorkProgress.Finished.unlessUnread(2))
+        assertEquals(entries, entries.unlessUnread(0))
+        assertEquals(WorkProgress.Entries(3, 12), WorkProgress.Entries(3, 12).unlessUnread(2))
+    }
 }

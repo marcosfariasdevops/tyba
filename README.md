@@ -60,7 +60,7 @@ You can also install directly from [GitHub Releases](https://github.com/marcosfa
 
 Download `tyba-<version>-ios.ipa` from [GitHub Releases](https://github.com/marcosfariasdevops/tyba/releases) and install it from a computer. The file is unsigned, so use a tool that signs it with your own Apple account, such as [iloader](https://github.com/nab138/iloader). Tyba is not on the App Store. With a free Apple account the signature lasts 7 days, and installing again renews it.
 
-Some features are not on iOS yet, such as the WireGuard tunnel: [Platforms](docs/platforms.md) lists them.
+Some features are not on iOS yet: [Platforms](docs/platforms.md) lists them.
 
 ### Desktop
 
@@ -100,7 +100,7 @@ Some features are not on iOS yet, such as the WireGuard tunnel: [Platforms](docs
 | Player | Skip segments | SponsorBlock and AniSkip, plus segments from extensions |
 | | Titles and ratings | DeArrow titles and thumbnails, Return YouTube Dislike counts |
 | | Controls | Chapters, seek-bar frame previews, speed from 0.25× to 3×, A–B loop, volume boost to 200%, touch gestures, keyboard shortcuts |
-| | Queue and background | A persistent queue, background audio, picture-in-picture on Android; the player is Media3 on Android and libmpv on desktop |
+| | Queue and background | A persistent queue, background audio, picture-in-picture on Android and iOS; the player is Media3 on Android and libmpv on desktop |
 | Downloads | Offline downloads | Videos, comic chapters, books and audiobooks, with the downloader built in |
 | | Archive as you go | Optional: saves what you watch, with a size cap, rules by source and type, and never evicts pinned items |
 | Sync | Direct device sync | Subscriptions, history, progress, playlists, queue and extensions between your devices over LAN, QR pairing or VPN, with no server, no account and no telemetry |
@@ -108,6 +108,7 @@ Some features are not on iOS yet, such as the WireGuard tunnel: [Platforms](docs
 | Privacy | Proxy and DNS-over-HTTPS | HTTP or SOCKS5 proxy for every request; DNS-over-HTTPS presets (Cloudflare, Google, Quad9, AdGuard for ads and trackers, CleanBrowsing, OpenDNS) or your own |
 | | WireGuard | Built-in tunnel for the app's own traffic from config files or a Mullvad or Windscribe account; fails closed |
 | | App lock | Optional lock for the whole UI, with the device credential on Android and iOS and a PIN or password on desktop |
+| Telegram | Your own channels | Connect your account with your own API key and pick the channels Tyba may read; it sends no messages and marks nothing as read. Channels end with the ads that Telegram asks every app to show, and Telegram is told when you see, open or report one. Tyba uses the Telegram API and is part of the Telegram ecosystem; it is not an official Telegram app |
 | Everywhere | Languages | English, Brazilian Portuguese and Simplified Chinese; follows the system or pick one in **Settings › Appearance & accessibility › App language** |
 
 ## Extensions

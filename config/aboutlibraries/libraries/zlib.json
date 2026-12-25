@@ -1,0 +1,10 @@
+{
+  "uniqueId": "net.zlib:zlib",
+  "artifactVersion": "1.3",
+  "name": "zlib",
+  "description": "The compression library TDLib uses",
+  "website": "https://www.zlib.net",
+  "licenses": [
+    "zlib-zlib"
+  ]
+}

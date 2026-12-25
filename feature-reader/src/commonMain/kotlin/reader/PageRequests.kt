@@ -150,9 +150,6 @@ private class RegionOf(private val region: PageRegion, private val onScan: (Page
 /** A copy of the part of [bitmap] from [left] and [top] (inclusive) to [right] and [bottom] (exclusive), so the full image can be freed. */
 expect fun cropRect(bitmap: Bitmap, left: Int, top: Int, right: Int, bottom: Int): Bitmap
 
-/** [bitmap] as PNG bytes, for saving, sharing and copying a page. */
-expect fun encodePng(bitmap: Bitmap): ByteArray
-
 /** Whether [error] is the platform refusing the format (JPEG XL on Android, HEIF on the desktop's Skia) rather than a failed load. */
 fun unsupportedFormat(error: Throwable?): Boolean = generateSequence(error) { it.cause }.any {
     it is UnsupportedImageFormat || "makeFromEncoded" in it.message.orEmpty() || it.message == "Unsupported format"

@@ -31,6 +31,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.chaptersAhead
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.MaxContentRatingPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.SourceCalls
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.errorText
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.lacksSetUp
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.workLanguagesPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.FeedWrites
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.failed
@@ -42,6 +43,10 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.toPlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.medialink.mediaLinks
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.medialink.page
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.queue.played
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.reader.COMIC_ARCHIVE
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.reader.ComicArchives
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.reader.ComicRejected
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.reader.OpenedChapter
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.reader.PagesUnsupported
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefStore
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.read
@@ -150,6 +155,15 @@ public interface SeriesRepository {
      */
     public suspend fun chapterPages(source: String, itemId: String, forDownload: Boolean = false): Pages
 
+    /**
+     * Opens a chapter to read it: the pages of [chapterPages], or those of a source's comic file, which is fetched whole first ([onProgress], in
+     * bytes) unless it is downloaded. Throws [ComicRejected] for a file the app refuses.
+     */
+    public suspend fun openChapter(source: String, itemId: String, onProgress: (done: Long, total: Long) -> Unit = { _, _ -> }): OpenedChapter
+
+    /** Whether the pages of a chapter may be saved, shared or copied: not where who published it forbids that a copy stays. A source that cannot say now says yes. */
+    public suspend fun mayKeepPages(source: String, itemId: String): Boolean
+
     /** The user's volumes of a series, by position. */
     public fun customVolumes(source: String, seriesId: String): Flow<List<CustomVolume>>
 
@@ -241,6 +255,7 @@ internal class RoomSeriesRepository(
     private val localBooks: LocalBookRepository,
     private val groups: GroupRepository,
     private val streams: StreamRepository,
+    private val comics: ComicArchives,
     private val torrents: AddedTorrents,
 ) : SeriesRepository {
     private val continues = ContinueLookups(clock)
@@ -386,7 +401,8 @@ internal class RoomSeriesRepository(
             sourceCalls.callSource(source) { rt -> feedWrites.store(seriesFeed.items(rt, sub, now, series), at = now, checked = setOf(sub.key)) }
             null
         }.getOrElse { e ->
-            e.errorText()
+            // why: what the app's own source lacks is of this device alone, and the row syncs
+            e.takeUnless(::lacksSetUp)?.errorText()
         }
         db.subscriptions().setRefreshed(source, series.id, now, error)
         return created
@@ -513,6 +529,14 @@ internal class RoomSeriesRepository(
         val headers = sourceCalls.webViewHeaders(source, pages.headers, pages.images.map { it.url })
         return if (headers === pages.headers) pages else pages.copy(headers = headers)
     }
+
+    override suspend fun openChapter(source: String, itemId: String, onProgress: (done: Long, total: Long) -> Unit): OpenedChapter {
+        streams.localPages(source, itemId)?.let { return OpenedChapter(it) }
+        val file = sourceCalls.file(source, itemId)
+        return if (file?.extension == COMIC_ARCHIVE) comics.open(file, onProgress) else OpenedChapter(chapterPages(source, itemId))
+    }
+
+    override suspend fun mayKeepPages(source: String, itemId: String): Boolean = runCatchingExceptions { sourceCalls.file(source, itemId)?.mayBeKept }.getOrNull() != false
 
     override fun customVolumes(source: String, seriesId: String): Flow<List<CustomVolume>> = db.customVolumes().observe(source, seriesId)
 

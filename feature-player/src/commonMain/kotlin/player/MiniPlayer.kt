@@ -71,7 +71,7 @@ fun MiniPlayer(player: PlayerUi, modifier: Modifier = Modifier) {
                 Box(Modifier.width(112.dp).aspectRatio(16f / 9f)) {
                     // The desktop renderer needs a composed surface to keep drawing video.
                     if (!np.audioOnly) {
-                        player.platform.VideoSurface(Modifier.matchParentSize().mediaCorrection())
+                        player.platform.VideoSurface(Modifier.matchParentSize())
                     } else {
                         AsyncImage(rememberBranded(np.item).thumbnail?.let { sourceImageModel(context, it, np.item.source) }, null, Modifier.matchParentSize().mediaCorrection(), contentScale = ContentScale.Crop)
                     }

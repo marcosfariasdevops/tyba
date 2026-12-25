@@ -4,16 +4,22 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.concurrent.copyOnWriteList
 import io.ktor.client.HttpClient
 import io.ktor.client.HttpClientConfig
 import io.ktor.client.engine.mock.MockEngine
+import io.ktor.client.engine.mock.MockRequestHandleScope
 import io.ktor.client.engine.mock.respond
+import io.ktor.client.request.HttpRequestData
+import io.ktor.client.request.HttpResponseData
 import io.ktor.http.HttpStatusCode
 import okio.IOException
 import kotlin.concurrent.Volatile
 
 /**
  * A [NetworkEngine] that opens no socket: it records what its [AppNetwork] asks of it, looks names up in [addresses], refuses every dial
- * and answers every request of its clients with [status]. `AppNetwork { engine }` builds a network over it.
+ * and answers every request of its clients with [answer], which is an empty body with [status] unless a test sets it. `AppNetwork { engine }` builds a network over it.
  */
 public class FakeNetworkEngine(public var status: HttpStatusCode = HttpStatusCode.NotFound) : NetworkEngine {
+    /** What the clients' requests get. */
+    public var answer: suspend MockRequestHandleScope.(HttpRequestData) -> HttpResponseData = { respond("", status) }
+
     /** One connection the network asked for. */
     public data class Dial(val host: String, val port: Int, val publicOnly: Boolean)
 
@@ -49,6 +55,6 @@ public class FakeNetworkEngine(public var status: HttpStatusCode = HttpStatusCod
 
     override fun httpClient(route: Route, publicOnlyDns: Boolean, block: HttpClientConfig<*>.() -> Unit): HttpClient {
         clients += Client(route, publicOnlyDns)
-        return HttpClient(MockEngine { respond("", status) }) { block() }
+        return HttpClient(MockEngine { answer(it) }) { block() }
     }
 }

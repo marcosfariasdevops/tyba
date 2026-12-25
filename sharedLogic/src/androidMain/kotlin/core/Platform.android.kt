@@ -6,6 +6,7 @@ import android.net.Network
 import android.net.NetworkCapabilities
 import android.net.wifi.WifiManager
 import android.os.Build
+import android.os.StatFs
 import android.provider.Settings
 import androidx.room.Room
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.crash.CrashReports
@@ -16,7 +17,11 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.WireproxyTunnel
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.okHttpEngine
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.MdnsDiscovery
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncHost
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.telegram.TdlTelegramClient
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.telegram.TelegramDevice
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.telegram.TelegramHost
 import okio.Path
+import okio.Path.Companion.toOkioPath
 import org.koin.core.module.Module
 import org.koin.dsl.module
 import java.io.File
@@ -31,13 +36,25 @@ public val androidDatabaseModule: Module get() = module {
 /** Android's facts for device sync: mDNS under a multicast lock, the device's name and model, and the app's version. */
 public fun androidSyncHost(context: Context): SyncHost {
     val app = context.applicationContext
-    val version = runCatching { app.packageManager.getPackageInfo(app.packageName, 0).versionName }.getOrNull()
+    val version = appVersion(app)
     return SyncHost(
         androidDiscovery(app),
         Settings.Global.getString(app.contentResolver, "device_name")?.takeIf { n -> n.isNotBlank() } ?: Build.MODEL,
         "Android ${Build.VERSION.RELEASE} · ${Build.MANUFACTURER.replaceFirstChar { c -> c.uppercase() }} ${Build.MODEL}",
     ) { version }
 }
+
+/** Android's Telegram client (ADR 0029); its files go where no system backup reaches. */
+public fun androidTelegramHost(context: Context): TelegramHost {
+    val app = context.applicationContext
+    // why: the space only allocateBytes could free is no help to TDLib, which writes by itself; an unreadable folder is not a full one
+    val clients = TdlTelegramClient.Factory { folder -> runCatching { StatFs(folder.toString()).availableBytes }.getOrDefault(Long.MAX_VALUE) }
+    return TelegramHost(clients, File(app.noBackupFilesDir, "telegram").toOkioPath()) {
+        TelegramDevice("${Build.MANUFACTURER.replaceFirstChar { c -> c.uppercase() }} ${Build.MODEL}", "Android ${Build.VERSION.RELEASE}", appVersion(app) ?: "unknown")
+    }
+}
+
+private fun appVersion(app: Context): String? = runCatching { app.packageManager.getPackageInfo(app.packageName, 0).versionName }.getOrNull()
 
 /** Android's WireGuard client over the bundled wireproxy (ADR 0009), which looks its server up through [network]'s resolver. */
 public fun androidTunnel(context: Context, network: AppNetwork): Tunnel {

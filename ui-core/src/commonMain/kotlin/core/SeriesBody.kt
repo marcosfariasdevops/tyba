@@ -170,7 +170,7 @@ class SeriesBody(
     private fun rated(play: PlayItem): PlayItem = if (play.contentRating == null && rating != null) play.copy(contentRating = rating) else play
 
     /** What of [entries] [gate] shows, each by its own rating or the series'. */
-    fun shown(entries: List<PlayItem>): List<PlayItem> = entries.filter { gate.shows(it.source, rated(it).contentRating) }
+    fun shown(entries: List<PlayItem>): List<PlayItem> = entries.filter { gate.shows(it.source, rated(it).contentRating, it.creatorId) }
 
     /** This body with its unrated entries going by [rating], which a detail page gives its rows (`DetailContents.items`). */
     internal fun ratedBy(rating: ContentRating?): SeriesBody = if (rating == this.rating) {
@@ -293,7 +293,7 @@ fun LazyGridScope.seriesBody(
         }
     }
     // why: entries the gate hides all of are not an empty section; say what hides them instead of an empty grid
-    val hiddenBy = page?.items?.let { b.gate.emptiedBy(it, { e -> e.source }, { e -> e.contentRating ?: b.rating }) }
+    val hiddenBy = page?.items?.let { b.gate.emptiedBy(it, { e -> e.source }, { e -> e.contentRating ?: b.rating }, { e -> e.creatorId }) }
     when {
         // why: a refresh can bring a series without sections while the open one is still to load
         b.loadingEntries || (section != null && page == null) -> if (b.audio) {

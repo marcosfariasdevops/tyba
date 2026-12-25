@@ -22,6 +22,10 @@
     <string name="reader_format_unsupported">This image format is not supported here</string>
     <string name="reader_cannot_open">This source cannot open chapters</string>
     <string name="reader_chapter_failed">The chapter did not load: %1$s</string>
+    <string name="reader_comic_too_large">This file is too large to open</string>
+    <string name="reader_comic_broken">This file is damaged or is not a comic</string>
+    <string name="reader_comic_empty">This file has no pages</string>
+    <string name="reader_fetching">Getting the chapter, %1$d%</string>
     <string name="reader_chapters_failed">The list of chapters did not load</string>
     <string name="reader_chapters_paused">Not all of the chapters are loaded</string>
     <string name="reader_chapters_rest_failed">The other chapters did not load</string>

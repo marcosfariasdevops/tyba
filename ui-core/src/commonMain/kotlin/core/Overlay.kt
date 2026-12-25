@@ -1,6 +1,6 @@
 package io.gitlab.marcosfariasdev.tyba.sharedui.core
 
-/** A surface drawn over the whole app (docs/ui.md): the expanded player, the comic reader and the book reader. */
+/** A surface drawn over the whole app (docs/ui.md): the expanded player, the comic reader, the book reader and the viewer of a channel's media. */
 interface Overlay {
     val isOpen: Boolean
     fun close()
@@ -17,8 +17,8 @@ class Overlays(private vararg val all: Overlay) {
     val anyOpen: Boolean get() = open != null
     fun closeAll() = all.forEach { if (it.isOpen) it.close() }
 
-    /** The player and the reader of [player], as the app wires them. */
-    constructor(player: PlayerUi) : this(PlayerOverlay(player), ReaderOverlay(player), BookReaderOverlay(player))
+    /** The player, the readers and the media viewer of [player], as the app wires them. */
+    constructor(player: PlayerUi) : this(PlayerOverlay(player), ReaderOverlay(player), BookReaderOverlay(player), MediaViewerOverlay(player))
 }
 
 class PlayerOverlay(private val player: PlayerUi) : Overlay {
@@ -43,5 +43,12 @@ class BookReaderOverlay(private val player: PlayerUi) : Overlay {
     override val isOpen get() = player.readingBook != null
     override fun close() {
         player.readingBook = null
+    }
+}
+
+class MediaViewerOverlay(private val player: PlayerUi) : Overlay {
+    override val isOpen get() = player.viewing != null
+    override fun close() {
+        player.viewing = null
     }
 }

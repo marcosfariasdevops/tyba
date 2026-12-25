@@ -3,6 +3,7 @@ package io.gitlab.marcosfariasdev.tyba.sharedlogic.player.mpv
 private const val TLS_PORT = 443
 private const val PLAYLIST = "#EXTM3U"
 private const val BYTE_ORDER_MARK = "\u00EF\u00BB\u00BF"
+private val SCHEME = Regex("""^[A-Za-z][A-Za-z0-9+.-]*:""")
 private val TAG_ADDRESS = Regex("""([:,]\s*URI="?)((?:https:)?//[^\s",]+)""", RegexOption.IGNORE_CASE)
 
 // why: only what FFmpeg opens from a DASH manifest, so a namespace or an address inside another one's query stays as it is
@@ -22,6 +23,37 @@ internal fun withoutTls(url: String): String {
     val authority = rest.take(end).removeSuffix(":")
     val hasPort = ':' in authority.substringAfterLast('@').substringAfterLast(']')
     return "http://$authority${if (hasPort) "" else ":$TLS_PORT"}${rest.drop(end)}"
+}
+
+/** The address [reference] names in what came from [base], as FFmpeg makes it: both and the result in the form of [withoutTls]; null when it names none. */
+internal fun resolved(base: String, reference: String): String? {
+    val plain = withoutTls(reference.substringBefore('#'))
+    if (plain.isEmpty()) return null
+    if (SCHEME.containsMatchIn(plain)) return plain.takeIf { it.startsWith("http://", ignoreCase = true) }
+    val file = base.substringBefore('?')
+    val root = file.indexOf('/', "http://".length).let { if (it < 0) file.length else it }
+    val folder = file.substring(root).substringBeforeLast('/') + "/"
+    val path = when {
+        plain.startsWith("?") -> return file + plain
+        plain.startsWith("/") -> plain
+        else -> folder + plain
+    }
+    return file.take(root) + path.substringBefore('?').withoutDots() + path.substring(path.indexOf('?').let { if (it < 0) path.length else it })
+}
+
+/** This absolute path without its `.` and `..` segments. */
+private fun String.withoutDots(): String {
+    val kept = mutableListOf<String>()
+    val segments = drop(1).split('/')
+    for (segment in segments) {
+        when (segment) {
+            "." -> Unit
+            ".." -> kept.removeLastOrNull()
+            else -> kept += segment
+        }
+    }
+    if (segments.last() in setOf(".", "..")) kept += ""
+    return "/" + kept.joinToString("/")
 }
 
 /**

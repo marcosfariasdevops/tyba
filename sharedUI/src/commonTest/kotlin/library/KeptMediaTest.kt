@@ -100,4 +100,19 @@ class KeptMediaTest {
         assertEquals(listOf("3", "1", "2"), found.viewed("", MediaSort.TITLE).ids(MediaPart.ITEMS))
         assertEquals(listOf("2", "3", "1"), found.viewed("", MediaSort.CREATOR).ids(MediaPart.ITEMS))
     }
+
+    @Test fun whatIsKeptFromASourceIsOfEveryTypeAndOfNoOther() {
+        val entries = listOf(entry(1, "song", 1), entry(4, "clip", 5, ContentType.VIDEO), entry(4, "other", 6).copy(source = "y"), entry(1, "album", 7, kind = ItemKind.SERIES), entry(2, "bad", 8), entry(4, "bad", 9))
+        val found = keptFrom("x", lists, entries, listOf(download("song", 3), download("late", 4, DownloadStatus.RUNNING)))
+        assertEquals(listOf("clip", "song"), found.items.map { it.itemId })
+        assertEquals(listOf("song"), found.downloaded.map { it.itemId })
+        assertEquals(setOf("song"), found.liked)
+    }
+
+    @Test fun aSearchAndAnOrderHoldForBothListsOfASource() {
+        val found = keptFrom("x", lists, listOf(entry(1, "b", 2, title = "Bread"), entry(1, "a", 1, title = "brew"), entry(1, "c", 3, title = "Cake")), listOf(download("c", 4)))
+        assertEquals(listOf("b", "a"), found.viewed("br", MediaSort.RECENT).items.map { it.itemId })
+        assertEquals(listOf("b", "a", "c"), found.viewed("", MediaSort.TITLE).items.map { it.itemId })
+        assertEquals(emptyList(), found.viewed("br", MediaSort.TITLE).downloaded)
+    }
 }

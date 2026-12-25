@@ -86,6 +86,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.HiddenBy
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.SourceErrorKind
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.StoredList
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.diagnoseSourceError
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.isSetUp
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.FeedFilter
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.FeedKind
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.FeedView
@@ -211,6 +212,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.feed_search_sources
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.feed_show_watched
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.feed_stop
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.music_shelf_back
+import io.gitlab.marcosfariasdev.tyba.sharedui.tracking.SavedWorksViewModel
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.entries_hide
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.entries_show
@@ -707,12 +709,13 @@ internal fun FeedScreen(onPlay: (PlayItem) -> Unit, onOpenSubscriptions: () -> U
                                     val today by remember(zone) { viewModel.todayChanges(zone) }.collectAsStateWithLifecycle(remember(zone) { viewModel.today(zone) })
                                     if (cards) {
                                         val works = state.works
+                                        val saved by koinViewModel<SavedWorksViewModel>().bySeries.collectAsStateWithLifecycle()
                                         // why: with more pages to come the grid stays, so its tail asks for them; only a feed read to its end with no chapter says so
                                         if (works.isEmpty() && !more) {
                                             EmptyState(Icons.AutoMirrored.Outlined.MenuBook, stringResource(Res.string.feed_empty_comics), actionLabel = stringResource(Res.string.feed_refresh), onAction = ::refresh)
                                         } else {
                                             MediaGrid(layout, gridState, margin) {
-                                                comicWorkCards(works, onOpen = { w -> shell.nav.openWork(w, subs?.firstOrNull { it.source == w.key.source && it.creatorId == w.key.creatorId }) }, onContinue = { onPlay(it.toPlayItem()) })
+                                                comicWorkCards(works, saved, onOpen = { w -> shell.nav.openWork(w, subs?.firstOrNull { it.source == w.key.source && it.creatorId == w.key.creatorId }) }, onContinue = { onPlay(it.toPlayItem()) })
                                                 pagedTail(pager, more, feedEnd, works.size, layout, shape = CardShape.PORTRAIT)
                                             }
                                         }
@@ -1049,7 +1052,14 @@ private fun FeedRecoveryNotices(
             .padding(horizontal = Spacing.gutter, vertical = Spacing.xs),
         verticalArrangement = Arrangement.spacedBy(Spacing.sm),
     ) {
-        shown.forEach { (key, cause) ->
+        // why: one page sets up what is missing for every channel of the source, so it is said once
+        val (setup, failed) = shown.entries.partition { diagnoseSourceError(it.value).isSetUp }
+        for ((key, cause) in setup.distinctBy { it.key.source to diagnoseSourceError(it.value) }) {
+            Surface(Modifier.fillMaxWidth().testTag("feed-setup-${key.source}"), shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.surfaceContainerHigh) {
+                SourceRecovery(cause, { onRetry(key.source, key.creatorId) }, extensions, device)
+            }
+        }
+        failed.forEach { (key, cause) ->
             val sub = subs.firstOrNull { it.source == key.source && it.creatorId == key.creatorId }
             Surface(
                 Modifier.fillMaxWidth().testTag("feed-recovery-${key.source}/${key.creatorId}"),

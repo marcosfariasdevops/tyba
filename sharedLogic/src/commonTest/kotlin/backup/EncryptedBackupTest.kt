@@ -9,6 +9,10 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.gzipOf
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.lock.Attempt
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.lock.LockSecrets
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.lock.SecretKind
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.telegram.TelegramKey
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.telegram.TelegramKeyPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.telegram.TelegramSession
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.telegram.TelegramSessionPref
 import io.gitlab.marcosfariasdev.tyba.testing.TestGraph
 import io.gitlab.marcosfariasdev.tyba.testing.testGraph
 import kotlinx.coroutines.test.runTest
@@ -23,6 +27,7 @@ class EncryptedBackupTest {
     private val fast = KdfParams(iterations = 1, memoryKiB = 8, parallelism = 1)
     private val all = BackupSection.entries.toSet()
     private val pw = "correct horse"
+    private val telegramKey = checkNotNull(TelegramKey.of("12345", "0123456789abcdef".repeat(2)))
     private val sub = Subscription(RSS_SOURCE, "http://a", "A", url = "http://a")
 
     private fun gzip(text: String): ByteArray = gzipOf(text)
@@ -108,6 +113,32 @@ class EncryptedBackupTest {
         dst.backup.restore(dst.backup.previewRestore((src.backup as RoomBackupRepository).export(all, pw, fast), pw), sections = all)
         assertEquals("pw", dst.db.settings().get(extensionSecretKey("e", "password")))
         assertNull(dst.db.settings().get(extensionSettingKey("e", "password")))
+    }
+
+    @Test fun theTelegramKeyTravelsOnlyInAnEncryptedBackupAndTheSessionInNone() = runTest {
+        val src = testGraph()
+        val session = TelegramSession(7, "Ana", "c3RvcmFnZQ==")
+        src.prefs.set(TelegramKeyPref, telegramKey)
+        src.prefs.set(TelegramSessionPref, session)
+        val plain = testGraph()
+        plain.backup.restore(plain.backup.previewRestore(src.backup.export(DEFAULT_BACKUP_SECTIONS)))
+        assertNull(plain.prefs.prefValue(TelegramKeyPref))
+        val dst = testGraph()
+        dst.backup.restore(dst.backup.previewRestore((src.backup as RoomBackupRepository).export(all, pw, fast), pw), sections = all)
+        assertEquals(telegramKey, dst.prefs.prefValue(TelegramKeyPref))
+        assertNull(dst.prefs.prefValue(TelegramSessionPref))
+    }
+
+    @Test fun aConnectedTelegramAccountKeepsTheKeyItWasMadeWith() = runTest {
+        val src = testGraph()
+        src.prefs.set(TelegramKeyPref, telegramKey)
+        val bytes = (src.backup as RoomBackupRepository).export(all, pw, fast)
+        val dst = testGraph()
+        val own = checkNotNull(TelegramKey.of("99", "f".repeat(32)))
+        dst.prefs.set(TelegramKeyPref, own)
+        dst.prefs.set(TelegramSessionPref, TelegramSession(7, "Ana", "c3RvcmFnZQ=="))
+        dst.backup.restore(dst.backup.previewRestore(bytes, pw), sections = all)
+        assertEquals(own, dst.prefs.prefValue(TelegramKeyPref))
     }
 
     @Test fun anUntickedSecretsSectionIsNotRestored() = runTest {

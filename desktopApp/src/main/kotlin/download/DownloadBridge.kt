@@ -1,5 +1,6 @@
 package io.gitlab.marcosfariasdev.tyba.desktop.download
 
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.Arrivals
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.isProxyAuthFailure
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.readHead
 import okhttp3.Call
@@ -46,9 +47,6 @@ private const val TRIES = 3
 private const val RETRY_SECONDS = 20L
 private const val RETRY_PAUSE_MILLIS = 300L
 
-// why: ffmpeg counts one segment too many when a DASH template gives a duration, and a track may end a little before the others
-private const val MAX_SEGMENTS_PAST_THE_END = 2
-
 private val HOP_HEADERS = setOf("connection", "keep-alive", "proxy-authenticate", "proxy-authorization", "proxy-connection", "te", "trailer", "transfer-encoding", "upgrade")
 
 // why: OkHttp names the host itself, and asks for gzip and unpacks it itself when nothing here asks for an encoding
@@ -65,10 +63,6 @@ private val WHOLE_RANGE = Regex("""bytes 0-(\d+)/(\d+)""")
 // why: the start of an address in a playlist line, an HLS attribute (it may have no quotes) or an XML element or attribute. The match takes the
 // rest of the address too, so that one in its query, which may be signed, stays as it is
 private val WEB_ADDRESS = Regex("""(?m)(?<=^|[\s"'>\[]|[:,]URI=)((?i)https?:)?//([^/?#\s"'<>,]+)([^\s"<>]*)""")
-
-private val PLAYLIST_ENTRY = Regex("""(?m)^[ \t]*([^#\s].*)$|[:,]URI="([^"]+)"""")
-private val COUNTED_TEMPLATE = Regex("""<SegmentTemplate[^>]*\sduration=""")
-private val LAST_NUMBER = Regex("""\d+(?=\D*$)""")
 
 // why: a CR or LF in a header would let a source inject headers of its own
 private fun clean(s: String) = s.replace("\r", "").replace("\n", "")
@@ -92,7 +86,7 @@ internal class DownloadBridge(client: OkHttpClient, private val headersFor: (Str
         // why: first, so the app's own interceptors see every try
         .apply { interceptors().add(0, Interceptor(::askAgain)) }.build()
     private val cookies = DownloadCookies()
-    private val arrivals = Arrivals()
+    private val arrivals = Arrivals { base, reference -> base.toHttpUrlOrNull()?.resolve(reference)?.toString() }
 
     // why: any local program can reach a loopback port, and this one fetches any address
     private val login = "tyba:" + Base64.getUrlEncoder().withoutPadding().encodeToString(ByteArray(18).also(SecureRandom()::nextBytes))
@@ -178,7 +172,7 @@ internal class DownloadBridge(client: OkHttpClient, private val headersFor: (Str
         (own + headersFor(upstream.toString()).toList()).map { clean(it.first) to clean(it.second) }
             .filter { (name, _) -> name.isNotEmpty() && name.lowercase(Locale.ROOT) !in DROPPED_FROM_REQUEST }
             .forEach { (name, value) -> sent.removeAll(name).addUnsafeNonAscii(name, value) }
-        if (arrivals.isGivenUp(upstream)) return out.refuse("404 Not Found")
+        if (arrivals.isGivenUp(upstream.toString())) return out.refuse("404 Not Found")
         // why: the file has a hole already, so the rest would only cost traffic
         if (arrivals.lost != null) return out.refuse("502 Bad Gateway")
         val call = http.newCall(Request.Builder().url(upstream).headers(sent.build()).build())
@@ -189,7 +183,7 @@ internal class DownloadBridge(client: OkHttpClient, private val headersFor: (Str
             val response = try {
                 call.execute()
             } catch (e: IOException) {
-                arrivals.failed(upstream, "could not be reached")
+                arrivals.failed(upstream.toString(), "could not be reached")
                 // why: ffmpeg shows only the status line, so a proxy login that was refused says so there
                 return out.refuse(if (e.isProxyAuthFailure()) "502 Proxy Authentication Failed" else "502 Bad Gateway")
             }
@@ -220,15 +214,15 @@ internal class DownloadBridge(client: OkHttpClient, private val headersFor: (Str
         cookies.keep(asked, response.headers)
         val location = response.header("Location")
         val next = location?.let { asked.resolve(it) }
-        if (response.code >= HTTP_BAD_REQUEST || (location != null && next == null)) arrivals.failed(asked, "answered ${response.code}", missing = true) else arrivals.came(asked, next)
+        if (response.code >= HTTP_BAD_REQUEST || (location != null && next == null)) arrivals.failed(asked.toString(), "answered ${response.code}", missing = true) else arrivals.came(asked.toString(), next?.toString())
         if (location != null && next == null) return out.refuse("502 Bad Gateway")
         val text = try {
             manifest(response)
         } catch (e: IOException) {
-            arrivals.failed(asked, "broke off")
+            arrivals.failed(asked.toString(), "broke off")
             throw e
         }
-        text?.let { arrivals.read(asked, it) }
+        text?.let { arrivals.read(asked.toString(), it) }
         val manifest = text?.let { Buffer().writeString(withoutTls(it, asked.isHttps), Charsets.ISO_8859_1) }
         val length = manifest?.size ?: response.body.contentLength().takeIf { it >= 0 }
         out.writeUtf8("HTTP/1.1 ${if (manifest != null) HTTP_OK else response.code} ${response.message}\r\n")
@@ -239,7 +233,7 @@ internal class DownloadBridge(client: OkHttpClient, private val headersFor: (Str
         next?.let { out.writeUtf8("Location: ${url(it.toString())}\r\n") }
         out.writeUtf8(if (length != null) "Content-Length: $length\r\n" else "Transfer-Encoding: chunked\r\n")
         out.writeUtf8("Connection: close\r\n\r\n")
-        copy(manifest ?: response.body.source(), out, chunked = length == null) { arrivals.failed(asked, "broke off") }
+        copy(manifest ?: response.body.source(), out, chunked = length == null) { arrivals.failed(asked.toString(), "broke off") }
     }
 
     private fun copy(body: BufferedSource, out: BufferedSink, chunked: Boolean, brokeOff: () -> Unit) {
@@ -304,50 +298,4 @@ private class DownloadCookies {
 
     @Synchronized fun forAddress(url: HttpUrl): String? = kept.filter { it.matches(url) && it.expiresAt > System.currentTimeMillis() }
         .joinToString("; ") { "${it.name}=${it.value}" }.ifEmpty { null }
-}
-
-/** What arrived of one download, from the requests ffprobe and then ffmpeg made. */
-private class Arrivals {
-    private val variants = mutableSetOf<HttpUrl>()
-    private val givenUp = mutableSetOf<HttpUrl>()
-    private val pastTheEnd = mutableMapOf<String, MutableSet<HttpUrl>>()
-    private var counted = false
-    private var saving = false
-
-    @get:Synchronized var lost: IOException? = null
-        private set
-
-    @Synchronized fun startSaving() {
-        saving = true
-    }
-
-    /** ffmpeg leaves a variant out when its playlist is missing, so one that ffprobe did not get stays missing and the stream numbers stay the same. */
-    @Synchronized fun isGivenUp(url: HttpUrl) = saving && url in givenUp
-
-    @Synchronized fun read(url: HttpUrl, manifest: String) {
-        counted = counted || COUNTED_TEMPLATE.containsMatchIn(manifest)
-        if ("#EXT-X-STREAM-INF" !in manifest) return
-        PLAYLIST_ENTRY.findAll(manifest).forEach { entry -> url.resolve((entry.groupValues[1] + entry.groupValues[2]).trim())?.let(variants::add) }
-    }
-
-    @Synchronized fun came(url: HttpUrl, redirect: HttpUrl?) {
-        if (redirect != null && url in variants) variants += redirect
-        if (saving && url.track() in pastTheEnd) lose(url, "left out a segment")
-    }
-
-    /** [missing]: the server answered, and has nothing at [url]. */
-    @Synchronized fun failed(url: HttpUrl, why: String, missing: Boolean = false) {
-        when {
-            !saving -> if (url in variants) givenUp += url
-            !missing || !counted || pastTheEnd.getOrPut(url.track(), ::mutableSetOf).apply { add(url) }.size > MAX_SEGMENTS_PAST_THE_END -> lose(url, why)
-        }
-    }
-
-    private fun lose(url: HttpUrl, why: String) {
-        // why: the item keeps the message, and a path or a query may hold a token
-        lost = lost ?: IOException("a part of the media did not arrive: ${url.host} $why")
-    }
-
-    /** The address without the segment number, the last one in its file name. */
-    private fun HttpUrl.track(): String = pathSegments.last().substringBeforeLast('.').let { name -> toString().replace(name, LAST_NUMBER.replace(name, "")) }
 }

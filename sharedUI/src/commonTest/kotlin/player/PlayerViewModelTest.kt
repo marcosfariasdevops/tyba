@@ -94,6 +94,7 @@ class PlayerViewModelTest {
         LinkTrustUseCase(graph.linkResolver, graph.gatekeeper),
         AutoloadUseCase(graph.channels),
         TitleLanguagesUseCase(graph.sourceCalls),
+        graph.channels,
         graph.get(),
     ).also { vm ->
         made += vm

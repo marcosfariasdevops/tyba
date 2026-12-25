@@ -62,7 +62,7 @@ Você também pode baixar o APK direto nas [GitHub Releases](https://github.com/
 
 Baixe `tyba-<versão>-ios.ipa` nas [GitHub Releases](https://github.com/marcosfariasdevops/tyba/releases) e instale pelo computador. O arquivo não é assinado, então use uma ferramenta que o assine com a sua própria conta Apple, como o [iloader](https://github.com/nab138/iloader). O Tyba não está na App Store. Com uma conta Apple gratuita a assinatura dura 7 dias, e instalar de novo a renova.
 
-Alguns recursos ainda não existem no iOS, como o túnel WireGuard: a lista está em [Plataformas](docs/platforms.md).
+Alguns recursos ainda não existem no iOS: a lista está em [Plataformas](docs/platforms.md).
 
 ### Desktop
 
@@ -104,7 +104,7 @@ Alguns recursos ainda não existem no iOS, como o túnel WireGuard: a lista est�
 | Player | Pular trechos | SponsorBlock e AniSkip, além de trechos vindos de extensões |
 | | Títulos e avaliações | Títulos e miniaturas do DeArrow, contagens do Return YouTube Dislike |
 | | Controles | Capítulos, pré-visualização de quadros na barra de progresso, velocidade de 0,25× a 3×, repetição A–B, aumento de volume até 200%, gestos de toque, atalhos de teclado |
-| | Fila e segundo plano | Fila persistente, áudio em segundo plano, picture-in-picture no Android; o player é o Media3 no Android e o libmpv no desktop |
+| | Fila e segundo plano | Fila persistente, áudio em segundo plano, picture-in-picture no Android e no iOS; o player é o Media3 no Android e o libmpv no desktop |
 | Downloads | Downloads offline | Vídeos, capítulos de quadrinhos, livros e audiolivros, com o downloader integrado |
 | | Arquivo automático | Opcional: guarda o que você assiste, com limite de espaço, regras por fonte e tipo, e nunca remove itens fixados |
 | Sincronização | Sincronização direta | Inscrições, histórico, progresso, playlists, fila e extensões entre seus aparelhos por rede local, pareamento por QR ou VPN, sem servidor, sem conta e sem telemetria |
@@ -112,6 +112,7 @@ Alguns recursos ainda não existem no iOS, como o túnel WireGuard: a lista est�
 | Privacidade | Proxy e DNS-over-HTTPS | Proxy HTTP ou SOCKS5 para todas as requisições; presets de DNS-over-HTTPS (Cloudflare, Google, Quad9, AdGuard para anúncios e rastreadores, CleanBrowsing, OpenDNS) ou o seu próprio |
 | | WireGuard | Túnel integrado para o tráfego do próprio app, a partir de arquivos de configuração ou de uma conta Mullvad ou Windscribe; bloqueia o tráfego se cair |
 | | Bloqueio do app | Bloqueio opcional de toda a interface, com a credencial do aparelho no Android e no iOS e PIN ou senha no desktop |
+| Telegram | Seus próprios canais | Conecte sua conta com a sua própria chave de API e escolha os canais que o Tyba pode ler; ele não envia mensagens nem marca nada como lido. Os canais terminam com os anúncios que o Telegram pede que todo aplicativo mostre, e o Telegram fica sabendo quando você vê, abre ou denuncia um. O Tyba usa a API do Telegram e faz parte do ecossistema do Telegram; não é um aplicativo oficial do Telegram |
 | Em todo lugar | Idiomas | Inglês, português do Brasil e chinês simplificado; segue o sistema ou pode ser escolhido em **Configurações › Aparência e acessibilidade › Idioma do app** |
 
 <a id="extensions"></a>

@@ -4,6 +4,7 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.Audience
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentRating
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.FeedItem
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefScope
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.torrent.TORRENT_SOURCE
 import kotlinx.serialization.json.Json
@@ -180,6 +181,35 @@ class ContentFilterTest {
         assertEquals(HiddenBy.SFW_MODE, gate.emptiedBy(listOf("x"), source = { "adult" }, rating = { null }))
     }
 
+    @Test fun aChannelOfABuiltInSourceCountsByItsOwnAudience() {
+        fun channel(id: String, audience: Audience) = BrowseSource("@own", id, id, null, emptySet(), audience)
+        val gate = contentGateOf(ContentRating.PORNOGRAPHIC, sfwMode = true, SfwStyle.BLUR, listOf(channel("calm", Audience.GENERAL), channel("night", Audience.ADULT), BrowseSource("ext", "calm", "x", null, emptySet())))
+        assertEquals(ContentRating.SAFE, gate.creatorRating("@own", "calm"))
+        assertEquals(ContentRating.EROTICA, gate.creatorRating("@own", "night"))
+        assertEquals(null, gate.creatorRating("@own", "gone"))
+        assertEquals(null, gate.creatorRating("ext", "calm"))
+    }
+
+    @Test fun aStoredRowGoesByWhatItsChannelIsNow() {
+        val night = BrowseSource("@own", "night", "night", null, emptySet(), Audience.ADULT)
+        val gate = contentGateOf(ContentRating.PORNOGRAPHIC, sfwMode = true, SfwStyle.HIDE, listOf(night))
+        fun stored(source: String, rating: ContentRating) = PlayItem(source, "1", ContentType.VIDEO, "x", "https://e.org/1", creatorId = "night", contentRating = rating)
+        assertEquals(ContentVisibility.HIDE, gate.visibility(stored("@own", ContentRating.SUGGESTIVE)))
+        assertEquals(HiddenBy.SFW_MODE, gate.emptiedBy(listOf(stored("@own", ContentRating.SUGGESTIVE))))
+        assertEquals(ContentVisibility.SHOW, gate.visibility(stored("ext", ContentRating.SUGGESTIVE)))
+        // why: a message Telegram marks as sensitive stays so in a channel for everyone
+        assertEquals(ContentVisibility.HIDE, gate.copy(adultSources = emptySet()).visibility(stored("@own", ContentRating.EROTICA)))
+    }
+
+    @Test fun aSeriesOfAChannelGoesByItsChannel() {
+        val calm = BrowseSource("@own", "-1", "calm", null, emptySet(), Audience.GENERAL)
+        val night = BrowseSource("@own", "-2", "night", null, emptySet(), Audience.ADULT)
+        val gate = contentGateOf(ContentRating.SAFE, sfwMode = false, SfwStyle.HIDE, listOf(calm, night).let { it + it.byIdAlone() })
+        assertEquals(ContentVisibility.HIDE, gate.visibility("@own", null, "-2:video:tapes"))
+        assertEquals(ContentVisibility.HIDE, gate.visibility("@own", ContentRating.SAFE, "-2:video:tapes"), "set to adult later")
+        assertEquals(ContentVisibility.SHOW, gate.visibility("@own", ContentRating.SAFE, "-1:video:tapes"), "not by what another channel is")
+    }
+
     @Test fun theGenericOverloadReadsTheSourceAndRatingOfEachItem() {
         val gate = ContentGate(max = ContentRating.SAFE)
         assertEquals(HiddenBy.AGE_LIMIT, gate.emptiedBy(listOf(1, 2), source = { "s" }, rating = { ContentRating.EROTICA }))
@@ -191,5 +221,15 @@ class ContentFilterTest {
         assertEquals(ContentRating.SUGGESTIVE, gate.effective(TORRENT_SOURCE, null))
         assertEquals(ContentVisibility.HIDE, gate.visibility(TORRENT_SOURCE, null))
         assertEquals(ContentVisibility.SHOW, gate.copy(max = ContentRating.SUGGESTIVE).visibility(TORRENT_SOURCE, null))
+    }
+
+    @Test fun aNotificationNamesOnlyWhatTheGateShows() {
+        val erotica = row("a", "1", ContentRating.EROTICA)
+        assertTrue(ContentGate().mayName(erotica))
+        assertFalse(ContentGate(max = ContentRating.SUGGESTIVE).mayName(erotica))
+        for (style in SfwStyle.entries) {
+            assertFalse(ContentGate(sfwMode = true, style = style).mayName(erotica), "$style")
+            assertTrue(ContentGate(sfwMode = true, style = style).mayName(row("a", "2", ContentRating.SAFE)))
+        }
     }
 }

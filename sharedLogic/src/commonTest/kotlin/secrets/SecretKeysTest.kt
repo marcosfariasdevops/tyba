@@ -12,6 +12,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.TunnelServersPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.AllPrefs
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.SAMPLE_ID
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.IdentityPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.telegram.TelegramKeyPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.telegram.TelegramSessionPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.TrackerService
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.trackerAccountPref
 import kotlin.test.Test
@@ -21,7 +23,7 @@ import kotlin.test.assertTrue
 
 class SecretKeysTest {
     private val secret: Set<String> = (
-        listOf(TunnelServersPref, TunnelProviderPref, ProxyUserPref, ProxyPasswordPref, IdentityPref, extensionSecretPref(SAMPLE_ID, "password"), webViewCookiesPref(SAMPLE_ID)) +
+        listOf(TunnelServersPref, TunnelProviderPref, ProxyUserPref, ProxyPasswordPref, IdentityPref, extensionSecretPref(SAMPLE_ID, "password"), webViewCookiesPref(SAMPLE_ID), TelegramKeyPref, TelegramSessionPref) +
             TrackerService.entries.map(::trackerAccountPref)
         ).map { it.key }.toSet()
 
