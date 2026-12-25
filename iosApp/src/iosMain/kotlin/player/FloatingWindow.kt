@@ -47,22 +47,23 @@ internal class FloatingWindow(private val platform: IosPlayerPlatform, private v
     private var state = EngineState()
     private var keepsPlaying = false
     private var openedByLeaving = false
+    private var closesOnceOpen = false
 
     val open: Boolean get() = window?.pictureInPictureActive == true
 
-    /** Takes what the player does; [loaded] is false when nothing is open in it. */
-    fun follow(loaded: Boolean, state: EngineState) {
+    /** Takes what the player does; [shows] is false when nothing is open in it, or only sound. */
+    fun follow(shows: Boolean, state: EngineState) {
         val before = this.state
         this.state = state
         val screen = platform.floating ?: return
-        val video = loaded && state.rendered && state.stats.height != null
+        val video = shows && state.rendered && state.stats.height != null
         if (video) screen.fit(floatingSize(state.stats.width, state.stats.height))
         screen.follow(state.positionMillis, if (state.playing) state.speed.toDouble() else 0.0)
         // why: iOS counts a player that may open the window as one that shows video, so there is none until there is something to show
         if (video && window == null && AVPictureInPictureController.isPictureInPictureSupported()) window = make(screen)
         val window = window ?: return
         window.canStartPictureInPictureAutomaticallyFromInline = video && state.playing
-        if (!loaded) close()
+        if (!shows) close()
         if (paused(before) != paused(state) || before.durationMillis != state.durationMillis || before.live != state.live) window.invalidatePlaybackState()
     }
 
@@ -79,17 +80,22 @@ internal class FloatingWindow(private val platform: IosPlayerPlatform, private v
     }
 
     private fun close() {
-        if (!open) return
         keepsPlaying = true
-        window?.stopPictureInPicture()
+        // why: iOS closes no window that is still opening
+        if (open) window?.stopPictureInPicture() else closesOnceOpen = true
     }
 
     private fun paused(state: EngineState) = !(state.playWhenReady ?: state.playing)
 
     override fun pictureInPictureControllerWillStartPictureInPicture(pictureInPictureController: AVPictureInPictureController) {
         keepsPlaying = false
+        closesOnceOpen = false
         openedByLeaving = UIApplication.sharedApplication.applicationState != UIApplicationState.UIApplicationStateActive
         platform.port.floating(true)
+    }
+
+    override fun pictureInPictureControllerDidStartPictureInPicture(pictureInPictureController: AVPictureInPictureController) {
+        if (closesOnceOpen) close()
     }
 
     override fun pictureInPictureController(pictureInPictureController: AVPictureInPictureController, failedToStartPictureInPictureWithError: NSError) {
@@ -106,6 +112,7 @@ internal class FloatingWindow(private val platform: IosPlayerPlatform, private v
     }
 
     override fun pictureInPictureControllerDidStopPictureInPicture(pictureInPictureController: AVPictureInPictureController) {
+        openedByLeaving = false
         platform.port.floating(false)
         if (!keepsPlaying) controls.setPlaying(false)
     }

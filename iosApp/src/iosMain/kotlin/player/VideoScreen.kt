@@ -151,8 +151,10 @@ internal class VideoScreen(private val handle: CPointer<mpv_handle>) {
 
     /** Ends all drawing before it returns, for the background, where iOS ends an app that uses the GPU, or for another renderer. */
     fun hide() = dispatch_sync(queue) {
+        // why: the floating window opens and closes in the background too, where one call into OpenGL ES can end the app
+        val open = render ?: return@dispatch_sync
         EAGLContext.setCurrentContext(gl)
-        render?.close()
+        open.close()
         render = null
         glFinish()
     }

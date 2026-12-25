@@ -1,5 +1,6 @@
 package io.gitlab.marcosfariasdev.tyba.ios.player
 
+import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.ios.onEvery
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.DeviceState
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.Awake
@@ -40,6 +41,7 @@ import platform.UIKit.UIApplication
 
 private const val MILLIS = 1000.0
 private const val POSITION_STEP_MILLIS = 5000
+private val SOUND = setOf(ContentType.PODCAST, ContentType.AUDIOBOOK)
 
 private class WindowControls(private val controller: PlayerController) : FloatingControls {
     override fun setPlaying(playing: Boolean) = controller.setPlaying(playing)
@@ -66,7 +68,10 @@ internal class PlaybackSession(private val controller: PlayerController, private
         }
         val window = FloatingWindow(platform, WindowControls(controller))
         platform.window = window
-        scope.launch(Dispatchers.Main) { combine(controller.nowPlaying, controller.engine.state) { now, state -> (now != null) to state }.collect { (loaded, state) -> window.follow(loaded, state) } }
+        scope.launch(Dispatchers.Main) {
+            combine(controller.nowPlaying, controller.engine.state) { now, state -> (now != null && !now.audioOnly && now.item.type !in SOUND) to state }
+                .collect { (shows, state) -> window.follow(shows, state) }
+        }
         scope.launch(Dispatchers.Main) {
             controller.awake(prefs, device).collect { UIApplication.sharedApplication.idleTimerDisabled = it == Awake.SCREEN }
         }

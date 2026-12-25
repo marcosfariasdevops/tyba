@@ -28,7 +28,7 @@ internal fun floatingProofScreen(platform: IosPlayerPlatform, url: String): UIVi
         LaunchedEffect(url) {
             platform.engine.load(MediaSource(url, StreamKind.PROGRESSIVE, title = "proof"))
             platform.engine.play()
-            launch { platform.engine.state.collect { window.follow(loaded = true, it) } }
+            launch { platform.engine.state.collect { window.follow(shows = true, it) } }
             while (true) {
                 delay(1.seconds)
                 val state = platform.engine.state.value

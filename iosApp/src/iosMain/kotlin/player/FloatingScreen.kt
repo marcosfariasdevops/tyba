@@ -101,7 +101,7 @@ internal class FloatingScreen(private val handle: CPointer<mpv_handle>) {
     private var size = 0 to 0
     private var pixels: PixelPool? = null
 
-    /** How many frames went to the window. */
+    /** How many frames went to the window, without those that iOS could not show. */
     @Volatile var drawn = 0
         private set
 
@@ -124,13 +124,14 @@ internal class FloatingScreen(private val handle: CPointer<mpv_handle>) {
 
     /** Makes the picture [size] pixels; called on the main thread. Until the window opens it is a black one, from which iOS takes its shape. */
     fun fit(size: Pair<Int, Int>) {
+        // why: the queue uses it too, and only the main thread may make the view it belongs to
         val output = output
         dispatch_async(queue) {
             if (size == this.size) return@dispatch_async
             this.size = size
             pixels?.close()
             pixels = PixelPool(size.first, size.second)
-            if (render == null) show { base, bytes -> memset(base, 0, bytes * size.second.toULong()) != null } else draw(always = true)
+            if (render == null) blacken() else draw(always = true)
         }
     }
 
@@ -142,10 +143,16 @@ internal class FloatingScreen(private val handle: CPointer<mpv_handle>) {
         }
     }
 
-    /** Ends all drawing before it returns. */
+    /** Ends all drawing before it returns, and leaves no picture for the next video to open with. */
     fun hide() = dispatch_sync(queue) {
-        render?.close()
+        val open = render ?: return@dispatch_sync
+        open.close()
         render = null
+        blacken()
+    }
+
+    private fun blacken() {
+        show { base, bytes -> memset(base, 0, bytes * size.second.toULong()) != null }
     }
 
     /** Draws the frame mpv has ready, or with [always] the last one again. Runs on [queue]. */
@@ -174,17 +181,21 @@ internal class FloatingScreen(private val handle: CPointer<mpv_handle>) {
         drawn++
     }
 
-    /** Hands iOS a picture that [paint] draws from its address and the bytes of a line; false when there is none. */
+    /**
+     * Hands iOS a picture that [paint] draws from its address and the bytes of a line; false when there is none, or when iOS failed to show
+     * the one before it.
+     */
     private fun show(paint: (COpaquePointer, ULong) -> Boolean): Boolean {
         val picture = pixels?.painted(paint) ?: return false
         val sample = sample(picture)
         CFRelease(picture)
         if (sample == null) return false
-        // why: iOS drops what a layer decoded or held while the app was away, and takes nothing more until it is flushed
-        if (output.requiresFlushToResumeDecoding || output.status == AVQueuedSampleBufferRenderingStatusFailed) output.flush()
+        // why: a layer that failed, or that lost what it held while the app was away, takes nothing more until it is flushed
+        val failed = output.status == AVQueuedSampleBufferRenderingStatusFailed
+        if (failed || output.requiresFlushToResumeDecoding) output.flush()
         output.enqueueSampleBuffer(sample)
         CFRelease(sample)
-        return true
+        return !failed
     }
 
     /** [picture] to be shown at once. */
