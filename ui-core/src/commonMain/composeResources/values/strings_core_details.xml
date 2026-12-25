@@ -39,4 +39,6 @@
     <string name="detail_fact_items">Items</string>
     <string name="detail_fact_schedule">Schedule</string>
     <string name="detail_fact_updated">Updated</string>
+    <string name="detail_fact_size">Size</string>
+    <string name="detail_fact_added">Added</string>
 </resources>

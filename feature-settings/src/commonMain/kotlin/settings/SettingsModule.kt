@@ -36,6 +36,7 @@ val settingsModule: Module = module {
             downloads = get(),
             books = get(),
             platform = get(),
+            torrents = get(),
             background = get(BackgroundScope),
             clock = get(Clock),
             ioDispatcher = get(IoDispatcher),

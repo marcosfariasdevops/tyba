@@ -20,6 +20,9 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.lenientJson
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefStore
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.time.localDateOf
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.torrent.AddedTorrents
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.torrent.TORRENT_SOURCE
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.torrent.work
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.TrackerMatch
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.TrackerService
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.Trackers
@@ -106,12 +109,13 @@ public interface TrackingRepository {
 
 /**
  * [TrackingRepository] over the Room tracked, external id and tracker record tables of [db], with the history and watch sessions
- * it seeds from; [sourceCalls] reads the cached series, [trackers] searches the trackers.
+ * it seeds from; [sourceCalls] and [torrents] read the stored series, [trackers] searches the trackers.
  */
 internal class RoomTrackingRepository(
     private val db: TybaDatabase,
     private val prefs: PrefStore,
     private val sourceCalls: SourceCalls,
+    private val torrents: AddedTorrents,
     private val trackers: Trackers,
     /** [Clock]. */
     private val clock: () -> Long,
@@ -130,6 +134,9 @@ internal class RoomTrackingRepository(
             opened.mapNotNull { o -> o.entry.entry?.let { SubKey(o.entry.source, it.seriesId) to o.entry } }.toMap(),
         )
     }.flowOn(defaultDispatcher)
+
+    /** What this device knows of a work without asking its source; null when it knows nothing. */
+    private suspend fun storedSeries(source: String, seriesId: String): Series? = if (source == TORRENT_SOURCE) torrents.work(seriesId).takeIf { it.sections.isNotEmpty() } else sourceCalls.read(CacheEntry.series(source, seriesId))?.value
 
     /** The cached series of the saved works; one that no longer decodes counts as absent. */
     private fun savedSeries(): Flow<Map<SubKey, Series>> = db.channelCache().observeSavedSeries().distinctUntilChanged().map { rows ->
@@ -193,7 +200,7 @@ internal class RoomTrackingRepository(
             if (key in tracked || rows.none { it.finished }) continue
             val first = rows.minOf { r -> sessions[ItemKey(r.source, r.itemId)]?.minOf { it.startedAtMillis } ?: r.lastWatchedAtMillis }
             val last = rows.maxOf { it.lastWatchedAtMillis }
-            val series = sourceCalls.read(CacheEntry.series(key.source, key.creatorId))?.value
+            val series = storedSeries(key.source, key.creatorId)
             val ref = checkNotNull(rows.first().entry)
             val fresh = series?.let { newWork(key.source, it) } ?: TrackedWork(key.source, key.creatorId, rows.first().type, ref.seriesTitle, addedAtMillis = now, updatedAtMillis = now)
             val progress = rows.count { it.finished }
@@ -255,7 +262,7 @@ internal class RoomTrackingRepository(
         val ref = item.entry ?: return
         val row = db.tracked().get(item.source, ref.seriesId)
         if (row == null && !finishedNow) return
-        val series = sourceCalls.read(CacheEntry.series(item.source, ref.seriesId))?.value
+        val series = storedSeries(item.source, ref.seriesId)
         val now = clock()
         val fresh = series?.let { newWork(item.source, it) }
             ?: TrackedWork(item.source, ref.seriesId, item.type, ref.seriesTitle, addedAtMillis = now, updatedAtMillis = now)

@@ -314,7 +314,7 @@ class MediaLinkViewModel(
 
     /** What series member [key]'s Continue opens, however far it is; null when nothing follows the entry finished last, or its source fails. */
     suspend fun entryToContinue(key: MemberKey): PlayItem? = runCatchingExceptions { series.entryToContinue(key.source, key.refId) }
-        .onFailure { println("(tyba.medialink) continue ${key.refId} failed: ${it.errorText()}") }
+        .onFailure { println("(tyba.medialink) continue on ${key.source} failed: ${it.errorText()}") }
         .getOrNull()
 
     /** Makes [image] the own cover of [refId] on [source] (a series member's own volume's); throws CoverRejected when it cannot be one. */

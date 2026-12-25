@@ -31,6 +31,7 @@ import io.gitlab.marcosfariasdev.tyba.uicore.resources.history_title
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.library_all_works
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.playlists_title
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.queue_title
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.torrents_title
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.tracking_current
 import org.jetbrains.compose.resources.StringResource
 
@@ -49,6 +50,7 @@ enum class LibrarySection(val label: StringResource, val icon: ImageVector, val 
     PODCASTS(CoreRes.string.feed_kind_podcasts, Icons.Outlined.Mic, FeedKind.PODCASTS),
     BOOKS(CoreRes.string.feed_kind_books, Icons.AutoMirrored.Outlined.MenuBook, FeedKind.BOOKS),
     AUDIOBOOKS(CoreRes.string.feed_kind_audiobooks, Icons.Outlined.Headphones, FeedKind.AUDIOBOOKS),
+    TORRENTS(CoreRes.string.torrents_title, MagnetIcon),
 
     /** One tag of the collection, or the works in progress as a start choice; which one shows is the screen's own state. */
     TRACKING(CoreRes.string.tracking_current, Icons.Outlined.PlayArrow),

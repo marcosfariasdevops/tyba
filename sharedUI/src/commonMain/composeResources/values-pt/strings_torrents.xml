@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="torrents_section_search">Buscar torrents</string>
+    <string name="torrents_intro">Adicione um link magnet ou um arquivo .torrent, escolha o que assistir e comece antes de tudo chegar.</string>
+    <string name="torrents_intro_address">Outras pessoas podem ver seu endereço IP</string>
+    <string name="torrents_intro_address_text">Todos que compartilham o mesmo torrent podem.</string>
+    <string name="torrents_intro_upload">Assistir também envia dados</string>
+    <string name="torrents_intro_upload_text">Isso termina quando você para de assistir. Um download termina depois de enviar o mesmo que você recebeu.</string>
+    <string name="torrents_turn_on">Ligar os torrents</string>
+    <string name="torrents_empty">Nenhum torrent ainda</string>
+    <string name="torrents_empty_text">Cole um link magnet ou escolha um arquivo .torrent. Ele fica aqui para você voltar quando quiser.</string>
+    <string name="torrents_add">Adicionar torrent</string>
+    <string name="torrents_add_action">Adicionar</string>
+    <string name="torrents_add_link">Link magnet</string>
+    <string name="torrents_add_link_bad">Isto não é um link magnet</string>
+    <string name="torrents_add_file">Escolher um arquivo .torrent</string>
+    <string name="torrents_add_file_bad">Este arquivo não é um torrent ou é grande demais</string>
+    <string name="torrents_add_note">Nada é baixado até você escolher um arquivo para assistir ou guardar.</string>
+    <string name="torrents_looking">Buscando a lista de arquivos</string>
+    <string name="torrents_looking_text">Ela vem das pessoas que compartilham este torrent e pode levar um minuto. Você pode sair: a busca continua em Torrents.</string>
+    <string name="torrents_nobody">Ninguém está compartilhando agora</string>
+    <string name="torrents_nobody_text">O link fica em Torrents. Tente mais tarde, quando alguém que tenha os arquivos puder estar online.</string>
+    <string name="torrents_failed">Não foi possível abrir a lista de arquivos</string>
+    <string name="torrents_failed_text">O link fica em Torrents, então você pode tentar de novo.</string>
+    <string name="torrents_gone">Este torrent não está neste aparelho</string>
+    <string name="torrents_gone_text">Para abrir aqui, adicione o link ou o arquivo .torrent em Biblioteca, na seção Torrents.</string>
+    <string name="torrents_kept_text">O link dele está no seu histórico ou na sua biblioteca. Adicione para procurar os arquivos.</string>
+    <string name="torrents_waiting">Esperando a rede</string>
+    <string name="torrents_off">Os torrents estão desligados</string>
+    <string name="torrents_off_text">Ligue em Biblioteca, na seção Torrents, para abrir este.</string>
+    <string name="torrents_not_known">Lista de arquivos ainda desconhecida</string>
+    <string name="torrents_try_again">Tentar de novo</string>
+    <string name="torrents_unnamed">Torrent sem nome</string>
+    <string name="torrents_kind_all">Todos</string>
+    <string name="torrents_kind_series">Séries</string>
+    <string name="torrents_kind_videos">Vídeos</string>
+    <string name="torrents_kind_music">Música</string>
+    <string name="torrents_added">Adicionado: %1$s</string>
+    <string name="torrents_files">Arquivos</string>
+    <string name="torrents_other_files">Outros arquivos</string>
+    <string name="torrents_remove">Remover torrent</string>
+    <string name="torrents_remove_text">Remover “%1$s” dos Torrents? Para abrir de novo, você vai precisar do link ou do arquivo.</string>
+    <string name="torrents_sharing">Neste aparelho · compartilhou %1$s de %2$s</string>
+    <string name="torrents_stop_sharing">Parar de compartilhar</string>
+</resources>

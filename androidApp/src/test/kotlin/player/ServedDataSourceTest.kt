@@ -41,6 +41,7 @@ class ServedDataSourceTest {
     private val waiting = CountDownLatch(1)
     private val opened = mutableListOf<LongRange>()
     private var closed = 0
+    private var reads = 0
     private val files = Media3Files()
     private val served = files.serve(object : ArrivingFile {
         override val size = SIZE.toLong()
@@ -49,6 +50,7 @@ class ServedDataSourceTest {
             opened += range
             return object : ArrivingReader {
                 override suspend fun read(position: Long, into: ByteArray): Int {
+                    reads++
                     waiting.countDown()
                     arrived.await()
                     val count = minOf(into.size, SIZE - position.toInt())
@@ -100,6 +102,17 @@ class ServedDataSourceTest {
         assertContentEquals(bytes, readFrom(0))
         assertEquals(listOf(from.toLong() until SIZE, 0L until SIZE), opened)
         assertEquals(2, closed)
+    }
+
+    @Test fun smallReadsShareOneReadOfTheFile() {
+        arrived.complete(Unit)
+        val source = source()
+        source.open(DataSpec(served.url.toUri()))
+        val out = ByteArray(1000)
+        for (at in out.indices) assertEquals(1, source.read(out, at, 1))
+        source.close()
+        assertContentEquals(bytes.copyOf(1000), out)
+        assertEquals(1, reads)
     }
 
     // why: Media3 interrupts the thread that loads when the user seeks, and waits for it before it loads from the new place

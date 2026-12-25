@@ -8,7 +8,7 @@ import kotlinx.coroutines.flow.Flow
 
 /**
  * An image the user chose to stand for a work instead of the source's poster (docs/library.md), keyed like a subscription: [source] and the
- * work's id there. Device only: not in backups or sync.
+ * work's id there. A torrent, which has no poster, can get a frame of its video here (docs/torrents.md). Device only: not in backups or sync.
  */
 @Entity(tableName = "custom_covers", primaryKeys = ["source", "refId"])
 public class CustomCover(

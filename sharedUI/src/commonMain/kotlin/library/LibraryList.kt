@@ -46,28 +46,41 @@ import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.feed_kind_all
 import org.jetbrains.compose.resources.stringResource
 
-private val mediaSections = LibrarySection.entries.filter { it == LibrarySection.WORKS || it.family != null }
+private val mediaSections = LibrarySection.entries.filter { it == LibrarySection.WORKS || it == LibrarySection.TORRENTS || it.family != null }
 
 private val listSections = LibrarySection.entries.filter { it !in mediaSections && it != LibrarySection.TRACKING }
+
+/** The types of media to list: Torrents only where this build can open one, which is where [torrents] is a number. */
+private fun mediaWith(torrents: Int?) = mediaSections.filter { it != LibrarySection.TORRENTS || torrents != null }
 
 /** What Library's list calls this section: the types of media stand under one heading, so the one with every work is All. */
 @Composable
 private fun LibrarySection.name(): String = stringResource(if (this == LibrarySection.WORKS) CoreRes.string.feed_kind_all else label)
 
-/** How many of the saved works [rows] this type of media holds, with the items [kept] of it; null for none, since an empty type says so on its page. */
-private fun LibrarySection.count(rows: List<TrackedWork>, kept: Map<FeedKind, Int>): Int? = (rows.count { family == null || it.family == family } + (kept[family] ?: 0)).takeIf { it > 0 }
+/** How many of the saved works [rows] this type of media holds, with the items [kept] of it, or how many [torrents] were added; null for none, since an empty type says so on its page. */
+private fun LibrarySection.count(rows: List<TrackedWork>, kept: Map<FeedKind, Int>, torrents: Int?): Int? = (if (this == LibrarySection.TORRENTS) torrents ?: 0 else rows.count { family == null || it.family == family } + (kept[family] ?: 0)).takeIf { it > 0 }
 
 /**
- * Library's sections beside the open one (docs/library.md): the types of media with how many of the saved works [rows] and of the items [kept] each has, the lists, then the user's tags
+ * Library's sections beside the open one (docs/library.md): the types of media with how many of the saved works [rows] and of the items [kept] each has, the [torrents] added (null where
+ * this build can open none), the lists, then the user's tags
  * (docs/backup.md). [selected] is the open section, and [tag] the tag whose list is open.
  */
 @Composable
-internal fun LibrarySideList(rows: List<TrackedWork>, kept: Map<FeedKind, Int>, selected: LibrarySection, tag: String?, padding: PaddingValues, onSelect: (LibrarySection) -> Unit, onTag: (String) -> Unit) {
+internal fun LibrarySideList(
+    rows: List<TrackedWork>,
+    kept: Map<FeedKind, Int>,
+    torrents: Int?,
+    selected: LibrarySection,
+    tag: String?,
+    padding: PaddingValues,
+    onSelect: (LibrarySection) -> Unit,
+    onTag: (String) -> Unit,
+) {
     // why: the works in progress are a part of all of them, and have no row of their own
     val open = if (selected == LibrarySection.TRACKING && tag == null) LibrarySection.WORKS else selected
     LibraryColumn(padding, selectable = true) {
         SectionListHeading(stringResource(Res.string.library_media))
-        SectionGroup(SectionTone.PRIMARY) { mediaSections.forEach { s -> SectionItem(s.name(), s.icon, s == open, { onSelect(s) }, count = s.count(rows, kept)) } }
+        SectionGroup(SectionTone.PRIMARY) { mediaWith(torrents).forEach { s -> SectionItem(s.name(), s.icon, s == open, { onSelect(s) }, count = s.count(rows, kept, torrents)) } }
         ListsAndTags(rows, open, tag, onSelect, onTag)
     }
 }
@@ -77,15 +90,15 @@ internal fun LibrarySideList(rows: List<TrackedWork>, kept: Map<FeedKind, Int>, 
  * is open beside it, so none is marked.
  */
 @Composable
-internal fun LibraryHome(rows: List<TrackedWork>, kept: Map<FeedKind, Int>, onSelect: (LibrarySection) -> Unit, onTag: (String) -> Unit, continueRow: @Composable () -> Unit) {
+internal fun LibraryHome(rows: List<TrackedWork>, kept: Map<FeedKind, Int>, torrents: Int?, onSelect: (LibrarySection) -> Unit, onTag: (String) -> Unit, continueRow: @Composable () -> Unit) {
     val margin = LocalGridMargin.current
     LibraryColumn(PaddingValues(vertical = Spacing.xs), selectable = false) {
         BoxWithConstraints(Modifier.fillMaxWidth().padding(horizontal = margin)) {
             val columns = (maxWidth / (TileMin * fontGrowth())).toInt().coerceIn(1, 4)
             Column(verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-                mediaSections.chunked(columns).forEach { line ->
+                mediaWith(torrents).chunked(columns).forEach { line ->
                     Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-                        line.forEach { s -> SectionTile(s.name(), s.icon, { onSelect(s) }, Modifier.weight(1f).testTag("library-tile-${s.name}"), s.count(rows, kept)) }
+                        line.forEach { s -> SectionTile(s.name(), s.icon, { onSelect(s) }, Modifier.weight(1f).testTag("library-tile-${s.name}"), s.count(rows, kept, torrents)) }
                         repeat(columns - line.size) { Spacer(Modifier.weight(1f)) }
                     }
                 }

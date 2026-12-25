@@ -48,6 +48,16 @@ val fetchWireproxy = wireproxyAbis.map { (abi, release) ->
     }
 }
 
+// why: ADR 0028, the torrent engine's native library per ABI
+val fetchJlibtorrent = Jlibtorrent.ANDROID.map { (abi, artifact) ->
+    tasks.register<FetchArchive>("fetchJlibtorrent-$abi") {
+        url = artifact.url
+        sha256 = artifact.sha256
+        entries = mapOf("lib/$abi/libjlibtorrent.so" to "$abi/libjlibtorrent.so")
+        into = layout.buildDirectory.dir("generated/jlibtorrent/$abi")
+    }
+}
+
 // why: CI signs with the release key from its secrets (TYBA_APK_KS, TYBA_APK_PASS, TYBA_APK_ALIAS); a local release build
 // falls back to the debug key, so it installs for a test but never passes for a published APK
 // why: a provider keeps the signing secrets and host home unread until a release build needs them
@@ -81,6 +91,8 @@ android {
         release {
             isMinifyEnabled = true
             isShrinkResources = true
+            // why: naming a file drops the default rules, so they are named too
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
         }
     }
     // why: AGP turns on Compose Preview with the Compose plugin and its generate<Variant>ComposePreviewRunfiles task refuses to
@@ -125,7 +137,7 @@ androidComponents {
                 }
             }
         }
-        fetchWireproxy.forEach { variant.sources.jniLibs?.addGeneratedSourceDirectory(it, FetchArchive::into) }
+        (fetchWireproxy + fetchJlibtorrent).forEach { variant.sources.jniLibs?.addGeneratedSourceDirectory(it, FetchArchive::into) }
         // why: each split APK needs its own code, and a device-specific APK may replace the universal one of the same release
         variant.outputs.forEach { out ->
             val abi = out.filters.firstOrNull { it.filterType == com.android.build.api.variant.FilterConfiguration.FilterType.ABI }?.identifier

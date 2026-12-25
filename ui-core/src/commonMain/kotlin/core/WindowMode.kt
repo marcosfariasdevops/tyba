@@ -22,8 +22,14 @@ interface WindowMode {
     fun exitPictureInPicture() {}
 }
 
+/** The widest a [Screenshots.picture] is, in pixels. */
+const val PICTURE_WIDTH: Int = 640
+
 /** Saves the current video frame. */
 fun interface Screenshots {
     /** Where the file went (shown to the user), or null on failure. */
     suspend fun save(): String?
+
+    /** The frame as a small JPEG, no wider than [PICTURE_WIDTH], for the app itself; null when there is none. */
+    suspend fun picture(): ByteArray? = null
 }

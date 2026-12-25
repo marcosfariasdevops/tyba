@@ -291,8 +291,8 @@ sealed interface VolumeDialog {
     data object Restore : VolumeDialog
 }
 
-/** What the page does for a volume: queue its download, open a dialog, delete an own volume. */
-class VolumeActions(val download: (Volume) -> Unit, val show: (VolumeDialog) -> Unit, val delete: (CustomVolume) -> Unit)
+/** What the page does for a volume: queue its download, open a dialog, delete an own volume. No [show]: the volumes are not the person's to arrange. */
+class VolumeActions(val download: (Volume) -> Unit, val show: ((VolumeDialog) -> Unit)?, val delete: (CustomVolume) -> Unit)
 
 private fun volumeCoverRef(c: CustomVolume): String = "${c.seriesId}#volume:${c.id}"
 
@@ -389,7 +389,8 @@ private fun VolumeShelf(b: SeriesBody, st: ShelfState, layout: GridLayout, actio
         ) {
             items(st.volumes, key = { it.id }, contentType = { "volume" }) { VolumeBook(b, st, it, cover, actions) }
             // why: a volume of the user's takes the place of the source's own, so the menus alone offer it there
-            if (actions != null && st.groupsKnown && st.sourceGroups == null) item(key = "volume-new", contentType = "volume") { NewVolumeTile(b.words, cover, st.selected.isEmpty()) { actions.show(VolumeDialog.Create()) } }
+            val show = actions?.show
+            if (show != null && st.groupsKnown && st.sourceGroups == null) item(key = "volume-new", contentType = "volume") { NewVolumeTile(b.words, cover, st.selected.isEmpty()) { show(VolumeDialog.Create()) } }
         }
     }
 }
@@ -589,20 +590,21 @@ internal fun VolumeMenuItems(b: SeriesBody, st: ShelfState, v: ShelfVolume, acti
     // why: until every chapter is walked the volumes are provisional, and an action on one would act on the wrong volume
     if (actions == null || st.walk == ShelfWalk.WALKING) return
     item(stringResource(b.words.download), Icons.Default.Download, "volume-download") { actions.download(v.volume) }
+    val show = actions.show ?: return
     val custom = v.custom
     if (custom != null) {
         if (!b.blurred()) {
-            item(stringResource(CoreRes.string.series_volume_rename), Icons.Default.Edit, "volume-rename") { actions.show(VolumeDialog.Rename(custom)) }
-            item(stringResource(b.words.changeEntries), Icons.Default.Tune, "volume-change-entries") { actions.show(VolumeDialog.Edit(custom)) }
+            item(stringResource(CoreRes.string.series_volume_rename), Icons.Default.Edit, "volume-rename") { show(VolumeDialog.Rename(custom)) }
+            item(stringResource(b.words.changeEntries), Icons.Default.Tune, "volume-change-entries") { show(VolumeDialog.Edit(custom)) }
         }
         item(stringResource(CoreRes.string.series_volume_change_cover), Icons.Default.Image, "volume-change-cover", pickCover)
         item(stringResource(b.words.delete), Icons.Default.Delete, "volume-delete") { actions.delete(custom) }
     }
     VolumeMenuItem(stringResource(CoreRes.string.series_organize), Icons.Outlined.Folder, "volume-organize", st.groupsKnown) {
         dismiss()
-        actions.show(VolumeDialog.Organize)
+        show(VolumeDialog.Organize)
     }
-    item(stringResource(b.words.new), Icons.Default.Add, "volume-menu-new") { actions.show(VolumeDialog.Create()) }
+    item(stringResource(b.words.new), Icons.Default.Add, "volume-menu-new") { show(VolumeDialog.Create()) }
 }
 
 @Composable
@@ -640,8 +642,8 @@ internal fun languagesSection(entry: EntryTranslations, source: String, comic: B
     null
 }
 
-/** What the page does with the picked entries: mark them finished or not, queue their download, open the Move dialog, pick every row shown. */
-class SelectionActions(val finish: (Boolean) -> Unit, val download: () -> Unit, val move: () -> Unit, val all: () -> Unit)
+/** What the page does with the picked entries: mark them finished or not, queue their [download] and open the Move dialog ([move]), each null on a work that has none, and pick every row shown. */
+class SelectionActions(val finish: (Boolean) -> Unit, val download: (() -> Unit)?, val move: (() -> Unit)?, val all: () -> Unit)
 
 /** The bar of a selection of chapters: Material's contextual top bar, with a close button, the batch actions and, in the menu, the rarer ones. */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -652,8 +654,8 @@ fun ChapterSelectionBar(words: ShelfWords, count: Int, onClear: () -> Unit, acti
     navigationIcon = { IconAction(Icons.Default.Close, stringResource(CoreRes.string.series_selection_clear), onClear) },
     actions = {
         IconAction(Icons.Default.DoneAll, stringResource(words.markFinished), { actions.finish(true) })
-        IconAction(Icons.Default.Download, stringResource(CoreRes.string.dlmenu_download), actions.download)
-        IconAction(Icons.AutoMirrored.Filled.DriveFileMove, stringResource(words.move), actions.move)
+        actions.download?.let { IconAction(Icons.Default.Download, stringResource(CoreRes.string.dlmenu_download), it) }
+        actions.move?.let { IconAction(Icons.AutoMirrored.Filled.DriveFileMove, stringResource(words.move), it) }
         OverflowAction { close ->
             OverflowItem(stringResource(words.markUnfinished), Icons.Default.RemoveDone) {
                 close()

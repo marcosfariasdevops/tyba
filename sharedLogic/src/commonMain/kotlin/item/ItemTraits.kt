@@ -1,6 +1,7 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.item
 
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.torrent.TORRENT_SOURCE
 
 /** Where an item opens: the player for time-based content, the reader for pages (docs/reader.md), the book reader for text (docs/reader.md). */
 public enum class OpensIn { PLAYER, READER, BOOK }
@@ -55,6 +56,9 @@ public val ContentType.seeksByTime: Boolean get() = resumes && measure == Measur
 
 /** Whether an item of this type can be saved for offline use. A comic chapter downloads as a folder of pages (ADR 0010), an audiobook as a folder of chapters (docs/library.md). */
 public val ContentType.downloadable: Boolean get() = traits().downloadable
+
+/** Whether a download of this item comes in one form, with no audio alone to pick: pages, text, audio already, or the file of a torrent as it is (docs/torrents.md). */
+public val PlayItem.oneFormat: Boolean get() = type.readable || type.downloadsChapters || source == TORRENT_SOURCE
 
 /** Whether a download of this type is a folder of every part's stream rather than the item's own stream: audiobooks (docs/library.md). */
 public val ContentType.downloadsChapters: Boolean get() = this == ContentType.AUDIOBOOK

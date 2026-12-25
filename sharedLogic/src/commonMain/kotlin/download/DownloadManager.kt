@@ -30,6 +30,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.archivable
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.downloadable
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.downloadsChapters
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.oneFormat
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.paged
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.readable
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.toDownloadEntry
@@ -52,6 +53,10 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.stream.StreamRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.RelayContext
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SourceRelay
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.ThisDevice
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.torrent.TORRENT_SOURCE
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.torrent.TorrentDownloads
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.torrent.TorrentNobodyException
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.torrent.TorrentNotNowException
 import io.ktor.client.HttpClient
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
@@ -99,6 +104,7 @@ public class DownloadManager(
     private val seriesRepository: SeriesRepository,
     private val thisDevice: ThisDevice,
     private val workReader: WorkReaderSettings,
+    private val torrents: TorrentDownloads,
     /** [Clock][io.gitlab.marcosfariasdev.tyba.sharedlogic.core.Clock]. */
     private val clock: () -> Long,
     private val host: DownloadHost,
@@ -139,12 +145,16 @@ public class DownloadManager(
     public suspend fun freeBytes(): Long? = host.freeBytes(currentLocation().path.toPath())
 
     /**
-     * True while a row runs or is queued, also waiting for its retry, but not an archive waiting for Wi-Fi (that one starts on a
-     * network change, which makes it RUNNING); keeps the Android worker, and its notification, alive.
+     * True while a row runs or is queued, also waiting for its retry, but not one waiting for its network ([held]; it starts on a
+     * network change, which makes it RUNNING), and while a finished torrent is shared; keeps the Android worker, and its notification, alive.
      */
-    public fun pending(): Flow<Boolean> = combine(dao.observeActive().distinctUntilChanged(), prefs.pref(ArchiveWifiOnlyPref)) { rows, wifiOnly ->
-        rows.any { it.status == DownloadStatus.RUNNING || (it.status == DownloadStatus.QUEUED && !(it.kind == DownloadKind.ARCHIVE && wifiOnly && !host.unmetered())) }
+    public fun pending(): Flow<Boolean> = combine(dao.observeActive().distinctUntilChanged(), prefs.pref(ArchiveWifiOnlyPref), torrents.ready, torrents.busy) { rows, wifiOnly, torrentsReady, _ ->
+        // why: read now, since a download that is done and its sharing are told of apart, and the worker ends at the first false
+        torrents.isBusy || rows.any { it.status == DownloadStatus.RUNNING || !held(it.source, it.kind, wifiOnly, torrentsReady) }
     }.distinctUntilChanged()
+
+    /** Whether a queued row waits for the network: an archive for Wi-Fi, a torrent for one it may use, or to be turned on. */
+    private fun held(source: String, kind: DownloadKind, wifiOnly: Boolean, torrentsReady: Boolean) = (kind == DownloadKind.ARCHIVE && wifiOnly && !host.unmetered()) || (source == TORRENT_SOURCE && !torrentsReady)
 
     /** True while at least one download runs (004.5 keeps an Android foreground worker alive on it). */
     public val busy: StateFlow<Boolean> get() = _busy
@@ -159,8 +169,7 @@ public class DownloadManager(
     public suspend fun download(item: PlayItem, audioOnly: Boolean? = null, keepsFormat: Boolean = false) {
         if (!item.type.downloadable || item.kind == ItemKind.SERIES) return
         prefs.restoreRemovedDownload(downloadKey(item.source, item.itemId))
-        // why: pages and an audiobook's chapters come in one format only
-        val picked = audioOnly?.takeUnless { item.type.readable || item.type.downloadsChapters }
+        val picked = audioOnly?.takeUnless { item.oneFormat }
         val e = dao.get(item.source, item.itemId)
         when {
             e == null -> dao.upsert(item.toDownloadEntry(DownloadKind.MANUAL, picked == true, defaultHeight(), clock()))
@@ -246,9 +255,9 @@ public class DownloadManager(
     /** The DONE rows among [rows] whose item's history row is finished. */
     public suspend fun readRows(rows: List<DownloadEntry>): List<DownloadEntry> = rows.filter { it.status == DownloadStatus.DONE && db.history().get(it.source, it.itemId)?.finished == true }
 
-    /** Archive download (30 s rule, always-archive): no-op for live, when a row exists, when the item was removed or when a rule says never (ADR 0010). Works with the toggle off. */
+    /** Archive download (30 s rule, always-archive): no-op for live, for a torrent, which is only fetched when it is asked for, when a row exists, when the item was removed or when a rule says never (ADR 0010). Works with the toggle off. */
     public suspend fun archive(item: PlayItem, height: Int?, audioOnly: Boolean) {
-        if (!item.type.archivable || item.kind == ItemKind.SERIES || dao.get(item.source, item.itemId) != null) return
+        if (!item.type.archivable || item.source == TORRENT_SOURCE || item.kind == ItemKind.SERIES || dao.get(item.source, item.itemId) != null) return
         val key = downloadKey(item.source, item.itemId)
         if (prefs.prefValue(RemovedDownloadsPref).any { it.key == key }) return
         val plan = streamRepository.archivePlan(item, height, audioOnly) ?: return
@@ -290,6 +299,7 @@ public class DownloadManager(
         if (keepFinished && e.status == DownloadStatus.DONE) return null
         store.deleteFiles(e, fileBase(e))
         dao.delete(source, itemId)
+        if (source == TORRENT_SOURCE) torrents.forget(itemId)
         return RemovedDownload(source, itemId, e.title, e.creatorName, clock())
     }
 
@@ -354,6 +364,7 @@ public class DownloadManager(
             }
             launch { db.feed().observeAlwaysArchive().collect { queueAlwaysArchive(it) } }
             launch { followReading() }
+            launch { torrents.ready.collect { kick() } }
             while (true) {
                 while (true) {
                     val e = claim(MAX_PARALLEL_DOWNLOADS) ?: break
@@ -392,9 +403,10 @@ public class DownloadManager(
     private suspend fun claim(limit: Int?): DownloadEntry? = lock.withLock {
         if (moving || (limit != null && running.size >= limit)) return null
         val wifiOnly = prefs.pref(ArchiveWifiOnlyPref).first()
+        val torrentsReady = torrents.ready.first()
         val now = clock()
         for (e in dao.runnable(now)) {
-            if (e.key in running || (e.kind == DownloadKind.ARCHIVE && wifiOnly && !host.unmetered())) continue
+            if (e.key in running || held(e.source, e.kind, wifiOnly, torrentsReady)) continue
             if (dao.markRunning(e.source, e.itemId) != 1) continue
             running[e.key] = null
             return e.copy(status = DownloadStatus.RUNNING)
@@ -432,6 +444,7 @@ public class DownloadManager(
             if (e.type.paged) return processChapter(e, dir, base)
             if (e.type == ContentType.BOOK) return processBook(e, dir, base)
             if (e.type.downloadsChapters) return processAudiobook(e, dir, base)
+            if (e.source == TORRENT_SOURCE) return processTorrent(e, dir, base)
             val (detail, streams) = resolve(e.toPlayItem())
             val choice = chooseDownload(
                 streams,
@@ -445,16 +458,9 @@ public class DownloadManager(
                 dao.failIfRunning(e.source, e.itemId, MAX_RETRIES + 1, UNAVAILABLE_ERROR)
                 return
             }
-            var lastReport = 0L
-            fun report(done: Long, total: Long?) {
-                val now = clock()
-                if (now - lastReport < PROGRESS_EVERY_MILLIS) return
-                lastReport = now
-                scope.launch { dao.setProgress(e.source, e.itemId, done, total) }
-            }
             val relay = sourceRelay.proxyFor(e.source)
             // why: the manifest fetcher may dial outside the app's clients (ffmpeg), so it reads the relay from the context
-            val art = withContext(RelayContext(relay)) { fetcher.fetch(choice, streams, e.audioOnly, dir, base, systemLanguage(), relay?.http ?: http, ::report) }
+            val art = withContext(RelayContext(relay)) { fetcher.fetch(choice, streams, e.audioOnly, dir, base, systemLanguage(), relay?.http ?: http, reporter(e)) }
             val file = art.file
             // why: one conditional write, so a pause between a read and the write cannot be overwritten with DONE
             if (dao.completeIfRunning(e.source, e.itemId, file.toString(), file.size(), clock(), encodeDetail(detail), encodeSubtitles(art.subtitles)) == 0) {
@@ -475,6 +481,32 @@ public class DownloadManager(
         }
     }
 
+    /** Writes the progress of [e] to its row, twice a second at most. */
+    private fun reporter(e: DownloadEntry): (Long, Long?) -> Unit {
+        var last = 0L
+        return { done, total ->
+            val now = clock()
+            if (now - last >= PROGRESS_EVERY_MILLIS) {
+                last = now
+                scope.launch { dao.setProgress(e.source, e.itemId, done, total) }
+            }
+        }
+    }
+
+    private suspend fun processTorrent(e: DownloadEntry, dir: Path, base: String) {
+        try {
+            val there = torrents.fetch(e.itemId, e.url, dir, base, reporter(e)) { got ->
+                val done = dao.completeIfRunning(e.source, e.itemId, got.file.toString(), got.size, clock(), null, encodeSubtitles(got.subtitles)) != 0
+                if (done) store.deleteReplaced(e, got.file, got.subtitles)
+                done
+            }
+            if (!there) dao.failIfRunning(e.source, e.itemId, MAX_RETRIES + 1, UNAVAILABLE_ERROR)
+        } catch (_: TorrentNotNowException) {
+            // why: nothing failed, so the row waits for its network with the attempts it had
+            dao.requeueIfRunning(e.source, e.itemId, e.attempts, 0)
+        }
+    }
+
     private suspend fun recordFailedAttempt(e: DownloadEntry, t: Throwable) {
         val row = dao.get(e.source, e.itemId)?.takeIf { it.status == DownloadStatus.RUNNING } ?: return
         val attempts = row.attempts + 1
@@ -482,7 +514,7 @@ public class DownloadManager(
         if (next == DownloadStatus.QUEUED) {
             dao.requeueIfRunning(e.source, e.itemId, attempts, clock() + retryDelayMillis(attempts))
         } else {
-            dao.failIfRunning(e.source, e.itemId, attempts, t.message ?: t::class.simpleName)
+            dao.failIfRunning(e.source, e.itemId, attempts, if (t is TorrentNobodyException) NOBODY_ERROR else t.message ?: t::class.simpleName)
         }
     }
 

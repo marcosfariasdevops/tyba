@@ -377,7 +377,9 @@ class MpvEngine internal constructor(
                 if (t.type == "video" || t.type == "audio") {
                     trace(
                         "track ${t.type} id=${t.id} h=${t.height} w=${prop("track-list/$i/demux-w")} bps=${t.bitsPerSecond} " +
-                            "codec=${prop("track-list/$i/codec")} lang=${t.lang} title=${t.title}",
+                            "codec=${prop("track-list/$i/codec")} lang=${t.lang}" +
+                            // why: a file served by the app can be from a torrent, whose names stay out of logs (ADR 0028)
+                            if (src.servedBy == null) " title=${t.title}" else "",
                     )
                 }
             }

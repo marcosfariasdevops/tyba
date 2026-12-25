@@ -1,5 +1,7 @@
 <resources>
     <string name="download_channel">下载</string>
+    <string name="sharing_notification">正在分享种子</string>
+    <string name="sharing_notification_stop">停止分享</string>
     <string name="download_notification_one">正在下载 %1$s</string>
     <string name="uploads_channel">新上传</string>
     <string name="scan_hint">将相机对准配对二维码</string>

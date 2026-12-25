@@ -208,6 +208,7 @@ public fun samplePref(p: Pref<*>): Any = samples[p.key] ?: when {
         is Int -> d + 3
         is Long -> d + 7
         is Float -> 1.5f
+        is Double -> d + 0.5
         is Set<*> -> setOf("a.example")
         is List<*> -> listOf("a query")
         else -> null

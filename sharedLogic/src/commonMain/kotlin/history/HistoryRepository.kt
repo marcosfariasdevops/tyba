@@ -35,12 +35,14 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.medialink.MediaLinkRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.medialink.mediaLinks
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.medialink.page
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.medialink.shareHistoryWithCopies
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.seriesChoicesOf
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.queue.played
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefStore
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.read
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncService
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.ThisDevice
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.withoutSyncDeletes
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.torrent.TORRENT_SOURCE
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.TrackingRepository
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
@@ -362,13 +364,18 @@ public class RoomHistoryRepository(
         db.history().deleteAll()
         db.partProgress().deleteAll()
         db.watchSessions().deleteAll()
+        forgetTorrents()
     }
 
     override suspend fun clear(source: String) {
         db.history().deleteForSource(source)
         db.partProgress().deleteForSource(source)
         db.watchSessions().deleteForSource(source)
+        if (source == TORRENT_SOURCE) forgetTorrents()
     }
+
+    // why: the key of a choice names its torrent, and what names a torrent goes with the history (docs/torrents.md)
+    private suspend fun forgetTorrents() = db.settings().deletePrefix(seriesChoicesOf(TORRENT_SOURCE))
 
     override suspend fun prune(nowMillis: Long): Int {
         val global = prefs.prefValue(HistoryKeepPref)
