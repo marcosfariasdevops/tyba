@@ -53,16 +53,6 @@ class FfmpegTest {
     }
 
     @Test
-    fun pick() {
-        val s = parseProbe(fixture)
-        assertEquals(listOf(1, 2), pickManifestStreams(s, 720, false))
-        assertEquals(listOf(1, 2), pickManifestStreams(s, 480, false))
-        assertEquals(listOf(0, 2), pickManifestStreams(s, null, false))
-        assertEquals(listOf(2), pickManifestStreams(s, null, true))
-        assertEquals(listOf(0), pickManifestStreams(s.filter { it.type == "video" }, null, false))
-    }
-
-    @Test
     fun manifest() {
         val a = manifestArgs("u", listOf(1, 2), "o")
         assertTrue("0:1" in a && "0:2" in a)

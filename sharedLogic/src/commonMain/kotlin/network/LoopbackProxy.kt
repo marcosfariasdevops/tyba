@@ -64,17 +64,24 @@ internal sealed interface ProxyStep {
 }
 
 internal const val CONNECTION_ESTABLISHED = "HTTP/1.1 200 Connection established\r\n\r\n"
-private const val AUTH_REQUIRED = "HTTP/1.1 407 Proxy Authentication Required\r\nProxy-Authenticate: Basic realm=\"tyba\"\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"
 private const val FORBIDDEN = "HTTP/1.1 403 Forbidden\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"
 
 private const val UNESCAPED = "\"<>[\\]^`{|}"
 private const val HEX = 16
+private val RANGE_START = Regex("""^bytes=(\d+)-""")
 private val BARE_PERCENT = Regex("%(?![0-9A-Fa-f]{2})")
 
 /** The absolute URI [target] with what [parseUri] does not take after its host escaped: a player asks for an address of a playlist as it is written there. */
 private fun escaped(target: String): String {
     val path = target.indexOf('/', target.indexOf("://") + "://".length).let { if (it < 0) target.length else it }
     return target.take(path) + target.drop(path).replace(BARE_PERCENT, "%25").map { if (it in UNESCAPED) "%" + it.code.toString(HEX).uppercase() else it.toString() }.joinToString("")
+}
+
+// why: FFmpeg takes the start of its range from the answer, and when a 407 names none it gives the segment up instead of sending the password
+private fun authRequired(headers: List<String>): String {
+    val start = headers.firstOrNull { it.name() == "range" }?.let { RANGE_START.find(it.substringAfter(':').trim()) }?.groupValues?.get(1)
+    val range = if (start == null) "" else "Content-Range: bytes $start-$start\r\n"
+    return "HTTP/1.1 407 Proxy Authentication Required\r\nProxy-Authenticate: Basic realm=\"tyba\"\r\n${range}Content-Length: 0\r\nConnection: close\r\n\r\n"
 }
 
 private fun String.name() = substringBefore(':').trim().lowercase()
@@ -84,7 +91,7 @@ internal fun proxyStep(head: String, authorization: String, allowHost: (String) 
     val lines = head.split("\r\n")
     val (method, target, version) = lines[0].split(" ").takeIf { it.size == 3 } ?: return ProxyStep.Drop
     val headers = lines.drop(1).filter { it.isNotEmpty() }
-    if (headers.none { it.name() == "proxy-authorization" && it.substringAfter(':').trim() == authorization }) return ProxyStep.Refuse(AUTH_REQUIRED)
+    if (headers.none { it.name() == "proxy-authorization" && it.substringAfter(':').trim() == authorization }) return ProxyStep.Refuse(authRequired(headers))
     val connect = method == "CONNECT"
     val uri = if (connect) null else (parseUri(target) ?: parseUri(escaped(target)))?.takeIf { it.scheme.equals("http", ignoreCase = true) && !it.host.isNullOrEmpty() }
     val endpoint = when {
