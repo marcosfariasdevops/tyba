@@ -17,6 +17,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.errorText
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.history.HistoryRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.ItemActions
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.reader.OpenedChapter
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.reader.PagesUnsupported
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.reader.ReadingModePref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.reader.SkipReadPref
@@ -46,7 +47,8 @@ import kotlinx.coroutines.launch
 
 /** What opening a chapter came to. */
 sealed interface ChapterLoad {
-    data object Loading : ChapterLoad
+    /** [percent] is how much of the chapter is here, for one that comes whole before it opens. */
+    data class Loading(val percent: Int? = null) : ChapterLoad
 
     /** [mayKeep] is false where its publisher forbids that a copy of a page stays, and until that is known. */
     data class Ready(val pages: Pages, val start: Int, val mayKeep: Boolean = false) : ChapterLoad
@@ -71,7 +73,7 @@ data class ReaderOpen(val chapter: PlayItem, val startPage: Int?)
  */
 @Immutable
 data class ReaderUiState(
-    val load: ChapterLoad = ChapterLoad.Loading,
+    val load: ChapterLoad = ChapterLoad.Loading(),
     val series: Series? = null,
     val mode: ReadingMode? = null,
     val around: Around = Around(),
@@ -112,8 +114,9 @@ class ReaderViewModel(
     /** What the chapter's Info does. */
     val info: ReaderInfoEvents = ReaderInfoEvents(linkTrust.events(), itemActions.menuEvents()) { viewModelScope.launch { prefs.set(SfwModePref, false) } }
 
-    private val load = MutableStateFlow<ChapterLoad>(ChapterLoad.Loading)
+    private val load = MutableStateFlow<ChapterLoad>(ChapterLoad.Loading())
     private var loading: Job? = null
+    private var opened: OpenedChapter? = null
     private val work = MutableStateFlow<Series?>(null)
     private val seen = MutableStateFlow<Int?>(null)
 
@@ -205,10 +208,14 @@ class ReaderViewModel(
 
     private fun loadPages() {
         loading?.cancel()
-        load.value = ChapterLoad.Loading
+        load.value = ChapterLoad.Loading()
         loading = viewModelScope.launch {
             load.value = runCatchingExceptions {
-                ChapterLoad.Ready(series.chapterPages(chapter.source, chapter.itemId), startPage ?: history.resumePage(chapter))
+                val start = startPage ?: history.resumePage(chapter)
+                val open = series.openChapter(chapter.source, chapter.itemId) { done, total -> load.value = ChapterLoad.Loading(percentOf(done, total)) }
+                opened?.close()
+                opened = open
+                ChapterLoad.Ready(open.pages, start)
             }.getOrElse { e ->
                 if (e is PagesUnsupported) ChapterLoad.Unsupported else ChapterLoad.Failed(e.errorText(), watchLoadFailure(e), e)
             }
@@ -217,6 +224,14 @@ class ReaderViewModel(
             load.update { if (it is ChapterLoad.Ready) it.copy(mayKeep = keep) else it }
         }
     }
+
+    override fun onCleared() {
+        val left = opened ?: return
+        // why: a chapter of a comic file is a folder of pages to delete
+        background.launch { left.close() }
+    }
+
+    private fun percentOf(done: Long, total: Long): Int? = if (total > 0) (done * 100 / total).toInt().coerceIn(0, 100) else null
 
     private suspend fun record(page: Int) {
         val count = (load.value as? ChapterLoad.Ready)?.pages?.images?.size ?: return

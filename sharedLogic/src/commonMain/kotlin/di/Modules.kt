@@ -61,6 +61,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.playlists.PlaylistRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.playlists.RoomPlaylistRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.queue.QueueRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.queue.RoomQueueRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.reader.ComicArchives
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.reader.readerModule
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.series.RoomSeriesRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.series.SeriesFeed
@@ -180,7 +181,8 @@ public val repositoryModule: Module get() = module {
     single { InboxRecorder(get()) }
     single<InboxRepository> { RoomInboxRepository(get(), get(), get(), get(BackgroundScope), get(DefaultDispatcher), get(Clock)) }
     single { SeriesFeed(get(), get(Clock), get(), get(), get(), get(), get()) }
-    single<SeriesRepository> { RoomSeriesRepository(get(), get(Clock), get(), get(), get(), get(), get(), get(), get(), get()) }
+    single { ComicArchives(get(CacheDir), get(IoDispatcher), get(Clock)) }
+    single<SeriesRepository> { RoomSeriesRepository(get(), get(Clock), get(), get(), get(), get(), get(), get(), get(), get(), get()) }
     single<MediaLinkRepository> { RoomMediaLinkRepository(get(), get(Clock), get(), get(), get(), get(), get(), get(), get(DefaultDispatcher)) }
     single<BackupRepository> { RoomBackupRepository(get(), get(Clock), get(), get(), get(), get(), get(DefaultDispatcher), get()) }
     single { RefreshState() }

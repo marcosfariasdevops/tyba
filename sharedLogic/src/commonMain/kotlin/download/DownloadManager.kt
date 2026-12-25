@@ -7,6 +7,7 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Detail
 import io.gitlab.marcosfariasdev.tyba.extensionapi.EntryRef
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ItemKind
+import io.gitlab.marcosfariasdev.tyba.extensionapi.PageImage
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Pages
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Streams
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.BookRejected
@@ -41,9 +42,13 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.fromSource
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.pickAudio
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.playbackPrefs
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.seriesKey
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.reader.COMIC_ARCHIVE
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.reader.ComicLimits
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.reader.ComicRejected
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.reader.PagesUnsupported
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.reader.SkipReadPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.reader.WorkReaderSettings
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.reader.unpackComic
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.series.EntriesAhead
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.series.SectionWalk
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.series.SeriesRepository
@@ -484,7 +489,7 @@ public class DownloadManager(
         }
     }
 
-    /** Saves [from], whatever its type, as one file. */
+    /** Saves [from] as one file, or a comic's as the chapter it holds. */
     private suspend fun processFile(e: DownloadEntry, from: SourceFile, dir: Path, base: String) {
         if (!from.mayBeKept) {
             store.deletePartials(base)
@@ -495,9 +500,12 @@ public class DownloadManager(
         val size = totalFile(part)
         // why: another size is another file (a different quality, or one that took its place), so what is there is not its start
         if (!size.isFile() || size.readText() != from.size.toString()) part.deleteQuietly()
+        val comic = e.type.paged && from.extension == COMIC_ARCHIVE
+        if (comic && refused(e, base) { ComicLimits().checkFile(from.size) }) return
         size.writeText(from.size.toString())
         val report = reporter(e)
         from.save(part) { done -> report(done, from.size) }
+        if (comic) return keepComic(e, part, dir, base)
         size.deleteQuietly()
         val file = dir / "$base.${from.extension}"
         check(part.renameOver(file)) { "cannot move ${part.name} to ${file.name}" }
@@ -508,6 +516,30 @@ public class DownloadManager(
         }
         store.deleteReplaced(e, file)
         if (e.kind == DownloadKind.ARCHIVE) evictArchive(skip = e.key)
+    }
+
+    /** Unpacks the comic [archive] into the same folder a chapter fetched page by page gets. */
+    private suspend fun keepComic(e: DownloadEntry, archive: Path, dir: Path, base: String) {
+        val temp = chapterTempDir(dir, base)
+        // why: a page is not renamed when it is whole, so what an attempt that ended halfway left says nothing
+        temp.deleteTree()
+        temp.mkdirs()
+        var names = emptyList<String>()
+        if (refused(e, base) { names = unpackComic(archive, temp) }) return
+        writeChapterIndex(temp, names.map { PageImage(it) }, names)
+        archive.deleteQuietly()
+        totalFile(archive).deleteQuietly()
+        keepChapter(e, temp, dir, base, names)
+    }
+
+    /** Whether [check] refused the comic of [e]: another try would not help, so the row fails and nothing of it stays. */
+    private suspend fun refused(e: DownloadEntry, base: String, check: suspend () -> Unit): Boolean = try {
+        check()
+        false
+    } catch (r: ComicRejected) {
+        store.deletePartials(base)
+        dao.failIfRunning(e.source, e.itemId, MAX_RETRIES + 1, r.message ?: UNAVAILABLE_ERROR)
+        true
     }
 
     private suspend fun recordFailedAttempt(e: DownloadEntry, t: Throwable) {
@@ -542,6 +574,11 @@ public class DownloadManager(
         val relay = sourceRelay.proxyFor(e.source)
         val names = fetchChapter(relay?.http ?: http, pages, temp, { sourceCalls.picture(e.source, it) }) { done -> dao.setPages(e.source, e.itemId, done, count) }
         writeChapterIndex(temp, pages.images, names)
+        keepChapter(e, temp, dir, base, names)
+    }
+
+    /** Makes the folder [temp], with every page of [names] in it, the finished chapter of [e]. */
+    private suspend fun keepChapter(e: DownloadEntry, temp: Path, dir: Path, base: String, names: List<String>) {
         if (dao.get(e.source, e.itemId)?.status != DownloadStatus.RUNNING) {
             temp.deleteTree()
             return
@@ -551,7 +588,7 @@ public class DownloadManager(
         check(temp.renameOver(folder)) { "cannot move ${temp.name} to ${folder.name}" }
         val size = names.sumOf { (folder / it).size() }
         // why: a pause after the check above still wins, and then the folder is not a download
-        if (dao.completeChapterIfRunning(e.source, e.itemId, folder.toString(), size, count, clock()) == 0) folder.deleteTree() else store.deleteReplaced(e, folder)
+        if (dao.completeChapterIfRunning(e.source, e.itemId, folder.toString(), size, names.size, clock()) == 0) folder.deleteTree() else store.deleteReplaced(e, folder)
     }
 
     // why: chapters go to `<base>.audiobook.part`, one file each, and the folder is renamed only when all are there, so a half book never looks finished (ADR 0010 and docs/library.md)

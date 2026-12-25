@@ -19,8 +19,10 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ExtensionRuntime
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.SourceErrorKind
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.SourceFile
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.effectiveRating
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.unreadFormat
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.FileServer
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.ResolvedMedia
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.reader.COMIC_ARCHIVE
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.reader.PagesUnsupported
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
@@ -57,6 +59,7 @@ private val PLAYED = setOf(ContentType.VIDEO, ContentType.MUSIC, ContentType.AUD
 private val VIDEO_FILES = setOf("mp4", "m4v", "mkv", "webm", "mov", "avi", "ts", "m2ts", "mpg", "mpeg", "wmv", "flv", "3gp", "ogv")
 private val AUDIO_FILES = setOf("mp3", "m4a", "flac", "ogg", "oga", "opus", "wav", "aac", "wma", "aiff", "ape", "mka")
 private val BOOK_FILES = setOf("epub", "fb2", "md", "txt")
+private val UNREAD_FILES = setOf("cbr", "cb7", "cbt", "pdf")
 private val OPENED_FILES = VIDEO_FILES + AUDIO_FILES + BOOK_FILES + "m4b"
 
 /** A channel or a message is not there for this account any more, or was never chosen. */
@@ -176,13 +179,14 @@ private class TelegramRuntime(private val telegram: Telegram, private val picks:
     suspend fun file(id: String, height: Int?, audioOnly: Boolean, files: TelegramFiles): SourceFile? {
         val (pick, media) = message(id)
         val type = media.typeIn(pick.content)
-        // why: a chapter is saved page by page, which asks nothing of its channel
-        if (type == ContentType.COMIC && !media.canBeSaved) return Forbidden(media.detail(pick))
-        if (type !in PLAYED && type != ContentType.BOOK) return null
+        // why: an album is saved page by page, which asks nothing of its channel
+        if (media.kind == TelegramMediaKind.PICTURE) return if (media.canBeSaved) null else Forbidden(media.detail(pick))
+        if (type == null) return null
         val file = media.fileFor(height, audioOnly) ?: return null
         val extension = media.extension.takeIf { file.id == TELEGRAM_SENT_FILE && it in OPENED_FILES } ?: when (type) {
             ContentType.VIDEO -> "mp4"
             ContentType.BOOK -> "epub"
+            ContentType.COMIC -> COMIC_ARCHIVE
             else -> if (media.mimeType == "audio/ogg") "ogg" else "mp3"
         }
         return files.saving(media, file, media.detail(pick), extension)
@@ -262,12 +266,15 @@ private fun TelegramMedia.typeIn(content: TelegramContent): ContentType? {
         kind == TelegramMediaKind.AUDIO || extension == "m4b" || extension in AUDIO_FILES -> sound
         extension in VIDEO_FILES -> ContentType.VIDEO
         extension in BOOK_FILES || mimeType == "application/epub+zip" -> ContentType.BOOK
-        extension == "cbz" || (extension == "zip" && content == TelegramContent.COMICS) -> ContentType.COMIC
+        extension == COMIC_ARCHIVE || mimeType == "application/vnd.comicbook+zip" || (extension == "zip" && content == TelegramContent.COMICS) -> ContentType.COMIC
         mimeType.startsWith("video/") -> ContentType.VIDEO
         mimeType.startsWith("audio/") -> sound
         else -> null
     }
 }
+
+/** Why nothing opens it: a format the app knows and does not read, else no words, and the app says that it is unavailable. */
+private val TelegramMedia.unopenable: String get() = (if (mimeType == "application/pdf") "pdf" else extension).takeIf { it in UNREAD_FILES }?.let(::unreadFormat).orEmpty()
 
 private fun TelegramMedia.detail(pick: TelegramPick) = Detail(toItem(pick), description = caption.ifBlank { null })
 
@@ -285,8 +292,7 @@ internal fun TelegramMedia.toItem(pick: TelegramPick): Item {
         durationSeconds = durationSeconds?.toLong(),
         publishedAtMillis = publishedAtMillis,
         contentRating = if (sensitive) maxOf(rating, effectiveRating(null, Audience.ADULT)) else rating,
-        // why: with no words of its own the app says that it is unavailable, in the person's language
-        unavailable = if (type == null) "" else null,
+        unavailable = if (type == null) unopenable else null,
     )
 }
 

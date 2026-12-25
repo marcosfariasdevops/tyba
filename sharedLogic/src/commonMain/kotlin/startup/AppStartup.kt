@@ -20,6 +20,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.RefreshTrigger
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.groups.GroupRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.history.HistoryRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.playlists.PlaylistRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.reader.ComicArchives
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefStore
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.sealPlainSecrets
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.NetworkVerdict
@@ -94,6 +95,7 @@ public class AppStartup internal constructor(
     private val groups: GroupRepository,
     private val tracking: TrackingRepository,
     private val localBooks: LocalBookRepository,
+    private val comics: ComicArchives,
     private val feed: FeedRepository,
     private val playlists: PlaylistRepository,
     private val backup: BackupRepository,
@@ -136,6 +138,7 @@ public class AppStartup internal constructor(
             attempt { tracking.seedOnce() }
             // why: disk work off the start path, so sync and the first refresh do not wait on it
             launch { attempt { localBooks.prune() } }
+            launch { attempt { comics.prune() } }
             // why: started before the first refresh, which then waits for what the other devices have
             if (attempt { prefs.prefValue(SyncOnPref) == true && networkPolicy.syncNetworkVerdict().first() != NetworkVerdict.NONE } == true) attempt { deviceSync.start() }
             launch { runDeviceSync() }
@@ -212,6 +215,7 @@ public val startupModule: Module get() = module {
             groups = get(),
             tracking = get(),
             localBooks = get(),
+            comics = get(),
             feed = get(),
             playlists = get(),
             backup = get(),

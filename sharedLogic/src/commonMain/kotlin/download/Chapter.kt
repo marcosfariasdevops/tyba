@@ -13,7 +13,7 @@ import okio.Path
 // why: the index also marks a folder as one this app made, so a restored backup's odd path is never deleted or moved (ADR 0010)
 internal const val CHAPTER_INDEX = "pages.json"
 
-private const val IMAGE_EXTENSIONS = "jpg jpeg png webp gif avif jxl bmp heic heif"
+internal val IMAGE_EXTENSIONS: Set<String> = setOf("jpg", "jpeg", "png", "webp", "gif", "avif", "jxl", "bmp", "heic", "heif")
 
 @Serializable
 internal data class ChapterPage(
@@ -38,7 +38,7 @@ internal fun readChapterIndex(dir: Path): ChapterIndex? = readStoredOrNull { ind
 internal fun pageFileName(index: Int, count: Int, url: String): String {
     val width = maxOf(3, count.toString().length)
     val ext = url.substringBefore('#').substringBefore('?').substringAfterLast('/').substringAfterLast('.', "").lowercase()
-        .takeIf { it in IMAGE_EXTENSIONS.split(' ') } ?: "img"
+        .takeIf { it in IMAGE_EXTENSIONS } ?: "img"
     return "${(index + 1).toString().padStart(width, '0')}.$ext"
 }
 

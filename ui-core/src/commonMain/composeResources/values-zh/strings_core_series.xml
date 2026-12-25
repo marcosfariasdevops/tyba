@@ -7,6 +7,7 @@
     <string name="series_comments">%1$s 条评论</string>
     <string name="series_unavailable">不可用</string>
     <string name="series_unavailable_reason">不可用：%1$s</string>
+    <string name="series_unavailable_format">不可用：应用无法打开 %1$s 文件</string>
     <string name="series_volume_per_group">每组章节数</string>
     <string name="series_season_per_group">每组集数</string>
     <string name="series_group_custom">自定义</string>
