@@ -37,7 +37,7 @@ private const val SERVER = "proof"
 
 /**
  * What `scripts/ios/tunnel-proof.sh` brings: the [config] of its WireGuard server as a file, the address of a media server by a name that only
- * that tunnel knows ([inside]), and the same server's address on this machine ([outside]).
+ * that tunnel knows ([inside]), and the same server by a name that leads to this machine without the tunnel ([outside]).
  */
 internal class TunnelProofServers(val config: String, val inside: String, val outside: String)
 
@@ -94,7 +94,11 @@ private suspend fun TunnelControl.reach(wanted: (TunnelState) -> Boolean) {
     check(wanted(state)) { "the tunnel is $state" }
 }
 
-private suspend fun AppNetwork.sizeOf(server: String, path: String = "/video.mp4"): Int = httpClient().use { it.get(server + path).bodyAsBytes().size }
+private suspend fun AppNetwork.sizeOf(server: String, path: String = "/video.mp4"): Int = httpClient().use {
+    val response = it.get(server + path)
+    check(response.status.value == 200) { "$path gave ${response.status}" }
+    response.bodyAsBytes().size
+}
 
 /** The script stops the WireGuard server; then no request leaves, also not one that could reach its server directly. */
 private suspend fun proveClosed(network: AppNetwork, servers: TunnelProofServers) {

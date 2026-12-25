@@ -172,7 +172,7 @@ private fun start(): AppLock {
     val appLock = AppLock.following(koin.get(), clock, scope, needsSecret = false)
     val cover = SnapshotCover(scope)
     val player = koin.get<IosPlayerPlatform>()
-    PlaybackSession(controller, player, scope).start(koin.get(), koin.get())
+    PlaybackSession(controller, player, scope) { resumeTunnel(koin) }.start(koin.get(), koin.get())
     // why: iOS may start the app, and even ask for its screen, for its downloads alone
     syncHost.onScreen.value = UIApplication.sharedApplication.applicationState != UIApplicationState.UIApplicationStateBackground
     if (!syncHost.onScreen.value) player.away()
@@ -191,7 +191,10 @@ private fun start(): AppLock {
     }
     // why: a start off the screen may be followed by the first screen with no return from the background
     onEvery(UIApplicationDidBecomeActiveNotification) {
-        if (!syncHost.onScreen.value) player.back()
+        if (!syncHost.onScreen.value) {
+            resumeTunnel(koin)
+            player.back()
+        }
         syncHost.onScreen.value = true
     }
     val needed = combine(syncHost.onScreen, controller.engine.state) { onScreen, state -> onScreen || state.playing }

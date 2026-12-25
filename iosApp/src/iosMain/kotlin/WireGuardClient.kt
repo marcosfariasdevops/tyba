@@ -32,7 +32,7 @@ private class ClientLibrary(private val client: WireGuardClient) : TunnelLibrary
 /** The tunnel of iOS, which looks its server up through [network]'s resolver. */
 internal fun iosTunnel(client: WireGuardClient, network: AppNetwork): LibraryTunnel = LibraryTunnel(ClientLibrary(client), network::lookup)
 
-/** Gives the tunnel its sockets back when the app runs again; a tunnel that could not take its port starts anew. */
+/** Gives the tunnel its sockets back when the app runs again after a pause, or starts it anew. */
 internal fun resumeTunnel(koin: Koin) {
-    if (!koin.get<LibraryTunnel>().resume()) koin.get<TunnelControl>().restart()
+    koin.get<TunnelControl>().goOn(koin.get<LibraryTunnel>()::resume)
 }
