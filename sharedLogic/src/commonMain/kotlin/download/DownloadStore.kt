@@ -4,6 +4,7 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.Subtitle
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.DownloadEntry
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefStore
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.torrent.TORRENT_SOURCE
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.torrent.isKeptSubtitle
 import okio.Path
 import okio.Path.Companion.toPath
 
@@ -40,13 +41,13 @@ internal class DownloadStore(private val prefs: PrefStore, private val host: Dow
         return host.locations().any { f.isUnder(it.path.toPath().canonical()) }
     }
 
-    /** The row's file and subtitle sidecars when managed, and the temp files of [base]; for a torrent, all that is named after it. */
+    /** The row's file and subtitle sidecars when managed, and the temp files of [base]; for a torrent, also the subtitles kept beside it. */
     fun deleteFiles(e: DownloadEntry, base: String) {
         e.path?.takeIf(::managed)?.toPath()?.let { f -> if (f.isDirectory()) folderOf(e.path)?.deleteTree() else f.deleteQuietly() }
         decodeSubtitles(e.subtitlesJson).forEach { if (managed(it.url)) it.url.toPath().deleteQuietly() }
         deletePartials(base)
         // why: an app that was closed before the end left subtitles that the row does not know of
-        if (e.source == TORRENT_SOURCE) locations().flatMap { it.path.toPath().children() }.filter { it.name.startsWith("$base.") }.forEach { it.deleteQuietly() }
+        if (e.source == TORRENT_SOURCE) locations().flatMap { it.path.toPath().children() }.filter { isKeptSubtitle(it.name, base) }.forEach { it.deleteQuietly() }
     }
 
     /** The temp files of [base] in every location: another one can have been chosen since they were written. */
