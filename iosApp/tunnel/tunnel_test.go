@@ -18,6 +18,7 @@ import (
 	"tyba/tunnel/netstack"
 
 	"golang.org/x/crypto/curve25519"
+	"golang.org/x/net/dns/dnsmessage"
 	"golang.zx2c4.com/wireguard/conn"
 	"golang.zx2c4.com/wireguard/device"
 )
@@ -52,12 +53,18 @@ func server(t *testing.T, private, client [32]byte) (*device.Device, int) {
 	dev := device.NewDevice(tun, conn.NewDefaultBind(), device.NewLogger(device.LogLevelSilent, ""))
 	t.Cleanup(dev.Close)
 	settings := fmt.Sprintf("private_key=%s\nlisten_port=%d\npublic_key=%s\nallowed_ip=10.9.0.2/32\nallowed_ip=fd09::2/128\n", hex.EncodeToString(private[:]), port, hex.EncodeToString(client[:]))
-	if err := dev.IpcSet(settings); err != nil {
-		t.Fatal(err)
-	}
 	if err := dev.Up(); err != nil {
 		t.Fatal(err)
 	}
+	// why: with no IPv6 a device that opens its port twice, as it does when it goes up with one already set, may take another one
+	if err := dev.IpcSet(settings); err != nil {
+		t.Fatal(err)
+	}
+	names, err := inside.ListenUDP(&net.UDPAddr{Port: 53})
+	if err != nil {
+		t.Fatal(err)
+	}
+	go answerNames(names)
 	listener, err := inside.ListenTCP(&net.TCPAddr{Port: 80})
 	if err != nil {
 		t.Fatal(err)
@@ -72,6 +79,34 @@ func server(t *testing.T, private, client [32]byte) (*device.Device, int) {
 		}))
 	}()
 	return dev, port
+}
+
+// answerNames knows both.test by both addresses of the server and old.test by the IPv4 one.
+func answerNames(socket net.PacketConn) {
+	question := make([]byte, 512)
+	for {
+		n, from, err := socket.ReadFrom(question)
+		if err != nil {
+			return
+		}
+		var m dnsmessage.Message
+		if m.Unpack(question[:n]) != nil || len(m.Questions) != 1 {
+			continue
+		}
+		q := m.Questions[0]
+		m.Header = dnsmessage.Header{ID: m.ID, Response: true, RecursionAvailable: true}
+		m.Additionals = nil
+		head := dnsmessage.ResourceHeader{Name: q.Name, Type: q.Type, Class: q.Class, TTL: 60}
+		switch {
+		case q.Type == dnsmessage.TypeA:
+			m.Answers = []dnsmessage.Resource{{Header: head, Body: &dnsmessage.AResource{A: netip.MustParseAddr("10.9.0.1").As4()}}}
+		case q.Type == dnsmessage.TypeAAAA && q.Name.String() == "both.test.":
+			m.Answers = []dnsmessage.Resource{{Header: head, Body: &dnsmessage.AAAAResource{AAAA: netip.MustParseAddr("fd09::1").As16()}}}
+		}
+		if answer, err := m.Pack(); err == nil {
+			_, _ = socket.WriteTo(answer, from)
+		}
+	}
 }
 
 func config(private, server [32]byte, port int) string {
@@ -121,10 +156,17 @@ func pair(t *testing.T, edit func(string) string) (*device.Device, *tunnel) {
 	return dev, tn
 }
 
+// settle waits out the 20 ms in which a server takes a second handshake for a flood and drops it; the client asks again only after 5 s.
+func settle() { time.Sleep(50 * time.Millisecond) }
+
 func get(tn *tunnel, password, path string) (string, error) {
+	return getFrom(tn, password, "http://10.9.0.1"+path)
+}
+
+func getFrom(tn *tunnel, password, address string) (string, error) {
 	proxy := &url.URL{Scheme: "socks5", User: url.UserPassword("tyba", password), Host: fmt.Sprintf("127.0.0.1:%d", tn.port())}
 	client := http.Client{Transport: &http.Transport{Proxy: http.ProxyURL(proxy), DisableKeepAlives: true}, Timeout: 30 * time.Second}
-	response, err := client.Get("http://10.9.0.1" + path)
+	response, err := client.Get(address)
 	if err != nil {
 		return "", err
 	}
@@ -180,6 +222,7 @@ func TestResumeKeepsThePort(t *testing.T) {
 	tn := connected(t)
 	port := tn.port()
 	for range 3 {
+		settle()
 		if err := tn.resume(); err != nil {
 			t.Fatal(err)
 		}
@@ -198,6 +241,7 @@ func TestResumeOpensAPortThatWasTaken(t *testing.T) {
 	if _, err := get(tn, login, "/"); err == nil {
 		t.Fatal("the port still answers")
 	}
+	settle()
 	if err := tn.resume(); err != nil {
 		t.Fatal(err)
 	}
@@ -267,19 +311,19 @@ func TestResumeMakesNewKeys(t *testing.T) {
 	if err := dev.Down(); err != nil {
 		t.Fatal(err)
 	}
-	// why: the device forgets its port as it goes down
-	if err := dev.IpcSet("listen_port=" + port + "\n"); err != nil {
-		t.Fatal(err)
-	}
 	if err := dev.Up(); err != nil {
 		t.Fatal(err)
 	}
+	// why: with no IPv6 the device forgets its port as it goes down
+	if err := dev.IpcSet("listen_port=" + port + "\n"); err != nil {
+		t.Fatal(err)
+	}
+	settle()
 	if err := tn.resume(); err != nil {
 		t.Fatal(err)
 	}
-	at := time.Now()
-	if !tn.answers(10 * time.Second) {
-		t.Fatal("nothing passes after", time.Since(at))
+	if !tn.answers(3 * time.Second) {
+		t.Fatal("the way back is slow")
 	}
 }
 
@@ -330,5 +374,47 @@ func TestThePortIsOnThisDeviceAlone(t *testing.T) {
 		if _, err := start(strings.Replace(config(private, public, 9), "127.0.0.1:0", address, 1)); err == nil {
 			t.Fatal("listens on", address)
 		}
+	}
+}
+
+func TestNamesAreLookedUpInsideTheTunnel(t *testing.T) {
+	_, tn := pair(t, func(config string) string {
+		return strings.Replace(config, "Address = 10.9.0.2/32", "Address = 10.9.0.2/32, fd09::2/128", 1)
+	})
+	for _, want := range []struct {
+		name, address string
+		v6            bool
+	}{{"both.test", "10.9.0.1", false}, {"both.test", "fd09::1", true}, {"old.test", "10.9.0.1", true}} {
+		_, found, err := resolver{inside: tn.inside, v6: want.v6}.Resolve(tn.ctx, want.name)
+		if err != nil || !found.Equal(net.ParseIP(want.address)) {
+			t.Error(want, "gave", found, err)
+		}
+	}
+	if from, err := getFrom(tn, login, "http://old.test/"); err != nil || !strings.HasPrefix(from, "10.9.0.2:") {
+		t.Fatalf("the server saw %q, %v", from, err)
+	}
+}
+
+// why: a negative size used to end the process with the first packet, and iOS has room for 1700 bytes alone
+func TestThePacketSizeStaysInBounds(t *testing.T) {
+	private, _ := key(1)
+	_, public := key(2)
+	good := config(private, public, 9)
+	both := strings.Replace(good, "Address = 10.9.0.2/32", "Address = 10.9.0.2/32, fd09::2/128", 1)
+	for _, c := range []struct {
+		config, mtu string
+		want        int
+	}{{good, "-1", 576}, {good, "0", 576}, {both, "576", 1280}, {good, "1380", 1380}, {good, "9000000", 1668}} {
+		conf, err := parse(strings.Replace(c.config, "[Peer]", "MTU = "+c.mtu+"\n\n[Peer]", 1))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if conf.device.MTU != c.want {
+			t.Error(c.mtu, "became", conf.device.MTU)
+		}
+	}
+	_, tn := pair(t, func(config string) string { return strings.Replace(config, "[Peer]", "MTU = -1\n\n[Peer]", 1) })
+	if _, err := get(tn, login, "/"); err != nil {
+		t.Fatal(err)
 	}
 }
