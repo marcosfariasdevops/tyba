@@ -21,10 +21,12 @@ import androidx.compose.ui.test.waitUntilDoesNotExist
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentRating
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.EntryRef
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.HistoryEntry
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.DownloadManager
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.MaxContentRatingPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.torrent.AddedTorrents
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.torrent.FakeTorrentContent
@@ -34,10 +36,11 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.torrent.TorrentSource
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.torrent.TorrentStatus
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.torrent.TorrentsOnPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.torrent.TorrentsRoutedOnlyPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.torrent.TorrentsUnavailableException
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.torrent.torrentLink
 import io.gitlab.marcosfariasdev.tyba.sharedui.TestHost
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.torrent.TorrentsUnavailableException
 import io.gitlab.marcosfariasdev.tyba.sharedui.UiTest
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.ContentGateUseCase
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SectionBar
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SeriesRoute
 import io.gitlab.marcosfariasdev.tyba.sharedui.runComposeUiTest
@@ -72,7 +75,7 @@ class TorrentsUiTest : UiTest() {
 
     private fun library(on: Boolean = true): TestGraph = testGraph(torrentEngine = engine).also { runBlocking { it.prefs.set(TorrentsOnPref, on) } }
 
-    private fun model(lib: TestGraph) = TorrentsViewModel(lib.get(), lib.get(), lib.get(), lib.prefs, SavedStateHandle())
+    private fun model(lib: TestGraph) = TorrentsViewModel(lib.get(), lib.get(), lib.get(), lib.prefs, ContentGateUseCase(lib.prefs, lib.get()), SavedStateHandle())
 
     private fun ComposeUiTest.section(lib: TestGraph) = setContent {
         TestHost(lib, shell = testShell()) { TorrentsScreen(420.dp, SectionBar("Torrents", null), remember { model(lib) }) }
@@ -151,9 +154,6 @@ class TorrentsUiTest : UiTest() {
         assertTrue(opened.isEmpty())
     }
 
-    @Test fun aFileThatCouldNotBeReadCannotBeAdded() = runComposeUiTest(420, 900) {
-        dialog(library(), TorrentRequest.File("big.torrent", null))
-        waitFor(hasText("This file is not a torrent, or it is too large"))
     // why: a device whose library does not load finds that out at the first use of it
     @Test fun aFileIsNotBlamedForAnEngineThatIsNotThere() = runComposeUiTest(420, 900) {
         engine.failure = TorrentsUnavailableException()
@@ -164,6 +164,9 @@ class TorrentsUiTest : UiTest() {
         assertTrue(opened.isEmpty())
     }
 
+    @Test fun aFileThatCouldNotBeReadCannotBeAdded() = runComposeUiTest(420, 900) {
+        dialog(library(), TorrentRequest.File("big.torrent", null))
+        waitFor(hasText("This file is not a torrent, or it is too large"))
         onNode(hasTestTag("torrent-add")).assertIsNotEnabled()
     }
 
@@ -174,6 +177,20 @@ class TorrentsUiTest : UiTest() {
         assertTrue(!has(hasTestTag("torrent-link")))
         onNode(hasText("Turn on torrents")).performClick()
         waitFor(hasTestTag("torrent-link") and hasText(magnet))
+    }
+
+    // why: Downloads and History hide a torrent there too, and the list told of it all the same
+    @Test fun aLimitThatHidesTorrentsHidesTheListToo() = runComposeUiTest(420, 900) {
+        val lib = library()
+        runBlocking {
+            lib.get<AddedTorrents>().add(link)
+            lib.prefs.set(MaxContentRatingPref, ContentRating.SAFE)
+        }
+        section(lib)
+        waitFor(hasTestTag("gate-empty"))
+        assertTrue(!has(hasTestTag("torrent-row")))
+        runBlocking { lib.prefs.set(MaxContentRatingPref, ContentRating.SUGGESTIVE) }
+        waitFor(hasTestTag("torrent-row") and hasText("Harbor Lights"))
     }
 
     @Test fun theListIsSearchedNarrowedAndRemovedFrom() = runComposeUiTest(420, 900) {
@@ -245,6 +262,14 @@ class TorrentsUiTest : UiTest() {
         assertEquals(0, engine.starts)
     }
 
+    @Test fun aDeviceWithoutAnEngineIsNotToldToTurnTorrentsOn() = runComposeUiTest(420, 1200) {
+        val lib = testGraph(torrentEngine = null)
+        runBlocking { lib.get<AddedTorrents>().add(link) }
+        page(lib)
+        waitFor(hasText("This version of Tyba cannot open torrents."))
+        assertTrue(!has(hasText("Torrents are off")))
+    }
+
     @Test fun thePageOfATorrentThatIsNotHereSaysSoAndFindsItOnceItIsAdded() = runComposeUiTest(420, 2400) {
         val lib = library()
         page(lib)
@@ -262,14 +287,6 @@ class TorrentsUiTest : UiTest() {
         waitFor(hasText("Your history or your library keeps its link. Add it to look for its files."))
         assertEquals(0, engine.starts)
         onNode(hasText("Add torrent")).performClick()
-    @Test fun aDeviceWithoutAnEngineIsNotToldToTurnTorrentsOn() = runComposeUiTest(420, 1200) {
-        val lib = testGraph(torrentEngine = null)
-        runBlocking { lib.get<AddedTorrents>().add(link) }
-        page(lib)
-        waitFor(hasText("This version of Tyba cannot open torrents."))
-        assertTrue(!has(hasText("Torrents are off")))
-    }
-
         waitFor(hasText("Other files"))
     }
 
