@@ -7,7 +7,12 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.lenientJson
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.manifest
 import io.gitlab.marcosfariasdev.tyba.testing.TestGraph
 import io.gitlab.marcosfariasdev.tyba.testing.testGraph
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.encodeToString
 import kotlin.io.encoding.Base64
 import kotlin.test.Test
@@ -83,6 +88,40 @@ class SearchCacheTest {
         assertEquals(listOf("a0", "b0", "b1"), first.items.map { it.item.id })
         val next = l.browse.searchScoped(cache, "q", listOf("a.ext", "b.ext"), more = true)
         assertEquals(listOf("a0", "b0", "b1", "a1", "b2"), next.items.map { it.item.id })
+    }
+
+    @Test fun partsGrowIntoThePageAndTheCacheComesFirst() = runBlocking<Unit> {
+        val l = graph("a.ext" to A, "b.ext" to B, "c.ext" to C)
+        val cache = SearchCache({ 0L })
+        l.browse.searchScoped(cache, "q", listOf("b.ext"))
+        val parts = mutableListOf<SearchPage>()
+        val page = l.browse.searchScoped(cache, "q", listOf("a.ext", "b.ext", "c.ext", "gone.ext")) { parts += it }
+        assertEquals(listOf("b0"), parts.first().items.map { it.item.id })
+        (parts + page).zipWithNext { before, after -> assertEquals(before.items, after.items.take(before.items.size)) }
+        assertEquals(setOf("a0", "a1", "b0", "c0"), page.items.map { it.item.id }.toSet())
+        assertEquals("b.ext", page.groups.first())
+        assertEquals(setOf("a.ext", "b.ext", "c.ext"), page.groups.toSet())
+        assertEquals(mapOf("a.ext" to "p2"), page.cursors)
+        assertEquals(setOf("gone.ext"), page.failed.keys)
+    }
+
+    @Test fun aCancelledSearchCancelsTheSourcesStillOut() = runTest {
+        val browse = testGraph().browse as RoomBrowseRepository
+        var cancelled = false
+        val out = CompletableDeferred<Unit>()
+        val search = launch {
+            browse.searchScopedWith({ _, _, _ ->
+                try {
+                    out.complete(Unit)
+                    awaitCancellation()
+                } finally {
+                    cancelled = true
+                }
+            }, SearchCache({ 0L }), "q", listOf("a"), more = false) {}
+        }
+        out.await()
+        search.cancelAndJoin()
+        assertTrue(cancelled)
     }
 
     @Test fun sharedIdSpaceDedupesPreferringMusic() = runBlocking<Unit> {
