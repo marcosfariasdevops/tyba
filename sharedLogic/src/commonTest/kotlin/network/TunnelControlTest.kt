@@ -65,6 +65,20 @@ class TunnelControlTest {
         assertEquals(listOf("a"), tunnel.started)
     }
 
+    @Test fun `a restart starts the same server again, and nothing while the tunnel is off`() = runBlocking {
+        val tunnel = FakeTunnel()
+        val lib = lib(tunnel)
+        lib.tunnelControl.importServer("a.conf", conf("a.example"))
+        lib.tunnelControl.restart()
+        lib.prefs.set(TunnelOnPref, true)
+        lib.tunnelControl.reach { it == TunnelState.Up("a") }
+        assertEquals(listOf("a"), tunnel.started)
+        lib.tunnelControl.restart()
+        withTimeout(10_000) { while (tunnel.started.size < 2) delay(10) }
+        lib.tunnelControl.reach { it == TunnelState.Up("a") }
+        assertEquals(listOf("a", "a"), tunnel.started)
+    }
+
     @Test fun `a start that fails is Failed with no port`() = runBlocking {
         val tunnel = FakeTunnel().also { it.failNext = true }
         val lib = lib(tunnel)
