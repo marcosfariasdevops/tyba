@@ -45,15 +45,23 @@ public class ComicRejected(public val reason: ComicRejection, message: String, c
 
 /**
  * How large a comic file may be: the [file], its number of [entries] (pages or not), one [page] and all pages together ([unpacked]), and what its list of
- * entries takes in memory: the [list] in the file and the [folders] in all of its names.
+ * entries takes in memory: the [list] in the file, and the [folders] in all of its names with the bytes of their [paths].
  */
-internal data class ComicLimits(val file: Long = 1024 * MB, val entries: Int = 10_000, val page: Long = 64 * MB, val unpacked: Long = 2048 * MB, val list: Long = 8 * MB, val folders: Int = 100_000) {
+internal data class ComicLimits(
+    val file: Long = 1024 * MB,
+    val entries: Int = 10_000,
+    val page: Long = 64 * MB,
+    val unpacked: Long = 2048 * MB,
+    val list: Long = 8 * MB,
+    val folders: Int = 100_000,
+    val paths: Long = 16 * MB,
+) {
     fun checkFile(size: Long) {
         if (size > file) throw ComicRejected(ComicRejection.TOO_LARGE, "the comic is larger than $file bytes")
     }
 
     fun checkList(archive: Path) {
-        fun past(list: ZipDirectory) = list.entries > entries || list.bytes > this.list || list.folders > folders
+        fun past(list: ZipDirectory) = list.entries > entries || list.bytes > this.list || list.folders > folders || list.paths > paths
         if (past(zipDirectory(archive, ::past))) throw ComicRejected(ComicRejection.TOO_LARGE, "the comic's list of files is longer than the app accepts")
     }
 }

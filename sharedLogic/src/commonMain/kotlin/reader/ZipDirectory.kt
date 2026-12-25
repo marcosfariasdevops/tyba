@@ -25,16 +25,19 @@ private const val ENTRY_AFTER_LENGTHS = 12L
 private const val SHORT = 0xffffL
 private const val COMMENT_MAX = 0xffff
 
-/** What a zip's list of entries costs to read: how many [entries] it says it has, its [bytes], and the [folders] in all of its names. */
-internal data class ZipDirectory(val entries: Long, val bytes: Long, val folders: Long)
+/**
+ * What a zip's list of entries costs to read: how many [entries] it says it has, its [bytes], and the [folders] in all of its
+ * names with the bytes of their [paths].
+ */
+internal data class ZipDirectory(val entries: Long, val bytes: Long, val folders: Long, val paths: Long)
 
 /**
- * Reads the list of entries of the zip [path] without keeping any of it, and stops once [enough] says so. Okio makes a node of every folder of every
- * name, so a list that is small in the file can take up all of the memory. It finds the list where Okio does.
+ * Reads the list of entries of the zip [path] without keeping any of it, and stops once [enough] says so. Okio keeps the whole path of every folder
+ * of every name, so a list that is small in the file can take up all of the memory. It finds the list where Okio does.
  */
 internal fun zipDirectory(path: Path, enough: (ZipDirectory) -> Boolean): ZipDirectory = systemFileSystem().openReadOnly(path).use { file ->
     val (count, start) = file.listOfEntries()
-    var read = ZipDirectory(count, 0, 0)
+    var read = ZipDirectory(count, 0, 0, 0)
     if (enough(read)) return read
     file.source(start).buffer().use { from ->
         for (i in 0 until count) {
@@ -51,9 +54,16 @@ private fun BufferedSource.entry(before: ZipDirectory): ZipDirectory {
     val name = readShortLe().toLong() and SHORT
     val rest = (readShortLe().toLong() and SHORT) + (readShortLe().toLong() and SHORT)
     skip(ENTRY_AFTER_LENGTHS)
-    val folders = readByteArray(name).count { it == '/'.code.toByte() || it == '\\'.code.toByte() }
+    var folders = before.folders
+    var paths = before.paths
+    readByteArray(name).forEachIndexed { at, byte ->
+        if (byte == '/'.code.toByte() || byte == '\\'.code.toByte()) {
+            folders++
+            paths += at
+        }
+    }
     skip(rest)
-    return ZipDirectory(before.entries, before.bytes + ENTRY_BYTES + name + rest, before.folders + folders)
+    return ZipDirectory(before.entries, before.bytes + ENTRY_BYTES + name + rest, folders, paths)
 }
 
 /** How many entries there are, and where their list starts. */
@@ -64,7 +74,8 @@ private fun FileHandle.listOfEntries(): Pair<Long, Long> {
     val at = (tail.size - END_BYTES downTo 0).firstOrNull { i -> END_SIGNATURE == tail.intLe(i) } ?: throw IOException("no end of the list of entries")
     val end = from + at
     val locator = end - LOCATOR_BYTES
-    if (locator >= 0) {
+    // why: not at 0, where Okio does not look either, so both read the same list
+    if (locator > 0) {
         val record = source(locator).buffer().use { if (it.readIntLe() == LOCATOR_SIGNATURE) it.run { skip(LOCATOR_RECORD - Int.SIZE_BYTES).let { readLongLe() } } else null }
         if (record != null) return wide(record)
     }

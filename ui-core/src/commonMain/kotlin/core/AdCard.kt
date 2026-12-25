@@ -156,6 +156,7 @@ private fun AdHeader(shown: AdShown) {
         IconAction(Icons.Outlined.Info, stringResource(CoreRes.string.ad_about), { asksAbout = true })
         if (ad.canBeReported) {
             OverflowAction { close ->
+                shown.asked.WhileHere()
                 OverflowItem(stringResource(CoreRes.string.ad_report), Icons.Outlined.Flag) {
                     close()
                     reports = true
