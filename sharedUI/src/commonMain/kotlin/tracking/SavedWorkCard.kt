@@ -143,7 +143,7 @@ internal sealed interface WorkProgress {
         override val fraction: Float? get() = null
     }
 
-    /** Nothing finished yet: the cover's tag alone says where the work is. */
+    /** No count to show, nothing being finished yet or the counts lagging behind unread entries: the cover's tag alone says where the work is. */
     data object None : WorkProgress {
         override val fraction: Float? get() = null
     }
