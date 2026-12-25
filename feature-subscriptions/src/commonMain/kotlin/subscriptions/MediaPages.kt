@@ -11,6 +11,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.BrokenImage
 import androidx.compose.material.icons.filled.Check
@@ -65,6 +67,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.channels.MediaFilter
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.channels.MediaKind
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.channels.MediaState
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.runCatchingContained
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.AdAtEnd
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.MediaViewing
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Spacing
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Thumbnail
@@ -148,7 +151,7 @@ internal fun MediaTailPage(tail: MediaTail, viewing: MediaViewing, state: MediaS
 
     MediaTail.MORE -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { FilledTonalButton(onMore) { Text(stringResource(CoreRes.string.channel_load_more)) } }
 
-    MediaTail.END -> Column(Modifier.fillMaxSize().padding(horizontal = Spacing.xl).testTag("viewer-end"), Arrangement.Center, Alignment.CenterHorizontally) {
+    MediaTail.END -> Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = Spacing.lg).testTag("viewer-end"), Arrangement.Center, Alignment.CenterHorizontally) {
         Surface(Modifier.size(80.dp), MaterialTheme.shapes.extraLarge, MaterialTheme.colorScheme.surfaceContainerHigh) { Icon(Icons.Default.Check, null, Modifier.padding(Spacing.xl), tint = MaterialTheme.colorScheme.primary) }
         Text(stringResource(SubscriptionsRes.string.viewer_end), Modifier.padding(top = Spacing.xl).semantics { heading() }, style = MaterialTheme.typography.titleLarge, textAlign = TextAlign.Center)
         val whole = viewing.creator != null && viewing.search.isBlank() && state.filter == MediaFilter.ALL
@@ -163,6 +166,7 @@ internal fun MediaTailPage(tail: MediaTail, viewing: MediaViewing, state: MediaS
             Spacer(Modifier.width(ButtonDefaults.IconSpacing))
             Text(stringResource(if (viewing.creator == null) SubscriptionsRes.string.viewer_back_list else SubscriptionsRes.string.viewer_back_channel))
         }
+        viewing.ads?.let { AdAtEnd(it, Modifier.padding(top = Spacing.xxl), inViewer = true) }
     }
 }
 

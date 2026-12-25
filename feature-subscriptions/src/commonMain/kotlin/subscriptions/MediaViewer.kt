@@ -131,6 +131,10 @@ fun MediaViewer(player: PlayerUi) {
     val viewing = player.viewing ?: return
     // why: a picture is judged against black, whatever the app's theme is
     val colors = MaterialTheme.colorScheme.takeIf { it.background.luminance() < 0.5f } ?: TybaDark
+    DisposableEffect(viewing.ads) {
+        viewing.ads?.covers = true
+        onDispose { viewing.ads?.covers = false }
+    }
     key(viewing) { MaterialTheme(colorScheme = colors) { MediaViewerScreen(player, viewing) } }
 }
 

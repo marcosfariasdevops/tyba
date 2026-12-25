@@ -11,6 +11,7 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.CreatorRef
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.FeedDensity
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.LayoutScreen
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.pref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.channels.ChannelAds
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.channels.ChannelInfo
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.channels.ChannelMedia
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.channels.ChannelRepository
@@ -175,6 +176,9 @@ class ChannelViewModel(
 
     /** The series found among what the channel published, where its source puts them together by their names. */
     val works: ChannelWorks = channels.works(viewModelScope, source, creatorId)
+
+    /** The ad at the end of its lists, where its source has any. */
+    val ads: ChannelAds = channels.ads(viewModelScope, source, creatorId)
 
     private val queryFlow = handle.getMutableStateFlow<String?>(QUERY, null)
 

@@ -172,8 +172,11 @@ An app that lists only a channel's media still gives access to its content, so 3
 
 ## Sponsored messages
 
-- Asked for each time a channel opens, kept for 5 minutes, and shown after the last message.
-- In a fullscreen video, asked for that video, and shown in order with the delays Telegram gives.
-- Labelled as Telegram asks. A view is reported once the whole text was on screen, a click only when opened.
-- A link outside Telegram asks first.
-- Where they show when a channel's items appear outside its page (Feed, search) is decided in #1634.
+- `BuiltInSources.ads` is the app's side of them (`ChannelAds`, `Ad`), and `TelegramAds` answers it for the picked channels only. No setting turns them off.
+- Asked for each time a channel's page opens, used for 5 minutes, and asked for again when its place comes on screen later than that. The library runs for as long as an ad is held, since Telegram knows it only in the run it came in.
+- Shown after the last item of a list that is there to its end, and at the end of the viewer. A search, a closed channel and a list of several channels have none, nor have Feed and search.
+- An ad that does not come leaves no trace, and holds nothing up.
+- Inside a video there are none yet (#1864).
+- Labelled as an ad or a recommendation, with who shows it. The information button gives what Telegram says of the advertiser, and that Telegram is told.
+- Telegram is told once that it was seen, when its whole text was on screen; that it was opened, only when it was; and of a report, with the reason chosen. Reported, it goes from the page.
+- A link outside Telegram's own addresses asks first, as any other link does.

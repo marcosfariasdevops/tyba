@@ -374,7 +374,7 @@ export function telegram(H) {
     ["check", "Only the channels you choose are read", "Tyba never sends, joins or marks anything as read."],
     ["lock", "The sign-in stays on this device", "It is not synced and not in backups. Sign out ends it."],
     ["shield", "Tyba is an unofficial app", "Telegram watches accounts that sign in with one more closely."],
-    ["info", "Channels show Telegram's ads", "Telegram requires them. They depend on the channel."],
+    ["info", "Channels show Telegram's ads", "Telegram requires them, and is told when you see, open or report one. They depend on the channel."],
   ];
   const facts = (p, x, y, w, rh) =>
     FACTS.forEach((d, i) => {

@@ -11,7 +11,7 @@
     <string name="telegram_fact_unofficial">Tyba is an unofficial app</string>
     <string name="telegram_fact_unofficial_hint">Telegram watches accounts that sign in with one more closely.</string>
     <string name="telegram_fact_ads">Channels show Telegram's ads</string>
-    <string name="telegram_fact_ads_hint">Telegram requires them. They depend on the channel.</string>
+    <string name="telegram_fact_ads_hint">Telegram requires them, and is told when you see, open or report one. They depend on the channel.</string>
     <string name="telegram_key_title">Your Telegram key</string>
     <string name="telegram_key_first">First, your own Telegram key</string>
     <string name="telegram_key_once">You do this once. It is free.</string>

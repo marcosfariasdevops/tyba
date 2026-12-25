@@ -88,6 +88,7 @@ import io.gitlab.marcosfariasdev.tyba.featuresubscriptions.resources.channel_aud
 import io.gitlab.marcosfariasdev.tyba.featuresubscriptions.resources.channel_empty
 import io.gitlab.marcosfariasdev.tyba.featuresubscriptions.resources.channel_local_note
 import io.gitlab.marcosfariasdev.tyba.featuresubscriptions.resources.channel_media
+import io.gitlab.marcosfariasdev.tyba.featuresubscriptions.resources.channel_media_first
 import io.gitlab.marcosfariasdev.tyba.featuresubscriptions.resources.channel_search
 import io.gitlab.marcosfariasdev.tyba.featuresubscriptions.resources.channel_search_loaded
 import io.gitlab.marcosfariasdev.tyba.featuresubscriptions.resources.channel_subscribers
@@ -128,6 +129,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.medialink.asMember
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.playlists.PREVIEW_COUNT
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.playlists.PlaylistRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefStore
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.AdAtEnd
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.AdPlace
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.AppBar
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.BackHandler
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Badge
@@ -288,6 +291,9 @@ fun ChannelScreen(route: ChannelRoute, onPlay: (PlayItem) -> Unit, onView: (Medi
     val remote = body.remote
     val media by viewModel.media.state.collectAsStateWithLifecycle()
     SideEffect(showsMedia) { if (showsMedia) viewModel.media.start() }
+    val ads = remember(viewModel) { AdPlace(viewModel.ads, viewModel.links).takeIf { viewModel.ads.any } }
+    // why: Telegram has an ad asked for when the page opens, and its end is where it shows
+    viewModel.ads.ad.collectAsStateWithLifecycle()
     val mediaLayout = rememberPref(prefs, MediaLayoutPref)
     val items = remember(state.statuses, state.hiddenBy, onPlay) { ChannelItemsUi(state.statuses, viewModel.menu, viewModel.links, state.hiddenBy, { viewModel.setSfw(false) }, viewModel.playlistArt, onPlay) }
 
@@ -377,7 +383,7 @@ fun ChannelScreen(route: ChannelRoute, onPlay: (PlayItem) -> Unit, onView: (Medi
         mediaLayout.value,
         gate,
         find,
-        ChannelMediaEvents(viewModel.menu, viewModel.links, onPlay, { post, piece -> onView(MediaViewing(route.source, CreatorRef(route.creatorId, name, avatar), viewModel.media, post.id, piece.id, find?.text.orEmpty())) }, mediaLayout::set, nav::openDownloads, { viewModel.setSfw(false) }),
+        ChannelMediaEvents(viewModel.menu, viewModel.links, onPlay, { post, piece -> onView(MediaViewing(route.source, CreatorRef(route.creatorId, name, avatar), viewModel.media, post.id, piece.id, find?.text.orEmpty(), ads)) }, mediaLayout::set, nav::openDownloads, { viewModel.setSfw(false) }),
     )
     val worksView = rememberWorksView(route.source, route.creatorId, works, gate, find, ChannelWorksEvents(viewModel.works::refresh, { viewModel.works.readOlder() }, { nav.openSeries(SeriesRoute(route.source, it.id, it.title, it.poster)) }) { viewModel.setSfw(false) })
     val uploads = DetailContents(
@@ -395,6 +401,13 @@ fun ChannelScreen(route: ChannelRoute, onPlay: (PlayItem) -> Unit, onView: (Medi
                 showsMedia -> channelMedia(mediaView, layout)
                 else -> channelBody(body, layout, layout.width, items, onPlay, onOpenPlaylist, ownTabs = false)
             }
+            val over = when {
+                find != null -> false
+                showsWorks -> !works.loading && works.error == null
+                showsMedia -> mediaView.over
+                else -> body.over
+            }
+            if (ads != null && over) channelAd(ads, layout, first = showsMedia && mediaView.reachesFirst)
         },
         channelSections(body, own = if (showsWorks) WORKS_SECTION else MEDIA_SECTION.takeIf { showsMedia }, works = works.works != null) { section = it },
         loading = when {
@@ -525,6 +538,14 @@ private fun channelSections(b: ChannelBody, own: String?, works: Boolean, onSect
     }
 }
 
+/** The end of the channel's list: that it holds the [first] message, and the ad. */
+private fun LazyGridScope.channelAd(place: AdPlace, layout: GridLayout, first: Boolean) = item(key = "ad", span = { GridItemSpan(maxLineSpan) }, contentType = "ad") {
+    Column(Modifier.fillMaxWidth().padding(horizontal = layout.inset), horizontalAlignment = Alignment.CenterHorizontally) {
+        if (first) Text(stringResource(SubscriptionsRes.string.channel_media_first), Modifier.padding(vertical = Spacing.xl), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
+        AdAtEnd(place, Modifier.padding(top = if (first) 0.dp else Spacing.xl, bottom = Spacing.lg))
+    }
+}
+
 /** What went wrong with the header ([onRetry]), what this device lacks to open the channel, that the source has no page for it, and the media link it is in ([onOpenLink]); null when there is none of these. */
 private fun channelNotice(info: ChannelInfo?, linkedIn: MediaLinkView?, onRetry: () -> Unit, onOpenLink: (MediaLinkView) -> Unit): (@Composable () -> Unit)? {
     val error = info?.error
@@ -596,6 +617,9 @@ class ChannelBody(
 
     /** Where the uploads come from, the open tab's first page or the stored list is still to come, so there are only loading rows. */
     val loading: Boolean get() = if (uploads == ChannelUploads.LOCAL) local == null else state?.page == null
+
+    /** All that its source lists in the open tab is there. */
+    val over: Boolean get() = remote && !more && state != null && state.page != null && !state.loading && state.error == null
 }
 
 /**
