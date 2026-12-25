@@ -16,6 +16,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.size
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.undoOnFailure
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.SourceFile
 import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
@@ -73,7 +74,7 @@ internal class ComicArchives(
         limits.checkFile(from.size)
         val folder = dir / Uuid.random().toString()
         // why: around the change of thread, since a cancellation can still drop what it gives back
-        return undoOnFailure({ folder.deleteTree() }) {
+        return undoOnFailure({ withContext(NonCancellable + ioDispatcher) { folder.deleteTree() } }) {
             withContext(ioDispatcher) {
                 folder.mkdirs()
                 val archive = folder / COMIC_ARCHIVE

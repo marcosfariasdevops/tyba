@@ -78,7 +78,9 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.ViewModelStoreOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.rememberViewModelStoreOwner
 import coil3.SingletonImageLoader
 import coil3.compose.LocalPlatformContext
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
@@ -170,11 +172,11 @@ import kotlin.random.Random
 @Composable
 fun ReaderScreen(player: PlayerUi, together: WatchControls) {
     val chapter = player.reading ?: return
-    // why: Koin keeps a ViewModel under its key until App's owner is cleared, so each opening of a chapter takes a key of its own and starts afresh, as
-    // the chapter's remembered state did. The key is saved, so a configuration change finds the same chapter state again. Each opening's ViewModel then
-    // stays in that owner, pages included, until the app ends; an accepted cost until the readers get an owner of their own with the rest of #959
+    // why: the key is saved, so a configuration change finds the same chapter state again, while each opening of a chapter starts afresh
     val opening = rememberSaveable(chapter.source, chapter.itemId) { Random.nextLong() }
-    ReaderChapterScreen(player, together, chapter, opening)
+    // why: App's owner would keep each opening's ViewModel until the app ends, with a chapter still on its way or its unpacked pages (#1650)
+    val owner = key(opening) { rememberViewModelStoreOwner() }
+    ReaderChapterScreen(player, together, chapter, opening, owner)
 }
 
 /** The reader over [chapter], with the [ReaderViewModel] of this [opening] of it; what holds while any chapter is open (the screen on, the window) stays across chapters. */
@@ -184,7 +186,8 @@ private fun ReaderChapterScreen(
     together: WatchControls,
     chapter: PlayItem,
     opening: Long,
-    viewModel: ReaderViewModel = koinViewModel(key = "reader-$opening", parameters = readerParameters(ReaderOpen(chapter, player.readingStartPage))),
+    owner: ViewModelStoreOwner,
+    viewModel: ReaderViewModel = koinViewModel(viewModelStoreOwner = owner, key = "reader-$opening", parameters = readerParameters(ReaderOpen(chapter, player.readingStartPage))),
 ) {
     val prefs = viewModel.prefs
     val extensions = koinInject<ExtensionRepository>()
