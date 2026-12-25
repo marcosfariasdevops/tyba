@@ -124,7 +124,7 @@ def main():
             self.end_headers()
             for number in range(WHOLE_MIB):
                 self.wfile.write(bytes([number % 256]) * MIB)
-                # why: as fast as a very good phone network; this machine alone would send 100 MiB before iOS heard that it should wait
+                # why: as fast as a very good phone network; this machine alone would send over 200 MiB before iOS heard that it should wait
                 time.sleep(0.01)
 
         def send_slow(self):
@@ -139,8 +139,9 @@ def main():
                 end = (start // MIB + 1) * MIB
                 self.wfile.write(bytes([start // MIB]) * (end - start))
                 start = end
+                if start == size:
+                    print("sent /slow", flush=True)
                 time.sleep(1)
-            print("sent /slow", flush=True)
 
         def log_message(self, form, *args):
             print(form % args, self.headers.get("Range") if self.headers else "", flush=True)
