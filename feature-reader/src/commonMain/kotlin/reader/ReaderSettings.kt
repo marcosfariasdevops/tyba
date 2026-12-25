@@ -110,6 +110,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefStore
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Levels
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalDesktop
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.PrefState
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.Setting
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Spacing
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberPref
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
@@ -268,8 +269,8 @@ fun ReaderSettings(
                         close {}
                     }
                     WorkToggle(prefs, chapter, SkipReadPref, CoreRes.string.reader_skip_read, CoreRes.string.reader_skip_read_hint)
-                    // why: Android only; a desktop window has no volume keys to turn pages with and no orientation to hold
-                    if (!LocalDesktop.current) {
+                    // why: Android only; a desktop window has no volume keys to turn pages with and no orientation to hold, and the iOS app does neither
+                    if (Setting.readerVolumeKeys.shownOn(LocalDesktop.current)) {
                         WorkChoice(prefs, chapter, VolumeKeysPref, CoreRes.string.reader_volume_keys, CoreRes.string.reader_volume_keys_hint, VolumeKeys.entries) { it.label }
                         WorkChoice(prefs, chapter, ReaderOrientationPref, CoreRes.string.reader_orientation, CoreRes.string.reader_orientation_hint, ReaderOrientation.entries) { it.label }
                     }

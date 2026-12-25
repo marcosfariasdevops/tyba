@@ -13,6 +13,8 @@ import { library } from "./screens/library.mjs";
 import { more } from "./screens/more.mjs";
 import { torrents } from "./screens/torrents.mjs";
 import { proposals } from "./screens/proposals.mjs";
+import { access } from "./screens/access.mjs";
+import { sections } from "./screens/sections.mjs";
 import { player } from "./screens/player.mjs";
 
 process.chdir(fileURLToPath(new URL(".", import.meta.url)));
@@ -24,6 +26,8 @@ const pages = [
   ["Browse, channels and settings", more],
   ["Torrents", torrents],
   ["Proposals", proposals],
+  ["Access to media", access],
+  ["Sections", sections],
   ["New player", player],
 ];
 const tokens = JSON.parse(fs.readFileSync("tokens.json"));

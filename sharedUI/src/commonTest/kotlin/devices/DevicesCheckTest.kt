@@ -13,7 +13,10 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.TestHost
 import io.gitlab.marcosfariasdev.tyba.sharedui.UiTest
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SettingsSection
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.check_discovery_none
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.check_discovery_off
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.check_listening
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.check_local_network_refused
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.check_this_device
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.pair_close
 import io.gitlab.marcosfariasdev.tyba.sharedui.runComposeUiTest
@@ -59,5 +62,14 @@ class DevicesCheckTest : UiTest() {
         } finally {
             runBlocking { graph.deviceSync.stop() }
         }
+    }
+
+    @Test
+    fun aRefusedLocalNetworkIsNotTakenForAnEmptyOne() = runComposeUiTest {
+        val idle = PairingEvents({}, {}, {}, {}, { _, _ -> }, {}, {}, {}, {}, {})
+        setContent { TestHost(testGraph()) { NetworkCheckDialog(NetworkCheckUiState(port = 1, localNetworkRefused = true), idle) {} } }
+        onNodeWithText(str(Res.string.check_local_network_refused)).assertExists()
+        onNodeWithText(str(Res.string.check_discovery_off)).assertDoesNotExist()
+        onNodeWithText(str(Res.string.check_discovery_none)).assertDoesNotExist()
     }
 }

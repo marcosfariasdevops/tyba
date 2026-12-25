@@ -72,6 +72,8 @@
     <string name="check_qemu_nat_hint">Parece uma rede de modo usuário do QEMU. Outros dispositivos não conseguem se conectar a este endereço. Pareie a partir deste dispositivo ou use uma rede em ponte na máquina virtual.</string>
     <string name="check_discovery_off">A descoberta não está rodando</string>
     <string name="check_discovery_off_hint">Esta rede não permite; digite os endereços.</string>
+    <string name="check_local_network_refused">O Tyba não tem permissão para usar a rede local</string>
+    <string name="check_local_network_refused_hint">Permita em Ajustes › Privacidade e Segurança › Rede Local. Até lá, este dispositivo não encontra os outros nem se conecta a eles na sua rede.</string>
     <string name="check_discovery_none">Nenhum dispositivo encontrado nesta rede ainda</string>
     <string name="check_discovery_none_hint">Uma VPN, uma rede de convidados ou um roteador que bloqueia multicast esconde os dispositivos. Um endereço digitado ainda funciona.</string>
     <string name="check_discovery_found">A descoberta funciona: %1$s encontrados</string>

@@ -1,17 +1,12 @@
 package io.gitlab.marcosfariasdev.tyba.sharedui.library
 
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.grid.LazyGridScope
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.selection.selectableGroup
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AutoStories
 import androidx.compose.material.icons.filled.ClearAll
@@ -29,9 +24,9 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.vinceglb.filekit.dialogs.FileKitType
@@ -45,7 +40,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.LOCAL_SOURCE
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.LocalBookRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.QueueEntry
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TrackStatus
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TrackedWork
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.StoredList
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.toPlayItem
@@ -55,7 +49,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.bookmarks.BookmarksScreen
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.AppBar
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LibrarySection
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ListDetail
-import io.gitlab.marcosfariasdev.tyba.sharedui.core.ListScrollbar
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalContentGate
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalGridMargin
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalNotices
@@ -63,15 +56,15 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalShell
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.OverflowAction
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.OverflowItem
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.PLAYED_ALPHA
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.SearchAction
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SectionBar
-import io.gitlab.marcosfariasdev.tyba.sharedui.core.SectionGroup
-import io.gitlab.marcosfariasdev.tyba.sharedui.core.SectionItem
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SeriesRoute
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SfwAction
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SfwItem
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Sizes
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Spacing
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SwipeToRemove
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.barColour
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberActionRunner
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.removeWithUndo
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.show
@@ -91,11 +84,14 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.local_refused_fixed
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.nav_library
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.queue_clear
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.queue_clear_title
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_search
 import io.gitlab.marcosfariasdev.tyba.sharedui.torrents.TorrentsScreen
+import io.gitlab.marcosfariasdev.tyba.sharedui.tracking.CollectionContinue
+import io.gitlab.marcosfariasdev.tyba.sharedui.tracking.CollectionFilter
 import io.gitlab.marcosfariasdev.tyba.sharedui.tracking.CollectionList
-import io.gitlab.marcosfariasdev.tyba.sharedui.tracking.TrackingListItems
 import io.gitlab.marcosfariasdev.tyba.sharedui.tracking.TrackingScreen
 import io.gitlab.marcosfariasdev.tyba.sharedui.tracking.TrackingViewModel
+import io.gitlab.marcosfariasdev.tyba.sharedui.tracking.continuing
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.common_clear
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.player_undo
@@ -128,11 +124,14 @@ internal fun LibraryScreen(
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val collection by tracking.uiState.collectAsStateWithLifecycle()
+    val kept by viewModel.kept.collectAsStateWithLifecycle()
+    val torrents by viewModel.torrents.collectAsStateWithLifecycle()
     val gate = LocalContentGate.current
-    val tracked = remember(collection, gate) { collection.shown(gate).rows.orEmpty() }
+    val visible = remember(collection, gate) { collection.shown(gate) }
+    val tracked = visible.rows.orEmpty()
     val section = state.picked ?: state.start
-    // why: a tag's list holds the tag's works of every status
-    val trackList = CollectionList(state.trackStatus.takeIf { state.trackTag == null }, state.trackTag)
+    val tag = state.tag
+    var searchAll by remember { mutableStateOf(false) }
     val sectionState = rememberSaveableStateHolder()
     val select = viewModel::select
     val margin = LocalShell.current.window.windowMargin
@@ -145,15 +144,22 @@ internal fun LibraryScreen(
             listWidth = Sizes.sideNav,
             anchors = LibraryPaneAnchors,
             cardGap = Spacing.sm,
+            listOnChrome = true,
             list = { pane ->
-                // why: a card's list has the room its bar leaves above it; a phone's bar has a colour of its own, which the first heading would touch
-                val padding = PaddingValues(start = Spacing.sm, top = if (pane.twoPane) 0.dp else Spacing.sm, end = maxOf(Spacing.sm, pane.handleReach), bottom = Spacing.xs)
+                val padding = PaddingValues(start = Spacing.sm, end = maxOf(Spacing.sm, pane.handleReach), bottom = Spacing.xs)
                 Column(Modifier.fillMaxSize()) {
                     val nav = LocalShell.current.nav
                     val openBookFile = rememberBookFilePicker(viewModel::importBook) { hash, title -> nav.openSeries(SeriesRoute(LOCAL_SOURCE, hash, title)) }
-                    // why: the title starts where the icons and headings under it do, also on a phone, whose margin is narrower
-                    CompositionLocalProvider(LocalGridMargin provides Spacing.xl) {
-                        AppBar(stringResource(Res.string.nav_library)) {
+                    // why: the list's title starts where the icons and headings under it do; a phone's tiles start at the window's margin, as its title does
+                    CompositionLocalProvider(LocalGridMargin provides if (pane.twoPane) Spacing.xl else margin) {
+                        AppBar(stringResource(Res.string.nav_library), container = if (pane.twoPane) MaterialTheme.colorScheme.surfaceContainer else barColour()) {
+                            if (!pane.twoPane) {
+                                val all = stringResource(LibrarySection.WORKS.label).replaceFirstChar { it.lowercase() }
+                                SearchAction(stringResource(Res.string.tracking_search, all), Modifier.testTag("library-search")) {
+                                    searchAll = true
+                                    select(LibrarySection.WORKS)
+                                }
+                            }
                             SfwAction(state.sfw, viewModel::setSfw)
                             OverflowAction { close ->
                                 OverflowItem(stringResource(Res.string.local_open_file), Icons.Default.AutoStories) {
@@ -167,8 +173,14 @@ internal fun LibraryScreen(
                             }
                         }
                     }
-                    // why: on one pane no section is open beside the list, so none is marked
-                    SectionList(viewModel.sections, tracked, section.takeIf { pane.twoPane }, trackList, padding, select, viewModel::pickStatus, viewModel::pickTag)
+                    if (pane.twoPane) {
+                        LibrarySideList(tracked, kept, torrents, section, tag, padding, select, viewModel::pickTag)
+                    } else {
+                        LibraryHome(tracked, kept, torrents, select, viewModel::pickTag) {
+                            val continuing = remember(visible) { visible.continuing.continuing(CollectionFilter(), tracked) }
+                            if (continuing.isNotEmpty()) CollectionContinue(continuing, visible, margin, onPlay, tracking::next)
+                        }
+                    }
                 }
             },
             detail = { key, pane ->
@@ -177,14 +189,15 @@ internal fun LibraryScreen(
                 val width = pane.width
                 sectionState.SaveableStateProvider(shown.name) {
                     when (shown) {
-                        LibrarySection.WORKS -> TrackingScreen(CollectionList(), width, bar, onPlay, viewModel::setTag)
-                        LibrarySection.TRACKING -> TrackingScreen(trackList, width, bar, onPlay, viewModel::setTag)
+                        LibrarySection.TRACKING -> TrackingScreen(CollectionList(TrackStatus.CURRENT.takeIf { tag == null }, tag), width, bar, onPlay, viewModel::setTag)
                         LibrarySection.QUEUE -> QueueScreen(onPlay, onShowPlayer, width, bar)
                         LibrarySection.HISTORY -> HistoryScreen(onPlay, width, bar)
                         LibrarySection.BOOKMARKS -> BookmarksScreen(onPlay, onPlayFrom, width, bar)
                         LibrarySection.PLAYLISTS -> PlaylistsScreen(onPlay, width, bar)
                         LibrarySection.TORRENTS -> TorrentsScreen(width, bar)
                         LibrarySection.DOWNLOADS -> DownloadsScreen(onPlay, width, bar)
+                        LibrarySection.VIDEOS, LibrarySection.MUSIC -> MediaPageScreen(checkNotNull(shown.family), bar.title, collection, tracking::setStatus, tracking::turnSfwOff, width, bar.onBack, onPlay)
+                        else -> TrackingScreen(CollectionList(family = shown.family), width, bar, onPlay, viewModel::setTag, startSearch = searchAll, onSearchStarted = { searchAll = false })
                     }
                 }
             },
@@ -192,41 +205,11 @@ internal fun LibraryScreen(
     }
 }
 
-// why: the list pane's width snaps to the side list's width or a wider one
+// why: the list pane's width snaps to the side list's width or a narrower one
 private val LibraryPaneAnchors = listOf(
+    PaneExpansionAnchor.Offset.fromStart(Sizes.sideNav - 56.dp),
     PaneExpansionAnchor.Offset.fromStart(Sizes.sideNav),
-    PaneExpansionAnchor.Offset.fromStart(320.dp),
 )
-
-@Composable
-private fun SectionList(
-    sections: List<LibrarySection>,
-    tracked: List<TrackedWork>,
-    selected: LibrarySection?,
-    trackList: CollectionList,
-    padding: PaddingValues,
-    onSelect: (LibrarySection) -> Unit,
-    onTrack: (TrackStatus) -> Unit,
-    onTag: (String) -> Unit,
-) {
-    val scroll = rememberScrollState()
-    Box(Modifier.fillMaxSize()) {
-        Column(Modifier.fillMaxSize().verticalScroll(scroll).padding(padding).selectableGroup()) {
-            val open = when (selected) {
-                LibrarySection.WORKS -> CollectionList()
-                LibrarySection.TRACKING -> trackList
-                else -> null
-            }
-            TrackingListItems(tracked, open, { onSelect(LibrarySection.WORKS) }, onTrack, onTag)
-            SectionGroup {
-                sections.forEach { s ->
-                    SectionItem(stringResource(s.label), s.icon, s == selected, { onSelect(s) })
-                }
-            }
-        }
-        ListScrollbar(scroll, Modifier.align(Alignment.CenterEnd).fillMaxHeight())
-    }
-}
 
 private val BOOK_FILE_EXTENSIONS = setOf("epub", "fb2", "md", "markdown", "txt")
 

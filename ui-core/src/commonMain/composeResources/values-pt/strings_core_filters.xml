@@ -2,6 +2,8 @@
     <string name="filter_title">Filtros</string>
     <string name="filter_title_applied">Filtros · %1$s</string>
     <string name="filter_close">Fechar filtros</string>
+    <string name="filter_view_title">Visualização e filtros</string>
+    <string name="filter_view_close">Fechar visualização e filtros</string>
     <string name="filter_apply">Aplicar</string>
     <string name="filter_reset">Redefinir</string>
     <string name="filter_excluded">Sem %1$s</string>

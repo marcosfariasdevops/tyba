@@ -49,7 +49,15 @@ internal class SocketChannel(private val socket: TlsSocket, private val ioDispat
     /** The largest frame [receive] takes; small until the peer is admitted. */
     @Volatile var maxFrameBytes: Int = MAX_GREETING_FRAME_BYTES
 
-    override suspend fun send(m: Message) = writeLock.withLock { withContext(ioDispatcher) { socket.output.writeMessage(m) } }
+    private var saidGoodbye = false
+
+    // why: whoever closes says goodbye while the session's own senders still run, and the goodbye is the last thing the peer hears
+    override suspend fun send(m: Message) = writeLock.withLock {
+        if (saidGoodbye) throw IOException("the goodbye was sent")
+        saidGoodbye = m is Message.Bye
+        withContext(ioDispatcher) { socket.output.writeMessage(m) }
+    }
+
     override suspend fun receive(): Message? = withContext(ioDispatcher) { socket.input.readMessage(maxFrameBytes) }
     override fun close() {
         // why: closing a TLS socket reads until the peer answers its close_notify or the read timeout ends, and a peer waiting on its
@@ -90,7 +98,7 @@ internal const val BYE_VERSION = "version"
 internal const val BYE_NOT_PAIRED = "not paired"
 internal const val BYE_PAIRING_CLOSED = "pairing closed"
 
-/** The sender ends the session to start a new one with its current switches; the receiver dials again at once (#541). */
+/** The sender ends the session, to start a new one with its current switches or because its sync stops; the receiver dials again at once (#541). */
 internal const val BYE_RESTART = "restart"
 
 internal const val PAGE = 200

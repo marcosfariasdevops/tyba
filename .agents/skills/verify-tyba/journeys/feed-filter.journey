@@ -16,5 +16,5 @@ tag feed-filter-apply
 expect-card Slow Software Podcast
 absent Retro Bytes
 shot feed-podcast
-desc View
+tag feed-filter-action
 shot view-overlay
