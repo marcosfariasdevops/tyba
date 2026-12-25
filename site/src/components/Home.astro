@@ -7,6 +7,7 @@ import "@fontsource/lexend/latin-700.css";
 import "../style.css";
 import Flag from "./Flag.astro";
 import Logo from "./Logo.astro";
+import { addSourceLinks, sourceAddress } from "../altstore.ts";
 import { fill, type Lang, languages, texts } from "../i18n.ts";
 import { latestRelease } from "../release.ts";
 
@@ -22,6 +23,7 @@ const repo = "https://github.com/marcosfariasdevops/tyba";
 const obtainium = `https://apps.obtainium.imranr.dev/redirect?r=obtainium://add/${repo}`;
 const pictures = import.meta.glob<{ default: ImageMetadata }>("../assets/*.png", { eager: true });
 const shot = (name: string) => pictures[`../assets/${name}-${lang}.png`].default;
+const sources = addSourceLinks(sourceAddress);
 const address = (l: Lang) => `/tyba/${languages[l].path}`;
 const absolute = (path: string) => new URL(path, Astro.site).href;
 const all = Object.keys(languages) as Lang[];
@@ -37,6 +39,8 @@ const tiles = [
 ] as const;
 const iosFiles = ios && [
   [ios.version === version ? "IPA" : `IPA ${ios.version}`, ios.size, ios.url],
+  ["AltStore", t.get.addSource, sources.altstore],
+  ["SideStore", t.get.addSource, sources.sidestore],
   [t.get.iosSteps, t.get.iosComputer, `${repo}/blob/dev/${t.get.iosGuide}`],
 ] as const;
 const systems = [
