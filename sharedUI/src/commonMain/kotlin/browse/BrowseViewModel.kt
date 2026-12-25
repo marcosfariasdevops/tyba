@@ -13,8 +13,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.pref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.browse.BrowseChannelsPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.browse.BrowseRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.browse.BrowseShelfLabelsPref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.browse.BrowseShelvesPref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.browse.BrowseSourcePinsPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.browse.BrowseTypePref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.browse.ShelfLabel
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.browse.ShelfPin
@@ -58,8 +56,6 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.sync.Mutex
-import kotlinx.coroutines.sync.withLock
 
 /**
  * What Browse's pages read besides the searches (docs/ui.md): the type picked on the home, the pinned shelves with their labels, the pinned sources and whether explore feeds are hidden.
@@ -130,9 +126,9 @@ internal class BrowseViewModel(
     val sourcesList = LazyListState()
 
     private val type = prefs.prefState(BrowseTypePref)
-    private val pins = prefs.prefState(BrowseShelvesPref)
+    private val pins = browse.shelfPins()
     private val labels = prefs.prefState(BrowseShelfLabelsPref)
-    private val sourcePins = prefs.prefState(BrowseSourcePinsPref)
+    private val sourcePins = browse.sourcePins()
     private val hideFeeds = prefs.prefState(HideExploreFeedsPref)
 
     private val density = layout.density(LayoutScreen.BROWSE)
@@ -251,11 +247,8 @@ internal class BrowseViewModel(
     /** Moves the pinned source [key] by [by] places among all the stored pins (negative: earlier). */
     fun moveSourcePin(key: String, by: Int) = editSourcePins { it.movePin(key, by) }
 
-    // why: each edit reads what the one before it stored, so two quick moves are two places
-    private val sourcePinEdits = Mutex()
-
     private fun editSourcePins(change: (List<String>) -> List<String>) {
-        viewModelScope.launch { sourcePinEdits.withLock { prefs.set(BrowseSourcePinsPref, change(prefs.prefValue(BrowseSourcePinsPref))) } }
+        viewModelScope.launch { browse.editSourcePins(change) }
     }
 
     /** Subscribes to [creator] of [source], into the [ticked] groups and the [pending] new ones. */

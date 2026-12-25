@@ -66,7 +66,7 @@ public fun groupBySource(results: List<SourcedItem>, order: List<String>): List<
 private val pinJson = Json { ignoreUnknownKeys = true }
 private val pinList = ListSerializer(ShelfPin.serializer())
 
-/** The pinned sections, in shelf order; null until the user first edits them, and then each source's first section stands ([defaultPins]). */
+/** The pinned sections, in shelf order; null until the user first edits them, and then each source's first section stands ([defaultPins]). [BrowsePins] adds those that do not sync. */
 public val BrowseShelvesPref: Pref<List<ShelfPin>?> = Pref(
     "browse.shelves",
     PrefScope.SYNCED,
@@ -75,12 +75,30 @@ public val BrowseShelvesPref: Pref<List<ShelfPin>?> = Pref(
     { s -> runCatching { pinJson.decodeFromString(pinList, s) }.getOrNull() },
 )
 
+/** All the pinned sections as this device last had them, when some are of a source whose key stays here ([BrowsePins]); else empty. */
+public val BrowseLocalShelvesPref: Pref<List<ShelfPin>> = Pref(
+    "device.browse.shelves",
+    PrefScope.DEVICE,
+    emptyList(),
+    { pinJson.encodeToString(pinList, it) },
+    { s -> runCatching { pinJson.decodeFromString(pinList, s) }.getOrNull() },
+)
+
 private val sourceKeyList = ListSerializer(String.serializer())
 
-/** The keys of the sources the user pinned, in the order Browse's list has them; one whose source is not installed here stays stored. */
+/** The keys of the sources the user pinned, in the order Browse's list has them; one whose source is not installed here stays stored. [BrowsePins] adds those that do not sync. */
 public val BrowseSourcePinsPref: Pref<List<String>> = Pref(
     "browse.sourcePins",
     PrefScope.SYNCED,
+    emptyList(),
+    { pinJson.encodeToString(sourceKeyList, it) },
+    { s -> runCatching { pinJson.decodeFromString(sourceKeyList, s) }.getOrNull() },
+)
+
+/** All the pinned sources as this device last had them, when the key of some stays here ([BrowsePins]); else empty. */
+public val BrowseLocalSourcePinsPref: Pref<List<String>> = Pref(
+    "device.browse.sourcePins",
+    PrefScope.DEVICE,
     emptyList(),
     { pinJson.encodeToString(sourceKeyList, it) },
     { s -> runCatching { pinJson.decodeFromString(sourceKeyList, s) }.getOrNull() },

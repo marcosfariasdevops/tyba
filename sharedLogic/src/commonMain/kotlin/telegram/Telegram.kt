@@ -17,6 +17,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
@@ -105,6 +106,9 @@ public class Telegram(
     public val picks: Flow<List<TelegramPick>> = combine(prefs.pref(TelegramSessionPref), prefs.pref(TelegramPicksPref)) { session, picks ->
         picks?.takeIf { it.accountId == session?.account?.id }?.channels.orEmpty()
     }.distinctUntilChanged()
+
+    /** What was picked last, also after a sign-out: another account takes them away. */
+    internal val keptPicks: Flow<List<TelegramPick>> = prefs.pref(TelegramPicksPref).map { it?.channels.orEmpty() }.distinctUntilChanged()
 
     /** Stores the person's own API key, or removes it with null. Another key ends the sign-in made with the one before; returns what [signOut] did. */
     public suspend fun setKey(key: TelegramKey?): Boolean {

@@ -52,7 +52,13 @@ public interface BuiltInSources {
      */
     public val sources: Flow<List<BrowseSource>>
 
-    /** Whether the pages and headers it answers may be stored, which also sends them to the paired devices (docs/network.md). */
+    /**
+     * What the content gate goes by: [sources], and those the person chose that are away for now, as after a sign-out. What was stored of
+     * them stays as sensitive as they are. The same rules as for [sources].
+     */
+    public val rated: Flow<List<BrowseSource>> get() = sources
+
+    /** Whether the pages and headers it answers may be stored, which also sends them to the paired devices (docs/network.md). Without it the keys of its sources stay on this device too. */
     public val keepsPages: Boolean get() = true
 
     /**
@@ -111,10 +117,13 @@ public class BuiltInSourceRegistry internal constructor(
 
     /** Every built-in source there is now, again on each change. */
     public val sources: Flow<List<BrowseSource>>
-        get() = if (byId.isEmpty()) flowOf(emptyList()) else combine(byId.values.map { it.own() }) { it.toList().flatten() }
+        get() = all { it.sources }
+
+    /** See [BuiltInSources.rated]. */
+    internal val rated: Flow<List<BrowseSource>> get() = all { it.rated }
 
     /** The sources of [id] now; empty when it is not registered. */
-    internal suspend fun of(id: String): List<BrowseSource> = byId[id]?.own()?.first().orEmpty()
+    internal suspend fun of(id: String): List<BrowseSource> = byId[id]?.let { it.own(it.sources) }?.first().orEmpty()
 
     /** See [BuiltInSources.picture]. */
     internal suspend fun picture(source: String, url: String): ByteString? = byId[parseSourceKey(source).first]?.picture(url)
@@ -157,8 +166,10 @@ public class BuiltInSourceRegistry internal constructor(
 
     internal suspend fun lacks(source: String, creatorId: String?): IOException? = byId[parseSourceKey(source).first]?.lacks?.first()?.invoke(creatorId)
 
+    private fun all(which: (BuiltInSources) -> Flow<List<BrowseSource>>) = if (byId.isEmpty()) flowOf(emptyList()) else combine(byId.values.map { it.own(which(it)) }) { it.toList().flatten() }
+
     // why: a provider speaks only for its own id
-    private fun BuiltInSources.own(): Flow<List<BrowseSource>> = sources.map { all -> all.filter { it.extensionId == id } }
+    private fun BuiltInSources.own(sources: Flow<List<BrowseSource>>): Flow<List<BrowseSource>> = sources.map { all -> all.filter { it.extensionId == id } }
 }
 
 /** The source [sourceId] names; the first one without it, as an extension's default source is. */
