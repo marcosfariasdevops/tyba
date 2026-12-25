@@ -1,7 +1,10 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.series
 
-/** What a name says of an entry: the work's [title] (empty when it says none), the season or volume when it says one, and the entry's [number]. */
-internal data class EntryName(val title: String, val section: Int?, val number: Double)
+/**
+ * What a name says of an entry: the work's [title] (empty when it says none), the season or volume when it says one, and the entry's [number],
+ * which for a file that is a [whole] volume is the volume's.
+ */
+internal data class EntryName(val title: String, val section: Int?, val number: Double, val whole: Boolean = false)
 
 private const val BEFORE = "(?<![\\p{L}\\p{N}])"
 private const val NUMBER = "([0-9]{1,4}(?:[.,][0-9])?)(?![0-9])"
@@ -14,7 +17,7 @@ private fun pattern(text: String) = Regex(text, RegexOption.IGNORE_CASE)
 /** `S02E05`, `T02E05`, `2x05`: both numbers in one word. */
 private val both = listOf(
     pattern("$BEFORE[st]([0-9]{1,2})[ .:-]*ep?[ .]*$NUMBER"),
-    pattern("$BEFORE([0-9]{1,2})x([0-9]{2,3})(?![0-9])"),
+    pattern("$BEFORE([0-9]{1,2})x([0-9]{2})(?![0-9])"),
 )
 private val season = listOf(pattern("$BEFORE$SEASON_WORD[ .:#-]*([0-9]{1,2})(?![0-9])"), pattern("$BEFORE([0-9]{1,2})[ ]?(?:ª|º|a|st|nd|rd|th)?[ ]$SEASON_WORD(?![\\p{L}])"))
 private val episode = pattern("$BEFORE$EPISODE_WORD[ .:#-]*$NUMBER")
@@ -66,8 +69,9 @@ private fun nameIn(text: String, comic: Boolean): EntryName? = if (comic) chapte
 private fun episodeIn(text: String): EntryName? {
     both.firstNotNullOfOrNull { it.find(text) }?.let { found -> return EntryName(titleBefore(text, found.range.first), found.groupValues[1].toInt(), found.groupValues[2].decimal()) }
     val part = season.firstNotNullOfOrNull { it.find(text) }
-    val found = episode.find(text) ?: afterGroup.find(text)?.takeIf { it.groupValues[1].toInt() !in YEARS } ?: return null
+    val found = episode.find(text) ?: afterGroup.find(text) ?: return null
     val number = found.groupValues[1].decimal()
+    if (number.toInt() in YEARS) return null
     // why: a name that starts with its [group] is found whole, up to its number
     val end = if (text.startsWith('[') && found.range.first == 0) text.lastIndexOf(" - ", found.range.last) else found.range.first
     val title = titleBefore(text, minOf(end, part?.range?.first ?: end))
@@ -77,11 +81,11 @@ private fun episodeIn(text: String): EntryName? {
 
 private fun chapterIn(text: String): EntryName? {
     val part = volume.find(text)
-    val found = chapter.firstNotNullOfOrNull { it.find(text) }
+    // why: "Title v2 001 (2013)" has the bare number of its chapter after its volume, and the volume's own number is none
+    val found = chapter.firstNotNullOfOrNull { it.find(text) } ?: last.find(text, (part?.range?.last ?: -1) + 1)?.takeIf { it.groupValues[1].decimal().toInt() !in YEARS }
     if (found != null) return EntryName(titleBefore(text, minOf(found.range.first, part?.range?.first ?: Int.MAX_VALUE)), part?.groupValues?.get(1)?.toInt(), found.groupValues[1].decimal())
     // why: a file that is a whole volume is the entry itself
-    val bare = part ?: last.find(text)?.takeIf { it.groupValues[1].decimal().toInt() !in YEARS } ?: return null
-    return EntryName(titleBefore(text, bare.range.first), null, bare.groupValues[1].decimal())
+    return part?.let { EntryName(titleBefore(text, it.range.first), null, it.groupValues[1].decimal(), whole = true) }
 }
 
 private fun String.decimal(): Double = replace(',', '.').toDouble()

@@ -36,8 +36,14 @@ private const val PAGES = 10
 /** How long the newest messages count as read. */
 private const val NEWEST_MILLIS = 60_000L
 
-/** The section of the entries whose name says no season, and of every chapter. */
+/** The section of the episodes whose name says no season. */
 private const val ONLY_SECTION = "1"
+
+/** The section of the chapters whose name says no volume. */
+private const val NO_VOLUME = "chapters"
+
+/** The section of the files that are whole volumes, whose numbers are not those of chapters. */
+private const val WHOLE_VOLUMES = "volumes"
 
 /**
  * The series in the picked channels (#1637): Telegram knows no works, so the messages read are put together by their names. What was read stays in
@@ -61,8 +67,16 @@ internal class TelegramWorks(
         }
     }
 
-    /** Messages without a gap from the newest one, by album, with [pictures] or not; [next] is where the older ones go on from, null when there are none. */
-    private class Read(val albums: List<Album>, val next: String?, val atMillis: Long, val pictures: Boolean) {
+    /** How far a reading still has to go back: [pages], and more until the message [to]; [asked] when the person had it read on. */
+    private class Goal(val pages: Int, val to: Long? = null, val asked: Boolean = false) {
+        fun isMet(next: String): Boolean = pages <= 0 && (to == null || next.toLong() <= to)
+    }
+
+    /**
+     * Messages without a gap from the newest one, by album, with [pictures] or not; [next] is where the older ones go on from, null when there
+     * are none. [goal] is what a reading that was cut short, or that still runs, has left to read.
+     */
+    private class Read(val albums: List<Album>, val next: String?, val atMillis: Long, val pictures: Boolean, val goal: Goal? = null) {
         val oldest: TelegramMedia? get() = albums.lastOrNull()?.messages?.first()
     }
 
@@ -96,29 +110,29 @@ internal class TelegramWorks(
         channels.update { it.filterKeys(chosen::contains) }
         val before = channels.value[pick.id]?.takeIf { it.pictures == pick.pictures }
         var now = when {
-            before == null -> back(pick, Read(emptyList(), null, clock(), pick.pictures), null, pick.readTo)
+            before == null -> back(pick, Read(emptyList(), null, clock(), pick.pictures), Goal(PAGES, pick.readTo))
             isFresh(before.atMillis, clock(), NEWEST_MILLIS) -> before
             else -> renewed(pick, before)
         }
-        val next = now.next
-        if (further && next != null) {
-            now = back(pick, now, next, null)
-            now.oldest?.let { telegram.setReadTo(pick.id, it.message) }
+        val asked = listOfNotNull(now.goal, Goal(PAGES, asked = true).takeIf { further })
+        for (goal in asked) {
+            if (now.next == null) break
+            now = back(pick, now, goal)
+            if (goal.asked) now.oldest?.let { telegram.setReadTo(pick.id, it.message) }
         }
         now
     }
 
-    /** Reads on from [cursor] and adds it to [read]: [PAGES] pages, and more until the message [to]. */
-    private suspend fun back(pick: TelegramPick, read: Read, cursor: String?, to: Long?): Read {
+    /** Reads on from where [read] ends until [goal] is met, and adds it to [read]. */
+    private suspend fun back(pick: TelegramPick, read: Read, goal: Goal): Read {
         var now = read
-        var next = cursor
-        var pages = 0
-        do {
-            val page = page(pick, next)
-            next = page.next
-            now = Read(now.albums + page.albums.map(::Album), next, now.atMillis, pick.pictures).also { keep(pick, it) }
-            pages++
-        } while (next != null && (pages < PAGES || (to != null && next.toLong() > to)))
+        var left: Goal? = goal
+        while (left != null) {
+            val page = page(pick, now.next)
+            val after = Goal(left.pages - 1, left.to, left.asked)
+            left = after.takeIf { page.next != null && !it.isMet(page.next) }
+            now = Read(now.albums + page.albums.map(::Album), page.next, now.atMillis, pick.pictures, left).also { keep(pick, it) }
+        }
         return now
     }
 
@@ -134,11 +148,12 @@ internal class TelegramWorks(
             next = page.next
             val oldest = fresh.lastOrNull()?.messages?.first()?.message
             // why: what is older than this page follows it without a gap
-            if (next != null && oldest != null && oldest <= newest) return Read(fresh + before.albums.filter { it.messages.last().message < oldest }, before.next, at, pick.pictures).also { keep(pick, it) }
+            if (next != null && oldest != null && oldest <= newest) return Read(fresh + before.albums.filter { it.messages.last().message < oldest }, before.next, at, pick.pictures, before.goal).also { keep(pick, it) }
             if (next == null) return Read(fresh, null, at, pick.pictures).also { keep(pick, it) }
         }
-        // why: so much is new that what was read before is not next to it
-        return Read(fresh, next, at, pick.pictures).also { keep(pick, it) }
+        // why: so much is new that what was read before is not next to it, and is read again as far as the person had it
+        val left = pick.readTo?.let { Goal(0, it) }?.takeIf { goal -> next?.let { !goal.isMet(it) } == true }
+        return Read(fresh, next, at, pick.pictures, left).also { keep(pick, it) }
     }
 
     private suspend fun page(pick: TelegramPick, cursor: String?): TelegramAlbumPage {
@@ -153,7 +168,7 @@ internal class TelegramWorks(
 
     private fun seriesOf(id: String, entries: List<Item>, pick: TelegramPick): Series {
         val type = entries.first().type
-        val sections = entries.groupBy { checkNotNull(it.entry).sectionId ?: ONLY_SECTION }.toList().sortedBy { (section, _) -> section.toInt() }
+        val sections = sectionsInOrder(entries.groupBy { checkNotNull(it.entry).sectionId ?: ONLY_SECTION }.toList())
         return Series(
             id,
             // why: the same work may be written in more than one way
@@ -162,9 +177,18 @@ internal class TelegramWorks(
             poster = entries.inOrder().firstNotNullOfOrNull { it.thumbnail },
             creator = pick.creator,
             type = type,
-            sections = sections.map { (section, items) -> Section(section, "", if (type == ContentType.COMIC) null else items.firstNotNullOfOrNull { it.entry?.section }, items.distinctBy { it.entryKey() }.size) },
+            sections = sections.map { (section, items) -> Section(section, "", items.firstNotNullOfOrNull { it.entry?.section }, items.distinctBy { it.entryKey() }.size) },
             contentRating = entries.mapNotNull { it.contentRating }.maxOrNull(),
         )
+    }
+
+    /** [sections], which come with the one of the newest entry first, by their numbers, those without one around them. */
+    // why: new entries of a followed series are looked for in its last section, so what has the newest entry may not stand before the numbers
+    private fun sectionsInOrder(sections: List<Pair<String, List<Item>>>): List<Pair<String, List<Item>>> {
+        val numbered = sections.filter { (section, _) -> section.toIntOrNull() != null }
+        val newest = sections.indexOfFirst { it in numbered }
+        val (newer, older) = sections.withIndex().filter { it.value !in numbered }.partition { it.index < newest }
+        return older.map { it.value }.asReversed() + numbered.sortedBy { (section, _) -> section.toInt() } + newer.map { it.value }.asReversed()
     }
 
     private suspend fun entriesOf(seriesId: String): Pair<TelegramPick, List<Item>> = withContext(ioDispatcher) {
@@ -198,5 +222,10 @@ internal fun TelegramMedia.entryIn(pick: TelegramPick, type: ContentType?): Entr
 
 private val notInKey = Regex("[^\\p{L}\\p{N}]+")
 
-// why: a volume groups the chapters by itself (docs/library.md), and one work may have chapters with and without one
-private fun EntryName.sectionId(type: ContentType) = if (type == ContentType.COMIC) ONLY_SECTION else section?.toString() ?: ONLY_SECTION
+private fun EntryName.sectionId(type: ContentType) = section?.toString() ?: if (type != ContentType.COMIC) {
+    ONLY_SECTION
+} else if (whole) {
+    WHOLE_VOLUMES
+} else {
+    NO_VOLUME
+}

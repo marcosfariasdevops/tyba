@@ -217,8 +217,8 @@ public class Telegram(
     /** Picks a channel, or changes how a picked one is shown. */
     public suspend fun pick(channel: TelegramPick): Unit = changePicks { picks -> if (picks.any { it.id == channel.id }) picks.map { if (it.id == channel.id) channel else it } else picks + channel }
 
-    /** Remembers [message] as the oldest one read for the series of a picked channel. */
-    internal suspend fun setReadTo(id: Long, message: Long): Unit = changePicks { picks -> picks.map { if (it.id == id) it.copy(readTo = message) else it } }
+    /** Remembers [message] as the oldest one read for the series of a picked channel, unless one older than it is. */
+    internal suspend fun setReadTo(id: Long, message: Long): Unit = changePicks { picks -> picks.map { if (it.id == id) it.copy(readTo = minOf(it.readTo ?: message, message)) else it } }
 
     public suspend fun unpick(id: Long): Unit = changePicks { picks -> picks.filterNot { it.id == id } }
 
