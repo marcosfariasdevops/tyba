@@ -1,7 +1,8 @@
 #!/bin/sh
 # Proves on a booted simulator what the installed debug app does with a download that is more than one file (docs/downloads.md, iosApp's
 # DownloadsProof.kt): it joins a video with the audio that came in another file, saves an HLS playlist and a DASH manifest whose segments are
-# byte ranges, over TLS from a server on this machine, and plays the results; and it fails a playlist with a segment that is not there.
+# byte ranges, over TLS from a server on this machine, and plays the results; it fails a playlist with a segment that is not there;
+# and it reads 512 MiB that come whole without holding them in memory.
 # Its log and a screenshot stay in <out dir>. The simulator is left trusting the certificate authority made here.
 # The two files are web-platform-tests' (BSD-3-Clause), pinned by commit and sha256. Needs macOS with Xcode, curl, openssl and python3.
 # Usage: sh scripts/ios/downloads-proof.sh <simulator udid> <bundle id> <out dir>
@@ -53,11 +54,11 @@ done
 xcrun simctl io "$udid" screenshot "$out/proof-downloads.png" || true
 grep '^proof: ' "$log" || true
 missing=
-for part in join join-refused join-cancelled playlist dash playlist-hole; do
+for part in join join-refused join-cancelled playlist dash playlist-hole whole; do
     grep -q "^proof: passed=$part\$" "$log" || missing="$missing $part"
 done
 if [ -z "$missing" ] && ! grep -q '^tyba: uncaught' "$log"; then
-    echo "downloads-proof.sh: the join, the refusal, the cancellation, the playlist, the DASH manifest and the playlist with a hole passed"
+    echo "downloads-proof.sh: the join, the refusal, the cancellation, the playlist, the DASH manifest, the playlist with a hole and the bounded body passed"
 else
     echo "downloads-proof.sh: FAILED:$missing; the server's and the app's last lines:" >&2
     tail -n 60 "$served" "$log" "$out/proof-downloads.err" >&2 || true
