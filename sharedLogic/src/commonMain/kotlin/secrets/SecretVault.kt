@@ -46,6 +46,14 @@ public enum class SecretFailure {
 /** The secret store could not seal or open a value. Only [SecretFailure.DOES_NOT_OPEN] says that the value is lost; after any other [reason] it may open later. */
 public class SecretVaultException(message: String, cause: Throwable? = null, public val reason: SecretFailure = SecretFailure.STORE_FAILED) : Exception(message, cause)
 
+/** Runs [write], which stores a secret on behalf of the user: null once it did, or why the secret store refused, for the screen to say. */
+public inline fun secretRefusal(write: () -> Unit): SecretFailure? = try {
+    write()
+    null
+} catch (e: SecretVaultException) {
+    e.reason
+}
+
 private const val KEY_BYTES = 32
 private const val NONCE_BYTES = 12
 private const val TAG_BITS = 128

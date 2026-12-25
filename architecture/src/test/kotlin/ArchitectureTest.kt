@@ -465,6 +465,12 @@ class ArchitectureTest {
         assertNone("a path that no longer uses the library leaves outsideLibraries", stale)
     }
 
+    // why: Android may answer ::1, and every loopback server of the app is handed out as 127.0.0.1
+    @Test fun loopbackServersNameTheirAddress() {
+        val found = project.files.filter { f -> mainSets.any { it in f.path } && "getLoopbackAddress" in commentsAndStrings.replace(f.text, " ") }.map { it.path }
+        assertNone("bind and dial 127.0.0.1 by its number, not InetAddress.getLoopbackAddress()", found)
+    }
+
     @Test fun noMockingLibraryIsImported() {
         val found = project.files.flatMap { f ->
             f.imports.filter { i -> listOf("io.mockk", "org.mockito", "org.easymock").any(i.name::startsWith) }.map { "${f.name}: ${it.name}" }

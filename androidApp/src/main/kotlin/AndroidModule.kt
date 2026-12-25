@@ -15,6 +15,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.androidSyncHost
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.androidTelegramHost
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.androidTunnel
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.DownloadHost
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.lock.LockCheck
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.AppNetwork
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.LoopbackProxies
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.LoopbackSocks
@@ -62,6 +63,7 @@ internal val androidModule: Module get() = module {
     single<CoroutineScope>(AppScope) { MainScope() }
     // why: ADR 0023, the vault seals the secret settings at rest; it reaches the Keystore only on the first seal or open
     single<SecretVault> { KeystoreVault() }
+    single<LockCheck> { LockCheck.SYSTEM }
     single<SyncHost> { androidSyncHost(androidContext()) }
     single<TelegramHost> { androidTelegramHost(androidContext()) }
     single<SyncSockets> { JsseSyncSockets() }
