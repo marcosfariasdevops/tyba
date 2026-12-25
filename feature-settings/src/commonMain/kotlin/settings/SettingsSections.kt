@@ -17,6 +17,7 @@ import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.SettingsRes
 import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.net_off
 import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.net_on
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.TunnelOnPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.torrent.TorrentsOnPref
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.GroupInset
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalDesktop
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalPageScroll
@@ -149,10 +150,11 @@ private fun PageTiles(model: SettingsModel, category: SettingsCategory, onOpen: 
 @Composable
 internal fun SectionPageRow(model: SettingsModel, section: SettingsSection, onOpen: (SettingsSection) -> Unit) = NavRow(stringResource(section.title), section.page?.hint?.let { stringResource(it) } ?: pageState(model, section)) { onOpen(section) }
 
-/** What the tile of a page with no hint of its own says: WireGuard's, whether the tunnel is on. */
+/** What the tile of a page with no hint of its own says: whether the tunnel or torrents are on. */
 @Composable
 private fun pageState(model: SettingsModel, section: SettingsSection): String? = when (section) {
     SettingsSection.WIREGUARD -> stringResource(if (rememberPref(model.prefs, TunnelOnPref).value) SettingsRes.string.net_on else SettingsRes.string.net_off)
+    SettingsSection.TORRENTS -> stringResource(if (rememberPref(model.prefs, TorrentsOnPref).value) SettingsRes.string.net_on else SettingsRes.string.net_off)
     else -> null
 }
 
@@ -220,6 +222,8 @@ fun SectionContent(model: SettingsModel, section: SettingsSection, shown: Settin
         SettingsSection.IMAGES -> ImagesSection(model, shown)
 
         SettingsSection.METERED -> MeteredSection(model, shown)
+
+        SettingsSection.TORRENTS -> TorrentRows(model)
 
         SettingsSection.BACKUP -> BackupSection(model, shown, slots)
 

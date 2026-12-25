@@ -34,7 +34,7 @@ class SettingsGroupsTest : UiTest() {
             SettingsCategory.NOTIFICATIONS to listOf(SettingsSection.NOTIFICATIONS, SettingsSection.UPDATES_SMART, SettingsSection.AUTOLOAD),
             SettingsCategory.SOURCES to listOf(SettingsSection.SEARCH_KEYS, SettingsSection.INSTALLED, SettingsSection.SOURCE_ORDER, SettingsSection.REPOS, SettingsSection.AVAILABLE, SettingsSection.MANUAL_INSTALL),
             SettingsCategory.INTEGRATIONS to listOf(SettingsSection.TRACKERS, SettingsSection.SPONSORBLOCK, SettingsSection.DEARROW, SettingsSection.RYD, SettingsSection.ANISKIP),
-            SettingsCategory.DOWNLOADS to listOf(SettingsSection.ARCHIVE, SettingsSection.MANUAL, SettingsSection.CHAPTERS, SettingsSection.LOCATION, SettingsSection.IMAGES, SettingsSection.METERED),
+            SettingsCategory.DOWNLOADS to listOf(SettingsSection.ARCHIVE, SettingsSection.MANUAL, SettingsSection.CHAPTERS, SettingsSection.LOCATION, SettingsSection.IMAGES, SettingsSection.METERED, SettingsSection.TORRENTS),
             SettingsCategory.DEVICES to listOf(SettingsSection.THIS_DEVICE, SettingsSection.PAIRED_DEVICES, SettingsSection.SYNC_DATA, SettingsSection.CONNECTION, SettingsSection.BACKUP, SettingsSection.TRANSFER),
             SettingsCategory.NETWORK to listOf(SettingsSection.NETWORK, SettingsSection.WIREGUARD),
             SettingsCategory.PRIVACY to listOf(SettingsSection.APP_LOCK, SettingsSection.SEARCH_PRIVACY),
@@ -48,7 +48,7 @@ class SettingsGroupsTest : UiTest() {
     @Test fun theLongSelfContainedSectionsArePagesOfTheirOwn() = assertEquals(
         listOf(
             SettingsSection.SCREEN_LAYOUTS, SettingsSection.SHORTCUTS, SettingsSection.SPONSORBLOCK, SettingsSection.DEARROW, SettingsSection.RYD, SettingsSection.ANISKIP,
-            SettingsSection.BACKUP, SettingsSection.TRANSFER, SettingsSection.WIREGUARD,
+            SettingsSection.TORRENTS, SettingsSection.BACKUP, SettingsSection.TRANSFER, SettingsSection.WIREGUARD,
         ),
         SettingsSection.entries.filter { it.page != null },
     )
@@ -72,5 +72,6 @@ class SettingsGroupsTest : UiTest() {
             assertFalse(it.shownOn(desktop = false), it.id)
         }
         assertTrue(Setting.all.none { it.androidOnly && it.desktopOnly })
+        assertEquals(Setting.all.filter { !it.androidOnly && !it.desktopOnly }, Setting.all.filter { it.shownOn(desktop = false, ios = true) })
     }
 }

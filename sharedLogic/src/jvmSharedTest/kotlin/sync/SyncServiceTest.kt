@@ -128,6 +128,24 @@ class SyncServiceTest {
         assertFalse(service.isRunning)
     }
 
+    // why: a device that iOS is about to suspend must not leave its peers waiting for a read to time out, or count as one that failed (#1704)
+    @Test fun stoppingTellsTheConnectedDevices() = runBlocking<Unit> {
+        val a = node("A")
+        a.sync.start()
+        val peer = DeviceIdentity.generate()
+        a.library.db.sync().putDevice(SyncDevice(peer.id, "Peer", peer.certificateText, 0))
+        val channel = SocketChannel(stranger(a, peer))
+        assertIs<Message.Hello>(channel.receive())
+        channel.send(Message.Hello("Peer", DB_VERSION))
+        eventually { a.sync.status.value[peer.id]?.takeIf { it.connected } }
+        a.sync.stop()
+        var last: Message? = null
+        while (last !is Message.Bye) last = assertNotNull(channel.receive(), "closed without a Bye")
+        assertEquals(Message.Bye(BYE_RESTART), last)
+        assertNull(channel.receive())
+        channel.close()
+    }
+
     @Test fun aStartCancelledWhileItBindsLeavesNothingBound() = runBlocking<Unit> {
         // why: UploadsWorker and the keep-alive service cancel a start that is under way; what it opened must not outlive it
         var cancelOnce = true
@@ -150,6 +168,26 @@ class SyncServiceTest {
         assertTrue(a.sync.isRunning)
         a.sync.stop()
         assertNull(a.sync.boundPort.value)
+    }
+
+    @Test fun aRefusedSearchIsTriedAgainWhenTheNetworkOrThePersonSaysSo() = runBlocking<Unit> {
+        var tries = 0
+        val discovery = object : Discovery {
+            override val found: StateFlow<List<Found>> = MutableStateFlow(emptyList())
+            override val refused = MutableStateFlow(true)
+            override fun start(deviceId: String, name: String, port: Int) {}
+            override fun stop() {}
+            override fun retry() {
+                tries++
+                refused.value = false
+            }
+        }
+        val a = node("Phone", host = SyncHost(discovery = discovery, deviceName = "Phone"))
+        assertTrue(a.sync.localNetworkRefused.value)
+        a.sync.networkChanged()
+        assertFalse(a.sync.localNetworkRefused.value)
+        a.sync.searchAgain()
+        assertEquals(2, tries)
     }
 
     @Test fun idleConnectionsDoNotHoldOffPairing() = runBlocking<Unit> {

@@ -1,7 +1,8 @@
 name: tag-release
 
-# Tags the next release without a computer that has the repository (#1687): shows the version and the notes scripts/release/tag.sh makes
-# from master, waits for the owner to approve them in the release environment, then tags that commit and starts release.yml on the tag.
+# Tags the next release without a computer that has the repository (#1687): waits until ci.yml passed on master's
+# commit, shows the version and the notes scripts/release/tag.sh makes from it, waits for the owner to approve them in the release
+# environment, then tags that commit and starts release.yml on the tag.
 # By hand only: gh workflow run tag-release.yml --ref master
 on:
   workflow_dispatch:
@@ -17,9 +18,10 @@ permissions:
 jobs:
   preview:
     runs-on: ubuntu-24.04
-    timeout-minutes: 10
+    # why: it waits up to an hour for ci.yml on the commit, so nobody approves a release that cannot be built (#1752)
+    timeout-minutes: 75
     permissions:
-      # why: reading the environment's protection rules
+      # why: reading the environment's protection rules and ci.yml's runs
       actions: read
       contents: read
     outputs:

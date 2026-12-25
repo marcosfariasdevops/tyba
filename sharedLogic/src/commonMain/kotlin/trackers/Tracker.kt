@@ -8,8 +8,8 @@ internal interface Tracker {
     /** The pause between two [save]s, so a long push stays under the service's request limit. */
     val pace: Duration
 
-    /** A new sign-in with the build's [client]. */
-    fun signIn(client: TrackerClient): TrackerSignIn
+    /** A new sign-in with the person's own [clientId]. */
+    fun signIn(clientId: String): TrackerSignIn
 
     /** Titles matching [query], anime or (for [comic]) manga; empty for a query under [TrackerService.minQuery]. */
     suspend fun search(account: TrackerAccount, query: String, comic: Boolean): List<TrackerMatch>

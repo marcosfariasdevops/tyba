@@ -133,8 +133,14 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefScope
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.RelayOnPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncNetworkPolicyPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncWifiVpnPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.torrent.TorrentRatioPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.torrent.TorrentSpacePref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.torrent.TorrentsOnPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.torrent.TorrentsRoutedOnlyPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.torrent.TorrentsWifiOnlyPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.TrackerService
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.trackerAccountPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.trackerClientIdPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.TrackSeriesPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.scoreScalePref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.updates.BackgroundCheckPref
@@ -540,10 +546,22 @@ import io.gitlab.marcosfariasdev.tyba.uicore.resources.sync_type_settings
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.sync_type_settings_hint
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.sync_type_subscriptions
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.sync_type_subscriptions_hint
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.torrents_on
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.torrents_on_hint
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.torrents_ratio
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.torrents_ratio_hint
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.torrents_routed_only
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.torrents_routed_only_hint
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.torrents_space
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.torrents_space_hint
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.torrents_wifi
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.torrents_wifi_hint
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.trackers_anilist
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.trackers_anilist_hint
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.trackers_anilist_id
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.trackers_mal
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.trackers_mal_hint
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.trackers_mal_id
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.tracking_auto
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.tracking_auto_hint
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.tracking_scale_book
@@ -578,7 +596,7 @@ class Setting private constructor(
     val help: StringResource?,
     /** The one [Pref] this row edits; null for an action, a navigation row or a row of several prefs. */
     val pref: Pref<*>?,
-    /** Shown on Android only, so the desktop's search leaves it out. */
+    /** Shown on Android only, so the search of the desktop and of iOS leaves it out. */
     val androidOnly: Boolean,
     private val desktopRow: Boolean,
     val words: StringResource?,
@@ -597,8 +615,8 @@ class Setting private constructor(
     /** Shown on the desktop only (the row, or its whole section), so Android's search leaves it out. */
     val desktopOnly: Boolean get() = desktopRow || section.desktopOnly
 
-    /** Whether the platform ([desktop] or Android) draws this row, and so whether its search lists it. */
-    fun shownOn(desktop: Boolean): Boolean = if (desktop) !androidOnly else !desktopOnly
+    /** Whether the platform ([desktop], [ios] or Android) draws this row, and so whether its search lists it. */
+    fun shownOn(desktop: Boolean, ios: Boolean = isIos): Boolean = if (desktop) !androidOnly else !desktopOnly && !(ios && androidOnly)
 
     val id: String = "${section.name}/${title.key}"
 
@@ -636,6 +654,12 @@ class Setting private constructor(
         fun tracker(service: TrackerService): Setting = when (service) {
             TrackerService.ANILIST -> trackersAnilist
             TrackerService.MAL -> trackersMal
+        }
+
+        /** The row of the person's own Client ID of [service], shown once there is one. */
+        fun trackerId(service: TrackerService): Setting = when (service) {
+            TrackerService.ANILIST -> trackersAnilistId
+            TrackerService.MAL -> trackersMalId
         }
 
         /** The entry for [section]'s own header, when the catalogue has one. */
@@ -747,7 +771,9 @@ class Setting private constructor(
         val rydEnable = add(SettingsSection.RYD, CoreRes.string.ryd_enable, CoreRes.string.ryd_enable_hint, pref = IntegrationSwitch.RYD.pref)
         val aniskipEnable = add(SettingsSection.ANISKIP, CoreRes.string.aniskip_enable, CoreRes.string.aniskip_enable_hint, pref = IntegrationSwitch.ANISKIP.pref)
         val trackersAnilist = add(SettingsSection.TRACKERS, CoreRes.string.trackers_anilist, CoreRes.string.trackers_anilist_hint, scope = trackerAccountPref(TrackerService.ANILIST).scope)
+        val trackersAnilistId = add(SettingsSection.TRACKERS, CoreRes.string.trackers_anilist_id, under = trackersAnilist, scope = trackerClientIdPref(TrackerService.ANILIST).scope)
         val trackersMal = add(SettingsSection.TRACKERS, CoreRes.string.trackers_mal, CoreRes.string.trackers_mal_hint, scope = trackerAccountPref(TrackerService.MAL).scope, words = CoreRes.string.settings_words_mal)
+        val trackersMalId = add(SettingsSection.TRACKERS, CoreRes.string.trackers_mal_id, under = trackersMal, scope = trackerClientIdPref(TrackerService.MAL).scope)
 
         val failedTitle = add(SettingsSection.SUBSCRIPTIONS, CoreRes.string.failed_title)
         val dataAddFeed = add(SettingsSection.SUBSCRIPTIONS, CoreRes.string.data_add_feed, CoreRes.string.data_add_feed_hint)
@@ -847,6 +873,12 @@ class Setting private constructor(
         val appearanceImagesThumbnailsMetered = add(SettingsSection.METERED, CoreRes.string.appearance_images_thumbnails, CoreRes.string.appearance_images_hint, pref = meteredImagePref(ImageKind.THUMBNAIL))
         val appearanceImagesAvatarsMetered = add(SettingsSection.METERED, CoreRes.string.appearance_images_avatars, CoreRes.string.appearance_images_hint, pref = meteredImagePref(ImageKind.AVATAR))
         val appearanceImagesBannersMetered = add(SettingsSection.METERED, CoreRes.string.appearance_images_banners, CoreRes.string.appearance_images_hint, pref = meteredImagePref(ImageKind.BANNER))
+
+        val torrentsOn = add(SettingsSection.TORRENTS, CoreRes.string.torrents_on, CoreRes.string.torrents_on_hint, pref = TorrentsOnPref)
+        val torrentsRoutedOnly = add(SettingsSection.TORRENTS, CoreRes.string.torrents_routed_only, CoreRes.string.torrents_routed_only_hint, pref = TorrentsRoutedOnlyPref)
+        val torrentsWifi = add(SettingsSection.TORRENTS, CoreRes.string.torrents_wifi, CoreRes.string.torrents_wifi_hint, pref = TorrentsWifiOnlyPref)
+        val torrentsSpace = add(SettingsSection.TORRENTS, CoreRes.string.torrents_space, CoreRes.string.torrents_space_hint, pref = TorrentSpacePref)
+        val torrentsRatio = add(SettingsSection.TORRENTS, CoreRes.string.torrents_ratio, CoreRes.string.torrents_ratio_hint, pref = TorrentRatioPref)
 
         val lockSwitch = add(SettingsSection.APP_LOCK, CoreRes.string.lock_switch, searchOnly = CoreRes.string.lock_hint, scope = AppLockPref.scope)
         val lockTimeout = add(SettingsSection.APP_LOCK, CoreRes.string.lock_timeout, CoreRes.string.lock_timeout_hint, pref = LockTimeoutPref, under = lockSwitch)

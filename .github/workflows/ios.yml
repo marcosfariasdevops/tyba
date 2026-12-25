@@ -65,6 +65,21 @@ jobs:
         id: changed
         run: sh scripts/ci/nightly.sh changed ios >> "$GITHUB_OUTPUT"
 
+  # why: GitHub tells nightly-report.yml nothing about a run GITHUB_TOKEN started (#1770), so such a run asks it to watch. The actor is who
+  # started the first attempt, whoever starts another; a run a person started sends the event, and two watchers would repeat it twice
+  watch:
+    if: ${{ github.event_name == 'workflow_dispatch' && github.actor == 'github-actions[bot]' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      actions: write
+    steps:
+      - name: watch for jobs that get no runner
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: gh workflow run nightly-report.yml --ref "$GITHUB_REF_NAME" -f run-id="$GITHUB_RUN_ID"
+
   app:
     needs: plan
     # why: plan runs only at night, and a skipped job in needs would skip this one too
@@ -176,7 +191,7 @@ jobs:
           xcrun simctl bootstatus "$udid"
           xcrun simctl install "$udid" "$APP"
           echo "INSTALLED=true" >> "$GITHUB_ENV"
-      # why: macOS runs are long, so start, playback and extension each run and report once the app is installed, whatever the others said;
+      # why: macOS runs are long, so start, playback, extension, sync and accounts each run and report once the app is installed, whatever the others said;
       # the job fails when any of them does
       - name: start
         if: ${{ !cancelled() && env.INSTALLED == 'true' }}
@@ -202,6 +217,13 @@ jobs:
           printf '127.0.0.1 loopback.tyba-proof.example\n%s private.tyba-proof.example\n' "$address" | sudo tee -a /etc/hosts
           sudo dscacheutil -flushcache
           sh scripts/ios/extension-proof.sh "$UDID" "$BUNDLE_ID" "$GITHUB_WORKSPACE/dist" loopback.tyba-proof.example private.tyba-proof.example
+      # why: after the proofs that read this library, since it pairs the app and changes a setting
+      - name: sync
+        if: ${{ !cancelled() && env.INSTALLED == 'true' }}
+        run: sh scripts/ios/sync-proof.sh "$UDID" "$BUNDLE_ID" "$GITHUB_WORKSPACE/dist"
+      - name: accounts
+        if: ${{ !cancelled() && env.INSTALLED == 'true' }}
+        run: sh scripts/ios/accounts-proof.sh "$UDID" "$BUNDLE_ID" "$GITHUB_WORKSPACE/dist"
       - name: app-output
         if: ${{ !cancelled() && matrix.sdk == 'iphonesimulator' }}
         run: |
@@ -262,3 +284,18 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
         run: sh scripts/release/github.sh "$CI_COMMIT_TAG" dist/*.ipa
+
+  # why: the home page was built before this file was there (release.yml's site job), and a file attached with GITHUB_TOKEN starts no workflow
+  site:
+    needs: upload
+    if: ${{ !cancelled() && needs.upload.result == 'success' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      actions: write
+    steps:
+      - name: rebuild the home page
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: gh workflow run site.yml --ref dev

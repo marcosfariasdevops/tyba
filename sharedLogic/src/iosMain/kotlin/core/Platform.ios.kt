@@ -2,7 +2,7 @@ package io.gitlab.marcosfariasdev.tyba.sharedlogic.core
 
 import androidx.room.Room
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TybaDatabase
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.NoDiscovery
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.BonjourDiscovery
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncHost
 import okio.Path
 import org.koin.core.module.Module
@@ -15,8 +15,8 @@ public val iosDatabaseModule: Module get() = module {
     single { Room.databaseBuilder<TybaDatabase>(get<Path>(DatabaseFile).toString()) }
 }
 
-/** iOS's facts for device sync: the device's name and system, and [appVersion]; it finds no device by itself yet (NWBrowser would). */
+/** iOS's facts for device sync: the device's name and system, Bonjour, and [appVersion]. */
 public fun iosSyncHost(appVersion: suspend () -> String? = { null }): SyncHost {
     val device = UIDevice.currentDevice
-    return SyncHost(NoDiscovery, device.name, "${device.systemName} ${device.systemVersion} · ${device.model}", appVersion)
+    return SyncHost(BonjourDiscovery(), device.name, "${device.systemName} ${device.systemVersion} · ${device.model}", appVersion)
 }

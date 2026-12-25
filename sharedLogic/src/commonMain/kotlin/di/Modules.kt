@@ -22,6 +22,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.IoDispatcher
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.MediaHttpClient
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.coreModule
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.DownloadManager
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.BuiltInSourceRegistry
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.BuiltInSources
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ContentGatekeeper
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ExtensionRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.LinkResolver
@@ -71,6 +73,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.subscriptions.RoomSubscription
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.subscriptions.SubscriptionRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.syncModule
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.titles.titlesModule
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.torrent.torrentModule
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.trackersModule
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.RoomTrackingRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.TrackingRepository
@@ -147,7 +150,7 @@ public val repositoryModule: Module get() = module {
         )
     }
     single<QueueRepository> { RoomQueueRepository(get(), get()) }
-    single<TrackingRepository> { RoomTrackingRepository(get(), get(), get(), get(), get(Clock), get(DefaultDispatcher)) }
+    single<TrackingRepository> { RoomTrackingRepository(get(), get(), get(), get(), get(), get(Clock), get(DefaultDispatcher)) }
     single<SavedViewRepository> { StoredSavedViewRepository(get(), get(Clock)) }
     single<StreamRepository> {
         RoomStreamRepository(
@@ -162,21 +165,23 @@ public val repositoryModule: Module get() = module {
             segmentProviders = listOf(get<SponsorBlock>(), get<AniSkip>()),
             votes = get(),
             http = get(),
+            torrents = get(),
             ioDispatcher = get(IoDispatcher),
             cacheDir = get(CacheDir),
             clock = get(Clock),
         )
     }
     single<ArtworkRepository> { RoomArtworkRepository(get(), get(), get(), get(Clock)) }
-    single<SourceCalls> { SourceCalls(get(), get(), get(), get(), get(), get(), get(Clock)) }
+    single<SourceCalls> { SourceCalls(get(), get(), get(), get(), get(), get(), get(), get(Clock)) }
+    single { BuiltInSourceRegistry(lazy { getAll<BuiltInSources>() }) }
     // why: lazy, since the feed's reads go through the channels, which read the gate
-    single<ContentGatekeeper> { ContentGatekeeper(get(), get(), inject()) }
+    single<ContentGatekeeper> { ContentGatekeeper(get(), get(), inject(), get()) }
     single { WorkLanguages(get(), get()) }
     single { Copies(get(), get(), get()) }
     single { InboxRecorder(get()) }
     single<InboxRepository> { RoomInboxRepository(get(), get(), get(), get(BackgroundScope), get(DefaultDispatcher), get(Clock)) }
     single { SeriesFeed(get(), get(Clock), get(), get(), get(), get(), get()) }
-    single<SeriesRepository> { RoomSeriesRepository(get(), get(Clock), get(), get(), get(), get(), get(), get(), get(), get()) }
+    single<SeriesRepository> { RoomSeriesRepository(get(), get(Clock), get(), get(), get(), get(), get(), get(), get(), get(), get()) }
     single<MediaLinkRepository> { RoomMediaLinkRepository(get(), get(Clock), get(), get(), get(), get(), get(), get(), get(DefaultDispatcher)) }
     single<BackupRepository> { RoomBackupRepository(get(), get(Clock), get(), get(), get(), get(), get(DefaultDispatcher), get()) }
     single { RefreshState() }
@@ -232,6 +237,7 @@ public val downloadModule: Module get() = module {
             seriesRepository = get(),
             thisDevice = get(),
             workReader = get(),
+            torrents = get(),
             clock = get(Clock),
             host = get(),
             scope = get(BackgroundScope),
@@ -266,7 +272,7 @@ public val playerModule: Module get() = module {
 
 /**
  * The Koin modules of the graph below the UI (ADR 0002): [coreModule], the app's infrastructure, then one per domain, the services' in
- * their feature packages and [startupModule] for the app's start-up. The `SyncHost`, the WireGuard `Tunnel` where there is one, the
+ * their feature packages and [startupModule] for the app's start-up. The `SyncHost`, the WireGuard `Tunnel` and the `TorrentEngine` where there is one, the
  * `PlayerEngine`, the `DownloadHost`, [AppScope] and the paths [coreModule] names come from the entry point's platform module.
  */
 // why: a getter, so each graph that takes the list gets fresh modules (see repositoryModule)
@@ -276,6 +282,7 @@ public val sharedLogicModules: List<Module> get() = listOf(
     syncModule,
     watchModule,
     networkModule,
+    torrentModule,
     trackersModule,
     integrationsModule,
     titlesModule,

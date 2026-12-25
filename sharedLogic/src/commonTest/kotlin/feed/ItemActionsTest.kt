@@ -30,6 +30,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.watchQueueAction
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.NowPlaying
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.toWire
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.tempDirectory
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.torrent.TORRENT_SOURCE
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.watch.GuestPermissions
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.watch.Participant
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.watch.QueueSuggestion
@@ -158,6 +159,13 @@ class ItemActionsTest {
         )
         val inPlayer = ItemContext.Player(live = false, offline = false, audioOnly = false, choice = null)
         assertEquals(listOf(Download(DownloadOffer.AVAILABLE, audioOnly = true)), itemActions(item(ContentType.AUDIOBOOK), inPlayer, ItemState(downloadKnown = true)).filterIsInstance<Download>())
+    }
+
+    @Test fun aFileOfATorrentOffersOneDownloadAsItIs() {
+        val file = PlayItem(TORRENT_SOURCE, "a/f.mkv", ContentType.VIDEO, "T", "magnet:")
+        assertEquals(listOf(Download(DownloadOffer.AVAILABLE)), itemActions(file, menu, ItemState(downloadKnown = true)).filterIsInstance<Download>())
+        // why: in the player this flag means there is no audio alone to pick
+        assertEquals(listOf(Download(DownloadOffer.AVAILABLE, audioOnly = true)), itemActions(file, player(), ItemState(downloadKnown = true)).filterIsInstance<Download>())
     }
 
     @Test fun aComicChapterOffersReadingActionsOnly() {

@@ -41,6 +41,8 @@ internal fun testSeriesViewModel(
     TitleLanguagesUseCase(graph.sourceCalls),
     graph.inbox,
     history,
+    graph.get(),
+    graph.get(),
     graph.scope,
     route,
     handle,

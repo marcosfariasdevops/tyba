@@ -39,6 +39,8 @@ internal data class NetworkCheckUiState(
     val found: List<Found> = emptyList(),
     val devices: List<SyncDevice> = emptyList(),
     val check: CheckState = CheckState(),
+    /** The person has not let the app use the local network, so discovery finds nothing. */
+    val localNetworkRefused: Boolean = false,
 )
 
 /** The pairing dialog's and the connection check's state. */
@@ -85,9 +87,10 @@ internal class PairingViewModel(private val sync: SyncService) : ViewModel() {
     }
 
     private val checkUi = combine(sync.boundPort, sync.discovering, sync.found, devices, check.flatMapLatest { it?.state ?: flowOf(CheckState()) }, ::NetworkCheckUiState)
+        .combine(sync.localNetworkRefused) { state, refused -> state.copy(localNetworkRefused = refused) }
 
     val uiState: StateFlow<PairingUiState> = combine(pair, checkUi, ::PairingUiState)
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_AFTER_MILLIS), PairingUiState(PairUiState(sync.pairing.value), NetworkCheckUiState(sync.boundPort.value, sync.discovering.value, sync.found.value)))
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_AFTER_MILLIS), PairingUiState(PairUiState(sync.pairing.value), NetworkCheckUiState(sync.boundPort.value, sync.discovering.value, sync.found.value, localNetworkRefused = sync.localNetworkRefused.value)))
 
     val events: PairingEvents = PairingEvents(::open, ::close, ::pairTo, ::pairFound, sync::answer, ::openCheck, ::closeCheck, ::checkDevices, ::probe, ::clearTyped)
 
@@ -118,6 +121,7 @@ internal class PairingViewModel(private val sync: SyncService) : ViewModel() {
         checkJob?.cancel()
         val job = SupervisorJob(viewModelScope.coroutineContext[Job])
         checkJob = job
+        sync.searchAgain()
         check.value = sync.connectionCheck(CoroutineScope(viewModelScope.coroutineContext + job))
     }
 
@@ -128,6 +132,7 @@ internal class PairingViewModel(private val sync: SyncService) : ViewModel() {
     }
 
     fun checkDevices(ids: List<String>) {
+        sync.searchAgain()
         check.value?.start(ids)
     }
 

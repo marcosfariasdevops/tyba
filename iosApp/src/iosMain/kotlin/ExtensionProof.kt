@@ -70,8 +70,8 @@ internal class ProofTraffic : TrafficWatch {
 }
 
 /**
- * Proves with the app's own graph that the Keychain seals its secrets, that a signed extension installs and searches, and that a name leading to a
- * local address is refused, for the simulator job of `ios.yml`, which reads the lines it prints. Only a debug build has a way here
+ * Proves with the app's own graph that the Keychain seals its secrets, that a signed extension installs and searches, that a name leading to a
+ * local address is refused, and that a web view keeps to its extension's sites, for the simulator job of `ios.yml`, which reads the lines it prints. Only a debug build has a way here
  * (`TybaApp.swift`), and another one refuses it.
  */
 internal fun extensionProofScreen(koin: Koin, traffic: ProofTraffic, ids: List<String>, refused: List<String>): UIViewController {
@@ -86,12 +86,14 @@ internal fun extensionProofScreen(koin: Koin, traffic: ProofTraffic, ids: List<S
             prove("signature") { proveSignature(extensions, extensions.entry(ids.first())) }
             prove("search") { proveSearch(extensions, koin.get(), traffic, ids) }
             prove("refusals") { proveRefusals(koin.get(), refused) }
+            prove("web-view") { proveWebView(koin.get(), koin.get(), refused) }
             println("proof: done")
         }
     }
 }
 
-private suspend fun prove(part: String, proof: suspend () -> Unit) {
+/** Runs [proof] and prints how it went, for the script that reads the lines. */
+internal suspend fun prove(part: String, proof: suspend () -> Unit) {
     val failure = refusalOf(proof)
     println(if (failure == null) "proof: passed=$part" else "proof: failed=$part ${failure.stackTraceToString()}")
 }
@@ -161,4 +163,4 @@ private suspend fun proveRefusals(http: HttpFetcher, refused: List<String>) {
     }
 }
 
-private suspend fun refusalOf(attempt: suspend () -> Unit): Throwable? = runCatchingExceptions { attempt() }.exceptionOrNull()
+internal suspend fun refusalOf(attempt: suspend () -> Unit): Throwable? = runCatchingExceptions { attempt() }.exceptionOrNull()

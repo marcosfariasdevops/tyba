@@ -28,23 +28,42 @@ export interface Release {
   files: Record<FileKey, { url: string; size: string }>;
   /** The app captures release.yml recorded from this release's code; releases up to 0.16.0 have none. */
   captures?: string;
+  /** The newest iOS file up to this release; releases up to 0.16.0 have none. */
+  ios?: { version: string; url: string; size: string };
 }
 
 export const sizeLabel = (bytes: number) => `${Math.round(bytes / 1_000_000)} MB`;
 
+const versionOf = (release: GitHubRelease) => release.tag_name.replace(/^v/, "");
+
+function assetOf(release: GitHubRelease, ending: string) {
+  return release.assets.find((a) => a.state === "uploaded" && a.name === `tyba-${versionOf(release)}-${ending}`);
+}
+
+// why: the iOS file is attached over an hour after the others (ios.yml), so the page offers the one before until then, instead of waiting
+function newestIos(releases: GitHubRelease[]): Release["ios"] {
+  for (const release of releases) {
+    const asset = assetOf(release, "ios.ipa");
+    if (asset) return { version: versionOf(release), url: asset.browser_download_url, size: sizeLabel(asset.size) };
+  }
+}
+
 // why: the release's jobs upload side by side, so the newest one can still miss a file while the site builds
 export function newestComplete(releases: GitHubRelease[]): Release {
-  for (const release of releases) {
-    if (release.draft || release.prerelease) continue;
-    const version = release.tag_name.replace(/^v/, "");
-    const file = (ending: string) => release.assets.find((a) => a.state === "uploaded" && a.name === `tyba-${version}-${ending}`);
+  const published = releases.filter((r) => !r.draft && !r.prerelease);
+  for (const [index, release] of published.entries()) {
     const found = Object.entries(endings).map(([key, ending]) => {
-      const asset = file(ending);
+      const asset = assetOf(release, ending);
       return asset && [key, { url: asset.browser_download_url, size: sizeLabel(asset.size) }];
     });
     if (found.every(Boolean)) {
       const files = Object.fromEntries(found as [string, object][]) as Release["files"];
-      return { version, files, captures: file("captures.zip")?.browser_download_url };
+      return {
+        version: versionOf(release),
+        files,
+        captures: assetOf(release, "captures.zip")?.browser_download_url,
+        ios: newestIos(published.slice(index)),
+      };
     }
     console.warn(`${release.tag_name} misses a file the page offers, so the page takes an older release`);
   }

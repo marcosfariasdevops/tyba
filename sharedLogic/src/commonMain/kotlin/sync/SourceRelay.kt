@@ -8,6 +8,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.HttpRequest
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.HttpResponse
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.KtorFetcher
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.errorText
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.isBuiltInSource
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.ProxyPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.TunnelOnPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.Pref
@@ -132,8 +133,10 @@ public class SourceRelay internal constructor(private val prefs: PrefStore, priv
     /** The sources the automatic route sent through a peer this run, with that peer's id. */
     public val moved: StateFlow<Map<String, String>> = _moved.asStateFlow()
 
-    /** The peer [source] goes through now; null for direct. Throws [RelayUnavailable] for a route through a device that does not relay now. */
-    public suspend fun peerFor(source: String): String? = when (val r = prefs.prefValue(relayRoutePref(source))) {
+    /** The peer [source] goes through now; null for direct, as a built-in source always is. Throws [RelayUnavailable] for a route through a device that does not relay now. */
+    public suspend fun peerFor(source: String): String? = if (isBuiltInSource(source)) null else routedPeer(source)
+
+    private suspend fun routedPeer(source: String): String? = when (val r = prefs.prefValue(relayRoutePref(source))) {
         RelayRoute.Off -> null
 
         is RelayRoute.Through -> r.deviceId.takeIf(peers::relays) ?: throw RelayUnavailable(peers.name(r.deviceId))
@@ -171,6 +174,7 @@ public class SourceRelay internal constructor(private val prefs: PrefStore, priv
             forget(w.source, it)
             return false
         }
+        if (isBuiltInSource(w.source)) return false
         if (prefs.prefValue(relayRoutePref(w.source)) != RelayRoute.Auto || active.containsKey(w.source)) return false
         if ((blocks[w.source]?.load() ?: 0) <= w.blocksAtStart && !looksBlocked(e)) return false
         if (proxySet()) return false

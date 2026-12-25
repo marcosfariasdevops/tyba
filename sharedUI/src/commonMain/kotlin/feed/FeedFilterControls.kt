@@ -14,8 +14,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.FeedDensity
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.LayoutScreen
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.InstalledExtension
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.FeedFilter
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.FeedKind
@@ -25,14 +28,17 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.groups.ScopeTag
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.groups.TagState
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ChipInspect
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.HelpButton
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.LayoutChoice
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Spacing
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.categoryLabelOrSourceName
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.chipInspectable
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.sourceLabel
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.typeLabel
+import io.gitlab.marcosfariasdev.tyba.sharedui.filter.EditorHeading
 import io.gitlab.marcosfariasdev.tyba.sharedui.filter.FacetGroup
 import io.gitlab.marcosfariasdev.tyba.sharedui.filter.FacetValueChip
-import io.gitlab.marcosfariasdev.tyba.sharedui.filter.FilterQuickRow
+import io.gitlab.marcosfariasdev.tyba.sharedui.filter.FilterAction
+import io.gitlab.marcosfariasdev.tyba.sharedui.filter.MediaChips
 import io.gitlab.marcosfariasdev.tyba.sharedui.filter.Polarity
 import io.gitlab.marcosfariasdev.tyba.sharedui.filter.SavedViewsChip
 import io.gitlab.marcosfariasdev.tyba.sharedui.filter.SavedViewsPicker
@@ -50,7 +56,10 @@ import io.gitlab.marcosfariasdev.tyba.uicore.resources.filter_category
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.filter_group
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.filter_source
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.filter_type
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.filter_view_title
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.groups_channels
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.layout_title
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.views_saved
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
 
@@ -74,31 +83,44 @@ private val FeedNarrowing.hideFinishedSource: StringResource
         false -> Res.string.feed_hide_watched_here_shows
     }
 
-/** The Feed's quick row (docs/ui.md): the media families of [choices], and the mix the editor's media picks ([shownMedia]) or a highlight's scope make while they fit none of them, between the chip of the saved [views] and the [layout] button beside Filters. */
+/** The Feed's media chips (docs/ui.md): the families of [choices], and the mix the editor's media picks ([shownMedia]) or a highlight's scope make while they fit none of them, whose chip leads to the editor through [onEdit]. */
 @Composable
-internal fun FeedQuickRow(
+internal fun FeedMediaChips(
     choices: List<MediaChoice>,
     chip: MediaChipState,
     onPickMedia: (FeedKind?) -> Unit,
-    applied: Int,
-    filtersOpen: Boolean,
-    onToggleFilters: () -> Unit,
+    onEdit: () -> Unit,
     shownMedia: Int = 0,
-    views: SavedViewsPicker? = null,
-    layout: (@Composable () -> Unit)? = null,
-) = FilterQuickRow(
+    startMargin: Dp = 0.dp,
+) = MediaChips(
     families = choices.mapNotNull { it.family },
     picked = (chip as? MediaChipState.Single)?.family,
     custom = chip == MediaChipState.Custom,
-    shownMedia = shownMedia,
-    applied = applied,
-    filtersOpen = filtersOpen,
     tag = "feed",
     onPick = onPickMedia,
-    onToggleFilters = onToggleFilters,
-    views = views?.let { { SavedViewsChip(it) } },
-    layout = layout,
+    onCustom = onEdit,
+    shownMedia = shownMedia,
+    startMargin = startMargin,
+    moreLabelled = true,
 )
+
+/** The icon that opens the Feed's view and filters, which counts the [applied] ones. */
+@Composable
+internal fun FeedFilterAction(applied: Int, open: Boolean, onToggle: () -> Unit) = FilterAction(applied, open, "feed", onToggle, stringResource(CoreRes.string.filter_view_title))
+
+/** A layout of the Feed being picked: of which [screen], the [density] staged and the [width] of the pane it is for. */
+internal class FeedLayoutChoice(val screen: LayoutScreen, val density: FeedDensity, val width: Dp, val onSet: (FeedDensity) -> Unit)
+
+/** What the Feed's panel sets before its filters (docs/ui.md): the saved view, and the [layout] of Recent; the Inbox has none. Saving a view first applies what the panel holds ([onApply]). */
+@Composable
+internal fun FeedViewPanel(views: SavedViewsPicker, layout: FeedLayoutChoice?, onApply: () -> Unit) {
+    EditorHeading(stringResource(CoreRes.string.views_saved))
+    SavedViewsChip(views, onBeforeSave = onApply)
+    if (layout != null) {
+        EditorHeading(stringResource(CoreRes.string.layout_title))
+        LayoutChoice(layout.screen, layout.density, layout.width, "feed", layout.onSet)
+    }
+}
 
 /** The chip of a choice of the [scope], which also opens the subscriptions it stands for when it can [inspect] them. */
 @Composable

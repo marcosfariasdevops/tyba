@@ -170,6 +170,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.PlayerController
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.SleepState
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.controlState
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.offersPicture
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.waitsForMedia
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.queue.upNext
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.BackHandler
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.IconAction
@@ -469,7 +470,14 @@ private fun AudioPage(
                 candidates, n.item.type, Modifier.fillMaxSize(), shape = MaterialTheme.shapes.extraLarge, aspect = CardShape.SQUARE.aspect, itemSource = n.item.source, decorative = true,
                 blurred = blurred, typeBadge = false, onLoaded = { loaded = it },
             )
-            if (n.error == null && (n.loading || es.buffering)) ContainedLoadingIndicator(Modifier.align(Alignment.Center).testTag("player-spinner"))
+            if (n.error == null && waitsForMedia(n, es)) {
+                val arrival = n.arriving?.arrival?.collectAsStateWithLifecycle()?.value
+                if (arrival == null) {
+                    ContainedLoadingIndicator(Modifier.align(Alignment.Center).testTag("player-spinner"))
+                } else {
+                    ArrivalStatus(arrival, started = !n.loading && es.started, Modifier.align(Alignment.Center))
+                }
+            }
         }
     }
     Box(Modifier.fillMaxSize()) {
@@ -829,7 +837,7 @@ private fun VolumePanel(c: ControlState, controller: PlayerController, modifier:
 /** How the comments show on a page with no picture to draw them over: in the panel, whichever of the two the setting is. */
 private fun CommentsMode.withoutPicture() = if (this == CommentsMode.OVERLAY) CommentsMode.PANEL else this
 
-/** The settings of the playback that applies to sound, open on the row [start] names; the same surface as the video's Options. */
+/** The settings of the playback that applies to sound, open on the row [start] names. */
 @Composable
 private fun AudioOptions(player: PlayerUi, n: NowPlaying, es: EngineState, data: AudioPanelData, events: AudioPlayerEvents, sheet: Boolean, start: AudioMenu?, onDismiss: () -> Unit) {
     val controller = player.controller

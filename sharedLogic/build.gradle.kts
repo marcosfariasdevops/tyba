@@ -1,5 +1,3 @@
-import java.util.Properties
-
 plugins {
     id("tyba.kmp.library")
     id("tyba.kover")
@@ -11,6 +9,31 @@ plugins {
 
 // why: only -Pios turns the iOS target on (KmpLibraryPlugin)
 val ios = providers.gradleProperty("ios").isPresent
+
+val jlibtorrent = tasks.register<FetchArchive>("fetchJlibtorrent") {
+    url = Jlibtorrent.CLASSES.url
+    sha256 = Jlibtorrent.CLASSES.sha256
+    entries = emptyMap()
+    into = layout.buildDirectory.dir("jlibtorrent/classes")
+}
+
+// why: the torrent engine's test runs the real library, on the machine that tests
+val jlibtorrentNative = providers.systemProperty("os.name").zip(providers.systemProperty("os.arch")) { name, arch ->
+    val os = if (name.startsWith("Windows")) {
+        "windows"
+    } else if (name.startsWith("Mac")) {
+        "macos"
+    } else {
+        "linux"
+    }
+    Jlibtorrent.DESKTOP.getValue("$os-" + if (arch in setOf("aarch64", "arm64")) "arm64" else "x64")
+}
+val fetchJlibtorrentNative = tasks.register<FetchArchive>("fetchJlibtorrentNative") {
+    url = jlibtorrentNative.map { it.url }
+    sha256 = jlibtorrentNative.map { it.sha256 }
+    entries = emptyMap()
+    into = layout.buildDirectory.dir("jlibtorrent/native")
+}
 
 kotlin {
     enableAndroidHostTest()
@@ -49,6 +72,7 @@ kotlin {
             implementation(libs.okhttp)
             implementation(libs.okhttp.doh)
             implementation(libs.ktor.client.okhttp)
+            implementation(files(jlibtorrent.map { it.into.file(Jlibtorrent.CLASSES.file) }))
         }
         if (ios) {
             iosMain.dependencies {
@@ -75,6 +99,9 @@ kotlin {
             implementation(libs.jazzer.junit)
             implementation(libs.junit.jupiter)
             runtimeOnly(libs.junit.platform.launcher)
+            // why: the contracts in :testing carry JUnit 4's @Test, which Jupiter skips without a word
+            runtimeOnly(libs.junit.vintage.engine)
+            runtimeOnly(files(fetchJlibtorrentNative.map { it.into.file(jlibtorrentNative.get().file) }))
         }
         matching { it.name == "androidHostTest" }.configureEach {
             dependencies {
@@ -100,23 +127,6 @@ androidHostTestOnJvmVariants(
 )
 // why: the kotest property tests and the other commonTest classes run on JUnit 5 in both test tasks
 androidHostTestOnJUnitPlatform()
-
-val localProperties = providers.fileContents(layout.settingsDirectory.file("local.properties")).asText.orElse("")
-
-val generateTrackerClientIds = tasks.register<GenerateTrackerClientIds>("generateTrackerClientIds") {
-    outputDir.set(layout.buildDirectory.dir("generated/trackerClientIds/kotlin"))
-    for (key in listOf("anilist.clientId.desktop", "anilist.clientId.android", "mal.clientId.desktop", "mal.clientId.android")) {
-        ids.put(
-            key,
-            providers.gradleProperty(key)
-                .orElse(providers.environmentVariable(key.replace(".clientId.", "_client_id_").uppercase()))
-                .orElse(localProperties.map { text -> Properties().apply { load(text.reader()) }.getProperty(key, "") })
-                .orElse(""),
-        )
-    }
-}
-
-kotlin.sourceSets.named("commonMain") { kotlin.srcDir(generateTrackerClientIds) }
 
 tasks.named<Test>("jvmTest") {
     useJUnitPlatform()

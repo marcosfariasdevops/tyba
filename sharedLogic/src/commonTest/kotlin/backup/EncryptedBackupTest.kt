@@ -130,9 +130,4 @@ class EncryptedBackupTest {
         lib.backup.restore(preview, sections = all)
         assertNull(lib.db.settings().get("device.lock.secret"))
     }
-
-    @Test fun aPlatformWithoutTheKeyDerivationRefusesAPasswordBackupAsAFileItCannotOpen() {
-        requirePasswordBackups()
-        assertFailsWith<BackupRejected> { requirePasswordBackups(available = false) }
-    }
 }

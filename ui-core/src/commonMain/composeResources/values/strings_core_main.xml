@@ -26,6 +26,7 @@
     <string name="layout_grid">Grid</string>
     <string name="layout_columns_title">Columns</string>
     <string name="layout_fit">Fits the window</string>
+    <string name="layout_title">Layout</string>
     <string name="layout_list">List</string>
     <string name="common_move_up">Move up</string>
     <string name="common_move_down">Move down</string>

@@ -47,21 +47,8 @@ jobs:
       - name: ci
         env:
           GH_TOKEN: ${{ github.token }}
-        run: |
-          # why: the commit, whichever object an annotated tag's GITHUB_SHA names
-          sha=$(git rev-parse "HEAD^{commit}")
-          for _ in $(seq 1 120); do
-            runs=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs?head_sha=$sha&event=push" --jq '.workflow_runs[] | "\(.status) \(.conclusion)"')
-            printf '%s\n' "$runs" | grep -q '^completed success$' && { echo "ci.yml passed on $sha"; exit 0; }
-            if [ -n "$runs" ] && ! printf '%s\n' "$runs" | grep -qv '^completed '; then
-              echo "ci.yml did not pass on $sha: fix master and tag again" >&2
-              exit 1
-            fi
-            echo "waiting for ci.yml on $sha"
-            sleep 30
-          done
-          echo "no finished ci.yml run on $sha after an hour" >&2
-          exit 1
+        # why: the commit, whichever object an annotated tag's GITHUB_SHA names
+        run: sh scripts/release/ci-passed.sh "$(git rev-parse "HEAD^{commit}")"
 
   packages:
     needs: gate
@@ -109,6 +96,22 @@ jobs:
     uses: ./.github/workflows/desktop.yml
     with:
       upload: true
+
+  # why: GitHub tells nightly-report.yml nothing about a run GITHUB_TOKEN started (#1770), so such a run asks it to watch. The actor is who
+  # started the first attempt, whoever starts another; a run a person started sends the event, and two watchers would repeat it twice
+  watch:
+    needs: gate
+    if: ${{ github.actor == 'github-actions[bot]' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      actions: write
+    steps:
+      - name: watch for jobs that get no runner
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: gh workflow run nightly-report.yml --ref "$GITHUB_REF_NAME" -f run-id="$GITHUB_RUN_ID"
 
   # why: only macOS links the iOS app, which takes over an hour; in a run of its own, since a job here that got no runner starts again only once
   # this whole run is over (nightly-report.yml), and site waits for those jobs. That run attaches the .ipa to the tag's release

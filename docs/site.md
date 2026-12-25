@@ -4,14 +4,14 @@ The project's page, <https://marcosfariasdevops.github.io/tyba/>, is an [Astro](
 
 ## Content
 
-- `site/src/components/Home.astro` is the whole page; `site/src/i18n.ts` holds its texts, one entry for each language. A test compares them, so none is missing a text.
+- `site/src/components/Home.astro` is the whole page; `site/src/i18n.ts` holds its texts, one entry for each language. A test compares them.
 - Languages: English at the root, Brazilian Portuguese in `pt-br/` and Simplified Chinese in `zh-cn/`. A new language is an entry in `site/src/i18n.ts`, a page in `site/src/pages/`, a flag in `site/src/flags/` that `site/src/components/Flag.astro` lists, and its captures (`recordCaptures` in `sharedUI/build.gradle.kts`).
-- The language menu shows a flag beside each language's own name, so nobody has to read a language to find their own. The flags come from country-flag-icons (MIT, `docs/licenses/country-flag-icons.txt`).
+- The language menu shows a flag beside each language's own name. The flags come from country-flag-icons (MIT, `docs/licenses/country-flag-icons.txt`).
 - The texts name only what a release has. The captures are of the release it offers.
 
 ## Downloads
 
-`site/src/release.ts` asks the GitHub API, while the page is built, for the newest release that has every package, and the page links straight to the files. A release still being uploaded is skipped. The script in the page only picks the button for the visitor's system; without it, the button leads to the list of downloads. Visitors' browsers never call GitHub's API, and the page loads nothing from another host: fonts and images are its own.
+`site/src/release.ts` asks the GitHub API, while the page is built, for the newest release that has every package, and the page links straight to the files. A release still being uploaded is skipped. The iOS file comes over an hour after the others, so the page offers the previous one until `.github/workflows/ios.yml` attaches it and starts a new build. The script in the page only picks the button for the visitor's system; without it, the button leads to the list of downloads. Visitors' browsers never call GitHub's API, and the page loads nothing from another host.
 
 ## App captures
 

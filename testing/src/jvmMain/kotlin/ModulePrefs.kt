@@ -79,6 +79,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.relayRoutePref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.TrackerAccount
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.TrackerService
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.trackerAccountPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.trackerClientIdPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.trackerPushedPref
 import io.gitlab.marcosfariasdev.tyba.testing.testGraph
 import kotlinx.coroutines.flow.first
@@ -195,6 +196,10 @@ public fun samplePref(p: Pref<*>): Any = samples[p.key] ?: when {
 
     p.key.startsWith("device.audiobook.sync.") -> RemoteSync(seen = 7, pushedPartId = "c2", pushedSeconds = 12.5)
 
+    p.key.startsWith("player.series.") && p.key.endsWith(".quality") -> Quality.Max(480)
+
+    p.key.startsWith("player.series.") && p.key.endsWith(".speed") -> 1.5f
+
     else -> when (val d = p.default) {
         null -> "x"
         is Boolean -> !d
@@ -203,6 +208,7 @@ public fun samplePref(p: Pref<*>): Any = samples[p.key] ?: when {
         is Int -> d + 3
         is Long -> d + 7
         is Float -> 1.5f
+        is Double -> d + 0.5
         is Set<*> -> setOf("a.example")
         is List<*> -> listOf("a query")
         else -> null
@@ -221,6 +227,8 @@ private val samples: Map<String, Any> by lazy {
         TunnelServersPref.key to listOf(TunnelServer("a", "[Interface]")),
         trackerAccountPref(TrackerService.ANILIST).key to TrackerAccount("t", null, 9, "Ann", "id"),
         trackerAccountPref(TrackerService.MAL).key to TrackerAccount("t", "r", 9, "Ann", "id"),
+        trackerClientIdPref(TrackerService.ANILIST).key to "31482",
+        trackerClientIdPref(TrackerService.MAL).key to "0123456789abcdef".repeat(2),
         trackerPushedPref(TrackerService.ANILIST).key to mapOf("tracked|s|1" to "f"),
         trackerPushedPref(TrackerService.MAL).key to mapOf("tracked|s|1" to "f"),
         TunnelProviderPref.key to WindscribeAccount("k", listOf("10.0.0.2/32"), "p", 443, listOf("10.255.255.1")),

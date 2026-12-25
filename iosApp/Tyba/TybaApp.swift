@@ -8,6 +8,7 @@ struct TybaApp: App {
         WindowGroup {
             // why: Compose lays out around the notch, the home indicator and the keyboard by itself
             ComposeScreen().ignoresSafeArea()
+                .onOpenURL { url in MainViewControllerKt.openLink(link: url.absoluteString) }
         }
     }
 }
@@ -23,6 +24,14 @@ private struct ComposeScreen: UIViewControllerRepresentable {
         // why: the same for a source: -proof-extension <ids> -proof-refused <addresses>, each list separated by commas
         if let flag = arguments.firstIndex(of: "-proof-extension"), flag + 3 < arguments.count, arguments[flag + 2] == "-proof-refused" {
             return MainViewControllerKt.ExtensionProofViewController(ids: arguments[flag + 1], refused: arguments[flag + 3])
+        }
+        // why: and for device sync: -proof-sync <port that says nothing> <port of Java's TLS>
+        if let flag = arguments.firstIndex(of: "-proof-sync"), flag + 2 < arguments.count {
+            return MainViewControllerKt.SyncProofViewController(silent: arguments[flag + 1], java: arguments[flag + 2])
+        }
+        // why: and for what protects the user's data and accounts: -proof-accounts
+        if arguments.contains("-proof-accounts") {
+            return MainViewControllerKt.AccountsProofViewController()
         }
         #endif
         return MainViewControllerKt.MainViewController()

@@ -10,7 +10,6 @@ import dev.whyoleg.cryptography.algorithms.EdDSA
 import dev.whyoleg.cryptography.algorithms.XDH
 import dev.whyoleg.cryptography.operations.IvAuthenticatedCipher
 import dev.whyoleg.cryptography.providers.cryptokit.CryptoKit
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.notOnIos
 import kotlinx.cinterop.ByteVar
 import kotlinx.cinterop.CPointer
 import kotlinx.cinterop.ExperimentalForeignApi
@@ -148,9 +147,15 @@ internal actual fun aesGcmOpen(key: ByteArray, nonce: ByteArray, tagBits: Int, a
     }
 }
 
-internal actual val argon2idAvailable: Boolean get() = false
-
-internal actual fun argon2idKey(password: String, salt: ByteArray, iterations: Int, memoryKiB: Int, parallelism: Int, keyBytes: Int): ByteArray = notOnIos("Argon2id; no Apple framework has it, so it needs a C or Kotlin library")
+// why: no Apple framework has Argon2id, and libsodium's takes one lane where a backup is made with four
+internal actual fun argon2idKey(password: String, salt: ByteArray, iterations: Int, memoryKiB: Int, parallelism: Int, keyBytes: Int): ByteArray {
+    val secret = password.encodeToByteArray()
+    return try {
+        argon2id(secret, salt, Argon2Cost(iterations, memoryKiB, parallelism), keyBytes)
+    } finally {
+        secret.fill(0)
+    }
+}
 
 internal actual fun ed25519Verify(signature: ByteArray, publicKey: ByteArray, message: ByteArray): Boolean {
     // why: CryptoKit accepts encodings Bouncy Castle refuses, and a signature must be valid on every platform or on none

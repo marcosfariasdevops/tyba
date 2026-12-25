@@ -1,10 +1,11 @@
 # Library
 
-Library holds what the user keeps: the collection of saved works (All works, a list per status, tags), the play Queue, watch History with Stats, Bookmarks grouped by channel, Downloads, and Playlists (built-in Liked, Disliked and Watch later, plus their own and imported ones).
+Library holds what the user keeps: the collection of saved works (All works, a page per type of media, tags), the play Queue, watch History with Stats, Bookmarks grouped by channel, Downloads, and Playlists (built-in Liked, Disliked and Watch later, plus their own and imported ones).
 
 ## Sub-features
 
-- `lib-collection`: All works, where Library opens, with its search, media chips, Status and Tag menus, sort, Statistics in the overflow (tag `collection-more`, which also holds Sort on a phone), and what to continue on top.
+- `lib-collection`: All works, where Library opens with the room for two panes (a phone opens on tiles, `library-tile-WORKS` and one per type), with its search, status chips, sort, Statistics in the overflow (tag `collection-more`), and what to continue on top.
+- `lib-media`: Music and Videos, each a page with chips for its parts (`media-part-ITEMS`), quick cards and shelves.
 - `lib-queue`: Queue lists queued items.
 - `lib-history`: History lists watched items, with search (the `Search history` field opens a search view; type there) and `Stats` (7 days, `30 days`, `1 year`).
 - `lib-bookmarks`: Bookmarks grouped by channel. A channel card opens its bookmarks, with `Play all`.

@@ -126,12 +126,14 @@ class FeedComicsTest : UiTest() {
         assertEquals(listOf("a1"), played.map { it.itemId })
     }
 
-    @Test fun theViewButtonSwitchesTheCardsToChaptersByDay() = runComposeUiTest(1300, 900) {
+    @Test fun thePanelsLayoutSwitchesTheCardsToChaptersByDay() = runComposeUiTest(1300, 900) {
         val lib = seeded()
         setContent { TestHost(lib) { FeedScreen({}, onOpenSubscriptions = {}) } }
         waitUntilAtLeastOneExists(hasText("Work one"))
-        onNodeWithContentDescription("View").performClick()
-        onNodeWithText("List").performClick()
+        onNodeWithTag("feed-filter-action").performClick()
+        waitUntilAtLeastOneExists(hasTestTag("feed-layout-list"))
+        onNodeWithTag("feed-layout-list").performClick()
+        onNodeWithTag("feed-filter-apply").performClick()
         waitUntilAtLeastOneExists(hasContentDescription("Chapter 5.0", substring = true))
         onNodeWithTag("comic-work-rss/w1").assertDoesNotExist()
         onNodeWithContentDescription("Chapter 4.0", substring = true).assertExists()
