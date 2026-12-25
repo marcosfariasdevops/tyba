@@ -238,6 +238,9 @@ sequenceDiagram
     participant M as Mullvad API
     participant P as Provider server list
     U->>L: TunnelProviders.addMullvad(accountNumber)
+    opt the secret store refuses
+        L-->>U: SECRET_NOT_STORED, nothing changes
+    end
     opt an account is already stored
         L->>M: TunnelProviders.remove calls removeDevice to free its slot
     end
@@ -245,6 +248,8 @@ sequenceDiagram
     M-->>L: device id and addresses, or MAX_DEVICES_REACHED when 5 slots are taken
     L->>P: fetchProviderServers over Route.OUTSIDE_TUNNEL
     alt list fetch failed
+        L->>M: removeDevice frees the slot
+    else the secret store refuses to seal the account
         L->>M: removeDevice frees the slot
     else list stored
         L->>L: set TunnelRelaysPref with the fetch time, TunnelProviderPref and TunnelSourcePref PROVIDER
@@ -331,7 +336,7 @@ Secret settings are sealed below `Pref` ([ADR 0023](adr/0023-secrets-sealed-at-r
 - A sealed value that does not open (a reset keyring, data restored on another device, a value copied under another key) reads as unset, and `set` overwrites it. It is never deleted, so a store that comes back opens it again.
 - `PrefStore.secretState` is the model a screen shows: `SEALED`, `PLAIN` (no store on this device: plain text, guarded by the platform's file isolation) or `UNAVAILABLE` (the store failed a seal or an open, until one succeeds again, or sealed rows exist and this device has no store), `failure`, why the store failed, and `unreadable`, the keys whose sealed value does not open. `PrefStore.secretStore` names the vault's store, or null without one.
 - Settings › Privacy & security › App lock has a Secrets row: it names the store when sealed, and shows a warning with an icon for `PLAIN` or `UNAVAILABLE`, which says to unlock the device for `LOCKED` and that the app's signature gives no access for `NOT_ENTITLED`. When `unreadable` is not empty, a note below the row lists the affected places grouped by the key's `secretGroup` (`device.net.` Network: proxy and tunnel, `device.trackers.` Trackers, `device.ext.` Extensions, `device.telegram.` Telegram, anything else Other), and the Network and Trackers sections mark the affected sign-in rows with a line to enter the sign-in again.
-- A write never goes in plain text where it should be sealed: with a vault, a failed seal throws `SecretVaultException` and writes nothing; without one, writing a key whose row is sealed throws too. The sync identity, which the app makes by itself, lasts for the run instead ([sync.md](sync.md#trust)). Setting the default still deletes the row. A Secrets restore skips only the keys it cannot seal again and names them in `RestoreResult.skippedSecrets`. The WebView session writes its cookies through the same path; a seal that fails there is logged and nothing is written.
+- A write never goes in plain text where it should be sealed: with a vault, a failed seal throws `SecretVaultException` and writes nothing; without one, writing a key whose row is sealed throws too. The sync identity, which the app makes by itself, lasts for the run instead ([sync.md](sync.md#trust)). Setting the default still deletes the row. Where the user enters a secret for the network or an extension (the proxy login, an imported tunnel server, a provider account, an extension's secret), `secretRefusal` turns the exception into its reason: the settings stay as they were (a proxy address is not stored without its login, and an account the store would refuse registers no device), and the screen says it was not saved and why. A Secrets restore skips only the keys it cannot seal again and names them in `RestoreResult.skippedSecrets`. The WebView session writes its cookies through the same path; a seal that fails there is logged and nothing is written.
 
 How a secret setting is read and written:
 

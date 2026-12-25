@@ -32,6 +32,7 @@
     <string name="net_tunnel_failed">Não foi possível conectar a %1$s: %2$s</string>
     <string name="net_tunnel_over_proxy">Com o túnel ligado, ele leva todo o tráfego e o proxy acima não é usado.</string>
     <string name="net_tunnel_invalid">%1$s não é uma configuração WireGuard: %2$s</string>
+    <string name="net_tunnel_not_saved">%1$s não foi salvo. %2$s</string>
     <string name="net_tunnel_problem_too_large">O arquivo é grande demais</string>
     <string name="net_tunnel_problem_no_interface">Não há seção [Interface]</string>
     <string name="net_tunnel_problem_no_private_key">A interface não tem PrivateKey</string>

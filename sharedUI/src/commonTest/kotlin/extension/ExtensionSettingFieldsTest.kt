@@ -9,11 +9,18 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
+import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.SettingsRes
+import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.secrets_not_saved
+import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.secrets_store_keychain
+import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.secrets_store_unavailable
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.InstalledExtension
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Repo
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.testDatabase
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.extensionSecretPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.extensionSettingPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.secrets.FakeSecretVault
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.secrets.SecretBackend
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.secrets.SecretVault
 import io.gitlab.marcosfariasdev.tyba.sharedui.TestHost
 import io.gitlab.marcosfariasdev.tyba.sharedui.UiTest
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SettingsSection
@@ -40,9 +47,9 @@ class ExtensionSettingFieldsTest : UiTest() {
 
     private fun s(r: StringResource, vararg args: Any) = runBlocking { getString(r, *args) }
 
-    private fun page(server: String? = null, block: androidx.compose.ui.test.ComposeUiTest.(TestGraph) -> Unit) = runComposeUiTest(400, 1600) {
+    private fun page(server: String? = null, vault: SecretVault? = null, block: androidx.compose.ui.test.ComposeUiTest.(TestGraph) -> Unit) = runComposeUiTest(400, 1600) {
         val db = testDatabase()
-        val graph = testGraph(db)
+        val graph = testGraph(db, vault)
         runBlocking {
             db.extensions().insertRepos(listOf(Repo("https://r/index.json", "k")))
             db.extensions().upsertInstalled(InstalledExtension("e", "https://r/index.json", "Ext", "1", manifest, "", "sig", 0))
@@ -87,6 +94,20 @@ class ExtensionSettingFieldsTest : UiTest() {
         assertNull(runBlocking { graph.prefs.prefValue(extensionSettingPref("e", "password")) })
         onNodeWithText("hunter2", substring = true).assertDoesNotExist()
         waitUntil { onAllNodesWithText(s(Res.string.ext_secret_saved)).fetchSemanticsNodes().isNotEmpty() }
+    }
+
+    @Test fun aSecretTheStoreCannotTakeSaysSoAndIsNotSaved() {
+        val vault = FakeSecretVault(SecretBackend.KEYCHAIN).apply { available = false }
+        page(vault = vault) { graph ->
+            type("ext-setting-password", "hunter2")
+            val why = s(SettingsRes.string.secrets_store_unavailable, s(SettingsRes.string.secrets_store_keychain))
+            val note = s(SettingsRes.string.secrets_not_saved, why)
+            waitUntil { onAllNodesWithText(note).fetchSemanticsNodes().isNotEmpty() }
+            assertNull(runBlocking { graph.prefs.prefValue(extensionSecretPref("e", "password")) })
+            vault.available = true
+            type("ext-setting-password", "hunter2")
+            waitUntil { onAllNodesWithText(note).fetchSemanticsNodes().isEmpty() }
+        }
     }
 
     @Test fun aSecretForAPublicHttpServerIsWarnedAbout() = page(server = "http://media.example.com") {
