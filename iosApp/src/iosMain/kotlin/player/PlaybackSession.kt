@@ -1,6 +1,5 @@
 package io.gitlab.marcosfariasdev.tyba.ios.player
 
-import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.ios.onEvery
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.DeviceState
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.Awake
@@ -9,6 +8,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.NowPlaying
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.PlayerAction
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.PlayerController
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.awake
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.hasPicture
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefStore
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -41,7 +41,6 @@ import platform.UIKit.UIApplication
 
 private const val MILLIS = 1000.0
 private const val POSITION_STEP_MILLIS = 5000
-private val SOUND = setOf(ContentType.PODCAST, ContentType.AUDIOBOOK)
 
 private class WindowControls(private val controller: PlayerController) : FloatingControls {
     override fun setPlaying(playing: Boolean) = controller.setPlaying(playing)
@@ -69,7 +68,8 @@ internal class PlaybackSession(private val controller: PlayerController, private
         val window = FloatingWindow(platform, WindowControls(controller))
         platform.window = window
         scope.launch(Dispatchers.Main) {
-            combine(controller.nowPlaying, controller.engine.state) { now, state -> (now != null && !now.audioOnly && now.item.type !in SOUND) to state }
+            // why: whether an item has a picture is known only once it is loaded, and until then the window waits for it
+            combine(controller.nowPlaying, controller.engine.state) { now, state -> (now != null && !now.audioOnly && (now.streams == null || hasPicture(now))) to state }
                 .collect { (shows, state) -> window.follow(shows, state) }
         }
         scope.launch(Dispatchers.Main) {
