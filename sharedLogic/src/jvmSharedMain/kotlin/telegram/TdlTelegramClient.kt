@@ -32,10 +32,13 @@ import dev.g000sha256.tdl.dto.FileTypeProfilePhoto
 import dev.g000sha256.tdl.dto.FileTypeThumbnail
 import dev.g000sha256.tdl.dto.FileTypeVideo
 import dev.g000sha256.tdl.dto.Message
+import dev.g000sha256.tdl.dto.MessageAnimation
 import dev.g000sha256.tdl.dto.MessageAudio
 import dev.g000sha256.tdl.dto.MessageContent
 import dev.g000sha256.tdl.dto.MessageDocument
 import dev.g000sha256.tdl.dto.MessagePhoto
+import dev.g000sha256.tdl.dto.MessageSourceChatHistory
+import dev.g000sha256.tdl.dto.MessageText
 import dev.g000sha256.tdl.dto.MessageVideo
 import dev.g000sha256.tdl.dto.NetworkTypeNone
 import dev.g000sha256.tdl.dto.NetworkTypeOther
@@ -43,16 +46,25 @@ import dev.g000sha256.tdl.dto.OptionValueBoolean
 import dev.g000sha256.tdl.dto.OptionValueInteger
 import dev.g000sha256.tdl.dto.Proxy
 import dev.g000sha256.tdl.dto.ProxyTypeSocks5
+import dev.g000sha256.tdl.dto.ReportSponsoredResult
+import dev.g000sha256.tdl.dto.ReportSponsoredResultAdsHidden
+import dev.g000sha256.tdl.dto.ReportSponsoredResultOk
+import dev.g000sha256.tdl.dto.ReportSponsoredResultOptionRequired
+import dev.g000sha256.tdl.dto.ReportSponsoredResultPremiumRequired
 import dev.g000sha256.tdl.dto.ResendCodeReasonUserRequest
 import dev.g000sha256.tdl.dto.SearchMessagesFilter
 import dev.g000sha256.tdl.dto.SearchMessagesFilterAudio
 import dev.g000sha256.tdl.dto.SearchMessagesFilterDocument
 import dev.g000sha256.tdl.dto.SearchMessagesFilterPhoto
 import dev.g000sha256.tdl.dto.SearchMessagesFilterVideo
+import dev.g000sha256.tdl.dto.SponsoredMessage
 import dev.g000sha256.tdl.dto.Thumbnail
 import dev.g000sha256.tdl.dto.ThumbnailFormatJpeg
 import dev.g000sha256.tdl.dto.ThumbnailFormatPng
 import dev.g000sha256.tdl.dto.ThumbnailFormatWebp
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.channels.Ad
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.channels.AdReport
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.channels.AdReportOption
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.files.systemFileSystem
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
@@ -75,6 +87,7 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import okio.ByteString
+import okio.ByteString.Companion.toByteString
 import okio.Path
 import okio.Path.Companion.toPath
 import kotlin.concurrent.Volatile
@@ -82,6 +95,7 @@ import kotlin.time.Duration.Companion.days
 import kotlin.time.Duration.Companion.seconds
 
 private val STOP_WAIT = 5.seconds
+private val AD_PICTURE_WAIT = 10.seconds
 
 // why: TDLib looks for Telegram's addresses at Google and others by itself, past the proxy, once it has been connecting for 5 seconds (measured with tdl-coroutines 20.0.0)
 private val PROXY_PATIENCE = 4.seconds
@@ -426,6 +440,7 @@ public class TdlTelegramClient private constructor(
     private fun pictureFile(content: MessageContent, whole: Boolean = false): File? = when (content) {
         is MessagePhoto -> pictureOf(content, whole)
         is MessageVideo -> content.video.thumbnail?.shown
+        is MessageAnimation -> content.animation.thumbnail?.shown
         is MessageAudio -> content.audio.albumCoverThumbnail?.shown
         is MessageDocument -> content.document.thumbnail?.shown
         else -> null
@@ -465,6 +480,50 @@ public class TdlTelegramClient private constructor(
     private suspend fun forget(file: File) {
         client.cancelDownloadFile(file.id, onlyIfPending = false)
         client.deleteFile(file.id)
+    }
+
+    // why: Telegram's list has more only for an app that shows several among the messages, which is not asked of any
+    override suspend fun ad(channel: Long): Ad? {
+        chat(channel)
+        val message = client.getChatSponsoredMessages(channel).orThrow().messages.firstOrNull() ?: return null
+        val picture = pictureFile(message.content, whole = true)?.let {
+            try {
+                withTimeoutOrNull(AD_PICTURE_WAIT) { bytes(it) }
+            } catch (_: TelegramException) {
+                // why: the words of an ad count without its picture
+                null
+            }
+        }
+        return TdlAd(channel, message, picture)
+    }
+
+    private inner class TdlAd(private val channel: Long, private val message: SponsoredMessage, override val picture: ByteString?) : Ad {
+        override val title: String get() = message.title
+        override val text: String get() = when (val content = message.content) {
+            is MessageText -> content.text.text
+            is MessagePhoto -> content.caption.text
+            is MessageVideo -> content.caption.text
+            is MessageAnimation -> content.caption.text
+            else -> ""
+        }
+        override val button: String get() = message.buttonText
+        override val url: String get() = message.sponsor.url
+        override val ownPage: Boolean get() = isTelegramPage(url)
+        override val recommended: Boolean get() = message.isRecommended
+        override val shownBy: String get() = "Telegram"
+        override val about: List<String> get() = listOf(message.sponsor.info, message.additionalInfo).filter { it.isNotBlank() }
+        override val canBeReported: Boolean get() = message.canBeReported
+
+        override suspend fun seen() {
+            // why: TDLib counts a sponsored message as seen only in a chat's own history, and marks no other message as read with it (TDLib, MessagesManager.cpp)
+            client.viewMessages(channel, longArrayOf(message.messageId), MessageSourceChatHistory(), forceRead = false).orThrow()
+        }
+
+        override suspend fun opened() {
+            client.clickChatSponsoredMessage(channel, message.messageId, isMediaClick = false, fromFullscreen = false).orThrow()
+        }
+
+        override suspend fun report(option: AdReportOption?): AdReport = reportOf(client.reportChatSponsoredMessage(channel, message.messageId, option?.id?.toByteArray() ?: ByteArray(0)).orThrow())
     }
 
     override suspend fun signOut() {
@@ -560,4 +619,13 @@ internal fun telegramRefusal(code: Int, text: String): TelegramException {
         else -> TelegramRefusal.Other
     }
     return TelegramException(refusal, code, name)
+}
+
+/** What Telegram says to a report of a sponsored message, in the app's words. */
+internal fun reportOf(result: ReportSponsoredResult): AdReport = when (result) {
+    is ReportSponsoredResultOptionRequired -> AdReport.Ask(result.title, result.options.map { AdReportOption(it.id.toByteString(), it.text) })
+    is ReportSponsoredResultOk -> AdReport.Done
+    is ReportSponsoredResultAdsHidden -> AdReport.NoMoreAds
+    is ReportSponsoredResultPremiumRequired -> AdReport.NeedsPayment
+    else -> AdReport.TooOld
 }

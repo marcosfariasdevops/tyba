@@ -19,9 +19,9 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.watch.WatchTogether
 /**
  * What the viewer goes through: the pictures and videos of [list], which the page it covers holds and shows, narrowed to the [search] in use there.
  * It opens on the [piece] of [post] and keeps there where it has come to, for when something else had the whole window. [creator] is whose media it
- * is, null for that of several.
+ * is, null for that of several. [ads] is what the service behind it has shown at its end.
  */
-class MediaViewing(val source: String, val creator: CreatorRef?, val list: ChannelMedia, var post: String, var piece: String, val search: String = "")
+class MediaViewing(val source: String, val creator: CreatorRef?, val list: ChannelMedia, var post: String, var piece: String, val search: String = "", val ads: AdPlace? = null)
 
 /**
  * The player's shell state, one per app (Koin's single): what plays ([controller]) on which [platform], the downloads it offers, and what covers the

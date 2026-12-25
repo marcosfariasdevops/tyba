@@ -215,6 +215,12 @@ class ChannelMediaView(
     val hiddenBy: HiddenBy?,
     val events: ChannelMediaEvents,
 ) {
+    /** All of it is there and shown. */
+    val over: Boolean get() = !state.closed && !state.loading && !more && state.error == null && hiddenBy == null && !state.posts.isNullOrEmpty()
+
+    /** Its last row is the oldest of the channel's messages. */
+    val reachesFirst: Boolean get() = over && !state.oldestFirst && state.filter == MediaFilter.ALL
+
     fun channelOf(post: MediaPost): MediaChannel = channel ?: gate.mediaChannel(source, post.creator ?: CreatorRef("", ""))
 
     fun blurs(post: MediaPost, piece: MediaPiece): Boolean = blurs(post, piece.contentRating)

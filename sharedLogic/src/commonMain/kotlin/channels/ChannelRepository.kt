@@ -94,6 +94,9 @@ public interface ChannelRepository {
     /** The works found among what the creator published, held in [scope]; without any for a source that says itself what belongs to a work. */
     public fun works(scope: CoroutineScope, source: String, creatorId: String): ChannelWorks
 
+    /** The ad that the source's service has the channel's page show, held in [scope]; none for most sources. */
+    public fun ads(scope: CoroutineScope, source: String, creatorId: String): ChannelAds
+
     /** The creators the person chose in each of the app's own sources with such media, by its id; a source with none is not there. */
     public fun mediaCreators(): Flow<Map<String, List<CreatorRef>>>
 
@@ -224,6 +227,8 @@ internal class RoomChannelRepository(
         val of = sourceCalls.works(source)
         return ChannelWorks(scope, of?.works(creatorId) ?: flowOf(null)) { further -> of?.read(creatorId, further) }
     }
+
+    override fun ads(scope: CoroutineScope, source: String, creatorId: String): ChannelAds = ChannelAds(scope, sourceCalls.ads(source), creatorId, clock)
 
     override fun mediaCreators(): Flow<Map<String, List<CreatorRef>>> = sourceCalls.mediaCreators
 

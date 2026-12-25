@@ -41,4 +41,5 @@
     </plurals>
     <string name="channel_works_empty">Nenhuma série encontrada ainda</string>
     <string name="channel_works_empty_hint">Os episódios são reunidos pelo nome, como "S01E02".</string>
+    <string name="channel_media_first">Esta é a primeira mensagem do canal</string>
 </resources>

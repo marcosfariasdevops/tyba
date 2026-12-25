@@ -228,7 +228,8 @@ public class Telegram(
         prefs.set(TelegramPicksPref, TelegramPicks(account, change(now)))
     }
 
-    private suspend fun <T : Any> answered(ask: suspend () -> T): T = withTimeoutOrNull(answerWait) { ask() } ?: throw TelegramException(TelegramRefusal.NoAnswer)
+    /** What [ask] answers, or a [TelegramException] when nothing comes in time. */
+    internal suspend fun <T : Any> answered(ask: suspend () -> T): T = withTimeoutOrNull(answerWait) { ask() } ?: throw TelegramException(TelegramRefusal.NoAnswer)
 
     private suspend fun signingClient(): TelegramClient = lock.withLock { run }?.client ?: throw TelegramSignedOutException()
 

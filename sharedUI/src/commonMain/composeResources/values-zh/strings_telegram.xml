@@ -11,7 +11,7 @@
     <string name="telegram_fact_unofficial">Tyba 是非官方应用</string>
     <string name="telegram_fact_unofficial_hint">Telegram 会更严格地监控使用非官方应用登录的账号。</string>
     <string name="telegram_fact_ads">频道会显示 Telegram 的广告</string>
-    <string name="telegram_fact_ads_hint">这是 Telegram 的要求，广告因频道而异。</string>
+    <string name="telegram_fact_ads_hint">这是 Telegram 的要求；当您看到、打开或举报广告时，Telegram 会得知。广告因频道而异。</string>
     <string name="telegram_key_title">你的 Telegram 密钥</string>
     <string name="telegram_key_first">首先，准备你自己的 Telegram 密钥</string>
     <string name="telegram_key_once">只需操作一次，而且免费。</string>

@@ -12,6 +12,7 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.Page
 import io.gitlab.marcosfariasdev.tyba.extensionapi.PageImage
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Pages
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Series
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.channels.AdSource
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.channels.ChannelClosed
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.channels.MediaSource
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.channels.WorkSource
@@ -127,6 +128,8 @@ public class TelegramSources(
     override val media: MediaSource = TelegramChannelMedia(telegram)
 
     override val works: WorkSource get() = telegramWorks
+
+    override val ads: AdSource = TelegramAds(telegram)
 
     override suspend fun open(sourceId: String?): ExtensionRuntime = runtime(sourceId)
 

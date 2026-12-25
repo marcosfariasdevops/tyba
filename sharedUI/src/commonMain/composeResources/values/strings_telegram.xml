@@ -5,13 +5,13 @@
     <string name="telegram_unsupported">Telegram asks for something only its own app does. Finish it in the Telegram app, then connect here.</string>
     <string name="telegram_unsupported_back">Try another number</string>
     <string name="telegram_fact_chosen">Only the channels you choose are read</string>
-    <string name="telegram_fact_chosen_hint">Tyba never sends, joins or marks anything as read.</string>
+    <string name="telegram_fact_chosen_hint">Tyba never sends messages, joins channels or marks anything as read.</string>
     <string name="telegram_fact_device">The sign-in stays on this device</string>
     <string name="telegram_fact_device_hint">It is not synced and not in backups. Sign out ends it.</string>
     <string name="telegram_fact_unofficial">Tyba is an unofficial app</string>
     <string name="telegram_fact_unofficial_hint">Telegram watches accounts that sign in with one more closely.</string>
     <string name="telegram_fact_ads">Channels show Telegram's ads</string>
-    <string name="telegram_fact_ads_hint">Telegram requires them. They depend on the channel.</string>
+    <string name="telegram_fact_ads_hint">Telegram requires them, and is told when you see, open or report one. They depend on the channel.</string>
     <string name="telegram_key_title">Your Telegram key</string>
     <string name="telegram_key_first">First, your own Telegram key</string>
     <string name="telegram_key_once">You do this once. It is free.</string>

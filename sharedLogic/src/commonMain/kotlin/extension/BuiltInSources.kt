@@ -11,6 +11,7 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.Post
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Series
 import io.gitlab.marcosfariasdev.tyba.extensionapi.normalizedExternalIds
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.LOCAL_SOURCE
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.channels.AdSource
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.channels.MediaSource
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.channels.WorkSource
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.ResolvedMedia
@@ -92,6 +93,9 @@ public interface BuiltInSources {
 
     /** The works it finds among what its creators publish; null when it has none, or says itself what belongs to a work. */
     public val works: WorkSource? get() = null
+
+    /** The ads its service has the app show; null for one that has none. */
+    public val ads: AdSource? get() = null
 }
 
 /** The registered [BuiltInSources], by id. */
@@ -120,6 +124,9 @@ public class BuiltInSourceRegistry internal constructor(
 
     /** See [BuiltInSources.works]. */
     internal fun works(source: String): WorkSource? = byId[parseSourceKey(source).first]?.works
+
+    /** See [BuiltInSources.ads]. */
+    internal fun ads(source: String): AdSource? = byId[parseSourceKey(source).first]?.ads
 
     /** The creators chosen in each source that has any ([MediaSource.creators]), by its id. */
     internal val mediaCreators: Flow<Map<String, List<CreatorRef>>>

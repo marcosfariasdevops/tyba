@@ -1,5 +1,6 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.telegram
 
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.channels.Ad
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.BuiltInFailure
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.SourceErrorKind
 import kotlinx.coroutines.flow.Flow
@@ -131,7 +132,7 @@ public class TelegramDevice(public val model: String, public val system: String,
 
 /**
  * One run of a Telegram library, in the app's own words (ADR 0029): only its adapter knows which library it is. It reads, and never sends,
- * joins, leaves, deletes or marks as read. Every request throws [TelegramException] when Telegram refuses it.
+ * joins, leaves, deletes or marks as read; only what becomes of an [Ad] is told. Every request throws [TelegramException] when Telegram refuses it.
  */
 public interface TelegramClient {
     public val step: StateFlow<TelegramStep>
@@ -190,6 +191,9 @@ public interface TelegramClient {
      * [trimCache] takes it.
      */
     public suspend fun file(channel: Long, message: Long, file: Long): TelegramFile?
+
+    /** The sponsored message that Telegram has shown after the last one of [channel], with its picture; null for none. It is told of it in this run only. */
+    public suspend fun ad(channel: Long): Ad?
 
     /** Deletes the media kept on this device that is too old or too much, the least recently used first. */
     public suspend fun trimCache()
