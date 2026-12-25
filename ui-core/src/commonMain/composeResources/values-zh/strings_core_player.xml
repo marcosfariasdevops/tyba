@@ -14,4 +14,5 @@
     <string name="queue_removed">已从队列中移除</string>
     <string name="queue_now_playing">正在播放</string>
     <string name="queue_clear_played">清除已播放</string>
+    <string name="screenshot_photos">“照片”</string>
 </resources>

@@ -80,12 +80,13 @@ public class DarwinNetworkEngine internal constructor(private val network: AppNe
                 createClientPlugin("TybaRoute") {
                     on(Send) { request ->
                         val url = request.url.build()
+                        val start = gate.failures.now()
                         gate.literals.during(url.host) {
                             try {
                                 asIoFailure { proceed(request) }
                             } catch (e: IOException) {
                                 // why: NSURLSession says only that the connection failed; a refused proxy login or a local address must read as what it is
-                                throw gate.failures.reason(url.host, url.port) ?: e
+                                throw gate.failures.reason(url.host, url.port, since = start) ?: e
                             }
                         }
                     }

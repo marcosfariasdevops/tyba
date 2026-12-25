@@ -52,6 +52,12 @@ class MpvRulesTest {
         assertEquals(setOf("http", "tcp", "crypto", "data"), protocols.toSet())
     }
 
+    @Test fun theSecondMpvReadsFilesAlone() {
+        val options = previewOptions()
+        assertEquals(mpvOptions().getValue("http-proxy"), options["http-proxy"])
+        assertEquals(listOf("file"), listed(options.getValue("stream-lavf-o"), "protocol_whitelist"))
+    }
+
     @Test fun noFormatThatOpensSocketsIsRead() {
         for (options in listOf(mpvOptions().getValue("demuxer-lavf-o"), demuxerOptions(12))) {
             val formats = listed(options, "format_whitelist")

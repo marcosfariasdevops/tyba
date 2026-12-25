@@ -176,7 +176,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.badgeText
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.host
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.isRail
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.listDetailTwoPane
-import io.gitlab.marcosfariasdev.tyba.sharedui.core.mediaCorrection
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.navEnter
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.navExit
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.navigationSuiteType
@@ -393,7 +392,7 @@ fun App(modifier: Modifier = Modifier, desktop: DesktopUi? = null, lock: AppLock
                 }
                 val pip by player.platform.windowMode.inPictureInPicture.collectAsStateWithLifecycle()
                 if (pip) {
-                    if (desktop != null) PipOverlay(player, desktop.window) else player.platform.VideoSurface(Modifier.fillMaxSize().mediaCorrection())
+                    if (desktop != null) PipOverlay(player, desktop.window) else player.platform.VideoSurface(Modifier.fillMaxSize())
                     return@TybaTheme
                 }
                 val lockUi = remember(lock, osAuth) { lock?.let { LockUi(it, osAuth) } }

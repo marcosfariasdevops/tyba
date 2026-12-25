@@ -26,6 +26,8 @@ import kotlin.time.Duration.Companion.seconds
 import kotlin.time.TestTimeSource
 
 private const val HOUR = 3_600_000L
+private const val SKIP = "lavfi=[silenceremove=stop_periods=-1:stop_duration=0.5:stop_threshold=-45dB]"
+private const val NORMALIZE = "lavfi=[dynaudnorm=f=250:g=15]"
 
 class RoutedMpvEngineTest {
     private val mpv = FakeMpv()
@@ -375,11 +377,65 @@ class RoutedMpvEngineTest {
         assertEquals("no", mpv.props["pause"])
     }
 
-    @Test fun itOffersNoAudioFilters() {
+    @Test fun silenceIsSkippedOnceTheTracksShowNoPicture() {
         val e = engine()
-        assertFalse(e.audioFilters)
+        assertTrue(e.audioFilters)
+        e.setSkipSilence(true)
+        e.load(file())
+        assertEquals("", mpv.loads.single()["af"])
+        mpv.track(0, "1", "audio")
+        e.poll()
+        assertEquals(SKIP, mpv.props["af"])
+        e.load(file("https://h/video.mp4"))
+        assertEquals("", mpv.loads.last()["af"])
+    }
+
+    @Test fun silenceIsNotSkippedUnderAPictureThatIsOff() {
+        val e = engine()
+        e.load(file())
+        mpv.playing(1.0)
+        e.poll()
+        // why: the app left the screen (BackgroundVideo), and the picture comes back in time with the sound
+        mpv.props["vid"] = "no"
+        e.setSkipSilence(true)
+        e.poll()
+        assertEquals("", mpv.props["af"])
+    }
+
+    @Test fun theSoundOfAVideoAloneSkipsSilence() {
+        val e = engine()
+        e.setSkipSilence(true)
+        e.load(MediaSource("https://h/v.mp4", StreamKind.PROGRESSIVE, audioOnly = true, title = "v"))
+        assertEquals(SKIP, mpv.loads.single()["af"])
+        mpv.playing(1.0)
+        e.poll()
+        assertEquals(SKIP, mpv.props["af"])
+    }
+
+    @Test fun volumeIsNormalizedWithAndWithoutAPicture() {
+        val e = engine()
+        e.setNormalizeVolume(true)
+        e.load(file())
+        assertEquals(NORMALIZE, mpv.loads.single()["af"])
+        mpv.playing(1.0)
+        e.poll()
+        assertEquals(NORMALIZE, mpv.props["af"])
+        e.setNormalizeVolume(false)
+        assertEquals("", mpv.props["af"])
+        e.setNormalizeVolume(true)
+        assertEquals(NORMALIZE, mpv.props["af"])
+    }
+
+    // why: the settings reach the engine as the app starts, and touching a property would start libmpv there
+    @Test fun aFilterChosenWithNothingLoadedWaitsForTheLoad() {
+        val e = engine()
         e.setSkipSilence(true)
         e.setNormalizeVolume(true)
+        assertNull(mpv.props["af"])
+        e.load(file())
+        e.stop()
+        mpv.props.remove("af")
+        e.setNormalizeVolume(false)
         assertNull(mpv.props["af"])
     }
 
@@ -405,5 +461,43 @@ class RoutedMpvEngineTest {
         advanceTimeBy(1_000)
         assertEquals(emptyList(), got)
         scope.cancel()
+    }
+
+    @Test fun aCachedTimeIsWrittenFromTheCache() {
+        val e = playing(file())
+        mpv.props["demuxer-cache-state"] = """{"seekable-ranges":[{"start":0.0,"end":30.0},{"start":100.0,"end":120.0}]}"""
+
+        assertTrue(e.dumpCache(110_000, "/tmp/a clip.mkv"))
+        assertEquals("dump-cache 110.0 110.1 \"/tmp/a clip.mkv\"", mpv.commands.last())
+        assertFalse(e.dumpCache(60_000, "/tmp/clip.mkv"))
+        assertEquals(1, mpv.commands.count { it.startsWith("dump-cache") })
+    }
+
+    @Test fun nothingIsWrittenWithoutThePictureOfTheLoadedFile() {
+        val e = playing(file().copy(audioOnly = true))
+        assertFalse(e.dumpCache(0, "/tmp/clip.mkv"))
+
+        // why: right after a load mpv still holds the previous file
+        e.load(file())
+        mpv.props["path"] = "http://h:443/previous.mp4"
+        assertFalse(e.dumpCache(0, "/tmp/clip.mkv"))
+
+        e.release()
+        assertFalse(e.dumpCache(0, "/tmp/clip.mkv"))
+        assertTrue(mpv.commands.none { it.startsWith("dump-cache") })
+    }
+
+    @Test fun aLiveTimeIsWrittenAsTheTimeInsideTheOpenedPart() {
+        val e = openLive()
+        val at = e.state.value.positionMillis
+
+        assertTrue(e.dumpCache(at, "/tmp/clip.mkv"))
+        assertEquals("dump-cache 1.0 1.1 \"/tmp/clip.mkv\"", mpv.commands.last())
+    }
+
+    private fun playing(source: MediaSource) = engine().also {
+        it.load(source)
+        mpv.playing(1.0)
+        it.poll()
     }
 }

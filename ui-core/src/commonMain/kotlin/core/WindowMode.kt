@@ -14,7 +14,7 @@ interface WindowMode {
     /** Android: holds the reader's orientation while a chapter is open; null gives the device its rotation back. The player's fullscreen still wins while it is on. Desktop: nothing. */
     fun setReaderOrientation(orientation: ReaderOrientation?) {}
 
-    /** Android: the system picture-in-picture. Desktop: the window shrunk to an always-on-top corner player. */
+    /** Android: the system picture-in-picture. Desktop: the window shrunk to an always-on-top corner player. iOS: always false, since the system window leaves the app its own screens. */
     val inPictureInPicture: StateFlow<Boolean>
     fun enterPictureInPicture()
 

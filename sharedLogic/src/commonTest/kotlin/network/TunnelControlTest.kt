@@ -3,7 +3,9 @@ package io.gitlab.marcosfariasdev.tyba.sharedlogic.network
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.backup.backupSectionOf
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.testDatabase
 import io.gitlab.marcosfariasdev.tyba.testing.TestGraph
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
@@ -12,6 +14,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 class TunnelControlTest {
     private val key = "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA="
@@ -94,6 +97,25 @@ class TunnelControlTest {
         withTimeout(10_000) { while (tunnel.started.size < 2) delay(10) }
         lib.tunnelControl.reach { it == TunnelState.Up("a") }
         assertEquals(listOf("a", "a"), tunnel.started)
+    }
+
+    // why: the tunnel is off a moment before the network drops its route, and a request in between must not wait for a tunnel that never comes
+    @Test fun `a request that finds the route of a tunnel switched off goes on once the network drops it`() = runBlocking {
+        val lib = lib(FakeTunnel())
+        lib.network.tunnelHooks = lib.tunnelControl
+        lib.tunnelControl.importServer("a.conf", conf("a.example"))
+        lib.prefs.set(TunnelOnPref, true)
+        lib.tunnelControl.reach { it == TunnelState.Up("a") }
+        lib.network.apply(NetworkSettings(tunnel = lib.tunnelControl.route.value))
+        lib.prefs.set(TunnelOnPref, false)
+        withTimeout(10_000) { lib.tunnelControl.route.first { it == null } }
+
+        val request = async(start = CoroutineStart.UNDISPATCHED) { lib.network.ensureTunnel() }
+        delay(300)
+        assertTrue(request.isActive)
+        lib.network.apply(NetworkSettings())
+
+        withTimeout(5_000) { request.await() }
     }
 
     // why: the time a suspended app loses can end a start by itself, and then no tunnel runs whose sockets could open again
