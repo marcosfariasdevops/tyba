@@ -1,6 +1,15 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.telegram
 
+import dev.g000sha256.tdl.dto.ReportOption
+import dev.g000sha256.tdl.dto.ReportSponsoredResultAdsHidden
+import dev.g000sha256.tdl.dto.ReportSponsoredResultFailed
+import dev.g000sha256.tdl.dto.ReportSponsoredResultOk
+import dev.g000sha256.tdl.dto.ReportSponsoredResultOptionRequired
+import dev.g000sha256.tdl.dto.ReportSponsoredResultPremiumRequired
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.channels.AdReport
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.channels.AdReportOption
 import kotlinx.coroutines.runBlocking
+import okio.ByteString.Companion.toByteString
 import okio.Path.Companion.toOkioPath
 import java.io.DataInputStream
 import java.net.InetAddress
@@ -47,6 +56,15 @@ class TdlTelegramClientTest : TelegramClientContract() {
         assertEquals(TelegramRefusal.Full, downloadRefusal(400, said, room = 1000, needed = 1001).refusal)
         assertEquals(TelegramRefusal.Other, downloadRefusal(400, said, room = 1001, needed = 1001).refusal)
         assertEquals(TelegramRefusal.Channel, downloadRefusal(400, "CHANNEL_PRIVATE", room = 0, needed = 1).refusal)
+    }
+
+    @Test fun whatTelegramSaysToAReportIsKeptApart() {
+        val option = ReportOption(byteArrayOf(7), "Scam")
+        assertEquals(AdReport.Ask("Why?", listOf(AdReportOption(byteArrayOf(7).toByteString(), "Scam"))), reportOf(ReportSponsoredResultOptionRequired("Why?", arrayOf(option))))
+        assertEquals(AdReport.Done, reportOf(ReportSponsoredResultOk()))
+        assertEquals(AdReport.NoMoreAds, reportOf(ReportSponsoredResultAdsHidden()))
+        assertEquals(AdReport.NeedsPayment, reportOf(ReportSponsoredResultPremiumRequired()))
+        assertEquals(AdReport.TooOld, reportOf(ReportSponsoredResultFailed()))
     }
 
     @Test fun anErrorNeverCarriesASentenceThatCouldQuoteWhatWasSent() {

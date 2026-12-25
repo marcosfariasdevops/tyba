@@ -1,5 +1,6 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.telegram
 
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.channels.Ad
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.concurrent.copyOnWriteList
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.files.systemFileSystem
 import kotlinx.coroutines.awaitCancellation
@@ -39,6 +40,10 @@ public class FakeTelegram(public val account: TelegramAccount = TelegramAccount(
 
     /** The files of the messages: by channel, message and [TelegramMediaFile.id]. */
     @Volatile public var files: Map<Triple<Long, Long, Long>, FakeTelegramFile> = emptyMap()
+
+    /** The sponsored message of each channel that has one, and how often one was asked for. */
+    @Volatile public var ads: Map<Long, Ad> = emptyMap()
+    public val adAsks: MutableStateFlow<Int> = MutableStateFlow(0)
 
     /** How many more lists of messages it answers before the connection fails; null for all. */
     @Volatile public var listsLeft: Int? = null
@@ -173,6 +178,12 @@ public class FakeTelegramClient(private val telegram: FakeTelegram) : TelegramCl
     override suspend fun file(channel: Long, message: Long, file: Long): TelegramFile? {
         inside(channel)
         return telegram.files[Triple(channel, message, file)]?.inRun()
+    }
+
+    override suspend fun ad(channel: Long): Ad? {
+        telegram.adAsks.update { it + 1 }
+        inside(channel)
+        return telegram.ads[channel]
     }
 
     override suspend fun trimCache() = telegram.trims.update { it + 1 }

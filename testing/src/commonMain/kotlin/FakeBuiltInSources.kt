@@ -10,6 +10,7 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.Page
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Stream
 import io.gitlab.marcosfariasdev.tyba.extensionapi.StreamKind
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Streams
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.channels.AdSource
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.channels.MediaSource
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.channels.WorkSource
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -32,6 +33,9 @@ public class FakeBuiltInSources(
 
     /** The works found in its channels, for those that a test gives any. */
     override var works: WorkSource? = null
+
+    /** The ads of its channels, for those that a test gives any. */
+    override var ads: AdSource? = null
     public var opened: Int = 0
         private set
     public var closed: Int = 0
