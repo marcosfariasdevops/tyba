@@ -30,6 +30,7 @@ import platform.Foundation.NSURLSessionTask
 import platform.Foundation.setValue
 import platform.Foundation.valueForHTTPHeaderField
 import platform.darwin.NSObject
+import kotlin.concurrent.Volatile
 
 private const val SESSION = "io.gitlab.marcosfariasdev.tyba.downloads"
 private const val FIRST_ERROR_STATUS = 400
@@ -56,7 +57,7 @@ public class IosSystemDownloads(private val root: Path, private val network: App
     private class Running(val task: NSURLSessionTask) {
         val end = CompletableDeferred<Boolean>()
 
-        var progress: (done: Long, total: Long?) -> Unit = { _, _ -> }
+        @Volatile var progress: (done: Long, total: Long?) -> Unit = { _, _ -> }
     }
 
     private val lock = newLock()
@@ -66,6 +67,9 @@ public class IosSystemDownloads(private val root: Path, private val network: App
 
     /** The files the app writes itself, which no task may touch. Guarded by [lock]. */
     private val ours = mutableSetOf<String>()
+
+    /** The files that what iOS fetched is being written into. Guarded by [lock]. */
+    private val landing = mutableMapOf<String, CompletableDeferred<Unit>>()
 
     /** Done once the tasks of an earlier run are in [running]. */
     private val found = CompletableDeferred<Unit>()
@@ -79,11 +83,16 @@ public class IosSystemDownloads(private val root: Path, private val network: App
             val response = downloadTask.response as? NSHTTPURLResponse ?: return
             val fetched = didFinishDownloadingToURL.path?.toPath() ?: return
             val answer = RestAnswer(target.from, response.statusCode.toInt(), response.valueForHTTPHeaderField("Content-Range"))
-            val whole = lock.withLock { target.file !in ours } && try {
+            val landed = CompletableDeferred<Unit>()
+            if (!lock.withLock { (target.file !in ours).also { if (it) landing[target.file] = landed } }) return
+            val whole = try {
                 putRest(root / target.file, fetched, answer)
             } catch (_: IOException) {
                 // why: a full disk leaves a shorter start of the same file, from which the next try goes on
                 false
+            } finally {
+                lock.withLock { landing.remove(target.file) }
+                landed.complete(Unit)
             }
             if (whole) lock.withLock { running[target.file] }?.end?.complete(true)
         }
@@ -145,8 +154,10 @@ public class IosSystemDownloads(private val root: Path, private val network: App
     override suspend fun join(part: Path, onProgress: (done: Long, total: Long?) -> Unit): Boolean {
         found.await()
         val file = part.relativeTo(root).toString()
-        val left = lock.withLock { running[file] ?: null.also { ours += file } } ?: return false
-        return waitFor(file, left, onProgress)
+        val left = lock.withLock { running[file] ?: null.also { ours += file } }
+        if (left != null) return waitFor(file, left, onProgress)
+        landed(file)
+        return false
     }
 
     override suspend fun fetch(rest: RestOfFile, onProgress: (done: Long, total: Long?) -> Unit): Boolean {
@@ -183,8 +194,16 @@ public class IosSystemDownloads(private val root: Path, private val network: App
             lock.withLock { ours += file }
             throw e
         }
-        if (!whole) lock.withLock { ours += file }
+        if (!whole) {
+            lock.withLock { ours += file }
+            landed(file)
+        }
         return whole
+    }
+
+    /** Waits for what is being written into [file], which began before the file was the app's own. */
+    private suspend fun landed(file: String) {
+        lock.withLock { landing[file] }?.await()
     }
 
     override suspend fun stop(part: Path) {
@@ -192,6 +211,7 @@ public class IosSystemDownloads(private val root: Path, private val network: App
         val file = part.relativeTo(root).toString()
         lock.withLock { running[file] }?.let { giveBack(file, it) }
         lock.withLock { ours += file }
+        landed(file)
     }
 
     /** Stops [running], whose file is the app's own to fetch from here on. */
