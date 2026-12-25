@@ -18,6 +18,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.Label
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Immutable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
@@ -46,7 +47,7 @@ import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.feed_kind_all
 import org.jetbrains.compose.resources.stringResource
 
-private val mediaSections = LibrarySection.entries.filter { it == LibrarySection.WORKS || it.family != null }
+private val mediaSections = LibrarySection.entries.filter { it == LibrarySection.WORKS || it.family != null || it == LibrarySection.TELEGRAM }
 
 private val listSections = LibrarySection.entries.filter { it !in mediaSections && it != LibrarySection.TRACKING }
 
@@ -54,20 +55,29 @@ private val listSections = LibrarySection.entries.filter { it !in mediaSections 
 @Composable
 private fun LibrarySection.name(): String = stringResource(if (this == LibrarySection.WORKS) CoreRes.string.feed_kind_all else label)
 
-/** How many of the saved works [rows] this type of media holds, with the items [kept] of it; null for none, since an empty type says so on its page. */
-private fun LibrarySection.count(rows: List<TrackedWork>, kept: Map<FeedKind, Int>): Int? = (rows.count { family == null || it.family == family } + (kept[family] ?: 0)).takeIf { it > 0 }
+/** What is kept outside the saved works: the items [kept] of each type, and how many [channels] are chosen in Telegram, null where this version has none. */
+@Immutable
+internal data class LibraryCounts(val kept: Map<FeedKind, Int> = emptyMap(), val channels: Int? = null) {
+    val media: List<LibrarySection> get() = if (channels == null) mediaSections - LibrarySection.TELEGRAM else mediaSections
+
+    /** How many of the saved works [rows] [section] holds, with what is kept of it; null for none, since an empty one says so on its page. */
+    fun of(section: LibrarySection, rows: List<TrackedWork>): Int? = when (section) {
+        LibrarySection.TELEGRAM -> channels ?: 0
+        else -> rows.count { section.family == null || it.family == section.family } + (kept[section.family] ?: 0)
+    }.takeIf { it > 0 }
+}
 
 /**
- * Library's sections beside the open one (docs/library.md): the types of media with how many of the saved works [rows] and of the items [kept] each has, the lists, then the user's tags
+ * Library's sections beside the open one (docs/library.md): the types of media with how many each has ([counts], and the saved works [rows]), the lists, then the user's tags
  * (docs/backup.md). [selected] is the open section, and [tag] the tag whose list is open.
  */
 @Composable
-internal fun LibrarySideList(rows: List<TrackedWork>, kept: Map<FeedKind, Int>, selected: LibrarySection, tag: String?, padding: PaddingValues, onSelect: (LibrarySection) -> Unit, onTag: (String) -> Unit) {
+internal fun LibrarySideList(rows: List<TrackedWork>, counts: LibraryCounts, selected: LibrarySection, tag: String?, padding: PaddingValues, onSelect: (LibrarySection) -> Unit, onTag: (String) -> Unit) {
     // why: the works in progress are a part of all of them, and have no row of their own
     val open = if (selected == LibrarySection.TRACKING && tag == null) LibrarySection.WORKS else selected
     LibraryColumn(padding, selectable = true) {
         SectionListHeading(stringResource(Res.string.library_media))
-        SectionGroup(SectionTone.PRIMARY) { mediaSections.forEach { s -> SectionItem(s.name(), s.icon, s == open, { onSelect(s) }, count = s.count(rows, kept)) } }
+        SectionGroup(SectionTone.PRIMARY) { counts.media.forEach { s -> SectionItem(s.name(), s.icon, s == open, { onSelect(s) }, count = counts.of(s, rows)) } }
         ListsAndTags(rows, open, tag, onSelect, onTag)
     }
 }
@@ -77,15 +87,15 @@ internal fun LibrarySideList(rows: List<TrackedWork>, kept: Map<FeedKind, Int>, 
  * is open beside it, so none is marked.
  */
 @Composable
-internal fun LibraryHome(rows: List<TrackedWork>, kept: Map<FeedKind, Int>, onSelect: (LibrarySection) -> Unit, onTag: (String) -> Unit, continueRow: @Composable () -> Unit) {
+internal fun LibraryHome(rows: List<TrackedWork>, counts: LibraryCounts, onSelect: (LibrarySection) -> Unit, onTag: (String) -> Unit, continueRow: @Composable () -> Unit) {
     val margin = LocalGridMargin.current
     LibraryColumn(PaddingValues(vertical = Spacing.xs), selectable = false) {
         BoxWithConstraints(Modifier.fillMaxWidth().padding(horizontal = margin)) {
             val columns = (maxWidth / (TileMin * fontGrowth())).toInt().coerceIn(1, 4)
             Column(verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-                mediaSections.chunked(columns).forEach { line ->
+                counts.media.chunked(columns).forEach { line ->
                     Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-                        line.forEach { s -> SectionTile(s.name(), s.icon, { onSelect(s) }, Modifier.weight(1f).testTag("library-tile-${s.name}"), s.count(rows, kept)) }
+                        line.forEach { s -> SectionTile(s.name(), s.icon, { onSelect(s) }, Modifier.weight(1f).testTag("library-tile-${s.name}"), counts.of(s, rows)) }
                         repeat(columns - line.size) { Spacer(Modifier.weight(1f)) }
                     }
                 }
