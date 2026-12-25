@@ -8,7 +8,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.testGraph
 import io.gitlab.marcosfariasdev.tyba.sharedui.testSettingsViewModel
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.flow.first
@@ -71,7 +70,7 @@ class SettingsViewModelTest {
     fun aFailureOfWorkThatOutlivesThePageReachesItsCallerAndLeavesTheScopeRunning() = runBlocking {
         val graph = testGraph(testDatabase())
         // why: the app's background scope is supervised (CoreModule); the test graph's is a plain Job, which one failure would cancel
-        graph.koin.loadModules(listOf(module { single<CoroutineScope>(BackgroundScope) { CoroutineScope(SupervisorJob() + Dispatchers.Unconfined) } }))
+        graph.koin.loadModules(listOf(module { single<CoroutineScope>(BackgroundScope) { CoroutineScope(SupervisorJob() + graph.ioDispatcher) } }))
         val model = testSettingsViewModel(graph).model
 
         val failure = assertFailsWith<IllegalStateException> { model.outliving<Unit> { error("disk full") } }
