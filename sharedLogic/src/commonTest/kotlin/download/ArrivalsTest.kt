@@ -15,13 +15,24 @@ class ArrivalsTest {
     private fun lost(manifest: String, vararg missing: Int): Boolean = arrivals().run {
         read("https://h/m.mpd", manifest)
         startSaving()
-        for (n in 1..6) if (n in missing) failed("https://h/v0-$n.m4s?s=$n", "answered 404", missing = true) else came("https://h/v0-$n.m4s?s=$n", null)
+        for (n in 1..6) if (n in missing) failed("https://h/v0-$n.m4s?s=k", "answered 404", missing = true) else came("https://h/v0-$n.m4s?s=k", null)
         lost != null
     }
 
     @Test fun theSegmentsPastTheEndOfACountedTemplateAreNoLoss() {
         assertEquals(listOf(false, false, false, true, true), listOf(lost(COUNTED), lost(COUNTED, 6), lost(COUNTED, 5, 6), lost(COUNTED, 4, 5, 6), lost(COUNTED, 3)))
         assertEquals(true, lost(LISTED, 6))
+    }
+
+    @Test fun tracksThatOnlyTheQueryTellsApartEndEachOnItsOwn() {
+        val arrivals = arrivals()
+        arrivals.read("https://h/m.mpd", COUNTED)
+        arrivals.startSaving()
+        arrivals.failed("https://h/seg-6.m4s?rep=v", "answered 404", missing = true)
+        arrivals.came("https://h/seg-6.m4s?rep=a", null)
+        assertNull(arrivals.lost)
+        arrivals.came("https://h/seg-7.m4s?rep=v", null)
+        assertNotNull(arrivals.lost)
     }
 
     @Test fun aSegmentThatDidNotArriveIsALossWhateverTheManifest() {

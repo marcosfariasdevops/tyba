@@ -76,7 +76,7 @@ internal fun downloadsProofScreen(koin: Koin, media: DownloadsProofMedia): UIVie
             }
             prove("join-refused") { proveRefusal(host, media, out) }
             prove("join-cancelled") { proveCancellation(koin, media, out) }
-            for ((name, manifest) in listOf("playlist" to "/master.m3u8", "dash" to "/manifest.mpd")) {
+            for ((name, manifest) in listOf("playlist" to "/master.m3u8", "dash" to "/manifest.mpd", "dash-counted" to "/counted.mpd")) {
                 prove(name) {
                     host.save(media.server + manifest, out)
                     provePlays(player.engine, out)

@@ -1,6 +1,7 @@
 """The server of downloads-proof.sh: serves over TLS a video and an audio file, both fragmented MP4, and manifests of their fragments.
 
 /master.m3u8 (HLS) and /manifest.mpd (DASH) name them by byte range, as many sites do; /hole.m3u8 names a segment that is not there.
+/counted.mpd gives its segments a length and no list, so a player counts them, and asks for one more than there are.
 /whole is 512 MiB, and comes whole whatever range is asked for; every byte of its first mebibyte is 0, of its second 1, and so on. Prints a line for each request.
 /slow is made the same way, but 30 MiB, a mebibyte a second and from the byte asked for; a line says when it was sent to its end.
 Usage: python3 -I media-server.py <port> <certificate> <key> <video> <audio>
@@ -49,19 +50,30 @@ def playlist(name, data, hole=False):
     return "\n".join([*lines, "#EXT-X-ENDLIST", ""]).encode()
 
 
-def track(kind, name, data):
+def halves(data):
+    """The length of the header, and the start and end of the first half of the fragments and of the second."""
     header, found = fragments(data)
     half = len(found) // 2
     # why: half the file each, since FFmpeg 6 ends early at segments of a few kilobytes, and this is tried with it on Linux
+    return header, ((found[0][0], found[half - 1][1]), (found[half][0], found[-1][1]))
+
+
+def track(kind, name, data):
+    header, segments = halves(data)
     lines = [f'<AdaptationSet contentType="{kind}" mimeType="{kind}/mp4"><Representation id="{kind}" bandwidth="100000"><SegmentList timescale="1000" duration="1000">']
     lines += [f'<Initialization sourceURL="{name}" range="0-{header - 1}"/>']
-    lines += [f'<SegmentURL media="{name}" mediaRange="{start}-{end - 1}"/>' for start, end in ((found[0][0], found[half - 1][1]), (found[half][0], found[-1][1]))]
+    lines += [f'<SegmentURL media="{name}" mediaRange="{start}-{end - 1}"/>' for start, end in segments]
     return "\n".join([*lines, "</SegmentList></Representation></AdaptationSet>"])
 
 
-def dash(video, audio):
+def counted(kind):
+    template = f'<SegmentTemplate timescale="1000" duration="1000" startNumber="1" initialization="{kind}-0.mp4" media="{kind}-$Number$.mp4"/>'
+    return f'<AdaptationSet contentType="{kind}" mimeType="{kind}/mp4"><Representation id="{kind}" bandwidth="100000">{template}</Representation></AdaptationSet>'
+
+
+def dash(*tracks):
     head = '<MPD xmlns="urn:mpeg:dash:schema:mpd:2011" type="static" mediaPresentationDuration="PT2S" minBufferTime="PT1S" profiles="urn:mpeg:dash:profile:isoff-main:2011">'
-    return "\n".join(['<?xml version="1.0"?>', head, "<Period>", track("video", "video.mp4", video), track("audio", "audio.mp4", audio), "</Period></MPD>", ""]).encode()
+    return "\n".join(['<?xml version="1.0"?>', head, "<Period>", *tracks, "</Period></MPD>", ""]).encode()
 
 
 def main():
@@ -74,7 +86,13 @@ def main():
     files["video.m3u8"] = playlist("video.mp4", files["video.mp4"])
     files["audio.m3u8"] = playlist("audio.mp4", files["audio.mp4"])
     files["hole.m3u8"] = playlist("video.mp4", files["video.mp4"], hole=True)
-    files["manifest.mpd"] = dash(files["video.mp4"], files["audio.mp4"])
+    files["manifest.mpd"] = dash(*(track(kind, f"{kind}.mp4", files[f"{kind}.mp4"]) for kind in ("video", "audio")))
+    files["counted.mpd"] = dash(counted("video"), counted("audio"))
+    for kind in ("video", "audio"):
+        data = files[f"{kind}.mp4"]
+        header, segments = halves(data)
+        for number, (start, end) in enumerate(((0, header), *segments)):
+            files[f"{kind}-{number}.mp4"] = data[start:end]
 
     class Media(http.server.BaseHTTPRequestHandler):
         def do_GET(self):
