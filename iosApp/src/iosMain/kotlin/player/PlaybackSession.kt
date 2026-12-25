@@ -43,10 +43,16 @@ import platform.UIKit.UIApplicationState
 private const val MILLIS = 1000.0
 private const val POSITION_STEP_MILLIS = 5000
 
-private class WindowControls(private val controller: PlayerController) : FloatingControls {
-    override fun setPlaying(playing: Boolean) = controller.setPlaying(playing)
+private class WindowControls(private val controller: PlayerController, private val wake: () -> Unit) : FloatingControls {
+    override fun setPlaying(playing: Boolean) {
+        if (playing) wake()
+        controller.setPlaying(playing)
+    }
 
-    override fun seekBy(millis: Long) = controller.seekBy(millis)
+    override fun seekBy(millis: Long) {
+        wake()
+        controller.seekBy(millis)
+    }
 }
 
 /**
@@ -74,7 +80,7 @@ internal class PlaybackSession(
                 .distinctUntilChangedBy { (now, state) -> now?.let { info(it, state) - MPNowPlayingInfoPropertyElapsedPlaybackTime to state.positionMillis / POSITION_STEP_MILLIS } }
                 .collect { (now, state) -> MPNowPlayingInfoCenter.defaultCenter().nowPlayingInfo = now?.let { info(it, state) } }
         }
-        val window = FloatingWindow(platform, WindowControls(controller))
+        val window = FloatingWindow(platform, WindowControls(controller, ::wakeOffScreen))
         platform.window = window
         scope.launch(Dispatchers.Main) {
             // why: whether an item has a picture is known only once it is loaded, and until then the window waits for it
@@ -100,9 +106,10 @@ internal class PlaybackSession(
         interrupted = false
     }
 
-    // why: iOS wakes a suspended app for these with no return to the screen; an app that plays was not suspended, unless it waits for data
+    // why: iOS wakes a suspended app for these with no return to the screen; an app that plays was not suspended, unless it waits for data. With the
+    // picture-in-picture window open, iOS calls an app that is off the screen inactive
     private fun wakeOffScreen() {
-        val hidden = UIApplication.sharedApplication.applicationState == UIApplicationState.UIApplicationStateBackground
+        val hidden = UIApplication.sharedApplication.applicationState != UIApplicationState.UIApplicationStateActive
         val state = controller.engine.state.value
         if (hidden && (!state.playing || state.buffering)) woken()
     }
