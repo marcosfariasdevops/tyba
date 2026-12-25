@@ -108,7 +108,7 @@ class TunnelControlTest {
         lib.tunnelControl.reach { it == TunnelState.Up("a") }
         lib.network.apply(NetworkSettings(tunnel = lib.tunnelControl.route.value))
         lib.prefs.set(TunnelOnPref, false)
-        lib.tunnelControl.reach { it == TunnelState.Off }
+        withTimeout(10_000) { lib.tunnelControl.route.first { it == null } }
 
         val request = async(start = CoroutineStart.UNDISPATCHED) { lib.network.ensureTunnel() }
         delay(300)
