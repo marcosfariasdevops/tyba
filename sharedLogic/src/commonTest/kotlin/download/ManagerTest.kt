@@ -27,6 +27,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.PlaybackStats
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.PlayerController
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.SeriesKey
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.seriesAudioPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.FakePeers
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.RelayRoute
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.relayRoutePref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.tempDirectory
@@ -58,6 +59,7 @@ import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
+import okio.IOException
 import okio.Path
 import kotlin.test.AfterTest
 import kotlin.test.Test
@@ -73,12 +75,13 @@ import kotlin.test.assertTrue
 private fun item(id: String, type: ContentType = ContentType.VIDEO) = PlayItem("ext", id, type, "Title $id", "https://e/$id")
 private fun prog(url: String, h: Int = 720) = Stream(url, StreamKind.PROGRESSIVE, "video/mp4", h)
 
-private class Env(manifests: Boolean = false, scope: CoroutineScope? = null, resolve: (suspend (PlayItem) -> Pair<Detail?, Streams>)? = null) {
+private class Env(manifests: Boolean = false, scope: CoroutineScope? = null, peers: FakePeers? = null, resolve: (suspend (PlayItem) -> Pair<Detail?, Streams>)? = null) {
     var now = 1_000_000L
     val lib = TestGraph(
         Room.inMemoryDatabaseBuilder<TybaDatabase>().setDriver(BundledSQLiteDriver()).build(),
         scope = CoroutineScope(UnconfinedTestDispatcher()),
         clock = { now },
+        relayPeers = peers,
     )
     val dir: Path = tempDirectory("mgr")
     val host = fakeHost(dir, manifests)
@@ -315,6 +318,59 @@ class ManagerTest {
         assertEquals(DownloadStatus.RUNNING, t.row("1").status)
         finish.complete(Unit)
         t.dao.observe().await { rows -> rows.single().status == DownloadStatus.DONE }
+        scope.cancel()
+    }
+
+    @Test fun relayedRowsWaitWhileSyncIsClosedAndOthersGoOn() = runTest {
+        val peers = FakePeers()
+        val reached = CompletableDeferred<Unit>()
+        val scope = threads.scope()
+        val t = Env(scope = scope, peers = peers, resolve = {
+            reached.complete(Unit)
+            awaitCancellation()
+        })
+        t.lib.prefs.set(relayRoutePref("ext"), RelayRoute.Through("peer-1"))
+        t.m.start()
+        t.m.download(item("1"))
+        threads.run { withTimeout(10_000) { reached.await() } }
+        t.m.holdRelayed()
+        peers.relaying = emptyList()
+        val r = t.row("1")
+        assertEquals(DownloadStatus.QUEUED, r.status)
+        assertEquals(0, r.attempts)
+        assertFalse(t.m.runNext())
+        // why: a task of the system's would otherwise last until its time is over
+        t.m.pending().await { !it }
+        peers.relaying = listOf("peer-1")
+        t.m.goOnRelayed()
+        t.m.pending().await { it }
+        scope.cancel()
+    }
+
+    @Test fun aSourceMovedToARelayWaitsToo() = runTest {
+        val peers = FakePeers()
+        val t = Env(peers = peers)
+        assertTrue(t.lib.sourceRelay.reroute(t.lib.sourceRelay.watch("ext"), IOException("blocked")))
+        t.m.download(item("1"))
+        t.m.holdRelayed()
+        peers.relaying = emptyList()
+        assertFalse(t.m.runNext())
+        peers.relaying = listOf("peer-1")
+        t.m.goOnRelayed()
+        assertTrue(t.m.runNext())
+    }
+
+    @Test fun aQueueStartedWithoutRelaysStartsOnlyWhatNeedsNone() = runTest {
+        val scope = threads.scope()
+        val t = Env(scope = scope, peers = FakePeers(emptyList()))
+        t.lib.prefs.set(relayRoutePref("ext"), RelayRoute.Through("peer-1"))
+        t.dao.upsert(item("1").toDownloadEntry(DownloadKind.MANUAL, false, null, 1))
+        t.dao.upsert(item("2").copy(source = "direct").toDownloadEntry(DownloadKind.MANUAL, false, null, 2))
+        t.m.start(relayed = false)
+        t.dao.observe().await { rows -> rows.single { it.source == "direct" }.status == DownloadStatus.DONE }
+        val r = t.row("1")
+        assertEquals(DownloadStatus.QUEUED, r.status)
+        assertEquals(0, r.attempts)
         scope.cancel()
     }
 
