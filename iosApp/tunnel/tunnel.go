@@ -192,7 +192,7 @@ func (t *tunnel) listen() error {
 	}
 	t.addr = l.Addr().String()
 	t.listener = l
-	go func() { _ = t.server.Serve(l) }()
+	go func() { _ = t.server.Serve(patient{l, t.ctx}) }()
 	return nil
 }
 
