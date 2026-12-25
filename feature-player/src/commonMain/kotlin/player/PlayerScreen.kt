@@ -514,14 +514,20 @@ fun PlayerScreen(player: PlayerUi, onCollapse: () -> Unit, modifier: Modifier = 
                                 )
                                 val controlsUp = s.controlsShown || !playing || s.drawerTab != null
                                 // why: under the controls, so a panel or a menu of theirs is never behind an ad
-                                if (n != null && fullscreen && n.error == null && !n.audioOnly) {
+                                if (n != null) {
                                     VideoAdOverlay(
                                         viewModel.ads,
                                         viewModel.links,
-                                        plays = playing && !n.loading && !es.buffering,
-                                        above = s.barHeight.takeIf { controlsUp && !s.controlsLocked },
-                                        onSide = s.touch && window.compactHeight,
-                                        panelOpen = s.drawerTab != null,
+                                        VideoAdStage(
+                                            allowed = fullscreen && n.error == null && !n.audioOnly,
+                                            plays = playing && !n.loading && !es.buffering,
+                                            controls = controlsUp,
+                                            locked = s.controlsLocked,
+                                            barTop = s.barTop,
+                                            onSide = s.touch && window.compactHeight,
+                                            panelOpen = s.drawerTab != null,
+                                        ),
+                                        onFocusGone = focus::requestFocus,
                                     )
                                 }
                                 AnimatedVisibility(
@@ -577,8 +583,7 @@ fun PlayerScreen(player: PlayerUi, onCollapse: () -> Unit, modifier: Modifier = 
                                                 onStats = s::toggleStats,
                                                 onFocusWithin = { s.controlsFocused = it },
                                                 onFocusInPanel = { focusInPanel = it },
-                                                barHeight = s.barHeight,
-                                                onBarHeight = { s.barHeight = it },
+                                                onBarTop = { s.barTop = it },
                                                 shortWindow = window.compactHeight,
                                                 controller = controller,
                                                 queue = queue,
@@ -844,8 +849,8 @@ private fun Controls(
     onStats: () -> Unit,
     onFocusWithin: (Boolean) -> Unit,
     onFocusInPanel: (Boolean) -> Unit,
-    barHeight: Dp,
-    onBarHeight: (Dp) -> Unit,
+    /** How far over the video's edge the control bar reaches. */
+    onBarTop: (Dp) -> Unit,
     /** The window, not the video, is as low as a phone on its side. */
     shortWindow: Boolean,
     controller: PlayerController,
@@ -886,6 +891,7 @@ private fun Controls(
             val sideways = !narrow && touch && shortWindow
             val inset = if (fullscreen && !sideways) HUD_INSET_FULLSCREEN else HUD_INSET
             val density = LocalDensity.current
+            var barHeight by remember { mutableStateOf(HUD_BAR) }
             val optionGroups = videoOptions(
                 n, es, c, controller, comments, onCommentsMode,
                 // why: these have no button in a phone's controls
@@ -937,11 +943,15 @@ private fun Controls(
             if (!failed) {
                 val marks = HudMarks(chapters, segmentColors, bookmarks, timedBelow, preview, abLoop)
                 val timer = HudTimer(sleep, sleepLabel, sleepDescription)
-                val measured = Modifier.align(Alignment.BottomCenter).onSizeChanged { onBarHeight(with(density) { it.height.toDp() } - inset * 2) }
                 val actions = HudBarActions(onSwapTime, onChapterSeek, onChapters, togglePanel, onFullscreen)
                 if (narrow) {
-                    HudUprightBar(n, es, c, marks, timer, timeSwapped, fullscreen, listOpen, controller, actions, measured)
+                    HudUprightBar(n, es, c, marks, timer, timeSwapped, fullscreen, listOpen, controller, actions, Modifier.align(Alignment.BottomCenter).onSizeChanged { onBarTop(with(density) { it.height.toDp() }) })
                 } else {
+                    val measured = Modifier.align(Alignment.BottomCenter).onSizeChanged {
+                        // why: this bar floats, with its own space around it
+                        barHeight = with(density) { it.height.toDp() } - inset * 2
+                        onBarTop(barHeight + inset)
+                    }
                     HudBar(n, es, c, marks, timer, timeSwapped, sideways, transport = !sideways || busy, roomy, touch, fullscreen, controller, actions, pickers, measured)
                 }
             }

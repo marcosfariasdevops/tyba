@@ -27,10 +27,12 @@ import androidx.compose.material3.OutlinedCard
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -82,7 +84,20 @@ class AdPlace(internal val ads: ChannelAds, internal val links: LinkEvents) {
 
 /** [ad] as a place shows it: [ads] tells its service what the person does with it, and [links] says which of its links open without asking. */
 @Immutable
-class AdShown(val ad: Ad, internal val ads: AdEvents, internal val links: LinkEvents)
+class AdShown(val ad: Ad, internal val ads: AdEvents, internal val links: LinkEvents, internal val asked: AdAsked = AdAsked())
+
+/** Whether the person asks something of an ad [now], in its menu or a dialog of it, which must not go from under them. */
+@Stable
+class AdAsked {
+    private var open by mutableIntStateOf(0)
+    val now: Boolean get() = open > 0
+
+    @Composable
+    internal fun WhileHere() = DisposableEffect(this) {
+        open++
+        onDispose { open-- }
+    }
+}
 
 /** The ad of [place] after the last item, and nothing while there is none; [inViewer] is the one of the viewer. */
 @Composable
@@ -151,6 +166,7 @@ fun AdMenu(shown: AdShown) {
     var asksAbout by remember(shown.ad) { mutableStateOf(false) }
     var reports by remember(shown.ad) { mutableStateOf(false) }
     OverflowAction { close ->
+        shown.asked.WhileHere()
         OverflowItem(stringResource(CoreRes.string.ad_about), Icons.Outlined.Info) {
             close()
             asksAbout = true
@@ -162,6 +178,7 @@ fun AdMenu(shown: AdShown) {
             }
         }
     }
+    if (asksAbout || reports) shown.asked.WhileHere()
     if (asksAbout) AboutAd(shown.ad) { asksAbout = false }
     if (reports) ReportAd(shown) { reports = false }
 }
@@ -186,6 +203,7 @@ fun AdButton(shown: AdShown, modifier: Modifier = Modifier, icon: Boolean = true
         Text(ad.button.ifBlank { stringResource(if (ad.ownPage) CoreRes.string.ad_view_channel else CoreRes.string.link_open) })
     }
     if (confirming) {
+        shown.asked.WhileHere()
         ExternalLinkDialog(ad.url, onDismiss = { confirming = false }, onOpen = { trust ->
             confirming = false
             linkDomain(ad.url)?.takeIf { trust }?.let { d -> scope.launch { shown.links.trust(d) } }

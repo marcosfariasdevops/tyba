@@ -15,6 +15,7 @@ import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.mapLatest
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.ZERO
 import kotlin.time.Duration.Companion.milliseconds
@@ -65,10 +66,11 @@ public class VideoAds internal constructor(scope: CoroutineScope, private val so
     private suspend fun over(source: String, item: String) {
         val ads = sources(source) ?: return
         val run = Run()
-        // why: most videos never reach fullscreen, and their service need not hear of those
-        watching.first { it }
-        // why: the answer is kept in collection until its ads are over, as only then its service knows them
         do {
+            // why: most videos never reach fullscreen, and their service need not hear of those
+            watching.first { it }
+            if (noMore) return
+            // why: the answer stays in collection until its ads are over, as its service knows them only for so long
             // why: a cancelled mapLatest can end without a value before the coroutine around it does, and first() would throw then
             val more = ads.inVideo(item).mapLatest { it != null && run.show(it) }.firstOrNull()
         } while (more == true)
@@ -79,26 +81,26 @@ public class VideoAds internal constructor(scope: CoroutineScope, private val so
         private val had = mutableListOf<Ad>()
         private var waited = false
 
-        /** Shows [breaks] until they are over, or until the answer is too old for another one: true then, to ask again. */
+        /** Shows [breaks] until they are over, or until the answer is too old for another one or the person left the video: true then, to ask again. */
         suspend fun show(breaks: VideoAdBreaks): Boolean {
             val since = clock()
             while (!noMore) {
                 val next = breaks.ads.firstOrNull { new -> had.none(new.ad::sameAs) } ?: break
                 if (!waited) {
-                    whileWatched(if (had.isEmpty()) breaks.startDelay else breaks.betweenDelay) { true }
+                    if (!whileWatched(if (had.isEmpty()) breaks.startDelay else breaks.betweenDelay) { true }) return true
                     waited = true
                 }
                 if (clock() - since >= AD_FRESH_MILLIS) return true
                 waited = false
                 had += next.ad
-                show(next)
+                if (!show(next)) return true
             }
             return false
         }
 
-        private suspend fun show(next: VideoAd) {
+        private suspend fun show(next: VideoAd): Boolean {
             showing.value = ShownAd(next.ad, seconds(next.closesAfter))
-            try {
+            return try {
                 whileWatched(maxOf(next.closesAfter, next.goesAfter)) { past ->
                     val there = showing.value?.ad === next.ad
                     if (there) showing.value = ShownAd(next.ad, seconds(next.closesAfter - past))
@@ -110,15 +112,20 @@ public class VideoAds internal constructor(scope: CoroutineScope, private val so
         }
     }
 
-    /** Lets [time] of watching go by, and says how much did after each bit of it to [goesOn], which can end it. */
-    private suspend fun whileWatched(time: Duration, goesOn: (past: Duration) -> Boolean) {
+    /**
+     * Lets [time] of watching go by, and says how much did after each bit of it to [goesOn], which can end it. False once nobody watched for as long as an
+     * answer is good: its service is then let go.
+     */
+    private suspend fun whileWatched(time: Duration, goesOn: (past: Duration) -> Boolean): Boolean {
         var past = ZERO
         while (past < time) {
-            watching.first { it }
+            if (!watching.value) withTimeoutOrNull(AD_FRESH_MILLIS) { watching.first { it } } ?: return false
             delay(BIT)
-            past += BIT
-            if (!goesOn(past)) return
+            // why: a pause within the bit gives it back
+            if (watching.value) past += BIT
+            if (!goesOn(past)) return true
         }
+        return true
     }
 
     // why: the last second counts as one until it is over

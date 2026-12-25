@@ -101,8 +101,8 @@ class PlayerScreenState(
     // why: a screen reader or keyboard focus in progress must not lose its control to the auto-hide
     var controlsFocused by mutableStateOf(false)
 
-    /** The height of the control bar, once it is measured. */
-    var barHeight by mutableStateOf(HUD_BAR)
+    /** How far over the video's edge the control bar reaches, once it is measured. */
+    var barTop by mutableStateOf(HUD_BAR + HUD_INSET_FULLSCREEN)
 
     // why: the last pointer decides what a tap on the video means, so a touchscreen laptop or a phone with a mouse each get their own
     var touch by mutableStateOf(false)
