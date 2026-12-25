@@ -8,6 +8,7 @@ struct TybaApp: App {
 
     init() {
         MainViewControllerKt.useRemuxer(remuxer: FFmpegRemuxer())
+        MainViewControllerKt.useWireGuard(client: LinkedWireGuard())
         // why: iOS takes this only until the app has started
         BackgroundKt.registerBackgroundWork()
     }
@@ -63,6 +64,10 @@ private struct ComposeScreen: UIViewControllerRepresentable {
         // why: and for downloads: -proof-downloads <file with a video> <file with its audio> <address of their playlists>
         if let flag = arguments.firstIndex(of: "-proof-downloads"), flag + 3 < arguments.count {
             return MainViewControllerKt.DownloadsProofViewController(video: arguments[flag + 1], audio: arguments[flag + 2], server: arguments[flag + 3])
+        }
+        // why: and for the WireGuard tunnel: -proof-tunnel <config file> <address inside the tunnel> <the same server's address outside>
+        if let flag = arguments.firstIndex(of: "-proof-tunnel"), flag + 3 < arguments.count {
+            return MainViewControllerKt.TunnelProofViewController(config: arguments[flag + 1], inside: arguments[flag + 2], outside: arguments[flag + 3])
         }
         #endif
         return MainViewControllerKt.MainViewController()

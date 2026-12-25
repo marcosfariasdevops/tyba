@@ -180,14 +180,14 @@ sequenceDiagram
 - The binary (about 10 MB per ABI) is packaged per platform (Flatpak module, the AppImage, the Windows and macOS app resources, Android per ABI from `nativeLibraryDir`), pinned (v1.1.3) and checked by sha256 when the package is built, not at run time.
 - Settings > Network has a "Learn more" page for the tunnel (`settings/tunnel`).
 
-How the tunnel moves between states (`TunnelState`; `TunnelControl.apply` sets them and `WireproxyTunnel.launch` starts the child process and polls `/readyz` every 250 ms for up to 15 s while the state is Connecting):
+How the tunnel moves between states (`TunnelState`; `TunnelControl.apply` sets them and `WireproxyTunnel.launch` starts the child process and polls `/readyz` every 250 ms for up to 15 s while the state is Connecting; on iOS `LibraryTunnel` waits as long for the library's ping instead):
 
 ```mermaid
 stateDiagram-v2
     [*] --> Off
     [*] --> Unavailable
     state "Off with no server or the tunnel off" as Off
-    state "Unavailable with no executable wireproxy in this build" as Unavailable
+    state "Unavailable with no WireGuard client in this build" as Unavailable
     state "Connecting while wireproxy starts with a random SOCKS5 login" as Connecting
     state "Up with SOCKS5 port on 127.0.0.1" as Up
     state "Failed with a message shown in Settings" as Failed
@@ -197,7 +197,7 @@ stateDiagram-v2
     Connecting --> Connecting : no answer in 15 s from a Windscribe server, so its next port
     Connecting --> Failed : no endpoint address or process exits or the config is refused or 15 s pass, on every port for Windscribe
     Up --> Connecting : server switch and in-flight requests fail
-    Failed --> Connecting : another server or settings change
+    Failed --> Connecting : another server or settings change, or on iOS the app runs again after a pause
     Connecting --> Off : tunnel turned off
     Up --> Off : tunnel turned off
     Failed --> Off : tunnel turned off
@@ -268,6 +268,17 @@ Where the binary comes from (`WireproxyTunnel` takes it from a `binary` lookup, 
 | macOS | `FetchArchive` task in `desktopApp`, sha256 per architecture | `resources/wireproxy` in the app folder through `-Dtyba.wireproxy` |
 | Android | `FetchArchive` task in `androidApp`, sha256 per ABI | `libwireproxy.so` in `nativeLibraryDir` |
 | Dev run | none | `wireproxy` on `PATH` |
+
+iOS lets no app start a program, so the iOS app links wireproxy's code instead ([ADR 0009](adr/0009-one-app-network.md)): `iosApp/tunnel` is a Go module over wireproxy 1.1.3 and wireguard-go, which `scripts/ios/tunnel.sh` builds as a static library in an Xcode build phase, with the versions and hashes of its `go.mod` and `go.sum`.
+
+- It takes the same config as the child process, in memory, and exports three C functions: `tyba_tunnel_start` waits until the server answers the `CheckAlive` ping and returns the SOCKS5 port, `tyba_tunnel_resume` opens the sockets again after iOS suspended the app, SOCKS5 on the same port, and agrees new keys with the server, which drops the old ones after 3 minutes, and `tyba_tunnel_stop` also ends a start that still waits.
+- `LibraryTunnel` (common) is the `Tunnel` over it: it looks the endpoint up with the app's resolver, makes a login for each start, waits up to 15 s, and stops the library when a start is cancelled. The library picks the port. Swift gives Kotlin the three functions (`LinkedWireGuard.swift`, `WireGuardClient`).
+- The sockets open again whenever the app runs after a pause: on return to the screen, when iOS starts or wakes it for a task or a transfer, and when playback goes on from the lock screen, the picture-in-picture window or after a call (`resumeTunnel`). Until then requests fail. A tunnel whose port cannot be taken again, that was still starting or that had failed starts anew (`TunnelControl.goOn`).
+- The server's IPv4 address is preferred, so on a mobile network with IPv6 alone a server that has both may not be reached.
+- What iOS does by itself does not use the tunnel. A download with the tunnel on therefore stays with the app off the screen ([downloads](downloads.md#off-the-screen-on-ios)), and a tracker's sign-in window has the system's own connection.
+- One tunnel runs at a time. Its SOCKS5 port asks for the login and serves connections only (no `BIND`, no `UDP ASSOCIATE`). It writes no log, and the reason it gives for a refused config quotes no key. A packet size (`MTU`) outside 576 (1280 with IPv6) to 1668 bytes becomes the nearest one inside.
+- wireproxy's own servers end the process on an error, and wireguard-go's `netstack` may when a tunnel closes under traffic. So the module has its own server and a changed copy of `netstack`.
+- The licences are in `docs/licenses/tunnel-ios.txt`, which the app carries.
 
 ## Cache instead of the source
 

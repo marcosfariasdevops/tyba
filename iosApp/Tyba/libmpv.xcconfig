@@ -1,7 +1,8 @@
-// libmpv and what it needs (docs/player.md). The "libmpv" build phase puts the libraries in this folder with scripts/ios/libmpv.sh.
-LIBRARY_SEARCH_PATHS = $(inherited) "$(SRCROOT)/build/libmpv/$(PLATFORM_NAME)"
-// FFmpeg's headers, for Remux.c
-HEADER_SEARCH_PATHS = $(inherited) "$(SRCROOT)/build/libmpv/$(PLATFORM_NAME)/include"
+// What the app links from outside Xcode. The "libmpv" build phase puts libmpv and what it needs (docs/player.md) in its folder with
+// scripts/ios/libmpv.sh, and the "tunnel" one the WireGuard client (docs/network.md) with scripts/ios/tunnel.sh.
+LIBRARY_SEARCH_PATHS = $(inherited) "$(SRCROOT)/build/libmpv/$(PLATFORM_NAME)" "$(SRCROOT)/build/tunnel/$(PLATFORM_NAME)"
+// FFmpeg's headers, for Remux.c, and the WireGuard client's
+HEADER_SEARCH_PATHS = $(inherited) "$(SRCROOT)/build/libmpv/$(PLATFORM_NAME)/include" "$(SRCROOT)/build/tunnel/$(PLATFORM_NAME)/include"
 
 // The filter lookup and the two filters that scripts/ios/libmpv.sh compiles. -force_load takes them in before any library is searched, so the
 // lookup of Libavfilter, whose list lacks the two, is never linked; were it linked too, the build would fail on the duplicate
@@ -10,7 +11,7 @@ TYBA_MPV_FRAMEWORKS = -framework CoreGraphics -framework CoreText -framework AVF
 TYBA_MPV_SYSTEM = -lxml2 -lz -lbz2 -liconv -lresolv -lexpat -lc++
 
 // OpenGL ES is linked weakly: Apple deprecated it, and an iOS without it must still start the app, whose player then says why it cannot play
-OTHER_LDFLAGS = $(inherited) $(TYBA_MPV_LIBS) $(TYBA_MPV_FRAMEWORKS) $(TYBA_MPV_SYSTEM) -weak_framework OpenGLES
+OTHER_LDFLAGS = $(inherited) $(TYBA_MPV_LIBS) $(TYBA_MPV_FRAMEWORKS) $(TYBA_MPV_SYSTEM) -ltybatunnel -weak_framework OpenGLES
 
 // Leaves out the parts of the libraries that nothing calls
 DEAD_CODE_STRIPPING = YES

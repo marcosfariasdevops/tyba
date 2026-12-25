@@ -38,18 +38,33 @@ import platform.MediaPlayer.MPRemoteCommandCenter
 import platform.MediaPlayer.MPRemoteCommandEvent
 import platform.MediaPlayer.MPRemoteCommandHandlerStatusSuccess
 import platform.UIKit.UIApplication
+import platform.UIKit.UIApplicationState
 
 private const val MILLIS = 1000.0
 private const val POSITION_STEP_MILLIS = 5000
 
-private class WindowControls(private val controller: PlayerController) : FloatingControls {
-    override fun setPlaying(playing: Boolean) = controller.setPlaying(playing)
+private class WindowControls(private val controller: PlayerController, private val wake: () -> Unit) : FloatingControls {
+    override fun setPlaying(playing: Boolean) {
+        if (playing) wake()
+        controller.setPlaying(playing)
+    }
 
-    override fun seekBy(millis: Long) = controller.seekBy(millis)
+    override fun seekBy(millis: Long) {
+        wake()
+        controller.seekBy(millis)
+    }
 }
 
-/** What iOS and the player tell each other while [controller] plays: calls and headphones, the lock screen's controls, the screen that must stay on. */
-internal class PlaybackSession(private val controller: PlayerController, private val platform: IosPlayerPlatform, private val scope: CoroutineScope) {
+/**
+ * What iOS and the player tell each other while [controller] plays: calls and headphones, the lock screen's controls, the screen that must stay on.
+ * [woken] runs before playback goes on in an app that iOS may have suspended.
+ */
+internal class PlaybackSession(
+    private val controller: PlayerController,
+    private val platform: IosPlayerPlatform,
+    private val scope: CoroutineScope,
+    private val woken: () -> Unit,
+) {
     private var interrupted = false
 
     fun start(prefs: PrefStore, device: DeviceState) {
@@ -65,7 +80,7 @@ internal class PlaybackSession(private val controller: PlayerController, private
                 .distinctUntilChangedBy { (now, state) -> now?.let { info(it, state) - MPNowPlayingInfoPropertyElapsedPlaybackTime to state.positionMillis / POSITION_STEP_MILLIS } }
                 .collect { (now, state) -> MPNowPlayingInfoCenter.defaultCenter().nowPlayingInfo = now?.let { info(it, state) } }
         }
-        val window = FloatingWindow(platform, WindowControls(controller))
+        val window = FloatingWindow(platform, WindowControls(controller, ::wakeOffScreen))
         platform.window = window
         scope.launch(Dispatchers.Main) {
             // why: whether an item has a picture is known only once it is loaded, and until then the window waits for it
@@ -83,11 +98,20 @@ internal class PlaybackSession(private val controller: PlayerController, private
             controller.setPlaying(false)
             return
         }
+        wakeOffScreen()
         // why: iOS stopped the sound unit, and mpv does not notice
         platform.reopenSound()
         val options = notification.number(AVAudioSessionInterruptionOptionKey) ?: 0uL
         if (interrupted && (options and AVAudioSessionInterruptionOptionShouldResume) != 0uL) controller.setPlaying(true)
         interrupted = false
+    }
+
+    // why: iOS wakes a suspended app for these with no return to the screen; an app that plays was not suspended, unless it waits for data. With the
+    // picture-in-picture window open, iOS calls an app that is off the screen inactive
+    private fun wakeOffScreen() {
+        val hidden = UIApplication.sharedApplication.applicationState != UIApplicationState.UIApplicationStateActive
+        val state = controller.engine.state.value
+        if (hidden && (!state.playing || state.buffering)) woken()
     }
 
     private fun lockScreenCommands() = with(MPRemoteCommandCenter.sharedCommandCenter()) {
@@ -101,6 +125,7 @@ internal class PlaybackSession(private val controller: PlayerController, private
 
     private fun MPRemoteCommand.runs(action: (MPRemoteCommandEvent?) -> Unit) {
         addTargetWithHandler { event ->
+            wakeOffScreen()
             action(event)
             MPRemoteCommandHandlerStatusSuccess
         }
