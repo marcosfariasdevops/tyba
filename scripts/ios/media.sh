@@ -8,6 +8,15 @@ fetch_media() { # <sha256> <name> <file>
     echo "$1  $3" | shasum -a 256 -c -
 }
 
+await() { # <file> <pattern>: waits up to a minute for a line that a server prints
+    tries=0
+    until grep -q "$2" "$1"; do
+        tries=$((tries + 1))
+        [ "$tries" -lt 60 ] || { echo "no line $2 in $1:" >&2; cat "$1" >&2; return 1; }
+        sleep 1
+    done
+}
+
 # Fetches the two files and serves them with their playlists (media-server.py) over TLS on localhost, for the simulator <udid>, which trusts the
 # certificate authority made here from then on. Sets $server, the process, which stops with the script.
 serve_media() { # <udid> <port> <video file> <audio file> <server's log> <names of the certificate, as in subjectAltName>
@@ -24,6 +33,6 @@ serve_media() { # <udid> <port> <video file> <audio file> <server's log> <names 
     python3 -I "$(dirname "$0")/media-server.py" "$2" "$keys/cert" "$keys/key" "$3" "$4" > "$5" 2>&1 &
     server=$!
     trap 'kill "$server" 2>/dev/null || true' EXIT
-    sleep 2
+    await "$5" '^listening'
     curl -fsS --noproxy '*' --cacert "$keys/ca.pem" -o /dev/null "https://localhost:$2/master.m3u8"
 }

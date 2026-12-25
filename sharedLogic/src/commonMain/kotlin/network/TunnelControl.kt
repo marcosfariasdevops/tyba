@@ -67,6 +67,9 @@ public class TunnelControl internal constructor(
     // why: a test sees the timed switch wait for playback to stop (1) and leave that wait for the switch lock (0) without sleeping
     internal val playbackWaiters: StateFlow<Int> get() = playing.subscriptionCount
 
+    // why: a test sees that a pause asked for no new start
+    internal val restartsAsked: Int get() = restarts.value
+
     internal var minuteMillis: Long = 60_000L
     internal var random: Random = Random.Default
 
@@ -84,6 +87,19 @@ public class TunnelControl internal constructor(
     /** Starts the chosen server again, for a platform that took the running tunnel's sockets; does nothing while the tunnel is off. */
     public fun restart() {
         restarts.update { it + 1 }
+    }
+
+    /**
+     * For a platform that suspends the app: [resume] opens the sockets of a tunnel that is up again. One whose sockets stay closed starts anew, and
+     * so does one that was still starting or had failed, since the time the app lost may have ended its start.
+     */
+    public fun goOn(resume: () -> Boolean) {
+        val fine = when (_state.value) {
+            is TunnelState.Up -> resume()
+            is TunnelState.Connecting, is TunnelState.Failed -> false
+            TunnelState.Off, TunnelState.Unavailable -> true
+        }
+        if (!fine) restart()
     }
 
     internal fun start() {

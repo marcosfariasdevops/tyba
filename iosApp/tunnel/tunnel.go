@@ -28,6 +28,8 @@ import (
 var errConfig = errors.New("the configuration of the tunnel cannot be read")
 
 const (
+	// why: 1700 bytes is wireguard-go's room for a packet on iOS, of which its own header takes 32
+	maxPacket   = 1668
 	pingTimeout = time.Second
 	pingPause   = 50 * time.Millisecond
 )
@@ -69,6 +71,7 @@ func parse(config string) (*settings, error) {
 	if err != nil {
 		return nil, errConfig
 	}
+	setting.MTU = packetSize(setting.MTU, setting.DeviceAddr)
 	socks := file.Section("Socks5")
 	user, password := socks.Key("Username").String(), socks.Key("Password").String()
 	if user == "" || password == "" {
@@ -85,6 +88,17 @@ func parse(config string) (*settings, error) {
 		port:     port,
 		login:    socks5.StaticCredentials{user: password},
 	}, nil
+}
+
+// packetSize keeps the size that a config asks for within what the protocols allow: wireguard-go panics on a negative one.
+func packetSize(asked int, addresses []netip.Addr) int {
+	least := 576
+	for _, addr := range addresses {
+		if addr.Is6() {
+			least = 1280
+		}
+	}
+	return min(max(asked, least), maxPacket)
 }
 
 // prefersV6 is wireproxy's rule: IPv6 unless the config says otherwise or the tunnel has IPv4 alone.
