@@ -93,7 +93,7 @@ class NetworkPreferencesTest {
         var refusePassword = false
         val vault = object : SecretVault by fake {
             override suspend fun seal(plain: ByteArray, aad: ByteArray): ByteArray {
-                if (refusePassword && aad.decodeToString() == ProxyPasswordPref.key) throw SecretVaultException("refused")
+                if (refusePassword && plain.isNotEmpty() && aad.decodeToString() == ProxyPasswordPref.key) throw SecretVaultException("refused")
                 return fake.seal(plain, aad)
             }
         }
