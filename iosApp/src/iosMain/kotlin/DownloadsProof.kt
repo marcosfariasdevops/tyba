@@ -55,9 +55,11 @@ internal fun downloadsProofScreen(koin: Koin, media: DownloadsProofMedia): UIVie
             }
             prove("join-refused") { proveRefusal(host, media, out) }
             prove("join-cancelled") { proveCancellation(koin, media, out) }
-            prove("playlist") {
-                host.save(media.server + "/master.m3u8", out)
-                provePlays(player.engine, out)
+            for ((name, manifest) in listOf("playlist" to "/master.m3u8", "dash" to "/manifest.mpd")) {
+                prove(name) {
+                    host.save(media.server + manifest, out)
+                    provePlays(player.engine, out)
+                }
             }
             prove("playlist-hole") { proveHole(host, media.server + "/hole.m3u8", out) }
             println("proof: done")

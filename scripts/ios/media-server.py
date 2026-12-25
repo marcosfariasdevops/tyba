@@ -1,6 +1,6 @@
-"""The server of downloads-proof.sh: serves over TLS a video and an audio file, both fragmented MP4, and HLS playlists of their fragments.
+"""The server of downloads-proof.sh: serves over TLS a video and an audio file, both fragmented MP4, and manifests of their fragments.
 
-/master.m3u8 names them by byte range, as many sites do; /hole.m3u8 names a segment that is not there. Prints a line for each request.
+/master.m3u8 (HLS) and /manifest.mpd (DASH) name them by byte range, as many sites do; /hole.m3u8 names a segment that is not there. Prints a line for each request.
 Usage: python3 -I media-server.py <port> <certificate> <key> <video> <audio>
 """
 
@@ -43,6 +43,21 @@ def playlist(name, data, hole=False):
     return "\n".join([*lines, "#EXT-X-ENDLIST", ""]).encode()
 
 
+def track(kind, name, data):
+    header, found = fragments(data)
+    half = len(found) // 2
+    # why: half the file each, since FFmpeg 6 ends early at segments of a few kilobytes, and this is tried with it on Linux
+    lines = [f'<AdaptationSet contentType="{kind}" mimeType="{kind}/mp4"><Representation id="{kind}" bandwidth="100000"><SegmentList timescale="1000" duration="1000">']
+    lines += [f'<Initialization sourceURL="{name}" range="0-{header - 1}"/>']
+    lines += [f'<SegmentURL media="{name}" mediaRange="{start}-{end - 1}"/>' for start, end in ((found[0][0], found[half - 1][1]), (found[half][0], found[-1][1]))]
+    return "\n".join([*lines, "</SegmentList></Representation></AdaptationSet>"])
+
+
+def dash(video, audio):
+    head = '<MPD xmlns="urn:mpeg:dash:schema:mpd:2011" type="static" mediaPresentationDuration="PT2S" minBufferTime="PT1S" profiles="urn:mpeg:dash:profile:isoff-main:2011">'
+    return "\n".join(['<?xml version="1.0"?>', head, "<Period>", track("video", "video.mp4", video), track("audio", "audio.mp4", audio), "</Period></MPD>", ""]).encode()
+
+
 def main():
     port, certificate, key, video, audio = sys.argv[1:]
     files = {}
@@ -53,6 +68,7 @@ def main():
     files["video.m3u8"] = playlist("video.mp4", files["video.mp4"])
     files["audio.m3u8"] = playlist("audio.mp4", files["audio.mp4"])
     files["hole.m3u8"] = playlist("video.mp4", files["video.mp4"], hole=True)
+    files["manifest.mpd"] = dash(files["video.mp4"], files["audio.mp4"])
 
     class Media(http.server.BaseHTTPRequestHandler):
         def do_GET(self):
