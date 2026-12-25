@@ -340,11 +340,13 @@ public class RoomHistoryRepository(
     private suspend fun unwatch(source: String, itemId: String): Set<SubKey> {
         val works = mutableSetOf<SubKey>()
         val copies = db.matches().copiesOf(source, itemId)
-        for (key in listOf(ItemKey(source, itemId)) + copies.filter { it.entry == null }.map { ItemKey(it.source, it.itemId) }) {
+        val gone = listOf(ItemKey(source, itemId)) + copies.filter { it.entry == null }.map { ItemKey(it.source, it.itemId) }
+        for (key in gone) {
             db.history().get(key.source, key.itemId)?.entry?.let { works += SubKey(key.source, it.seriesId) }
             db.history().delete(key.source, key.itemId)
             db.partProgress().deleteForItem(key.source, key.itemId)
         }
+        gone.filter { it.source == TORRENT_SOURCE }.mapTo(mutableSetOf()) { torrentOf(it.itemId) }.takeIf { it.isNotEmpty() }?.let { forgetTorrents(it) }
         for (c in copies) {
             val ref = c.entry ?: continue
             val row = db.history().get(c.source, c.itemId)?.takeIf { it.finished } ?: continue
