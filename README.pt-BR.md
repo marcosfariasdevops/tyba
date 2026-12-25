@@ -62,7 +62,7 @@ Você também pode baixar o APK direto nas [GitHub Releases](https://github.com/
 
 Baixe `tyba-<versão>-ios.ipa` nas [GitHub Releases](https://github.com/marcosfariasdevops/tyba/releases) e instale pelo computador. O arquivo não é assinado, então use uma ferramenta que o assine com a sua própria conta Apple, como o [iloader](https://github.com/nab138/iloader). O Tyba não está na App Store. Com uma conta Apple gratuita a assinatura dura 7 dias, e instalar de novo a renova.
 
-Alguns recursos ainda não existem no iOS, como o túnel WireGuard: a lista está em [Plataformas](docs/platforms.md).
+Alguns recursos ainda não existem no iOS, como o picture-in-picture: a lista está em [Plataformas](docs/platforms.md).
 
 ### Desktop
 
