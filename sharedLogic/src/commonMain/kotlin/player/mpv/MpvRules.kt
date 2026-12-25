@@ -20,6 +20,7 @@ private const val FORMATS = "aac,ac3,aiff,amr,ape,asf,ass,av1,avi,caf,dash,eac3,
     "mpeg,mpegts,mpegvideo,ogg,rm,srt,vc1,wav,webvtt"
 
 // why: port 9 answers nobody, so an address that mpv opens before a load named its proxy fails instead of going out directly
+private const val PREVIEW_WIDTH = 256
 private const val NO_PROXY_YET = "http://127.0.0.1:9"
 
 /** The options a libmpv that lives in the app starts with: every connection waits for the proxy of a load. The platform adds its video and audio outputs. */
@@ -40,6 +41,31 @@ public fun mpvOptions(): Map<String, String> = mapOf(
     "http-proxy" to NO_PROXY_YET,
     "stream-lavf-o" to "request_size=$CHUNK_BYTES,protocol_whitelist=[$PROTOCOLS]",
     "demuxer-lavf-o" to demuxerOptions(),
+)
+
+/** The options of a [PreviewMpv]: small pictures of local clips, with no connection anywhere, no sound and little memory. */
+public fun previewOptions(): Map<String, String> = mapOf(
+    "config" to "no",
+    "terminal" to "no",
+    "vo" to "null",
+    "ao" to "null",
+    "audio" to "no",
+    "sid" to "no",
+    "pause" to "yes",
+    "idle" to "yes",
+    "cache" to "no",
+    "osd-level" to "0",
+    "http-proxy" to NO_PROXY_YET,
+    "stream-lavf-o" to "protocol_whitelist=[file]",
+    "hwdec" to "no",
+    // why: a keyframe decoded fast and small is enough for a preview; one thread keeps the decoder's frame pool small
+    "vd-lavc-threads" to "1",
+    "vd-lavc-fast" to "yes",
+    "vd-lavc-skiploopfilter" to "all",
+    "vf" to "scale=w=$PREVIEW_WIDTH:h=-2",
+    "sws-scaler" to "fast-bilinear",
+    "demuxer-max-bytes" to "${4L * 1024 * 1024}",
+    "demuxer-max-back-bytes" to "0",
 )
 
 /** The `demuxer-lavf-o` value: the formats FFmpeg may read, and how many segments before the edge a live playlist opens ([liveBack]). */

@@ -58,9 +58,11 @@ internal class PhotoScreenshots(private val ioDispatcher: CoroutineDispatcher = 
     }
 }
 
-private fun RawPicture.png(): ByteArray? {
+internal fun RawPicture.image(): Image {
     val info = ImageInfo(width, height, ColorType.BGRA_8888, ColorAlphaType.OPAQUE)
-    return Image.makeRaster(info, bgra, info.minRowBytes).use { image -> image.encodeToData(EncodedImageFormat.PNG)?.use { it.bytes } }
+    return Image.makeRaster(info, bgra, info.minRowBytes)
 }
+
+private fun RawPicture.png(): ByteArray? = image().use { image -> image.encodeToData(EncodedImageFormat.PNG)?.use { it.bytes } }
 
 private fun ByteArray.data(): NSData = usePinned { NSData.dataWithBytes(it.addressOf(0), size.toULong()) }

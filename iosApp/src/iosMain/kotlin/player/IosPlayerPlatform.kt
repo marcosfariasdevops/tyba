@@ -8,13 +8,17 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.toComposeImageBitmap
 import androidx.compose.ui.viewinterop.UIKitInteropProperties
 import androidx.compose.ui.viewinterop.UIKitView
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.AppNetwork
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.LoopbackProxies
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.FrameGrabber
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.PlayerEngine
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.mpv.AppMpvRoute
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.mpv.BackgroundVideo
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.mpv.CachedFrames
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.mpv.RoutedMpvEngine
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.mpv.mpvOptions
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Levels
@@ -22,13 +26,20 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.PlayerPlatform
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Screenshots
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.VideoDim
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.WindowMode
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.IO
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.launch
+import okio.Path.Companion.toPath
 import platform.Foundation.NSProcessInfo
+import platform.Foundation.NSTemporaryDirectory
 
 /** What libmpv starts with on iOS: the shared rules, and iOS's sound and picture. */
 private fun iosOptions(): Map<String, String> {
@@ -46,13 +57,31 @@ private fun iosOptions(): Map<String, String> {
 }
 
 /** iOS's half of the player UI, over libmpv inside the app. */
-internal class IosPlayerPlatform(scope: CoroutineScope, network: AppNetwork, proxies: LoopbackProxies) : PlayerPlatform {
+internal class IosPlayerPlatform(
+    scope: CoroutineScope,
+    network: AppNetwork,
+    proxies: LoopbackProxies,
+    ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
+) : PlayerPlatform {
     private val mpv = LibMpv(::iosOptions)
     private val port = BackgroundVideo(mpv)
     private val pictures = PictureFrames { mpv.screen?.view }
     private var away = false
 
-    override val engine: PlayerEngine = RoutedMpvEngine(scope, port, AppMpvRoute(network, proxies, ::obstacle))
+    private val routed = RoutedMpvEngine(scope, port, AppMpvRoute(network, proxies, ::obstacle))
+    override val engine: PlayerEngine get() = routed
+
+    // why: one clip and one hidden mpv, so frames are made one at a time
+    private val cached = CachedFrames(routed::dumpCache, HiddenMpv(), NSTemporaryDirectory().toPath() / "seek" / "clip.mkv", ioDispatcher.limitedParallelism(1))
+    override val frames: FrameGrabber<ImageBitmap> = FrameGrabber { millis -> cached.grab(millis)?.image()?.toComposeImageBitmap() }
+
+    init {
+        // why: the hidden mpv takes a moment to start, which the first drag of the seek bar would wait for
+        scope.launch {
+            routed.state.first { it.loaded }
+            cached.warm()
+        }
+    }
 
     /** How many frames reached the screen. */
     val drawn: Int get() = mpv.screen?.drawn ?: 0

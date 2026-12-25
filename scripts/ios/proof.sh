@@ -1,7 +1,7 @@
 #!/bin/sh
 # Proves on a booted simulator that the installed debug app plays video (docs/player.md), with no extension and no account: a VP9 and Opus
 # clip from a file, the same clip over HTTPS through the app's own network, and a server with a certificate nobody signed, which it must
-# refuse. The first run's screenshot has to reach Photos with a picture in it. The app prints its position every second (iosApp's PlayerProof.kt); each run leaves its log and a screenshot in <out dir>.
+# refuse. The first run's screenshot has to reach Photos with a picture in it, and the seek bar's frames have to come from the buffer. The app prints its position every second (iosApp's PlayerProof.kt); each run leaves its log and a screenshot in <out dir>.
 # The clip is web-platform-tests' (BSD-3-Clause), pinned by commit and sha256. Needs macOS with Xcode, curl, openssl and python3.
 # Usage: sh scripts/ios/proof.sh <simulator udid> <bundle id> <out dir>
 set -eu
@@ -80,6 +80,18 @@ if spread < 64:
 PY
 rm "$out/proof-shot.bmp"
 echo "proof.sh: a screenshot went to Photos"
+tries=0
+until grep -q '^frames: ' "$out/proof-file.log" || [ "$tries" -ge 30 ]; do
+    tries=$((tries + 1))
+    sleep 1
+done
+frames=$(grep '^frames: ' "$out/proof-file.log" || true)
+echo "proof.sh: the seek bar's $frames"
+colours=$(echo "$frames" | sed -n 's/^frames: width=256 colours=\([0-9]*\) different=true outside=null$/\1/p')
+if [ "${colours:-0}" -lt 64 ]; then
+    echo "proof.sh: the seek bar has no frames of what is buffered" >&2
+    exit 1
+fi
 plays proof-https "$clip"
 
 keys=$(mktemp -d)

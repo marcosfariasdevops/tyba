@@ -113,33 +113,10 @@ internal class LibMpv(private val options: () -> Map<String, String>) : MpvPort 
     }
 
     /** The frame that plays, as pixels and without subtitles; null when there is none. Waits for mpv to make it, so not on the main thread. */
-    fun picture(): RawPicture? = memScoped {
-        val handle = (if (started) handle else null) ?: return null
-        val result = alloc<mpv_node>()
-        val asked = allocArrayOf("screenshot-raw".cstr.ptr, "video".cstr.ptr, "bgr0".cstr.ptr, null)
-        if (mpv_command_ret(handle, asked, result.ptr) < 0) return null
-        try {
-            val answer = result.takeIf { it.format == MPV_FORMAT_NODE_MAP }?.u?.list?.pointed ?: return null
-            val numbers = mutableMapOf<String, Long>()
-            var data: ByteArray? = null
-            for (i in 0 until answer.num) {
-                val name = answer.keys?.get(i)?.toKString() ?: continue
-                val value = answer.values?.get(i) ?: continue
-                when (value.format) {
-                    MPV_FORMAT_INT64 -> numbers[name] = value.u.int64
-                    MPV_FORMAT_BYTE_ARRAY -> data = value.u.ba?.pointed?.run { this.data?.readBytes(size.toInt()) }
-                    else -> Unit
-                }
-            }
-            rawPicture(numbers, data)
-        } finally {
-            mpv_free_node_contents(result.ptr)
-        }
-    }
+    fun picture(): RawPicture? = if (started) handle?.picture() else null
 
     override fun load(path: String) {
-        val handle = handle ?: return
-        memScoped { report("loadfile", mpv_command(handle, allocArrayOf("loadfile".cstr.ptr, path.cstr.ptr, null))) }
+        report("loadfile", (handle ?: return).open(path))
     }
 
     override fun stop() {
@@ -159,4 +136,31 @@ internal class LibMpv(private val options: () -> Map<String, String>) : MpvPort 
     }
 
     private fun checked(what: String, code: Int) = check(code >= 0) { "libmpv refused its $what: ${mpv_error_string(code)?.toKString()}" }
+}
+
+/** Opens the file or address [path] in place of the loaded one; negative when mpv refuses. */
+internal fun CPointer<mpv_handle>.open(path: String): Int = memScoped { mpv_command(this@open, allocArrayOf("loadfile".cstr.ptr, path.cstr.ptr, null)) }
+
+/** The picture this mpv stands at, as pixels and without subtitles; null when there is none. */
+internal fun CPointer<mpv_handle>.picture(): RawPicture? = memScoped {
+    val result = alloc<mpv_node>()
+    val asked = allocArrayOf("screenshot-raw".cstr.ptr, "video".cstr.ptr, "bgr0".cstr.ptr, null)
+    if (mpv_command_ret(this@picture, asked, result.ptr) < 0) return null
+    try {
+        val answer = result.takeIf { it.format == MPV_FORMAT_NODE_MAP }?.u?.list?.pointed ?: return null
+        val numbers = mutableMapOf<String, Long>()
+        var data: ByteArray? = null
+        for (i in 0 until answer.num) {
+            val name = answer.keys?.get(i)?.toKString() ?: continue
+            val value = answer.values?.get(i) ?: continue
+            when (value.format) {
+                MPV_FORMAT_INT64 -> numbers[name] = value.u.int64
+                MPV_FORMAT_BYTE_ARRAY -> data = value.u.ba?.pointed?.run { this.data?.readBytes(size.toInt()) }
+                else -> Unit
+            }
+        }
+        rawPicture(numbers, data)
+    } finally {
+        mpv_free_node_contents(result.ptr)
+    }
 }
