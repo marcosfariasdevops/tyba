@@ -1,0 +1,60 @@
+package main
+
+import (
+	"testing"
+	"time"
+)
+
+func TestSwapStopsTheLastTunnel(t *testing.T) {
+	first, second := silent(t), silent(t)
+	swap(first)
+	swap(second)
+	if first.ctx.Err() == nil {
+		t.Fatal("two tunnels run")
+	}
+	if current() != second {
+		t.Fatal("the new tunnel is not the running one")
+	}
+	swap(nil)
+	if second.ctx.Err() == nil || current() != nil {
+		t.Fatal("a tunnel runs after the stop")
+	}
+}
+
+func TestDropLeavesTheNextTunnelAlone(t *testing.T) {
+	first, second := silent(t), silent(t)
+	swap(first)
+	swap(second)
+	drop(first)
+	if current() != second || second.ctx.Err() != nil {
+		t.Fatal("dropping an old tunnel stopped the new one")
+	}
+	drop(second)
+	if current() != nil {
+		t.Fatal("the dropped tunnel is still the running one")
+	}
+}
+
+func TestStopEndsTheWaitForAnAnswer(t *testing.T) {
+	tn := silent(t)
+	time.AfterFunc(200*time.Millisecond, tn.close)
+	at := time.Now()
+	if tn.answers(20 * time.Second) {
+		t.Fatal("a silent server answered")
+	}
+	if took := time.Since(at); took > 5*time.Second {
+		t.Fatal("waited on after the stop:", took)
+	}
+}
+
+// silent is a tunnel to a port where nobody answers.
+func silent(t *testing.T) *tunnel {
+	private, _ := key(1)
+	_, public := key(2)
+	tn, err := start(config(private, public, 9))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(tn.close)
+	return tn
+}
