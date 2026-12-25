@@ -37,6 +37,10 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.series.SeriesInfo
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.series.SeriesRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefStore
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.subscriptions.SubscriptionRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.torrent.AddedTorrents
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.torrent.TORRENT_SOURCE
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.torrent.Torrents
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.torrent.TorrentsOnPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.TrackerService
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.trackerAccountPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.ScoreScale
@@ -61,6 +65,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.VolumeEvents
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.menuEvents
 import io.gitlab.marcosfariasdev.tyba.sharedui.library.BookFileImport
 import io.gitlab.marcosfariasdev.tyba.sharedui.library.importBookFile
+import io.gitlab.marcosfariasdev.tyba.sharedui.torrents.TorrentPage
 import io.gitlab.marcosfariasdev.tyba.sharedui.tracking.TrackerLinkEvents
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
@@ -72,6 +77,7 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
@@ -84,7 +90,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 /** The dialogs and sheets of the series page that stay open across process death (a volume dialog holds a shelf's own objects, so it stays in the page). */
-internal enum class SeriesDialog { FOLLOW, UNFOLLOW, LINK, EDIT, REMOVE_TRACKING, REMOVE_COPY, DOWNLOAD, COVER }
+internal enum class SeriesDialog { FOLLOW, UNFOLLOW, LINK, EDIT, REMOVE_TRACKING, REMOVE_COPY, REMOVE_TORRENT, DOWNLOAD, COVER }
 
 /** The bytes of a custom cover; a class of its own, with identity equality, so the state holds no bare array. */
 internal class CustomCover(val bytes: ByteArray)
@@ -137,6 +143,8 @@ internal data class SeriesUiState(
     val trackerLinking: TrackerService? = null,
     val settings: SeriesSettings = SeriesSettings(),
     val items: SeriesItems = SeriesItems(),
+    /** What the page of a torrent shows of it; null on any other page. */
+    val torrent: TorrentPage? = null,
 ) {
     /** The series is followed (a subscription of its kind). */
     val followed: Boolean get() = subscription?.kind == SubscriptionKind.SERIES
@@ -169,6 +177,8 @@ internal class SeriesViewModel(
     titleLanguagesUseCase: TitleLanguagesUseCase,
     inbox: InboxRepository,
     private val history: HistoryRepository,
+    private val torrents: AddedTorrents,
+    torrentLayer: Torrents,
     /** [BackgroundScope][io.gitlab.marcosfariasdev.tyba.sharedlogic.core.BackgroundScope]. */
     private val background: CoroutineScope,
     private val route: SeriesRoute,
@@ -181,6 +191,7 @@ internal class SeriesViewModel(
 
     // why: docs/reader.md, a book on this device has no source to follow; its copy may be missing (never imported here, or removed)
     private val isLocal = source == LOCAL_SOURCE
+    private val isTorrent = source == TORRENT_SOURCE
     private val reloads = MutableStateFlow(0)
     private val copyChanges = MutableStateFlow(0)
     private val refreshing = MutableStateFlow(false)
@@ -241,9 +252,11 @@ internal class SeriesViewModel(
     ) { statuses, covers, signedIn, linked, grouped -> SeriesItems(statuses, covers, signedIn, linked, grouped) }
         .combine(pending.onStart { emit(emptySet()) }) { items, ids -> items.copy(pending = ids) }
 
+    private val torrent: Flow<TorrentPage?> = if (isTorrent) combine(torrents.torrent(seriesId), prefs.pref(TorrentsOnPref), torrentLayer.access, torrents.kept(seriesId), ::TorrentPage) else flowOf(null)
+
     val uiState: StateFlow<SeriesUiState> = combine(data, extras, dialogs, settings, items) { d, x, o, s, i ->
         SeriesUiState(d.info, d.subscription, d.tracked, d.allTracked, d.continuing, x.browsesTags, x.customCover, x.hasCopy, x.reload, x.refreshing, x.rating, o.dialogs, o.trackerLinking, s, i)
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_AFTER_MILLIS), SeriesUiState(settings = SeriesSettings(density = density.value), items = SeriesItems(itemStatus.statusesNow())))
+    }.combine(torrent.onStart { emit(null) }) { state, page -> state.copy(torrent = page) }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_AFTER_MILLIS), SeriesUiState(settings = SeriesSettings(density = density.value), items = SeriesItems(itemStatus.statusesNow())))
 
     /** The stored languages the user reads, raw (comma-separated); the page resolves them against the app language. */
     val keptLanguages: StateFlow<String> = prefs.prefState(KeptLanguagesPref)
@@ -266,6 +279,11 @@ internal class SeriesViewModel(
     init {
         // why: the open work loads again in a new titles language at once; the old text stays until the new arrives (docs/library.md)
         viewModelScope.launch { titles.changes(source).collect { if (it > 0) reload() } }
+        if (isTorrent) {
+            // why: a torrent that was not here can be added while its page is open
+            viewModelScope.launch { combine(prefs.pref(TorrentsOnPref), torrents.torrent(seriesId).map { it != null }) { on, here -> on && here }.distinctUntilChanged().collect { if (it) torrents.search(seriesId) } }
+            viewModelScope.launch { torrents.torrent(seriesId).map { it?.content != null }.distinctUntilChanged().drop(1).collect { reload() } }
+        }
     }
 
     /** Loads the series again, keeping what shows until the new arrives. */
@@ -402,6 +420,25 @@ internal class SeriesViewModel(
         viewModelScope.launch {
             localBooks.removeCopy(seriesId)
             bookImported()
+        }
+    }
+
+    /** Asks again for the torrent's list of files. */
+    fun lookAgain() {
+        viewModelScope.launch { torrents.search(seriesId) }
+    }
+
+    /** Adds the torrent from the link that the history or the library keeps of it. */
+    fun addKept() {
+        val link = uiState.value.torrent?.kept ?: return
+        viewModelScope.launch { torrents.add(link) }
+    }
+
+    /** Forgets the torrent, then tells [done]. */
+    fun removeTorrent(done: () -> Unit) {
+        viewModelScope.launch {
+            torrents.remove(seriesId)
+            done()
         }
     }
 

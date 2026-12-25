@@ -59,6 +59,12 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.stream.StreamRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.subscriptions.SubscriptionRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.JsseSyncSockets
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncSockets
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.torrent.AddedTorrents
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.torrent.FakeTorrentEngine
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.torrent.TorrentCovers
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.torrent.TorrentDownloads
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.torrent.TorrentEngine
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.torrent.Torrents
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.TrackingRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.views.SavedViewRepository
 import io.gitlab.marcosfariasdev.tyba.sharedui.book.BookReaderViewModel
@@ -119,6 +125,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.settings.SettingsViewModel
 import io.gitlab.marcosfariasdev.tyba.sharedui.settings.settingsModule
 import io.gitlab.marcosfariasdev.tyba.sharedui.subscriptions.subscriptionsModule
 import io.gitlab.marcosfariasdev.tyba.sharedui.tag.tagModule
+import io.gitlab.marcosfariasdev.tyba.sharedui.torrents.torrentsModule
 import io.gitlab.marcosfariasdev.tyba.sharedui.tracking.trackingModule
 import io.gitlab.marcosfariasdev.tyba.sharedui.watch.watchModule
 import io.gitlab.marcosfariasdev.tyba.testing.AppFixture
@@ -153,12 +160,13 @@ internal fun testFixture(
     db: TybaDatabase = testDatabase(),
     secretVault: SecretVault? = null,
     syncSockets: SyncSockets = JsseSyncSockets(),
+    torrentEngine: TorrentEngine? = FakeTorrentEngine(),
     // why: the in-memory database has one connection, so a read on another thread makes the screen's own queries end there too, where waitForIdle does not see them (#1513)
-    newGraph: (TybaDatabase, () -> Long) -> TestGraph = { d, clock -> coreTestGraph(db = d, clock = clock, defaultDispatcher = Dispatchers.Unconfined, secretVault = secretVault, syncSockets = syncSockets) },
+    newGraph: (TybaDatabase, () -> Long) -> TestGraph = { d, clock -> coreTestGraph(db = d, clock = clock, defaultDispatcher = Dispatchers.Unconfined, secretVault = secretVault, syncSockets = syncSockets, torrentEngine = torrentEngine) },
 ): AppFixture = AppFixture(db, newGraph = newGraph).also { it.graph.koin.declare(it) }
 
 /** The graph of a new [testFixture] over [db], which [fixtureOf] finds again. */
-internal fun testGraph(db: TybaDatabase = testDatabase(), secretVault: SecretVault? = null, syncSockets: SyncSockets = JsseSyncSockets()): TestGraph = testFixture(db, secretVault, syncSockets).graph
+internal fun testGraph(db: TybaDatabase = testDatabase(), secretVault: SecretVault? = null, syncSockets: SyncSockets = JsseSyncSockets(), torrentEngine: TorrentEngine? = FakeTorrentEngine()): TestGraph = testFixture(db, secretVault, syncSockets, torrentEngine).graph
 
 /** History's ViewModel over [graph], as Koin builds it at the destination (docs/ui.md), with [handle] as its saved state. */
 internal fun testHistoryViewModel(graph: TestGraph, handle: SavedStateHandle = SavedStateHandle()): HistoryViewModel = sectionHistoryViewModel(graph, handle)
@@ -202,6 +210,7 @@ internal fun testSettingsViewModel(graph: TestGraph, levels: Levels = VideoDim()
     downloads = fixtureOf(graph).downloads,
     books = graph.localBooks,
     platform = TestPlatform(fixtureOf(graph).engine, levels),
+    torrents = graph.get(),
     background = graph.scope,
     clock = graph.clock,
     ioDispatcher = graph.ioDispatcher,
@@ -278,7 +287,7 @@ internal fun testPlayerUi(graph: TestGraph, levels: Levels = VideoDim()): Player
 
 /** What the entry points' Koin graph gives [App] (ADR 0002), over this test's [graph] and [player]; a build with no tracker clients. */
 internal fun testAppModule(graph: TestGraph, player: PlayerUi, defaultDispatcher: CoroutineDispatcher = Dispatchers.Unconfined): Module = module {
-    includes(appModule, coreUiModule, historyModule, devicesModule, watchModule, browseModule, extensionModule, bookmarksModule, downloadsModule, libraryModule, playlistsModule, queueModule, trackingModule, feedModule, mediaLinkModule, mihonModule, remotePlaylistModule, seriesModule, tagModule, settingsModule, subscriptionsModule, bookModule, comicReaderModule, playerModule, itemDialogsModule)
+    includes(appModule, coreUiModule, historyModule, devicesModule, watchModule, browseModule, extensionModule, bookmarksModule, downloadsModule, libraryModule, playlistsModule, queueModule, trackingModule, feedModule, mediaLinkModule, mihonModule, remotePlaylistModule, seriesModule, tagModule, torrentsModule, settingsModule, subscriptionsModule, bookModule, comicReaderModule, playerModule, itemDialogsModule)
     single<StreamRepository> { graph.streams }
     single<HistoryRepository> { graph.history }
     single<BrowseRepository> { graph.browse }
@@ -291,6 +300,10 @@ internal fun testAppModule(graph: TestGraph, player: PlayerUi, defaultDispatcher
     single<BackupRepository> { graph.backup }
     single { graph.gatekeeper }
     single { graph.tunnelControl }
+    single { graph.get<Torrents>() }
+    single { graph.get<AddedTorrents>() }
+    single { graph.get<TorrentDownloads>() }
+    single { graph.get<TorrentCovers>() }
     single { graph.trackerSignIns }
     single { graph.device }
     single<() -> Long>(Clock) { graph.clock }

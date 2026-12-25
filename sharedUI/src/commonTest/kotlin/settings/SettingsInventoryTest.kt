@@ -110,6 +110,7 @@ class SettingsInventoryTest : UiTest() {
         SettingsSection.LOCATION to listOf("dlset_location"),
         SettingsSection.IMAGES to listOf("appearance_images_thumbnails", "appearance_images_avatars", "appearance_images_banners"),
         SettingsSection.METERED to listOf("datasaver_video", "datasaver_audio", "datasaver_images_off", "appearance_images_thumbnails", "appearance_images_avatars", "appearance_images_banners"),
+        SettingsSection.TORRENTS to listOf("torrents_on", "torrents_routed_only", "torrents_wifi", "torrents_space", "torrents_ratio"),
         SettingsSection.THIS_DEVICE to listOf("devices_sync", "devices_reachable", "devices_battery", "devices_battery_help", "devices_network", "devices_network_wifi", "devices_network_add", "devices_network_vpn", "devices_name", "devices_pair", "sync_now", "sync_pause", "devices_relay", "devices_addresses", "devices_check"),
         SettingsSection.PAIRED_DEVICES to listOf("devices_section_paired"),
         SettingsSection.SYNC_DATA to listOf("devices_section_data", "sync_type_settings", "sync_type_subscriptions", "sync_type_playlists", "sync_type_history", "sync_type_queue", "sync_type_extensions", "sync_type_feed", "sync_type_handoff"),

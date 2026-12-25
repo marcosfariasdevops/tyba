@@ -11,6 +11,7 @@ import { works } from "./screens/works.mjs";
 import { players } from "./screens/players.mjs";
 import { library } from "./screens/library.mjs";
 import { more } from "./screens/more.mjs";
+import { torrents } from "./screens/torrents.mjs";
 import { proposals } from "./screens/proposals.mjs";
 import { access } from "./screens/access.mjs";
 import { sections } from "./screens/sections.mjs";
@@ -23,6 +24,7 @@ const pages = [
   ["Players and readers", players],
   ["Library", library],
   ["Browse, channels and settings", more],
+  ["Torrents", torrents],
   ["Proposals", proposals],
   ["Access to media", access],
   ["Sections", sections],

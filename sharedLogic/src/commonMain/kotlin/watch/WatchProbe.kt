@@ -9,6 +9,9 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.toPlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.series.SeriesRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.stream.StreamRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.torrent.TORRENT_SOURCE
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.torrent.TorrentPlayback
+import okio.IOException
 
 /** Probes whether this device can load a queued media reference with its own extensions and files; never plays or sends content. */
 public interface WatchProbe {
@@ -21,10 +24,18 @@ public class RepositoryWatchProbe(
     private val streams: StreamRepository,
     private val series: SeriesRepository,
     private val books: LocalBookRepository,
+    private val torrents: TorrentPlayback,
 ) : WatchProbe {
     override suspend fun probe(item: ItemRow): LoadFailure? = probeWatchItem(
         item = item,
-        resolveMedia = { play -> streams.resolveMedia(play) },
+        // why: a suggestion of another person must not make this device look for a torrent and show its address (ADR 0028)
+        resolveMedia = { play ->
+            if (play.source != TORRENT_SOURCE) {
+                streams.resolveMedia(play).arriving?.close()
+            } else if (!torrents.has(play.itemId)) {
+                throw IOException("Torrent not found")
+            }
+        },
         chapterPages = { source, itemId -> series.chapterPages(source, itemId) },
         bookContent = { source, itemId -> streams.bookContent(source, itemId) },
         openLocalBook = { local -> books.open(local.source, local.itemId, local.title).close() },

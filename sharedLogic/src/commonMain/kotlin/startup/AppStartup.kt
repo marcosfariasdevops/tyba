@@ -29,6 +29,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncReachablePref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncService
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.syncShouldRun
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.titles.TitlesReload
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.torrent.TorrentPlayback
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.TrackerPush
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.TrackingRepository
 import kotlinx.coroutines.CoroutineDispatcher
@@ -99,6 +100,7 @@ public class AppStartup internal constructor(
     private val backup: BackupRepository,
     private val deviceSync: SyncService,
     private val titles: TitlesReload,
+    private val torrents: TorrentPlayback,
 ) {
     private val started = AtomicBoolean(false)
     private val channel = Channel<StartupNotice>(Channel.UNLIMITED)
@@ -119,6 +121,7 @@ public class AppStartup internal constructor(
     ) {
         if (!started.compareAndSet(false, true)) return
         prefs.prefsLoaded
+        scope.launch { attempt { torrents.tidy() } }
         scope.launch {
             while (true) {
                 attempt { history.prune(clock()) }
@@ -217,6 +220,7 @@ public val startupModule: Module get() = module {
             backup = get(),
             deviceSync = get(),
             titles = get(),
+            torrents = get(),
         )
     }
 }

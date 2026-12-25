@@ -13,6 +13,7 @@ import androidx.compose.ui.input.key.type
 import androidx.lifecycle.SavedStateHandle
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.browse.BrowseRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.browse.parseSearchKey
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.torrent.looksLikeTorrentLink
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.BrowsePlace
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.searchedKeys
 import kotlinx.coroutines.CoroutineScope
@@ -75,6 +76,9 @@ class SearchField(private val browse: BrowseRepository, private val handle: Save
     var focusWanted by mutableStateOf(false)
         private set
 
+    /** A magnet link submitted as a search, for Add torrent (docs/torrents.md). */
+    var torrentLink by mutableStateOf<String?>(null)
+
     fun requestFocus() {
         focusWanted = true
     }
@@ -110,6 +114,8 @@ class SearchField(private val browse: BrowseRepository, private val handle: Save
 
     /** The field gained focus or its text changed: offer past searches and the sources' suggestions for [query] from [scope]'s sources. */
     fun offer(scope: List<String>) {
+        // why: a magnet link names a torrent, which is nobody's search to see (ADR 0028)
+        if (looksLikeTorrentLink(query)) return closeSuggestions()
         highlighted = -1
         suggestions.onQuery(query, scope)
     }
@@ -134,8 +140,13 @@ class SearchField(private val browse: BrowseRepository, private val handle: Save
         suggestions.clear()
     }
 
-    /** A search for [q] from either field, made at [at] (the Feed's search box asks from Browse's home). A search made for another place than this one waits for that place's page to say what it asks. */
+    /** A search for [q] from either field, made at [at] (the Feed's search box asks from Browse's home). A search made for another place than this one waits for that place's page to say what it asks. A magnet link is no search: it goes to [torrentLink], and no source sees it. */
     fun submit(q: String, at: BrowsePlace = place) {
+        if (looksLikeTorrentLink(q)) {
+            torrentLink = q.trim()
+            restoreQuery()
+            return closeSuggestions()
+        }
         if (place != at) {
             place = at
             clear()

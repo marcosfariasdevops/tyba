@@ -48,6 +48,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.SocketLoopbackProxies
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.Tunnel
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.TunnelControl
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.networkModule
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.FakeFileServer
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.FileServer
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.playlists.PlaylistRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.queue.QueueRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.reader.WorkReaderSettings
@@ -69,6 +71,9 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.ThisDevice
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.syncModule
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.titles.TitlesReload
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.titles.titlesModule
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.torrent.FakeTorrentEngine
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.torrent.TorrentEngine
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.torrent.torrentModule
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.LoopbackRedirects
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.SocketLoopbackRedirects
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.TrackerLogin
@@ -194,7 +199,7 @@ public fun TestGraph(
     chatConnector: ChatConnector? = null,
     pacers: Pacers = Pacers(),
     relayPeers: RelayPeers? = null,
-    cacheDir: Path = FileSystem.SYSTEM_TEMPORARY_DIRECTORY / "tyba-cache",
+    cacheDir: Path = FileSystem.SYSTEM_TEMPORARY_DIRECTORY / "tyba-cache-${Random.nextLong().toULong()}",
     booksDir: Path = FileSystem.SYSTEM_TEMPORARY_DIRECTORY / "tyba-books",
     syncHost: SyncHost = SyncHost(),
     tunnel: Tunnel? = null,
@@ -206,6 +211,8 @@ public fun TestGraph(
     loopbackRedirects: LoopbackRedirects = SocketLoopbackRedirects(ioDispatcher),
     networkEngine: NetworkEngine.Factory = OkHttpNetworkEngine,
     loopbackProxies: LoopbackProxies? = null,
+    torrentEngine: TorrentEngine? = FakeTorrentEngine(),
+    fileServer: FileServer = FakeFileServer(),
     builtInSources: List<BuiltInSources> = emptyList(),
 ): TestGraph {
     val prefs = PrefStore(db, scope, secretVault)
@@ -219,6 +226,7 @@ public fun TestGraph(
                 syncModule,
                 watchModule,
                 networkModule,
+                torrentModule,
                 trackersModule,
                 integrationsModule,
                 titlesModule,
@@ -247,6 +255,8 @@ public fun TestGraph(
                     // why: SocketLoopbackProxies' relay clients extend the OkHttp engine's client, so another engine gets the fake proxies
                     single<LoopbackProxies> { loopbackProxies ?: if (networkEngine === OkHttpNetworkEngine) SocketLoopbackProxies(get()) else FakeLoopbackProxies() }
                     tunnel?.let { t -> single<Tunnel> { t } }
+                    torrentEngine?.let { e -> single<TorrentEngine> { e } }
+                    single<FileServer> { fileServer }
                     relayPeers?.let { r -> single<RelayPeers> { r } }
                     // why: named by their place, since the tests' providers share one type and a second definition of it would replace the first
                     builtInSources.forEachIndexed { i, b -> single<BuiltInSources>(named("built-in-$i")) { b } }
@@ -274,6 +284,8 @@ public fun testGraph(
     loopbackRedirects: LoopbackRedirects = SocketLoopbackRedirects(Dispatchers.IO),
     networkEngine: NetworkEngine.Factory = OkHttpNetworkEngine,
     loopbackProxies: LoopbackProxies? = null,
+    torrentEngine: TorrentEngine? = FakeTorrentEngine(),
+    fileServer: FileServer = FakeFileServer(),
     builtInSources: List<BuiltInSources> = emptyList(),
 ): TestGraph = TestGraph(
     db,
@@ -291,5 +303,7 @@ public fun testGraph(
     loopbackRedirects = loopbackRedirects,
     networkEngine = networkEngine,
     loopbackProxies = loopbackProxies,
+    torrentEngine = torrentEngine,
+    fileServer = fileServer,
     builtInSources = builtInSources,
 )
