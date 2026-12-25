@@ -35,6 +35,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.history.HistoryRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.inbox.InboxRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.integrations.BrandingCache
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.integrations.integrationsModule
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.lock.LockCheck
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.lock.LockSecrets
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.lock.lockModule
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.medialink.MediaLinkRepository
@@ -192,6 +193,7 @@ public class TestGraph(public val koin: Koin) {
  * null client, fetcher or chat connector keeps the graph's own over its [AppNetwork]. The directories go to the temp dir. The platform's
  * services ([syncSockets], [loopbackRedirects], [networkEngine], [loopbackProxies]) are the real ones unless the test passes a fake from
  * :testing; a null [loopbackProxies] follows [networkEngine], real over `OkHttpNetworkEngine` and [FakeLoopbackProxies] over any other. Telegram is unavailable without a [telegramHost].
+ * The app lock asks for its own PIN or password, as on the desktop, unless [lockCheck] says otherwise.
  */
 public fun TestGraph(
     db: TybaDatabase,
@@ -219,6 +221,7 @@ public fun TestGraph(
     torrentEngine: TorrentEngine? = FakeTorrentEngine(),
     fileServer: FileServer = FakeFileServer(),
     builtInSources: List<BuiltInSources> = emptyList(),
+    lockCheck: LockCheck = LockCheck.SECRET,
 ): TestGraph {
     val prefs = PrefStore(db, scope, secretVault)
     val device = DeviceState().apply { this.webView = webView }
@@ -265,6 +268,7 @@ public fun TestGraph(
                     tunnel?.let { t -> single<Tunnel> { t } }
                     torrentEngine?.let { e -> single<TorrentEngine> { e } }
                     single<FileServer> { fileServer }
+                    single<LockCheck> { lockCheck }
                     relayPeers?.let { r -> single<RelayPeers> { r } }
                     // why: named by their place, since the tests' providers share one type and a second definition of it would replace the first
                     builtInSources.forEachIndexed { i, b -> single<BuiltInSources>(named("built-in-$i")) { b } }
@@ -297,6 +301,7 @@ public fun testGraph(
     torrentEngine: TorrentEngine? = FakeTorrentEngine(),
     fileServer: FileServer = FakeFileServer(),
     builtInSources: List<BuiltInSources> = emptyList(),
+    lockCheck: LockCheck = LockCheck.SECRET,
 ): TestGraph = TestGraph(
     db,
     http,
@@ -318,4 +323,5 @@ public fun testGraph(
     torrentEngine = torrentEngine,
     fileServer = fileServer,
     builtInSources = builtInSources,
+    lockCheck = lockCheck,
 )
