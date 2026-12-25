@@ -79,6 +79,7 @@
     <string name="tracking_continue">Continuar</string>
     <string name="tracking_continue_after">Depois de %1$s</string>
     <string name="tracking_card_finished">Terminado</string>
+    <string name="tracking_card_not_started">Não começado</string>
     <plurals name="tracking_card_watched">
         <item quantity="one">%1$d assistido</item>
         <item quantity="other">%1$d assistidos</item>
