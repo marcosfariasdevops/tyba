@@ -1,16 +1,15 @@
 package io.gitlab.marcosfariasdev.tyba.ios.lock
 
+import io.gitlab.marcosfariasdev.tyba.ios.keyWindow
 import kotlinx.cinterop.ExperimentalForeignApi
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-import platform.UIKit.UIApplication
 import platform.UIKit.UIColor
 import platform.UIKit.UIView
 import platform.UIKit.UIViewAutoresizingFlexibleHeight
 import platform.UIKit.UIViewAutoresizingFlexibleWidth
-import platform.UIKit.UIWindowScene
 import platform.UIKit.systemBackgroundColor
 import kotlin.time.Duration.Companion.milliseconds
 
@@ -23,7 +22,7 @@ internal class SnapshotCover(private val scope: CoroutineScope) {
     private var lifting: Job? = null
 
     fun show() {
-        val window = UIApplication.sharedApplication.connectedScenes.firstNotNullOfOrNull { it as? UIWindowScene }?.keyWindow ?: return
+        val window = keyWindow() ?: return
         remove()
         cover = UIView(window.bounds).apply {
             backgroundColor = UIColor.systemBackgroundColor
