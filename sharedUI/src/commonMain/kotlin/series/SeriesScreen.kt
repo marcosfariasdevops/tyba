@@ -97,9 +97,11 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.ViewAction
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.VolumeActions
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.VolumeDialog
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.VolumeDialogs
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.WorksNotice
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.atLeastExpanded
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.atLeastMedium
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.gridLayout
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.incomplete
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.label
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.loadingEntries
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.masked
@@ -120,6 +122,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.span
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.text
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.title
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.titleRes
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.wideNotice
 import io.gitlab.marcosfariasdev.tyba.sharedui.detail.DetailContents
 import io.gitlab.marcosfariasdev.tyba.sharedui.detail.DetailPage
 import io.gitlab.marcosfariasdev.tyba.sharedui.detail.DetailSection
@@ -175,6 +178,7 @@ internal fun SeriesScreen(
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val extensions = koinInject<ExtensionRepository>()
     val device = koinInject<DeviceState>()
+    val works by viewModel.works.collectAsStateWithLifecycle()
     val info = state.info
     val settings = state.settings
     val scope = rememberCoroutineScope()
@@ -289,6 +293,9 @@ internal fun SeriesScreen(
                 item(key = "load-recovery", span = { GridItemSpan(maxLineSpan) }, contentType = "note") {
                     SourceRecovery(loadRecovery.first, loadRecovery.second, extensions, device, Modifier.padding(horizontal = layout.inset, vertical = Spacing.sm))
                 }
+            }
+            if (works.works?.incomplete == true) {
+                item(key = "works-notice", span = { GridItemSpan(maxLineSpan) }, contentType = "note") { WorksNotice(works, viewModel::readOlder, series?.type, wide = layout.width.wideNotice, Modifier.padding(horizontal = layout.inset, vertical = Spacing.sm)) }
             }
             if (isLocal && !hasCopy) {
                 item(key = "not-here", span = { GridItemSpan(maxLineSpan) }, contentType = "empty") {

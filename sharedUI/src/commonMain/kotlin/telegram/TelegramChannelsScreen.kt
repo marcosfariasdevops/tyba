@@ -58,6 +58,7 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.Audience
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.telegram.TelegramChannelDetails
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.telegram.TelegramContent
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.telegram.TelegramPick
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.telegram.hasSeries
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.AppBar
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.EmptyState
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalShell
@@ -90,6 +91,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.telegram_shown_as
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.telegram_subscribers
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.error_try_again
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.feed_kind_series
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
@@ -169,12 +171,11 @@ private fun ChannelCard(row: ChannelRowUi, inline: Boolean, events: TelegramChan
             // why: the row beside it is the switch a screen reader finds, so this one is only drawn
             Switch(on, { events.onChoose(row, it) }, Modifier.padding(start = Spacing.sm).focusProperties { canFocus = false }.clearAndSetSemantics {})
         }
-        if (!inline && row.pick != null) Box(Modifier.padding(start = ChannelTextStart, end = Spacing.md, bottom = Spacing.sm)) { ChannelOptions(row.pick, events.onShow) }
+        if (!inline && row.pick != null) Box(Modifier.padding(start = Spacing.md, end = Spacing.md, bottom = Spacing.sm)) { ChannelOptions(row.pick, events.onShow) }
     }
 }
 
 private val ChannelPicture = 48.dp
-private val ChannelTextStart = ChannelPicture + Spacing.md * 2
 
 @Composable
 private fun ChannelNames(row: ChannelRowUi, events: TelegramChannelsEvents) {
@@ -188,9 +189,18 @@ private fun ChannelNames(row: ChannelRowUi, events: TelegramChannelsEvents) {
     }
 }
 
-/** What a chosen channel's files are shown as and who it is for, each a chip with a menu. */
+/** Whether a chosen channel's episodes are put into series, and what its files are shown as and who it is for, each a chip with a menu. */
 @Composable
 private fun ChannelOptions(pick: TelegramPick, onShow: (TelegramPick) -> Unit) = FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+    if (pick.content.hasSeries) {
+        FilterChip(
+            pick.series,
+            { onShow(pick.copy(series = !pick.series)) },
+            { Text(stringResource(CoreRes.string.feed_kind_series)) },
+            Modifier.testTag("telegram-series-${pick.id}"),
+            leadingIcon = if (pick.series) ({ Icon(Icons.Default.Check, null, Modifier.size(FilterChipDefaults.IconSize)) }) else null,
+        )
+    }
     ChoiceChip(stringResource(Res.string.telegram_shown_as), "telegram-content-${pick.id}", TelegramContent.entries, pick.content, { it.label }) { onShow(pick.copy(content = it)) }
     ChoiceChip(stringResource(Res.string.telegram_audience), "telegram-audience-${pick.id}", Audience.entries, pick.audience, { it.label }) { onShow(pick.copy(audience = it)) }
 }

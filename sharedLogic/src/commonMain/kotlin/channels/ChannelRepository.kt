@@ -47,6 +47,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 
 /**
@@ -89,6 +90,9 @@ public interface ChannelRepository {
 
     /** The channel's media in pages, held in [scope], where [ChannelInfo.media] says that there is such a list. */
     public fun media(scope: CoroutineScope, source: String, creatorId: String): ChannelMedia
+
+    /** The works found among what the creator published, held in [scope]; without any for a source that says itself what belongs to a work. */
+    public fun works(scope: CoroutineScope, source: String, creatorId: String): ChannelWorks
 
     /** The creators the person chose in each of the app's own sources with such media, by its id; a source with none is not there. */
     public fun mediaCreators(): Flow<Map<String, List<CreatorRef>>>
@@ -215,6 +219,11 @@ internal class RoomChannelRepository(
         autoload(AutoloadList.CHANNEL),
         { sourceBusy(source) },
     )
+
+    override fun works(scope: CoroutineScope, source: String, creatorId: String): ChannelWorks {
+        val of = sourceCalls.works(source)
+        return ChannelWorks(scope, of?.works(creatorId) ?: flowOf(null)) { further -> of?.read(creatorId, further) }
+    }
 
     override fun mediaCreators(): Flow<Map<String, List<CreatorRef>>> = sourceCalls.mediaCreators
 

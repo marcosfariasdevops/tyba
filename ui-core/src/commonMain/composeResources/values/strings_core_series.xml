@@ -128,4 +128,8 @@
     <string name="series_organize_other">Other</string>
     <string name="series_organize_replace_title">Delete your own groups?</string>
     <string name="series_organize_replace_body">The groups you made for this series are deleted. Its entries, and how far you are in them, stay.</string>
+    <string name="series_read_back">Read back to %1$s. Older episodes may be missing.</string>
+    <string name="series_read_back_chapters">Read back to %1$s. Older chapters may be missing.</string>
+    <string name="series_read_older">Read older messages</string>
+    <string name="series_reading_older">Reading older messages</string>
 </resources>
