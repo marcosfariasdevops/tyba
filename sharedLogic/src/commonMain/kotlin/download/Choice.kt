@@ -15,7 +15,7 @@ public sealed interface DownloadChoice {
     /** Video-only + audio-only, joined by DownloadHost.mux. */
     public data class Separate(val video: Stream, val audio: Stream) : DownloadChoice
 
-    /** HLS/DASH through DownloadHost.fetchManifest (desktop only). */
+    /** HLS/DASH through DownloadHost.manifests (desktop and iOS). */
     public data class Manifest(val stream: Stream, val maxHeight: Int?) : DownloadChoice
 
     /** Live, nothing usable, or manifest-only where the host cannot fetch manifests ("Download unavailable"). */

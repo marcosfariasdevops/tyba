@@ -114,9 +114,9 @@ public fun SyncProofViewController(silent: String, java: String): UIViewControll
 @Suppress("FunctionName", "ktlint:standard:function-naming")
 public fun AccountsProofViewController(): UIViewController = lock.let { accountsProofScreen(KoinPlatform.getKoin()) }
 
-/** Joins the file [video] with the file [audio] as a download does, and plays the result, for a debug build (`TybaApp.swift`). */
+/** Downloads what comes in more than one file: [video] with [audio], and the playlists of the server at [server], for a debug build (`TybaApp.swift`). */
 @Suppress("FunctionName", "ktlint:standard:function-naming")
-public fun DownloadsProofViewController(video: String, audio: String): UIViewController = lock.let { downloadsProofScreen(KoinPlatform.getKoin(), video, audio) }
+public fun DownloadsProofViewController(video: String, audio: String, server: String): UIViewController = lock.let { downloadsProofScreen(KoinPlatform.getKoin(), DownloadsProofMedia(video, audio, server)) }
 
 @Volatile private var knownVersion = "unknown"
 

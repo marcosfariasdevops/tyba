@@ -1,0 +1,86 @@
+"""The server of downloads-proof.sh: serves over TLS a video and an audio file, both fragmented MP4, and HLS playlists of their fragments.
+
+/master.m3u8 names them by byte range, as many sites do; /hole.m3u8 names a segment that is not there. Prints a line for each request.
+Usage: python3 -I media-server.py <port> <certificate> <key> <video> <audio>
+"""
+
+import http.server
+import re
+import ssl
+import struct
+import sys
+
+MASTER = """#EXTM3U
+#EXT-X-VERSION:7
+#EXT-X-MEDIA:TYPE=AUDIO,GROUP-ID="a",NAME="a",DEFAULT=YES,URI="audio.m3u8"
+#EXT-X-STREAM-INF:BANDWIDTH=200000,RESOLUTION=320x240,AUDIO="a"
+video.m3u8
+"""
+
+
+def fragments(data):
+    """The length of the header, and the start and end of each fragment: a moof and the mdat after it."""
+    at, header, found, start = 0, None, [], None
+    while at < len(data):
+        size, kind = struct.unpack(">I4s", data[at : at + 8])
+        if kind == b"moov":
+            header = at + size
+        if kind == b"moof":
+            start = at
+        if kind == b"mdat":
+            found.append((start, at + size))
+        at += size
+    return header, found
+
+
+def playlist(name, data, hole=False):
+    header, found = fragments(data)
+    # why: the exact lengths do not matter to FFmpeg, which takes the times from the fragments
+    lines = ["#EXTM3U", "#EXT-X-VERSION:7", "#EXT-X-TARGETDURATION:1", "#EXT-X-PLAYLIST-TYPE:VOD", f'#EXT-X-MAP:URI="{name}",BYTERANGE="{header}@0"']
+    for number, (start, end) in enumerate(found):
+        lines += ["#EXTINF:0.3,"]
+        lines += ["gone.mp4"] if hole and number == 2 else [f"#EXT-X-BYTERANGE:{end - start}@{start}", name]
+    return "\n".join([*lines, "#EXT-X-ENDLIST", ""]).encode()
+
+
+def main():
+    port, certificate, key, video, audio = sys.argv[1:]
+    files = {}
+    for name, path in (("video.mp4", video), ("audio.mp4", audio)):
+        with open(path, "rb") as f:
+            files[name] = f.read()
+    files["master.m3u8"] = MASTER.encode()
+    files["video.m3u8"] = playlist("video.mp4", files["video.mp4"])
+    files["audio.m3u8"] = playlist("audio.mp4", files["audio.mp4"])
+    files["hole.m3u8"] = playlist("video.mp4", files["video.mp4"], hole=True)
+
+    class Media(http.server.BaseHTTPRequestHandler):
+        def do_GET(self):
+            data = files.get(self.path.lstrip("/"))
+            if data is None:
+                self.send_error(404)
+                return
+            size = len(data)
+            wanted = re.match(r"bytes=(\d+)-(\d*)$", self.headers.get("Range") or "")
+            self.send_response(206 if wanted else 200)
+            if wanted:
+                start = int(wanted[1])
+                end = min(int(wanted[2] or size - 1), size - 1)
+                data = data[start : end + 1]
+                self.send_header("Content-Range", f"bytes {start}-{end}/{size}")
+            self.send_header("Content-Length", str(len(data)))
+            self.end_headers()
+            self.wfile.write(data)
+
+        def log_message(self, form, *args):
+            print(form % args, self.headers.get("Range") if self.headers else "", flush=True)
+
+    server = http.server.ThreadingHTTPServer(("127.0.0.1", int(port)), Media)
+    tls = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+    tls.load_cert_chain(certificate, key)
+    server.socket = tls.wrap_socket(server.socket, server_side=True)
+    print("listening", flush=True)
+    server.serve_forever()
+
+
+main()
