@@ -1,5 +1,8 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.backup
 
+import io.gitlab.marcosfariasdev.tyba.testing.testGraph
+import kotlinx.coroutines.test.runTest
+import kotlin.io.encoding.Base64
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
@@ -15,6 +18,15 @@ class BackupVectorTest {
 
     @Test fun decryptsAFileSealedByAnotherImplementation() {
         assertEquals("tyba backup vector", decryptBackup(vector, "correct horse battery").decodeToString())
+    }
+
+    // why: the file that the iOS simulator job opens (iosApp's AccountsProof.kt), at the cost every platform uses, made the same way
+    @Test fun aWholeBackupMadeElsewhereOpensAtTheDefaultCost() = runTest {
+        val backup = Base64.decode(
+            "VFlCQS1FTkMBAQAAAAMAAQAABAABAgMEBQYHCAkKCwwNDg9kZWZnaGlqa2xtbm9Osh8JphkmnuB8F0JUvWL816U4MGhxfRhhuByXVSTQMrjYcsLok4CCcR/a/ExLlqM1mjc5YBf9Havm" +
+                "6aIPWlrG+XEAo/4anh+NXGi7EvYna6EC21pc7FUlbwXyYrE3E53xCoOFilc=",
+        )
+        assertEquals(1796L, testGraph().backup.previewRestore(backup, "correct horse battery").createdAtMillis)
     }
 
     @Test fun aWrongPasswordOrAChangedSaltByteFailsAuthentication() {

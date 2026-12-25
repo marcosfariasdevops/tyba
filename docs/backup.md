@@ -63,7 +63,7 @@ flowchart TD
 
 ## Encryption and Secrets
 - A backup may have a password (at least 8 characters, typed twice, never stored). The file is then `TYBA-ENC` with a header and AES-256-GCM over the gzip payload; the header is the associated data. The key comes from Argon2id (3 passes, 64 MiB, 4 lanes), and the cost is stored in the file. Restore refuses a header asking for more than 10 passes, 256 MiB or 16 lanes.
-- iOS has no Argon2id: the password field says so and stays off, and an encrypted file is refused before its password is asked (`requirePasswordBackups`).
+- Android and the desktop derive the key with Bouncy Castle. Apple has no Argon2id and libsodium takes one lane only, so iOS uses `Argon2id.kt` in `sharedLogic/src/commonMain/kotlin/crypto/`, which tests hold to the reference implementation and to Bouncy Castle.
 - The Secrets section is unticked by default and enabled only with a password. A file that is not encrypted never restores Secrets.
 - Restoring Secrets never turns the lock off or drops a login. The proxy login is written only when this device's proxy is the address it was made for, and the Telegram key only when no Telegram account is connected here. A restored lock starts with no failed tries.
 - Auto-backups never carry Secrets and are never encrypted.

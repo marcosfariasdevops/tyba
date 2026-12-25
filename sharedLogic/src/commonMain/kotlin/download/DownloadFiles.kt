@@ -47,6 +47,8 @@ internal fun Path.mkdirs(): Boolean {
 /** The names of the entries in this folder, empty when it is not one. */
 internal fun Path.children(): List<Path> = disk.listOrNull(this).orEmpty()
 
+internal fun Path.openSource(): okio.Source = disk.source(this)
+
 internal fun Path.openSink(append: Boolean): okio.Sink = if (append) disk.appendingSink(this, mustExist = false) else disk.sink(this)
 
 /** Deletes a file or an empty folder; false when it is not there or cannot go (never throws). */

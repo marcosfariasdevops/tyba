@@ -23,6 +23,9 @@ import androidx.compose.ui.unit.Density
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.RSS_SOURCE
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.torrent.AddedTorrents
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.torrent.FakeTorrentEngine
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.torrent.torrentLink
 import io.gitlab.marcosfariasdev.tyba.sharedui.PlayerTestHost
 import io.gitlab.marcosfariasdev.tyba.sharedui.TestHost
 import io.gitlab.marcosfariasdev.tyba.sharedui.UiTest
@@ -34,6 +37,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.testShell
 import kotlinx.coroutines.runBlocking
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 
 @OptIn(ExperimentalTestApi::class)
@@ -92,6 +96,27 @@ class LibraryPanesTest : UiTest() {
         assertEquals(2, tops(2f).size)
     }
 
+    @Test fun torrentsStandLastAmongTheMediaWithHowManyThereAre() = runComposeUiTest(400, 900) {
+        val graph = testGraph(torrentEngine = FakeTorrentEngine())
+        runBlocking { graph.get<AddedTorrents>().add(assertNotNull(torrentLink("magnet:?xt=urn:btih:${"a".repeat(40)}&dn=Harbor.Lights"))) }
+        setContent { TestHost(graph, shell = testShell()) { LibraryScreen(onPlay = {}, onPlayFrom = { _, _ -> }, onShowPlayer = {}) } }
+        waitUntil(timeoutMillis = 10_000) { onAllNodes(hasTestTag("library-tile-TORRENTS") and hasText("1")).fetchSemanticsNodes().isNotEmpty() }
+        val before = onNodeWithTag("library-tile-AUDIOBOOKS").fetchSemanticsNode().boundsInRoot
+        val torrents = onNodeWithTag("library-tile-TORRENTS").fetchSemanticsNode().boundsInRoot
+        assertTrue(torrents.top > before.top || torrents.left > before.left, "$torrents before $before")
+        onNodeWithTag("library-tile-TORRENTS").performClick()
+        waitForIdle()
+        onNodeWithTag("library-detail-pane").assertExists()
+    }
+
+    @Test fun anAppThatCanOpenNoTorrentHasNoTile() = runComposeUiTest(400, 900) {
+        val graph = testGraph(torrentEngine = null)
+        setContent { TestHost(graph, shell = testShell()) { LibraryScreen(onPlay = {}, onPlayFrom = { _, _ -> }, onShowPlayer = {}) } }
+        waitForIdle()
+        onNodeWithTag("library-tile-AUDIOBOOKS").assertExists()
+        onNodeWithTag("library-tile-TORRENTS").assertDoesNotExist()
+    }
+
     @Test fun theSearchOfTheTilesOpensOnEveryWork() = runComposeUiTest(400, 800) {
         sections(wide = false)
         onNodeWithTag("library-search").performClick()
@@ -127,7 +152,7 @@ class LibraryPanesTest : UiTest() {
     private fun androidx.compose.ui.test.ComposeUiTest.rows() = onAllNodes(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.RadioButton) and hasAnyAncestor(hasTestTag("library-list-pane")))
         .fetchSemanticsNodes().map { it.boundsInRoot }
 
-    @Test fun aSectionIsAFullTouchTargetThatEndsBeforeTheHandle() = runComposeUiTest(1300, 900) {
+    @Test fun aSectionIsAFullTouchTargetThatEndsBeforeTheHandle() = runComposeUiTest(1300, 1100) {
         sections(wide = true)
         waitForIdle()
         val rows = rows()
@@ -137,11 +162,11 @@ class LibraryPanesTest : UiTest() {
         assertTrue(rows.all { it.right <= handle.center.x - 24f }, "$rows reach under $handle")
     }
 
-    @Test fun withAMouseEverySectionIsInTheList() = runComposeUiTest(1176, 1000) {
+    @Test fun withAMouseEverySectionIsInTheList() = runComposeUiTest(1176, 1100) {
         setContent { TestHost(testGraph(), shell = testShell(rail = true, large = true), desktop = true) { LibraryScreen(onPlay = {}, onPlayFrom = { _, _ -> }, onShowPlayer = {}) } }
         waitForIdle()
         val rows = rows()
-        assertEquals(13, rows.size)
+        assertEquals(14, rows.size)
         assertTrue(rows.all { it.height >= 56f }, "$rows")
         val handle = onNodeWithTag("library-pane-handle").fetchSemanticsNode().boundsInRoot
         assertEquals(24f, handle.width)

@@ -6,6 +6,7 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.EntryRef
 import io.gitlab.marcosfariasdev.tyba.extensionapi.SizedImage
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.ItemRow
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.torrent.withoutTorrentLink
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
@@ -140,7 +141,7 @@ public data class WireItem(
     override val contentRating: ContentRating? = null,
 ) : ItemRow
 
-public fun PlayItem.toWire(): WireItem = WireItem(source, itemId, type, title, url, creatorId, creatorName, thumbnail, durationSeconds, entry, thumbnails, contentRating)
+public fun PlayItem.toWire(): WireItem = WireItem(source, itemId, type, title, withoutTorrentLink().url, creatorId, creatorName, thumbnail, durationSeconds, entry, thumbnails, contentRating)
 
 /** What a device plays, as its peers see it. [atMillis]: when [positionMillis] was read, on the clock of the device that holds it (the sender's when sent, the receiver's once received, see [Message.Now]). */
 @Serializable

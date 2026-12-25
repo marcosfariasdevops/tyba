@@ -188,8 +188,8 @@ runs:
     # 'org.jetbrains.kotlin.gradle.plugin.internal.CustomPropertiesFileValueSource' not found in class loader" of build-logic), so the
     # job never got past configuration and failed on every run. The same holds for a Gradle home a restore-key matched (cache-hit false): a
     # pull request that changes a build script compiles it into its Gradle home, which it does not save, so its next push
-    # restored the configuration cache entry without the compiled scripts ("Class 'GenerateTrackerClientIds' not found in class loader
-    # ... project-sharedUI(export)", #723). The home key hashes the same build files as the entry's, so only an exact home hit keeps it
+    # restored the configuration cache entry without the compiled scripts (a task class of build-logic "not found in
+    # class loader ... project-sharedUI(export)", #723). The home key hashes the same build files as the entry's, so only an exact home hit keeps it
     - if: ${{ inputs.cache == 'true' && steps.home.outputs.cache-hit != 'true' }}
       shell: bash
       run: rm -rf .gradle/configuration-cache

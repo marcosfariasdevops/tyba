@@ -13,4 +13,5 @@
     <string name="error_details">Detalhes</string>
     <string name="error_details_title">Detalhes do erro</string>
     <string name="error_copy">Copiar</string>
+    <string name="webview_blocked">Bloqueado: %1$s está fora dos sites desta extensão</string>
 </resources>

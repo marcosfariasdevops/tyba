@@ -30,4 +30,5 @@ Each record states a decision that holds now, and why. When a decision changes, 
 | [0025](0025-settings-are-room-rows.md) | Settings are rows of the Room database, not a DataStore file | Accepted |
 | [0026](0026-title-languages.md) | Titles stay in the languages the user reads; the host picks, the source supplies | Accepted |
 | [0027](0027-outside-tools-behind-adapters.md) | Outside tools and services sit behind an interface of our own | Accepted |
+| [0028](0028-torrents-opt-in.md) | Torrents are an opt-in way to play, behind a layer of our own | Accepted |
 | [0029](0029-telegram-channels-built-in.md) | Telegram channels are a built-in, read-only source with the person's own API key | Accepted |

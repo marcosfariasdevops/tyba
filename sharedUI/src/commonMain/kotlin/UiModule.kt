@@ -3,6 +3,7 @@ package io.gitlab.marcosfariasdev.tyba.sharedui
 import androidx.lifecycle.SavedStateHandle
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.FeedKind
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.TrackerService
 import io.gitlab.marcosfariasdev.tyba.sharedui.book.bookModule
 import io.gitlab.marcosfariasdev.tyba.sharedui.bookmarks.bookmarksModule
 import io.gitlab.marcosfariasdev.tyba.sharedui.browse.browseModule
@@ -36,6 +37,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.settings.settingsModule
 import io.gitlab.marcosfariasdev.tyba.sharedui.subscriptions.subscriptionsModule
 import io.gitlab.marcosfariasdev.tyba.sharedui.tag.tagModule
 import io.gitlab.marcosfariasdev.tyba.sharedui.telegram.telegramScreensModule
+import io.gitlab.marcosfariasdev.tyba.sharedui.torrents.torrentsModule
 import io.gitlab.marcosfariasdev.tyba.sharedui.tracking.trackingModule
 import io.gitlab.marcosfariasdev.tyba.sharedui.watch.watchModule
 import org.koin.core.module.Module
@@ -44,13 +46,13 @@ import kotlin.reflect.KClass
 
 /**
  * The types the shared destinations pass to Koin when they make a ViewModel, for the platform modules' Koin checks: the entry's
- * SavedStateHandle, a pushed page's route, and what the smart playlist editor, the save-to-playlist picker, the comic reader, the channel list
- * and a media page open with.
+ * SavedStateHandle, a pushed page's route, and what the smart playlist editor, the save-to-playlist picker, the comic reader, the channel list,
+ * a media page and a tracker's Client ID page open with.
  */
 // why: one list for the three verify() checks, so the routes stay internal to sharedUI
 val uiParameterTypes: List<KClass<*>> = listOf(
     SavedStateHandle::class, ChannelRoute::class, SeriesRoute::class, MediaLinkRoute::class, RemotePlaylistRoute::class, TagRoute::class, JointMediaRoute::class,
-    SmartEditorStart::class, PlayItem::class, ReaderOpen::class, ChannelListOpening::class, FeedKind::class,
+    SmartEditorStart::class, PlayItem::class, ReaderOpen::class, ChannelListOpening::class, FeedKind::class, TrackerService::class,
 )
 
 /**
@@ -60,6 +62,6 @@ val uiParameterTypes: List<KClass<*>> = listOf(
  */
 // why: a getter, so each graph gets its own module: Koin keeps a single's instance (PlayerUi) in the module's definition, and each test builds a graph
 val uiModule: Module get() = module {
-    includes(appModule, coreUiModule, itemDialogsModule, historyModule, devicesModule, watchModule, browseModule, extensionModule, bookmarksModule, downloadsModule, libraryModule, playlistsModule, queueModule, trackingModule, feedModule, mediaLinkModule, mihonModule, remotePlaylistModule, seriesModule, tagModule, telegramScreensModule, settingsModule, subscriptionsModule, bookModule, comicReaderModule, playerModule)
+    includes(appModule, coreUiModule, itemDialogsModule, historyModule, devicesModule, watchModule, browseModule, extensionModule, bookmarksModule, downloadsModule, libraryModule, playlistsModule, queueModule, trackingModule, feedModule, mediaLinkModule, mihonModule, remotePlaylistModule, seriesModule, tagModule, telegramScreensModule, torrentsModule, settingsModule, subscriptionsModule, bookModule, comicReaderModule, playerModule)
     single { PlayerUi(get(), get(), get(), get()) }
 }

@@ -10,6 +10,9 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Subscription
 /** Stored in DownloadEntry.error when nothing downloadable exists (live, or manifest-only without ffmpeg); the UI shows "Download unavailable". */
 public const val UNAVAILABLE_ERROR: String = "unavailable"
 
+/** Stored in DownloadEntry.error when nobody shares the torrent of the file; the UI says so. */
+public const val NOBODY_ERROR: String = "nobody"
+
 /** Stored in DownloadEntry.error when who published the item forbids that a copy stays. */
 public const val FORBIDDEN_ERROR: String = "forbidden"
 

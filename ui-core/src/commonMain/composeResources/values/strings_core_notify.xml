@@ -17,7 +17,6 @@
     <string name="notify_system_hint">Whether Android lets Tyba notify you</string>
     <string name="notify_follows">Bell and Inbox of each follow</string>
     <string name="notify_follows_hint">On a follow's page or on its card in Subscriptions, its bell says whether it notifies and Show in Inbox whether the Inbox lists it. Neither changes what is refreshed.</string>
-    <string name="notify_unavailable">Notifications of new releases are not available on this device yet</string>
     <string name="refresh_battery">Battery limits</string>
     <string name="refresh_battery_hint">What Android's battery settings do to background refresh</string>
 </resources>

@@ -496,8 +496,9 @@ public class PlayerController internal constructor(
         val current = _nowPlaying.value
         val push = current == null || !sameItem(current.item, item)
         launchLoad {
+            val located = streamRepository.located(item)
             if (watchControl === control && sameItem(item, control.state.value?.item)) {
-                start(Start(item, startMillis = startMillis), push = push, autoplay = false)
+                start(Start(located, startMillis = startMillis), push = push, autoplay = false)
             }
         }
     }
@@ -955,8 +956,10 @@ public class PlayerController internal constructor(
         engine.selectSubtitle(trackId)
         val s = session ?: return
         val tracks = engine.state.value.subtitleTracks
-        s.subtitleLanguage = tracks.firstOrNull { it.id == trackId }?.language.orEmpty()
-        val language = s.subtitleLanguage
+        val track = tracks.firstOrNull { it.id == trackId }
+        val language = track?.language.orEmpty()
+        s.subtitleLanguage = language
+        s.subtitleLabel = track?.label?.takeIf { language.isEmpty() }
         scope.launch { prefs.set(SubtitlesLanguagePref, language) }
         // why: "" keeps captions off in every episode, so it takes someone turning them off: a track without a language, or an episode without captions, is not that
         val turnedOff = trackId == null && tracks.isNotEmpty()
@@ -979,6 +982,7 @@ public class PlayerController internal constructor(
         if (own != null && np.subtitleTranslation != language) return selectSubtitle(own.id)
         if (translatedSubtitle(streams, language, null) == null) return
         s.subtitleLanguage = language
+        s.subtitleLabel = null
         scope.launch { prefs.set(SubtitlesLanguagePref, language) }
         keepForSeries(::seriesSubtitlesPref, language)
         if (np.subtitleTranslation == language) {
@@ -1007,6 +1011,9 @@ public class PlayerController internal constructor(
         // why: the translated track is added last; once loaded it is the one asked for
         return if (_nowPlaying.value?.subtitleTranslation?.let(::primary) == want) matches.lastOrNull() else matches.firstOrNull()
     }
+
+    /** The captions without a language picked in this session, after a reload. */
+    private fun unnamedTrack(s: EngineState): Track? = session?.subtitleLabel?.let { label -> s.subtitleTracks.firstOrNull { it.language.isNullOrEmpty() && it.label == label } }
 
     public fun acceptSkip(segment: Segment): Unit = seekTo((segment.endSeconds * 1000).toLong())
     public fun undoSkip(segment: Segment): Unit = seekTo((segment.startSeconds * 1000).toLong())
@@ -1157,7 +1164,7 @@ public class PlayerController internal constructor(
         }
         val segmentActions = if (watch == null || (watch.isHost && sameItem(np.item, watch.state.value?.item))) actions else emptyMap()
         val t = s.tick(es, clock(), np.live, np.segments, segmentActions)
-        if (t.pickCaptions) subtitleTrack(es)?.let { engine.selectSubtitle(it.id) }
+        if (t.pickCaptions) (subtitleTrack(es) ?: unnamedTrack(es))?.let { engine.selectSubtitle(it.id) }
         if (t.recordProgress) record(np, es.positionMillis, es.durationMillis, force = !es.playing)
         if (t.saveWatch) saveSession(np, s)
         when (val d = t.skip) {

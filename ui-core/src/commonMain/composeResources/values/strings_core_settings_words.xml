@@ -46,6 +46,7 @@
     <string name="settings_words_location">Downloads &amp; data, folder, directory, path, SD card, storage, disk</string>
     <string name="settings_words_images">Downloads &amp; data, covers, thumbnails, pictures, data saver</string>
     <string name="settings_words_metered">Downloads &amp; data, data saver, mobile data, cellular, Wi-Fi, roaming</string>
+    <string name="settings_words_torrents">torrent, magnet, peer to peer, P2P, BitTorrent, seeding, ratio, upload</string>
     <string name="settings_words_this_device">Devices &amp; sync, sync, synchronize, pair, phone, computer, name, background, battery</string>
     <string name="settings_words_paired_devices">Devices &amp; sync, sync, synchronize, phone, computer, linked devices</string>
     <string name="settings_words_sync_data">Devices &amp; sync, synchronize, what syncs, settings, history, playlists</string>

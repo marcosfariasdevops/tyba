@@ -8,6 +8,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.PlayerController
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.Pref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefScope
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefStore
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.torrent.TORRENT_SOURCE
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.watch.WatchTogether
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.Flow
@@ -161,7 +162,8 @@ public class Handoff(
  * another clock and may be hours old, so it never counts as still playing, and a live playback of the same device replaces it.
  */
 internal fun handoffCandidates(live: Flow<Map<String, RemotePlayback>>, stored: Flow<RemotePlayback?>, on: Flow<Boolean>): Flow<List<RemotePlayback>> = combine(live, stored, on) { l, s, handoff ->
-    if (!handoff) emptyList() else l.values + listOfNotNull(s?.takeIf { p -> l.values.none { it.deviceId == p.deviceId } }?.copy(playing = false))
+    // why: a torrent is fetched only where the person picks it (ADR 0028), and taking one up would fetch and share it
+    if (!handoff) emptyList() else (l.values + listOfNotNull(s?.takeIf { p -> l.values.none { it.deviceId == p.deviceId } }?.copy(playing = false))).filterNot { it.item.source == TORRENT_SOURCE }
 }
 
 private fun io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem.key() = "$source/$itemId"

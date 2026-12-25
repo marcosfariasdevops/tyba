@@ -37,6 +37,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.CommentOrder
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.CommentOrderPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.CommentsMode
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.CommentsModePref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.EngineState
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.NowPlaying
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.PlayerPanelWidthPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.SubtitleAppearance
@@ -51,11 +52,14 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefStore
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.stream.StreamRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.stream.TranscriptCue
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.subscriptions.SubscriptionRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.torrent.TorrentCovers
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.torrent.torrentId
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.watch.SessionControl
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.watch.WatchTogether
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ItemMenuEvents
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LinkEvents
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LinkTrustUseCase
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.Screenshots
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.TitleLanguageActions
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.TitleLanguagesUseCase
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.menuEvents
@@ -65,6 +69,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flatMapLatest
@@ -137,6 +142,7 @@ class PlayerViewModel(
     private val autoload: AutoloadUseCase,
     titleLanguagesUseCase: TitleLanguagesUseCase,
     channels: ChannelRepository,
+    private val covers: TorrentCovers,
 ) : ViewModel() {
     /** The stored languages the user reads, raw (comma-separated); screens resolve them against the app language. */
     val keptLanguages: StateFlow<String> = prefs.prefState(KeptLanguagesPref)
@@ -254,6 +260,11 @@ class PlayerViewModel(
     fun show(n: NowPlaying?) {
         if (n?.item?.let { it.source to it.itemId } != playing.value?.item?.let { it.source to it.itemId }) subscribing.value = null
         playing.value = n
+    }
+
+    /** Gives each torrent played while the screen is open a frame of its video as its cover, if it has none. */
+    suspend fun keepCovers(engine: Flow<EngineState>, screenshots: Screenshots) {
+        item.map { it?.torrentId }.distinctUntilChanged().collectLatest { id -> if (id != null) covers.keep(id, playing, engine, screenshots::picture) }
     }
 
     /** The item whose captions the audio page reads as a transcript, or null on any other page, where they are over the picture. */

@@ -41,4 +41,6 @@
     <string name="detail_fact_items">Itens</string>
     <string name="detail_fact_schedule">Frequência</string>
     <string name="detail_fact_updated">Atualizada</string>
+    <string name="detail_fact_size">Tamanho</string>
+    <string name="detail_fact_added">Adicionado</string>
 </resources>

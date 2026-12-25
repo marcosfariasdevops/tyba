@@ -11,6 +11,12 @@
         <item quantity="one">%1$d person</item>
         <item quantity="other">%1$d people</item>
     </plurals>
+    <string name="player_error_nobody">Nobody is sharing this now</string>
+    <string name="player_error_nobody_hint">Try again later, when someone who has the file may be online.</string>
+    <string name="player_error_space">This file is too large to watch</string>
+    <string name="player_error_space_hint">It is larger than the space for watched torrents. Allow more in Settings › Downloads &amp; storage › Torrents.</string>
     <string name="player_error_disk">No room on this device</string>
     <string name="player_error_disk_hint">The file could not be stored while it arrived. Free some space, then retry.</string>
+    <string name="player_error_off">Torrents are off</string>
+    <string name="player_error_off_hint">Turn them on in Library, under Torrents, then retry.</string>
 </resources>

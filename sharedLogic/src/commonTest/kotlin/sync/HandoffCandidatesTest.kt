@@ -2,6 +2,7 @@ package io.gitlab.marcosfariasdev.tyba.sharedlogic.sync
 
 import app.cash.turbine.test
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.torrent.TORRENT_SOURCE
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
@@ -23,6 +24,14 @@ class HandoffCandidatesTest {
         }
         handoffCandidates(MutableStateFlow(mapOf("tablet" to live)), MutableStateFlow(playback("phone", playing = true)), MutableStateFlow(true)).test {
             assertEquals(listOf(live, playback("phone", playing = false)), awaitItem())
+        }
+    }
+
+    // why: taking it up would fetch and share a torrent nobody picked on this device (ADR 0028)
+    @Test fun aTorrentIsNotTakenUp() = runTest {
+        val torrent = playback("tablet", playing = true).let { it.copy(item = it.item.copy(source = TORRENT_SOURCE)) }
+        handoffCandidates(MutableStateFlow(mapOf("tablet" to torrent)), MutableStateFlow(torrent.copy(deviceId = "phone")), MutableStateFlow(true)).test {
+            assertEquals(emptyList(), awaitItem())
         }
     }
 

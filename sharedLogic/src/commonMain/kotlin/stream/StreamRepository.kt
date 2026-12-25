@@ -94,6 +94,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.segmentColorPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefStore
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.read
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.subtitle.subtitleCues
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.torrent.TORRENT_SOURCE
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.torrent.TorrentPlayback
 import io.ktor.client.HttpClient
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
@@ -118,11 +120,15 @@ import okio.Path.Companion.toPath
  */
 public interface StreamRepository {
     /**
-     * The finished download when there is one (not [forDownload]; a downloaded audiobook plays its chapter's file), else the RSS enclosure, else the extension:
+     * The finished download when there is one (not [forDownload]; a downloaded audiobook plays its chapter's file), else the RSS enclosure, else the file of a
+     * torrent, which the caller closes ([ResolvedMedia.arriving]), else the extension:
      * detail ([reuse] when given) and the streams of part [part] (else the resumed part, else the first) for a parts item.
      * [forDownload]: skips local media and parts and asks for the item's own streams, as the downloader always did.
      */
     public suspend fun resolveMedia(item: PlayItem, part: Int? = null, reuse: Detail? = null, forDownload: Boolean = false): ResolvedMedia
+
+    /** [item] with the address this device has for it, when it came without one: other people never send the link of a torrent (docs/torrents.md). */
+    public suspend fun located(item: PlayItem): PlayItem
 
     /**
      * The chapters and timed transcript of podcast item [itemId] of [source], fetched through the shared client (so the proxy and DoH apply) when
@@ -206,6 +212,7 @@ public class RoomStreamRepository(
     private val segmentProviders: List<SegmentProvider>,
     private val votes: VoteProvider,
     private val http: HttpClient,
+    private val torrents: TorrentPlayback,
     /** [IoDispatcher][io.gitlab.marcosfariasdev.tyba.sharedlogic.core.IoDispatcher]. */
     private val ioDispatcher: CoroutineDispatcher,
     /** [CacheDir][io.gitlab.marcosfariasdev.tyba.sharedlogic.core.CacheDir]. */
@@ -214,11 +221,14 @@ public class RoomStreamRepository(
     private val clock: () -> Long,
 ) : StreamRepository {
 
+    override suspend fun located(item: PlayItem): PlayItem = if (item.source == TORRENT_SOURCE && item.url.isEmpty()) item.copy(url = torrents.link(item.itemId).orEmpty()) else item
+
     override suspend fun resolveMedia(item: PlayItem, part: Int?, reuse: Detail?, forDownload: Boolean): ResolvedMedia {
         if (!forDownload) localAudiobookMedia(item, part)?.let { return it }
         val local = if (forDownload) null else localMedia(item.source, item.itemId)
         if (local != null) return ResolvedMedia(local.detail, Streams(listOf(Stream(local.path, StreamKind.PROGRESSIVE)), local.subtitles), null, local)
         if (item.source == RSS_SOURCE) return podcastMedia(item)
+        if (item.source == TORRENT_SOURCE && !forDownload) return torrents.open(item.itemId, item.url)
         if (!forDownload) sourceCalls.play(item.source, item.itemId)?.let { return it }
         // why: only a source's output is gated; finished downloads and transcripts are the app's own files and come from the branches above
         return sourceCalls.callSource(item.source, item.sourceId) {

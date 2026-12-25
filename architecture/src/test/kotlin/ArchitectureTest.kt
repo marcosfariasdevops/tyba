@@ -380,6 +380,7 @@ class ArchitectureTest {
             "sharedLogic/src/commonMain/kotlin/feed/Rss.kt",
             "sharedLogic/src/commonMain/kotlin/subtitle/Convert.kt",
         ),
+        "com.frostwire" to listOf("sharedLogic/src/jvmSharedMain/kotlin/torrent/JlibtorrentEngine.kt"),
         "com.github.panpf.zoomimage" to listOf("feature-reader/src/commonMain/kotlin/reader/PageRequests.kt", "feature-reader/src/commonMain/kotlin/reader/PagedReader.kt"),
         "com.google.common" to listOf("androidApp/src/main/kotlin/player/"),
         "com.google.zxing" to listOf(
@@ -409,6 +410,7 @@ class ArchitectureTest {
             "sharedUI/src/commonMain/kotlin/extension/ManualInstall.kt",
             "sharedUI/src/commonMain/kotlin/library/LibraryScreen.kt",
             "sharedUI/src/commonMain/kotlin/queue/QueueScreen.kt",
+            "sharedUI/src/commonMain/kotlin/torrents/AddTorrent.kt",
             "ui-core/src/commonMain/kotlin/core/CoverViewer.kt",
         ),
         "javax.jmdns" to listOf("sharedLogic/src/jvmSharedMain/kotlin/sync/MdnsDiscovery.kt"),

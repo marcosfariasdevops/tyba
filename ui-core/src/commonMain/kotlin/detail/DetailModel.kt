@@ -16,6 +16,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.ItemMenuEvents
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LinkEvents
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.NotifyBellAction
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.detail_fact_added
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.detail_fact_audience
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.detail_fact_category
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.detail_fact_creator
@@ -31,6 +32,7 @@ import io.gitlab.marcosfariasdev.tyba.uicore.resources.detail_fact_original_titl
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.detail_fact_published
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.detail_fact_rating
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.detail_fact_schedule
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.detail_fact_size
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.detail_fact_source
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.detail_fact_status
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.detail_fact_subscribers
@@ -290,6 +292,10 @@ enum class DetailFactKind(val label: StringResource) {
     ITEMS(CoreRes.string.detail_fact_items),
     DURATION(CoreRes.string.detail_fact_duration),
     UPDATED(CoreRes.string.detail_fact_updated),
+    SIZE(CoreRes.string.detail_fact_size),
+
+    /** When the user added it. */
+    ADDED(CoreRes.string.detail_fact_added),
     RATING(CoreRes.string.detail_fact_rating),
     SUBSCRIBERS(CoreRes.string.detail_fact_subscribers),
     VIEWS(CoreRes.string.detail_fact_views),

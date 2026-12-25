@@ -5,7 +5,7 @@ import okio.Path
 /** A folder downloads can live in. [label] is the platform's name for the volume (null: show the path). */
 public data class DownloadLocation(val path: String, val label: String? = null)
 
-/** What each app module gives the downloader: storage, network state and muxing (ffmpeg on desktop, Media3 muxer on Android). */
+/** What each app module gives the downloader: storage, network state and muxing (ffmpeg on desktop, its libraries on iOS, Media3 muxer on Android). */
 public interface DownloadHost {
     /** Folders the user can pick; the first is the default (app storage). Never empty. */
     public fun locations(): List<DownloadLocation>
@@ -16,7 +16,7 @@ public interface DownloadHost {
     /** True on an unmetered network (Wi-Fi, Ethernet). Archive downloads wait for it by default. */
     public fun unmetered(): Boolean
 
-    /** Container of muxed and manifest downloads, without the dot: "mkv" (desktop) or "mp4" (Android). */
+    /** Container of muxed and manifest downloads, without the dot: "mkv" (desktop, iOS) or "mp4" (Android). */
     public val muxExtension: String
 
     /** Joins a video-only and an audio-only file into [out] without re-encoding. [out] may have any extension (it is a temp name). */
@@ -24,6 +24,9 @@ public interface DownloadHost {
 
     /** Null where manifests cannot be saved (Android): manifest-only items are "Download unavailable". */
     public val manifests: ManifestFetcher?
+
+    /** Null where the app itself goes on off the screen (Android, the desktop). */
+    public val systemDownloads: SystemDownloads? get() = null
 }
 
 /**

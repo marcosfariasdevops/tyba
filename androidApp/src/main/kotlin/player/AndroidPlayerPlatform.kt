@@ -51,6 +51,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.screenshotName
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.reader.ReaderOrientation
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.BookReadAloud
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Levels
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.PICTURE_WIDTH
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.PageActions
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.PlayerPlatform
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Screenshots
@@ -67,6 +68,8 @@ import kotlinx.coroutines.withContext
 import java.io.ByteArrayOutputStream
 import java.lang.ref.WeakReference
 import kotlin.math.roundToInt
+
+private const val PICTURE_QUALITY = 85
 
 class AndroidPlayerPlatform internal constructor(
     private val context: Context,
@@ -216,7 +219,19 @@ class AndroidPlayerPlatform internal constructor(
         }
     }
 
-    override val screenshots = Screenshots { saveFrame() }
+    override val screenshots = object : Screenshots {
+        override suspend fun save(): String? = saveFrame()
+
+        override suspend fun picture(): ByteArray? {
+            val frame = withContext(Dispatchers.Main) {
+                surface?.takeIf { it.isAvailable && it.width > 0 && it.height > 0 }?.let { v ->
+                    val width = v.width.coerceAtMost(PICTURE_WIDTH)
+                    v.getBitmap(width, (v.height.toLong() * width / v.width).toInt().coerceAtLeast(1))
+                }
+            } ?: return null
+            return withContext(ioDispatcher) { ByteArrayOutputStream().also { frame.compress(Bitmap.CompressFormat.JPEG, PICTURE_QUALITY, it) }.toByteArray() }
+        }
+    }
 
     override val pageActions: PageActions = AndroidPageActions(context, ioDispatcher)
 

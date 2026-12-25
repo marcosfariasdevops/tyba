@@ -68,7 +68,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.DesktopNotifications
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ExtensionIcon
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.GroupInset
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.HoldLanding
-import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalBackgroundChecks
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalDesktop
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalDesktopNotifications
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalShell
@@ -114,15 +113,17 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.notify_every_minutes
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.notify_for_all
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.notify_for_chosen
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.notify_for_often
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.notify_ios_blocked
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.notify_often_empty
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.notify_refresh_off
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.notify_system_allowed
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.notify_system_blocked
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.notify_system_open
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.refresh_background_unavailable
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.refresh_battery_delayed
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.refresh_battery_none
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.refresh_battery_stopped
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.refresh_ios_decides
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.refresh_ios_off
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.updates_channel_cadence
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.updates_channel_no_cadence
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.updates_channel_slot
@@ -154,7 +155,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.updates_tier_rare
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.autoload_hint
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.common_done
-import io.gitlab.marcosfariasdev.tyba.uicore.resources.notify_unavailable
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.updates_refresh_now_hint
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.updates_retry
 import kotlinx.datetime.DayOfWeek
@@ -181,10 +181,10 @@ private fun NotificationRows(model: SettingsModel) {
     val refreshes = rememberPref(model.prefs, BackgroundRefreshPref)
     val notifyFor = rememberPref(model.prefs, NotifyForPref)
     val frequent by remember { model.hasFrequentChannels() }.collectAsStateWithLifecycle(true)
-    val checks = LocalBackgroundChecks.current
-    if (checks) SwitchRow(Setting.notifyUploads, model.prefs) else UnavailableSwitch(Setting.notifyUploads, CoreRes.string.notify_unavailable)
+    SwitchRow(Setting.notifyUploads, model.prefs)
     LocalBackgroundReach.current?.let { SystemNotificationsRow(it) }
-    if (checks && on.value) {
+    if (on.value) {
+        LocalSystemChecks.current?.let { NotificationsBlockedNote(it) }
         if (LocalDesktop.current) DesktopNotificationsNote()
         if (!refreshes.value) SettingNote(stringResource(Res.string.notify_refresh_off))
         ChoiceRow(Setting.notifyFor, model.prefs, NotifyFor.entries.map { it to notifyForLabel(it) })
@@ -193,9 +193,28 @@ private fun NotificationRows(model: SettingsModel) {
     SettingRow(Setting.notifyFollows, onClick = shell.nav::openSubscriptions) { Icon(Icons.AutoMirrored.Filled.OpenInNew, null) }
 }
 
-/** The switch of a [setting] this platform cannot carry out yet: off, whatever is stored, since the value syncs and still holds on the other devices. */
+/** A [note] about what iOS does not allow, and the way to the settings where the user does. */
 @Composable
-private fun UnavailableSwitch(setting: Setting, why: StringResource) = SwitchRow(setting, checked = false, enabled = false, hint = stringResource(why)) {}
+private fun SystemNote(checks: SystemChecks, note: StringResource) {
+    SettingNote(stringResource(note))
+    TextButton(checks::openSettings, Modifier.testTag("system-checks-open")) { Text(stringResource(Res.string.notify_system_open)) }
+}
+
+@Composable
+private fun NotificationsBlockedNote(checks: SystemChecks) {
+    val allowed by checks.notificationsAllowed.collectAsStateWithLifecycle()
+    if (!allowed) SystemNote(checks, Res.string.notify_ios_blocked)
+}
+
+@Composable
+private fun SystemRefreshNote(checks: SystemChecks) {
+    val refresh by checks.refresh.collectAsStateWithLifecycle()
+    when (refresh) {
+        SystemRefresh.ALLOWED -> SettingNote(stringResource(Res.string.refresh_ios_decides))
+        SystemRefresh.OFF -> SystemNote(checks, Res.string.refresh_ios_off)
+        SystemRefresh.UNAVAILABLE -> SettingNote(stringResource(Res.string.refresh_ios_off))
+    }
+}
 
 /** Whether Android shows the notifications, and the way to its settings while it blocks them. */
 @Composable
@@ -216,13 +235,13 @@ private fun DesktopNotificationsNote() = when (LocalDesktopNotifications.current
 /** The checks that run on their own, and what the system does to them. */
 @Composable
 private fun BackgroundRefreshRows(model: SettingsModel) {
-    val checks = LocalBackgroundChecks.current
-    val on = rememberPref(model.prefs, BackgroundRefreshPref).value && checks
+    val on = rememberPref(model.prefs, BackgroundRefreshPref).value
     val minimizes = rememberPref(model.prefs, CloseMinimizesPref).value
-    if (checks) SwitchRow(Setting.notifyBackgroundRefresh, model.prefs) else UnavailableSwitch(Setting.notifyBackgroundRefresh, Res.string.refresh_background_unavailable)
+    SwitchRow(Setting.notifyBackgroundRefresh, model.prefs)
     ChoiceRow(Setting.notifyEvery, model.prefs, BackgroundCheck.entries.map { it to checkLabel(it) }, enabled = on)
     if (on) {
         LocalBackgroundReach.current?.let { BatteryRow(it) }
+        LocalSystemChecks.current?.let { SystemRefreshNote(it) }
         if (LocalDesktop.current && !minimizes) SettingNote(stringResource(Res.string.notify_close_quits))
     }
 }

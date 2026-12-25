@@ -284,6 +284,11 @@ internal object Tables {
             SyncRole.Local("the files are on this device"),
         ),
         Table(
+            "torrents",
+            BackupRole.Left("torrents are turned on per device, and so is their list"),
+            SyncRole.Local("torrents are turned on per device, and so is their list"),
+        ),
+        Table(
             "custom_covers",
             BackupRole.Left("images of the user's own, up to 10 MB each; a backup stays a small text file (docs/library.md)"),
             SyncRole.Local("images of the user's own, too large for the change log (docs/library.md)"),

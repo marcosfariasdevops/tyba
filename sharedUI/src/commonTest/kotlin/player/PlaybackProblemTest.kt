@@ -4,6 +4,10 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.telegram.TelegramException
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.telegram.TelegramGoneException
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.telegram.TelegramRefusal
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.telegram.TelegramSignedOutException
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.torrent.TorrentDiskException
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.torrent.TorrentNobodyException
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.torrent.TorrentSpaceException
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.torrent.TorrentsOffException
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.host
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -32,6 +36,10 @@ class PlaybackProblemTest {
     @Test fun detailsDropTheScriptStackAndErrorPrefix() = assertEquals("Sign in to confirm\nyoutube: LOGIN_REQUIRED", errorDetails("Error: Sign in to confirm\nyoutube: LOGIN_REQUIRED\n    at streams (x.js:1:2)\n    at <eval> (call.js:1:17)"))
 
     @Test fun whatTheAppKnowsIsToldByItsCause() {
+        assertEquals(PlaybackProblem.NOBODY, playbackProblem(TorrentNobodyException()))
+        assertEquals(PlaybackProblem.SPACE, playbackProblem(TorrentSpaceException(2, 1)))
+        assertEquals(PlaybackProblem.DISK, playbackProblem(TorrentDiskException()))
+        assertEquals(PlaybackProblem.TORRENTS_OFF, playbackProblem(TorrentsOffException()))
         assertEquals(PlaybackProblem.DISK, playbackProblem(TelegramException(TelegramRefusal.Full)))
         assertEquals(PlaybackProblem.NETWORK, playbackProblem(TelegramException(TelegramRefusal.NoAnswer)))
         assertEquals(PlaybackProblem.TELEGRAM_PAUSE, playbackProblem(TelegramException(TelegramRefusal.TooMany(null))))

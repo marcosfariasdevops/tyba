@@ -23,7 +23,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.updates.NewUploadsPref
 import io.gitlab.marcosfariasdev.tyba.sharedui.TestHost
 import io.gitlab.marcosfariasdev.tyba.sharedui.UiTest
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.DesktopNotifications
-import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalBackgroundChecks
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalDesktopNotifications
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.NavState
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Setting
@@ -38,20 +37,24 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.notify_close_quits
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.notify_desktop_none
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.notify_desktop_tray
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.notify_ios_blocked
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.notify_refresh_off
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.notify_system_allowed
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.notify_system_blocked
-import io.gitlab.marcosfariasdev.tyba.sharedui.resources.refresh_background_unavailable
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.refresh_battery_delayed
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.refresh_battery_none
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.refresh_battery_stopped
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.refresh_ios_decides
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.refresh_ios_off
 import io.gitlab.marcosfariasdev.tyba.sharedui.runComposeUiTest
 import io.gitlab.marcosfariasdev.tyba.sharedui.shell.rememberSettingsSlots
 import io.gitlab.marcosfariasdev.tyba.sharedui.testGraph
 import io.gitlab.marcosfariasdev.tyba.sharedui.testShell
+import io.gitlab.marcosfariasdev.tyba.sharedui.updates.LocalSystemChecks
+import io.gitlab.marcosfariasdev.tyba.sharedui.updates.SystemChecks
+import io.gitlab.marcosfariasdev.tyba.sharedui.updates.SystemRefresh
 import io.gitlab.marcosfariasdev.tyba.testing.TestGraph
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
-import io.gitlab.marcosfariasdev.tyba.uicore.resources.notify_unavailable
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
@@ -83,6 +86,15 @@ class BackgroundRefreshSettingsTest : UiTest() {
         }
     }
 
+    private class Ios : SystemChecks {
+        var opened = 0
+        override val notificationsAllowed = MutableStateFlow(true)
+        override val refresh = MutableStateFlow(SystemRefresh.ALLOWED)
+        override fun openSettings() {
+            opened++
+        }
+    }
+
     private fun s(r: StringResource) = runBlocking { getString(r) }
 
     private fun graphWith(vararg prefs: Pair<Pref<Boolean>, Boolean>): TestGraph = testGraph().also { graph ->
@@ -103,10 +115,10 @@ class BackgroundRefreshSettingsTest : UiTest() {
         reach: BackgroundReach? = null,
         notifications: DesktopNotifications = DesktopNotifications.SERVICE,
         shell: Shell = testShell(expanded = true),
-        checks: Boolean = true,
+        checks: SystemChecks? = null,
     ) = setContent {
         TestHost(graph, shell = shell, desktop = desktop) {
-            CompositionLocalProvider(LocalBackgroundReach provides reach, LocalDesktopNotifications provides notifications, LocalBackgroundChecks provides checks) {
+            CompositionLocalProvider(LocalBackgroundReach provides reach, LocalDesktopNotifications provides notifications, LocalSystemChecks provides checks) {
                 SettingsScreen(section, {}, null, slots = rememberSettingsSlots(lock = null, onJoinWatch = {}))
             }
         }
@@ -146,22 +158,6 @@ class BackgroundRefreshSettingsTest : UiTest() {
     }
 
     @Test
-    fun aPlatformWithoutBackgroundChecksSaysSoAndKeepsTheSwitchesOff() = runComposeUiTest {
-        // why: both settings sync, so the phone shows them off without turning them off for the other devices
-        val graph = graphWith(NewUploadsPref to true, BackgroundRefreshPref to true)
-        show(graph, checks = false)
-        onNodeWithText(s(CoreRes.string.notify_unavailable), substring = true, useUnmergedTree = true).assertExists()
-        switch(Setting.notifyUploads).performScrollTo().assertIsOff().assertIsNotEnabled().performClick()
-        onNodeWithText(s(Setting.notifyFor.title)).assertDoesNotExist()
-        onNodeWithText(s(Res.string.refresh_background_unavailable), substring = true, useUnmergedTree = true).assertExists()
-        switch(refresh).performScrollTo().assertIsOff().assertIsNotEnabled().performClick()
-        onNode(hasText(s(every.title)) and hasClickAction()).performScrollTo().assertIsNotEnabled()
-        waitForIdle()
-        assertTrue(stored(graph, NewUploadsPref))
-        assertTrue(stored(graph, BackgroundRefreshPref))
-    }
-
-    @Test
     fun blockedNotificationsSaySoAndOpenTheSystemsSettings() = runComposeUiTest {
         val reach = Reach(allowed = false)
         show(graphWith(NewUploadsPref to true), reach = reach)
@@ -189,6 +185,43 @@ class BackgroundRefreshSettingsTest : UiTest() {
         waitForIdle()
         onNodeWithText(s(Res.string.refresh_battery_none)).assertExists()
         onNodeWithTag("refresh-battery-fix", useUnmergedTree = true).assertDoesNotExist()
+    }
+
+    @Test
+    fun iosSaysThatItDecidesWhenAndWhatItDoesNotAllow() = runComposeUiTest {
+        val ios = Ios()
+        show(graphWith(NewUploadsPref to true, BackgroundRefreshPref to true), checks = ios)
+        onNodeWithText(s(Res.string.refresh_ios_decides)).assertExists()
+        onNodeWithText(s(Res.string.notify_ios_blocked)).assertDoesNotExist()
+        onNodeWithTag("system-checks-open", useUnmergedTree = true).assertDoesNotExist()
+        runOnIdle { ios.notificationsAllowed.value = false }
+        waitForIdle()
+        onNodeWithText(s(Res.string.notify_ios_blocked)).assertExists()
+        onNodeWithTag("system-checks-open", useUnmergedTree = true).performScrollTo().performClick()
+        assertEquals(1, ios.opened)
+        runOnIdle {
+            ios.notificationsAllowed.value = true
+            ios.refresh.value = SystemRefresh.OFF
+        }
+        waitForIdle()
+        onNodeWithText(s(Res.string.refresh_ios_decides)).assertDoesNotExist()
+        onNodeWithText(s(Res.string.refresh_ios_off)).assertExists()
+        onNodeWithTag("system-checks-open", useUnmergedTree = true).performScrollTo().performClick()
+        assertEquals(2, ios.opened)
+        runOnIdle { ios.refresh.value = SystemRefresh.UNAVAILABLE }
+        waitForIdle()
+        onNodeWithText(s(Res.string.refresh_ios_off)).assertExists()
+        onNodeWithTag("system-checks-open", useUnmergedTree = true).assertDoesNotExist()
+    }
+
+    @Test
+    fun iosHasNothingToSayAboutWhatIsOff() = runComposeUiTest {
+        val ios = Ios().apply {
+            notificationsAllowed.value = false
+            refresh.value = SystemRefresh.OFF
+        }
+        show(graphWith(NewUploadsPref to false, BackgroundRefreshPref to false), checks = ios)
+        listOf(Res.string.notify_ios_blocked, Res.string.refresh_ios_decides, Res.string.refresh_ios_off).forEach { onNodeWithText(s(it)).assertDoesNotExist() }
     }
 
     @Test

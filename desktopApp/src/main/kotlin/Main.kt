@@ -106,7 +106,7 @@ private fun forgetLauncherOptions() {
     if (System.getenv("APPIMAGE") != null) com.sun.jna.NativeLibrary.getInstance("c").getFunction("unsetenv").invokeInt(arrayOf<Any>("JAVA_TOOL_OPTIONS"))
 }
 
-fun main() {
+fun main(args: Array<String>) {
     forgetLauncherOptions()
     val dataDir = try {
         migrateDesktopData()
@@ -116,6 +116,8 @@ fun main() {
         kotlin.system.exitProcess(1)
     }
     prepareDataDir(dataDir)
+    // why: docs/torrents.md, the desktop starts the app again for each link or file it opens, and two apps on one library is not what the user asked for
+    if (args.isNotEmpty() && OpenRequests.handOver(dataDir, args.map(::wholePath))) return
     val scope = MainScope()
     val appVersion = AtomicReference("unknown")
     // why: read in the background, so the start never waits on it; crash reports say "unknown" until it is read, and a peer's greeting waits for it
@@ -185,6 +187,11 @@ fun main() {
             }
         }
     }
+    val torrentRequests = MutableStateFlow(args.firstNotNullOfOrNull(::torrentRequest))
+    OpenRequests.listen(dataDir) { given ->
+        given.firstNotNullOfOrNull(::torrentRequest)?.let { torrentRequests.value = it }
+        scope.launch { visibility.raise() }
+    }?.let { requests -> Runtime.getRuntime().addShutdownHook(Thread(requests::close, "tyba-open-shutdown")) }
     application {
         val state = rememberWindowState(size = DpSize(1280.dp, 800.dp)).also { windowState = it }
         val icon = remember { iconSvg.decodeToSvgPainter(Density(1f)) }
@@ -313,7 +320,7 @@ fun main() {
             PipGeometry(pip, state, platform)
             val controls = remember { if (decorated) null else DesktopWindowControls(this, state, close, platform.windowMode) }
             Box(Modifier.fillMaxSize()) {
-                App(desktop = DesktopUi(window = controls, tray = shown.trayAvailable, openFeed = feedRequests, openDevices = devicesRequests, watchQuit = watchQuit, confirmWatchQuit = confirmWatchQuit, notifications = notifications), lock = lock)
+                App(desktop = DesktopUi(window = controls, tray = shown.trayAvailable, openFeed = feedRequests, openDevices = devicesRequests, watchQuit = watchQuit, confirmWatchQuit = confirmWatchQuit, notifications = notifications), lock = lock, torrentRequest = torrentRequests)
                 if (controls != null) ResizeEdges(state)
             }
         }

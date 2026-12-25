@@ -1,0 +1,21 @@
+<resources>
+    <string name="torrents_title">Torrents</string>
+    <string name="torrents_on">Watch from torrents</string>
+    <string name="torrents_on_hint">Others can see your IP address, and watching also uploads</string>
+    <string name="torrents_routed_only">Only with proxy or tunnel</string>
+    <string name="torrents_routed_only_hint">Torrents wait while neither is on</string>
+    <string name="torrents_wifi">Only on Wi-Fi</string>
+    <string name="torrents_wifi_hint">Torrents wait on mobile data</string>
+    <string name="torrents_space">Space while watching</string>
+    <string name="torrents_space_hint">A larger file does not start, because it stays on this device while it plays.</string>
+    <string name="torrents_ratio">Stop sharing a download</string>
+    <string name="torrents_ratio_hint">What you only watch stops uploading when you stop watching.</string>
+    <string name="torrents_through_tunnel">WireGuard is on: it hides your address and leaves fewer people to connect to.</string>
+    <string name="torrents_through_proxy">The proxy is on: it hides your address and leaves fewer people to connect to.</string>
+    <string name="torrents_through_doh">DNS-over-HTTPS is on, which leaves fewer people to connect to.</string>
+    <string name="torrents_needs_wifi">Torrents are waiting for Wi-Fi.</string>
+    <string name="torrents_needs_route">Torrents are waiting for a proxy or the tunnel.</string>
+    <string name="torrents_route_down">The tunnel is down, so torrents are waiting.</string>
+    <string name="torrent_source_name">Torrent</string>
+    <string name="torrents_unavailable">This version of Tyba cannot open torrents.</string>
+</resources>

@@ -47,7 +47,7 @@ import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.feed_kind_all
 import org.jetbrains.compose.resources.stringResource
 
-private val mediaSections = LibrarySection.entries.filter { it == LibrarySection.WORKS || it.family != null || it == LibrarySection.TELEGRAM }
+private val mediaSections = LibrarySection.entries.filter { it == LibrarySection.WORKS || it == LibrarySection.TORRENTS || it == LibrarySection.TELEGRAM || it.family != null }
 
 private val listSections = LibrarySection.entries.filter { it !in mediaSections && it != LibrarySection.TRACKING }
 
@@ -55,13 +55,14 @@ private val listSections = LibrarySection.entries.filter { it !in mediaSections 
 @Composable
 private fun LibrarySection.name(): String = stringResource(if (this == LibrarySection.WORKS) CoreRes.string.feed_kind_all else label)
 
-/** What is kept outside the saved works: the items [kept] of each type, and how many [channels] are chosen in Telegram, null where this version has none. */
+/** What is kept outside the saved works: the items [kept] of each type, how many [torrents] were added and how many [channels] are chosen in Telegram; the last two are null where this version has none. */
 @Immutable
-internal data class LibraryCounts(val kept: Map<FeedKind, Int> = emptyMap(), val channels: Int? = null) {
-    val media: List<LibrarySection> get() = if (channels == null) mediaSections - LibrarySection.TELEGRAM else mediaSections
+internal data class LibraryCounts(val kept: Map<FeedKind, Int> = emptyMap(), val torrents: Int? = null, val channels: Int? = null) {
+    val media: List<LibrarySection> get() = mediaSections.filter { (it != LibrarySection.TORRENTS || torrents != null) && (it != LibrarySection.TELEGRAM || channels != null) }
 
     /** How many of the saved works [rows] [section] holds, with what is kept of it; null for none, since an empty one says so on its page. */
     fun of(section: LibrarySection, rows: List<TrackedWork>): Int? = when (section) {
+        LibrarySection.TORRENTS -> torrents ?: 0
         LibrarySection.TELEGRAM -> channels ?: 0
         else -> rows.count { section.family == null || it.family == section.family } + (kept[section.family] ?: 0)
     }.takeIf { it > 0 }

@@ -17,7 +17,6 @@
     <string name="notify_system_hint">Se o Android deixa o Tyba avisar você</string>
     <string name="notify_follows">Sino e Pendentes de cada inscrição</string>
     <string name="notify_follows_hint">Na página de uma inscrição ou no cartão dela em Inscrições, o sino diz se ela avisa e Mostrar em Pendentes diz se ela aparece em Pendentes. Nenhum dos dois muda o que é atualizado.</string>
-    <string name="notify_unavailable">Os avisos de novidades ainda não estão disponíveis neste dispositivo</string>
     <string name="refresh_battery">Limites de bateria</string>
     <string name="refresh_battery_hint">O que as configurações de bateria do Android fazem com a atualização em segundo plano</string>
 </resources>

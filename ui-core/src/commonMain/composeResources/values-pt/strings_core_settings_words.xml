@@ -45,6 +45,7 @@
     <string name="settings_words_location">Downloads e dados, pasta, diretório, caminho, cartão SD, armazenamento, disco</string>
     <string name="settings_words_images">Downloads e dados, capas, miniaturas, fotos, economia de dados</string>
     <string name="settings_words_metered">Downloads e dados, economia de dados, dados móveis, celular, Wi-Fi, roaming</string>
+    <string name="settings_words_torrents">torrent, magnet, ponto a ponto, P2P, BitTorrent, semear, proporção, enviar</string>
     <string name="settings_words_this_device">Dispositivos e sincronização, sincronizar, parear, celular, computador, nome, segundo plano, bateria</string>
     <string name="settings_words_paired_devices">Dispositivos e sincronização, sincronizar, celular, computador, aparelhos conectados</string>
     <string name="settings_words_sync_data">Dispositivos e sincronização, sincronizar, o que sincroniza, configurações, histórico, playlists</string>

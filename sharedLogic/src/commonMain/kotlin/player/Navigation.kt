@@ -66,7 +66,7 @@ internal class RepositoryNavigation(private val queueRepository: QueueRepository
         val walk = runCatchingExceptions {
             series.walk(item.source, ref).firstPage(item.itemId).also { read = it }.reach(item.itemId) { read = it }
         }.getOrElse { e ->
-            println("(tyba.player) section ${ref.seriesId}/${ref.sectionId} failed: ${e.errorText()}")
+            println("(tyba.player) section of ${item.source} failed: ${e.errorText()}")
             // why: the Episodes panel lists what there is and asks for the rest again as it scrolls
             return EntriesPage(read?.items.orEmpty(), read?.cursor, last = false, failed = true)
         }
@@ -77,7 +77,7 @@ internal class RepositoryNavigation(private val queueRepository: QueueRepository
         val walk = runCatchingExceptions {
             walkOf(np, ref).more()
         }.getOrElse { e ->
-            println("(tyba.player) section ${ref.seriesId}/${ref.sectionId} page failed: ${e.errorText()}")
+            println("(tyba.player) section page of ${np.item.source} failed: ${e.errorText()}")
             return null
         }
         return EntriesPage(walk.items, walk.cursor, walk.isLast(np.item.itemId))
