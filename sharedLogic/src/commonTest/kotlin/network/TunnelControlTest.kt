@@ -109,6 +109,19 @@ class TunnelControlTest {
         assertEquals(TunnelState.Up("a"), lib.tunnelControl.reach { it is TunnelState.Up })
     }
 
+    @Test fun `a tunnel that was still starting starts again after a pause`() = runBlocking {
+        val tunnel = FakeTunnel().also { it.hangNext = true }
+        val lib = lib(tunnel)
+        lib.tunnelControl.importServer("a.conf", conf("a.example"))
+        lib.prefs.set(TunnelOnPref, true)
+        withTimeout(10_000) { while (tunnel.started.isEmpty()) delay(10) }
+
+        lib.tunnelControl.goOn { true }
+
+        lib.tunnelControl.reach { it == TunnelState.Up("a") }
+        assertEquals(listOf("a", "a"), tunnel.started)
+    }
+
     @Test fun `a pause changes nothing while the tunnel is off`() = runBlocking {
         val lib = lib(FakeTunnel())
         val before = lib.tunnelControl.restartsAsked
