@@ -143,7 +143,18 @@ class JointChannelsTest : UiTest() {
         assertEquals(null, runBlocking { graph.prefs.prefValue(BrowseChannelsPref) })
     }
 
-    @Test fun withNoOtherSourceTheChannelsShowWithoutBeingPicked() = runComposeUiTest(420, 1400) {
+    @Test fun whatTheGateHidesDoesNotTakeThePlaceOfWhatItShows() = runComposeUiTest(1280, 1000) {
+        // why: more than a page of the joint list, which is cut before the gate
+        posts = (1..130).map { video("n$it", buses) } + video("v1", harbor).copy(publishedAtMillis = 1_000) + picture("p2", buses)
+        val adult = sourceKey(OWN, "buses")
+        open(ContentGate(sfwMode = true, style = SfwStyle.HIDE, adultSources = setOf(adult), builtInSources = setOf(adult)))
+        pick()
+        waitUntilAtLeastOneExists(hasText("Clip v1", substring = true) or hasContentDescription("Clip v1", substring = true), 10_000)
+        // why: the only picture is of the hidden channel, so its shelf says why it has none
+        onNodeWithText("SFW mode", substring = true).assertExists()
+    }
+
+    @Test fun withNothingOfATypeToBrowseTheChannelsShowWithoutBeingPicked() = runComposeUiTest(420, 1400) {
         open(wide = false, types = emptySet())
         waitUntilAtLeastOneExists(hasText("Your channels"), 10_000)
     }

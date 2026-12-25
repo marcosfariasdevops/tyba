@@ -51,6 +51,7 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
@@ -171,7 +172,8 @@ internal class BrowseViewModel(
     val joint: StateFlow<JointUi> = combine(
         prefs.pref(BrowseChannelsPref),
         channels.mediaCreators(),
-        prefs.pref(BrowseChannelsPref).flatMapLatest { picked -> if (picked == null) flowOf(null) else inbox.pendingByFollow().map<_, Map<SubKey, FollowNews>?> { it }.onStart { emit(null) } },
+        // why: they can be on screen without being picked, where there is nothing else to browse
+        channels.mediaCreators().map { it.isNotEmpty() }.distinctUntilChanged().flatMapLatest { chosen -> if (!chosen) flowOf(null) else inbox.pendingByFollow().map<_, Map<SubKey, FollowNews>?> { it }.onStart { emit(null) } },
         ::JointUi,
     ).stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_AFTER_MILLIS), JointUi(prefs.prefState(BrowseChannelsPref).value))
 

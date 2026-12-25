@@ -13,7 +13,8 @@ private const val MORE = "more"
 
 /**
  * The media of all of [creators] as one list by date, for a [ChannelMedia]: a page without a cursor starts over. Each creator is asked for a
- * page only when the posts it already gave run out. One that fails is left out, unless all of them do.
+ * page only when the posts it already gave run out. One that fails is left out until the others have nothing more, and then asked again: the
+ * list only ends once all have, and one that is still failing says so. One that lets nobody in ([ChannelClosed]) stays out, unless all do.
  */
 internal class JointMedia(private val creators: suspend () -> List<String>, private val page: suspend (creatorId: String, filter: MediaFilter, oldestFirst: Boolean, cursor: String?) -> MediaPage) {
     private class Part(val creatorId: String) {
@@ -21,6 +22,9 @@ internal class JointMedia(private val creators: suspend () -> List<String>, priv
         var cursor: String? = null
         var done = false
         var failure: Throwable? = null
+
+        /** It may answer another time. */
+        val failed get() = failure.let { it != null && it !is ChannelClosed }
 
         fun retry() {
             done = false
@@ -32,20 +36,18 @@ internal class JointMedia(private val creators: suspend () -> List<String>, priv
 
     suspend fun page(filter: MediaFilter, oldestFirst: Boolean, cursor: String?): MediaPage {
         val now = if (cursor == null) creators().map(::Part) else parts
-        parts = now
+        // why: asking again goes on from where each one stopped
+        if (now.all { it.posts.isEmpty() && it.done }) now.filter { it.failed }.forEach { it.retry() }
         val order = if (oldestFirst) compareBy<Part> { it.posts.first().publishedAtMillis } else compareByDescending { it.posts.first().publishedAtMillis }
         val found = mutableListOf<MediaPost>()
         while (found.size < POSTS) {
             fill(now, filter, oldestFirst)
             found += now.filter { it.posts.isNotEmpty() }.minWithOrNull(order)?.posts?.removeFirst() ?: break
         }
-        val failure = now.firstNotNullOfOrNull { it.failure }
-        if (failure != null && found.isEmpty() && now.all { it.failure != null }) {
-            // why: asking for the page again goes on from where each one stopped
-            now.forEach { it.retry() }
-            throw failure
-        }
-        return MediaPage(found, MORE.takeIf { now.any { it.posts.isNotEmpty() || !it.done } })
+        if (found.isEmpty()) (now.firstOrNull { it.failed } ?: now.firstOrNull().takeIf { now.all { it.failure != null } })?.failure?.let { throw it }
+        // why: only now, so that a first page that fails leaves the list it was to replace as it was
+        parts = now
+        return MediaPage(found, MORE.takeIf { now.any { it.posts.isNotEmpty() || !it.done || it.failed } })
     }
 
     /** Asks each of [parts] that has nothing left to show for its next page, a few at once. */

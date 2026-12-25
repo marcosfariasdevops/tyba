@@ -89,7 +89,7 @@ A picked channel is a stream of pictures, videos, sounds and files, so its page 
 
 - The page opens on it when the channel's content type is Automatic, and keeps it as a tab when the person chose a type.
 - The messages sent together are one post. An album that would be split between two pages comes whole with the second (`Telegram.albums`), and its text is that of any of its messages.
-- Browse has a *Telegram* entry while an account is connected and a channel is chosen: the channels, and what is new in all of them together ([UI](ui.md#destinations-and-navigation)). `JointMedia` merges the channels' pages by date, asks four at a time and leaves out one that fails, unless all do.
+- Browse has a *Telegram* entry while an account is connected and a channel is chosen: the channels, and what is new in all of them together ([UI](ui.md#destinations-and-navigation)). `JointMedia` merges the channels' pages by date, asks four at a time and leaves out one that the account left. One that fails for another reason is asked again once the others have nothing more, and the list says so if it still does.
 - A tile loads the small picture, about 240 pixels on its short side, and the viewer the whole one, both into TDLib's cache with its limit. A picture or video that the channel forbids to save has no button for it there.
 - In a channel of comics the pictures of an album are a chapter, as sensitive as any of them: the comic reader opens it and a download saves its pages, both with the whole pictures. A search that finds one of its messages finds the chapter.
 - A channel that is private now, or that the account left, says so with the way to Downloads.
