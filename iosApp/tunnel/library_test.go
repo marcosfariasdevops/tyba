@@ -37,6 +37,23 @@ func TestDropLeavesTheNextTunnelAlone(t *testing.T) {
 	}
 }
 
+func TestResumeFailsOnlyForATunnelThatStayedClosed(t *testing.T) {
+	swap(nil)
+	if tyba_tunnel_resume() != 0 {
+		t.Fatal("there was nothing to open, and it failed")
+	}
+	tn := silent(t)
+	swap(tn)
+	if tyba_tunnel_resume() != 0 {
+		t.Fatal("the running tunnel did not open its sockets")
+	}
+	tn.close()
+	if tyba_tunnel_resume() == 0 {
+		t.Fatal("a closed tunnel counts as open")
+	}
+	swap(nil)
+}
+
 func TestNoNameIsLogged(t *testing.T) {
 	if log.Writer() != io.Discard {
 		t.Fatal("wireproxy would log the names the app looks up")
