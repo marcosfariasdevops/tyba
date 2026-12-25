@@ -30,15 +30,15 @@ echo "$launched"
 tries=0
 away=
 back=
-until grep -q '^proof: done' "$log" || [ "$tries" -ge 150 ]; do
+until grep -q '^proof: done' "$log" || [ "$tries" -ge 300 ]; do
     tries=$((tries + 1))
     # why: a simulator's app is a process of the Mac, and one that ended by itself says nothing more
     kill -0 "${launched##*: }" 2>/dev/null || break
     if [ -z "$away" ] && grep -q '^proof: leaving' "$log"; then
         xcrun simctl launch "$udid" com.apple.Preferences
         away=$tries
-    elif [ -n "$away" ] && [ "$tries" -eq $((away + 25)) ]; then
-        # why: the file takes 30 s, so by now iOS has it, with the app off the screen all the while
+    elif [ -n "$away" ] && [ -z "$back" ] && { grep -q '^sent /slow' "$served" || [ "$tries" -ge $((away + 120)) ]; }; then
+        # why: the file takes 30 s, but iOS starts a transfer when it likes, so the app stays off the screen until the server sent it all
         grep '^sent /slow' "$served" > "$out/proof-downloads.sent" || true
         xcrun simctl launch "$udid" "$bundle"
         back=1

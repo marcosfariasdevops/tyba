@@ -40,8 +40,12 @@ internal class PhotoScreenshots(private val ioDispatcher: CoroutineDispatcher = 
 
     private suspend fun saved(): Boolean = withContext(ioDispatcher) {
         // why: the frame comes before iOS asks for the permission, since the video may go on meanwhile
-        val png = frame()?.png()
-        png != null && mayAdd() && add(png, screenshotName(Clock.System.now().toEpochMilliseconds()))
+        println("shot: asked")
+        val raw = frame()
+        println("shot: raw=${raw?.width}")
+        val png = raw?.png()
+        println("shot: png=${png?.size}")
+        png != null && mayAdd().also { println("shot: may=$it") } && add(png, screenshotName(Clock.System.now().toEpochMilliseconds()))
     }
 
     private suspend fun mayAdd(): Boolean = suspendCancellableCoroutine { answer ->

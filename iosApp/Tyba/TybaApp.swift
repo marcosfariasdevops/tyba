@@ -1,3 +1,4 @@
+import AVKit
 import SwiftUI
 import TybaKit
 
@@ -49,6 +50,9 @@ private struct ComposeScreen: UIViewControllerRepresentable {
         if let flag = arguments.firstIndex(of: "-proof-floating"), flag + 1 < arguments.count {
             return MainViewControllerKt.FloatingProofViewController(url: arguments[flag + 1])
         }
+        if let flag = arguments.firstIndex(of: "-proof-control"), flag + 1 < arguments.count {
+            return ControlScreen(url: URL(fileURLWithPath: arguments[flag + 1]))
+        }
         // why: the same for a source: -proof-extension <ids> -proof-refused <addresses>, each list separated by commas
         if let flag = arguments.firstIndex(of: "-proof-extension"), flag + 3 < arguments.count, arguments[flag + 2] == "-proof-refused" {
             return MainViewControllerKt.ExtensionProofViewController(ids: arguments[flag + 1], refused: arguments[flag + 3])
@@ -75,3 +79,43 @@ private struct ComposeScreen: UIViewControllerRepresentable {
 
     func updateUIViewController(_ controller: UIViewController, context: Context) {}
 }
+
+#if DEBUG && targetEnvironment(simulator)
+/// Apple's own player in a picture-in-picture window, to compare with (trial only).
+private final class ControlScreen: UIViewController, AVPictureInPictureControllerDelegate {
+    private let player: AVQueuePlayer
+    private let looper: AVPlayerLooper
+    private var window: AVPictureInPictureController?
+    private var picture: AVPlayerLayer?
+
+    init(url: URL) {
+        player = AVQueuePlayer()
+        looper = AVPlayerLooper(player: player, templateItem: AVPlayerItem(url: url))
+        super.init(nibName: nil, bundle: nil)
+    }
+
+    required init?(coder: NSCoder) { nil }
+
+    override func viewDidLoad() {
+        super.viewDidLoad()
+        try? AVAudioSession.sharedInstance().setCategory(.playback)
+        try? AVAudioSession.sharedInstance().setActive(true)
+        let layer = AVPlayerLayer(player: player)
+        view.layer.addSublayer(layer)
+        picture = layer
+        window = AVPictureInPictureController(playerLayer: layer)
+        window?.delegate = self
+        window?.canStartPictureInPictureAutomaticallyFromInline = true
+        player.play()
+        Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { [weak self] _ in
+            guard let self else { return }
+            fputs("control: time=\(self.player.currentTime().seconds) ready=\(layer.isReadyForDisplay) possible=\(self.window?.isPictureInPicturePossible ?? false) open=\(self.window?.isPictureInPictureActive ?? false)\n", stderr)
+        }
+    }
+
+    override func viewDidLayoutSubviews() {
+        super.viewDidLayoutSubviews()
+        picture?.frame = view.bounds
+    }
+}
+#endif

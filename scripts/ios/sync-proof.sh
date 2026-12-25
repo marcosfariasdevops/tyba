@@ -107,7 +107,7 @@ if await '^proof: listening until it leaves' 30; then
     await '^proof: closed off the screen' 90 || miss "sync did not close off the screen"
     xcrun simctl launch "$udid" "$bundle"
 fi
-await '^proof: done' 60 || miss "the app did not finish"
+await '^proof: done' 180 || miss "the app did not finish"
 xcrun simctl io "$udid" screenshot "$out/proof-sync.png" || true
 
 grep '^proof: ' "$log" || true

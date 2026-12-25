@@ -39,9 +39,20 @@ internal fun floatingProofScreen(platform: IosPlayerPlatform, url: String): UIVi
             platform.engine.play()
             launch { platform.engine.state.collect { window.follow(shows = true, it) } }
             var away = 0
+            var inline = false
             while (true) {
                 delay(1.seconds)
                 val state = platform.engine.state.value
+                if (!inline && state.positionMillis >= 3000 && platform.drawn >= 30) {
+                    inline = true
+                    platform.port.floating(true)
+                    delay(10.seconds)
+                    println("inline: shown window=${platform.floating?.drawn}")
+                    delay(30.seconds)
+                    platform.port.floating(false)
+                    println("inline: over")
+                    delay(3.seconds)
+                }
                 val app = UIApplication.sharedApplication.applicationState
                 // why: a locked app takes the player off its screen, and the window must go on
                 away = if (app == UIApplicationState.UIApplicationStateActive) 0 else away + 1

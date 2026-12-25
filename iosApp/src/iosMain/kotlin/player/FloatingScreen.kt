@@ -15,9 +15,11 @@ import kotlinx.cinterop.CPointer
 import kotlinx.cinterop.ExperimentalForeignApi
 import kotlinx.cinterop.IntVar
 import kotlinx.cinterop.ObjCClass
+import kotlinx.cinterop.UByteVar
 import kotlinx.cinterop.alloc
 import kotlinx.cinterop.allocArray
 import kotlinx.cinterop.cstr
+import kotlinx.cinterop.get
 import kotlinx.cinterop.memScoped
 import kotlinx.cinterop.ptr
 import kotlinx.cinterop.readValue
@@ -166,7 +168,7 @@ internal class FloatingScreen(private val handle: CPointer<mpv_handle>) {
                 val sides = allocArray<IntVar>(2)
                 sides[0] = size.first
                 sides[1] = size.second
-                with(render) {
+                val drew = with(render) {
                     draw(
                         MPV_RENDER_PARAM_SW_SIZE to sides,
                         MPV_RENDER_PARAM_SW_FORMAT to "bgr0".cstr.ptr,
@@ -174,6 +176,13 @@ internal class FloatingScreen(private val handle: CPointer<mpv_handle>) {
                         MPV_RENDER_PARAM_SW_POINTER to base,
                     )
                 }
+                if (drawn % 48 == 0) {
+                    val at = base.reinterpret<UByteVar>()
+                    val end = bytes.toInt() * size.second
+                    val seen = (0 until end step 4099).map { at[it].toInt() }
+                    println("frame: $size mean=${seen.average()} most=${seen.max()} status=${output.status} error=${output.error} flush=${output.requiresFlushToResumeDecoding} ready=${output.readyForMoreMediaData}")
+                }
+                drew
             }
         }
         if (!shown) return render.skip()
