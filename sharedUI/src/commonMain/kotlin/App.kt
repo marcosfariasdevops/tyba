@@ -465,7 +465,7 @@ fun App(modifier: Modifier = Modifier, desktop: DesktopUi? = null, lock: AppLock
                     }
                 }
                 // why: its exporter reports through Notices, which the content below provides only further down
-                CompositionLocalProvider(LocalNotices provides notices) { CrashPrompt() }
+                CompositionLocalProvider(LocalNotices provides notices) { CrashPrompt(io) }
 
                 // why: ADR 0013, one filter at the window root so images and the video drawn in Compose are corrected too
                 Box(

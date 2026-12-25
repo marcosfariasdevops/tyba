@@ -17,6 +17,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
@@ -72,7 +73,9 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.SwitchRow
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberTextCopier
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.diagnostics
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import kotlinx.datetime.LocalDateTime
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.format
@@ -100,16 +103,17 @@ private enum class DiagnosticsPart { CRASHES, MEMORY }
 
 /** Settings > About & diagnostics > Diagnostics: crash reports and the memory history, both kept on this device until the user shares them. */
 @Composable
-fun DiagnosticsPage(onClose: () -> Unit) {
+fun DiagnosticsPage(ioDispatcher: CoroutineDispatcher, onClose: () -> Unit) {
     var part by remember { mutableStateOf<DiagnosticsPart?>(null) }
-    val crashes = remember(part) { CrashReports.store?.reports()?.size ?: 0 }
+    // why: keyed on [part], so the count is read again when a page closes; null until the first read
+    val crashes by produceState<Int?>(null, part, ioDispatcher) { value = withContext(ioDispatcher) { CrashReports.store?.reports()?.size ?: 0 } }
     val changes = Diagnostics.memory?.changes?.collectAsStateWithLifecycle()?.value
     val now = remember(changes) { Diagnostics.memory?.entries()?.lastOrNull { it is HistoryEntry.Sample } as HistoryEntry.Sample? }
     FullWindowPage(stringResource(CoreRes.string.diagnostics), onClose) {
         ScrollingText {
             SettingRow(
                 stringResource(SettingsRes.string.crash_reports),
-                if (crashes == 0) stringResource(SettingsRes.string.crash_reports_empty) else stringResource(SettingsRes.string.crash_reports_count, crashes),
+                crashes?.let { if (it == 0) stringResource(SettingsRes.string.crash_reports_empty) else stringResource(SettingsRes.string.crash_reports_count, it) },
                 onClick = { part = DiagnosticsPart.CRASHES },
             ) { OpensIcon() }
             SettingRow(
@@ -121,15 +125,15 @@ fun DiagnosticsPage(onClose: () -> Unit) {
         }
     }
     when (part) {
-        DiagnosticsPart.CRASHES -> CrashReportsPage { part = null }
-        DiagnosticsPart.MEMORY -> MemoryPage { part = null }
+        DiagnosticsPart.CRASHES -> CrashReportsPage(ioDispatcher) { part = null }
+        DiagnosticsPart.MEMORY -> MemoryPage(ioDispatcher) { part = null }
         null -> {}
     }
 }
 
 /** The memory history: what the app holds now, a chart of this run with its markers, the setup, and the report to copy or export. */
 @Composable
-fun MemoryPage(onClose: () -> Unit) {
+fun MemoryPage(ioDispatcher: CoroutineDispatcher, onClose: () -> Unit) {
     val memory = Diagnostics.memory
     val changes = memory?.changes?.collectAsStateWithLifecycle()?.value
     val entries = remember(changes) { memory?.entries().orEmpty() }
@@ -140,8 +144,8 @@ fun MemoryPage(onClose: () -> Unit) {
     val copyText = rememberTextCopier()
     val notices = LocalNotices.current
     val scope = rememberCoroutineScope()
-    val export = rememberExporter()
-    val sharing = rememberFileSharer() != null
+    val export = rememberExporter(ioDispatcher)
+    val sharing = rememberFileSharer(ioDispatcher) != null
     var confirmClear by remember { mutableStateOf(false) }
     var tracking by remember { mutableStateOf(Diagnostics.nativeTrackingRequested) }
     FullWindowPage(stringResource(SettingsRes.string.memory_title), onClose) {
