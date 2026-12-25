@@ -11,6 +11,7 @@ import re
 import ssl
 import struct
 import sys
+import time
 
 MIB = 1024 * 1024
 WHOLE_MIB = 512
@@ -118,6 +119,8 @@ def main():
             self.end_headers()
             for number in range(WHOLE_MIB):
                 self.wfile.write(bytes([number % 256]) * MIB)
+                # why: as fast as a very good phone network; this machine alone would send 100 MiB before iOS heard that it should wait
+                time.sleep(0.01)
 
         def log_message(self, form, *args):
             print(form % args, self.headers.get("Range") if self.headers else "", flush=True)
