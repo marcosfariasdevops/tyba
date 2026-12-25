@@ -117,6 +117,11 @@ class TorrentPlaybackTest {
         playback.media(SECOND).close()
         assertEquals(starts + 1, engine.starts)
     }
+    @Test fun withoutAnEngineNothingAsksToTurnTorrentsOn() = test {
+        val none = testGraph(torrentEngine = null, fileServer = server)
+        assertFailsWith<TorrentsUnavailableException> { none.get<TorrentPlayback>().open("${link.id}/$FIRST") }
+    }
+
 
     @Test fun anEpisodeThatDoesNotFitBesideTheLastOneTakesItsPlace() = test {
         graph.prefs.set(TorrentSpacePref, 150)

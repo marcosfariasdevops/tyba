@@ -36,6 +36,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.torrent.TorrentsOnPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.torrent.TorrentsRoutedOnlyPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.torrent.torrentLink
 import io.gitlab.marcosfariasdev.tyba.sharedui.TestHost
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.torrent.TorrentsUnavailableException
 import io.gitlab.marcosfariasdev.tyba.sharedui.UiTest
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SectionBar
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SeriesRoute
@@ -153,6 +154,16 @@ class TorrentsUiTest : UiTest() {
     @Test fun aFileThatCouldNotBeReadCannotBeAdded() = runComposeUiTest(420, 900) {
         dialog(library(), TorrentRequest.File("big.torrent", null))
         waitFor(hasText("This file is not a torrent, or it is too large"))
+    // why: a device whose library does not load finds that out at the first use of it
+    @Test fun aFileIsNotBlamedForAnEngineThatIsNotThere() = runComposeUiTest(420, 900) {
+        engine.failure = TorrentsUnavailableException()
+        dialog(library(), TorrentRequest.File("tide.torrent", film))
+        waitFor(hasText("tide.torrent"))
+        onNode(hasTestTag("torrent-add")).performClick()
+        waitFor(hasText("This version of Tyba cannot open torrents."))
+        assertTrue(opened.isEmpty())
+    }
+
         onNode(hasTestTag("torrent-add")).assertIsNotEnabled()
     }
 
@@ -251,6 +262,14 @@ class TorrentsUiTest : UiTest() {
         waitFor(hasText("Your history or your library keeps its link. Add it to look for its files."))
         assertEquals(0, engine.starts)
         onNode(hasText("Add torrent")).performClick()
+    @Test fun aDeviceWithoutAnEngineIsNotToldToTurnTorrentsOn() = runComposeUiTest(420, 1200) {
+        val lib = testGraph(torrentEngine = null)
+        runBlocking { lib.get<AddedTorrents>().add(link) }
+        page(lib)
+        waitFor(hasText("This version of Tyba cannot open torrents."))
+        assertTrue(!has(hasText("Torrents are off")))
+    }
+
         waitFor(hasText("Other files"))
     }
 

@@ -208,8 +208,8 @@ class JlibtorrentEngineTest {
         }
     }
 
-    @Test fun aLibraryThatDoesNotLoadIsAFailureLikeAnyOther(): Unit = runBlocking {
-        assertFailsWith<IOException> { JlibtorrentEngine { throw UnsatisfiedLinkError("no library") }.freeBytes(folder.toOkioPath()) }
+    @Test fun aLibraryThatDoesNotLoadIsAnEngineThatIsNotThere(): Unit = runBlocking {
+        assertFailsWith<TorrentsUnavailableException> { JlibtorrentEngine { throw UnsatisfiedLinkError("no library") }.freeBytes(folder.toOkioPath()) }
     }
 
     // why: the system's own message would carry the path into a crash report (ADR 0028)
