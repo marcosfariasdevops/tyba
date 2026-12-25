@@ -145,6 +145,11 @@ jobs:
           TARGET: ${{ matrix.target }}
           CONFIGURATION: ${{ matrix.configuration }}
         run: ./gradlew --console=plain -Pios ":iosApp:link${CONFIGURATION}Framework$TARGET"
+      # why: the image has no Go on its path, and the project's tunnel phase needs it (scripts/ios/tunnel.sh)
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: iosApp/tunnel/go.mod
+          cache: false
       # why: -target needs no scheme, and the project's build phase finds the framework linked above up to date
       - name: xcodebuild
         env:
