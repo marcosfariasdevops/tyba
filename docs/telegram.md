@@ -67,7 +67,7 @@ Settings › Integrations & trackers › Telegram, in `sharedUI`'s `telegram/`. 
 
 - A wide page starts with the QR code, since the phone that scans it is another device; a narrow one starts with the phone number.
 - What the person types lives as long as the page and never enters a saved state, which the system writes to disk. Closing the page gives the sign-in up; switching to another section of the app keeps it.
-- The channel picker lists the account's channels with none chosen. A chosen one has a content type and an audience, and a new choice starts as Automatic and Mixed. The rows' pictures stay in memory, so a channel nobody picked leaves none on the device.
+- The channel picker lists the account's channels with none chosen. A chosen one has a content type, an audience and whether its episodes are put into [series](#series), and a new choice starts as Automatic, Mixed and with series. The rows' pictures stay in memory, so a channel nobody picked leaves none on the device.
 - The choices, with the channels' names, stay on the device through a sign-out or a removed key, for the same account to find them again.
 
 ## Browsing
@@ -95,6 +95,18 @@ A picked channel is a stream of pictures, videos, sounds and files, so its page 
 - A CBZ is a chapter in a channel of any type ([comic files](reader.md#comic-model)).
 - In a channel of comics the pictures of an album are a chapter, as sensitive as any of them: the comic reader opens it and a download saves its pages, both with the whole pictures. A search that finds one of its messages finds the chapter.
 - A channel that is private now, or that the account left, says so with the way to Downloads.
+
+## Series
+
+Telegram knows no series, so `TelegramWorks` puts the videos and comic files of a picked channel together by their names, as the generic `WorkSource` ([sources](extensions.md#built-in-sources)). A series found so is a [series](library.md) like any other: its progress, Continue, following, tracking and downloads need nothing of their own.
+
+- `entryNameOf` reads the title, the season or volume and the number from the file's name, then from the caption: `S02E05`, `2x05`, `Episode 5`, `Temporada 2 Episódio 5`, `EP05`, a hashtag, `Vol. 2 Ch. 14`. A name with no number is no entry, and the message stays in the lists by date, which keep every message either way.
+- The channel's own title stands for a title the name does not say. Case and punctuation do not tell two titles apart.
+- A comic's volumes are the sections of its series, and a file that is a whole volume is an entry apart from the chapters.
+- Messages with the same season and number are versions of one entry, told apart by how good they are.
+- Only what was read can be grouped. Opening the series reads the newest 1,000 messages with a video or a file, and *Read older messages* as many again; how far the person went is kept with the choice of the channel, so the next run reads that far. The page says until which day it was read, and that something may be missing, until there is nothing older. A reading that was cut short goes on to where it was going. What was read stays in memory only.
+- A series is as sensitive as its most sensitive entry.
+- It is on for each channel shown as Automatic, Video or Comics, and the *Series* chip beside the channel turns it off.
 
 ## Following
 

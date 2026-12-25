@@ -155,6 +155,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.Mosaic
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.OnScrim
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.RemotePlaylistRoute
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SearchSpec
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.SeriesRoute
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SetUpNotice
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Sizes
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Spacing
@@ -214,6 +215,7 @@ import io.gitlab.marcosfariasdev.tyba.uicore.resources.channel_load_more
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.channel_playlist_count
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.channel_tab_empty
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.error_try_again
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.feed_kind_series
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.feed_view
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.filter_no_match
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.hidden_channels_hide
@@ -279,7 +281,10 @@ fun ChannelScreen(route: ChannelRoute, onPlay: (PlayItem) -> Unit, onView: (Medi
     // why: the section picked before the header came, or before the process died, still counts
     var section by rememberSaveable(route.source, route.creatorId) { mutableStateOf<String?>(null) }
     val showsMedia = info?.media != null && if (section == null) info.media == MediaPlace.FIRST else section == MEDIA_SECTION
-    val body = rememberChannelBody(viewModel.holder, state.local, route.source, route.creatorId, route.name, route.avatar, info, prefs, find, open = !showsMedia)
+    val works by viewModel.works.state.collectAsStateWithLifecycle()
+    val showsWorks = section == WORKS_SECTION && works.works != null
+    SideEffect(showsWorks) { if (showsWorks) viewModel.works.start() }
+    val body = rememberChannelBody(viewModel.holder, state.local, route.source, route.creatorId, route.name, route.avatar, info, prefs, find, open = !showsMedia && !showsWorks)
     val remote = body.remote
     val media by viewModel.media.state.collectAsStateWithLifecycle()
     SideEffect(showsMedia) { if (showsMedia) viewModel.media.start() }
@@ -288,13 +293,16 @@ fun ChannelScreen(route: ChannelRoute, onPlay: (PlayItem) -> Unit, onView: (Medi
 
     val tabs = body.state
     val refreshing = when {
+        showsWorks -> works.loading && !works.loadingOlder && works.works?.readBackToMillis != null
         showsMedia -> media.loading && !media.loadingMore && media.posts != null
         remote -> tabs?.loading == true && tabs.loadingMore.not()
         else -> state.refreshingLocal
     }
     // why: a channel with its own tabs refetches the open tab; one that shows the stored feed refreshes its subscription, which a channel not subscribed to has none of
     val refresh: () -> Unit = {
-        if (showsMedia) {
+        if (showsWorks) {
+            viewModel.works.refresh()
+        } else if (showsMedia) {
             viewModel.media.refresh()
         } else if (remote) {
             body.holder.refresh()
@@ -371,12 +379,29 @@ fun ChannelScreen(route: ChannelRoute, onPlay: (PlayItem) -> Unit, onView: (Medi
         find,
         ChannelMediaEvents(viewModel.menu, viewModel.links, onPlay, { post, piece -> onView(MediaViewing(route.source, CreatorRef(route.creatorId, name, avatar), viewModel.media, post.id, piece.id, find?.text.orEmpty())) }, mediaLayout::set, nav::openDownloads, { viewModel.setSfw(false) }),
     )
+    val worksView = rememberWorksView(route.source, route.creatorId, works, gate, find, ChannelWorksEvents(viewModel.works::refresh, { viewModel.works.readOlder() }, { nav.openSeries(SeriesRoute(route.source, it.id, it.title, it.poster)) }) { viewModel.setSfw(false) })
     val uploads = DetailContents(
         stringResource(SubscriptionsRes.string.channel_uploads),
-        { if (showsMedia) mediaGridLayout(it) else channelLayout(density, it, body) },
-        { layout, _ -> if (showsMedia) channelMedia(mediaView, layout) else channelBody(body, layout, layout.width, items, onPlay, onOpenPlaylist, ownTabs = false) },
-        channelSections(body, showsMedia) { section = it },
-        loading = if (showsMedia) media.posts == null && media.error == null else body.loading,
+        { w ->
+            when {
+                showsWorks -> worksGridLayout(w)
+                showsMedia -> mediaGridLayout(w)
+                else -> channelLayout(density, w, body)
+            }
+        },
+        { layout, _ ->
+            when {
+                showsWorks -> channelWorks(worksView, layout)
+                showsMedia -> channelMedia(mediaView, layout)
+                else -> channelBody(body, layout, layout.width, items, onPlay, onOpenPlaylist, ownTabs = false)
+            }
+        },
+        channelSections(body, own = if (showsWorks) WORKS_SECTION else MEDIA_SECTION.takeIf { showsMedia }, works = works.works != null) { section = it },
+        loading = when {
+            showsWorks -> works.loading && works.works?.readBackToMillis == null
+            showsMedia -> media.posts == null && media.error == null
+            else -> body.loading
+        },
         search = DetailSearch(
             query,
             DetailAction(searchLabel, Icons.Default.Search) {
@@ -384,8 +409,8 @@ fun ChannelScreen(route: ChannelRoute, onPlay: (PlayItem) -> Unit, onView: (Medi
                 viewModel.search("")
             },
         ),
-        // why: the media has its own two layouts, in its own row
-        overflow = if (showsMedia) emptyList() else listOf(DetailAction(stringResource(CoreRes.string.feed_view), viewIcon(density)) { viewing = true }),
+        // why: the media has its own two layouts, in its own row, and the series are always covers
+        overflow = if (showsMedia || showsWorks) emptyList() else listOf(DetailAction(stringResource(CoreRes.string.feed_view), viewIcon(density)) { viewing = true }),
     )
     val close: () -> Unit = { viewModel.search(null) }
     BackHandler(enabled = query != null, onBack = close)
@@ -398,7 +423,7 @@ fun ChannelScreen(route: ChannelRoute, onPlay: (PlayItem) -> Unit, onView: (Medi
             "channel",
             onSfwOff = { viewModel.setSfw(false) },
             bar = { bar ->
-                val view: @Composable () -> Unit = { if (bar.beside && !showsMedia) ViewAction(LayoutScreen.CHANNEL, density, width, viewModel::setDensity) }
+                val view: @Composable () -> Unit = { if (bar.beside && !showsMedia && !showsWorks) ViewAction(LayoutScreen.CHANNEL, density, width, viewModel::setDensity) }
                 if (query != null) {
                     AppBar(searchLabel, onBack = close, search = channelSearch(query, viewModel::search, searchLabel, focusing) { focusing = false }, container = bar.container) { view() }
                 } else {
@@ -411,7 +436,13 @@ fun ChannelScreen(route: ChannelRoute, onPlay: (PlayItem) -> Unit, onView: (Medi
                         }
                     }
                 }
-                LoadingBar(if (showsMedia) media.loading else tabs?.loading == true)
+                LoadingBar(
+                    when {
+                        showsWorks -> works.loading
+                        showsMedia -> media.loading
+                        else -> tabs?.loading == true
+                    },
+                )
             },
             // why: a bar that is a field stays, so nothing under it may take the scroll
             barScroll = scroll.takeIf { query == null },
@@ -475,18 +506,20 @@ private fun channelSearch(query: String, onQuery: (String) -> Unit, hint: String
 }
 
 private const val MEDIA_SECTION = "MEDIA"
+private const val WORKS_SECTION = "WORKS"
 
-/** [b]'s tabs from its source as the channel page's own, after its media where it has that list; null while they are unknown and for the stored feed, which is one list. */
+/** [b]'s tabs from its source as the channel page's own, after its media and with its series among them where it has those lists; [own] is the one of these two that shows. Null while they are unknown and for the stored feed, which is one list. */
 @Composable
-private fun channelSections(b: ChannelBody, showsMedia: Boolean, onSection: (String) -> Unit): DetailSections? {
+private fun channelSections(b: ChannelBody, own: String?, works: Boolean, onSection: (String) -> Unit): DetailSections? {
     if (!b.remote) return null
     val media = b.info?.media != null
     // why: the uploads list is not open while the media shows, so its tabs are the header's
     val tabs = b.tabs.ifEmpty { b.info?.tabs.orEmpty() }
-    val own = if (media) listOf(DetailSection(MEDIA_SECTION, stringResource(SubscriptionsRes.string.channel_media))) else emptyList()
+    val first = if (media) listOf(DetailSection(MEDIA_SECTION, stringResource(SubscriptionsRes.string.channel_media))) else emptyList()
     // why: such a source puts sounds and books in its one list too
     val uploads = tabs.map { DetailSection(it.name, if (media && it == CreatorTab.VIDEOS) stringResource(SubscriptionsRes.string.channel_uploads) else it.label()) }
-    return DetailSections(own + uploads, if (showsMedia) MEDIA_SECTION else b.tab?.name ?: tabs.firstOrNull()?.name.orEmpty()) { key ->
+    val series = if (works) listOf(DetailSection(WORKS_SECTION, stringResource(CoreRes.string.feed_kind_series))) else emptyList()
+    return DetailSections(first + uploads.take(1) + series + uploads.drop(1), own ?: b.tab?.name ?: tabs.firstOrNull()?.name.orEmpty()) { key ->
         onSection(key)
         tabs.firstOrNull { it.name == key }?.let(b.select)
     }

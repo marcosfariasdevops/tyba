@@ -12,6 +12,7 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.Series
 import io.gitlab.marcosfariasdev.tyba.extensionapi.normalizedExternalIds
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.LOCAL_SOURCE
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.channels.MediaSource
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.channels.WorkSource
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.ResolvedMedia
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
@@ -88,6 +89,9 @@ public interface BuiltInSources {
 
     /** The pictures, videos, sounds and files its creators publish, in one list; null when it has no such list. */
     public val media: MediaSource? get() = null
+
+    /** The works it finds among what its creators publish; null when it has none, or says itself what belongs to a work. */
+    public val works: WorkSource? get() = null
 }
 
 /** The registered [BuiltInSources], by id. */
@@ -113,6 +117,9 @@ public class BuiltInSourceRegistry internal constructor(
 
     /** See [BuiltInSources.media]. */
     internal fun media(source: String): MediaSource? = byId[parseSourceKey(source).first]?.media
+
+    /** See [BuiltInSources.works]. */
+    internal fun works(source: String): WorkSource? = byId[parseSourceKey(source).first]?.works
 
     /** The creators chosen in each source that has any ([MediaSource.creators]), by its id. */
     internal val mediaCreators: Flow<Map<String, List<CreatorRef>>>

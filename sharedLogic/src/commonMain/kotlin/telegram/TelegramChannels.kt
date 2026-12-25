@@ -24,9 +24,21 @@ public data class TelegramChannelDetails(val subscribers: Int?, val photo: ByteS
 /** What a picked channel's files are shown as; [AUTOMATIC] goes by each file. */
 public enum class TelegramContent { AUTOMATIC, VIDEO, MUSIC, AUDIOBOOK, BOOK, COMICS }
 
+/** Whether a channel shown so may have episodes or chapters to put into series. */
+public val TelegramContent.hasSeries: Boolean get() = this == TelegramContent.AUTOMATIC || this == TelegramContent.VIDEO || this == TelegramContent.COMICS
+
 /** A channel the person picked. Its [audience] says how the content limits treat it (ADR 0029). */
 @Serializable
-public data class TelegramPick(val id: Long, val title: String, val content: TelegramContent = TelegramContent.AUTOMATIC, val audience: Audience = Audience.MIXED) {
+public data class TelegramPick(
+    val id: Long,
+    val title: String,
+    val content: TelegramContent = TelegramContent.AUTOMATIC,
+    val audience: Audience = Audience.MIXED,
+    /** Its episodes and chapters are put into series by their names. */
+    val series: Boolean = true,
+    /** The oldest message that the person had read for the series; null until they ask for older ones. */
+    val readTo: Long? = null,
+) {
     override fun toString(): String = "TelegramPick"
 }
 

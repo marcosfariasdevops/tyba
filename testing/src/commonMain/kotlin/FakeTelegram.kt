@@ -40,6 +40,9 @@ public class FakeTelegram(public val account: TelegramAccount = TelegramAccount(
     /** The files of the messages: by channel, message and [TelegramMediaFile.id]. */
     @Volatile public var files: Map<Triple<Long, Long, Long>, FakeTelegramFile> = emptyMap()
 
+    /** How many more lists of messages it answers before the connection fails; null for all. */
+    @Volatile public var listsLeft: Int? = null
+
     /** How often the media kept on the device was cut. */
     public val trims: MutableStateFlow<Int> = MutableStateFlow(0)
 
@@ -139,7 +142,7 @@ public class FakeTelegramClient(private val telegram: FakeTelegram) : TelegramCl
         return details?.let { if (picture) it else it.copy(photo = null) } ?: throw TelegramException(TelegramRefusal.Channel)
     }
 
-    override suspend fun media(channel: Long, kind: TelegramMediaKind, query: String, before: Long?, limit: Int): List<TelegramMedia> = inside(channel)
+    override suspend fun media(channel: Long, kind: TelegramMediaKind, query: String, before: Long?, limit: Int): List<TelegramMedia> = list(channel)
         .filter { it.kind == kind && (before == null || it.message < before) && (query in it.caption || query in it.fileName || query in it.title) }
         .sortedByDescending { it.message }
         .take(limit)
@@ -155,6 +158,11 @@ public class FakeTelegramClient(private val telegram: FakeTelegram) : TelegramCl
     }
 
     override suspend fun picture(channel: Long, message: Long?, whole: Boolean): ByteString? = inside(channel).let { all -> (if (whole) telegram.wholePicture else telegram.picture).takeIf { message == null || all.any { it.message == message && it.hasPicture } } }
+
+    private suspend fun list(channel: Long): List<TelegramMedia> {
+        telegram.listsLeft?.let { if (it > 0) telegram.listsLeft = it - 1 else throw TelegramException(TelegramRefusal.NoAnswer) }
+        return inside(channel)
+    }
 
     private suspend fun inside(channel: Long): List<TelegramMedia> {
         askSignedIn()

@@ -2,6 +2,7 @@ package io.gitlab.marcosfariasdev.tyba.sharedlogic.telegram
 
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Audience
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Capability
+import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentRating
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Creator
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Detail
@@ -10,8 +11,10 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.Item
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Page
 import io.gitlab.marcosfariasdev.tyba.extensionapi.PageImage
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Pages
+import io.gitlab.marcosfariasdev.tyba.extensionapi.Series
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.channels.ChannelClosed
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.channels.MediaSource
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.channels.WorkSource
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.BrowseSource
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.BuiltInFailure
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.BuiltInSources
@@ -86,8 +89,11 @@ public class TelegramSources(
     scope: CoroutineScope,
     /** [IoDispatcher][io.gitlab.marcosfariasdev.tyba.sharedlogic.core.IoDispatcher]. */
     ioDispatcher: CoroutineDispatcher,
+    /** [Clock][io.gitlab.marcosfariasdev.tyba.sharedlogic.core.Clock]. */
+    clock: () -> Long,
 ) : BuiltInSources {
     private val files = TelegramFiles(telegram, scope, ioDispatcher)
+    private val telegramWorks = TelegramWorks(telegram, ioDispatcher, clock)
     private val playback = server?.let { TelegramPlayback(files, it, scope) }
 
     override val id: String = TELEGRAM_SOURCE
@@ -112,15 +118,19 @@ public class TelegramSources(
     }
 
     /** A video or a sound; a book is opened by its reader. */
-    override suspend fun play(itemId: String): ResolvedMedia? = playback?.let { TelegramRuntime(telegram, telegram.picks.first(), null).play(itemId, it) }
+    override suspend fun play(itemId: String): ResolvedMedia? = playback?.let { runtime(null).play(itemId, it) }
 
-    override suspend fun file(itemId: String, height: Int?, audioOnly: Boolean): SourceFile? = TelegramRuntime(telegram, telegram.picks.first(), null).file(itemId, height, audioOnly, files)
+    override suspend fun file(itemId: String, height: Int?, audioOnly: Boolean): SourceFile? = runtime(null).file(itemId, height, audioOnly, files)
 
     override suspend fun picture(url: String): ByteString? = if (isTelegramPicture(url)) telegram.picture(url) ?: throw TelegramGoneException("This picture is not there any more") else null
 
     override val media: MediaSource = TelegramChannelMedia(telegram)
 
-    override suspend fun open(sourceId: String?): ExtensionRuntime = TelegramRuntime(telegram, telegram.picks.first(), sourceId)
+    override val works: WorkSource get() = telegramWorks
+
+    override suspend fun open(sourceId: String?): ExtensionRuntime = runtime(sourceId)
+
+    private suspend fun runtime(sourceId: String?) = TelegramRuntime(telegram, telegram.picks.first(), telegramWorks, sourceId)
 }
 
 /** What a channel that forbids saving gives in place of a chapter to save. */
@@ -131,7 +141,7 @@ private class Forbidden(override val detail: Detail) : SourceFile {
     override suspend fun save(into: Path, onProgress: (done: Long) -> Unit) = throw IOException("This Telegram channel forbids saving")
 }
 
-private class TelegramRuntime(private val telegram: Telegram, private val picks: List<TelegramPick>, override val sourceId: String?) : ExtensionRuntime {
+private class TelegramRuntime(private val telegram: Telegram, private val picks: List<TelegramPick>, private val works: TelegramWorks, override val sourceId: String?) : ExtensionRuntime {
     private fun chosen(channel: String?): TelegramPick = picks.chosen(channel)
 
     override suspend fun search(query: String, cursor: String?): Page<Item> = chosen(sourceId).let { mixed(it, OPENED, query.trim(), cursor) }
@@ -157,6 +167,12 @@ private class TelegramRuntime(private val telegram: Telegram, private val picks:
         if (media.kind != TelegramMediaKind.PICTURE) return media.detail(pick)
         return Detail(album(pick, media).chapter(pick) ?: media.toItem(pick), description = media.caption.ifBlank { null })
     }
+
+    override suspend fun hasSeries(): Boolean = picks.any { it.series }
+
+    override suspend fun series(id: String, languages: List<String>?): Series = works.series(id)
+
+    override suspend fun section(seriesId: String, sectionId: String, cursor: String?, languages: List<String>?, seriesRating: ContentRating?): Page<Item> = Page(works.section(seriesId, sectionId))
 
     override suspend fun hasPages(): Boolean = picks.any { it.content == TelegramContent.COMICS }
 
@@ -230,7 +246,7 @@ private fun messageOf(itemId: String): Pair<Long, Long>? {
     return if (parts.size == 2) parts[0] to parts[1] else null
 }
 
-private fun link(channel: Long) = "https://t.me/c/${-channel - CHANNEL_LINK_OFFSET}"
+internal fun link(channel: Long) = "https://t.me/c/${-channel - CHANNEL_LINK_OFFSET}"
 
 /** What stands for the small picture of [message], or for the [whole] one, or for the picture of [channel] without one, in an item: the image loader asks [Telegram.picture] for it. */
 internal fun pictureUrl(channel: Long, message: Long?, whole: Boolean = false): String = PICTURE_SCHEME + channel + message?.let { "/$it" }.orEmpty() + if (whole) WHOLE else ""
@@ -293,6 +309,7 @@ internal fun TelegramMedia.toItem(pick: TelegramPick): Item {
         publishedAtMillis = publishedAtMillis,
         contentRating = if (sensitive) maxOf(rating, effectiveRating(null, Audience.ADULT)) else rating,
         unavailable = if (type == null) unopenable else null,
+        entry = entryIn(pick, type),
     )
 }
 

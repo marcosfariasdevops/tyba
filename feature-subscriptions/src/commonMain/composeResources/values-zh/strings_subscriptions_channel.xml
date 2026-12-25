@@ -38,4 +38,6 @@
     <plurals name="channel_media_items">
         <item quantity="other">%1$d 项</item>
     </plurals>
+    <string name="channel_works_empty">尚未找到剧集</string>
+    <string name="channel_works_empty_hint">剧集按名称归类，例如“S01E02”。</string>
 </resources>

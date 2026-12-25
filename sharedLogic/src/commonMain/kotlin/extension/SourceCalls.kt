@@ -11,6 +11,7 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.LocalizedText
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Series
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Streams
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.channels.MediaSource
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.channels.WorkSource
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.CacheEntry
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.CacheWindow
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.Cached
@@ -76,6 +77,9 @@ public class SourceCalls internal constructor(
 
     /** See [BuiltInSources.media]; null for an extension. */
     internal fun media(source: String): MediaSource? = if (isBuiltInSource(source)) builtIns.media(source) else null
+
+    /** See [BuiltInSources.works]; null for an extension. */
+    internal fun works(source: String): WorkSource? = if (isBuiltInSource(source)) builtIns.works(source) else null
 
     /**
      * [rt], opened for [source] (under [sourceId]), with the host's text picking (ADR 0026): raw results are seeded into the variant cache and

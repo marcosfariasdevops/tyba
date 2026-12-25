@@ -122,4 +122,8 @@
     <string name="series_organize_other">其他</string>
     <string name="series_organize_replace_title">删除你自己的分组？</string>
     <string name="series_organize_replace_body">将删除你为此系列创建的分组。条目和你的进度会保留。</string>
+    <string name="series_read_back">已读取到 %1$s。更早的剧集可能缺失。</string>
+    <string name="series_read_back_chapters">已读取到 %1$s。更早的章节可能缺失。</string>
+    <string name="series_read_older">读取更早的消息</string>
+    <string name="series_reading_older">正在读取更早的消息</string>
 </resources>

@@ -15,13 +15,13 @@ export function telegram(H) {
   const line = (s, c = "outlineVariant") => {
     s.strokes = [{ strokeColor: H.hex(c), strokeOpacity: 1, strokeWidth: 1, strokeAlignment: "inner", strokeStyle: "solid" }];
   };
-  const tabs = (p, y, W, a, x0) => {
+  const tabs = (p, y, W, a, x0, sel = 0) => {
     const t = H.box(p, "tabs", 0, y, W, 48, null);
     let x = x0;
     a.forEach((l, i) => {
       const w = Math.round(l.length * 7.6) + 28;
-      H.text(t, l, x, 14, 14, 600, i ? "onSurfaceVariant" : "primary", { w, lh: 20, align: "center" });
-      if (!i) H.rect(t, "indicator", x + 14, 45, w - 28, 3, "primary", [3, 3, 0, 0]);
+      H.text(t, l, x, 14, 14, 600, i === sel ? "primary" : "onSurfaceVariant", { w, lh: 20, align: "center" });
+      if (i === sel) H.rect(t, "indicator", x + 14, 45, w - 28, 3, "primary", [3, 3, 0, 0]);
       x += w;
     });
     H.rect(t, "divider", 0, 47, W, 1, "outlineVariant");
@@ -84,9 +84,9 @@ export function telegram(H) {
   const ring = (a, w) => {
     a.strokes = [{ strokeColor: H.hex("surface"), strokeOpacity: 1, strokeWidth: w, strokeAlignment: "outer", strokeStyle: "solid" }];
   };
-  const channel = (name, x) => {
+  const channel = (name, x, sel) => {
     const [f, m] = H.main(name, x, 0, 2, "#199a78");
-    tabs(m, 56, 824, ["Media", "Videos", "Series", "Books"], 10);
+    tabs(m, 56, 824, ["Media", "Videos", "Series", "Books"], 10, sel);
     const s = H.pane(f, "supporting pane");
     H.fade(s, 344, 220, "#199a78");
     ring(H.rect(s, "avatar", 116, 40, 112, 112, P[8], 56), 6);
@@ -108,7 +108,7 @@ export function telegram(H) {
     ]);
     return m;
   };
-  const phoneChannel = (name, x) => {
+  const phoneChannel = (name, x, sel) => {
     const f = H.sc(name, x, 900);
     H.fade(f, 390, 240, "#199a78");
     H.icon(f, "back", 16, 20, 24, "onSurface");
@@ -118,7 +118,7 @@ export function telegram(H) {
     H.text(f, META, 96, 96, 12, 400, "onSurfaceVariant", { lh: 16 });
     H.btn(f, "Following", 16, 140, 302, 48, "secondaryContainer", "onSecondaryContainer", "check");
     H.ib(f, "bell", 326, 140, "surfaceContainerHigh");
-    tabs(f, 196, 390, ["Media", "Videos", "Series", "Books", "About"], 2);
+    tabs(f, 196, 390, ["Media", "Videos", "Series", "Books", "About"], 2, sel);
     return f;
   };
   // Grid or timeline, and the order
@@ -418,8 +418,8 @@ export function telegram(H) {
 
   // 7. Choose the channels
   const PICK = [
-    [NAME, "48K subscribers", 8, "Automatic", "Mixed"],
-    ["The Bakery", "210K subscribers", 4, "Video", "General"],
+    [NAME, "48K subscribers", 8, "Automatic", "Mixed", "in"],
+    ["The Bakery", "210K subscribers", 4, "Video", "General", "in"],
     ["Paper Press", "9K subscribers", 7, "Comics", "Mixed"],
     ["Dockside Radio", "31K subscribers", 2],
     ["Fog Signals", "1.2K subscribers", 0],
@@ -436,8 +436,9 @@ export function telegram(H) {
       H.text(c, d[1], 72, 38, 12, 400, "onSurfaceVariant", { lh: 16 });
       H.sw(c, w - 68, 20, on);
       if (on) {
-        const r = H.row(c, "options", phone ? 72 : w - 330, phone ? 72 : 20, 240, 32, true);
+        const r = H.row(c, "options", phone ? 12 : w - 424, phone ? 72 : 20, 334, 32, true);
         if (!phone) r.flex.justifyContent = "end";
+        H.chip(r, "Series", d[5]);
         H.chip(r, d[3], undefined, "down");
         H.chip(r, d[4], undefined, "down");
       }
@@ -716,5 +717,51 @@ export function telegram(H) {
     H.icon(f, "back", 16, 20, 24, "onSurface");
     H.text(f, "Telegram", 56, 18, 22, 600, "onSurface", { lh: 28 });
     withKey(f, 16, 72, 358);
+  }
+
+  // 13. The series that a channel's episodes are put into, and how far back it was read
+  const SHOWS = [
+    ["The Tidewatch Tapes", "4 seasons · 32 episodes", 2],
+    ["Paper Moon Station", "12 episodes", 4],
+    ["Harbor Kitchen", "2 seasons · 19 episodes", 1],
+    ["Salt on the Stairs", "41 chapters", 8],
+    ["The Lamp Keeper", "6 episodes", 9],
+    ["Low Water", "1 season · 8 episodes", 6],
+    ["Rye and Rain", "3 seasons · 24 episodes", 7],
+  ];
+  const show = (p, x, y, w, d) => {
+    const c = H.box(p, "series card/" + d[0], x, y, w, w * 1.5 + 48, null);
+    H.rect(c, "cover", 0, 0, w, w * 1.5, P[d[2]], 12);
+    H.text(c, d[0], 0, w * 1.5 + 8, 14, 600, "onSurface", { w, lh: 20 });
+    H.text(c, d[1], 0, w * 1.5 + 28, 12, 400, "onSurfaceVariant", { w, lh: 16 });
+  };
+  const reach = (p, x, y, w, phone) => {
+    const c = H.box(p, "how far it was read", x, y, w, phone ? 104 : 56, "surfaceContainer", 16);
+    H.icon(c, "clock", 16, 16, 24, "onSurfaceVariant");
+    H.text(c, "Read back to March 12, 2024. Older episodes may be missing.", 56, phone ? 12 : 18, 14, 400, "onSurface", { w: phone ? w - 72 : 440, lh: 20 });
+    H.btn(c, "Read older messages", phone ? 40 : w - 188, phone ? 56 : 8, 180, 40, null, "primary");
+  };
+  {
+    const m = channel("Telegram series · expanded", 27200, 2);
+    H.tools(m, 816, 20, ["search"]);
+    reach(m, 24, 124, 776);
+    SHOWS.forEach((d, i) => show(m, 24 + (i % 5) * 158.4, 200 + Math.floor(i / 5) * 288, 142.4, d));
+  }
+  {
+    const f = phoneChannel("Telegram series · compact", 27200, 2);
+    reach(f, 16, 260, 358, true);
+    SHOWS.slice(0, 4).forEach((d, i) => show(f, 16 + (i % 2) * 187, 380 + Math.floor(i / 2) * 320, 171, d));
+    H.nav(f, true, 2);
+  }
+  {
+    const f = H.box(null, "Telegram series, one of them · expanded", 28560, 0, 1176, 400, "surface");
+    H.tools(f, 1160, 20, ["search", "sort", "more"]);
+    H.icon(f, "back", 24, 20, 24, "onSurface");
+    reach(f, 24, 72, 1128);
+    H.text(f, "Season 2", 24, 156, 22, 600, "onSurface", { lh: 28 });
+    H.text(f, "Episodes 3–8 · 1 of 6 watched", 24, 188, 14, 400, "onSurfaceVariant", { lh: 20 });
+    ["3. Someone else's voice", "4. The harbor master", "5. Under the pier", "6. The last cassette"].forEach((t, i) =>
+      H.card(f, 24 + i * 286, 220, 270, 1.7778, P[(i * 3 + 2) % 10], t, i ? "1080p" : "1080p · 2 versions", { dur: "24:00" }),
+    );
   }
 }

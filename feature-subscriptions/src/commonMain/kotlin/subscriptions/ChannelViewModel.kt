@@ -16,6 +16,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.channels.ChannelMedia
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.channels.ChannelRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.channels.ChannelTabs
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.channels.ChannelUploads
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.channels.ChannelWorks
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.channels.uploads
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Group
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.SubKey
@@ -171,6 +172,9 @@ class ChannelViewModel(
 
     /** The channel's pictures, videos, sounds and files, where [ChannelInfo.media] says that its source lists them. */
     val media: ChannelMedia = channels.media(viewModelScope, source, creatorId)
+
+    /** The series found among what the channel published, where its source puts them together by their names. */
+    val works: ChannelWorks = channels.works(viewModelScope, source, creatorId)
 
     private val queryFlow = handle.getMutableStateFlow<String?>(QUERY, null)
 

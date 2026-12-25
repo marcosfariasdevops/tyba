@@ -7,6 +7,8 @@ import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertIsNotSelected
+import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasTestTag
@@ -99,6 +101,9 @@ class TelegramScreenTest : UiTest() {
         onNodeWithTag("telegram-audience-${bakeryChannel.id}").performClick()
         onNodeWithText(str(Res.string.telegram_audience_adult)).performClick()
         waitUntil(timeoutMillis = 10_000) { runBlocking { graph.prefs.prefValue(TelegramPicksPref) }?.channels?.singleOrNull()?.audience == Audience.ADULT }
+        onNodeWithTag("telegram-series-${bakeryChannel.id}").assertIsSelected().performClick()
+        waitUntil(timeoutMillis = 10_000) { runBlocking { graph.prefs.prefValue(TelegramPicksPref) }?.channels?.singleOrNull()?.series == false }
+        onNodeWithTag("telegram-series-${bakeryChannel.id}").assertIsNotSelected()
     }
 
     @Test fun aWidePageBeginsWithTheQrCode() = runComposeUiTest(1300, 900) {

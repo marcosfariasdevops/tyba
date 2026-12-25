@@ -169,7 +169,7 @@ class TelegramSourcesTest {
     @Test fun aChannelPageWithNoAnswerFailsInsteadOfWaitingForever() = signedIn {
         server.answers = false
         val short = Telegram(graph.prefs, graph.network, graph.scope, graph.get(IoDispatcher), TelegramHost(server, folder) { TelegramDevice("Test", "Test", "1") }, null, answerWait = 50.milliseconds)
-        assertEquals(TelegramRefusal.NoAnswer, assertFailsWith<TelegramException> { TelegramSources(short, null, graph.scope, graph.get(IoDispatcher)).open(null).creator(HARBOR.toString()) }.refusal)
+        assertEquals(TelegramRefusal.NoAnswer, assertFailsWith<TelegramException> { TelegramSources(short, null, graph.scope, graph.get(IoDispatcher), graph.clock).open(null).creator(HARBOR.toString()) }.refusal)
     }
 
     @Test fun nothingAChannelListsIsStoredForLaterOrForAnotherDevice() = signedIn(harbor, TelegramPick(PRESS, "Paper Press")) {
