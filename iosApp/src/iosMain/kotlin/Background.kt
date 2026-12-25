@@ -18,6 +18,9 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncOnPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.updates.BackgroundCheck
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.updates.BackgroundCheckPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.updates.BackgroundRefreshPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.updates.RefreshRequests
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.updates.keepAsked
+import io.gitlab.marcosfariasdev.tyba.sharedui.updates.SystemRefresh
 import kotlinx.cinterop.ExperimentalForeignApi
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.MainScope
@@ -41,11 +44,14 @@ import platform.BackgroundTasks.BGTaskScheduler
 import platform.Foundation.NSDate
 import platform.Foundation.dateWithTimeIntervalSinceNow
 import platform.UIKit.UIApplication
+import platform.UIKit.UIApplicationBackgroundRefreshStatusDidChangeNotification
 import platform.UIKit.UIApplicationDidBecomeActiveNotification
 import platform.UIKit.UIApplicationState
 import platform.UIKit.UIApplicationWillResignActiveNotification
+import platform.UIKit.UIBackgroundRefreshStatus
 import platform.UIKit.UIDevice
 import platform.UIKit.UIDeviceBatteryState
+import platform.UIKit.UIDeviceBatteryStateDidChangeNotification
 import platform.darwin.dispatch_async
 import platform.darwin.dispatch_get_main_queue
 import kotlin.coroutines.resume
@@ -57,7 +63,7 @@ private const val PROCESSING = "io.gitlab.marcosfariasdev.tyba.processing"
 private const val REFRESH = "io.gitlab.marcosfariasdev.tyba.refresh"
 private const val MILLIS = 1_000
 private const val NETWORK_WAIT_MILLIS = 2_000L
-private const val ENDING_MILLIS = 3_000L
+private const val ENDING_MILLIS = 2_000L
 private const val SECONDS_PER_MINUTE = 60.0
 
 /** What the downloads hand to iOS now. */
@@ -139,29 +145,54 @@ internal fun transfersDelivered(): Unit = dispatch_async(dispatch_get_main_queue
     onDelivered = {}
 }
 
-/** Keeps a refresh asked for while background refresh is on. One that waits already keeps its time, or each start of the app would put it off. */
-internal fun CoroutineScope.keepRefreshing(prefs: PrefStore) = launch {
-    var first = true
-    combine(prefs.pref(BackgroundRefreshPref), prefs.pref(BackgroundCheckPref)) { on, every -> every.takeIf { on } }.distinctUntilChanged().collect { every ->
-        if (every == null) {
-            BGTaskScheduler.sharedScheduler.cancelTaskRequestWithIdentifier(REFRESH)
-        } else if (!first || !isRefreshAsked()) {
-            askForRefresh(every)
-        }
-        first = false
+/** The refresh that iOS keeps for the app. It refuses one where the app is a guest in another one, or the person allows none. */
+private object Refreshes : RefreshRequests {
+    override suspend fun isWaiting(): Boolean = suspendCancellableCoroutine { answer ->
+        BGTaskScheduler.sharedScheduler.getPendingTaskRequestsWithCompletionHandler { requests -> answer.resume(requests.orEmpty().any { (it as? BGTaskRequest)?.identifier == REFRESH }) }
+    }
+
+    override fun ask(every: BackgroundCheck) {
+        if (!mayRefresh) return
+        BGTaskScheduler.sharedScheduler.submitTaskRequest(
+            BGAppRefreshTaskRequest(REFRESH).apply { setEarliestBeginDate(NSDate.dateWithTimeIntervalSinceNow(every.minutes * SECONDS_PER_MINUTE)) },
+            null,
+        )
+    }
+
+    override fun cancel(): Unit = BGTaskScheduler.sharedScheduler.cancelTaskRequestWithIdentifier(REFRESH)
+}
+
+/** Keeps a refresh asked for while background refresh is on, also once the person allows it in iOS's settings. */
+internal fun CoroutineScope.keepRefreshing(prefs: PrefStore) {
+    val again = MutableStateFlow(0)
+    onEvery(UIApplicationBackgroundRefreshStatusDidChangeNotification) { again.value++ }
+    onEvery(UIApplicationDidBecomeActiveNotification) { again.value++ }
+    launch { Refreshes.keepAsked(combine(prefs.pref(BackgroundRefreshPref), prefs.pref(BackgroundCheckPref)) { on, every -> every.takeIf { on } }.distinctUntilChanged(), again) }
+}
+
+/** Whether iOS lets the app refresh off the screen. */
+internal fun systemRefresh(): SystemRefresh = when {
+    !mayRefresh -> SystemRefresh.UNAVAILABLE
+
+    else -> when (UIApplication.sharedApplication.backgroundRefreshStatus) {
+        UIBackgroundRefreshStatus.UIBackgroundRefreshStatusAvailable -> SystemRefresh.ALLOWED
+
+        // why: a restriction, such as a parent's, is not the person's to lift
+        UIBackgroundRefreshStatus.UIBackgroundRefreshStatusRestricted -> SystemRefresh.UNAVAILABLE
+
+        else -> SystemRefresh.OFF
     }
 }
 
-private suspend fun isRefreshAsked(): Boolean = suspendCancellableCoroutine { answer ->
-    BGTaskScheduler.sharedScheduler.getPendingTaskRequestsWithCompletionHandler { requests -> answer.resume(requests.orEmpty().any { (it as? BGTaskRequest)?.identifier == REFRESH }) }
-}
-
-private fun askForRefresh(every: BackgroundCheck) {
-    if (!mayRefresh) return
-    BGTaskScheduler.sharedScheduler.submitTaskRequest(
-        BGAppRefreshTaskRequest(REFRESH).apply { setEarliestBeginDate(NSDate.dateWithTimeIntervalSinceNow(every.minutes * SECONDS_PER_MINUTE)) },
-        null,
-    )
+/** Keeps [DeviceState.onBattery] as iOS sees the battery. */
+internal fun followBattery(device: DeviceState) {
+    UIDevice.currentDevice.setBatteryMonitoringEnabled(true)
+    fun read() {
+        val state = UIDevice.currentDevice.batteryState
+        device.onBattery.value = state != UIDeviceBatteryState.UIDeviceBatteryStateCharging && state != UIDeviceBatteryState.UIDeviceBatteryStateFull
+    }
+    read()
+    onEvery(UIDeviceBatteryStateDidChangeNotification) { read() }
 }
 
 /** One round in the half minute that iOS gives, which posts what it finds ([notifyUploads]). */
@@ -170,29 +201,24 @@ private fun refreshIn(task: BGTask) {
     val koin = KoinPlatform.getKoin()
     val feed = koin.get<FeedRepository>()
     val scope = MainScope()
-    var ended = false
-    fun end(whole: Boolean) {
-        if (!ended) task.setTaskCompletedWithSuccess(whole)
-        ended = true
-        scope.cancel()
-    }
-    scope.launch {
+    val round = scope.launch {
         var whole = false
         try {
             val prefs = koin.get<PrefStore>()
             if (prefs.prefValue(BackgroundRefreshPref)) {
                 // why: before the round, so that one iOS cuts short is followed by another
-                askForRefresh(prefs.prefValue(BackgroundCheckPref))
-                koin.get<DeviceState>().onBattery.value = isOnBattery()
+                Refreshes.ask(prefs.prefValue(BackgroundCheckPref))
                 // why: until iOS says what the network is, it counts as mobile data
                 withTimeoutOrNull(NETWORK_WAIT_MILLIS) { networkKnown.first { it } }
                 val syncs = prefs.prefValue(SyncOnPref) && koin.get<NetworkPolicy>().syncNetworkVerdict().first() != NetworkVerdict.NONE
-                val round = suspend { feed.refresh(RefreshMode.SMART, RefreshTrigger.BACKGROUND) }
-                if (syncs) offScreenSync.during(round) else round()
+                val refresh = suspend { feed.refresh(RefreshMode.SMART, RefreshTrigger.BACKGROUND) }
+                if (syncs) offScreenSync.during(refresh) else refresh()
             }
             whole = true
         } finally {
-            end(whole)
+            // why: iOS may suspend the app from here on, so sync has said its goodbye by now
+            task.setTaskCompletedWithSuccess(whole)
+            scope.cancel()
         }
     }
     task.expirationHandler = {
@@ -200,12 +226,7 @@ private fun refreshIn(task: BGTask) {
         feed.stopRefresh()
         scope.launch {
             delay(ENDING_MILLIS)
-            end(whole = false)
+            round.cancel()
         }
     }
-}
-
-private fun isOnBattery(): Boolean = UIDevice.currentDevice.run {
-    setBatteryMonitoringEnabled(true)
-    batteryState != UIDeviceBatteryState.UIDeviceBatteryStateCharging && batteryState != UIDeviceBatteryState.UIDeviceBatteryStateFull
 }
