@@ -48,7 +48,9 @@ private fun iosOptions(): Map<String, String> {
 /** iOS's half of the player UI, over libmpv inside the app. */
 internal class IosPlayerPlatform(scope: CoroutineScope, network: AppNetwork, proxies: LoopbackProxies) : PlayerPlatform {
     private val mpv = LibMpv(::iosOptions)
-    private val port = BackgroundVideo(mpv)
+
+    /** libmpv as [engine] reaches it. */
+    val port = BackgroundVideo(mpv)
     private val pictures = PictureFrames { mpv.screen?.view }
     private var away = false
 

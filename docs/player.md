@@ -195,14 +195,16 @@ flowchart LR
 
 ## iOS
 
-iOS plays with libmpv inside the app: the static LGPL libraries of MPVKit, which `scripts/ios/libmpv.sh` fetches by hash, called from Kotlin through the C bindings of mpv_kmp.
+iOS plays with libmpv inside the app: the static LGPL libraries of MPVKit, which `scripts/ios/libmpv.sh` fetches by hash, and two filters it compiles, called from Kotlin through the C bindings of mpv_kmp.
 
 - `RoutedMpvEngine` (common, tested on the JVM) holds the desktop engine's rules over `MpvPort`; `LibMpv` is that port, and starts with the first load. Every request goes through a loopback proxy to the app's own client, which checks TLS ([network.md](network.md#one-network-for-the-app)); what cannot be played that way ends in `EngineState.error`.
 - Refused: plain `http`, other schemes, and media of an extension's signed-in session, since there is no `SessionMediaBridge`.
-- FFmpeg there has no `silenceremove` and `dynaudnorm`, so `PlayerEngine.audioFilters` is false and Skip silence and Normalize volume are not offered. There are no seek bar frames, picture-in-picture or saved screenshots, and the media colour correction does not reach the picture.
+- Skip silence and Normalize volume are the desktop's `af` chain by the desktop's rules (`audioFilters`): silence is skipped only in a file without a picture, by its tracks, so a video whose picture is off in the background keeps its time. The position of a sound lags behind its file by the silence that was cut.
+- MPVKit's FFmpeg lacks their filters, `silenceremove` and `dynaudnorm`. `scripts/ios/libmpv.sh` compiles both from the same version's sources, fetched by hash, into `libTybaFilters.a`, with FFmpeg's own `allfilters.c` over a list of the library's filters and these two. Linked first, it takes the place of the library's `allfilters.o`. The build stops when the library is another FFmpeg version or its filter struct has another size.
+- There are no seek bar frames, picture-in-picture or saved screenshots, and the media colour correction does not reach the picture.
 - Picture: `VideoScreen` draws with OpenGL ES through mpv's render API, on its own queue, into one `PictureView` that moves between the places that show the player. VideoToolbox decodes, 10-bit video as 8-bit; dav1d and FFmpeg decode the rest.
 - Background: the picture stops before the app leaves the screen (`BackgroundVideo` turns `vid` off, as iOS ends an app that draws there) and the sound goes on. A call or unplugged headphones pause; the lock screen shows the title, the position and the controls (`PlaybackSession`).
-- `scripts/ios/proof.sh` plays a clip on the simulator in `.github/workflows/ios.yml`, from a file and over HTTPS, and checks that a server with an unsigned certificate is refused.
+- `scripts/ios/proof.sh` plays a clip on the simulator in `.github/workflows/ios.yml`, from a file and over HTTPS, checks that a sound with 30 s of silence ends sooner than that silence is long, with both filters on, and that a server with an unsigned certificate is refused.
 
 ## Readers
 

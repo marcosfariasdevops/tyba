@@ -3,7 +3,9 @@ LIBRARY_SEARCH_PATHS = $(inherited) "$(SRCROOT)/build/libmpv/$(PLATFORM_NAME)"
 // FFmpeg's headers, for Remux.c
 HEADER_SEARCH_PATHS = $(inherited) "$(SRCROOT)/build/libmpv/$(PLATFORM_NAME)/include"
 
-TYBA_MPV_LIBS = -lLibass -lLibavcodec -lLibavdevice -lLibavfilter -lLibavformat -lLibavutil -lLibbluray -lLibcrypto -lLibdav1d -lLibdovi -lLibfreetype -lLibfribidi -lLibharfbuzz -lLibmpv -lLibplacebo -lLibshaderc_combined -lLibssl -lLibswresample -lLibswscale -lLibuavs3d -lLibuchardet -lLibunibreak -lMoltenVK -lgmp -lgnutls -lhogweed -llcms2 -lnettle
+// The filter lookup and the two filters that scripts/ios/libmpv.sh compiles. -force_load takes them in before any library is searched, so the
+// lookup of Libavfilter, whose list lacks the two, is never linked; were it linked too, the build would fail on the duplicate
+TYBA_MPV_LIBS = -force_load "$(SRCROOT)/build/libmpv/$(PLATFORM_NAME)/libTybaFilters.a" -lLibass -lLibavcodec -lLibavdevice -lLibavfilter -lLibavformat -lLibavutil -lLibbluray -lLibcrypto -lLibdav1d -lLibdovi -lLibfreetype -lLibfribidi -lLibharfbuzz -lLibmpv -lLibplacebo -lLibshaderc_combined -lLibssl -lLibswresample -lLibswscale -lLibuavs3d -lLibuchardet -lLibunibreak -lMoltenVK -lgmp -lgnutls -lhogweed -llcms2 -lnettle
 TYBA_MPV_FRAMEWORKS = -framework CoreGraphics -framework CoreText -framework AVFoundation -framework AudioToolbox -framework CoreAudio -framework CoreMedia -framework CoreVideo -framework IOSurface -framework Metal -framework QuartzCore -framework VideoToolbox -framework Security
 TYBA_MPV_SYSTEM = -lxml2 -lz -lbz2 -liconv -lresolv -lexpat -lc++
 

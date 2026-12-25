@@ -1,13 +1,15 @@
 #!/bin/sh
 # Fetches the libmpv the iOS app links (docs/player.md): the static libraries of MPVKit 1.1.1 in their LGPL build (mpv 0.42.0, FFmpeg n9.1)
 # for one Apple SDK. The first build phase of iosApp/Tyba.xcodeproj runs it. Every archive is pinned by its sha256, as MPVKit's Package.swift
-# names it.
-# Downloads are only unpacked, never run. Does nothing when <out dir> already holds this version. Needs curl, unzip and shasum or sha256sum.
+# names it. That FFmpeg was built without the filters behind Skip silence and Normalize volume, so libTybaFilters.a is made here from FFmpeg's own
+# sources.
+# Downloads are unpacked and compiled, never run. Does nothing when <out dir> already holds this version. Needs Xcode, curl, unzip and shasum or
+# sha256sum.
 # Usage: sh scripts/ios/libmpv.sh iphoneos|iphonesimulator <out dir>
 set -eu
 case "${1:-}" in
-    iphoneos) slice=ios-arm64 ;;
-    iphonesimulator) slice=ios-arm64_x86_64-simulator ;;
+    iphoneos) slice=ios-arm64 target=arm64-apple-ios17.0 ;;
+    iphonesimulator) slice=ios-arm64_x86_64-simulator target=arm64-apple-ios17.0-simulator ;;
     *) echo "usage: libmpv.sh iphoneos|iphonesimulator <out dir>" >&2; exit 2 ;;
 esac
 out=${2:?usage: libmpv.sh iphoneos|iphonesimulator <out dir>}
@@ -32,9 +34,9 @@ while read -r sha256 path; do
     case $name in MoltenVK) file=libMoltenVK.a ;; *) file=$name.framework/$name ;; esac
     fetch "$sha256" "https://github.com/mpvkit/$path" "$archive"
     unzip -p "$archive" "$name.xcframework/$slice/$file" > "$out/lib$name.a"
-    # why: iosApp/Tyba/Remux.c calls these three, and FFmpeg's headers name each other by such a folder
+    # why: iosApp/Tyba/Remux.c calls three of these and the filters below need two, and FFmpeg's headers name each other by such a folder
     case $name in
-        Libavcodec | Libavformat | Libavutil)
+        Libavcodec | Libavfilter | Libavformat | Libavutil)
             unzip -qoj "$archive" "$name.xcframework/$slice/$name.framework/Headers/*.h" -d "$out/include/$(echo "$name" | tr L l)"
             ;;
     esac
@@ -69,4 +71,60 @@ ea4f548a230a755e059144657cc9e2ff563c1cdeae03974c38f8b6e1a40303fb libuchardet-bui
 260b538f948e077afc1516b44ae3a4849651ceb4ee501392c54108b748398305 MPVKit/releases/download/1.1.1/Libmpv.xcframework.zip
 LIBS
 : > "$archive"
+
+# The commit of FFmpeg's tag n9.1. silenceremove and dynaudnorm are compiled from there, with FFmpeg's own lookup of a filter by name
+# (allfilters.c) over a list that adds the two to the library's. The app links them ahead of the library (iosApp/Tyba/libmpv.xcconfig), so the
+# linker finds both functions of the library's allfilters.o there and leaves that object out.
+ffmpeg=74e4393595cf2b5857f0da925c4e0dd74ea306e5
+library=$out/libLibavfilter.a
+filters=$out/filters/libavfilter
+rm -rf "$out/filters"
+mkdir -p "$filters"
+
+fail() { echo "libmpv.sh: $1" >&2; exit 1; }
+
+# why: a filter is a struct of FFmpeg's private headers, which may change with any version, so these sources fit no other library
+xcrun strings -a "$library" | grep -qx 'FFmpeg version n9.1' || fail "the library's FFmpeg is not n9.1, which the filters' sources are from"
+
+while read -r sha256 file; do
+    fetch "$sha256" "https://raw.githubusercontent.com/FFmpeg/FFmpeg/$ffmpeg/libavfilter/$file" "$filters/$file"
+done <<'SOURCES'
+22b0e23c5f50b4d3bf8585895e88f17551587a6d42070aa301e0de064f8a49bf af_silenceremove.c
+ffb46669d514f87b573ff8f9374b269bf0659a926054c1d6fe2cfd8076ae79c4 silenceremove_template.c
+742d2b5d392ce2f8cbe3d3e3534144d10c8a0804a1b25614c368051190cf7c0e af_dynaudnorm.c
+cbf47a51dd981a5e3d368cbdf0ecc00f4551d2b2a1be69d239bf3f3019491d14 allfilters.c
+ce1c412354a5144fae34de41974119c152387c767ef5a92a7284648e1cdefb33 filters.h
+31f58b63cfa0006d69c24a467fad5c68840c77b080fef70e903f571d667cca6d audio.h
+044021d13ebe7e94292fddeb98fcd3554e5153b71c084cac3be25658bbd70738 bufferqueue.h
+SOURCES
+
+# The symbols of the library's allfilters.o: what it defines has three fields, and the filters of its list, which it takes from elsewhere, two
+xcrun nm -arch arm64 "$library" > "$out/filters/symbols"
+awk '/:$/ { inside = /allfilters\.o\)?:$/; next } inside' "$out/filters/symbols" > "$out/filters/allfilters"
+# why: an object that defined more would still be linked for the rest, beside ours
+defined=$(awk 'NF == 3 && $2 ~ /[A-Z]/ { print $3 }' "$out/filters/allfilters" | sort | tr '\n' ' ')
+[ "$defined" = "_av_filter_iterate _avfilter_get_by_name " ] || fail "the library's allfilters.o defines $defined"
+listed=$(awk 'NF == 2 && $2 ~ /^_ff_/ { sub("_", "", $2); print "    &" $2 "," }' "$out/filters/allfilters")
+[ -n "$listed" ] || fail "the library's allfilters.o lists no filter"
+# why: vf_lut.c defines these two one after the other, so between them lies the size of a filter as the library was compiled
+size=$(awk '$3 == "_ff_vf_lutyuv" { from = $1 } $3 == "_ff_vf_lutrgb" { to = $1 } END { if (from && to) print "0x" to " - 0x" from }' "$out/filters/symbols")
+[ -n "$size" ] || fail "the library has no pair of filters to measure"
+
+cat > "$filters/filter_list.c" <<LIST
+_Static_assert(sizeof(FFFilter) == $size, "a filter of these sources is not laid out as the library's");
+static const FFFilter * const filter_list[] = {
+    &ff_af_silenceremove,
+    &ff_af_dynaudnorm,
+$listed
+    NULL };
+LIST
+
+# why: the public headers, and the config.h that the private ones read, are the library's own, so both sides agree on every struct in them
+for file in af_silenceremove af_dynaudnorm allfilters; do
+    xcrun --sdk "$1" clang -target "$target" -std=c17 -O2 -DHAVE_AV_CONFIG_H \
+        -I"$out/filters" -I"$out/include" -I"$out/include/libavfilter" -c "$filters/$file.c" -o "$out/filters/$file.o"
+done
+rm -f "$out/libTybaFilters.a"
+xcrun libtool -static -o "$out/libTybaFilters.a" "$out/filters/af_silenceremove.o" "$out/filters/af_dynaudnorm.o" "$out/filters/allfilters.o"
+
 echo "$version" > "$out/version"
