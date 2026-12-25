@@ -19,16 +19,12 @@ public class SocketLoopbackRedirects(private val ioDispatcher: CoroutineDispatch
 }
 
 internal class SocketLoopbackRedirect(port: Int, ioDispatcher: CoroutineDispatcher) : LoopbackRedirect {
-    private val sockets: List<ServerSocket>
-    override val port: Int
+    private val sockets: List<ServerSocket> = onLoopback(port, ServerSocket::getLocalPort, ::bound)
+    override val port: Int = sockets.first().localPort
     private val result = CompletableDeferred<String?>()
     private val scope = CoroutineScope(SupervisorJob() + ioDispatcher)
 
     init {
-        val first = bound(port, "127.0.0.1")
-        val second = runCatching { bound(first.localPort, "::1") }.getOrNull()
-        sockets = listOfNotNull(first, second)
-        this.port = first.localPort
         for (s in sockets) scope.launch { accept(s) }
     }
 

@@ -30,7 +30,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.torrent.AddedTorrents
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.torrent.TorrentCovers
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.torrent.TorrentDownloads
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.torrent.Torrents
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.TrackerConfig
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.TrackingRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.views.SavedViewRepository
 import io.gitlab.marcosfariasdev.tyba.sharedui.App
@@ -67,7 +66,7 @@ internal fun desktopTestAppModule(graph: TestGraph, player: PlayerUi, default: C
             single<BackupRepository> { graph.backup }
             single { graph.gatekeeper }
             single { graph.tunnelControl }
-            single { graph.trackerLogin }
+            single { graph.trackerSignIns }
             single { graph.device }
             single<() -> Long>(Clock) { graph.clock }
             single<GroupRepository> { graph.groups }
@@ -110,7 +109,6 @@ internal fun desktopTestAppModule(graph: TestGraph, player: PlayerUi, default: C
             single { graph.get<TorrentCovers>() }
             single { graph.linkResolver }
             single { graph.titles }
-            single { TrackerConfig(emptyMap(), loopback = false) }
         },
     )
 }

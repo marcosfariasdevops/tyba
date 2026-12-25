@@ -39,7 +39,7 @@ class MalClientTest {
 
     @Test fun exchangePostsVerifierAndRedirect() = runBlocking {
         val api = client { respond("""{"access_token":"a","refresh_token":"r","expires_in":3600}""", HttpStatusCode.OK, json) }
-        val t = api.exchange("code1", "ver", TrackerRedirects.DESKTOP, now = 1000)
+        val t = api.exchange("code1", "ver", TRACKER_REDIRECT, now = 1000)
         assertEquals(MalTokens("a", "r", 1000 + 3600 * 1000L), t)
         val (req, body) = requests.single()
         assertEquals(HttpMethod.Post, req.method)
@@ -49,7 +49,7 @@ class MalClientTest {
         assertEquals("authorization_code", f["grant_type"])
         assertEquals("code1", f["code"])
         assertEquals("ver", f["code_verifier"])
-        assertEquals(TrackerRedirects.DESKTOP, f["redirect_uri"])
+        assertEquals(TRACKER_REDIRECT, f["redirect_uri"])
     }
 
     @Test fun refreshPostsRefreshToken() = runBlocking {

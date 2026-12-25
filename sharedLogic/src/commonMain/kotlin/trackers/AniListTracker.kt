@@ -9,19 +9,19 @@ import kotlin.time.Duration.Companion.seconds
 internal class AniListTracker(private val api: AniListClient, private val clock: () -> Long) : Tracker {
     override val pace: Duration = 2.seconds
 
-    override fun signIn(client: TrackerClient): TrackerSignIn = object : TrackerSignIn {
+    override fun signIn(clientId: String): TrackerSignIn = object : TrackerSignIn {
         private val state = pkceVerifier()
-        override val page: String = aniListAuthorizeUrl(client.clientId, state)
+        override val page: String = aniListAuthorizeUrl(clientId, state)
 
         override fun answer(redirect: String): TrackerAnswer? {
             val fragment = Url(redirect).fragment
-            if (!redirect.startsWith(client.redirect) || fragment.isEmpty()) return null
+            if (!redirect.startsWith(TRACKER_REDIRECT) || fragment.isEmpty()) return null
             if (parseQueryString(fragment)["error"] != null) return TrackerAnswer.Refused
             if (aniListStateFrom(redirect) != state) return TrackerAnswer.Invalid("wrong state")
             val (token, seconds) = aniListTokenFrom(redirect) ?: return TrackerAnswer.Invalid("no token")
             return TrackerAnswer.Granted {
                 val name = api.viewerName(token)
-                TrackerAccount(token, null, clock() + seconds * 1000, name, client.clientId)
+                TrackerAccount(token, null, clock() + seconds * 1000, name, clientId)
             }
         }
     }

@@ -60,7 +60,7 @@ You can also install directly from [GitHub Releases](https://github.com/marcosfa
 
 Download `tyba-<version>-ios.ipa` from [GitHub Releases](https://github.com/marcosfariasdevops/tyba/releases) and install it from a computer. The file is unsigned, so use a tool that signs it with your own Apple account, such as [iloader](https://github.com/nab138/iloader). Tyba is not on the App Store. With a free Apple account the signature lasts 7 days, and installing again renews it.
 
-Some features are not on iOS yet, such as the WireGuard tunnel and signing in to trackers: [Platforms](docs/platforms.md) lists them.
+Some features are not on iOS yet, such as the WireGuard tunnel: [Platforms](docs/platforms.md) lists them.
 
 ### Desktop
 
@@ -107,7 +107,7 @@ Some features are not on iOS yet, such as the WireGuard tunnel and signing in to
 | | Handoff and relay | Pick up on one device what another played; load a blocked source through another paired device |
 | Privacy | Proxy and DNS-over-HTTPS | HTTP or SOCKS5 proxy for every request; DNS-over-HTTPS presets (Cloudflare, Google, Quad9, AdGuard for ads and trackers, CleanBrowsing, OpenDNS) or your own |
 | | WireGuard | Built-in tunnel for the app's own traffic from config files or a Mullvad or Windscribe account; fails closed |
-| | App lock | Optional lock for the whole UI, with the device credential on Android and a PIN or password on desktop |
+| | App lock | Optional lock for the whole UI, with the device credential on Android and iOS and a PIN or password on desktop |
 | Everywhere | Languages | English, Brazilian Portuguese and Simplified Chinese; follows the system or pick one in **Settings › Appearance & accessibility › App language** |
 
 ## Extensions
