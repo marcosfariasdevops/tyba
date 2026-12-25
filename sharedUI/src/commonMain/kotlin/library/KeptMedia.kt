@@ -96,6 +96,41 @@ private fun ItemRow.isOf(family: FeedKind): Boolean = itemKind == ItemKind.MEDIA
 // why: the page offers what was played last, not a second History
 private const val RECENT_MAX = 50
 
+/** What of the user's [playlists] with their [entries] and of the finished [downloads] [holds] takes, the last kept first. */
+private class KeptRows(playlists: List<PlaylistSummary>, entries: List<PlaylistEntry>, downloads: List<DownloadEntry>, holds: (ItemRow) -> Boolean) {
+    private val dislikes = playlists.filter { it.playlist.builtin == BuiltinPlaylist.DISLIKED }.mapTo(HashSet()) { it.playlist.id }
+
+    // why: a disliked item is kept in a list so that it stays out of the way, not to be found again
+    private val disliked = entries.filter { it.playlistId in dislikes }.mapTo(HashSet()) { it.source to it.itemId }
+    val listed: List<PlaylistEntry> = entries.filter { holds(it) && (it.source to it.itemId) !in disliked }.sortedByDescending { it.addedAtMillis }
+    val downloaded: List<DownloadEntry> = downloads.filter { it.status == DownloadStatus.DONE && holds(it) && (it.source to it.itemId) !in disliked }.sortedByDescending { it.keptAt }
+
+    /** Each item once, where it was kept last. */
+    val all: List<PlayItem> get() = (listed.map { it.addedAtMillis to it.toPlayItem() } + downloaded.map { it.keptAt to it.toPlayItem() }).sortedByDescending { it.first }.map { it.second }.distinctBy { it.source to it.itemId }
+
+    private val DownloadEntry.keptAt: Long get() = completedAtMillis ?: createdAtMillis
+}
+
+/** What the user keeps from one source, whatever its type (docs/library.md): [items] once each, the last kept first, and those of them [downloaded]. */
+@Immutable
+internal data class KeptFrom(val items: List<PlayItem> = emptyList(), val downloaded: List<PlayItem> = emptyList()) {
+    /** These with only what [keeps] takes. */
+    fun filter(keeps: (PlayItem) -> Boolean): KeptFrom = KeptFrom(items.filter(keeps), downloaded.filter(keeps))
+
+    /** These with only what holds every word of [query], in the order of [sort]. */
+    fun viewed(query: String, sort: MediaSort): KeptFrom {
+        val words = query.words()
+        fun List<PlayItem>.view() = filter { words.allIn(it.title, it.creatorName) }.sorted(sort, { it.title }, { it.creatorName })
+        return KeptFrom(items.view(), downloaded.view())
+    }
+}
+
+/** What is kept from [source] among the user's [playlists] with their [entries] and the [downloads]; a card of a series is no item. */
+internal fun keptFrom(source: String, playlists: List<PlaylistSummary>, entries: List<PlaylistEntry>, downloads: List<DownloadEntry>): KeptFrom {
+    val rows = KeptRows(playlists, entries, downloads) { it.source == source && it.itemKind == ItemKind.MEDIA }
+    return KeptFrom(rows.all, rows.downloaded.map { it.toPlayItem() })
+}
+
 /** What [family] has among the user's [playlists] with their [entries], the [downloads], the [history] (newest first) and the [subscriptions]. */
 internal fun keptMedia(
     family: FeedKind,
@@ -106,16 +141,14 @@ internal fun keptMedia(
     subscriptions: List<Subscription>,
 ): KeptMedia {
     val builtin = playlists.associate { it.playlist.id to it.playlist.builtin }
-    // why: a disliked item is kept in a list so that it stays out of the way, not to be found again
-    val disliked = entries.filter { builtin[it.playlistId] == BuiltinPlaylist.DISLIKED }.mapTo(HashSet()) { it.source to it.itemId }
-    val kept = entries.filter { it.isOf(family) && (it.source to it.itemId) !in disliked }.sortedByDescending { it.addedAtMillis }
-    val done = downloads.filter { it.status == DownloadStatus.DONE && it.isOf(family) && (it.source to it.itemId) !in disliked }.sortedByDescending { it.completedAtMillis ?: it.createdAtMillis }
-    val everything = kept.map { it.addedAtMillis to it.toPlayItem() } + done.map { (it.completedAtMillis ?: it.createdAtMillis) to it.toPlayItem() }
+    val rows = KeptRows(playlists, entries, downloads) { it.isOf(family) }
+    val kept = rows.listed
+    val done = rows.downloaded
     val sizes = entries.groupingBy { it.playlistId }.eachCount()
     val ofFamily = entries.filter { it.isOf(family) }.groupingBy { it.playlistId }.eachCount()
     return KeptMedia(
         items = mapOf(
-            MediaPart.ITEMS to everything.sortedByDescending { it.first }.map { it.second }.distinctBy { it.source to it.itemId },
+            MediaPart.ITEMS to rows.all,
             MediaPart.WATCH_LATER to kept.filter { builtin[it.playlistId] == BuiltinPlaylist.WATCH_LATER }.map { it.toPlayItem() },
             MediaPart.LIKED to kept.filter { builtin[it.playlistId] == BuiltinPlaylist.LIKED }.map { it.toPlayItem() },
             MediaPart.DOWNLOADED to done.map { it.toPlayItem() },
@@ -141,6 +174,9 @@ internal class KeptMediaUseCase(
 ) {
     /** What is kept of [family]. */
     fun of(family: FeedKind): Flow<KeptMedia> = combine(playlists.playlists(), playlists.entries(), downloads.downloads(), history.entries(), subscriptions.all()) { p, e, d, h, s -> keptMedia(family, p, e, d, h, s) }.distinctUntilChanged().flowOn(defaultDispatcher)
+
+    /** What is kept from [source]. */
+    fun from(source: String): Flow<KeptFrom> = combine(playlists.playlists(), playlists.entries(), downloads.downloads()) { p, e, d -> keptFrom(source, p, e, d) }.distinctUntilChanged().flowOn(defaultDispatcher)
 
     /** How many items are kept of each of [KeptFamilies]. */
     // why: a count needs neither the history nor the follows, which change with every second played

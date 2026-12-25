@@ -258,7 +258,7 @@ internal fun MediaPageScreen(
 }
 
 @Composable
-private fun MediaSortAction(sort: MediaSort, onSort: (MediaSort) -> Unit) = SortAction(
+internal fun MediaSortAction(sort: MediaSort, onSort: (MediaSort) -> Unit) = SortAction(
     listOf(
         SortChoice(MediaSort.RECENT, stringResource(Res.string.tracking_sort_added), "media-sort-recent"),
         SortChoice(MediaSort.TITLE, stringResource(Res.string.tracking_sort_title), "media-sort-title"),
@@ -351,7 +351,7 @@ private fun MediaPartContent(body: MediaPageBody, onClearSearch: () -> Unit) {
 private val CREATOR_CELL = 112.dp
 
 /** The width of a video on a shelf. */
-private val SHELF_VIDEO = 248.dp
+internal val SHELF_VIDEO = 248.dp
 
 /** How many songs All lists before See all. */
 private const val SONGS_ON_ALL = 5
@@ -389,7 +389,7 @@ private fun MediaShelves(body: MediaPageBody) {
     }
 }
 
-private fun LazyListScope.shelf(body: MediaPageBody, part: MediaPart, content: LazyListScope.() -> Unit) = item(part.name) { Shelf(part.label(body.family), part.name, { body.onPick(part) }, content) }
+private fun LazyListScope.shelf(body: MediaPageBody, part: MediaPart, content: LazyListScope.() -> Unit) = item(part.name) { Shelf(part.label(body.family), part.name, { body.onPick(part) }, content = content) }
 
 @Composable
 private fun MediaQuickPicks(body: MediaPageBody) {
