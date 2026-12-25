@@ -37,9 +37,9 @@ private struct ComposeScreen: UIViewControllerRepresentable {
         if arguments.contains("-proof-accounts") {
             return MainViewControllerKt.AccountsProofViewController()
         }
-        // why: and for downloads: -proof-downloads <file with a video> <file with its audio>
-        if let flag = arguments.firstIndex(of: "-proof-downloads"), flag + 2 < arguments.count {
-            return MainViewControllerKt.DownloadsProofViewController(video: arguments[flag + 1], audio: arguments[flag + 2])
+        // why: and for downloads: -proof-downloads <file with a video> <file with its audio> <address of their playlists>
+        if let flag = arguments.firstIndex(of: "-proof-downloads"), flag + 3 < arguments.count {
+            return MainViewControllerKt.DownloadsProofViewController(video: arguments[flag + 1], audio: arguments[flag + 2], server: arguments[flag + 3])
         }
         #endif
         return MainViewControllerKt.MainViewController()

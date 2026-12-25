@@ -1,5 +1,6 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.player.mpv
 
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.Arrivals
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.ConnectionUpstream
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.writeHead
 import io.gitlab.marcosfariasdev.tyba.testing.breakBodiesOff
@@ -170,5 +171,57 @@ class TlsBridgeTest {
 
     @Test fun aWholeFilmAtOnceIsRefused() = runTest {
         assertEquals("HTTP/1.1 502 Bad Gateway", bridge { respond(ByteReadChannel("x"), headers = headersOf(HttpHeaders.ContentLength, "300000000")) }.ask(RANGE).head.first())
+    }
+
+    @Test fun theHeadersOfTheItemWinPerAddress() = runTest {
+        val bridge = TlsBridge(client { respond("") }, { mapOf("cookie" to "own=$it", "X-Item" to "1", "Host" to "other", "Accept-Encoding" to "gzip") })
+        bridge.ask(RANGE, "Cookie: a=b", "User-Agent: UA", path = "/v?t=1")
+        val sent = asked.single().headers
+        assertEquals(listOf("own=https://h:443/v?t=1", "1", null, "identity", "UA", "bytes=0-99"), listOf("Cookie", "X-Item", "Host", "Accept-Encoding", "User-Agent", "Range").map { sent[it] })
+        assertEquals(1, sent.getAll("Cookie")?.size)
+    }
+
+    @Test fun aDownloadKnowsWhatDidNotArrive() = runTest {
+        fun lost(answer: suspend MockRequestHandleScope.(HttpRequestData) -> HttpResponseData, client: (HttpClient) -> HttpClient = { it }) = Arrivals(::resolved).also { it.startSaving() } to client(client(answer))
+        val broken = lost({ respond(ByteArray(5000)) }) { it.config { breakBodiesOff() } }
+        val gone = lost({ respond("", HttpStatusCode.NotFound) })
+        val unreachable = lost({ throw IOException("no") })
+        val whole = lost({ respond("media") })
+        for ((case, why) in listOf(broken to "broke off", gone to "answered 404", unreachable to "could not be reached", whole to null)) {
+            val (arrivals, http) = case
+            TlsBridge(http, arrivals = arrivals).ask(path = "/1.ts?token=secret")
+            assertEquals(why?.let { "a part of the media did not arrive: h $it" }, arrivals.lost?.message)
+        }
+    }
+
+    @Test fun afterALossNothingMoreIsFetched() = runTest {
+        val arrivals = Arrivals(::resolved).also { it.startSaving() }
+        val bridge = TlsBridge(client { respond("", HttpStatusCode.NotFound) }, arrivals = arrivals)
+        assertEquals("HTTP/1.1 404 Not Found", bridge.ask().head.first())
+        assertEquals("HTTP/1.1 502 Bad Gateway", bridge.ask(path = "/2").head.first())
+        assertEquals(1, asked.size)
+    }
+
+    @Test fun aVariantThatWasMissingAtFirstStaysMissing() = runTest {
+        val arrivals = Arrivals(::resolved)
+        var there = false
+        val bridge = TlsBridge(
+            client {
+                when (it.url.encodedPath) {
+                    "/a/master" -> respond("#EXTM3U\n#EXT-X-STREAM-INF:BANDWIDTH=9\nhigh\n#EXT-X-STREAM-INF:BANDWIDTH=1\nlow\n")
+                    "/a/high" -> respond("", HttpStatusCode.Found, headersOf(HttpHeaders.Location, "https://g/high"))
+                    "/high" -> if (there) respond("#EXTM3U\n") else respond("", HttpStatusCode.NotFound)
+                    else -> respond("#EXTM3U\n")
+                }
+            },
+            arrivals = arrivals,
+        )
+        suspend fun heads() = listOf("/a/master", "/a/high", "/a/low").map { bridge.ask(path = it).head.first() } + bridge.ask(host = "g", path = "/high").head.first()
+        val before = heads()
+        arrivals.startSaving()
+        there = true
+        assertEquals(before, heads())
+        assertEquals("HTTP/1.1 404 Not Found", before.last())
+        assertNull(arrivals.lost)
     }
 }
