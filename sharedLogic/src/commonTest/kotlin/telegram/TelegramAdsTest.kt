@@ -2,6 +2,8 @@ package io.gitlab.marcosfariasdev.tyba.sharedlogic.telegram
 
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.channels.AdSource
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.channels.FakeAd
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.channels.VideoAd
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.channels.VideoAdBreaks
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.files.systemFileSystem
 import io.gitlab.marcosfariasdev.tyba.testing.testGraph
 import kotlinx.coroutines.CoroutineDispatcher
@@ -70,6 +72,20 @@ class TelegramAdsTest {
         server.gone = setOf(PIER)
         assertNull(source.inChannel(PIER.toString()).first())
         assertEquals(1, server.adAsks.value)
+    }
+
+    @Test fun aVideoOfAPickedChannelHasItsOwnAds() = signedIn {
+        val breaks = VideoAdBreaks(listOf(VideoAd(ad, 5.seconds, 20.seconds)), 10.seconds, 60.seconds)
+        server.videoAds = mapOf((PIER to 7L) to breaks)
+        val video = telegramItemId(PIER, 7)
+        assertNull(source.inVideo(video).first())
+        assertNull(source.inVideo("not a message").first())
+        assertEquals(0, server.adAsks.value)
+        telegram.pick(TelegramPick(PIER, "Pier Nine"))
+        assertSame(breaks, source.inVideo(video).filterNotNull().first())
+        assertNull(source.inVideo(telegramItemId(PIER, 8)).first())
+        server.gone = setOf(PIER)
+        assertNull(source.inVideo(video).first())
     }
 
     @Test fun onlyTelegramsOwnPagesOpenWithoutAsking() {

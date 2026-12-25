@@ -1,6 +1,7 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.telegram
 
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.channels.Ad
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.channels.VideoAdBreaks
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.concurrent.copyOnWriteList
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.files.systemFileSystem
 import kotlinx.coroutines.awaitCancellation
@@ -44,6 +45,9 @@ public class FakeTelegram(public val account: TelegramAccount = TelegramAccount(
     /** The sponsored message of each channel that has one, and how often one was asked for. */
     @Volatile public var ads: Map<Long, Ad> = emptyMap()
     public val adAsks: MutableStateFlow<Int> = MutableStateFlow(0)
+
+    /** The ads over a video, by its channel and message; each asking counts in [adAsks] too. */
+    @Volatile public var videoAds: Map<Pair<Long, Long>, VideoAdBreaks> = emptyMap()
 
     /** How many more lists of messages it answers before the connection fails; null for all. */
     @Volatile public var listsLeft: Int? = null
@@ -184,6 +188,12 @@ public class FakeTelegramClient(private val telegram: FakeTelegram) : TelegramCl
         telegram.adAsks.update { it + 1 }
         inside(channel)
         return telegram.ads[channel]
+    }
+
+    override suspend fun videoAds(channel: Long, message: Long): VideoAdBreaks? {
+        telegram.adAsks.update { it + 1 }
+        inside(channel)
+        return telegram.videoAds[channel to message]
     }
 
     override suspend fun trimCache() = telegram.trims.update { it + 1 }

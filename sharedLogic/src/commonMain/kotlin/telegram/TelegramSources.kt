@@ -246,7 +246,8 @@ private val TelegramContent.types: Set<ContentType> get() = when (this) {
 /** The item id of a message: its channel and its number, on every device. */
 internal fun telegramItemId(channel: Long, message: Long): String = "$channel:$message"
 
-private fun messageOf(itemId: String): Pair<Long, Long>? {
+/** The channel and the number of the message that [itemId] stands for; null when it is none. */
+internal fun messageOf(itemId: String): Pair<Long, Long>? {
     val parts = itemId.split(':').map { it.toLongOrNull() ?: return null }
     return if (parts.size == 2) parts[0] to parts[1] else null
 }

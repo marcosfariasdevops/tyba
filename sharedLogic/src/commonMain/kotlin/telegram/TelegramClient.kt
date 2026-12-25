@@ -1,6 +1,7 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.telegram
 
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.channels.Ad
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.channels.VideoAdBreaks
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.BuiltInFailure
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.SourceErrorKind
 import kotlinx.coroutines.flow.Flow
@@ -194,6 +195,9 @@ public interface TelegramClient {
 
     /** The sponsored message that Telegram has shown after the last one of [channel], with its picture; null for none. It is told of it in this run only. */
     public suspend fun ad(channel: Long): Ad?
+
+    /** The ads that Telegram has shown over the video of [message] in [channel], and when; null for none. It is told of them in this run only. */
+    public suspend fun videoAds(channel: Long, message: Long): VideoAdBreaks?
 
     /** Deletes the media kept on this device that is too old or too much, the least recently used first. */
     public suspend fun trimCache()

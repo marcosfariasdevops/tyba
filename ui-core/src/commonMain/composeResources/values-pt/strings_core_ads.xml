@@ -11,4 +11,5 @@
     <string name="ad_report_needs_payment">O %1$s reserva isso para quem paga por ele.</string>
     <string name="ad_report_too_old">Este anúncio é antigo demais para denunciar.</string>
     <string name="ad_report_failed">A denúncia não chegou ao %1$s. Tente de novo.</string>
+    <string name="ad_view_channel">Ver canal</string>
 </resources>

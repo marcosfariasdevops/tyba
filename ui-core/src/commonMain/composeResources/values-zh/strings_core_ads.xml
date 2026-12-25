@@ -11,4 +11,5 @@
     <string name="ad_report_needs_payment">%1$s 仅对付费用户开放此功能。</string>
     <string name="ad_report_too_old">此广告太旧，无法举报。</string>
     <string name="ad_report_failed">举报未能送达 %1$s，请重试。</string>
+    <string name="ad_view_channel">查看频道</string>
 </resources>

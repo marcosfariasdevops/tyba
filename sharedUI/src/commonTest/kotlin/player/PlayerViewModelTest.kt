@@ -85,6 +85,7 @@ class PlayerViewModelTest {
         LinkTrustUseCase(graph.linkResolver, graph.gatekeeper),
         AutoloadUseCase(graph.channels),
         TitleLanguagesUseCase(graph.sourceCalls),
+        graph.channels,
     ).also { vm ->
         made += vm
         backgroundScope.launch { vm.uiState.collect {} }

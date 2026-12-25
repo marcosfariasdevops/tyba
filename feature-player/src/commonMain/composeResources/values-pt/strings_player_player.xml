@@ -119,4 +119,6 @@
     <string name="player_subtitle_sample">As legendas ficam assim</string>
     <string name="player_subtitle_delay_less">Adiantar legendas</string>
     <string name="player_subtitle_delay_more">Atrasar legendas</string>
+    <string name="player_ad_close">Fechar anúncio</string>
+    <string name="player_ad_closes_in">Este anúncio pode ser fechado em %1$d s</string>
 </resources>

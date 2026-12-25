@@ -512,8 +512,26 @@ fun PlayerScreen(player: PlayerUi, onCollapse: () -> Unit, modifier: Modifier = 
                                     feedback = s.hudFeedback,
                                     modifier = Modifier.align(Alignment.TopCenter),
                                 )
+                                val controlsUp = s.controlsShown || !playing || s.drawerTab != null
+                                // why: under the controls, so a panel or a menu of theirs is never behind an ad
+                                if (n != null) {
+                                    VideoAdOverlay(
+                                        viewModel.ads,
+                                        viewModel.links,
+                                        VideoAdStage(
+                                            allowed = fullscreen && n.error == null && !n.audioOnly,
+                                            plays = playing && !n.loading && !es.buffering,
+                                            controls = controlsUp,
+                                            locked = s.controlsLocked,
+                                            barTop = s.barTop,
+                                            onSide = s.touch && window.compactHeight,
+                                            panelOpen = s.drawerTab != null,
+                                        ),
+                                        onFocusGone = focus::requestFocus,
+                                    )
+                                }
                                 AnimatedVisibility(
-                                    s.controlsShown || !playing || s.drawerTab != null,
+                                    controlsUp,
                                     Modifier.fillMaxSize(),
                                     enter = if (reduce) EnterTransition.None else fadeIn() + expandIn(),
                                     exit = if (reduce) ExitTransition.None else shrinkOut() + fadeOut(),
@@ -565,6 +583,7 @@ fun PlayerScreen(player: PlayerUi, onCollapse: () -> Unit, modifier: Modifier = 
                                                 onStats = s::toggleStats,
                                                 onFocusWithin = { s.controlsFocused = it },
                                                 onFocusInPanel = { focusInPanel = it },
+                                                onBarTop = { s.barTop = it },
                                                 shortWindow = window.compactHeight,
                                                 controller = controller,
                                                 queue = queue,
@@ -830,6 +849,8 @@ private fun Controls(
     onStats: () -> Unit,
     onFocusWithin: (Boolean) -> Unit,
     onFocusInPanel: (Boolean) -> Unit,
+    /** How far over the video's edge the control bar reaches. */
+    onBarTop: (Dp) -> Unit,
     /** The window, not the video, is as low as a phone on its side. */
     shortWindow: Boolean,
     controller: PlayerController,
@@ -924,9 +945,14 @@ private fun Controls(
                 val timer = HudTimer(sleep, sleepLabel, sleepDescription)
                 val actions = HudBarActions(onSwapTime, onChapterSeek, onChapters, togglePanel, onFullscreen)
                 if (narrow) {
-                    HudUprightBar(n, es, c, marks, timer, timeSwapped, fullscreen, listOpen, controller, actions, Modifier.align(Alignment.BottomCenter))
+                    HudUprightBar(n, es, c, marks, timer, timeSwapped, fullscreen, listOpen, controller, actions, Modifier.align(Alignment.BottomCenter).onSizeChanged { onBarTop(with(density) { it.height.toDp() }) })
                 } else {
-                    HudBar(n, es, c, marks, timer, timeSwapped, sideways, transport = !sideways || busy, roomy, touch, fullscreen, controller, actions, pickers, Modifier.align(Alignment.BottomCenter).onSizeChanged { barHeight = with(density) { it.height.toDp() } - inset * 2 })
+                    val measured = Modifier.align(Alignment.BottomCenter).onSizeChanged {
+                        // why: this bar floats, with its own space around it
+                        barHeight = with(density) { it.height.toDp() } - inset * 2
+                        onBarTop(barHeight + inset)
+                    }
+                    HudBar(n, es, c, marks, timer, timeSwapped, sideways, transport = !sideways || busy, roomy, touch, fullscreen, controller, actions, pickers, measured)
                 }
             }
             HudPanel(drawerTab, panels, sheet = narrow, maxWidth, maxHeight, inset, barHeight, onOpenDrawer, onCloseDrawer, Modifier.onFocusChanged { onFocusInPanel(it.hasFocus) })
