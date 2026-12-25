@@ -1,6 +1,7 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers
 
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.runCatchingExceptions
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.lock.LockState
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.async
@@ -38,6 +39,14 @@ public class TrackerSignIns internal constructor(private val login: TrackerLogin
             state.compareAndSet(waiting, if (connected) null else waiting.copy(failed = true))
             connected
         }.also { running = it }
+    }
+
+    /**
+     * Gives up a sign-in that waits whenever [lock] locks the app, for a platform that shows its page in a window over the app (iOS): the window
+     * would stay usable above the lock screen (ADR 0012). Call it from the main thread; it does not return.
+     */
+    public suspend fun endWhenLocked(lock: StateFlow<LockState>) {
+        lock.collect { if (it == LockState.LOCKED) forget() }
     }
 
     /** Gives up the sign-in that waits, or forgets that the last one failed. */
