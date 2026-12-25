@@ -16,7 +16,7 @@ import kotlinx.coroutines.flow.map
  * thumbnail variants. Device only: none of them is in backups or sync.
  */
 public interface ArtworkRepository {
-    /** The image the user chose for work [refId] on [source], or null to show the source's own. */
+    /** The image the user chose for work [refId] on [source], or the frame of its video that a torrent got, or null to show the source's own. */
     public fun customCover(source: String, refId: String): Flow<ByteArray?>
 
     /** Every custom cover, by source and work id, for lists that show many works. */

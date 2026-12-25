@@ -96,6 +96,7 @@ class SettingsSearchTest : UiTest() {
             "release notes" to Setting.aboutChangelog,
             "logs" to Setting.diagnostics,
             "vpn" to Setting.netTunnel,
+            "magnet" to Setting.torrentsOn,
             "closed captions" to Setting.playbackCaptions,
             "OPML" to Setting.dataImport,
             "fingerprint" to Setting.lockSwitch,

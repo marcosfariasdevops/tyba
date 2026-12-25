@@ -64,7 +64,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.integrations.Votes
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.DownloadOffer
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.ItemContext
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.downloadsChapters
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.oneFormat
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.NowPlaying
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.hasPicture
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ItemAction
@@ -282,7 +282,7 @@ private fun ActionBar(n: NowPlaying, offered: List<ItemOffer>, perform: (ItemOff
 /** Tries the failed [download] of [n] in the format it was not asked for in; null where it did not fail and where [n] has only one. */
 @Composable
 internal fun otherFormatRetry(n: NowPlaying, download: ItemOffer.Download, perform: (ItemOffer) -> Unit): ItemAction? {
-    if (download.offer != DownloadOffer.RETRY || n.item.type.downloadsChapters || !hasPicture(n)) return null
+    if (download.offer != DownloadOffer.RETRY || n.item.oneFormat || !hasPicture(n)) return null
     val label = stringResource(if (download.audioOnly) PlayerRes.string.player_download_video else CoreRes.string.dlmenu_download_audio)
     return ItemAction(label, if (download.audioOnly) Icons.Default.Videocam else Icons.Default.Headphones) { perform(download.copy(audioOnly = !download.audioOnly)) }
 }

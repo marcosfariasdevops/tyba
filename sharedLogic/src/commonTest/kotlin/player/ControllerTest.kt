@@ -814,6 +814,26 @@ class ControllerTest {
         assertEquals("2", e.state.value.selectedSubtitle)
     }
 
+    @Test fun captionsWithoutALanguageStayThroughAReloadOnly() = runTest {
+        val (_, e, c) = setup()
+        val tracks = listOf(Track("1", "2 English", null), Track("2", "3 Portuguese", null))
+        c.play(rss("a"))
+        e.state.value = EngineState(loaded = true, subtitleTracks = tracks)
+        c.selectSubtitle("2")
+        c.setAudioOnly(true)
+        c.onState(EngineState(loaded = true, subtitleTracks = tracks))
+        assertEquals("2", e.state.value.selectedSubtitle)
+        c.selectSubtitle(null)
+        c.setAudioOnly(false)
+        c.onState(EngineState(loaded = true, subtitleTracks = tracks))
+        assertNull(e.state.value.selectedSubtitle)
+        c.selectSubtitle("2")
+        // What the track is called says nothing about the captions of another item
+        c.play(rss("b"))
+        c.onState(EngineState(loaded = true, subtitleTracks = tracks))
+        assertNull(e.state.value.selectedSubtitle)
+    }
+
     @Test fun aNewItemStartsAFreshSession() = runTest {
         var now = 1_000_000L
         val l = testGraph(clock = { now })

@@ -10,6 +10,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefScope
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.boolPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.enumPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.stringPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.torrent.TORRENT_SOURCE
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
@@ -147,7 +148,8 @@ public fun contentGateOf(max: ContentRating, sfwMode: Boolean, style: SfwStyle, 
     sfwMode,
     style,
     adultSources = sources.filter { it.audience == Audience.ADULT }.mapTo(HashSet()) { it.key },
-    mixedSources = sources.filter { it.audience == Audience.MIXED }.mapTo(HashSet()) { it.key },
+    // why: nobody rates what is in a torrent
+    mixedSources = sources.filter { it.audience == Audience.MIXED }.mapTo(hashSetOf(TORRENT_SOURCE)) { it.key },
 )
 
 /** What empties a list the gate hides every item of: SFW mode (the way out is turning it off) or the age limit (raising it). */
