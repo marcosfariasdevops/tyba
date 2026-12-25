@@ -7,6 +7,8 @@ package main
 import "C"
 
 import (
+	"io"
+	"log"
 	"sync"
 	"time"
 	"unsafe"
@@ -22,6 +24,9 @@ var (
 	running   *tunnel
 	runningMu sync.Mutex
 )
+
+// why: wireproxy writes each name it looks up to Go's log, and no name the app contacts goes to a log
+func init() { log.SetOutput(io.Discard) }
 
 func swap(next *tunnel) {
 	runningMu.Lock()
