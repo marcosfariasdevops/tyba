@@ -82,6 +82,7 @@ class CrashReportsTest : UiTest() {
         setContent { TestHost(graph) { CrashPrompt(graph.ioDispatcher) } }
         onNodeWithText(str(SettingsRes.string.crash_prompt_title)).assertIsDisplayed()
         onNodeWithText(str(SettingsRes.string.crash_prompt_dismiss)).performClick()
+        waitForIdle()
         assertFalse(store.hasUnseen())
         assertEquals(1, store.reports().size)
     }
