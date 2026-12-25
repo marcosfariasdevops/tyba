@@ -20,7 +20,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.runComposeUiTest
 import io.gitlab.marcosfariasdev.tyba.sharedui.tempDirectory
 import io.gitlab.marcosfariasdev.tyba.sharedui.testGraph
 import kotlinx.coroutines.CoroutineDispatcher
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Runnable
 import kotlinx.coroutines.runBlocking
 import org.jetbrains.compose.resources.StringResource
@@ -67,7 +66,8 @@ class CrashReportsTest : UiTest() {
 
     @Test fun reportsListWithTheirFirstLineAndDeleteAllEmptiesThem() = runComposeUiTest {
         store.record("main", IllegalStateException("kaboom"))
-        setContent { TestHost(testGraph()) { CrashReportsPage(Dispatchers.Unconfined) {} } }
+        val graph = testGraph()
+        setContent { TestHost(graph) { CrashReportsPage(graph.ioDispatcher) {} } }
         onNodeWithText("java.lang.IllegalStateException: kaboom").assertIsDisplayed()
         onNodeWithText(str(SettingsRes.string.crash_delete_all)).performClick()
         onAllNodesWithText(str(SettingsRes.string.crash_delete_all)).onLast().performClick()
@@ -78,7 +78,8 @@ class CrashReportsTest : UiTest() {
     @Test fun theNextStartAsksOnceAndDismissingStopsAsking() = runComposeUiTest {
         store.record("main", RuntimeException("x"))
         assertTrue(store.hasUnseen())
-        setContent { TestHost(testGraph()) { CrashPrompt(Dispatchers.Unconfined) } }
+        val graph = testGraph()
+        setContent { TestHost(graph) { CrashPrompt(graph.ioDispatcher) } }
         onNodeWithText(str(SettingsRes.string.crash_prompt_title)).assertIsDisplayed()
         onNodeWithText(str(SettingsRes.string.crash_prompt_dismiss)).performClick()
         assertFalse(store.hasUnseen())
@@ -86,7 +87,8 @@ class CrashReportsTest : UiTest() {
     }
 
     @Test fun noPromptWithoutACrash() = runComposeUiTest {
-        setContent { TestHost(testGraph()) { CrashPrompt(Dispatchers.Unconfined) } }
+        val graph = testGraph()
+        setContent { TestHost(graph) { CrashPrompt(graph.ioDispatcher) } }
         onNodeWithText(str(SettingsRes.string.crash_prompt_title)).assertDoesNotExist()
     }
 
