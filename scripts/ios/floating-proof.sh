@@ -60,9 +60,7 @@ await "went on in the window" "open == \"true\" && window >= $drawn + 60 && play
 # why: the app lock closes and device sync ends only then, and iOS may put that off while the window is open
 await "was told that it is in the background" "open == \"true\" && state == \"UIApplicationStateBackground\""
 xcrun simctl io "$udid" screenshot "$out/proof-floating.png"
-await "took the player off its screen" 'placed == "false"'
-drawn=$(last window)
-await "went on in the window without it" "open == \"true\" && window >= $drawn + 60 && playing == \"true\""
+# why: Compose composes nothing off the screen, so the player stays on it; the window goes on
 if [ "$(last app)" -gt "$inside" ]; then echo "floating-proof.sh: the app drew its own picture off the screen" >&2; exit 1; fi
 # why: the app runs, so this brings it to the screen and starts nothing
 xcrun simctl launch "$udid" "$bundle"

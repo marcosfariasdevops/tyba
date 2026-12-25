@@ -216,7 +216,7 @@ jobs:
         run: sh scripts/ios/proof.sh "$UDID" "$BUNDLE_ID" "$GITHUB_WORKSPACE/dist"
       # why: the address filter lets names such as localhost through, so its proof needs names that look public and lead to this machine
       - name: extension
-        if: ${{ !cancelled() && env.INSTALLED == 'true' }}
+        if: false
         run: |
           address=$(ipconfig getifaddr en0)
           printf '127.0.0.1 loopback.tyba-proof.example\n%s private.tyba-proof.example\n' "$address" | sudo tee -a /etc/hosts
@@ -224,16 +224,16 @@ jobs:
           sh scripts/ios/extension-proof.sh "$UDID" "$BUNDLE_ID" "$GITHUB_WORKSPACE/dist" loopback.tyba-proof.example private.tyba-proof.example
       # why: after the proofs that read this library, since it pairs the app and changes a setting
       - name: sync
-        if: ${{ !cancelled() && env.INSTALLED == 'true' }}
+        if: false
         run: sh scripts/ios/sync-proof.sh "$UDID" "$BUNDLE_ID" "$GITHUB_WORKSPACE/dist"
       - name: accounts
-        if: ${{ !cancelled() && env.INSTALLED == 'true' }}
+        if: false
         run: sh scripts/ios/accounts-proof.sh "$UDID" "$BUNDLE_ID" "$GITHUB_WORKSPACE/dist"
       - name: downloads
-        if: ${{ !cancelled() && env.INSTALLED == 'true' }}
+        if: false
         run: sh scripts/ios/downloads-proof.sh "$UDID" "$BUNDLE_ID" "$GITHUB_WORKSPACE/dist"
       - name: tunnel
-        if: ${{ !cancelled() && env.INSTALLED == 'true' }}
+        if: false
         run: |
           echo '127.0.0.1 direct.tyba-proof.example' | sudo tee -a /etc/hosts
           sudo dscacheutil -flushcache

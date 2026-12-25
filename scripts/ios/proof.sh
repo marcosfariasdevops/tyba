@@ -75,6 +75,7 @@ path=$(sed -n 's/^shot: saved=//p' "$out/proof-file.log")
 saved=$(find "$photos" -iname '*.png' -newer "$data/tmp/clip.webm" | head -n 1)
 if [ -z "$path" ] || [ "$path" = null ] || [ -z "$saved" ]; then
     echo "proof.sh: no screenshot in Photos; the app said '$path', saved=$saved" >&2
+    grep -E "^(shot|frames):" "$out/proof-file.log" >&2 || true
     find "$photos" -type f >&2 || true
     tail -n 3 "$out/proof-file.log" >&2
     xcrun simctl io "$udid" screenshot "$out/proof-shot-failed.png" || true
