@@ -2,6 +2,7 @@
 
 package io.gitlab.marcosfariasdev.tyba.ios.player
 
+import io.gitlab.marcosfariasdev.tyba.ios.onEvery
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.EngineState
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.mpv.floatingSize
 import kotlinx.cinterop.BetaInteropApi
@@ -23,8 +24,7 @@ import platform.CoreMedia.CMVideoDimensions
 import platform.CoreMedia.kCMTimeNegativeInfinity
 import platform.CoreMedia.kCMTimePositiveInfinity
 import platform.Foundation.NSError
-import platform.UIKit.UIApplication
-import platform.UIKit.UIApplicationState
+import platform.UIKit.UIApplicationDidBecomeActiveNotification
 import platform.darwin.NSObject
 
 private const val MILLIS = 1000
@@ -46,8 +46,17 @@ internal class FloatingWindow(private val platform: IosPlayerPlatform, private v
     private var window: AVPictureInPictureController? = null
     private var state = EngineState()
     private var keepsPlaying = false
-    private var openedByLeaving = false
+    private var byButton = false
+
+    /** Whether iOS opened the window because the app left the screen, and not the player's button. */
+    var openedByLeaving = false
+        private set
     private var closesOnceOpen = false
+
+    init {
+        // why: a window that iOS opened by itself stays open when the app returns, and one is closed only once the app is active
+        onEvery(UIApplicationDidBecomeActiveNotification) { if (openedByLeaving) close() }
+    }
 
     val open: Boolean get() = window?.pictureInPictureActive == true
 
@@ -71,12 +80,10 @@ internal class FloatingWindow(private val platform: IosPlayerPlatform, private v
 
     /** The player's button: opens the window, or brings its picture back. */
     fun toggle() {
-        if (open) close() else window?.startPictureInPicture()
-    }
-
-    /** The app is on the screen again: a window that opened because it left has done its work. */
-    fun back() {
-        if (openedByLeaving) close()
+        if (open) return close()
+        val window = window?.takeIf { it.pictureInPicturePossible } ?: return
+        byButton = true
+        window.startPictureInPicture()
     }
 
     private fun close() {
@@ -90,7 +97,8 @@ internal class FloatingWindow(private val platform: IosPlayerPlatform, private v
     override fun pictureInPictureControllerWillStartPictureInPicture(pictureInPictureController: AVPictureInPictureController) {
         keepsPlaying = false
         closesOnceOpen = false
-        openedByLeaving = UIApplication.sharedApplication.applicationState != UIApplicationState.UIApplicationStateActive
+        openedByLeaving = !byButton
+        byButton = false
         platform.port.floating(true)
     }
 
@@ -99,6 +107,7 @@ internal class FloatingWindow(private val platform: IosPlayerPlatform, private v
     }
 
     override fun pictureInPictureController(pictureInPictureController: AVPictureInPictureController, failedToStartPictureInPictureWithError: NSError) {
+        byButton = false
         println("floating video: ${failedToStartPictureInPictureWithError.domain} ${failedToStartPictureInPictureWithError.code}")
         platform.port.floating(false)
     }

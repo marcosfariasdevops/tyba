@@ -153,7 +153,6 @@ internal class IosPlayerPlatform(
     fun back() {
         away = false
         if (mpv.started) port.back()
-        window?.back()
     }
 
     /** Opens the sound output again after iOS took it. */

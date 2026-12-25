@@ -11,6 +11,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.MediaSource
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.PlayerEngine
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import platform.UIKit.UIApplication
 import platform.UIKit.UIViewController
 import kotlin.experimental.ExperimentalNativeApi
 import kotlin.time.Duration.Companion.seconds
@@ -32,7 +33,7 @@ internal fun floatingProofScreen(platform: IosPlayerPlatform, url: String): UIVi
             while (true) {
                 delay(1.seconds)
                 val state = platform.engine.state.value
-                println("floating: position=${state.positionMillis} open=${window.open} window=${platform.floating?.drawn} app=${platform.drawn} playing=${state.playing} error=${state.error}")
+                println("floating: position=${state.positionMillis} open=${window.open} window=${platform.floating?.drawn} app=${platform.drawn} playing=${state.playing} error=${state.error} left=${window.openedByLeaving} state=${UIApplication.sharedApplication.applicationState}")
             }
         }
     }
