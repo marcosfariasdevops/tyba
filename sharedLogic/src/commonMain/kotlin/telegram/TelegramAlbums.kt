@@ -1,5 +1,6 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.telegram
 
+import io.gitlab.marcosfariasdev.tyba.extensionapi.CreatorRef
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Item
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.channels.MediaFilter
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.channels.MediaKind
@@ -11,13 +12,17 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.channels.MediaSource
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
 
 // why: Telegram's albums have at most ten messages, so a page always holds more than one
 private const val POSTS = 60
 
 /** The media of the picked channels as their page shows it: each album is one post. */
 internal class TelegramChannelMedia(private val telegram: Telegram) : MediaSource {
+    override val creators: Flow<List<CreatorRef>> = telegram.picks.map { picks -> picks.map { it.creator } }
+
     override suspend fun place(creatorId: String): MediaPlace? = telegram.picks.first().firstOrNull { it.id.toString() == creatorId }?.let { if (it.content == TelegramContent.AUTOMATIC) MediaPlace.FIRST else MediaPlace.TAB }
 
     override suspend fun page(creatorId: String, filter: MediaFilter, oldestFirst: Boolean, cursor: String?): MediaPage {
@@ -60,6 +65,8 @@ internal suspend fun <T> reading(ask: suspend () -> T): T = try {
 // why: an id may come from sync, a backup or a watch together host, and only what the person chose is read (ADR 0029)
 internal fun List<TelegramPick>.chosen(channel: String?): TelegramPick = firstOrNull { channel == null || it.id.toString() == channel } ?: throw TelegramNotChosenException()
 
+internal val TelegramPick.creator: CreatorRef get() = CreatorRef(id.toString(), title, pictureUrl(id, null))
+
 private val TelegramMediaKind.shared: MediaKind get() = when (this) {
     TelegramMediaKind.PICTURE -> MediaKind.PICTURE
     TelegramMediaKind.VIDEO -> MediaKind.VIDEO
@@ -81,7 +88,7 @@ internal fun List<TelegramMedia>.chapter(pick: TelegramPick): Item? {
 private val List<TelegramMedia>.caption: String get() = firstOrNull { it.caption.isNotBlank() }?.caption.orEmpty()
 
 private fun List<TelegramMedia>.post(pick: TelegramPick): MediaPost = first().let { first ->
-    MediaPost(telegramItemId(first.channel, first.message), first.publishedAtMillis, caption, map { it.piece(pick) }, first.toItem(pick).url, chapter(pick))
+    MediaPost(telegramItemId(first.channel, first.message), first.publishedAtMillis, caption, map { it.piece(pick) }, first.toItem(pick).url, chapter(pick), pick.creator)
 }
 
 private fun TelegramMedia.piece(pick: TelegramPick): MediaPiece {

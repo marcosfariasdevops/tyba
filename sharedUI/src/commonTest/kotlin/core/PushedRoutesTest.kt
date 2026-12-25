@@ -5,6 +5,7 @@ import androidx.navigation3.runtime.NavKey
 import androidx.navigation3.runtime.serialization.NavBackStackSerializer
 import androidx.savedstate.serialization.decodeFromSavedState
 import androidx.savedstate.serialization.encodeToSavedState
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.channels.MediaFilter
 import io.gitlab.marcosfariasdev.tyba.sharedui.UiTest
 import kotlinx.serialization.PolymorphicSerializer
 import kotlin.reflect.KClass
@@ -22,6 +23,7 @@ class PushedRoutesTest : UiTest() {
         BrowseSourceRoute("s"),
         BrowseSectionRoute("s", "x"),
         BrowseResultsRoute("s", "q"),
+        JointMediaRoute("s", MediaFilter.VIDEOS),
     )
 
     @Test fun everyPushedRouteIsInTheRegistry() {
@@ -40,6 +42,7 @@ class PushedRoutesTest : UiTest() {
                 "BrowseSourceRoute" to "browseSource",
                 "BrowseSectionRoute" to "browseSection",
                 "BrowseResultsRoute" to "browseResults",
+                "JointMediaRoute" to "jointMedia",
             ),
             pushedKinds.associate { it.type.simpleName.orEmpty() to it.name },
         )

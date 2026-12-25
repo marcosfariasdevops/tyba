@@ -32,6 +32,7 @@ import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.ExpandLess
 import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.Explore
+import androidx.compose.material.icons.filled.Forum
 import androidx.compose.material.icons.filled.Headphones
 import androidx.compose.material.icons.filled.LiveTv
 import androidx.compose.material.icons.filled.Mic
@@ -50,6 +51,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.getValue
@@ -255,27 +257,22 @@ internal fun browseTypeName(t: ContentType): String = stringResource(
     },
 )
 
-/** The types the sources offer, as chips; only types in [types] are shown. The ones that do not fit wait in the menu of a More chip, and the [picked] one is always in the row. */
+/** The sources whose chosen channels Browse shows together, beside the types: their ids with their [names], and the [picked] one. */
+@Immutable
+internal class JointEntries(val names: Map<String, String> = emptyMap(), val picked: String? = null, val onPick: (String) -> Unit = {})
+
+/**
+ * The types the sources offer, as chips, and after them the [joint] entries; only types in [types] are shown. The ones that do not fit wait in the menu of a More
+ * chip, and the [picked] one is always in the row.
+ */
 @Composable
-internal fun BrowseTypeBar(types: List<ContentType>, picked: ContentType?, onPick: (ContentType) -> Unit, modifier: Modifier = Modifier) {
-    if (types.isEmpty()) return
+internal fun BrowseTypeBar(types: List<ContentType>, picked: ContentType?, onPick: (ContentType) -> Unit, modifier: Modifier = Modifier, joint: JointEntries = JointEntries()) {
+    if (types.isEmpty() && joint.names.isEmpty()) return
     OverflowChipRow(
         listOf(
             ChipSegment(
-                types.map { t ->
-                    RowChip(t, picked == t) {
-                        FilterChip(
-                            picked == t,
-                            { onPick(t) },
-                            { Text(browseTypeName(t), maxLines = 1, softWrap = false) },
-                            leadingIcon = if (picked == t) {
-                                { Icon(Icons.Default.Check, null, Modifier.size(FilterChipDefaults.IconSize)) }
-                            } else {
-                                null
-                            },
-                        )
-                    }
-                },
+                types.map { t -> RowChip(t, picked == t) { EntryChip(browseTypeName(t), picked == t) { onPick(t) } } } +
+                    joint.names.map { (source, name) -> RowChip(source, joint.picked == source) { EntryChip(name, joint.picked == source) { joint.onPick(source) } } },
                 collapseRank = 0,
             ),
         ),
@@ -292,14 +289,32 @@ internal fun BrowseTypeBar(types: List<ContentType>, picked: ContentType?, onPic
                         leadingIcon = { Icon(typeIcon(t), null) },
                     )
                 }
+                joint.names.filterKeys { it in hidden }.forEach { (source, name) ->
+                    DropdownMenuItem(
+                        { Text(name) },
+                        {
+                            close()
+                            joint.onPick(source)
+                        },
+                        leadingIcon = { Icon(Icons.Default.Forum, null) },
+                    )
+                }
             }
         },
     )
 }
 
+@Composable
+private fun EntryChip(label: String, picked: Boolean, onPick: () -> Unit) = FilterChip(
+    picked,
+    onPick,
+    { Text(label, maxLines = 1, softWrap = false) },
+    leadingIcon = if (picked) ({ Icon(Icons.Default.Check, null, Modifier.size(FilterChipDefaults.IconSize)) }) else null,
+)
+
 /** A shelf's header: the title, the source beside it (a link to its page when [onSource] is given), under it when the line has no room, and [trailing] actions at the end. Without a [source] the title is the link. */
 @Composable
-private fun ShelfHeader(title: String?, source: String?, onSource: (() -> Unit)?, trailing: @Composable () -> Unit) {
+internal fun ShelfHeader(title: String?, source: String?, onSource: (() -> Unit)?, trailing: @Composable () -> Unit) {
     val margin = LocalGridMargin.current
     // why: a text button draws its label inside its own padding, so the row ends that much later for the label to sit on the margin
     Row(Modifier.fillMaxWidth().heightIn(min = HEADER_HEIGHT).padding(start = margin, end = (margin - TEXT_BUTTON_INSET).coerceAtLeast(0.dp)), verticalAlignment = Alignment.CenterVertically) {
@@ -396,7 +411,7 @@ private fun Modifier.keepTallest(tallest: IntArray): Modifier = layout { measura
 
 /** A shelf's items: a scrolling row of cards, or a few list rows when Browse's View is a list. */
 @Composable
-private fun ShelfRow(feed: FeedState, type: ContentType?, env: ShelfEnv, fallbackShape: CardShape = CardShape.LANDSCAPE) {
+internal fun ShelfRow(feed: FeedState, type: ContentType?, env: ShelfEnv, fallbackShape: CardShape = CardShape.LANDSCAPE) {
     val density = env.density
     if (density.list) {
         ListShelf(feed, type, env, density, fallbackShape)
@@ -525,7 +540,7 @@ internal fun Shelf(
         val gateHid = LocalContentGate.current.emptiedBy(feed.items, { it.source }, { it.item.contentRating }, { it.item.creator?.id })
         if (gateHid != null) {
             // why: a shelf is a row, not a screen: the reason is a line of text, and the way out is in Settings and the SFW switch
-            Text(stringResource(if (gateHid == HiddenBy.SFW_MODE) CoreRes.string.gate_empty_sfw else CoreRes.string.gate_empty_age), Modifier.padding(horizontal = LocalGridMargin.current, vertical = Spacing.sm), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            GateHidNote(gateHid)
         } else if (!feed.loading && feed.error == null && feed.items.isEmpty()) {
             Text(stringResource(Res.string.explore_empty), Modifier.padding(horizontal = LocalGridMargin.current, vertical = Spacing.sm), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         } else {
@@ -763,3 +778,7 @@ private fun ShelfRowItem(
         if (reorder != null) DragGrip(reorder)
     }
 }
+
+/** Why a shelf has a title and nothing under it. */
+@Composable
+internal fun GateHidNote(by: HiddenBy) = Text(stringResource(if (by == HiddenBy.SFW_MODE) CoreRes.string.gate_empty_sfw else CoreRes.string.gate_empty_age), Modifier.padding(horizontal = LocalGridMargin.current, vertical = Spacing.sm), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)

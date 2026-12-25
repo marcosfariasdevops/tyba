@@ -4,6 +4,7 @@ import androidx.room.immediateTransaction
 import androidx.room.useWriterConnection
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Audience
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Capability
+import io.gitlab.marcosfariasdev.tyba.extensionapi.CreatorRef
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Detail
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Item
 import io.gitlab.marcosfariasdev.tyba.extensionapi.LocalizedText
@@ -69,6 +70,9 @@ public class SourceCalls internal constructor(
 
     /** See [BuiltInSources.picture]; null for an extension. */
     internal suspend fun picture(source: String, url: String): ByteString? = if (isBuiltInSource(source)) builtIns.picture(source, url) else null
+
+    /** See [BuiltInSourceRegistry.mediaCreators]. */
+    internal val mediaCreators: Flow<Map<String, List<CreatorRef>>> get() = builtIns.mediaCreators
 
     /** See [BuiltInSources.media]; null for an extension. */
     internal fun media(source: String): MediaSource? = if (isBuiltInSource(source)) builtIns.media(source) else null

@@ -116,20 +116,22 @@ public data class ContentGate(
     val builtInSources: Set<String> = emptySet(),
 ) {
     /** What something of [source] counts as: its own [rating], else the source's default ([effectiveRating]). */
-    public fun effective(source: String, rating: ContentRating?): ContentRating = effectiveRating(
-        rating,
-        when (source) {
-            in adultSources -> Audience.ADULT
-            in mixedSources -> Audience.MIXED
-            else -> Audience.GENERAL
-        },
-    )
+    public fun effective(source: String, rating: ContentRating?): ContentRating = effectiveRating(rating, audience(source))
+
+    private fun audience(source: String) = when (source) {
+        in adultSources -> Audience.ADULT
+        in mixedSources -> Audience.MIXED
+        else -> Audience.GENERAL
+    }
 
     /**
      * What the creator [creatorId] of [source] counts as where it is a source of its own, as a channel of a built-in source is; null for any
      * other creator, which goes by [source].
      */
-    public fun creatorRating(source: String, creatorId: String): ContentRating? = if (isBuiltInSource(source)) sourceKey(source, creatorId).takeIf { it in builtInSources }?.let { effective(it, null) } else null
+    public fun creatorRating(source: String, creatorId: String): ContentRating? = creatorAudience(source, creatorId)?.let { effectiveRating(null, it) }
+
+    /** Who such a creator is for ([creatorRating]); null for any other. */
+    public fun creatorAudience(source: String, creatorId: String): Audience? = if (isBuiltInSource(source)) sourceKey(source, creatorId).takeIf { it in builtInSources }?.let(::audience) else null
 
     /**
      * What the gate does with something of [source] rated [rating], made by [creatorId] where that is known: it counts as [effective], and at

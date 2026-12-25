@@ -2,6 +2,7 @@ package io.gitlab.marcosfariasdev.tyba.sharedlogic.channels
 
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Capability
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Creator
+import io.gitlab.marcosfariasdev.tyba.extensionapi.CreatorRef
 import io.gitlab.marcosfariasdev.tyba.extensionapi.CreatorTab
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Detail
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Item
@@ -45,6 +46,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 
 /**
@@ -87,6 +89,12 @@ public interface ChannelRepository {
 
     /** The channel's media in pages, held in [scope], where [ChannelInfo.media] says that there is such a list. */
     public fun media(scope: CoroutineScope, source: String, creatorId: String): ChannelMedia
+
+    /** The creators the person chose in each of the app's own sources with such media, by its id; a source with none is not there. */
+    public fun mediaCreators(): Flow<Map<String, List<CreatorRef>>>
+
+    /** The media of all of [mediaCreators] of [source] in pages, held in [scope], narrowed to [filter] at first. */
+    public fun mediaOfAll(scope: CoroutineScope, source: String, filter: MediaFilter): ChannelMedia
 
     /** The Distractions switches, hidden words and hidden channels (a subscription overrides a hidden channel), updated on every change. */
     public fun distractions(): Flow<Distractions>
@@ -207,6 +215,14 @@ internal class RoomChannelRepository(
         autoload(AutoloadList.CHANNEL),
         { sourceBusy(source) },
     )
+
+    override fun mediaCreators(): Flow<Map<String, List<CreatorRef>>> = sourceCalls.mediaCreators
+
+    override fun mediaOfAll(scope: CoroutineScope, source: String, filter: MediaFilter): ChannelMedia {
+        val of = sourceCalls.media(source)
+        val joint = JointMedia({ of?.creators?.first()?.map { it.id }.orEmpty() }) { id, f, oldestFirst, cursor -> of?.page(id, f, oldestFirst, cursor) ?: MediaPage(emptyList(), null) }
+        return ChannelMedia(scope, joint::page, autoload(AutoloadList.CHANNEL), { sourceBusy(source) }, filter)
+    }
 
     override fun distractions(): Flow<Distractions> = combine(
         prefs.distractions(),

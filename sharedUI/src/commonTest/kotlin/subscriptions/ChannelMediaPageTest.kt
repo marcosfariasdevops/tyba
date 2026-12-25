@@ -36,6 +36,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ContentGate
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.FakeBuiltInSources
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.SfwStyle
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.contentGateOf
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.sourceKey
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedui.TestHost
 import io.gitlab.marcosfariasdev.tyba.sharedui.UiTest
@@ -44,7 +45,9 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.Destination
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LibrarySection
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalCompactWindow
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalContentGate
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.NavState
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Navigator
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.TelegramChannelsRoute
 import io.gitlab.marcosfariasdev.tyba.sharedui.runComposeUiTest
 import io.gitlab.marcosfariasdev.tyba.sharedui.testGraph
 import io.gitlab.marcosfariasdev.tyba.sharedui.testShell
@@ -68,6 +71,7 @@ class ChannelMediaPageTest : UiTest() {
     private val asked = mutableListOf<MediaFilter>()
     private lateinit var graph: TestGraph
     private lateinit var nav: Navigator
+    private val stack = NavState()
 
     private fun item(id: String, type: ContentType, title: String) = Item(id, type, title, "https://h/$id", CreatorRef("harbor", "Harbor Clips"))
     private fun picture(id: String, rating: ContentRating = ContentRating.SAFE) = MediaPiece(id, MediaKind.PICTURE, "Picture $id", rating)
@@ -91,7 +95,7 @@ class ChannelMediaPageTest : UiTest() {
     private fun ComposeUiTest.open(vararg posts: MediaPost, place: MediaPlace = MediaPlace.FIRST, failure: Exception? = null, gate: ContentGate = ContentGate(), compact: Boolean = true) {
         val own = FakeBuiltInSources(SOURCE, listOf("harbor"), listOf(item("upload", ContentType.VIDEO, "An upload"))).apply { media = Media(posts.toList(), place, failure) }
         graph = testGraph(builtInSources = listOf(own))
-        val shell = if (compact) testShell() else testShell(rail = true, large = true)
+        val shell = if (compact) testShell() else testShell(rail = true, large = true, stack = stack)
         nav = shell.nav
         val viewModel = testChannelViewModel(graph, ROUTE)
         setContent {
@@ -205,6 +209,15 @@ class ChannelMediaPageTest : UiTest() {
         assertEquals(emptyList(), played)
     }
 
+    @Test fun theTimelineLeavesOutTheTextOfAPieceTheGateHides() = runComposeUiTest(420, 1400) {
+        val gate = contentGateOf(ContentRating.SAFE, sfwMode = false, SfwStyle.BLUR, emptyList())
+        open(post(picture("a", ContentRating.EROTICA), picture("b"), text = "Friday boats"), post(picture("c"), text = "Monday boats"), gate = gate)
+        waitForPiece("Picture b")
+        onNodeWithTag("media-timeline").performClick()
+        waitUntilAtLeastOneExists(hasText("Monday boats"), 10_000)
+        onNodeWithText("Friday boats").assertDoesNotExist()
+    }
+
     @Test fun sfwModeThatHidesTakesThemAllOutAndSaysSo() = runComposeUiTest(420, 1000) {
         val gate = contentGateOf(ContentRating.PORNOGRAPHIC, sfwMode = true, SfwStyle.HIDE, emptyList())
         open(post(picture("a", ContentRating.EROTICA)), post(video("b", ContentRating.EROTICA)), gate = gate)
@@ -244,6 +257,16 @@ class ChannelMediaPageTest : UiTest() {
         onNodeWithText("Try again").performClick()
         waitForIdle()
         assertEquals(listOf(MediaFilter.ALL, MediaFilter.ALL), asked)
+    }
+
+    @Test fun theDetailsSayWhatThePageOpensOnAndWhoItIsFor() = runComposeUiTest(1280, 900) {
+        val key = sourceKey(SOURCE, "harbor")
+        open(post(picture("a")), gate = ContentGate(mixedSources = setOf(key), builtInSources = setOf(key)), compact = false)
+        waitForPiece("Picture a")
+        waitUntilAtLeastOneExists(hasText("Opens on"), 10_000)
+        onNodeWithText("Audience").assertExists()
+        onNodeWithText("Mixed").performClick()
+        assertEquals(TelegramChannelsRoute, stack.top)
     }
 
     @Test fun aWidePageHasItsToolsBesideTheChips() = runComposeUiTest(1280, 900) {

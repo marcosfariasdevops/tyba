@@ -4,7 +4,6 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.Audience
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Capability
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Creator
-import io.gitlab.marcosfariasdev.tyba.extensionapi.CreatorRef
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Detail
 import io.gitlab.marcosfariasdev.tyba.extensionapi.FeedSection
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Item
@@ -202,7 +201,7 @@ private class TelegramRuntime(private val telegram: Telegram, private val picks:
         val page = telegram.albums(pick, if (comics) kinds + TelegramMediaKind.PICTURE else kinds, query, before, oldestFirst = false, PAGE)
         val items = page.albums.flatMap { album ->
             // why: a search finds the one message of an album that has its text, and the chapter is all of them
-            val whole = if (comics && query.isNotEmpty() && album.any { it.kind == TelegramMediaKind.PICTURE && it.album != null }) album(pick, album.first()) else album
+            val whole = if (comics && query.isNotEmpty() && album.any { it.album != null }) album(pick, album.first()) else album
             // why: a picture on its own is no chapter, and nothing else opens one
             listOfNotNull(whole.chapter(pick)) + album.filter { it.kind != TelegramMediaKind.PICTURE }.sortedByDescending { it.message }.map { it.toItem(pick) }
         }
@@ -281,7 +280,7 @@ internal fun TelegramMedia.toItem(pick: TelegramPick): Item {
         type ?: ContentType.BOOK,
         shownTitle(pick),
         "${link(channel)}/$message",
-        CreatorRef(channel.toString(), pick.title, pictureUrl(channel, null)),
+        pick.creator,
         thumbnail = picture,
         durationSeconds = durationSeconds?.toLong(),
         publishedAtMillis = publishedAtMillis,

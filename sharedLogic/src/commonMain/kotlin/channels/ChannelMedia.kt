@@ -1,6 +1,7 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.channels
 
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentRating
+import io.gitlab.marcosfariasdev.tyba.extensionapi.CreatorRef
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Item
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.ListEnd
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.PagePuller
@@ -59,6 +60,8 @@ public data class MediaPost(
     val url: String? = null,
     /** The chapter an album is in a channel of comics. */
     val chapter: Item? = null,
+    /** Who published it, for a list of more than one creator. */
+    val creator: CreatorRef? = null,
 )
 
 public data class MediaPage(val posts: List<MediaPost>, val nextCursor: String?)
@@ -68,6 +71,9 @@ public enum class MediaPlace { FIRST, TAB }
 
 /** A source whose creators mix kinds of media in one stream, which its page can show whole. */
 public interface MediaSource {
+    /** The creators that the person chose, in their order, for a place that shows all of them; empty when the source has no such choice. */
+    public val creators: Flow<List<CreatorRef>> get() = flowOf(emptyList())
+
     /** Null for a creator without such a list. */
     public suspend fun place(creatorId: String): MediaPlace?
 
@@ -104,8 +110,9 @@ public class ChannelMedia(
     private val fetch: suspend (filter: MediaFilter, oldestFirst: Boolean, cursor: String?) -> MediaPage,
     autoload: Flow<Boolean> = flowOf(true),
     busy: () -> Boolean = { false },
+    filter: MediaFilter = MediaFilter.ALL,
 ) : PagedList {
-    private val stateFlow = MutableStateFlow(MediaState())
+    private val stateFlow = MutableStateFlow(MediaState(filter))
     private val puller = PagePuller(scope, autoload, busy) { load(more = true) }
     private var cursor: String? = null
     private var loading: Job? = null

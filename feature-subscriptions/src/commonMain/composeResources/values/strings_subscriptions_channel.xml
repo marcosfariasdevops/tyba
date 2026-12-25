@@ -16,6 +16,9 @@
     <string name="channel_search">Search this channel</string>
     <string name="channel_search_loaded">Only what has loaded is searched</string>
     <string name="channel_media">Media</string>
+    <string name="channel_audience_general">General</string>
+    <string name="channel_audience_mixed">Mixed</string>
+    <string name="channel_audience_adult">Adult</string>
     <string name="channel_media_all">All</string>
     <string name="channel_media_pictures">Pictures</string>
     <string name="channel_media_videos">Videos</string>
