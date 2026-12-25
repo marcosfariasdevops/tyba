@@ -17,6 +17,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.desktopSyncHost
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.desktopTelegramHost
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.desktopTunnel
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.DownloadHost
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.lock.LockCheck
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.AppNetwork
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.LoopbackProxies
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.LoopbackSocks
@@ -64,6 +65,8 @@ internal fun desktopModule(scope: CoroutineScope, appVersion: suspend () -> Stri
     single { TorrentFolder.take(desktopCacheDir()) }
     single<Path>(TorrentDir) { get<TorrentFolder>().dir.toOkioPath() }
     single<Path>(BooksDir) { File(desktopDataDir(), "books").toOkioPath() }
+    // why: no OS prompt yet behind OsAuth on the desktop, so the lock needs the app's own PIN or password (ADR 0012)
+    single<LockCheck> { LockCheck.SECRET }
     single<SyncHost> { desktopSyncHost(appVersion) }
     single<TelegramHost> { desktopTelegramHost(desktopDataDir(), appVersion) }
     single<SyncSockets> { JsseSyncSockets() }
