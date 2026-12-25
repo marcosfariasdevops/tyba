@@ -180,7 +180,11 @@ public class JlibtorrentEngine(
     /** Runs [block] on a thread that may block. */
     private suspend fun <T> files(block: suspend () -> T): T = withContext(ioDispatcher) {
         // why: the library's and the system's messages can hold a file's name, which stays out of crash reports, so only the kind of failure is kept
-        runCatching { block() }.getOrElse { throw if (it is EngineException || it is TorrentDiskException || it is CancellationException || it is Error) it else EngineException("The torrent engine failed: ${it::class.simpleName}") }
+        runCatching { block() }.getOrElse {
+            // why: a library that this device cannot load leaves torrents unusable, not the app
+            val passes = it is EngineException || it is TorrentDiskException || it is CancellationException || (it is Error && it !is LinkageError)
+            throw if (passes) it else EngineException("The torrent engine failed: ${it::class.simpleName}")
+        }
     }
 
     /** Runs [look] until it gives something, each time something arrives. */
