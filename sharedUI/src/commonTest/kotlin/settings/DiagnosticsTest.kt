@@ -48,8 +48,7 @@ class DiagnosticsTest : UiTest() {
     @Test fun diagnosticsListsCrashReportsAndMemoryWithWhatIsInUseNow() = runComposeUiTest {
         CrashReports.open(dir.toOkioPath()) { CrashEnvironment("1", "Linux", "pc") }.record("main", RuntimeException("x"))
         memory.add(mapOf("rss" to 812 * 1024L))
-        val graph = testGraph()
-        setContent { TestHost(graph) { DiagnosticsPage(graph.ioDispatcher) {} } }
+        setContent { TestHost(testGraph()) { DiagnosticsPage(ImmediateDispatcher) {} } }
         onNodeWithText(str(SettingsRes.string.crash_reports_count, 1)).assertIsDisplayed()
         onNodeWithText(str(SettingsRes.string.memory_now_hint, "812")).performClick()
         onNodeWithText("812 MB").assertIsDisplayed()
@@ -68,8 +67,7 @@ class DiagnosticsTest : UiTest() {
     @Test fun memoryShowsMarkersAndTheSetupAndAddsAMarker() = runComposeUiTest {
         memory.add(mapOf("rss" to 500 * 1024L, "heap" to 60 * 1024L, "heap-max" to 768 * 1024L, "threads" to 100L))
         Diagnostics.mark("playback opened")
-        val graph = testGraph()
-        setContent { TestHost(graph) { MemoryPage(graph.ioDispatcher) {} } }
+        setContent { TestHost(testGraph()) { MemoryPage(ImmediateDispatcher) {} } }
         onNodeWithText("playback opened", substring = true).assertIsDisplayed()
         onNodeWithText("render: SOFTWARE_FAST", substring = true).assertExists()
         onNodeWithText("60 / 768 MB").assertIsDisplayed()
@@ -80,8 +78,7 @@ class DiagnosticsTest : UiTest() {
     }
 
     @Test fun theNativeTrackingSwitchLeavesTheFlagForTheLauncherAndSaysItWaitsForARestart() = runComposeUiTest {
-        val graph = testGraph()
-        setContent { TestHost(graph) { MemoryPage(graph.ioDispatcher) {} } }
+        setContent { TestHost(testGraph()) { MemoryPage(ImmediateDispatcher) {} } }
         onNodeWithText(str(SettingsRes.string.memory_native_tracking)).performClick()
         assertTrue(Diagnostics.nativeTrackingRequested)
         assertTrue(dir.resolve("native-tracking").exists())
@@ -90,8 +87,7 @@ class DiagnosticsTest : UiTest() {
 
     @Test fun clearingAsksFirstThenEmptiesTheHistory() = runComposeUiTest {
         memory.add(mapOf("rss" to 1024L))
-        val graph = testGraph()
-        setContent { TestHost(graph) { MemoryPage(graph.ioDispatcher) {} } }
+        setContent { TestHost(testGraph()) { MemoryPage(ImmediateDispatcher) {} } }
         onNodeWithText(str(SettingsRes.string.memory_clear)).performClick()
         onAllNodesWithText(str(SettingsRes.string.memory_clear)).onLast().performClick()
         waitForIdle()

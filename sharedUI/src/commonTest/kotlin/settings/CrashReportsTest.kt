@@ -31,6 +31,11 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
+/** Runs work where it is dispatched, so a screen has read its files by the time the test looks; the graph's own IO dispatcher is a real thread pool. */
+internal object ImmediateDispatcher : CoroutineDispatcher() {
+    override fun dispatch(context: CoroutineContext, block: Runnable) = block.run()
+}
+
 /** An IO dispatcher that keeps its work until [runHeld], so a test sees what the screen shows and changes before any of it ran. */
 internal class HeldDispatcher : CoroutineDispatcher() {
     private val held = mutableListOf<Runnable>()
@@ -66,8 +71,7 @@ class CrashReportsTest : UiTest() {
 
     @Test fun reportsListWithTheirFirstLineAndDeleteAllEmptiesThem() = runComposeUiTest {
         store.record("main", IllegalStateException("kaboom"))
-        val graph = testGraph()
-        setContent { TestHost(graph) { CrashReportsPage(graph.ioDispatcher) {} } }
+        setContent { TestHost(testGraph()) { CrashReportsPage(ImmediateDispatcher) {} } }
         onNodeWithText("java.lang.IllegalStateException: kaboom").assertIsDisplayed()
         onNodeWithText(str(SettingsRes.string.crash_delete_all)).performClick()
         onAllNodesWithText(str(SettingsRes.string.crash_delete_all)).onLast().performClick()
@@ -78,8 +82,7 @@ class CrashReportsTest : UiTest() {
     @Test fun theNextStartAsksOnceAndDismissingStopsAsking() = runComposeUiTest {
         store.record("main", RuntimeException("x"))
         assertTrue(store.hasUnseen())
-        val graph = testGraph()
-        setContent { TestHost(graph) { CrashPrompt(graph.ioDispatcher) } }
+        setContent { TestHost(testGraph()) { CrashPrompt(ImmediateDispatcher) } }
         onNodeWithText(str(SettingsRes.string.crash_prompt_title)).assertIsDisplayed()
         onNodeWithText(str(SettingsRes.string.crash_prompt_dismiss)).performClick()
         waitForIdle()
@@ -88,8 +91,7 @@ class CrashReportsTest : UiTest() {
     }
 
     @Test fun noPromptWithoutACrash() = runComposeUiTest {
-        val graph = testGraph()
-        setContent { TestHost(graph) { CrashPrompt(graph.ioDispatcher) } }
+        setContent { TestHost(testGraph()) { CrashPrompt(ImmediateDispatcher) } }
         onNodeWithText(str(SettingsRes.string.crash_prompt_title)).assertDoesNotExist()
     }
 
