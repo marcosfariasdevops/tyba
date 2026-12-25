@@ -32,6 +32,7 @@
     <string name="net_tunnel_failed">无法连接 %1$s：%2$s</string>
     <string name="net_tunnel_over_proxy">隧道开启时，它承载所有流量，上面的代理不会被使用。</string>
     <string name="net_tunnel_invalid">%1$s 不是 WireGuard 配置：%2$s</string>
+    <string name="net_tunnel_not_saved">未保存 %1$s。%2$s</string>
     <string name="net_tunnel_problem_too_large">文件过大</string>
     <string name="net_tunnel_problem_no_interface">没有 [Interface] 部分</string>
     <string name="net_tunnel_problem_no_private_key">接口没有 PrivateKey</string>

@@ -3,6 +3,7 @@
     <string name="secrets_no_store">Nenhum armazenamento seguro neste aparelho. Os logins são salvos como texto simples, protegidos apenas pelas permissões de arquivo deste aparelho.</string>
     <string name="secrets_store_unavailable">%1$s não está disponível. Não é possível salvar logins até que esteja.</string>
     <string name="secrets_store_unavailable_unknown">O armazenamento seguro não está disponível. Não é possível salvar logins até que esteja.</string>
+    <string name="secrets_not_saved">Não foi salvo. %1$s</string>
     <string name="secrets_store_locked">%1$s fica bloqueado até você desbloquear este aparelho uma vez depois de reiniciar. Não é possível ler nem salvar logins até lá.</string>
     <string name="secrets_store_not_entitled">%1$s recusa este app, porque ele foi instalado com uma assinatura que não dá acesso. Não é possível salvar logins até que o app seja assinado com esse acesso.</string>
     <string name="secrets_store_android_keystore">Android Keystore</string>
