@@ -1,4 +1,4 @@
-"""The server of downloads-proof.sh: serves over TLS a video and an audio file, both fragmented MP4, and manifests of their fragments.
+"""The server of downloads-proof.sh and tunnel-proof.sh: serves over TLS a video and an audio file, both fragmented MP4, and manifests of their fragments.
 
 /master.m3u8 (HLS) and /manifest.mpd (DASH) name them by byte range, as many sites do; /hole.m3u8 names a segment that is not there.
 /counted.mpd gives its segments a length and no list, so a player counts them, and asks for one more than there are.
@@ -102,7 +102,7 @@ def main():
             if self.path == "/slow":
                 self.send_slow()
                 return
-            data = files.get(self.path.lstrip("/"))
+            data = files.get(self.path.partition("?")[0].lstrip("/"))
             if data is None:
                 self.send_error(404)
                 return

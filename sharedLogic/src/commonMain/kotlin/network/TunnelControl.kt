@@ -19,6 +19,7 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -61,6 +62,7 @@ public class TunnelControl internal constructor(
     private val _route = MutableStateFlow<TunnelRoute?>(null)
     private val switching = Mutex()
     private val playing = MutableStateFlow(false)
+    private val restarts = MutableStateFlow(0)
 
     // why: a test sees the timed switch wait for playback to stop (1) and leave that wait for the switch lock (0) without sleeping
     internal val playbackWaiters: StateFlow<Int> get() = playing.subscriptionCount
@@ -77,6 +79,11 @@ public class TunnelControl internal constructor(
     /** True while an item is open in the player and has not ended; a timed switch waits for false (ADR 0009). */
     public fun playbackActive(active: Boolean) {
         playing.value = active
+    }
+
+    /** Starts the chosen server again, for a platform that took the running tunnel's sockets; does nothing while the tunnel is off. */
+    public fun restart() {
+        restarts.update { it + 1 }
     }
 
     internal fun start() {
@@ -133,7 +140,7 @@ public class TunnelControl internal constructor(
                         .current(rows.read(TunnelProviderCurrentPref))?.let { Target.Provider(account, it) } ?: Target.NoMatch
                 }
             }
-        }.distinctUntilChanged().collectLatest { target -> apply(target) }
+        }.distinctUntilChanged().combine(restarts) { target, _ -> target }.collectLatest { target -> apply(target) }
     }
 
     private suspend fun apply(target: Target?) {

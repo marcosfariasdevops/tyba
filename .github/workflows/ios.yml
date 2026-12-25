@@ -191,7 +191,7 @@ jobs:
           xcrun simctl bootstatus "$udid"
           xcrun simctl install "$udid" "$APP"
           echo "INSTALLED=true" >> "$GITHUB_ENV"
-      # why: macOS runs are long, so start, playback, extension, sync, accounts and downloads each run and report once the app is installed, whatever the others said;
+      # why: macOS runs are long, so start, playback, extension, sync, accounts, downloads and tunnel each run and report once the app is installed, whatever the others said;
       # the job fails when any of them does
       - name: start
         if: ${{ !cancelled() && env.INSTALLED == 'true' }}
@@ -227,6 +227,9 @@ jobs:
       - name: downloads
         if: ${{ !cancelled() && env.INSTALLED == 'true' }}
         run: sh scripts/ios/downloads-proof.sh "$UDID" "$BUNDLE_ID" "$GITHUB_WORKSPACE/dist"
+      - name: tunnel
+        if: ${{ !cancelled() && env.INSTALLED == 'true' }}
+        run: sh scripts/ios/tunnel-proof.sh "$UDID" "$BUNDLE_ID" "$GITHUB_WORKSPACE/dist"
       - name: app-output
         if: ${{ !cancelled() && matrix.sdk == 'iphonesimulator' }}
         run: |

@@ -77,6 +77,7 @@ private val lock: AppLock by started
 /** Starts what the app does beside its screen, when iOS starts it for its downloads alone. */
 internal fun startOffScreen() {
     started.value
+    resumeTunnel(KoinPlatform.getKoin())
 }
 
 /** The app's one screen, for the Swift shell. */
@@ -100,6 +101,15 @@ internal lateinit var appRemuxer: Remuxer
 /** Gives the app [remuxer], for the Swift shell, before it asks for a screen. */
 public fun useRemuxer(remuxer: Remuxer) {
     appRemuxer = remuxer
+}
+
+/** The WireGuard client, which [useWireGuard] sets. */
+internal lateinit var appWireGuard: WireGuardClient
+    private set
+
+/** Gives the app [client], for the Swift shell, before it asks for a screen. */
+public fun useWireGuard(client: WireGuardClient) {
+    appWireGuard = client
 }
 
 /** A `tyba://` link that another app or the system's camera opened, for the Swift shell. */
@@ -132,6 +142,10 @@ public fun AccountsProofViewController(): UIViewController = lock.let { accounts
 /** Downloads what comes in more than one file: [video] with [audio], and the playlists of the server at [server], for a debug build (`TybaApp.swift`). */
 @Suppress("FunctionName", "ktlint:standard:function-naming")
 public fun DownloadsProofViewController(video: String, audio: String, server: String): UIViewController = lock.let { downloadsProofScreen(KoinPlatform.getKoin(), DownloadsProofMedia(video, audio, server)) }
+
+/** Proves the WireGuard tunnel with the server that [config], a file, leads to, for a debug build (`TybaApp.swift`). */
+@Suppress("FunctionName", "ktlint:standard:function-naming")
+public fun TunnelProofViewController(config: String, inside: String, outside: String): UIViewController = lock.let { tunnelProofScreen(KoinPlatform.getKoin(), TunnelProofServers(config, inside, outside)) }
 
 @Volatile private var knownVersion = "unknown"
 
@@ -169,6 +183,7 @@ private fun start(): AppLock {
         syncHost.onScreen.value = false
     }
     onEvery(UIApplicationWillEnterForegroundNotification) {
+        resumeTunnel(koin)
         player.back()
         appLock.back()
         cover.lift()
