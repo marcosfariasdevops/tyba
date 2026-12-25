@@ -276,7 +276,7 @@ iOS lets no app start a program, so the iOS app links wireproxy's code instead (
 - The sockets open again whenever the app runs after a pause: on return to the screen, when iOS starts or wakes it for a task or a transfer, and when playback goes on from the lock screen or after a call (`resumeTunnel`). Until then requests fail. A tunnel whose port cannot be taken again, that was still starting or that had failed starts anew (`TunnelControl.goOn`).
 - The server's IPv4 address is preferred, so on a mobile network with IPv6 alone a server that has both may not be reached.
 - What iOS does by itself does not use the tunnel. A download with the tunnel on therefore stays with the app off the screen ([downloads](downloads.md#off-the-screen-on-ios)), and a tracker's sign-in window has the system's own connection.
-- One tunnel runs at a time. Its SOCKS5 port asks for the login and serves connections only (no `BIND`, no `UDP ASSOCIATE`). It writes no log, and the reason it gives for a refused config quotes nothing from it.
+- One tunnel runs at a time. Its SOCKS5 port asks for the login and serves connections only (no `BIND`, no `UDP ASSOCIATE`). It writes no log, and the reason it gives for a refused config quotes no key. A packet size (`MTU`) outside 576 (1280 with IPv6) to 1668 bytes becomes the nearest one inside.
 - wireproxy's own servers end the process on an error, and wireguard-go's `netstack` may when a tunnel closes under traffic. So the module has its own server and a changed copy of `netstack`.
 - The licences are in `docs/licenses/tunnel-ios.txt`, which the app carries.
 
