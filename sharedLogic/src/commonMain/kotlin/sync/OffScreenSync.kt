@@ -31,6 +31,9 @@ public class OffScreenSync(private val host: SyncHost, private val sync: SyncSer
 
     @Volatile private var on = true
 
+    /** True while [during] works, which closes both itself. */
+    private var working = false
+
     /**
      * Closes both once the app has not been [needed] (on screen, or playing) for the grace, and lets device sync run again when it is.
      * [stayAwake] asks the platform not to suspend the app until the function it returns is called.
@@ -54,7 +57,7 @@ public class OffScreenSync(private val host: SyncHost, private val sync: SyncSer
             try {
                 delay(graceMillis)
                 // why: an app that comes back while this runs starts again from the end of it, not from half of it
-                withContext(NonCancellable) { restart = changing.withLock { closeAll() } || restart }
+                withContext(NonCancellable) { restart = changing.withLock { !working && closeAll() } || restart }
             } finally {
                 sleep()
             }
@@ -63,12 +66,24 @@ public class OffScreenSync(private val host: SyncHost, private val sync: SyncSer
 
     /** Runs [work], for which the platform woke the app off the screen, with device sync up, and closes it again unless the app is needed by then. */
     public suspend fun <T> during(work: suspend () -> T): T {
-        // why: a sync that cannot start only means that the work does without it
-        if (!on) runCatchingContained { sync.start() }
+        // why: waits for a closing that is under way
+        changing.withLock { working = true }
         try {
+            // why: a sync that cannot start only means that the work does without it
+            if (!on) runCatchingContained { sync.start() }
             return work()
         } finally {
-            withContext(NonCancellable) { changing.withLock { if (!on) closeAll() } }
+            withContext(NonCancellable) {
+                changing.withLock {
+                    working = false
+                    if (!on) {
+                        host.deviceSyncAllowed.value = false
+                        watch.end()
+                        // why: the switch may have been off all along, so nothing but this would close it
+                        sync.stop()
+                    }
+                }
+            }
         }
     }
 

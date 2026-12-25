@@ -1,6 +1,5 @@
 package io.gitlab.marcosfariasdev.tyba.sharedui.subscriptions
 
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsProperties

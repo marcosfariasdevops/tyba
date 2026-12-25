@@ -14,7 +14,7 @@ public class DeviceState {
     // why: the platform sets it (Android's ConnectivityManager, the desktop's network portal); unknown counts as unmetered
     public val metered: MutableStateFlow<Boolean> = MutableStateFlow(false)
 
-    // why: Android sets it from the battery; the desktop counts as plugged in
+    // why: Android and iOS set it from the battery; the desktop counts as plugged in
     public val onBattery: MutableStateFlow<Boolean> = MutableStateFlow(false)
 
     /** True while a chapter is open in the reader, so the screen stays on under the keep-awake setting (docs/reader.md). */

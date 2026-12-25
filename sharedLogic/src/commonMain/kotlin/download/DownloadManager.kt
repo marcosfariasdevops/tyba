@@ -300,7 +300,7 @@ public class DownloadManager(
     /** Stops what the system fetches directly for a source as soon as that source goes through a relay. */
     private suspend fun followRoutes() {
         if (host.systemDownloads == null) return
-        dao.observe().map { rows -> rows.filter { it.status != DownloadStatus.DONE }.map { it.source }.toSet() }.distinctUntilChanged().collectLatest { sources ->
+        dao.observeStates().map { rows -> rows.filter { it.status != DownloadStatus.DONE }.map { it.source }.toSet() }.distinctUntilChanged().collectLatest { sources ->
             sources.map { source -> prefs.pref(relayRoutePref(source)).map { source } }.merge().collect { source ->
                 if (!isDirect(source)) dao.list().filter { it.source == source && it.status != DownloadStatus.DONE }.forEach { stopSystem(it) }
             }

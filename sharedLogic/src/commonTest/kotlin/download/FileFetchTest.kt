@@ -39,12 +39,13 @@ class FileFetchTest {
     @AfterTest fun closeThreads() = threads.close()
 
     /** A server that stops halfway through the first answer until [goOn], and gives any later one whole. */
-    private fun server(goOn: CompletableDeferred<Unit> = CompletableDeferred()): HttpClient {
+    private fun server(goOn: CompletableDeferred<Unit> = CompletableDeferred(), onRequest: () -> Unit = {}): HttpClient {
         val scope = threads.scope()
         return HttpClient(
             MockEngine { request ->
                 val range = request.headers[HttpHeaders.Range]
                 requests += range
+                onRequest()
                 val from = range?.removePrefix("bytes=")?.removeSuffix("-")?.toInt() ?: 0
                 val body = scope.writer {
                     if (from == 0) {
@@ -148,6 +149,31 @@ class FileFetchTest {
         }
         assertTrue(system.asked.value.isEmpty())
         assertEquals(1, requests.size)
+    }
+
+    @Test fun aRelayChosenWhileAnEarlierRunsTaskWasAwaitedOpensNoDirectRequest() = run {
+        var direct = true
+        val system = FakeSystemDownloads()
+        system.earlier = {
+            direct = false
+            false
+        }
+        assertFailsWith<IOException> { FileFetch(server(), system, isDirect = { direct }).to(part, "https://x/a", emptyMap()) { _, _ -> } }
+        assertTrue(requests.isEmpty())
+    }
+
+    // why: iOS wakes the app while the queue is still held, and only then the app says that it has time again
+    @Test fun whatBeginsAsTheAppIsWokenStaysWithTheApp() = run {
+        val system = FakeSystemDownloads(::append)
+        system.wanted.value = HandOver.ALL
+        val goOn = CompletableDeferred<Unit>()
+        val http = server(goOn) { system.wanted.value = HandOver.BEGUN }
+        FileFetch(http, system).half {
+            delay(100)
+            goOn.complete(Unit)
+        }
+        assertContentEquals(data, part.readBytes())
+        assertTrue(system.asked.value.isEmpty())
     }
 
     @Test fun aRelayChosenWhileTheSystemFetchesEndsTheDirectRoute() = run {

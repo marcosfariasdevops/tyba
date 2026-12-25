@@ -208,8 +208,12 @@ private fun NotificationsBlockedNote(checks: SystemChecks) {
 
 @Composable
 private fun SystemRefreshNote(checks: SystemChecks) {
-    val allowed by checks.refreshAllowed.collectAsStateWithLifecycle()
-    if (allowed) SettingNote(stringResource(Res.string.refresh_ios_decides)) else SystemNote(checks, Res.string.refresh_ios_off)
+    val refresh by checks.refresh.collectAsStateWithLifecycle()
+    when (refresh) {
+        SystemRefresh.ALLOWED -> SettingNote(stringResource(Res.string.refresh_ios_decides))
+        SystemRefresh.OFF -> SystemNote(checks, Res.string.refresh_ios_off)
+        SystemRefresh.UNAVAILABLE -> SettingNote(stringResource(Res.string.refresh_ios_off))
+    }
 }
 
 /** Whether Android shows the notifications, and the way to its settings while it blocks them. */

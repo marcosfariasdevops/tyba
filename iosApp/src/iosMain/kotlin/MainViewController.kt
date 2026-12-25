@@ -145,6 +145,7 @@ private fun start(): AppLock {
     koin.get<DeviceState>().webView = IosWebViewBackend
     val syncHost = koin.get<SyncHost>()
     followNetwork(koin.get(), syncHost)
+    followBattery(koin.get())
     // why: the stored proxy and resolver apply before the first request (each request waits for them)
     startAppNetwork(koin.get(), koin.get(), koin.get())
     val clock = koin.get<() -> Long>(Clock)
@@ -185,7 +186,7 @@ private fun start(): AppLock {
     scope.launch { syncHost.onScreen.collectLatest { shown -> if (!shown) koin.get<DownloadManager>().downloads().finished().collect { notifyDownloaded(it) } } }
     koin.get<DeviceState>().onNewUploads = { if (!syncHost.onScreen.value) notifyUploads(it) }
     scope.keepRefreshing(koin.get())
-    scope.openTapped(koin, appLock)
+    scope.openTapped(koin, syncHost, appLock)
     return appLock
 }
 
