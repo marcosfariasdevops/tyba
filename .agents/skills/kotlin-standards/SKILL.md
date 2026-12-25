@@ -12,7 +12,13 @@ The audit reports; it changes no code and does not block a release. CI already f
 - **Before a release:** what changed since the commit of the last audit (`git diff <sha>..origin/dev`), plus the version check.
 - **Full:** the whole tree, once a quarter or on a major Kotlin release.
 
-The last audit is the newest issue titled `Kotlin standards audit: <sha>` (`gh api -X GET search/issues -f q='repo:marcosfariasdevops/tyba in:title "Kotlin standards audit:"' -f sort=created`). The first one checked `36e76592` in full on 2026-12-25; use that commit when there is no issue yet.
+The last audit is the newest closed issue whose title starts with `Kotlin standards audit: `:
+
+```
+gh api -X GET search/issues -f q='repo:marcosfariasdevops/tyba is:issue is:closed in:title "Kotlin standards audit"' -f sort=created --jq '[.items[] | select(.title | startswith("Kotlin standards audit: "))][0].title'
+```
+
+The first one checked `36e76592` in full on 2026-12-25; use that commit when there is no issue yet. Run `git fetch origin dev` before any diff.
 
 ## What to check
 
@@ -32,5 +38,5 @@ A documented deviation (an ADR or a topic doc) is not a finding. One agent per a
 1. Open the code behind each finding before you report it, and say which ones rest only on a search.
 2. Drop what an open or closed issue already covers.
 3. File one issue per new finding, with the standard's link, the evidence and the effort.
-4. File `Kotlin standards audit: <sha>` with the scope, the findings' issue numbers and "none" when there are none, then close it.
+4. File `Kotlin standards audit: <sha>`, where `<sha>` is the `origin/dev` commit you audited, with the scope, the findings' issue numbers and "none" when there are none, then close it.
 5. Tell the person only what is new and what you recommend fixing before the release.
