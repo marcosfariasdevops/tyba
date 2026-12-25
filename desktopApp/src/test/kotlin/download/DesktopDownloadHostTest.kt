@@ -79,6 +79,18 @@ class DesktopDownloadHostTest {
         }
     }
 
+    @Test fun aDashManifestIsReadOnceForEachTrack() = runBlocking {
+        val dir = createTempDirectory("ffmpeg").toFile().also { it.deleteOnExit() }
+        val probe = File(dir, "probe").apply { writeText("#!/bin/sh\nprintf '[STREAM]\\nindex=0\\ncodec_type=video\\n[/STREAM]\\n[STREAM]\\nindex=1\\ncodec_type=audio\\n[/STREAM]\\n[FORMAT]\\nformat_name=dash\\n[/FORMAT]\\n'\n") }
+        val ffmpeg = File(dir, "ffmpeg").apply { writeText("#!/bin/sh\nprintf '%s\\n' \"\$@\" > '${dir.path}/args'\n") }
+        listOf(probe, ffmpeg).forEach { it.setExecutable(true) }
+        val host = DesktopDownloadHost(dir, MutableStateFlow(false), network, ffmpeg.path, probe.path, threads.dispatcher)
+        host.manifests.fetch("https://h.example/m.mpd", emptyMap(), null, false, File(dir, "o.mkv").toOkioPath()) {}
+        val args = File(dir, "args").readLines().zipWithNext()
+        assertEquals(listOf("http://h.example:443/m.mpd", "http://h.example:443/m.mpd"), args.filter { it.first == "-i" }.map { it.second })
+        assertEquals(listOf("0:0", "1:1"), args.filter { it.first == "-map" }.map { it.second })
+    }
+
     // why: #1668, ffmpeg ends well after a segment it could not open; the relay is the only route here, and it reaches nothing
     @Test fun aManifestGoesThroughTheRelayAndFailsWhenAPartDoesNotArrive() = runBlocking {
         val dir = createTempDirectory("ffmpeg").toFile().also { it.deleteOnExit() }
