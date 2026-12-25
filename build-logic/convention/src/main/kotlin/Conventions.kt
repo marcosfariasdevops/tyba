@@ -59,6 +59,11 @@ private fun Project.kotlinToolchain() {
         // and the stack say which wait timed out, and a flaky failure on a runner is often the only evidence there is (#566)
         testLogging { exceptionFormat = TestExceptionFormat.FULL }
     }
+    // why: sharedUI's and sharedLogic's jvmTest run for minutes in one JVM while a runner's other cores idle. Only on CI: a developer's
+    // machine runs one module's filtered tests, and the goldens (their own tasks) wait on the real clock, which forks would slow
+    if (providers.environmentVariable("CI").isPresent) {
+        tasks.withType<Test>().matching { it.name == "jvmTest" }.configureEach { maxParallelForks = 2 }
+    }
 }
 
 // why: ADR 0015, no baseline and no rule turned off; a finding fails `check` (#294). One lint.xml holds the ignores for dependency jars
