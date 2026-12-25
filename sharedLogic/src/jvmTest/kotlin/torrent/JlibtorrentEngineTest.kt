@@ -210,6 +210,10 @@ class JlibtorrentEngineTest {
     }
 
     // why: the system's own message would carry the path into a crash report (ADR 0028)
+    @Test fun aLibraryThatDoesNotLoadIsAFailureLikeAnyOther(): Unit = runBlocking {
+        assertFailsWith<IOException> { JlibtorrentEngine { throw UnsatisfiedLinkError("no library") }.freeBytes(folder.toOkioPath()) }
+    }
+
     @Test fun aFailureNeverNamesTheFile() = session(TorrentRoute.Direct) { engine ->
         val torrent = engine.open(link)
         val file = torrent.files().last()
