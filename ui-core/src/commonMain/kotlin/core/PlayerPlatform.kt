@@ -12,7 +12,7 @@ interface PlayerPlatform {
 
     val bookReadAloud: BookReadAloud? get() = null
 
-    /** Draws the current video, letterboxed to its aspect ratio. Keep at most one on screen. */
+    /** Draws the current video, letterboxed to its aspect ratio and with the colour correction for media (docs/ui.md). Keep at most one on screen. */
     @Composable
     fun VideoSurface(modifier: Modifier)
 

@@ -97,7 +97,10 @@ internal data class TrackingUiState(
     fun draft(list: CollectionList): FacetSelection? = draft?.takeIf { it.list == list }?.facets
 
     /** What [gate] does with [work], by the rating known of it, else by its source's. */
-    fun visibility(gate: ContentGate, work: TrackedWork): ContentVisibility = gate.visibility(work.source, ratings[SubKey(work.source, work.seriesId)])
+    fun visibility(gate: ContentGate, work: TrackedWork): ContentVisibility = gate.visibility(work.source, ratingOf(gate, work), work.seriesId)
+
+    // why: a saved work that was never opened has no rating, and is what its channel is, not what the most adult one beside it is
+    private fun ratingOf(gate: ContentGate, work: TrackedWork): ContentRating? = ratings[SubKey(work.source, work.seriesId)] ?: gate.creatorRating(work.source, work.seriesId)
 
     /** What [gate] does with [item]: the stricter of its entry's and its work's. */
     fun visibility(gate: ContentGate, item: ContinueItem): ContentVisibility = maxOf(gate.visibility(item.last), item.work?.let { visibility(gate, it) } ?: ContentVisibility.SHOW)
@@ -109,7 +112,7 @@ internal data class TrackingUiState(
     )
 
     /** Why [gate] hides every work of [list]; null when it holds none or one shows. */
-    fun hiddenBy(gate: ContentGate, list: CollectionList): HiddenBy? = gate.emptiedBy(rows.orEmpty().collection(CollectionFilter(list)), { it.source }, { ratings[SubKey(it.source, it.seriesId)] })
+    fun hiddenBy(gate: ContentGate, list: CollectionList): HiddenBy? = gate.emptiedBy(rows.orEmpty().collection(CollectionFilter(list)), { it.source }, { ratingOf(gate, it) }, { it.seriesId })
 
     /** The scale that scores of [type] show in; lives share the videos' and audiobooks the books', as their settings do. */
     fun scaleOf(type: ContentType): ScoreScale = scales.getValue(

@@ -114,7 +114,7 @@ public class TelegramSources(
             when {
                 state == TelegramState.Unavailable -> null
                 state !is TelegramState.SignedIn -> TelegramSignedOutException()
-                if (creatorId == null) chosen.isEmpty() else creatorId !in chosen -> TelegramNotChosenException()
+                if (creatorId == null) chosen.isEmpty() else creatorId.substringBefore(':') !in chosen -> TelegramNotChosenException()
                 else -> null
             }
         }

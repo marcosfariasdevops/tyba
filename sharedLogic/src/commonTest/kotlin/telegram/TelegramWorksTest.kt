@@ -147,6 +147,7 @@ class TelegramWorksTest {
         graph.seriesRepository.followSeries(TELEGRAM_SOURCE, series, emptySet())
         graph.tracking.save(graph.tracking.newWork(TELEGRAM_SOURCE, series))
         assertTrue(graph.seriesRepository.info(TELEGRAM_SOURCE, TAPES).followed)
+        assertEquals(emptyMap(), graph.feed.failureCauses.first(), "its channel is chosen")
         assertEquals("The Tidewatch Tapes", assertNotNull(graph.tracking.work(TELEGRAM_SOURCE, TAPES).first { it != null }).title)
     }
 

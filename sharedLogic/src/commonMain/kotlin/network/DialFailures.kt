@@ -2,18 +2,17 @@ package io.gitlab.marcosfariasdev.tyba.sharedlogic.network
 
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.concurrent.newLock
 import okio.IOException
-import kotlin.time.Duration.Companion.minutes
+import kotlin.time.ComparableTimeMark
 import kotlin.time.TimeSource
 
 private const val MAX_FAILURES = 32
-private val FAILURE_AGE = 1.minutes
 
 /**
  * Why the last dials of a loopback proxy failed, by target.
  * The HTTP stack in front of the proxy sees only that no connection came, so the request that failed takes the reason from here.
  */
-internal class DialFailures(private val time: TimeSource = TimeSource.Monotonic) {
-    private class Failure(val reason: IOException, val at: kotlin.time.TimeMark)
+internal class DialFailures(private val time: TimeSource.WithComparableMarks = TimeSource.Monotonic) {
+    private class Failure(val reason: IOException, val at: ComparableTimeMark)
 
     private val lock = newLock()
     private val failures = LinkedHashMap<String, Failure>()
@@ -32,8 +31,11 @@ internal class DialFailures(private val time: TimeSource = TimeSource.Monotonic)
         throw e
     }
 
-    /** Why the last dial to [host]:[port] failed, when that was in the last minute. */
-    fun reason(host: String, port: Int): IOException? = lock.withLock { failures[key(host, port)] }?.takeIf { it.at.elapsedNow() < FAILURE_AGE }?.reason
+    /** The moment a request starts, for [reason]. */
+    fun now(): ComparableTimeMark = time.markNow()
+
+    /** Why the last dial to [host]:[port] failed, when that was not before [since]: a request that did not come this way has no reason here. */
+    fun reason(host: String, port: Int, since: ComparableTimeMark): IOException? = lock.withLock { failures[key(host, port)] }?.takeIf { it.at >= since }?.reason
 }
 
 /**

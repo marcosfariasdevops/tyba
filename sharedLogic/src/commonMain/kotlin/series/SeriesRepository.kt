@@ -31,6 +31,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.chaptersAhead
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.MaxContentRatingPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.SourceCalls
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.errorText
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.lacksSetUp
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.workLanguagesPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.FeedWrites
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.failed
@@ -400,7 +401,8 @@ internal class RoomSeriesRepository(
             sourceCalls.callSource(source) { rt -> feedWrites.store(seriesFeed.items(rt, sub, now, series), at = now, checked = setOf(sub.key)) }
             null
         }.getOrElse { e ->
-            e.errorText()
+            // why: what the app's own source lacks is of this device alone, and the row syncs
+            e.takeUnless(::lacksSetUp)?.errorText()
         }
         db.subscriptions().setRefreshed(source, series.id, now, error)
         return created

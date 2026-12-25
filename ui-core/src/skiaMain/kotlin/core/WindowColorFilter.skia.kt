@@ -4,6 +4,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.RenderEffect
 import androidx.compose.ui.graphics.asComposeRenderEffect
 import androidx.compose.ui.graphics.graphicsLayer
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.SRGB_CHAIN
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.concurrent.newLock
 import org.jetbrains.skia.ImageFilter
 import org.jetbrains.skia.RuntimeEffect
@@ -16,14 +17,7 @@ uniform float3 r0;
 uniform float3 r1;
 uniform float3 r2;
 
-float3 toLinear(float3 c) {
-    return mix(c / 12.92, pow((c + 0.055) / 1.055, float3(2.4)), step(0.04045, c));
-}
-
-float3 toSrgb(float3 c) {
-    return mix(c * 12.92, 1.055 * pow(c, float3(1.0 / 2.4)) - 0.055, step(0.0031308, c));
-}
-
+$SRGB_CHAIN
 half4 main(float2 p) {
     half4 px = src.eval(p);
     float3 rgb = px.a > 0.0 ? float3(px.rgb) / float(px.a) : float3(0.0);

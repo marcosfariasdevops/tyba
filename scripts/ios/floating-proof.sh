@@ -1,0 +1,60 @@
+#!/bin/sh
+# Proves on an iPad simulator that the installed debug app goes on showing a video in a picture-in-picture window while another app is on the
+# screen, and in itself when it comes back (docs/player.md); an iPhone simulator has no such window. Boots the newest iPad there is and
+# installs the app. The app prints every second how many frames went to the window and to its own picture (iosApp's FloatingProof.kt).
+# Leaves its log and screenshots in <out dir>. The clip is the one of proof.sh. Needs macOS with Xcode, curl and jq.
+# Usage: sh scripts/ios/floating-proof.sh <Tyba.app> <bundle id> <out dir>
+set -eu
+app=$1
+bundle=$2
+out=$3
+log=$out/proof-floating.log
+clip=https://raw.githubusercontent.com/web-platform-tests/wpt/ec7edc53e50c2a4068c288a6149747d318341f7c/media/movie_300.webm
+clip_sha256=bf5a64b589e3afe870ebc7c7d6c517184a6a5731ec51ae336ce2cc5375bbaeb0
+
+udid=$(xcrun simctl list devices available -j | jq -r '[.devices | to_entries[] | select(.key | test("SimRuntime.iOS-")) | .key as $os
+    | .value[] | select(.name | startswith("iPad")) | {udid, os: ($os | [scan("[0-9]+") | tonumber])}] | sort_by(.os) | last.udid // empty')
+[ -n "$udid" ] || { echo "floating-proof.sh: no iPad simulator on this machine" >&2; exit 1; }
+xcrun simctl boot "$udid"
+xcrun simctl bootstatus "$udid"
+xcrun simctl install "$udid" "$app"
+data=$(xcrun simctl get_app_container "$udid" "$bundle" data)
+curl -fsSL --proto '=https' --retry 3 -o "$data/tmp/clip.webm" "$clip"
+echo "$clip_sha256  $data/tmp/clip.webm" | shasum -a 256 -c -
+
+# <what> <awk condition over position, open, window, app and playing>: waits up to a minute and a half for a line of the app that meets it
+await() {
+    tries=0
+    until tail -n 1 "$log" | awk -v FS='[= ]' '/^floating: / { position = $3 + 0; open = $5; window = $7 + 0; app = $9 + 0; playing = $11; if ('"$2"') found = 1 } END { exit !found }'; do
+        tries=$((tries + 1))
+        if [ "$tries" -ge 90 ]; then
+            echo "floating-proof.sh: never $1; the app's last lines:" >&2
+            tail -n 40 "$log" "$out/proof-floating.err" >&2
+            xcrun simctl io "$udid" screenshot "$out/proof-floating-failed.png" || true
+            exit 1
+        fi
+        sleep 1
+    done
+    echo "floating-proof.sh: $1: $(tail -n 1 "$log")"
+}
+
+# <field>: its number in the app's last line
+last() {
+    grep '^floating: ' "$log" | tail -n 1 | sed "s/.* $1=\([0-9]*\).*/\1/"
+}
+
+: > "$log"
+xcrun simctl launch --stdout="$log" --stderr="$out/proof-floating.err" "$udid" "$bundle" -proof-floating "$data/tmp/clip.webm"
+await "played in the app" 'position >= 3000 && app >= 30 && open == "false"'
+xcrun simctl launch "$udid" com.apple.Preferences
+await "opened the window" 'open == "true" && window >= 1'
+drawn=$(last window)
+inside=$(last app)
+await "went on in the window" "open == \"true\" && window >= $drawn + 60 && playing == \"true\""
+xcrun simctl io "$udid" screenshot "$out/proof-floating.png"
+if [ "$(last app)" -gt "$inside" ]; then echo "floating-proof.sh: the app drew its own picture off the screen" >&2; exit 1; fi
+# why: the app runs, so this brings it to the screen and starts nothing
+xcrun simctl launch "$udid" "$bundle"
+await "came back to the app" "open == \"false\" && app >= $inside + 60 && playing == \"true\""
+xcrun simctl io "$udid" screenshot "$out/proof-floating-back.png"
+xcrun simctl shutdown "$udid"

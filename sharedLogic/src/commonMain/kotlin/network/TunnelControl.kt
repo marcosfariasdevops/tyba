@@ -231,8 +231,19 @@ public class TunnelControl internal constructor(
         throw TunnelDownException("No answer from ${server.hostname} on ports ${ports.joinToString()}", noAnswer)
     }
 
-    /** True when the tunnel is up within [timeoutMillis]; false as soon as it is known to be down. */
-    internal suspend fun awaitSettled(timeoutMillis: Long): Boolean = withTimeoutOrNull(timeoutMillis) { _state.first { it is TunnelState.Up || it is TunnelState.Failed || it is TunnelState.Unavailable } } is TunnelState.Up
+    /** True when, within [timeoutMillis], the tunnel is up or the network needs none any more; false as soon as it is known to be down. */
+    internal suspend fun awaitSettled(timeoutMillis: Long): Boolean = withTimeoutOrNull(timeoutMillis) {
+        combine(_state, network.changes) { state, settings ->
+            when {
+                settings.tunnel == null || state is TunnelState.Up -> true
+
+                state is TunnelState.Failed || state is TunnelState.Unavailable -> false
+
+                // why: Off is also what a tunnel that is wanted says before its start, so only the settings tell that it was switched off
+                else -> null
+            }
+        }.filterNotNull().first()
+    } == true
 
     /** Why requests fail now. */
     internal fun downMessage(): String = when (val s = _state.value) {

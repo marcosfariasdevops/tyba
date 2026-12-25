@@ -201,6 +201,15 @@ class ContentFilterTest {
         assertEquals(ContentVisibility.HIDE, gate.copy(adultSources = emptySet()).visibility(stored("@own", ContentRating.EROTICA)))
     }
 
+    @Test fun aSeriesOfAChannelGoesByItsChannel() {
+        val calm = BrowseSource("@own", "-1", "calm", null, emptySet(), Audience.GENERAL)
+        val night = BrowseSource("@own", "-2", "night", null, emptySet(), Audience.ADULT)
+        val gate = contentGateOf(ContentRating.SAFE, sfwMode = false, SfwStyle.HIDE, listOf(calm, night).let { it + it.byIdAlone() })
+        assertEquals(ContentVisibility.HIDE, gate.visibility("@own", null, "-2:video:tapes"))
+        assertEquals(ContentVisibility.HIDE, gate.visibility("@own", ContentRating.SAFE, "-2:video:tapes"), "set to adult later")
+        assertEquals(ContentVisibility.SHOW, gate.visibility("@own", ContentRating.SAFE, "-1:video:tapes"), "not by what another channel is")
+    }
+
     @Test fun theGenericOverloadReadsTheSourceAndRatingOfEachItem() {
         val gate = ContentGate(max = ContentRating.SAFE)
         assertEquals(HiddenBy.AGE_LIMIT, gate.emptiedBy(listOf(1, 2), source = { "s" }, rating = { ContentRating.EROTICA }))

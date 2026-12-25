@@ -416,7 +416,7 @@ fun PlayerScreen(player: PlayerUi, onCollapse: () -> Unit, modifier: Modifier = 
         .playerShortcuts(LocalKeymap.current, inPanel = { focusInPanel }, s::perform)
 
     if (inPip) {
-        platform.VideoSurface(modifier.fillMaxSize().mediaCorrection())
+        platform.VideoSurface(modifier.fillMaxSize())
         return
     }
 
@@ -497,7 +497,7 @@ fun PlayerScreen(player: PlayerUi, onCollapse: () -> Unit, modifier: Modifier = 
                         if (n?.audioOnly == true) {
                             AudioOnlyCover(n, Modifier.fillMaxSize())
                         } else {
-                            platform.VideoSurface(Modifier.fillMaxSize().mediaCorrection())
+                            platform.VideoSurface(Modifier.fillMaxSize())
                         }
                         levels.videoDim.takeIf { it > 0f }?.let { Box(Modifier.matchParentSize().background(Color.Black.copy(alpha = it))) }
                         if (n != null && comments.mode == CommentsMode.OVERLAY && (comments.track != null || comments.chat != null)) {

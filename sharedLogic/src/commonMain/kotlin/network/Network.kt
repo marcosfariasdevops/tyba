@@ -200,7 +200,8 @@ public class AppNetwork(engineFactory: NetworkEngine.Factory) {
 
     /**
      * Waits for the stored settings ([awaitStored]); then, while a tunnel is on, waits for it to be up and for [settings] to hold its live
-     * route, and throws [TunnelDownException] when it is not. Returns at once without a tunnel, or when the route in use is the live one.
+     * route, and throws [TunnelDownException] when it is not. Returns without a tunnel, also when it is switched off meanwhile, or when the route in
+     * use is the live one.
      */
     internal suspend fun ensureTunnel() {
         awaitStored()

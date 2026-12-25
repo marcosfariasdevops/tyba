@@ -42,6 +42,8 @@ internal fun namesBuiltIn(name: String): Boolean = name.startsWith(BUILT_IN_MARK
  * Sources the app has itself, written in Kotlin, under one [id] as an extension has its own (docs/extensions.md). They are the app's code, so
  * they have no signature, trust, domain allowlist or relay. Whoever provides them adds them to Koin under a type of its own, bound to this one
  * (`single { MySources(get()) } bind BuiltInSources::class`); [SourceCalls] then opens them by id for every repository.
+ *
+ * A creator id of theirs holds no colon, and the id of a work, such as a series, begins with it and a colon, so whatever knows only the work finds the creator.
  */
 public interface BuiltInSources {
     /** `@` and then what an extension's id may have, such as `@name`; [LOCAL_SOURCE] and [TORRENT_SOURCE] are taken. */
