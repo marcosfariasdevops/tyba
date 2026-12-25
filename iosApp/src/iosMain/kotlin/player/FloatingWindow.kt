@@ -103,6 +103,8 @@ internal class FloatingWindow(private val platform: IosPlayerPlatform, private v
     }
 
     override fun pictureInPictureControllerDidStartPictureInPicture(pictureInPictureController: AVPictureInPictureController) {
+        // why: a second press while the window opened marked it again
+        byButton = false
         if (closesOnceOpen) close()
     }
 
