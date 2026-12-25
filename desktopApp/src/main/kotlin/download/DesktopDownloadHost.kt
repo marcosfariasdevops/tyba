@@ -3,6 +3,7 @@ package io.gitlab.marcosfariasdev.tyba.desktop.download
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.DownloadHost
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.DownloadLocation
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.ManifestFetcher
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.pickManifestStreams
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.requestHeadersFor
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.AppNetwork
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.okHttp
