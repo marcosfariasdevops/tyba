@@ -27,6 +27,7 @@ public class FakeBuiltInSources(
     override val sources: MutableStateFlow<List<BrowseSource>> = MutableStateFlow(channels.map { listed(it) })
 
     public var failure: Exception? = null
+    override var keepsPages: Boolean = true
 
     /** The media its channels have, for those that a test gives any. */
     override var media: MediaSource? = null

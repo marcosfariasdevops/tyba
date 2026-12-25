@@ -70,6 +70,9 @@ public class SourceCalls internal constructor(
 
     internal suspend fun lacks(source: String, creatorId: String?): IOException? = if (isBuiltInSource(source)) builtIns.lacks(source, creatorId) else null
 
+    /** See [BuiltInSources.keepsPages]; an extension's always do. */
+    internal fun keepsPages(source: String): Boolean = builtIns.keepsPages(source)
+
     /** See [BuiltInSources.picture]; null for an extension. */
     internal suspend fun picture(source: String, url: String): ByteString? = if (isBuiltInSource(source)) builtIns.picture(source, url) else null
 
@@ -218,7 +221,7 @@ public class SourceCalls internal constructor(
 
     /** Stores [value] for [entry], stamped with [clock], unless its source keeps none ([BuiltInSources.keepsPages]). */
     internal suspend fun <T> write(entry: CacheEntry<T>, value: T) {
-        if (!builtIns.keepsPages(entry.source)) return
+        if (!keepsPages(entry.source)) return
         cache.put(ChannelCacheEntry(entry.source, entry.owner, entry.key, lenientJson.encodeToString(entry.serializer, value), clock()))
     }
 

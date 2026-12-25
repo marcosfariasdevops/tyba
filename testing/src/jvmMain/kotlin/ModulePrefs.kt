@@ -11,6 +11,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.backup.AutoBackupLastPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.backup.AutoBackupSectionsPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.backup.BackupSection
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.backup.backupSectionOf
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.browse.BrowseLocalShelvesPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.browse.BrowseShelfLabelsPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.browse.BrowseShelvesPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.browse.BrowseTypePref
@@ -224,6 +225,7 @@ private val samples: Map<String, Any> by lazy {
     mapOf(
         QualityPref.key to Quality.Auto,
         BrowseShelvesPref.key to listOf(ShelfPin("a.ext", "trending")),
+        BrowseLocalShelvesPref.key to listOf(ShelfPin("a.ext", "trending")),
         BrowseShelfLabelsPref.key to listOf(ShelfLabel(ShelfPin("a.ext", "trending"), "Trending", ContentType.MUSIC)),
         BrowseTypePref.key to ContentType.MUSIC,
         HiddenWordsPref.key to listOf(HiddenWord("a b", regex = true, inChannel = true)),

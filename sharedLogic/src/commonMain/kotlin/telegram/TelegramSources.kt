@@ -99,9 +99,11 @@ public class TelegramSources(
 
     override val id: String = TELEGRAM_SOURCE
 
-    override val sources: Flow<List<BrowseSource>> = telegram.picks.map { picks ->
-        picks.map { BrowseSource(TELEGRAM_SOURCE, it.id.toString(), it.title, icon = null, CAPABILITIES, it.audience, it.content.types) }
-    }
+    override val sources: Flow<List<BrowseSource>> = telegram.picks.map { picks -> picks.map { it.source() } }
+
+    override val rated: Flow<List<BrowseSource>> = telegram.keptPicks.map { picks -> picks.map { it.source() } }
+
+    private fun TelegramPick.source() = BrowseSource(TELEGRAM_SOURCE, id.toString(), title, icon = null, CAPABILITIES, audience, content.types)
 
     // why: stored pages would outlive a channel taken out, a changed content type and a sign-out, and travel to the paired devices (ADR 0029)
     override val keepsPages: Boolean get() = false

@@ -85,10 +85,13 @@ public interface AdSource {
     public fun inChannel(creatorId: String): Flow<Ad?>
 }
 
+// why: the service gives the same ad again, as another answer
+private fun Ad.sameAs(other: Ad) = title == other.title && text == other.text && url == other.url
+
 /** The ad at the end of a creator's page. Not thread-safe: call from one dispatcher (the UI's). */
 public class ChannelAds internal constructor(private val scope: CoroutineScope, private val source: AdSource?, private val creatorId: String, private val clock: () -> Long) {
     private val asks = MutableStateFlow(0)
-    private val reported = MutableStateFlow<Ad?>(null)
+    private val reported = MutableStateFlow(emptyList<Ad>())
     private var askedAt = 0L
 
     /** Whether the source has ads at all. */
@@ -104,7 +107,7 @@ public class ChannelAds internal constructor(private val scope: CoroutineScope, 
             source?.inChannel(creatorId) ?: flowOf(null)
         },
         reported,
-    ) { ad, gone -> ad.takeUnless { it === gone } }.stateIn(scope, SharingStarted.WhileSubscribed(STOP_AFTER_MILLIS), null)
+    ) { ad, gone -> ad?.takeUnless { gone.any(it::sameAs) } }.stateIn(scope, SharingStarted.WhileSubscribed(STOP_AFTER_MILLIS), null)
 
     /** The place of the ad comes on screen: an answer that is too old by then is asked for again. */
     public fun arrive() {
@@ -123,7 +126,7 @@ public class ChannelAds internal constructor(private val scope: CoroutineScope, 
     /** See [Ad.report]; null when the service could not be told. */
     public suspend fun report(ad: Ad, option: AdReportOption?): AdReport? = try {
         // why: a service that lost its connection meanwhile may keep the report and answer nothing
-        withTimeoutOrNull(ANSWER_WITHIN) { ad.report(option) }.also { if (it == AdReport.Done || it == AdReport.NoMoreAds) reported.value = ad }
+        withTimeoutOrNull(ANSWER_WITHIN) { ad.report(option) }.also { if (it == AdReport.Done || it == AdReport.NoMoreAds) reported.value += ad }
     } catch (_: IOException) {
         null
     }

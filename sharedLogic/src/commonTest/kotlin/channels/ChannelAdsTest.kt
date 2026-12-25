@@ -20,9 +20,10 @@ import kotlin.test.assertSame
 class ChannelAdsTest {
     private val asked = mutableListOf<FakeAd>()
     private var now = 1_000_000L
+    private var text = "Boats for sale."
 
     private val source = object : AdSource {
-        override fun inChannel(creatorId: String): Flow<Ad?> = flow { emit(FakeAd(title = creatorId).also { asked += it }) }
+        override fun inChannel(creatorId: String): Flow<Ad?> = flow { emit(FakeAd(title = creatorId, text = text).also { asked += it }) }
     }
 
     private fun TestScope.ads() = ChannelAds(backgroundScope, source, "harbor") { now }
@@ -101,7 +102,13 @@ class ChannelAdsTest {
         now += AD_FRESH_MILLIS
         ads.arrive()
         runCurrent()
-        assertSame<Ad?>(asked.last(), ads.ad.value, "the next one is another")
+        assertEquals(2, asked.size)
+        assertNull(ads.ad.value, "the service gave the same one again")
+        text = "Another ad."
+        now += AD_FRESH_MILLIS
+        ads.arrive()
+        runCurrent()
+        assertSame<Ad?>(asked.last(), ads.ad.value)
     }
 
     @Test fun aReportThatIsNeverAnsweredFails() = runTest {

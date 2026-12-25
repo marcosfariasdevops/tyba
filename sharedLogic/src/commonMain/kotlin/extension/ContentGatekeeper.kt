@@ -29,7 +29,7 @@ public class ContentGatekeeper internal constructor(
         prefs.pref(SfwModePref),
         prefs.pref(SfwStylePref),
         db.extensions().observeInstalled().map { exts -> exts.flatMap { it.browseSources() } }.distinctUntilChanged(),
-        builtIns.sources.distinctUntilChanged(),
+        builtIns.rated.distinctUntilChanged(),
     ) { max, sfw, style, installed, builtIn -> contentGateOf(max, sfw, style, installed + builtIn + builtIn.byIdAlone()) }.distinctUntilChanged()
 
     /** [rows] without the rows the gate hides; blurred rows stay for the UI to blur. */

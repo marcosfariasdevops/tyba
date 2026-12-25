@@ -182,6 +182,18 @@ class TelegramWorksTest {
         }
     }
 
+    @Test fun olderMessagesWhoseReadingWasCutShortAreReadAgainInTheNextRun() = signedIn {
+        server.media = (1L..2_500L).map { if (it == 700L) tapes(it, 1, 1) else video(it, "Clip.mp4") } + tapes(2_600, 1, 2)
+        source.read(PIER.toString())
+        server.listsLeft = 5
+        assertFailsWith<TelegramException> { source.read(PIER.toString(), further = true) }
+        server.listsLeft = null
+        source.read(PIER.toString())
+        val again = TelegramWorks(telegram, graph.ioDispatcher) { now }
+        again.read(PIER.toString())
+        assertEquals(2, again.series(TAPES).sections.single().entryCount)
+    }
+
     @Test fun whatIsNewJoinsAndWhatWasDeletedGoes() = signedIn {
         server.media = listOf(tapes(9, 1, 2), tapes(8, 1, 1))
         assertEquals(2, series().sections.single().entryCount)
