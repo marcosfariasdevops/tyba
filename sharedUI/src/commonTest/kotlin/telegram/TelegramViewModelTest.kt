@@ -1,5 +1,6 @@
 package io.gitlab.marcosfariasdev.tyba.sharedui.telegram
 
+import androidx.lifecycle.ViewModel
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Audience
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Setting
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.ProxyPasswordPref
@@ -8,6 +9,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.telegram.FAKE_TELEGRAM_CODE
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.telegram.TelegramKeyPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.telegram.TelegramPick
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.telegram.TelegramRefusal
+import io.gitlab.marcosfariasdev.tyba.sharedui.joinViewModels
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.cancelAndJoin
@@ -44,9 +46,17 @@ class TelegramViewModelTest {
     // why: viewModelScope runs on Main, which the JVM test classpath has none of
     @BeforeTest fun main() = Dispatchers.setMain(main)
 
-    @AfterTest fun reset() = Dispatchers.resetMain()
+    // why: a ViewModel's work outlives its test otherwise and reaches for Main after resetMain, which fails a later test with uncaught exceptions
+    private val made = mutableListOf<ViewModel>()
 
-    private fun viewModel() = TelegramViewModel(graph.get(), graph.prefs) { now }
+    @AfterTest fun reset() {
+        joinViewModels(made)
+        Dispatchers.resetMain()
+    }
+
+    private fun viewModel() = TelegramViewModel(graph.get(), graph.prefs) { now }.also { made += it }
+
+    private fun channelsViewModel() = TelegramChannelsViewModel(graph.get()).also { made += it }
 
     // why: the state is only live while something collects it; the answers come from the database on other threads, so the wait is real time
     private fun <S> StateFlow<S>.whileCollected(block: suspend () -> Unit): Unit = runBlocking {
@@ -198,7 +208,7 @@ class TelegramViewModelTest {
     @Test fun aDeviceWithoutASecretStoreSaysThatTheKeyIsPlainText() {
         val plain = telegramGraph(server)
         runBlocking { plain.db.settings().put(Setting(ProxyPasswordPref.key, "sealed:1:x")) }
-        TelegramViewModel(plain.get(), plain.prefs) { now }.run { uiState.whileCollected { assertTrue(uiState.first { it.page is TelegramPage.Key }.plainText) } }
+        TelegramViewModel(plain.get(), plain.prefs) { now }.also { made += it }.run { uiState.whileCollected { assertTrue(uiState.first { it.page is TelegramPage.Key }.plainText) } }
     }
 
     @Test fun aSessionTheSecretStoreDoesNotTakeIsEnded() = viewModel().run {
@@ -243,7 +253,7 @@ class TelegramViewModelTest {
 
     @Test fun picksChannelsAndHowTheyAreShown() {
         viewModel().run { uiState.whileCollected { signIn() } }
-        TelegramChannelsViewModel(graph.get()).run {
+        channelsViewModel().run {
             uiState.whileCollected {
                 val rows = checkNotNull(uiState.first { it.rows != null }.rows)
                 assertEquals(listOf(fogChannel.id, bakeryChannel.id), rows.map { it.id })
@@ -264,7 +274,7 @@ class TelegramViewModelTest {
     @Test fun aListThatDoesNotLoadCanBeAskedForAgain() {
         viewModel().run { uiState.whileCollected { signIn() } }
         server.refusal = TelegramRefusal.NoAnswer
-        TelegramChannelsViewModel(graph.get()).run {
+        channelsViewModel().run {
             uiState.whileCollected {
                 uiState.first { it.refusal == TelegramRefusal.NoAnswer }
                 server.refusal = null
