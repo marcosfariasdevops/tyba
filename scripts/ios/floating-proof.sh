@@ -22,10 +22,10 @@ data=$(xcrun simctl get_app_container "$udid" "$bundle" data)
 curl -fsSL --proto '=https' --retry 3 -o "$data/tmp/clip.webm" "$clip"
 echo "$clip_sha256  $data/tmp/clip.webm" | shasum -a 256 -c -
 
-# <what> <awk condition over position, open, window, app and playing>: waits up to a minute and a half for a line of the app that meets it
+# <what> <awk condition over position, open, window, app, playing and state>: waits up to a minute and a half for a line of the app that meets it
 await() {
     tries=0
-    until tail -n 1 "$log" | awk -v FS='[= ]' '/^floating: / { position = $3 + 0; open = $5; window = $7 + 0; app = $9 + 0; playing = $11; if ('"$2"') found = 1 } END { exit !found }'; do
+    until tail -n 1 "$log" | awk -v FS='[= ]' '/^floating: / { position = $3 + 0; open = $5; window = $7 + 0; app = $9 + 0; playing = $11; state = $NF; if ('"$2"') found = 1 } END { exit !found }'; do
         tries=$((tries + 1))
         if [ "$tries" -ge 90 ]; then
             echo "floating-proof.sh: never $1; the app's last lines:" >&2
@@ -51,6 +51,8 @@ await "opened the window" 'open == "true" && window >= 1'
 drawn=$(last window)
 inside=$(last app)
 await "went on in the window" "open == \"true\" && window >= $drawn + 60 && playing == \"true\""
+# why: the app lock closes and device sync ends only then, and iOS may put that off while the window is open
+await "was told that it is in the background" "open == \"true\" && state == \"UIApplicationStateBackground\""
 xcrun simctl io "$udid" screenshot "$out/proof-floating.png"
 if [ "$(last app)" -gt "$inside" ]; then echo "floating-proof.sh: the app drew its own picture off the screen" >&2; exit 1; fi
 # why: the app runs, so this brings it to the screen and starts nothing
@@ -58,3 +60,20 @@ xcrun simctl launch "$udid" "$bundle"
 await "came back to the app" "open == \"false\" && app >= $inside + 60 && playing == \"true\""
 xcrun simctl io "$udid" screenshot "$out/proof-floating-back.png"
 xcrun simctl shutdown "$udid"
+
+for shot in proof-floating proof-floating-back; do
+    sips -z 48 72 -s format bmp "$out/$shot.png" --out "$out/$shot.bmp" >/dev/null
+    python3 -I - "$out/$shot.bmp" <<'PY'
+import struct, sys
+d = open(sys.argv[1], "rb").read()
+start, w, h, depth = struct.unpack_from("<I4xii2xH", d, 10)
+n = depth // 8
+row = (w * n + 3) // 4 * 4
+lines = []
+for y in range(abs(h)):
+    at = start + y * row
+    lines.append("".join(" .:-=+*#%@"[sum(d[at + x * n:at + x * n + 3]) * 9 // 765] for x in range(w)))
+if h > 0: lines.reverse()
+print(sys.argv[1]); print("\n".join("|" + l + "|" for l in lines))
+PY
+done
