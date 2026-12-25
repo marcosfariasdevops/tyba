@@ -80,6 +80,15 @@ internal fun searchChannels(items: List<SourcedItem>, subs: List<Subscription>, 
     return (matchingSubs + resultCreators).distinctBy { it.source to it.creatorId }
 }
 
+/**
+ * Before which of [groups] the channel strip stands: the first group that names a channel. The strip then comes with that group, and groups on screen without it
+ * stay where they are. [first] is the strip's first channel; a subscription that matches [query] is known before any result, so its strip leads.
+ */
+internal fun stripPlace(first: ChannelRoute, groups: List<Pair<String, List<SourcedItem>>>, subs: List<Subscription>, query: String): Int {
+    if (first.name?.contains(query, ignoreCase = true) == true && subs.any { it.source == first.source && it.creatorId == first.creatorId }) return 0
+    return groups.indexOfFirst { (_, rows) -> rows.any { it.source == first.source && it.item.creator?.id == first.creatorId } }.coerceAtLeast(0)
+}
+
 @Composable
 internal fun ChannelStrip(channels: List<ChannelRoute>, onSeeAll: () -> Unit) = Column(Modifier.fillMaxWidth()) {
     Row(Modifier.fillMaxWidth().padding(start = Spacing.gutter, end = Spacing.sm, top = Spacing.sm), verticalAlignment = Alignment.CenterVertically) {

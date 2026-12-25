@@ -23,7 +23,7 @@ import kotlinx.coroutines.launch
 public data class SearchState(
     /** The query the shown results are for; "" before a search and after [SearchSession.clear]. */
     val searched: String = "",
-    /** Null: nothing to show (Browse shows Explore) unless [loading] or [error]. */
+    /** Null: nothing to show (Browse shows Explore) unless [loading] or [error]. With [arriving], what came in so far, which later results only add to. */
     val results: List<SourcedItem>? = null,
     val cursors: Map<String, String> = emptyMap(),
     /** Source key -> error, for sources that failed this round while others answered. */
@@ -37,6 +37,10 @@ public data class SearchState(
     val failedCauses: Map<String, Throwable> = emptyMap(),
     /** Typed cause of [error] while in memory. */
     val errorCause: Throwable? = null,
+    /** [loading] first pages, with sources still to answer: [results] grow, and that there are none, or that every source failed, is not known yet. */
+    val arriving: Boolean = false,
+    /** The sources with results, in the order those first came in: a list grouped by source keeps it, so a late source comes below what is on screen. */
+    val groups: List<String> = emptyList(),
 )
 
 /** What Browse shows below its search field. [FAILED]: every source failed and nothing is left, so only the error line shows. */
@@ -57,7 +61,7 @@ public val BrowseView.searching: Boolean get() = this != BrowseView.EXPLORE && t
 public class SearchSession internal constructor(
     private val scope: CoroutineScope,
     private val cache: SearchCache,
-    private val run: suspend (cache: SearchCache, query: String, sources: List<String>, more: Boolean) -> SearchPage,
+    private val run: suspend (cache: SearchCache, query: String, sources: List<String>, more: Boolean, onPart: (SearchPage) -> Unit) -> SearchPage,
     distractions: Flow<Distractions> = flowOf(Distractions()),
     autoload: Flow<Boolean> = flowOf(true),
     sourceBusy: (String) -> Boolean = { false },
@@ -66,6 +70,10 @@ public class SearchSession internal constructor(
     private val flow = MutableStateFlow(SearchState())
     private val visible = MutableStateFlow(SearchState())
     private var hidden = Distractions()
+    private var filtered = Filtered(emptyList(), hidden, emptyList())
+
+    /** The results fetched when the last round ended. */
+    private var landed = 0
 
     // why: search counts as busy only when every source it would ask next is
     private val puller = PagePuller(scope, autoload, { flow.value.cursors.keys.all(sourceBusy) }, pull = ::fetchMore)
@@ -77,9 +85,25 @@ public class SearchSession internal constructor(
 
     private fun publish() {
         val raw = flow.value
-        visible.value = raw.copy(results = raw.results?.filterNot { hidden.hides(Surface.SEARCH, it.item.candidate(it.key)) }, loaded = raw.results?.size ?: 0)
-        puller.update(raw.cursors.isNotEmpty() && raw.searched.isNotEmpty(), raw.loading, raw.results?.size ?: 0)
+        val results = raw.results?.let(::filter)
+        val count = raw.results?.size ?: 0
+        // why: while sources are still out, that Distractions hide everything so far is not yet an empty result
+        visible.value = raw.copy(results = results.takeUnless { raw.arriving && it.isNullOrEmpty() }, loaded = count)
+        // why: a list whose end is in view asks for the next page when the count changes, and asked during the round it would be refused
+        if (!raw.loading || raw.results == null) landed = count
+        puller.update((raw.cursors.isNotEmpty() || raw.arriving) && raw.searched.isNotEmpty(), raw.loading, landed)
     }
+
+    /** What [hidden] leaves of [raw]. The results before the new ones are not judged again: each source that answers adds to the end. */
+    private fun filter(raw: List<SourcedItem>): List<SourcedItem> {
+        val last = filtered.takeIf { f -> f.by == hidden && f.raw.size <= raw.size && f.raw.indices.all { f.raw[it] === raw[it] } }
+        val new = if (last == null) raw else raw.subList(last.raw.size, raw.size)
+        val left = last?.left.orEmpty() + new.filterNot { hidden.hides(Surface.SEARCH, it.item.candidate(it.key)) }
+        filtered = Filtered(raw, hidden, left)
+        return left
+    }
+
+    private class Filtered(val raw: List<SourcedItem>, val by: Distractions, val left: List<SourcedItem>)
 
     private fun edit(transform: (SearchState) -> SearchState) {
         flow.update(transform)
@@ -121,11 +145,21 @@ public class SearchSession internal constructor(
         val had = if (st.results == null) emptySet() else ranScope
         ranScope = now
         // why: removing a source filters what is shown; adding one fetches only that source (the rest come from the cache)
-        if (had.any { it !in now }) edit { it.copy(results = it.results?.filter { i -> i.key in now }, cursors = it.cursors.filterKeys { k -> k in now }, failed = it.failed.filterKeys { k -> k in now }, failedCauses = it.failedCauses.filterKeys { k -> k in now }) }
-        val added = now - had
-        if (added.isEmpty()) return
-        val stale = sources.count { it in added && !cache.isFresh(st.searched, it) }
-        edit { it.copy(loading = it.loading || stale > 0, error = null, errorCause = null) }
+        if (had.any { it !in now }) {
+            edit {
+                it.copy(
+                    results = it.results?.filter { i -> i.key in now },
+                    cursors = it.cursors.filterKeys { k -> k in now },
+                    failed = it.failed.filterKeys { k -> k in now },
+                    failedCauses = it.failedCauses.filterKeys { k -> k in now },
+                    groups = it.groups.filter { k -> k in now },
+                )
+            }
+        }
+        // why: a round still running asks for the old scope, so a changed one replaces it; what its sources answered is in the cache
+        if ((now - had).isEmpty() && !st.loading) return
+        val stale = sources.count { !cache.isFresh(st.searched, it) }
+        edit { it.copy(loading = it.loading || stale > 0, arriving = stale > 0, error = null, errorCause = null) }
         fetch(st.searched, sources, false, stale, ++generation)
     }
 
@@ -160,24 +194,28 @@ public class SearchSession internal constructor(
         val asked = sources.count { !cache.isFresh(query, it) }
         ranScope = sources.toSet()
         // why: set before the next frame, so the skeletons show at once and not "use the search field" first
-        flow.value = SearchState(searched = query, loading = true)
+        flow.value = SearchState(searched = query, loading = true, arriving = true)
         publish()
         fetch(query, sources, false, asked, ++generation)
     }
 
     /** [asked]: how many sources this round queried; the error shows only when all of them failed and nothing is left to show. */
     private fun fetch(query: String, sources: List<String>, more: Boolean, asked: Int, gen: Int) {
+        // why: what is on screen keeps its places, also when the scope just changed; a new search has only the cache's
+        flow.value.let { st -> st.results?.let { cache.putMerged(query, sources, MergedSearch(it, st.groups)) } }
         scope.launch {
             try {
                 runCatchingExceptions {
-                    val page = run(cache, query, sources, more)
+                    val page = run(cache, query, sources, more) { part ->
+                        if (gen == generation) edit { it.copy(results = part.items, cursors = part.cursors, failed = part.failed, failedCauses = part.failedCauses, groups = part.groups) }
+                    }
                     if (gen == generation) {
                         edit {
                             if (page.items.isEmpty() && asked > 0 && page.failed.size >= asked) {
                                 val cause = page.failedCauses.values.firstOrNull { diagnoseSourceError(it) != SourceErrorKind.OTHER } ?: page.failedCauses.values.firstOrNull()
                                 it.copy(results = page.items, cursors = page.cursors, error = page.failed.values.joinToString("; "), errorCause = cause, failed = emptyMap(), failedCauses = page.failedCauses)
                             } else {
-                                it.copy(results = page.items, cursors = page.cursors, error = null, errorCause = null, failed = page.failed, failedCauses = page.failedCauses)
+                                it.copy(results = page.items, cursors = page.cursors, error = null, errorCause = null, failed = page.failed, failedCauses = page.failedCauses, groups = page.groups)
                             }
                         }
                     }
@@ -185,7 +223,7 @@ public class SearchSession internal constructor(
                     if (gen == generation) edit { it.copy(error = e.errorText(), errorCause = e, failed = emptyMap(), failedCauses = emptyMap()) }
                 }
             } finally {
-                if (gen == generation) edit { it.copy(loading = false) }
+                if (gen == generation) edit { it.copy(loading = false, arriving = false) }
             }
         }
     }
