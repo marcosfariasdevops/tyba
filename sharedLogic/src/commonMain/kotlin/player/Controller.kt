@@ -32,6 +32,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.subtitle.prepareSubtitles
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.RelayProxy
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.WireItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.toWire
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.torrent.TORRENT_SOURCE
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.watch.Command
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.watch.ReaderPosition
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.watch.Readiness
@@ -340,13 +341,24 @@ public class PlayerController internal constructor(
 
     /** The playing item once it and its entries are loaded, and loaded again when they failed. */
     private suspend fun withEntries(): NowPlaying? {
-        // why: what is beside an item is known once it has loaded, and the next or previous that asks ended its load
+        whileLoading()?.let { return it }
+        // why: what is beside any other item is known once it has loaded, and the next or previous that asks ended its load
         finishLoad()
         entriesJob?.join()
         val np = _nowPlaying.value ?: return null
         val ref = np.entryRef?.takeIf { np.entriesFailed } ?: return np
         loadEntries(np.item, ref)?.join()
         return _nowPlaying.value
+    }
+
+    /** The item that still loads, with its entries: a file that arrives can take minutes, and what is beside it does not wait for that. Null when only the load tells it. */
+    private suspend fun whileLoading(): NowPlaying? {
+        val np = _nowPlaying.value?.takeIf { it.loading } ?: return null
+        // why: the parts of an item come before what is beside it, and which it has is known once it has loaded
+        if (np.item.source != TORRENT_SOURCE) return null
+        val ref = np.item.entry?.takeIf { it.sectionId != null } ?: return null
+        val page = navigation.source.entries(np.item, ref)?.takeIf { !it.failed } ?: return null
+        return np.copy(entryRef = ref, entries = page.items, lastEntry = page.last, entriesCursor = page.cursor).takeIf { it.entryIndex != null }
     }
 
     /** What [find] finds on the way to the next item ([forward]) or the previous one, or what [none] does when there is nothing; null, with a notice, when the source failed. */
@@ -496,10 +508,7 @@ public class PlayerController internal constructor(
         val current = _nowPlaying.value
         val push = current == null || !sameItem(current.item, item)
         launchLoad {
-            val located = streamRepository.located(item)
-            if (watchControl === control && sameItem(item, control.state.value?.item)) {
-                start(Start(located, startMillis = startMillis), push = push, autoplay = false)
-            }
+            start(Start(item, startMillis = startMillis), push = push, autoplay = false) { watchControl === control && sameItem(item, control.state.value?.item) }
         }
     }
 
@@ -511,7 +520,10 @@ public class PlayerController internal constructor(
         }
     }
 
-    private suspend fun start(start: Start, push: Boolean, autoplay: Boolean = true) {
+    /** Makes [start] the playing item, unless it is no longer [wanted] once this device's own link of it is known. */
+    private suspend fun start(start: Start, push: Boolean, autoplay: Boolean = true, wanted: () -> Boolean = { true }) {
+        locate(start)
+        if (!wanted()) return
         prelude(start, push, autoplay)
         load(start)
     }
@@ -526,6 +538,11 @@ public class PlayerController internal constructor(
         if (error != null && failed.error !== error) return
         if (np.error == null || np.errorCause !== failed.error || !sameItem(np.item, failed.start.item)) return
         launchLoad { start(failed.start, push = false, autoplay = playWhenLoaded) }
+    }
+
+    // why: what comes from a watch session carries no link, and the history keeps the one of the item that plays
+    private suspend fun locate(start: Start) {
+        start.item = streamRepository.located(start.item)
     }
 
     /** The part of a [start] that changes what is playing: saves the previous item, then makes the start's the playing one (loading). */
@@ -563,6 +580,7 @@ public class PlayerController internal constructor(
         from.changesServer = false
         var entry: EntryRef? = null
         val s = PlaybackSession(item, clock()).also { session = it }
+        s.unnamedCaptions = from.captions
         var index: Int? = null
         runCatchingExceptions {
             val r = streamRepository.resolveMedia(item, from.partIndex, from.reuse)
@@ -580,7 +598,6 @@ public class PlayerController internal constructor(
             s.translation = translation
             val relay = if (r.local != null || r.arriving != null || item.source == RSS_SOURCE) null else sourceRelay.proxyFor(item.source)
             val source = (if (translation == null) p.source else p.source.copy(subtitles = p.source.subtitles.dropLast(1) + translation))
-        s.unnamedCaptions = from.captions
             s.relay = relay
             s.speed = p.speed
             apply(s, source, playWhenLoaded)
@@ -1028,7 +1045,7 @@ public class PlayerController internal constructor(
             val walking = currentCoroutineContext().job
             // why: the queue pointer moves only together with the item becoming the playing one, so a later request cannot cancel between them
             val target = withContext(NonCancellable) {
-                found(forward = true) { navigation.nextItem(walking, ::withEntries) }?.takeIf { !handedOver(it) }?.let(::Start)?.also { prelude(it, push = true) }
+                found(forward = true) { navigation.nextItem(walking, ::withEntries) }?.takeIf { !handedOver(it) }?.let(::Start)?.also { locate(it) }?.also { prelude(it, push = true) }
             }
             target?.let { load(it) }
         }.join()
@@ -1049,7 +1066,7 @@ public class PlayerController internal constructor(
                 val playing = _nowPlaying.value ?: return@withContext null
                 // why: an item that was still loading starts where it is to start
                 found(forward = false, none = { if (!playing.loading) seekTo(0) }) { navigation.previousItem(playing.item, walking, ::withEntries) }
-                    ?.takeIf { !handedOver(it) }?.let(::Start)?.also { prelude(it, push = false) }
+                    ?.takeIf { !handedOver(it) }?.let(::Start)?.also { locate(it) }?.also { prelude(it, push = false) }
             }
             back?.let { load(it) }
         }.join()
