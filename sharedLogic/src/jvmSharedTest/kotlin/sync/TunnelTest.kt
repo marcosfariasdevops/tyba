@@ -10,8 +10,10 @@ import io.gitlab.marcosfariasdev.tyba.testing.TestGraph
 import io.gitlab.marcosfariasdev.tyba.testing.TestThreads
 import io.gitlab.marcosfariasdev.tyba.testing.testGraph
 import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.mapNotNull
@@ -26,6 +28,7 @@ import java.io.BufferedInputStream
 import java.net.InetAddress
 import java.net.ServerSocket
 import java.net.Socket
+import java.util.concurrent.atomic.AtomicLong
 import javax.net.ssl.SSLSocket
 import kotlin.concurrent.thread
 import kotlin.test.AfterTest
@@ -34,9 +37,11 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertIs
 import kotlin.test.assertTrue
+import kotlin.time.Duration.Companion.seconds
+import kotlin.time.measureTime
 
-private class RelayNode(name: String, dial: (suspend (String, Int) -> Upstream)? = null) {
-    val library: TestGraph = testGraph(clock = { System.currentTimeMillis() })
+private class RelayNode(name: String, clock: () -> Long = { System.currentTimeMillis() }, dial: (suspend (String, Int) -> Upstream)? = null) {
+    val library: TestGraph = testGraph(clock = clock)
     val sync = if (dial == null) {
         SyncService(library.db, library.prefs, library.syncHost, library.clock, library.syncSockets, library.network, library.loopbackProxies, platformName = name, port = 0, dialEveryMillis = 100)
     } else {
@@ -81,8 +86,9 @@ class TunnelTest {
     private val nodes = mutableListOf<RelayNode>()
     private val origin = reverser()
     private var dialed: Pair<String, Int>? = null
-    private fun node(name: String, local: Boolean = true) = RelayNode(
+    private fun node(name: String, local: Boolean = true, clock: () -> Long = { System.currentTimeMillis() }) = RelayNode(
         name,
+        clock,
         if (!local) {
             null
         } else {
@@ -147,6 +153,31 @@ class TunnelTest {
         }
         assertEquals("media.example" to 443, dialed)
         assertTrue(b.sync.tunnels.await { it.takeIf { m -> m.isEmpty() } }.isEmpty())
+    }
+
+    // why: on iOS the player opens its stream again as soon as the app is back, which can be before sync has started, let alone reached the peer (#1793)
+    @Test fun `a tunnel asked for as sync starts again waits for the peer`() = runBlocking<Unit> {
+        val a = node("Phone")
+        val b = node("Desktop")
+        b.library.prefs.set(RelayOnPref, true)
+        pair(a, b)
+        val bid = b.id()
+        a.sync.offers.await { it[bid]?.takeIf { o -> o.relay } }
+        a.sync.stop()
+        assertTrue(a.sync.offers.value.isEmpty())
+        val before = async(start = CoroutineStart.UNDISPATCHED) { a.sync.openTunnel(bid, "media.example", 443) }
+        a.sync.start()
+        val after = async(start = CoroutineStart.UNDISPATCHED) { a.sync.openTunnel(bid, "media.example", 443) }
+        listOf(before, after).awaitAll().forEach { it.close() }
+    }
+
+    @Test fun `a tunnel through a peer that is away fails at once when sync has run for a while`() = runBlocking<Unit> {
+        val now = AtomicLong(System.currentTimeMillis())
+        val a = node("Phone", clock = now::get)
+        a.sync.start()
+        now.addAndGet(60_000)
+        val took = measureTime { assertEquals(BYE_NOT_CONNECTED, assertFailsWith<TunnelException> { a.sync.openTunnel("away", "media.example", 443) }.reason) }
+        assertTrue(took < 5.seconds, "it waited $took")
     }
 
     // why: reads the tunnel's upstream until it ends; a read timeout would mean the relaying peer kept the tunnel open
