@@ -18,31 +18,42 @@ class DialFailuresTest {
 
     private suspend fun fail(host: String, reason: IOException = IOException("down")) = assertFailsWith<IOException> { failures.recording(host, 443) { throw reason } }
 
-    @Test fun theReasonOfTheLastDialToATargetIsKeptForAMinute() = runTest {
+    private val start = failures.now()
+
+    @Test fun theReasonOfTheLastDialToATargetIsKept() = runTest {
         val reason = ProxyAuthException("login")
         assertSame(reason, fail("A.example", reason))
-        assertSame(reason, failures.reason("a.example", 443))
-        assertNull(failures.reason("a.example", 80))
-        assertNull(failures.reason("b.example", 443))
-        time += 60.seconds
-        assertNull(failures.reason("a.example", 443))
+        assertSame(reason, failures.reason("a.example", 443, start))
+        assertNull(failures.reason("a.example", 80, start))
+        assertNull(failures.reason("b.example", 443, start))
+    }
+
+    // why: a request that never asked the proxy fails for a reason of its own
+    @Test fun aRequestTakesNoReasonFromBeforeItsStart() = runTest {
+        fail("a.example")
+        time += 1.seconds
+        val later = failures.now()
+        assertNull(failures.reason("a.example", 443, later))
+        val reason = IOException("again")
+        fail("a.example", reason)
+        assertSame(reason, failures.reason("a.example", 443, later))
     }
 
     @Test fun aLiteralIsTheSameTargetWithOrWithoutBrackets() = runTest {
         fail("::1")
-        assertEquals("down", failures.reason("[::1]", 443)?.message)
+        assertEquals("down", failures.reason("[::1]", 443, start)?.message)
     }
 
     @Test fun aSuccessForgetsTheFailure() = runTest {
         fail("a.example")
         assertEquals(1, failures.recording("a.example", 443) { 1 })
-        assertNull(failures.reason("a.example", 443))
+        assertNull(failures.reason("a.example", 443, start))
     }
 
     @Test fun onlyTheNewestFailuresAreKept() = runTest {
         repeat(33) { fail("h$it.example") }
-        assertNull(failures.reason("h0.example", 443))
-        assertTrue((1..32).all { failures.reason("h$it.example", 443) != null })
+        assertNull(failures.reason("h0.example", 443, start))
+        assertTrue((1..32).all { failures.reason("h$it.example", 443, start) != null })
     }
 
     @Test fun onlyALiteralARequestNamesIsAdmitted() = runTest {
