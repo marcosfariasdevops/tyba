@@ -67,8 +67,8 @@ internal class TelegramWorks(
         }
     }
 
-    /** How far a reading still has to go back: [pages], and more until the message [to]. */
-    private class Goal(val pages: Int, val to: Long? = null) {
+    /** How far a reading still has to go back: [pages], and more until the message [to]; [asked] when the person had it read on. */
+    private class Goal(val pages: Int, val to: Long? = null, val asked: Boolean = false) {
         fun isMet(next: String): Boolean = pages <= 0 && (to == null || next.toLong() <= to)
     }
 
@@ -114,10 +114,11 @@ internal class TelegramWorks(
             isFresh(before.atMillis, clock(), NEWEST_MILLIS) -> before
             else -> renewed(pick, before)
         }
-        now.goal?.let { now = back(pick, now, it) }
-        if (further && now.next != null) {
-            now = back(pick, now, Goal(PAGES))
-            now.oldest?.let { telegram.setReadTo(pick.id, it.message) }
+        val asked = listOfNotNull(now.goal, Goal(PAGES, asked = true).takeIf { further })
+        for (goal in asked) {
+            if (now.next == null) break
+            now = back(pick, now, goal)
+            if (goal.asked) now.oldest?.let { telegram.setReadTo(pick.id, it.message) }
         }
         now
     }
@@ -128,7 +129,7 @@ internal class TelegramWorks(
         var left: Goal? = goal
         while (left != null) {
             val page = page(pick, now.next)
-            val after = Goal(left.pages - 1, left.to)
+            val after = Goal(left.pages - 1, left.to, left.asked)
             left = after.takeIf { page.next != null && !it.isMet(page.next) }
             now = Read(now.albums + page.albums.map(::Album), page.next, now.atMillis, pick.pictures, left).also { keep(pick, it) }
         }
@@ -167,7 +168,7 @@ internal class TelegramWorks(
 
     private fun seriesOf(id: String, entries: List<Item>, pick: TelegramPick): Series {
         val type = entries.first().type
-        val sections = entries.groupBy { checkNotNull(it.entry).sectionId ?: ONLY_SECTION }.toList().sortedWith(compareBy(nullsLast()) { (section, _) -> section.toIntOrNull() })
+        val sections = sectionsInOrder(entries.groupBy { checkNotNull(it.entry).sectionId ?: ONLY_SECTION }.toList())
         return Series(
             id,
             // why: the same work may be written in more than one way
@@ -179,6 +180,15 @@ internal class TelegramWorks(
             sections = sections.map { (section, items) -> Section(section, "", items.firstNotNullOfOrNull { it.entry?.section }, items.distinctBy { it.entryKey() }.size) },
             contentRating = entries.mapNotNull { it.contentRating }.maxOrNull(),
         )
+    }
+
+    /** [sections], which come with the one of the newest entry first, by their numbers, those without one around them. */
+    // why: new entries of a followed series are looked for in its last section, so what has the newest entry may not stand before the numbers
+    private fun sectionsInOrder(sections: List<Pair<String, List<Item>>>): List<Pair<String, List<Item>>> {
+        val numbered = sections.filter { (section, _) -> section.toIntOrNull() != null }
+        val newest = sections.indexOfFirst { it in numbered }
+        val (newer, older) = sections.withIndex().filter { it.value !in numbered }.partition { it.index < newest }
+        return older.map { it.value }.asReversed() + numbered.sortedBy { (section, _) -> section.toInt() } + newer.map { it.value }.asReversed()
     }
 
     private suspend fun entriesOf(seriesId: String): Pair<TelegramPick, List<Item>> = withContext(ioDispatcher) {
