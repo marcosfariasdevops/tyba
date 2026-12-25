@@ -49,11 +49,11 @@ import platform.darwin.dispatch_queue_create
 import kotlin.experimental.ExperimentalNativeApi
 
 /**
- * libmpv in the app's process, with its picture on a [VideoScreen]. It starts with the first load, not with the app, on [options]; when it
+ * libmpv in the app's process, with its picture on a [VideoScreen] or a [FloatingScreen]. It starts with the first load, not with the app, on [options]; when it
  * cannot, [obstacle] says why and nothing plays.
  */
 internal class LibMpv(private val options: () -> Map<String, String>) : MpvPort {
-    private class Running(val handle: CPointer<mpv_handle>, val screen: VideoScreen)
+    private class Running(val handle: CPointer<mpv_handle>, val screen: VideoScreen, val floating: FloatingScreen)
 
     private val self = StableRef.create(this)
     private val log = dispatch_queue_create("tyba.mpv.log", null)
@@ -68,6 +68,9 @@ internal class LibMpv(private val options: () -> Map<String, String>) : MpvPort 
     /** Where the picture is drawn; null before the start or when it failed. */
     val screen: VideoScreen? get() = if (started) running.value.getOrNull()?.screen else null
 
+    /** Where it is drawn for the picture-in-picture window. */
+    val floating: FloatingScreen? get() = if (started) running.value.getOrNull()?.floating else null
+
     private fun start(): Running {
         val handle = checkNotNull(mpv_create()) { "libmpv did not start" }
         return try {
@@ -79,7 +82,7 @@ internal class LibMpv(private val options: () -> Map<String, String>) : MpvPort 
             // why: an option this libmpv does not know could be one that keeps a connection on its route, so it does not start without it
             for ((name, value) in options()) checked("option $name", mpv_set_option_string(handle, name, value))
             checked("start", mpv_initialize(handle))
-            Running(handle, VideoScreen(handle))
+            Running(handle, VideoScreen(handle), FloatingScreen(handle))
         } catch (e: IllegalStateException) {
             mpv_set_wakeup_callback(handle, null, null)
             mpv_terminate_destroy(handle)
@@ -127,7 +130,8 @@ internal class LibMpv(private val options: () -> Map<String, String>) : MpvPort 
         if (!started) return
         val open = running.value.getOrNull() ?: return
         mpv_set_wakeup_callback(open.handle, null, null)
-        open.screen.close()
+        open.screen.hide()
+        open.floating.hide()
         mpv_terminate_destroy(open.handle)
     }
 
