@@ -10,6 +10,7 @@
 		7B0000000000000000000011 /* TybaApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7B0000000000000000000021 /* TybaApp.swift */; };
 		7B0000000000000000000012 /* FFmpegRemuxer.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7B0000000000000000000025 /* FFmpegRemuxer.swift */; };
 		7B0000000000000000000013 /* Remux.c in Sources */ = {isa = PBXBuildFile; fileRef = 7B0000000000000000000026 /* Remux.c */; };
+		7B0000000000000000000014 /* LinkedWireGuard.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7B0000000000000000000028 /* LinkedWireGuard.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -21,6 +22,8 @@
 		7B0000000000000000000025 /* FFmpegRemuxer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FFmpegRemuxer.swift; sourceTree = "<group>"; };
 		7B0000000000000000000026 /* Remux.c */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.c; path = Remux.c; sourceTree = "<group>"; };
 		7B0000000000000000000027 /* Remux.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = Remux.h; sourceTree = "<group>"; };
+		7B0000000000000000000028 /* LinkedWireGuard.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LinkedWireGuard.swift; sourceTree = "<group>"; };
+		7B0000000000000000000029 /* Bridge.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = Bridge.h; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -49,6 +52,8 @@
 				7B0000000000000000000025 /* FFmpegRemuxer.swift */,
 				7B0000000000000000000026 /* Remux.c */,
 				7B0000000000000000000027 /* Remux.h */,
+				7B0000000000000000000028 /* LinkedWireGuard.swift */,
+				7B0000000000000000000029 /* Bridge.h */,
 				7B0000000000000000000022 /* Info.plist */,
 				7B0000000000000000000024 /* Simulator.entitlements */,
 				7B0000000000000000000023 /* libmpv.xcconfig */,
@@ -182,6 +187,7 @@
 				7B0000000000000000000011 /* TybaApp.swift in Sources */,
 				7B0000000000000000000012 /* FFmpegRemuxer.swift in Sources */,
 				7B0000000000000000000013 /* Remux.c in Sources */,
+				7B0000000000000000000014 /* LinkedWireGuard.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -248,7 +254,7 @@
 				PRODUCT_BUNDLE_IDENTIFIER = io.gitlab.marcosfariasdev.tyba;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
-				SWIFT_OBJC_BRIDGING_HEADER = Tyba/Remux.h;
+				SWIFT_OBJC_BRIDGING_HEADER = Tyba/Bridge.h;
 				TARGETED_DEVICE_FAMILY = "1,2";
 			};
 			name = Debug;
@@ -278,7 +284,7 @@
 				PRODUCT_BUNDLE_IDENTIFIER = io.gitlab.marcosfariasdev.tyba;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
-				SWIFT_OBJC_BRIDGING_HEADER = Tyba/Remux.h;
+				SWIFT_OBJC_BRIDGING_HEADER = Tyba/Bridge.h;
 				TARGETED_DEVICE_FAMILY = "1,2";
 			};
 			name = Release;
