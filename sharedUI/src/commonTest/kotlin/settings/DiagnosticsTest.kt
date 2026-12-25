@@ -8,6 +8,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.SettingsRes
 import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.crash_reports_count
+import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.crash_reports_empty
 import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.memory_clear
 import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.memory_empty
 import io.gitlab.marcosfariasdev.tyba.featuresettings.resources.memory_mark
@@ -22,6 +23,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.TestHost
 import io.gitlab.marcosfariasdev.tyba.sharedui.UiTest
 import io.gitlab.marcosfariasdev.tyba.sharedui.runComposeUiTest
 import io.gitlab.marcosfariasdev.tyba.sharedui.testGraph
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
 import okio.Path.Companion.toOkioPath
 import org.jetbrains.compose.resources.StringResource
@@ -47,16 +49,26 @@ class DiagnosticsTest : UiTest() {
     @Test fun diagnosticsListsCrashReportsAndMemoryWithWhatIsInUseNow() = runComposeUiTest {
         CrashReports.open(dir.toOkioPath()) { CrashEnvironment("1", "Linux", "pc") }.record("main", RuntimeException("x"))
         memory.add(mapOf("rss" to 812 * 1024L))
-        setContent { TestHost(testGraph()) { DiagnosticsPage {} } }
+        setContent { TestHost(testGraph()) { DiagnosticsPage(Dispatchers.Unconfined) {} } }
         onNodeWithText(str(SettingsRes.string.crash_reports_count, 1)).assertIsDisplayed()
         onNodeWithText(str(SettingsRes.string.memory_now_hint, "812")).performClick()
         onNodeWithText("812 MB").assertIsDisplayed()
     }
 
+    @Test fun diagnosticsCountsCrashReportsOnTheIoDispatcher() = runComposeUiTest {
+        CrashReports.open(dir.toOkioPath()) { CrashEnvironment("1", "Linux", "pc") }.record("main", RuntimeException("x"))
+        val io = HeldDispatcher()
+        setContent { TestHost(testGraph()) { DiagnosticsPage(io) {} } }
+        onNodeWithText(str(SettingsRes.string.crash_reports_count, 1)).assertDoesNotExist()
+        onNodeWithText(str(SettingsRes.string.crash_reports_empty)).assertDoesNotExist()
+        release(io)
+        onNodeWithText(str(SettingsRes.string.crash_reports_count, 1)).assertIsDisplayed()
+    }
+
     @Test fun memoryShowsMarkersAndTheSetupAndAddsAMarker() = runComposeUiTest {
         memory.add(mapOf("rss" to 500 * 1024L, "heap" to 60 * 1024L, "heap-max" to 768 * 1024L, "threads" to 100L))
         Diagnostics.mark("playback opened")
-        setContent { TestHost(testGraph()) { MemoryPage {} } }
+        setContent { TestHost(testGraph()) { MemoryPage(Dispatchers.Unconfined) {} } }
         onNodeWithText("playback opened", substring = true).assertIsDisplayed()
         onNodeWithText("render: SOFTWARE_FAST", substring = true).assertExists()
         onNodeWithText("60 / 768 MB").assertIsDisplayed()
@@ -67,7 +79,7 @@ class DiagnosticsTest : UiTest() {
     }
 
     @Test fun theNativeTrackingSwitchLeavesTheFlagForTheLauncherAndSaysItWaitsForARestart() = runComposeUiTest {
-        setContent { TestHost(testGraph()) { MemoryPage {} } }
+        setContent { TestHost(testGraph()) { MemoryPage(Dispatchers.Unconfined) {} } }
         onNodeWithText(str(SettingsRes.string.memory_native_tracking)).performClick()
         assertTrue(Diagnostics.nativeTrackingRequested)
         assertTrue(dir.resolve("native-tracking").exists())
@@ -76,7 +88,7 @@ class DiagnosticsTest : UiTest() {
 
     @Test fun clearingAsksFirstThenEmptiesTheHistory() = runComposeUiTest {
         memory.add(mapOf("rss" to 1024L))
-        setContent { TestHost(testGraph()) { MemoryPage {} } }
+        setContent { TestHost(testGraph()) { MemoryPage(Dispatchers.Unconfined) {} } }
         onNodeWithText(str(SettingsRes.string.memory_clear)).performClick()
         onAllNodesWithText(str(SettingsRes.string.memory_clear)).onLast().performClick()
         waitForIdle()
