@@ -241,6 +241,8 @@ jobs:
       # why: last, on a simulator of its own, since only an iPad has picture-in-picture there; the runner has memory for one at a time
       - name: floating
         if: ${{ !cancelled() && env.INSTALLED == 'true' }}
+        env:
+          FLOATING_OS: ${{ matrix.runner == 'macos-15' && '18' || '' }}
         run: |
           xcrun simctl shutdown "$UDID"
           sh scripts/ios/floating-proof.sh "$APP" "$BUNDLE_ID" "$GITHUB_WORKSPACE/dist"

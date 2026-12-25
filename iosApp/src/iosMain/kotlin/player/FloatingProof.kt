@@ -4,6 +4,10 @@ package io.gitlab.marcosfariasdev.tyba.ios.player
 
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.window.ComposeUIViewController
 import io.gitlab.marcosfariasdev.tyba.extensionapi.StreamKind
@@ -12,9 +16,12 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.PlayerEngine
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import platform.UIKit.UIApplication
+import platform.UIKit.UIApplicationState
 import platform.UIKit.UIViewController
 import kotlin.experimental.ExperimentalNativeApi
 import kotlin.time.Duration.Companion.seconds
+
+private const val HIDE_AFTER = 20
 
 /**
  * Plays the clip at [url] with a picture-in-picture window, and prints every second whether that is open and how many frames went to it and to
@@ -25,15 +32,21 @@ internal fun floatingProofScreen(platform: IosPlayerPlatform, url: String): UIVi
     val window = FloatingWindow(platform, EngineControls(platform.engine))
     platform.window = window
     return ComposeUIViewController {
-        platform.VideoSurface(Modifier.fillMaxSize())
+        var shown by remember { mutableStateOf(true) }
+        if (shown) platform.VideoSurface(Modifier.fillMaxSize())
         LaunchedEffect(url) {
             platform.engine.load(MediaSource(url, StreamKind.PROGRESSIVE, title = "proof"))
             platform.engine.play()
             launch { platform.engine.state.collect { window.follow(shows = true, it) } }
+            var away = 0
             while (true) {
                 delay(1.seconds)
                 val state = platform.engine.state.value
-                println("floating: position=${state.positionMillis} open=${window.open} window=${platform.floating?.drawn} app=${platform.drawn} playing=${state.playing} error=${state.error} left=${window.openedByLeaving} state=${UIApplication.sharedApplication.applicationState}")
+                val app = UIApplication.sharedApplication.applicationState
+                // why: a locked app takes the player off its screen, and the window must go on
+                away = if (app == UIApplicationState.UIApplicationStateActive) 0 else away + 1
+                shown = away < HIDE_AFTER
+                println("floating: position=${state.positionMillis} open=${window.open} window=${platform.floating?.drawn} app=${platform.drawn} playing=${state.playing} error=${state.error} left=${window.openedByLeaving} placed=${platform.floating?.view?.window != null} state=$app")
             }
         }
     }

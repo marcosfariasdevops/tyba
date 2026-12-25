@@ -12,9 +12,10 @@ log=$out/proof-floating.log
 clip=https://raw.githubusercontent.com/web-platform-tests/wpt/ec7edc53e50c2a4068c288a6149747d318341f7c/media/movie_300.webm
 clip_sha256=bf5a64b589e3afe870ebc7c7d6c517184a6a5731ec51ae336ce2cc5375bbaeb0
 
-udid=$(xcrun simctl list devices available -j | jq -r '[.devices | to_entries[] | select(.key | test("SimRuntime.iOS-")) | .key as $os
+udid=$(xcrun simctl list devices available -j | jq -r '[.devices | to_entries[] | select(.key | test("SimRuntime.iOS-'"${FLOATING_OS:-}"'")) | .key as $os
     | .value[] | select(.name | startswith("iPad")) | {udid, os: ($os | [scan("[0-9]+") | tonumber])}] | sort_by(.os) | last.udid // empty')
 [ -n "$udid" ] || { echo "floating-proof.sh: no iPad simulator on this machine" >&2; exit 1; }
+xcrun simctl list devices | grep -B 40 "$udid" | grep -e "^--" -e "$udid" | tail -n 2
 xcrun simctl boot "$udid"
 xcrun simctl bootstatus "$udid"
 xcrun simctl install "$udid" "$app"
@@ -25,7 +26,7 @@ echo "$clip_sha256  $data/tmp/clip.webm" | shasum -a 256 -c -
 # <what> <awk condition over position, open, window, app, playing and state>: waits up to a minute and a half for a line of the app that meets it
 await() {
     tries=0
-    until tail -n 1 "$log" | awk -v FS='[= ]' '/^floating: / { position = $3 + 0; open = $5; window = $7 + 0; app = $9 + 0; playing = $11; state = $NF; if ('"$2"') found = 1 } END { exit !found }'; do
+    until tail -n 1 "$log" | awk -v FS='[= ]' '/^floating: / { position = $3 + 0; open = $5; window = $7 + 0; app = $9 + 0; playing = $11; state = $NF; placed = $(NF - 2); if ('"$2"') found = 1 } END { exit !found }'; do
         tries=$((tries + 1))
         if [ "$tries" -ge 90 ]; then
             echo "floating-proof.sh: never $1; the app's last lines:" >&2
@@ -54,6 +55,9 @@ await "went on in the window" "open == \"true\" && window >= $drawn + 60 && play
 # why: the app lock closes and device sync ends only then, and iOS may put that off while the window is open
 await "was told that it is in the background" "open == \"true\" && state == \"UIApplicationStateBackground\""
 xcrun simctl io "$udid" screenshot "$out/proof-floating.png"
+await "took the player off its screen" 'placed == "false"'
+drawn=$(last window)
+await "went on in the window without it" "open == \"true\" && window >= $drawn + 60 && playing == \"true\""
 if [ "$(last app)" -gt "$inside" ]; then echo "floating-proof.sh: the app drew its own picture off the screen" >&2; exit 1; fi
 # why: the app runs, so this brings it to the screen and starts nothing
 xcrun simctl launch "$udid" "$bundle"
