@@ -220,8 +220,8 @@ public class PlayerController internal constructor(
         private set
     private var session: PlaybackSession? = null
 
-    /** What a start loads: [partIndex] of [item] with its detail in [reuse], at [startMillis] instead of its resume point. */
-    private class Start(val item: PlayItem, val partIndex: Int? = null, val reuse: Detail? = null, val startMillis: Long? = null, var clip: Boolean = false) {
+    /** What a start loads: [partIndex] of [item] with its detail in [reuse], at [startMillis] instead of its resume point, with [captions] that have no language. */
+    private class Start(var item: PlayItem, val partIndex: Int? = null, val reuse: Detail? = null, val startMillis: Long? = null, var clip: Boolean = false, val captions: UnnamedCaptions? = null) {
         /** The server is still to change for this item, a new one. */
         var changesServer = false
     }
@@ -580,6 +580,7 @@ public class PlayerController internal constructor(
             s.translation = translation
             val relay = if (r.local != null || r.arriving != null || item.source == RSS_SOURCE) null else sourceRelay.proxyFor(item.source)
             val source = (if (translation == null) p.source else p.source.copy(subtitles = p.source.subtitles.dropLast(1) + translation))
+        s.unnamedCaptions = from.captions
             s.relay = relay
             s.speed = p.speed
             apply(s, source, playWhenLoaded)
@@ -959,7 +960,7 @@ public class PlayerController internal constructor(
         val track = tracks.firstOrNull { it.id == trackId }
         val language = track?.language.orEmpty()
         s.subtitleLanguage = language
-        s.subtitleLabel = track?.label?.takeIf { language.isEmpty() }
+        s.unnamedCaptions = track?.takeIf { language.isEmpty() }?.let { UnnamedCaptions.of(it, tracks) }
         scope.launch { prefs.set(SubtitlesLanguagePref, language) }
         // why: "" keeps captions off in every episode, so it takes someone turning them off: a track without a language, or an episode without captions, is not that
         val turnedOff = trackId == null && tracks.isNotEmpty()
@@ -982,7 +983,7 @@ public class PlayerController internal constructor(
         if (own != null && np.subtitleTranslation != language) return selectSubtitle(own.id)
         if (translatedSubtitle(streams, language, null) == null) return
         s.subtitleLanguage = language
-        s.subtitleLabel = null
+        s.unnamedCaptions = null
         scope.launch { prefs.set(SubtitlesLanguagePref, language) }
         keepForSeries(::seriesSubtitlesPref, language)
         if (np.subtitleTranslation == language) {
@@ -1012,8 +1013,8 @@ public class PlayerController internal constructor(
         return if (_nowPlaying.value?.subtitleTranslation?.let(::primary) == want) matches.lastOrNull() else matches.firstOrNull()
     }
 
-    /** The captions without a language picked in this session, after a reload. */
-    private fun unnamedTrack(s: EngineState): Track? = session?.subtitleLabel?.let { label -> s.subtitleTracks.firstOrNull { it.language.isNullOrEmpty() && it.label == label } }
+    /** The captions without a language picked in this session, after a reload or a retry. */
+    private fun unnamedTrack(s: EngineState): Track? = session?.unnamedCaptions?.among(s.subtitleTracks)
 
     public fun acceptSkip(segment: Segment): Unit = seekTo((segment.endSeconds * 1000).toLong())
     public fun undoSkip(segment: Segment): Unit = seekTo((segment.startSeconds * 1000).toLong())
@@ -1193,7 +1194,7 @@ public class PlayerController internal constructor(
         }
         // why: the engine only knows that its connection ended, and the file knows why
         val cause = np.arriving?.arrival?.value?.failure
-        failedStart = FailedStart(Start(np.item, np.partIndex, np.detail.takeIf { np.partIndex != null }, left, np.clip), cause)
+        failedStart = FailedStart(Start(np.item, np.partIndex, np.detail.takeIf { np.partIndex != null }, left, np.clip, session?.unnamedCaptions), cause)
         // why: it played, however it was opened
         playWhenLoaded = true
         if (np.arriving != null) engine.pause()

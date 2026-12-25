@@ -18,7 +18,7 @@ How Tyba opens, plays, downloads and shares a torrent the person brings as a mag
 - `TorrentPlayback` gives the players the address of a file from the app's `FileServer` ([player](player.md)). The place being watched comes first, and a seek moves it.
 - While it waits, the player says for what: people who share it, Wi-Fi, a proxy or the tunnel; then how many people send it and how fast.
 - Two minutes without a byte while the player is out of data end in "Nobody is sharing this now", not counting the time without a network that torrents may use. Retry starts at the same place.
-- Subtitles inside the torrent are tracks. They come before the video, for at most 10 seconds from the first bytes. One whose name gives no language tag is shown by its name, and picking it says nothing about the next episode.
+- Subtitles inside the torrent are tracks. They come before the video, for at most 10 seconds from the first bytes. One whose name gives no language tag is shown by its name, and picking it holds for that item only, also after a retry.
 - A paired device does not take up a torrent another one plays ([handoff](sync.md)): each fetches only what is picked on it.
 - A file that cannot be stored, or torrents turned off, stops the player with the reason.
 
