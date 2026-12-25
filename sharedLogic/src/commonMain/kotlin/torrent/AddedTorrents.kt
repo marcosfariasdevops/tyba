@@ -83,6 +83,9 @@ public class AddedTorrents(
     /** Every one, the last added first. */
     public val all: Flow<List<AddedTorrent>> = combine(sorted(db.torrents().observeAll()) { rows -> rows.map { it.shown() } }, searches) { list, now -> list.map { it.searched(now) } }.distinctUntilChanged()
 
+    /** How many there are, without reading what is in them. */
+    public val count: Flow<Int> = db.torrents().count().distinctUntilChanged()
+
     /** The one with [id]; null when it is not there. */
     public fun torrent(id: String): Flow<AddedTorrent?> = combine(sorted(db.torrents().observe(id)) { it?.shown() }, searches) { torrent, now -> torrent?.searched(now) }.distinctUntilChanged()
 
