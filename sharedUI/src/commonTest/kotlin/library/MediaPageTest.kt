@@ -143,7 +143,7 @@ class MediaPageTest : UiTest() {
     }
 
     // why: a built-in source's channel has an audience of its own, which only its creator id finds (docs/telegram.md)
-    @Test fun aBuiltInSourcesAdultChannelAndItsCoversAreHiddenOrBlurredHere() = runComposeUiTest(1300, 900) {
+    @Test fun aBuiltInSourcesAdultChannelIsMaskedOrHiddenHere() = runComposeUiTest(1300, 900) {
         val source = "@built"
         val channel = sourceKey(source, "7")
         val graph = testGraph()
