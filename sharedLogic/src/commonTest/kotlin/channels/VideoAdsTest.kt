@@ -153,6 +153,21 @@ class VideoAdsTest {
         assertSame(second, ads.shown.value?.ad)
     }
 
+    @Test fun aVideoLeftWithAdsToComeLetsTheServiceGo() = runTest {
+        val ads = ads()
+        pass(4.seconds)
+        ads.watched(false)
+        pass(4.minutes)
+        assertEquals(1, held)
+        pass(2.minutes)
+        assertEquals(0, held)
+        assertEquals(1, asked.size)
+        ads.watched(true)
+        pass(10.seconds)
+        assertEquals(2, asked.size)
+        assertSame(first, ads.shown.value?.ad)
+    }
+
     @Test fun aVideoWithoutAnyShowsNone() = runTest {
         breaks = null
         val ads = ads()
@@ -170,6 +185,9 @@ class VideoAdsTest {
         assertNull(ads.shown.value)
         pass(5.minutes)
         assertNull(ads.shown.value)
+        playing.value = item("pier")
+        runCurrent()
+        assertEquals(1, asked.size)
     }
 
     @Test fun itsServiceHearsOnceThatItWasSeen() = runTest {

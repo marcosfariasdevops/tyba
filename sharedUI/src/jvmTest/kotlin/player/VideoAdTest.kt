@@ -2,6 +2,8 @@ package io.gitlab.marcosfariasdev.tyba.sharedui.player
 
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.UriHandler
 import androidx.compose.ui.test.ComposeUiTest
@@ -11,13 +13,17 @@ import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isFocused
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.pressKey
+import androidx.compose.ui.test.requestFocus
 import androidx.compose.ui.test.waitUntilAtLeastOneExists
 import androidx.compose.ui.test.waitUntilDoesNotExist
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
@@ -44,6 +50,7 @@ import kotlin.test.assertTrue
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.ZERO
 import kotlin.time.Duration.Companion.minutes
+import kotlin.time.Duration.Companion.seconds
 
 private const val WAIT = 10_000L
 
@@ -53,12 +60,12 @@ class VideoAdTest {
     private lateinit var ui: PlayerUi
     private val opened = mutableListOf<String>()
 
-    private fun open(ad: Ad, width: Int = 1280, height: Int = 720, fullscreen: Boolean = true, closesAfter: Duration = ZERO, block: ComposeUiTest.() -> Unit) = runComposeUiTest(width, height) {
+    private fun open(ad: Ad, width: Int = 1280, height: Int = 720, fullscreen: Boolean = true, closesAfter: Duration = ZERO, goesAfter: Duration = 5.minutes, block: ComposeUiTest.() -> Unit) = runComposeUiTest(width, height) {
         val source = FakeBuiltInSources("@own").apply {
             ads = object : AdSource {
                 override fun inChannel(creatorId: String): Flow<Ad?> = flowOf(null)
 
-                override fun inVideo(itemId: String): Flow<VideoAdBreaks?> = flowOf(VideoAdBreaks(listOf(VideoAd(ad, closesAfter, 5.minutes)), ZERO, 5.minutes))
+                override fun inVideo(itemId: String): Flow<VideoAdBreaks?> = flowOf(VideoAdBreaks(listOf(VideoAd(ad, closesAfter, goesAfter)), ZERO, 5.minutes))
             }
         }
         val graph = testGraph(builtInSources = listOf(source))
@@ -89,6 +96,13 @@ class VideoAdTest {
     private fun engine(playing: Boolean) = (ui.platform.engine as FakeEngine).state.update { it.copy(playing = playing, positionMillis = 90_000, durationMillis = 600_000) }
 
     private fun ComposeUiTest.awaitAd() = waitUntilAtLeastOneExists(hasTestTag("video-ad"), WAIT)
+
+    // why: a tap hides controls that are still up from the start, and a paused video has them up either way
+    private fun ComposeUiTest.controlsByTouch() {
+        engine(playing = false)
+        onNodeWithTag("player-video").performTouchInput { click(center) }
+        waitUntilAtLeastOneExists(hasTestTag("player-hud-center-transport"), WAIT)
+    }
 
     private fun ComposeUiTest.menu(row: String) {
         onNode(hasContentDescription("More options") and hasAnyAncestor(hasTestTag("video-ad"))).performClick()
@@ -123,7 +137,7 @@ class VideoAdTest {
         waitUntilDoesNotExist(hasTestTag("video-ad"), WAIT)
     }
 
-    @Test fun aPausedVideoWaitsWithItAndTheControlsAreClearOfIt() = open(FakeAd()) {
+    @Test fun aPausedVideoKeepsItClearOfTheControls() = open(FakeAd()) {
         awaitAd()
         engine(playing = false)
         waitUntilAtLeastOneExists(hasTestTag("player-hud-bottom"), WAIT)
@@ -136,14 +150,62 @@ class VideoAdTest {
 
     @Test fun onAPhoneOnItsSideItLeavesTheTransportFree() = open(FakeAd(), width = 844, height = 390) {
         awaitAd()
-        onNodeWithTag("player-video").performTouchInput { click(center) }
-        waitUntilAtLeastOneExists(hasTestTag("player-hud-center-transport"), WAIT)
+        controlsByTouch()
         waitForIdle()
         val ad = onNodeWithTag("video-ad").fetchSemanticsNode().boundsInRoot
         val transport = onNodeWithTag("player-hud-center-transport").fetchSemanticsNode().boundsInRoot
         assertTrue(ad.right < transport.left, "$ad is over $transport")
         onNodeWithText("Shown by Telegram").assertDoesNotExist()
     }
+
+    @Test fun onANarrowPhoneOnItsSideItStillLeavesTheTransportFree() = open(FakeAd(text = "Small books about the sea, posted weekly. ".repeat(6)), width = 732, height = 360) {
+        awaitAd()
+        controlsByTouch()
+        waitForIdle()
+        val ad = bounds("video-ad")
+        assertTrue(ad.right < bounds("player-hud-center-transport").left)
+        assertTrue(bounds("ad-open").bottom < bounds("hud-time-current").top)
+    }
+
+    @Test fun onAnUprightPhoneItSitsOverTheBar() = open(FakeAd(), width = 390, height = 740) {
+        awaitAd()
+        engine(playing = false)
+        waitUntilAtLeastOneExists(hasTestTag("player-hud-bottom"), WAIT)
+        waitForIdle()
+        assertTrue(bounds("video-ad").bottom <= bounds("player-hud-bottom").top)
+    }
+
+    @Test fun lockedControlsLeaveNothingOfItToPress() = open(FakeAd(), width = 390, height = 740) {
+        awaitAd()
+        onNodeWithTag("player-video").performTouchInput { click(topCenter + Offset(0f, 200f)) }
+        waitUntilAtLeastOneExists(hasContentDescription("Lock controls"), WAIT)
+        onNodeWithContentDescription("Lock controls").performClick()
+        waitForIdle()
+        onNodeWithText("Paper Press").assertExists()
+        onNodeWithTag("ad-open").assertDoesNotExist()
+        onNodeWithContentDescription("Close ad").assertDoesNotExist()
+    }
+
+    @Test fun itStaysWhileThePersonReadsOfIt() = open(FakeAd(), goesAfter = 2.seconds) {
+        awaitAd()
+        menu("About this ad")
+        // why: the times are real here, and this is past the end of the ad
+        Thread.sleep(3_000)
+        waitForIdle()
+        onNodeWithText("Close").performClick()
+        waitUntilDoesNotExist(hasTestTag("video-ad"), WAIT)
+    }
+
+    @Test fun thePlayerHasTheKeysAgainOnceItCloses() = open(FakeAd()) {
+        awaitAd()
+        onNodeWithContentDescription("Close ad").requestFocus()
+        onNodeWithContentDescription("Close ad").performKeyInput { pressKey(Key.Enter) }
+        waitUntilDoesNotExist(hasTestTag("video-ad"), WAIT)
+        waitForIdle()
+        onNode(isFocused()).assertExists()
+    }
+
+    private fun ComposeUiTest.bounds(tag: String) = onNodeWithTag(tag, useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
 
     @Test fun itsButtonOpensTheChannel() {
         val ad = FakeAd(button = "")
