@@ -48,6 +48,7 @@ launched=$(xcrun simctl launch --stdout="$log" --stderr="$out/proof-downloads.er
 echo "$launched"
 tries=0
 away=
+back=
 until grep -q '^proof: done' "$log" || [ "$tries" -ge 150 ]; do
     tries=$((tries + 1))
     # why: a simulator's app is a process of the Mac, and one that ended by itself says nothing more
@@ -59,9 +60,12 @@ until grep -q '^proof: done' "$log" || [ "$tries" -ge 150 ]; do
         # why: the file takes 30 s, so by now iOS has it, with the app off the screen all the while
         grep '^sent /slow' "$served" > "$out/proof-downloads.sent" || true
         xcrun simctl launch "$udid" "$bundle"
+        back=1
     fi
     sleep 2
 done
+# why: iOS may wake the app as soon as it has the file, and then the proof ends with the app still off the screen
+if [ -n "$away" ] && [ -z "$back" ]; then grep '^sent /slow' "$served" > "$out/proof-downloads.sent" || true; fi
 xcrun simctl io "$udid" screenshot "$out/proof-downloads.png" || true
 grep '^proof: ' "$log" || true
 missing=
