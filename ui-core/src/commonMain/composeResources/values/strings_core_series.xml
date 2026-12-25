@@ -7,6 +7,7 @@
     <string name="series_comments">%1$s comments</string>
     <string name="series_unavailable">Unavailable</string>
     <string name="series_unavailable_reason">Unavailable: %1$s</string>
+    <string name="series_unavailable_format">Unavailable: the app does not open %1$s files</string>
     <string name="series_volume_per_group">Chapters per group</string>
     <string name="series_season_per_group">Episodes per group</string>
     <string name="series_group_custom">Custom</string>

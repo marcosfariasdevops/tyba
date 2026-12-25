@@ -9,6 +9,9 @@ The reader opens comics (`ContentType.COMIC`, a chapter is an ordered list of pa
 - Every place that plays an item (cards, series page, history, queue, links) opens the reader when the item is a comic.
 - History is per chapter. The row's position and duration hold the page index and page count (`pageIndex`, `pageCount`, never read as time). A chapter is finished when its last page has been seen. Rows read "Ch. 12 · p. 8/20". Continue reopens the last chapter at its page or moves to the next one. Finishing a chapter feeds tracking like finishing an episode.
 - Chapters download for offline reading. `StreamRepository.localPages` restores local file URLs and optional reconstruction metadata from `pages.json`. The files contain the original response bytes, and indexes written before API 2.4.0 still open.
+- **Comic files.** A chapter may also be one CBZ, a zip of page images. `SeriesRepository.openChapter` takes it from any built-in source as a `SourceFile`, so this knows nothing of where it came from. It is fetched whole, with the share that is here on the screen, and unpacked into a cache folder that goes when the reader closes, or at the next start after a crash.
+  - `unpackComic` orders the pages folder by folder and name by name, with 2 before 10, and leaves out what is no picture. Pages get file names of the app's own, so a name in the zip never becomes a path.
+  - Anyone may have made the file, so `ComicLimits` holds it to 1 GB, 10,000 entries, 64 MB for a page and 2 GB unpacked. The reader says whether a file is too large, damaged or without pages.
 
 ## Comic reader
 

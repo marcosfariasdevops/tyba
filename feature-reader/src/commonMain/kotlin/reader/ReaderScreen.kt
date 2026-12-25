@@ -78,7 +78,9 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.ViewModelStoreOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.rememberViewModelStoreOwner
 import coil3.SingletonImageLoader
 import coil3.compose.LocalPlatformContext
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
@@ -87,6 +89,10 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.ReadingMode
 import io.gitlab.marcosfariasdev.tyba.featurereader.resources.ReaderRes
 import io.gitlab.marcosfariasdev.tyba.featurereader.resources.reader_cannot_open
 import io.gitlab.marcosfariasdev.tyba.featurereader.resources.reader_chapter_failed
+import io.gitlab.marcosfariasdev.tyba.featurereader.resources.reader_comic_broken
+import io.gitlab.marcosfariasdev.tyba.featurereader.resources.reader_comic_empty
+import io.gitlab.marcosfariasdev.tyba.featurereader.resources.reader_comic_too_large
+import io.gitlab.marcosfariasdev.tyba.featurereader.resources.reader_fetching
 import io.gitlab.marcosfariasdev.tyba.featurereader.resources.reader_format_unsupported
 import io.gitlab.marcosfariasdev.tyba.featurereader.resources.reader_open_browser
 import io.gitlab.marcosfariasdev.tyba.featurereader.resources.reader_page_action_failed
@@ -105,6 +111,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.diagnoseSourceError
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.ReaderPlayerTuckPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.isWebUrl
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.reader.ComicRejected
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.reader.ComicRejection
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.reader.CropBordersPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.reader.FirstPageAlonePref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.reader.GrayscalePref
@@ -148,6 +156,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.titleRes
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.reader_page_progress
 import kotlinx.coroutines.launch
+import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.getString
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.koinInject
@@ -163,11 +172,11 @@ import kotlin.random.Random
 @Composable
 fun ReaderScreen(player: PlayerUi, together: WatchControls) {
     val chapter = player.reading ?: return
-    // why: Koin keeps a ViewModel under its key until App's owner is cleared, so each opening of a chapter takes a key of its own and starts afresh, as
-    // the chapter's remembered state did. The key is saved, so a configuration change finds the same chapter state again. Each opening's ViewModel then
-    // stays in that owner, pages included, until the app ends; an accepted cost until the readers get an owner of their own with the rest of #959
+    // why: the key is saved, so a configuration change finds the same chapter state again, while each opening of a chapter starts afresh
     val opening = rememberSaveable(chapter.source, chapter.itemId) { Random.nextLong() }
-    ReaderChapterScreen(player, together, chapter, opening)
+    // why: App's owner would keep each opening's ViewModel until the app ends, with a chapter still on its way or its unpacked pages (#1650)
+    val owner = key(opening) { rememberViewModelStoreOwner() }
+    ReaderChapterScreen(player, together, chapter, opening, owner)
 }
 
 /** The reader over [chapter], with the [ReaderViewModel] of this [opening] of it; what holds while any chapter is open (the screen on, the window) stays across chapters. */
@@ -177,7 +186,8 @@ private fun ReaderChapterScreen(
     together: WatchControls,
     chapter: PlayItem,
     opening: Long,
-    viewModel: ReaderViewModel = koinViewModel(key = "reader-$opening", parameters = readerParameters(ReaderOpen(chapter, player.readingStartPage))),
+    owner: ViewModelStoreOwner,
+    viewModel: ReaderViewModel = koinViewModel(viewModelStoreOwner = owner, key = "reader-$opening", parameters = readerParameters(ReaderOpen(chapter, player.readingStartPage))),
 ) {
     val prefs = viewModel.prefs
     val extensions = koinInject<ExtensionRepository>()
@@ -309,7 +319,7 @@ private fun ReaderChapter(
                 is ChapterLoad.Failed -> Readiness.Failed(load.reason)
                 ChapterLoad.Unsupported -> Readiness.Failed(LoadFailure.OTHER)
                 is ChapterLoad.Ready -> if (load.pages.images.isEmpty()) Readiness.Failed(LoadFailure.NOT_FOUND) else Readiness.Loading
-                ChapterLoad.Loading -> Readiness.Loading
+                is ChapterLoad.Loading -> Readiness.Loading
             }
             watch.ReportReadiness(status)
         }
@@ -343,6 +353,8 @@ private fun ReaderChapter(
 
             load is ChapterLoad.Unsupported -> Centered { EmptyState(Icons.AutoMirrored.Outlined.MenuBook, stringResource(ReaderRes.string.reader_cannot_open)) }
 
+            load is ChapterLoad.Failed && load.error is ComicRejected -> Centered { EmptyState(Icons.AutoMirrored.Outlined.MenuBook, stringResource(load.error.reason.message())) }
+
             load is ChapterLoad.Failed -> if (diagnoseSourceError(load.error) != SourceErrorKind.OTHER) {
                 Centered { SourceRecovery(load.error, events.retry, extensions, device) }
             } else {
@@ -352,7 +364,10 @@ private fun ReaderChapter(
                 }
             }
 
-            else -> Centered { LoadingIndicator() }
+            else -> Centered {
+                LoadingIndicator()
+                (load as? ChapterLoad.Loading)?.percent?.let { Text(stringResource(ReaderRes.string.reader_fetching, it), Modifier.padding(top = Spacing.md), textAlign = TextAlign.Center) }
+            }
         }
         if (ready != null && readMode != null && seriesKnown) TapZonesOverlay(zonesHint, zones, readMode) else TopBar(workTitle, chapterLabel, onClose, chapterTitle, onInfo = { info = true })
     }
@@ -362,6 +377,12 @@ private fun ReaderChapter(
         null -> Unit
     }
     if (info) ReaderInfo(chapter, InfoWork(series, loading = !seriesKnown), extensions, events.info, player, onClose, onDismiss = { info = false })
+}
+
+private fun ComicRejection.message(): StringResource = when (this) {
+    ComicRejection.TOO_LARGE -> ReaderRes.string.reader_comic_too_large
+    ComicRejection.BROKEN -> ReaderRes.string.reader_comic_broken
+    ComicRejection.EMPTY -> ReaderRes.string.reader_comic_empty
 }
 
 /** The transition pages on both sides of the open chapter. */

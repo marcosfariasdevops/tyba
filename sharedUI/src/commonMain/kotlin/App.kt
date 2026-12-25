@@ -190,6 +190,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.show
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.systemColorCorrection
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.systemReducedMotion
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.themeColors
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.unavailableWords
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.wholeAppActive
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.windowMargin
 import io.gitlab.marcosfariasdev.tyba.sharedui.devices.BackgroundReach
@@ -245,8 +246,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.watch.rememberWatchControls
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.nav_feed
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.nav_settings
-import io.gitlab.marcosfariasdev.tyba.uicore.resources.series_unavailable
-import io.gitlab.marcosfariasdev.tyba.uicore.resources.series_unavailable_reason
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.delay
@@ -337,8 +336,8 @@ fun App(modifier: Modifier = Modifier, desktop: DesktopUi? = null, lock: AppLock
                 LaunchedEffect(player.blocked) {
                     val item = player.blocked ?: return@LaunchedEffect
                     player.blocked = null
-                    val reason = item.unavailable?.takeIf { it.isNotBlank() }
-                    notices.show(if (reason != null) getString(CoreRes.string.series_unavailable_reason, reason) else getString(CoreRes.string.series_unavailable))
+                    val (words, about) = unavailableWords(item.unavailable.orEmpty())
+                    notices.show(getString(words, about))
                 }
                 val queueFeedback = remember(player) { QueueFeedback { player.expanded } }
                 val search: BrowseViewModel = koinViewModel()
