@@ -48,6 +48,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.columnsFor
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.FeedItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.SubKey
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Subscription
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TrackedWork
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ContentVisibility
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.ComicWork
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.CardShape
@@ -78,6 +79,9 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.comics_continue_spoken_
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.comics_continue_spoken_volume
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.comics_new_chapters
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.comics_work_open
+import io.gitlab.marcosfariasdev.tyba.sharedui.tracking.CoverStatus
+import io.gitlab.marcosfariasdev.tyba.sharedui.tracking.cardProgress
+import io.gitlab.marcosfariasdev.tyba.sharedui.tracking.unlessUnread
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 
@@ -108,10 +112,11 @@ internal fun comicWorkKey(work: ComicWork): String = "work/${work.key.source}/${
  */
 internal fun onScreenChannels(keys: Set<Any?>, items: List<FeedItem>, works: List<ComicWork>): List<SubKey> = (items.filter { "${it.source}/${it.itemId}" in keys }.map { SubKey(it.source, it.creatorId) } + works.filter { comicWorkKey(it) in keys }.map { it.key }).distinct()
 
-/** [works] as cover cards in a grid: a tap on the cover or name goes to [onOpen], the Continue button hands its chapter to [onContinue]. */
-internal fun LazyGridScope.comicWorkCards(works: List<ComicWork>, onOpen: (ComicWork) -> Unit, onContinue: (FeedItem) -> Unit) {
+/** [works] as cover cards in a grid, each saying where the person is in it when [saved] holds its series: a tap on the cover or name goes to [onOpen], the Continue button hands its chapter to [onContinue]. */
+internal fun LazyGridScope.comicWorkCards(works: List<ComicWork>, saved: Map<SubKey, TrackedWork>, onOpen: (ComicWork) -> Unit, onContinue: (FeedItem) -> Unit) {
     items(works, key = ::comicWorkKey, contentType = { "work" }) { work ->
-        ComicWorkCard(work, { onOpen(work) }, onContinue)
+        val series = SubKey(work.key.source, work.newest.entry?.seriesId ?: work.key.creatorId)
+        ComicWorkCard(work, saved[series], { onOpen(work) }, onContinue)
     }
 }
 
@@ -132,12 +137,12 @@ fun ComicWorkCardSkeleton(modifier: Modifier = Modifier) {
 }
 
 /**
- * One followed work with recent chapters (docs/ui.md): its poster with the unread count badge, its name, and a Continue button naming the first unread
+ * One followed work with recent chapters (docs/ui.md): its poster with the unread count badge and, for a saved work, its list and progress, its name, and a Continue button naming the first unread
  * chapter; once every one is read, a line saying so takes the button's place and the badge goes. The poster and name open the work; the button is a sibling of that target, so a screen reader reaches both. The gate blurs the cover and
  * masks the name where it blurs the chapters.
  */
 @Composable
-internal fun ComicWorkCard(work: ComicWork, onOpen: () -> Unit, onContinue: (FeedItem) -> Unit, modifier: Modifier = Modifier) {
+internal fun ComicWorkCard(work: ComicWork, saved: TrackedWork?, onOpen: () -> Unit, onContinue: (FeedItem) -> Unit, modifier: Modifier = Modifier) {
     val chapter = work.next ?: work.newest
     val visibility = LocalContentGate.current.visibility(chapter)
     if (visibility == ContentVisibility.HIDE) return
@@ -159,6 +164,7 @@ internal fun ComicWorkCard(work: ComicWork, onOpen: () -> Unit, onContinue: (Fee
                     decorative = true,
                     blurred = blurred,
                 )
+                if (saved != null) CoverStatus(saved, saved.cardProgress(null).unlessUnread(work.unread))
                 if (work.unread > 0) {
                     val count = pluralStringResource(Res.plurals.comics_new_chapters, work.unread, work.unread)
                     BadgeBox(Modifier.align(Alignment.TopEnd).padding(Spacing.sm).testTag("comic-unread-$tag"), MaterialTheme.colorScheme.primary) {

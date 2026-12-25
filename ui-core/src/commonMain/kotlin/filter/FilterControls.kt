@@ -1,5 +1,6 @@
 package io.gitlab.marcosfariasdev.tyba.sharedui.filter
 
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
@@ -146,7 +147,7 @@ private fun mediaChips(families: List<FeedKind>, picked: FeedKind?, custom: Bool
             add(
                 RowChip("custom", selected = true, pinned = true) {
                     val label = if (shownMedia > 0) pluralStringResource(CoreRes.plurals.filter_media_types, shownMedia, shownMedia) else stringResource(CoreRes.string.filter_media_custom)
-                    ChoiceChip(label, true, "$tag-media-custom", onCustom)
+                    ChoiceChip(label, true, "$tag-media-custom", onClick = onCustom)
                 },
             )
         }
@@ -229,11 +230,16 @@ val FeedKind.label: StringResource
 
 /** A single-select chip, with a check while it is [on]. */
 @Composable
-internal fun ChoiceChip(label: String, on: Boolean, tag: String, onClick: () -> Unit) {
+internal fun ChoiceChip(label: String, on: Boolean, tag: String, count: Int? = null, onClick: () -> Unit) {
     FilterChip(
         on,
         onClick,
-        { Text(label, maxLines = 1, softWrap = false) },
+        {
+            Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+                Text(label, maxLines = 1, softWrap = false)
+                if (count != null) Text(count.toString(), maxLines = 1, softWrap = false)
+            }
+        },
         Modifier.testTag(tag),
         leadingIcon = if (on) {
             { Icon(Icons.Default.Check, null, Modifier.size(FilterChipDefaults.IconSize)) }

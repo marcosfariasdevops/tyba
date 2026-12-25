@@ -212,6 +212,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.feed_search_sources
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.feed_show_watched
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.feed_stop
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.music_shelf_back
+import io.gitlab.marcosfariasdev.tyba.sharedui.tracking.SavedWorksViewModel
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.entries_hide
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.entries_show
@@ -708,12 +709,13 @@ internal fun FeedScreen(onPlay: (PlayItem) -> Unit, onOpenSubscriptions: () -> U
                                     val today by remember(zone) { viewModel.todayChanges(zone) }.collectAsStateWithLifecycle(remember(zone) { viewModel.today(zone) })
                                     if (cards) {
                                         val works = state.works
+                                        val saved by koinViewModel<SavedWorksViewModel>().bySeries.collectAsStateWithLifecycle()
                                         // why: with more pages to come the grid stays, so its tail asks for them; only a feed read to its end with no chapter says so
                                         if (works.isEmpty() && !more) {
                                             EmptyState(Icons.AutoMirrored.Outlined.MenuBook, stringResource(Res.string.feed_empty_comics), actionLabel = stringResource(Res.string.feed_refresh), onAction = ::refresh)
                                         } else {
                                             MediaGrid(layout, gridState, margin) {
-                                                comicWorkCards(works, onOpen = { w -> shell.nav.openWork(w, subs?.firstOrNull { it.source == w.key.source && it.creatorId == w.key.creatorId }) }, onContinue = { onPlay(it.toPlayItem()) })
+                                                comicWorkCards(works, saved, onOpen = { w -> shell.nav.openWork(w, subs?.firstOrNull { it.source == w.key.source && it.creatorId == w.key.creatorId }) }, onContinue = { onPlay(it.toPlayItem()) })
                                                 pagedTail(pager, more, feedEnd, works.size, layout, shape = CardShape.PORTRAIT)
                                             }
                                         }

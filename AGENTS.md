@@ -8,7 +8,7 @@
 - Harness problems: a denial of an action these rules forbid is the rule working, not a fault: reading a build output or cache (the ignore list below), a local Gradle run CI owns, a command outside your agent role's list (the denial names the role). Change the approach, never work around it, and do not report it. A denial is wrong only when these instructions, the task or your role's own file tell you to take that action; report it under "Harness problems" in your report or pull request with the rule that asked for the action and the denial text, along with a missing file or command these instructions name, a failing credential or a silent tool failure, so the setup gets fixed.
 - Existing work: Before implementing an issue, check local and remote branches, worktrees, stashes, and open pull requests to continue existing work rather than duplicate it; `sh scripts/dev/start.sh <n>` does this and continues what it finds.
 - Skills live in `.agents/skills/`. Load the skill for the task.
-  - Workflow: `tyba-flow`, `parallel-issues`, `project-cleanup`, `create-readme`, `ci-optimization`.
+  - Workflow: `tyba-flow`, `parallel-issues`, `project-cleanup`, `create-readme`, `ci-optimization`, `kotlin-standards`.
   - UI and packaging: `verify-tyba`, `m3-compliance`, `flatpak-compliance`.
   - Design: `improve-codebase-architecture`, `codebase-design`, `domain-modeling`, `grilling`, `grill-me`, `grill-with-docs`.
   - Replies: `caveman`, `ultracave`, `megacave`.

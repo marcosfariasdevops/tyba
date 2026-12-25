@@ -63,20 +63,17 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.CardShape
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.progress
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.ScoreScale
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.BadgeBox
-import io.gitlab.marcosfariasdev.tyba.sharedui.core.BadgeIcon
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.BadgeText
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ContextMenuBox
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.IconAction
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalGridMargin
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalShell
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.OnScrim
-import io.gitlab.marcosfariasdev.tyba.sharedui.core.ProgressLine
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SFW_BADGE
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SkeletonLines
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Spacing
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ThumbnailSkeleton
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.atLeastMedium
-import io.gitlab.marcosfariasdev.tyba.sharedui.core.begunFraction
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.masked
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.mediaCorrection
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.sfwBlur
@@ -85,6 +82,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.sourceImageModel
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_card_finished
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_card_heard
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_card_not_started
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_card_read
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_card_watched
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_progress_of
@@ -145,7 +143,7 @@ internal sealed interface WorkProgress {
         override val fraction: Float? get() = null
     }
 
-    /** Nothing finished yet: the card names the work's list. */
+    /** No count to show, nothing being finished yet or the counts lagging behind unread entries: the cover's tag alone says where the work is. */
     data object None : WorkProgress {
         override val fraction: Float? get() = null
     }
@@ -176,7 +174,7 @@ internal fun TrackedWork.cardProgress(last: HistoryEntry?): WorkProgress {
 private fun progressWords(work: TrackedWork, progress: WorkProgress): String = when (progress) {
     WorkProgress.Finished -> stringResource(Res.string.tracking_card_finished)
 
-    WorkProgress.None -> trackStatusLabel(work.status, null)
+    WorkProgress.None -> stringResource(Res.string.tracking_card_not_started)
 
     is WorkProgress.Entries -> stringResource(Res.string.tracking_progress_of, progress.done, progress.total)
 
@@ -207,7 +205,7 @@ internal fun WorkPoster(w: TrackedWork, custom: ByteArray?, blurred: Boolean, mo
 }
 
 /**
- * A saved work in the grid (docs/ui.md): its cover with the score and a check once finished, its title, and how far it is in words behind a bar. A tap opens the work;
+ * A saved work in the grid (docs/ui.md): its cover with the score, a tag naming its list and a progress bar, its title, and how far it is in words. A tap opens the work;
  * the menu, also on a right click, moves it to another list. [last] is the entry opened last. Its cover is a poster, as those of the grid are, unless [shape] says otherwise.
  */
 @Composable
@@ -218,6 +216,7 @@ internal fun TrackedCard(w: TrackedWork, last: HistoryEntry?, scale: ScoreScale,
     val label = if (blurred) stringResource(CoreRes.string.sfw_blurred) else w.title
     val progress = w.cardProgress(last)
     val words = progressWords(w, progress)
+    val state = listOf(coverStatusLabel(w.coverStatus(progress), w.type), words).distinct().joinToString()
     val interaction = remember { MutableInteractionSource() }
     val statuses: @Composable ColumnScope.(() -> Unit) -> Unit = { close ->
         TrackStatus.entries.forEach { s ->
@@ -237,18 +236,18 @@ internal fun TrackedCard(w: TrackedWork, last: HistoryEntry?, scale: ScoreScale,
         Box(
             right.testTag("tracked-card").clickable(interaction, null) { nav.openSeries(w.route()) }.semantics(mergeDescendants = true) {
                 contentDescription = label
-                stateDescription = words
+                stateDescription = state
             },
         ) {
             Column {
                 WorkPoster(w, custom, blurred, Modifier.fillMaxWidth(), aspect = shape) {
                     w.score?.let { ScoreBadge(scoreText(it, scale), star = scale != ScoreScale.STARS_5 && scale != ScoreScale.FACES_3, Modifier.align(Alignment.TopEnd)) }
-                    if (progress == WorkProgress.Finished) BadgeBox(Modifier.align(Alignment.TopStart).padding(6.dp)) { BadgeIcon(Icons.Default.Check, null) }
+                    CoverStatus(w, progress)
                 }
                 Row(Modifier.padding(top = Spacing.sm)) {
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                         Text(if (blurred) w.title.masked() else w.title, Modifier.sfwBlur(blurred), style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                        ProgressLine(begunFraction(progress.fraction)) { Text(words, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+                        Text(words, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                     // why: the 48dp target is centred 12dp inside the card, so it ends in the gap and never covers the next card
                     Box(Modifier.size(width = 24.dp, height = 20.dp), contentAlignment = Alignment.Center) {

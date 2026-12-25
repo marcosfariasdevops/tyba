@@ -15,6 +15,7 @@ import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onAllNodesWithContentDescription
+import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -27,6 +28,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.FeedItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.SubKey
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Subscription
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.SubscriptionKind
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TrackStatus
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TrackedWork
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.testDatabase
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ContentGate
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.MaxContentRatingPref
@@ -81,6 +84,24 @@ class FeedComicsTest : UiTest() {
         onNodeWithText("Continue · Ch. 4").assertExists()
         onNodeWithText("Continue · Ch. 1").assertExists()
         onNodeWithText("A video upload").assertDoesNotExist()
+    }
+
+    @Test fun aSavedWorksCardSaysWhetherItIsBeingRead() = runComposeUiTest(1300, 900) {
+        val lib = seeded()
+        runBlocking { lib.tracking.save(TrackedWork("rss", "w1", ContentType.COMIC, "Work one", status = TrackStatus.CURRENT, addedAtMillis = 1, updatedAtMillis = 1)) }
+        setContent { TestHost(lib) { FeedScreen({}, onOpenSubscriptions = {}) } }
+        waitUntil(timeoutMillis = 10_000) { onAllNodesWithTag("cover-status", useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty() }
+        onNode(hasTestTag("cover-status") and hasText("Reading"), useUnmergedTree = true).assertExists()
+    }
+
+    @Test fun aWorkWithUnreadChaptersIsNeverTaggedFinishedByItsCounts() = runComposeUiTest(1300, 900) {
+        val lib = seeded()
+        // why: saved while it had one chapter, which was read; the Feed has newer ones
+        runBlocking { lib.db.tracked().upsert(TrackedWork("rss", "w1", ContentType.COMIC, "Work one", status = TrackStatus.CURRENT, progress = 1, total = 1, addedAtMillis = 1, updatedAtMillis = 1)) }
+        setContent { TestHost(lib) { FeedScreen({}, onOpenSubscriptions = {}) } }
+        waitUntil(timeoutMillis = 10_000) { onAllNodesWithTag("cover-status", useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty() }
+        onNode(hasTestTag("cover-status") and hasText("Reading"), useUnmergedTree = true).assertExists()
+        onAllNodesWithTag("card-progress", useUnmergedTree = true).assertCountEquals(0)
     }
 
     @Test fun automaticShowsTheCardsWhenItResolvesToComics() = runComposeUiTest(1300, 900) {
@@ -201,7 +222,7 @@ class FeedComicsTest : UiTest() {
 
     private fun androidx.compose.ui.test.ComposeUiTest.blurredCard(sfwMode: Boolean) {
         val gate = ContentGate(max = ContentRating.PORNOGRAPHIC, sfwMode = sfwMode, style = SfwStyle.BLUR)
-        setContent { TestHost(seeded()) { CompositionLocalProvider(LocalContentGate provides gate) { ComicWorkCard(adultWork(), {}, {}) } } }
+        setContent { TestHost(seeded()) { CompositionLocalProvider(LocalContentGate provides gate) { ComicWorkCard(adultWork(), null, {}, {}) } } }
     }
 
     private fun openLabelHas(text: String) = SemanticsMatcher("click label has $text") { it.config.getOrNull(SemanticsActions.OnClick)?.label?.contains(text) == true }
@@ -231,8 +252,8 @@ class FeedComicsTest : UiTest() {
         setContent {
             TestHost(seeded()) {
                 Row(Modifier.fillMaxWidth()) {
-                    ComicWorkCard(work("w1", "Unread", 4.0), {}, {}, Modifier.weight(1f))
-                    ComicWorkCard(work("w2", "Read", 4.0, read = true), {}, {}, Modifier.weight(1f))
+                    ComicWorkCard(work("w1", "Unread", 4.0), null, {}, {}, Modifier.weight(1f))
+                    ComicWorkCard(work("w2", "Read", 4.0, read = true), null, {}, {}, Modifier.weight(1f))
                 }
             }
         }
@@ -253,8 +274,8 @@ class FeedComicsTest : UiTest() {
         setContent {
             TestHost(seeded()) {
                 Row(Modifier.fillMaxWidth()) {
-                    ComicWorkCard(work("w1", "Short", 4.0), {}, {}, Modifier.weight(1f))
-                    ComicWorkCard(work("w2", "A comic work whose name is deliberately long enough to wrap onto a second line of this card", 4.0), {}, {}, Modifier.weight(1f))
+                    ComicWorkCard(work("w1", "Short", 4.0), null, {}, {}, Modifier.weight(1f))
+                    ComicWorkCard(work("w2", "A comic work whose name is deliberately long enough to wrap onto a second line of this card", 4.0), null, {}, {}, Modifier.weight(1f))
                 }
             }
         }

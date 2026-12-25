@@ -20,8 +20,8 @@ import androidx.compose.ui.unit.dp
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.HorizontalScrollFrame
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Spacing
 
-/** One choice of a [ChoiceChips] row: what picks it ([key]), its [label] and its test [tag]. */
-class Choice<out T>(val key: T, val label: String, val tag: String)
+/** One choice of a [ChoiceChips] row: what picks it ([key]), its [label], its test [tag] and the [count] of what it would list. */
+class Choice<out T>(val key: T, val label: String, val tag: String, val count: Int? = null)
 
 /** The [choices] as single-select chips on one line that scrolls (docs/ui.md), which brings the [picked] one into sight; none is while the list holds a [custom] mix. [startMargin] and [endMargin] scroll with the chips. */
 @Composable
@@ -39,7 +39,7 @@ fun <T> ChoiceChips(choices: List<Choice<T>>, picked: T, onPick: (T) -> Unit, mo
                         withFrameNanos {}
                         sight.bringIntoView()
                     }
-                    Box(Modifier.bringIntoViewRequester(sight)) { ChoiceChip(choice.label, on, choice.tag) { onPick(choice.key) } }
+                    Box(Modifier.bringIntoViewRequester(sight)) { ChoiceChip(choice.label, on, choice.tag, choice.count) { onPick(choice.key) } }
                 }
             }
         }

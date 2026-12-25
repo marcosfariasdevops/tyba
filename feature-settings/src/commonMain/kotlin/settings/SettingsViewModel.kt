@@ -45,6 +45,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.PlayerPlatform
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SettingsModel
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
@@ -78,7 +79,7 @@ class SettingsViewModel(
     private val platform: PlayerPlatform,
     torrents: Torrents,
     telegram: Telegram,
-    // why: work a page starts that must outlive it (the downloads move, a restore from the removed list) runs here, not in viewModelScope
+    // why: work a page starts that must outlive it (the downloads move, a restore from the removed list, a backup or an import) runs here, not in viewModelScope
     private val background: CoroutineScope,
     private val clock: () -> Long,
     override val ioDispatcher: CoroutineDispatcher,
@@ -102,6 +103,8 @@ class SettingsViewModel(
     override fun launchInBackground(block: suspend () -> Unit) {
         background.launch { block() }
     }
+
+    override suspend fun <T> outliving(block: suspend () -> T): T = background.async { block() }.await()
 
     override fun restoreRemovedDownload(key: String) {
         background.launch { prefs.restoreRemovedDownload(key) }

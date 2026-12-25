@@ -336,9 +336,11 @@ internal fun TrackingScreen(list: CollectionList, width: Dp, bar: SectionBar, on
     val filterAction = remember { movableContentOf<Int, Boolean, String, () -> Unit> { count, open, label, toggle -> FilterAction(count, open, COLLECTION_TAG, toggle, label) } }
     val action: (@Composable () -> Unit)? = if (offers.isEmpty()) null else ({ filterAction(filter.facets.besideChips().activeCount, draft != null, filterLabel, toggleEditor) })
     val statuses = offers[FacetKind.STATUS].orEmpty().mapNotNull { value -> TrackStatus.entries.firstOrNull { it.name == value.id } }
+    // why: a chip counts what picking it would list, so the status picked now does not narrow the numbers
+    val counts = remember(state.rows, filter) { state.rows.orEmpty().collection(filter.copy(facets = filter.facets.clear(FacetKind.STATUS))).groupingBy { it.status }.eachCount() }
     // why: a phone's bar keeps its room for the title, and the chips have a line of their own under it
     val underBar = statuses.isNotEmpty() && !paneSizeClass(width).atLeastMedium
-    val chips: @Composable () -> Unit = { CollectionStatusChips(statuses, filter.facets, type, { viewModel.pickStatus(list, it) }, action.takeIf { underBar }) }
+    val chips: @Composable () -> Unit = { CollectionStatusChips(statuses, counts.takeUnless { blocked }, filter.facets, type, { viewModel.pickStatus(list, it) }, action.takeIf { underBar }) }
     val under: @Composable () -> Unit = {
         if (underBar) chips()
         if (offers.isNotEmpty()) CollectionAppliedFilters(filter.facets, type, state.installed, { viewModel.removeFilter(list, it) }, { viewModel.clearApplied(list) }, views)

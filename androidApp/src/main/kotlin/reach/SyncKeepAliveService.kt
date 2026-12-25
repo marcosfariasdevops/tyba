@@ -12,7 +12,9 @@ import android.net.ConnectivityManager
 import android.net.LinkProperties
 import android.net.Network
 import android.net.wifi.WifiManager
+import android.os.Handler
 import android.os.IBinder
+import android.os.Looper
 import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
 import io.gitlab.marcosfariasdev.tyba.AndroidStart
@@ -47,7 +49,9 @@ class SyncKeepAliveService : Service() {
 
     override fun onCreate() {
         super.onCreate()
-        watching = runCatching { getSystemService(ConnectivityManager::class.java)?.registerDefaultNetworkCallback(networkCallback) }.isSuccess
+        // why: holdMulticast and releaseLocks share the lock and its release job; the callback runs on the main thread with the rest, not on the connectivity thread
+        val main = Handler(Looper.getMainLooper())
+        watching = runCatching { getSystemService(ConnectivityManager::class.java)?.registerDefaultNetworkCallback(networkCallback, main) }.isSuccess
     }
 
     override fun onBind(intent: Intent?): IBinder? = null
