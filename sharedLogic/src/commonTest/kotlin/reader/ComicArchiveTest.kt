@@ -91,6 +91,26 @@ class ComicArchiveTest {
         assertEquals(3, unpack(bomb, ComicLimits(bomb.size.toLong(), 3, 100_000, 300_000)).size)
     }
 
+    @Test fun aListOfFilesThatFillsTheMemoryIsRefused() = runTest {
+        val deep = zipOf("${"a/".repeat(500)}1.jpg" to "x", "2.jpg" to "y")
+        assertEquals(2, unpack(deep).size)
+        assertEquals(ComicRejection.TOO_LARGE, refusal(deep, ComicLimits(folders = 499)))
+        assertEquals(ComicRejection.TOO_LARGE, refusal(deep, ComicLimits(list = 1_000)))
+        assertEquals(2, unpack(deep, ComicLimits(folders = 500, list = deep.size.toLong())).size)
+        val backslashes = zipOf("${"a\\".repeat(500)}1.jpg" to "x")
+        assertEquals(ComicRejection.TOO_LARGE, refusal(backslashes, ComicLimits(folders = 499)))
+    }
+
+    @Test fun theListIsReadAsTheFileHasIt() {
+        folder.mkdirs()
+        val archive = folder / "list.cbz"
+        archive.writeBytes(zipOf("a/b/1.jpg" to "x", "2.jpg" to "y"))
+        val list = zipDirectory(archive) { false }
+        assertEquals(2, list.entries)
+        assertEquals(2, list.folders)
+        assertTrue(list.bytes >= 2 * 46 + "a/b/1.jpg2.jpg".length)
+    }
+
     @Test fun numbersOfAnyLengthCompareByValue() {
         val digits = "9".repeat(40)
         assertEquals(listOf("a", "a2", "a02b", "a10", "a$digits", "b"), listOf("b", "a$digits", "a10", "a", "a02b", "a2").sortedWith(::compareNaturally))
