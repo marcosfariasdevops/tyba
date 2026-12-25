@@ -22,20 +22,39 @@ const (
 
 var (
 	running   *tunnel
+	turn      int
 	runningMu sync.Mutex
 )
 
-// why: wireproxy writes each name it looks up to Go's log, and no name the app contacts goes to a log
+// why: the parts write to Go's log what they like, a refused connection for one, and no name the app contacts goes to a log
 func init() { log.SetOutput(io.Discard) }
 
-func swap(next *tunnel) {
+// next stops the running tunnel and ends the turn of a start that has not published its own yet; it returns the new turn.
+func next() int {
 	runningMu.Lock()
 	last := running
-	running = next
+	running = nil
+	turn++
+	now := turn
 	runningMu.Unlock()
 	if last != nil {
 		last.close()
 	}
+	return now
+}
+
+// publish makes t the running tunnel, or stops it when its turn is over.
+func publish(t *tunnel, its int) bool {
+	runningMu.Lock()
+	mine := turn == its
+	if mine {
+		running = t
+	}
+	runningMu.Unlock()
+	if !mine {
+		t.close()
+	}
+	return mine
 }
 
 func current() *tunnel {
@@ -49,13 +68,15 @@ func current() *tunnel {
 //
 //export tyba_tunnel_start
 func tyba_tunnel_start(config *C.char, millis C.int, reason *C.char, size C.int) C.int {
-	swap(nil)
+	its := next()
 	t, err := start(C.GoString(config))
 	if err != nil {
 		tell(err.Error(), reason, size)
 		return failed
 	}
-	swap(t)
+	if !publish(t, its) {
+		return noAnswer
+	}
 	if !t.answers(time.Duration(millis) * time.Millisecond) {
 		drop(t)
 		return noAnswer
@@ -93,6 +114,6 @@ func tyba_tunnel_resume() C.int {
 }
 
 //export tyba_tunnel_stop
-func tyba_tunnel_stop() { swap(nil) }
+func tyba_tunnel_stop() { next() }
 
 func main() {}

@@ -1,4 +1,5 @@
-The iOS app of Tyba (GPL-3.0-or-later) contains these libraries, unchanged, as scripts/ios/tunnel.sh builds them with iosApp/tunnel.
+The iOS app of Tyba (GPL-3.0-or-later) contains these libraries as scripts/ios/tunnel.sh builds them with iosApp/tunnel.
+They are unchanged but for one file of wireguard-go, whose changed copy is iosApp/tunnel/netstack/tun.go.
 
 Go 1.27.5 (runtime and standard library)  BSD-3-Clause   https://go.dev
 wireproxy 1.1.3                           ISC            https://github.com/windtf/wireproxy
