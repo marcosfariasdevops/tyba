@@ -193,7 +193,7 @@ class BrowseSourcesTest : UiTest() {
         val graph = testGraph()
         runBlocking { graph.install("one", "two") }
         val session = testBrowseViewModel(graph)
-        setContent { TestHost(graph) { BrowseScreen(session) {} } }
+        setContent { TestHost(graph) { BrowseScreen(session, onView = {}) {} } }
         await("browse-sources-chip")
         onNodeWithTag("browse-sources").assertDoesNotExist()
     }
@@ -205,7 +205,7 @@ class BrowseSourcesTest : UiTest() {
             graph.install("two", type = "video")
         }
         val session = testBrowseViewModel(graph)
-        setContent { TestHost(graph, shell = testShell(rail = true)) { BrowseScreen(session) {} } }
+        setContent { TestHost(graph, shell = testShell(rail = true)) { BrowseScreen(session, onView = {}) {} } }
         await("browse-sources-chip")
         onNodeWithContentDescription("Search").performClick()
         waitForIdle()

@@ -68,6 +68,7 @@ private class LeftChannel :
 @OptIn(ExperimentalTestApi::class)
 class ChannelMediaPageTest : UiTest() {
     private val played = mutableListOf<PlayItem>()
+    private val viewed = mutableListOf<String>()
     private val asked = mutableListOf<MediaFilter>()
     private lateinit var graph: TestGraph
     private lateinit var nav: Navigator
@@ -101,7 +102,7 @@ class ChannelMediaPageTest : UiTest() {
         setContent {
             TestHost(graph, shell = shell) {
                 CompositionLocalProvider(LocalContentGate provides gate, LocalCompactWindow provides compact) {
-                    ChannelScreen(ROUTE, { played += it }, onBack = {}, onOpenPlaylist = {}, viewModel = remember { viewModel })
+                    ChannelScreen(ROUTE, { played += it }, onView = { viewed += it.piece }, onBack = {}, onOpenPlaylist = {}, viewModel = remember { viewModel })
                 }
             }
         }
@@ -158,7 +159,7 @@ class ChannelMediaPageTest : UiTest() {
         onNodeWithText("+2", useUnmergedTree = true).assertExists()
         onAllNodesWithTag("media-piece").assertCountEquals(6)
         onNodeWithContentDescription("Video, Clip e, 0:24").performClick()
-        assertEquals(listOf("e"), played.map { it.itemId })
+        assertEquals(listOf("e"), viewed)
         assertEquals(MediaLayout.TIMELINE, runBlocking { graph.prefs.prefValue(MediaLayoutPref) })
     }
 
@@ -169,11 +170,11 @@ class ChannelMediaPageTest : UiTest() {
         assertEquals(listOf(ContentType.COMIC), played.map { it.type })
     }
 
-    @Test fun aPictureOpensOverThePage() = runComposeUiTest(420, 1000) {
+    @Test fun aPictureOpensInTheViewer() = runComposeUiTest(420, 1000) {
         open(post(picture("a")))
         waitForPiece("Picture a")
         onNodeWithTag("media-piece").performClick()
-        waitUntilAtLeastOneExists(hasTestTag("cover-viewer"), 10_000)
+        assertEquals(listOf("a"), viewed)
     }
 
     @Test fun sfwModeMasksPicturesAndVideosAlike() = runComposeUiTest(420, 1000) {
@@ -205,7 +206,7 @@ class ChannelMediaPageTest : UiTest() {
         open(post(picture("a", ContentRating.EROTICA), picture("b"), text = "Friday boats", chapter = item("a", ContentType.COMIC, "Chapter 1")), gate = gate)
         waitForPiece("Picture b")
         onNodeWithTag("media-piece").performClick()
-        waitUntilAtLeastOneExists(hasTestTag("cover-viewer"), 10_000)
+        assertEquals(listOf("b"), viewed)
         assertEquals(emptyList(), played)
     }
 
