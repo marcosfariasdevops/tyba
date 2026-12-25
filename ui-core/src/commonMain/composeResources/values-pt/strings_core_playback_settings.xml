@@ -46,7 +46,7 @@
     <string name="gestures_pinch_zoom">Pinça para ajustar zoom</string>
     <string name="gestures_pinch_zoom_hint">Faça gesto de pinça no vídeo para alternar entre Ajustar e Preencher</string>
     <string name="playback_skip_silence">Pular silêncio</string>
-    <string name="playback_skip_silence_hint">Corta trechos silenciosos. No desktop vale só para áudio sem vídeo.</string>
+    <string name="playback_skip_silence_hint">Corta trechos silenciosos. No desktop e no iOS vale só para áudio sem vídeo.</string>
     <string name="playback_keep_awake">Manter ativo durante a reprodução</string>
     <string name="playback_keep_awake_hint">Mantém a tela ligada durante vídeos no Android e impede que o computador entre em suspensão durante a reprodução no desktop.</string>
     <string name="playback_normalize_volume">Normalizar volume</string>

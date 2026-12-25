@@ -332,7 +332,7 @@ fun FloatingPlayer(player: PlayerUi, anchor: MiniPlayerAnchor, onMove: (MiniPlay
                 Box(Modifier.fillMaxWidth().aspectRatio(16f / 9f).background(Color.Black)) {
                     // why: the desktop renderer needs a composed surface to keep drawing video
                     if (!np.audioOnly) {
-                        player.platform.VideoSurface(Modifier.matchParentSize().mediaCorrection())
+                        player.platform.VideoSurface(Modifier.matchParentSize())
                     } else {
                         AsyncImage(rememberBranded(np.item).thumbnail?.let { sourceImageModel(LocalPlatformContext.current, it, np.item.source) }, null, Modifier.matchParentSize().mediaCorrection(), contentScale = ContentScale.Crop)
                     }

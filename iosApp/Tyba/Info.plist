@@ -70,6 +70,9 @@
 	</array>
 	<key>NSLocalNetworkUsageDescription</key>
 	<string>Tyba finds and connects to your other devices and to the servers you add on your own network.</string>
+	<!-- Asked at the first screenshot of a video (PhotoScreenshots) -->
+	<key>NSPhotoLibraryAddUsageDescription</key>
+	<string>Tyba saves your screenshots of videos in Photos.</string>
 	<key>UIApplicationSceneManifest</key>
 	<dict>
 		<!-- The Koin graph, the player and the app lock belong to the process, so there is one window -->

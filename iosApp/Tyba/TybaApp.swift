@@ -37,6 +37,14 @@ private struct ComposeScreen: UIViewControllerRepresentable {
         if let flag = arguments.firstIndex(of: "-proof"), flag + 1 < arguments.count {
             return MainViewControllerKt.PlayerProofViewController(url: arguments[flag + 1])
         }
+        // why: and for the audio filters: -proof-filters <file with a silence>
+        if let flag = arguments.firstIndex(of: "-proof-filters"), flag + 1 < arguments.count {
+            return MainViewControllerKt.FiltersProofViewController(url: arguments[flag + 1])
+        }
+        // why: and for the colour correction of the video: -proof-colour <file with a coloured picture>
+        if let flag = arguments.firstIndex(of: "-proof-colour"), flag + 1 < arguments.count {
+            return MainViewControllerKt.ColourProofViewController(url: arguments[flag + 1])
+        }
         // why: the same for a source: -proof-extension <ids> -proof-refused <addresses>, each list separated by commas
         if let flag = arguments.firstIndex(of: "-proof-extension"), flag + 3 < arguments.count, arguments[flag + 2] == "-proof-refused" {
             return MainViewControllerKt.ExtensionProofViewController(ids: arguments[flag + 1], refused: arguments[flag + 3])
