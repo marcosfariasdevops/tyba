@@ -183,7 +183,7 @@ stateDiagram-v2
 - "Keep this device reachable" (`device.sync.reachable`, off by default) runs a foreground service (`SyncKeepAliveService`, type `connectedDevice`) with a low-priority notification and a Stop action. Turning it on asks the system for the battery-optimisation exemption; settings shows whether it is granted and links to dontkillmyapp.com. The service restarts after a reboot while the switch is on. Outside the network policy it stays with a "Paused" notification.
 
 ## iOS
-- Sync and watch together run while the app is on screen or plays, and 20 s after (`OffScreenSync`). Then both close with a goodbye, before iOS suspends the app: it is not reachable until it is opened again, when it listens and dials at once. A peer's dials fail meanwhile and back off.
+- Sync and watch together run while the app is on screen or plays, and 20 s after (`OffScreenSync`). Then downloads that go through another device stop, and both close with a goodbye, before iOS suspends the app: it is not reachable until it is opened again, when it listens and dials at once. Only a background refresh has sync up in between, for as long as the round takes. A peer's dials fail meanwhile and back off.
 - There is no "Keep this device reachable" and no choice of networks: iOS lets no app stay up for it, and gives the Wi-Fi's name only with the location. Settings and their search leave out what only Android can honour (`Setting.androidOnly`).
 - Mobile data and a personal hotspot count as metered, and Low Power Mode as battery saver.
 
@@ -192,7 +192,7 @@ stateDiagram-v2
 - The relay is a TLS-pinned tunnel on the sync port. Per source (`device.relay.<extension id>`) the route is off, automatic or always through a chosen device. Automatic retries once through a connected peer that relays and has the extension, after a block-like failure (HTTP 403 or 429, or a blocked, region-locked or not-a-bot extension error). A route set to always through a device that is not connected fails the request; it never falls back to a direct one. A second failure through the peer puts the source back on direct.
 - The route covers the source's extension requests, the player and the downloads. Other sources and the app's own requests stay direct. The player shows "Through <device>".
 - A device with a proxy set neither relays nor lets the automatic route move a source; an explicit always-through route still works.
-- The relay refuses non-public addresses and ports other than 80 and 443, accepts at most 16 tunnels, needs the INTERNET and multicast permissions, its upload caps relayed streams, and on Android and iOS relays only on an unmetered network while sync runs. On iOS a request to a local address fails before it leaves the asking phone, since NSURLSession connects to this device's own addresses past its proxy (`isRelayableHost`).
+- The relay refuses non-public addresses and ports other than 80 and 443, accepts at most 16 tunnels, needs the INTERNET and multicast permissions, its upload caps relayed streams, and on Android and iOS relays only on an unmetered network while sync runs. On iOS a relayed request to a local name or address fails before it leaves the asking phone, since NSURLSession connects to this device's own addresses past its proxy (`isRelayableHost`).
 
 One request of one source, from its route to the retry through a peer.
 

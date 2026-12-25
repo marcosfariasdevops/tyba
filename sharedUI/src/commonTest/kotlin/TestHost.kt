@@ -62,7 +62,12 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.subscriptions.SubscriptionRepo
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.JsseSyncSockets
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncSockets
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.telegram.Telegram
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.TrackerConfig
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.torrent.AddedTorrents
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.torrent.FakeTorrentEngine
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.torrent.TorrentCovers
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.torrent.TorrentDownloads
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.torrent.TorrentEngine
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.torrent.Torrents
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.TrackingRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.views.SavedViewRepository
 import io.gitlab.marcosfariasdev.tyba.sharedui.book.BookReaderViewModel
@@ -124,6 +129,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.settings.settingsModule
 import io.gitlab.marcosfariasdev.tyba.sharedui.subscriptions.subscriptionsModule
 import io.gitlab.marcosfariasdev.tyba.sharedui.tag.tagModule
 import io.gitlab.marcosfariasdev.tyba.sharedui.telegram.telegramScreensModule
+import io.gitlab.marcosfariasdev.tyba.sharedui.torrents.torrentsModule
 import io.gitlab.marcosfariasdev.tyba.sharedui.tracking.trackingModule
 import io.gitlab.marcosfariasdev.tyba.sharedui.watch.watchModule
 import io.gitlab.marcosfariasdev.tyba.testing.AppFixture
@@ -159,12 +165,13 @@ internal fun testFixture(
     secretVault: SecretVault? = null,
     syncSockets: SyncSockets = JsseSyncSockets(),
     builtInSources: List<BuiltInSources> = emptyList(),
+    torrentEngine: TorrentEngine? = FakeTorrentEngine(),
     // why: the in-memory database has one connection, so a read on another thread makes the screen's own queries end there too, where waitForIdle does not see them (#1513)
-    newGraph: (TybaDatabase, () -> Long) -> TestGraph = { d, clock -> coreTestGraph(db = d, clock = clock, defaultDispatcher = Dispatchers.Unconfined, secretVault = secretVault, syncSockets = syncSockets, builtInSources = builtInSources) },
+    newGraph: (TybaDatabase, () -> Long) -> TestGraph = { d, clock -> coreTestGraph(db = d, clock = clock, defaultDispatcher = Dispatchers.Unconfined, secretVault = secretVault, syncSockets = syncSockets, builtInSources = builtInSources, torrentEngine = torrentEngine) },
 ): AppFixture = AppFixture(db, newGraph = newGraph).also { it.graph.koin.declare(it) }
 
 /** The graph of a new [testFixture] over [db], which [fixtureOf] finds again. */
-internal fun testGraph(db: TybaDatabase = testDatabase(), secretVault: SecretVault? = null, syncSockets: SyncSockets = JsseSyncSockets(), builtInSources: List<BuiltInSources> = emptyList()): TestGraph = testFixture(db, secretVault, syncSockets, builtInSources).graph
+internal fun testGraph(db: TybaDatabase = testDatabase(), secretVault: SecretVault? = null, syncSockets: SyncSockets = JsseSyncSockets(), builtInSources: List<BuiltInSources> = emptyList(), torrentEngine: TorrentEngine? = FakeTorrentEngine()): TestGraph = testFixture(db, secretVault, syncSockets, builtInSources, torrentEngine).graph
 
 /** History's ViewModel over [graph], as Koin builds it at the destination (docs/ui.md), with [handle] as its saved state. */
 internal fun testHistoryViewModel(graph: TestGraph, handle: SavedStateHandle = SavedStateHandle()): HistoryViewModel = sectionHistoryViewModel(graph, handle)
@@ -187,7 +194,7 @@ internal fun testBookReaderViewModel(graph: TestGraph, item: PlayItem, series: S
 )
 
 /** Settings' ViewModel over [graph], as Koin builds it at the destination (docs/ui.md); a test hands its pages [SettingsViewModel.model]. */
-internal fun testSettingsViewModel(graph: TestGraph, levels: Levels = VideoDim(), trackers: TrackerConfig = TrackerConfig(emptyMap(), loopback = false)): SettingsViewModel = SettingsViewModel(
+internal fun testSettingsViewModel(graph: TestGraph, levels: Levels = VideoDim()): SettingsViewModel = SettingsViewModel(
     prefs = graph.prefs,
     feed = graph.feed,
     streams = graph.streams,
@@ -200,22 +207,22 @@ internal fun testSettingsViewModel(graph: TestGraph, levels: Levels = VideoDim()
     extensions = graph.extensions,
     history = graph.history,
     tunnel = graph.tunnelControl,
-    trackerLogin = graph.trackerLogin,
     device = graph.device,
     networkPreferences = graph.networkPreferences,
     tunnelProviders = TunnelProviders(graph.prefs, graph.http, graph.clock, graph.network.outsideTunnelHttp),
     lockSecrets = graph.lockSecrets,
-    trackers = trackers,
+    trackerSignIns = graph.trackerSignIns,
     downloads = fixtureOf(graph).downloads,
     books = graph.localBooks,
     platform = TestPlatform(fixtureOf(graph).engine, levels),
+    torrents = graph.get(),
     background = graph.scope,
     clock = graph.clock,
     ioDispatcher = graph.ioDispatcher,
 )
 
 /** The pages' [SettingsModel] over [graph]. */
-internal fun testSettingsModel(graph: TestGraph, levels: Levels = VideoDim(), trackers: TrackerConfig = TrackerConfig(emptyMap(), loopback = false)): SettingsModel = testSettingsViewModel(graph, levels, trackers).model
+internal fun testSettingsModel(graph: TestGraph, levels: Levels = VideoDim()): SettingsModel = testSettingsViewModel(graph, levels).model
 
 /** The comic reader's ViewModel over [graph] for [chapter] opened on [startPage], as Koin builds it for the reader (docs/ui.md). */
 internal fun testReaderViewModel(graph: TestGraph, chapter: PlayItem, startPage: Int? = null, series: SeriesRepository = graph.seriesRepository): ReaderViewModel = ReaderViewModel(
@@ -285,7 +292,7 @@ internal fun testPlayerUi(graph: TestGraph, levels: Levels = VideoDim()): Player
 
 /** What the entry points' Koin graph gives [App] (ADR 0002), over this test's [graph] and [player]; a build with no tracker clients. */
 internal fun testAppModule(graph: TestGraph, player: PlayerUi, defaultDispatcher: CoroutineDispatcher = Dispatchers.Unconfined): Module = module {
-    includes(appModule, coreUiModule, historyModule, devicesModule, watchModule, browseModule, extensionModule, bookmarksModule, downloadsModule, libraryModule, playlistsModule, queueModule, trackingModule, feedModule, mediaLinkModule, mihonModule, remotePlaylistModule, seriesModule, tagModule, telegramScreensModule, settingsModule, subscriptionsModule, bookModule, comicReaderModule, playerModule, itemDialogsModule)
+    includes(appModule, coreUiModule, historyModule, devicesModule, watchModule, browseModule, extensionModule, bookmarksModule, downloadsModule, libraryModule, playlistsModule, queueModule, trackingModule, feedModule, mediaLinkModule, mihonModule, remotePlaylistModule, seriesModule, tagModule, telegramScreensModule, torrentsModule, settingsModule, subscriptionsModule, bookModule, comicReaderModule, playerModule, itemDialogsModule)
     single<StreamRepository> { graph.streams }
     single<HistoryRepository> { graph.history }
     single<BrowseRepository> { graph.browse }
@@ -299,7 +306,11 @@ internal fun testAppModule(graph: TestGraph, player: PlayerUi, defaultDispatcher
     single { graph.gatekeeper }
     single<BuiltInSourceRegistry> { graph.get() }
     single { graph.tunnelControl }
-    single { graph.trackerLogin }
+    single { graph.get<Torrents>() }
+    single { graph.get<AddedTorrents>() }
+    single { graph.get<TorrentDownloads>() }
+    single { graph.get<TorrentCovers>() }
+    single { graph.trackerSignIns }
     single { graph.device }
     single<() -> Long>(Clock) { graph.clock }
     single<Telegram> { graph.get() }
@@ -340,7 +351,6 @@ internal fun testAppModule(graph: TestGraph, player: PlayerUi, defaultDispatcher
     single { graph.startup }
     single { graph.linkResolver }
     single { graph.titles }
-    single { TrackerConfig(emptyMap(), loopback = false) }
 }
 
 /** [App] on an isolated Koin graph of [graph] and [player], so tests never share the global one; each of [pairLinks] arrives as a link the platform opened. */

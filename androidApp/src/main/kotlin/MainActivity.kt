@@ -1,6 +1,7 @@
 package io.gitlab.marcosfariasdev.tyba
 
 import android.Manifest
+import android.content.ContentResolver
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
@@ -19,6 +20,7 @@ import io.gitlab.marcosfariasdev.tyba.reach.AndroidBackgroundReach
 import io.gitlab.marcosfariasdev.tyba.scan.ScanActivity
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.AppScope
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.Clock
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.IoDispatcher
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.diagnostics.Diagnostics
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.DownloadManager
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.watchPlayback
@@ -30,7 +32,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.awake
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefStore
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncHost
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncReachablePref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.TrackerLogin
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.updates.NewUploadsPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.watch.ActiveWatch
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.watch.WatchTogether
@@ -38,13 +39,16 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.App
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.PairRequest
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.PlayerUi
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.QrScanner
+import io.gitlab.marcosfariasdev.tyba.sharedui.torrents.TorrentRequest
 import io.gitlab.marcosfariasdev.tyba.watch.WatchSessionService
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import org.koin.android.ext.android.get
 
 private var player: PlayerUi? = null
@@ -52,6 +56,7 @@ private var player: PlayerUi? = null
 // why: per process, so an invite opened before the Activity is recreated is still shown
 private val pairLink = MutableStateFlow<PairRequest?>(null)
 private val watchLink = MutableStateFlow<String?>(null)
+private val torrentRequest = MutableStateFlow<TorrentRequest?>(null)
 private val watchEnd = MutableStateFlow<ActiveWatch.Hosting?>(null)
 
 // why: one lock per process, so a cold start locks and a recreated Activity does not (ADR 0012)
@@ -132,7 +137,7 @@ class MainActivity : FragmentActivity() {
         } else {
             null
         }
-        setContent { App(lock = l, osAuth = auth, pairLink = pairLink, qrScanner = scanner, watchLink = watchLink, backgroundReach = reach, watchEnd = watchEnd) }
+        setContent { App(lock = l, osAuth = auth, pairLink = pairLink, qrScanner = scanner, watchLink = watchLink, backgroundReach = reach, watchEnd = watchEnd, torrentRequest = torrentRequest) }
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -147,11 +152,6 @@ class MainActivity : FragmentActivity() {
             intent.identifier = null
             return
         }
-        intent?.data?.takeIf { it.scheme == "tyba" && (it.host == "anilist-auth" || it.host == "mal-auth") }?.let { uri ->
-            lifecycleScope.launch { get<TrackerLogin>().complete(uri.toString()) }
-            intent.data = null
-            return
-        }
         intent?.data?.takeIf { it.scheme == "tyba" && it.host == "pair" }?.let { uri ->
             pairLink.value = PairRequest(uri.toString(), scanned = false)
             intent.data = null
@@ -159,6 +159,16 @@ class MainActivity : FragmentActivity() {
         }
         intent?.data?.takeIf { it.scheme == "tyba" && it.host == "watch" }?.let { uri ->
             watchLink.value = uri.toString()
+            intent.data = null
+            return
+        }
+        intent?.data?.takeIf { it.scheme.equals("magnet", ignoreCase = true) }?.let { uri ->
+            torrentRequest.value = TorrentRequest.Link(uri.toString())
+            intent.data = null
+            return
+        }
+        intent?.data?.takeIf { it.scheme == ContentResolver.SCHEME_CONTENT }?.let { uri ->
+            lifecycleScope.launch { torrentRequest.value = withContext(get<CoroutineDispatcher>(IoDispatcher)) { contentResolver.torrentFile(uri) } }
             intent.data = null
             return
         }

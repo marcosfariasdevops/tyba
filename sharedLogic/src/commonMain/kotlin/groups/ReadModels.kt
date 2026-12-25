@@ -17,6 +17,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.parseSourceKey
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.includes
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.medialink.MediaLinks
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.telegram.TELEGRAM_SOURCE
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.torrent.TORRENT_SOURCE
 import kotlinx.coroutines.flow.Flow
 
 /** What the groups screens, the group editor and the feed filter all combine. [channelCategories]: each channel's item categories, for rules on Categories. */
@@ -134,13 +135,15 @@ public data class GroupedSubscriptions(
     public fun countOf(groupId: Long): Int = membersOf(groupId).size
 }
 
-/** The name to show for [source]: [rssLabel] for RSS, [localLabel] for books on this device, else the installed extension's name, else [missing] (the id unless the screen has its own "missing" text). */
-public fun sourceName(source: String, extensions: List<InstalledExtension>, rssLabel: String, missing: String = source, localLabel: String = "On this device"): String = if (source == RSS_SOURCE) {
+/** The name to show for [source]: [rssLabel] for RSS, [localLabel] for books on this device, [torrentLabel] for torrents, else the installed extension's name, else [missing] (the id unless the screen has its own "missing" text). */
+public fun sourceName(source: String, extensions: List<InstalledExtension>, rssLabel: String, missing: String = source, localLabel: String = "On this device", torrentLabel: String = "Torrent"): String = if (source == RSS_SOURCE) {
     rssLabel
 } else if (source == LOCAL_SOURCE) {
     localLabel
 } else if (parseSourceKey(source).first == TELEGRAM_SOURCE) {
     "Telegram"
+} else if (source == TORRENT_SOURCE) {
+    torrentLabel
 } else {
     extensions.firstOrNull { it.id == source }?.name ?: missing
 }

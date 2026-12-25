@@ -51,6 +51,7 @@ import io.gitlab.marcosfariasdev.tyba.uicore.resources.settings_words_telegram
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.settings_words_theme
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.settings_words_this_device
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.settings_words_titles
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.settings_words_torrents
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.settings_words_trackers
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.settings_words_tracking
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.settings_words_transfer
@@ -105,6 +106,7 @@ val SettingsSection.words: StringResource
         SettingsSection.LOCATION -> CoreRes.string.settings_words_location
         SettingsSection.IMAGES -> CoreRes.string.settings_words_images
         SettingsSection.METERED -> CoreRes.string.settings_words_metered
+        SettingsSection.TORRENTS -> CoreRes.string.settings_words_torrents
         SettingsSection.THIS_DEVICE -> CoreRes.string.settings_words_this_device
         SettingsSection.PAIRED_DEVICES -> CoreRes.string.settings_words_paired_devices
         SettingsSection.SYNC_DATA -> CoreRes.string.settings_words_sync_data

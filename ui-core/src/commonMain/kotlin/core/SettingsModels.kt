@@ -108,6 +108,7 @@ import io.gitlab.marcosfariasdev.tyba.uicore.resources.shortcuts_title
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.source_order_title
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.sponsorblock_enable_hint
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.sponsorblock_title
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.torrents_title
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.tracking_title
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.updates_section_refresh
 import org.jetbrains.compose.resources.StringResource
@@ -197,6 +198,7 @@ enum class SettingsSection(val category: SettingsCategory, val title: StringReso
     LOCATION(SettingsCategory.DOWNLOADS, CoreRes.string.dlset_location),
     IMAGES(SettingsCategory.DOWNLOADS, CoreRes.string.appearance_images),
     METERED(SettingsCategory.DOWNLOADS, CoreRes.string.datasaver_metered),
+    TORRENTS(SettingsCategory.DOWNLOADS, CoreRes.string.torrents_title, SectionPage(hint = null)),
     THIS_DEVICE(SettingsCategory.DEVICES, CoreRes.string.devices_section_this),
     PAIRED_DEVICES(SettingsCategory.DEVICES, CoreRes.string.devices_section_paired),
     SYNC_DATA(SettingsCategory.DEVICES, CoreRes.string.devices_section_data),

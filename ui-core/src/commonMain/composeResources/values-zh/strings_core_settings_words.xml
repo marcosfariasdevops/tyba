@@ -45,6 +45,7 @@
     <string name="settings_words_location">下载与数据、文件夹、目录、路径、SD 卡、存储、磁盘</string>
     <string name="settings_words_images">下载与数据、封面、缩略图、图片、省流量</string>
     <string name="settings_words_metered">下载与数据、省流量、移动数据、蜂窝网络、Wi-Fi、漫游</string>
+    <string name="settings_words_torrents">种子、磁力链接、点对点、P2P、BitTorrent、做种、分享率、上传</string>
     <string name="settings_words_this_device">设备与同步、同步、配对、手机、电脑、名称、后台、电池</string>
     <string name="settings_words_paired_devices">设备与同步、同步、手机、电脑、已连接的设备</string>
     <string name="settings_words_sync_data">设备与同步、同步内容、设置、历史记录、播放列表</string>

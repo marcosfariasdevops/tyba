@@ -115,7 +115,10 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.intl.Locale
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.repeatOnLifecycle
 import coil3.compose.AsyncImage
 import coil3.compose.LocalPlatformContext
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
@@ -169,6 +172,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.SubtitleAppearance
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.VideoScaleMode
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.controlState
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.showsAudioPage
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.waitsForMedia
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.AudioOnlyBadge
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.BackHandler
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.BookmarkNoteDialog
@@ -235,6 +239,11 @@ fun PlayerScreen(player: PlayerUi, onCollapse: () -> Unit, modifier: Modifier = 
     val keptStored by viewModel.keptLanguages.collectAsStateWithLifecycle()
     val kept = keptLanguagesFor(keptStored, Locale.current.toLanguageTag())
     SideEffect { viewModel.show(np) }
+    val owner = LocalLifecycleOwner.current
+    LaunchedEffect(viewModel, platform, owner) {
+        // why: off the screen nothing is drawn, and the item shown does not follow what plays
+        owner.repeatOnLifecycle(Lifecycle.State.STARTED) { viewModel.keepCovers(engine.state, platform.screenshots) }
+    }
     val settings = state.settings
     val gestures = settings.gestures
     val levels = platform.levels
@@ -616,8 +625,8 @@ fun PlayerScreen(player: PlayerUi, onCollapse: () -> Unit, modifier: Modifier = 
                                 s.seekBadge?.let { SeekBadge(it, Modifier.align(if (it > 0) Alignment.CenterEnd else Alignment.CenterStart).padding(horizontal = 48.dp)) }
                             }
                         }
-                        // why: drawn over the controls' scrim, so a slow open or seek never looks like a frozen frame
-                        if (n != null && n.error == null && (n.loading || es.buffering || (n.arriving != null && !es.started && !es.prepared))) PlayerWait(n, started = !n.loading && es.started)
+                        // why: drawn over the picture and its controls, so a slow open or seek never looks like a frozen frame
+                        if (n != null && n.error == null && waitsForMedia(n, es)) PlayerWait(n, started = !n.loading && es.started)
                         if (n != null) PlaybackFailure(n, controller, extensions, device, Modifier.fillMaxSize())
                     }
                 }
@@ -757,7 +766,10 @@ fun PlayerScreen(player: PlayerUi, onCollapse: () -> Unit, modifier: Modifier = 
 private fun PlayerWait(n: NowPlaying, started: Boolean) {
     val arriving = n.arriving ?: return PlayerLoading()
     val arrival by arriving.arrival.collectAsStateWithLifecycle()
-    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { ArrivalStatus(arrival, started) }
+    // why: over the picture it is dark in every theme, as the controls are
+    MaterialTheme(colorScheme = hudDarkColorScheme()) {
+        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { ArrivalStatus(arrival, started) }
+    }
 }
 
 /** What went wrong with [n]: how to recover its source, or the failure itself in [ink]. */
@@ -936,7 +948,7 @@ private fun Controls(
                 modifier = Modifier.align(Alignment.TopStart),
             )
             // why: a phone's bar has no room for the transport, so it stands over the picture, where the thumbs are
-            val busy = n.loading || es.buffering
+            val busy = waitsForMedia(n, es)
             if ((narrow || sideways) && !failed && !busy && drawerTab == null) {
                 if (narrow) HudCenterTransport(es.playing, c.live, controller, Modifier.matchParentSize()) else HudJoinedTransport(es.playing, !c.live, hudGround(), controller, Modifier.align(Alignment.Center).testTag("player-hud-center-transport"))
             }

@@ -86,6 +86,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.nav_library
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.queue_clear
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.queue_clear_title
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.tracking_search
+import io.gitlab.marcosfariasdev.tyba.sharedui.torrents.TorrentsScreen
 import io.gitlab.marcosfariasdev.tyba.sharedui.tracking.CollectionContinue
 import io.gitlab.marcosfariasdev.tyba.sharedui.tracking.CollectionFilter
 import io.gitlab.marcosfariasdev.tyba.sharedui.tracking.CollectionList
@@ -198,6 +199,7 @@ internal fun LibraryScreen(
                         LibrarySection.HISTORY -> HistoryScreen(onPlay, width, bar)
                         LibrarySection.BOOKMARKS -> BookmarksScreen(onPlay, onPlayFrom, width, bar)
                         LibrarySection.PLAYLISTS -> PlaylistsScreen(onPlay, width, bar)
+                        LibrarySection.TORRENTS -> TorrentsScreen(width, bar)
                         LibrarySection.DOWNLOADS -> DownloadsScreen(onPlay, width, bar)
                         LibrarySection.VIDEOS, LibrarySection.MUSIC -> MediaPageScreen(checkNotNull(shown.family), bar.title, collection, tracking::setStatus, tracking::turnSfwOff, width, bar.onBack, onPlay)
                         LibrarySection.TELEGRAM -> TelegramPageScreen(bar.title, tracking::turnSfwOff, width, bar.onBack, onPlay)

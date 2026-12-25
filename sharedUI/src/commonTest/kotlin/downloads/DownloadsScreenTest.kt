@@ -42,6 +42,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.DownloadStatus
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.FakeDownloads
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ContentGate
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.SfwStyle
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.torrent.TORRENT_SOURCE
 import io.gitlab.marcosfariasdev.tyba.sharedui.TestHost
 import io.gitlab.marcosfariasdev.tyba.sharedui.UiTest
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalContentGate
@@ -95,6 +96,17 @@ class DownloadsScreenTest : UiTest() {
         row("Video a").assert(hasStateDescription("Failed")).assert(hasText("Source did not answer", substring = true))
         button("Video a", "Retry").performClick()
         assertEquals(listOf("resume a"), repo.calls)
+    }
+
+    @Test fun aTorrentSaysThatItWaitsForTorrentsToBeTurnedOn() = runComposeUiTest(900, 800) {
+        show(FakeDownloads(listOf(item("a", DownloadStatus.QUEUED).copy(source = TORRENT_SOURCE), item("b", DownloadStatus.QUEUED))))
+        row("Video a").assert(hasText("Torrents are off", substring = true))
+        row("Video b").assert(hasText("Torrents are off", substring = true).not())
+    }
+
+    @Test fun aSeasonSaysSoWhenItsFirstEpisodeIsHereAlready() = runComposeUiTest(900, 800) {
+        show(FakeDownloads(listOf(episode(1, DownloadStatus.DONE), episode(2, DownloadStatus.QUEUED), episode(3, DownloadStatus.QUEUED)).map { it.copy(source = TORRENT_SOURCE) }))
+        row("Tidewatch").assert(hasText("Torrents are off", substring = true))
     }
 
     @Test fun aNarrowRowNamesTheStateItHasNoLabelFor() = runComposeUiTest(400, 800) {

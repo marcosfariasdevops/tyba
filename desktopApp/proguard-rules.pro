@@ -12,6 +12,7 @@
 -keep class * implements com.sun.jna.Callback { *; }
 -keep class * extends com.sun.jna.Structure { *; }
 -keep class com.guyuuan.kmp.mpv.** { *; }
+-keep class com.frostwire.jlibtorrent.** { *; }
 # why: Telegram's native library looks its class up by name (ADR 0029)
 -keep class dev.g000sha256.tdl.internal.** { *; }
 -keep class com.jogamp.** { *; }

@@ -1,8 +1,8 @@
 #!/bin/sh
 # Proves on a booted simulator that the installed debug app seals its secrets under a key the Keychain kept from an earlier run, that it installs
 # a signed extension from the official repo and searches with it through its loopback proxy, that a changed signature is refused, and that an
-# address only names lead to (this machine's own and its loopback) is never connected to (docs/extensions.md, ADR 0004, ADR 0023). The app
-# prints each part (iosApp's ExtensionProof.kt); the log and a screenshot are left in <out dir>. A part that fails does not stop the others: each
+# address only names lead to (this machine's own and its loopback) is never connected to, by a web view either (docs/extensions.md, ADR 0003,
+# ADR 0004, ADR 0023). The app prints each part (iosApp's ExtensionProof.kt); the log and a screenshot are left in <out dir>. A part that fails does not stop the others: each
 # is reported, and the script fails at the end.
 # <loopback name> and <private name> are names this machine resolves to 127.0.0.1 and to its own private address, as ios.yml adds to /etc/hosts:
 # the filter lets a name such as localhost through by design, so only a name that looks public proves it.
@@ -70,7 +70,7 @@ done
 xcrun simctl io "$udid" screenshot "$out/proof-extension.png" || true
 
 grep '^proof: ' "$log" | grep -v '^proof: identity=' || true
-for part in identity secrets signature search refusals; do
+for part in identity secrets signature search refusals web-view; do
     grep -q "^proof: passed=$part\$" "$log" || miss "$part"
 done
 ! grep -q '^tyba: uncaught' "$log" || miss "an error nobody caught"
@@ -91,4 +91,4 @@ if [ "$failures" -gt 0 ]; then
     tail -n 60 "$log" "$out/proof-extension.err" >&2 || true
     exit 1
 fi
-echo "extension-proof.sh: sealed its secrets, installed, searched through the proxy and refused the local addresses"
+echo "extension-proof.sh: sealed its secrets, installed, searched through the proxy, opened a page in a web view and refused the local addresses"

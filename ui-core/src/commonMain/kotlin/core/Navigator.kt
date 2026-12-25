@@ -6,6 +6,7 @@ import androidx.compose.runtime.setValue
 import androidx.navigation3.runtime.NavKey
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Subscription
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.SubscriptionKind
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.TrackerService
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.SharedFlow
 
@@ -100,6 +101,7 @@ class Navigator(
     }
     fun openFailedSubscriptions() = open(FailedSubscriptionsRoute, singleTop = true)
     fun openTunnelInfo() = open(TunnelInfoRoute, singleTop = true)
+    fun openTrackerKey(service: TrackerService) = open(TrackerKeyRoute(service), singleTop = true)
     fun openTelegram() = open(TelegramAccountRoute, singleTop = true)
     fun openTelegramChannels() = open(TelegramChannelsRoute, singleTop = true)
     fun openChannel(r: ChannelRoute) = open(r)

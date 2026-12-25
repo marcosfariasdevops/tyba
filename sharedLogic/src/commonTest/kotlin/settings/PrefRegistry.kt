@@ -218,8 +218,14 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.telegram.TelegramPicksPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.telegram.TelegramSessionPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.titles.titlesSeenLanguagePref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.titles.titlesStaleBeforePref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.torrent.TorrentRatioPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.torrent.TorrentSpacePref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.torrent.TorrentsOnPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.torrent.TorrentsRoutedOnlyPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.torrent.TorrentsWifiOnlyPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.TrackerService
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.trackerAccountPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.trackerClientIdPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.trackerPushedPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.LegacyScoreScalePref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.TrackSeriesPref
@@ -246,7 +252,7 @@ internal val CoreFamilies: Set<String> = setOf(
     "ImagesKt.imageQualityPref", "ReaderKt.workReadingModePref", "ReaderKt.workReaderPref", "IntegrationsKt.getPref", "InterfaceKt.gesturePref", "SearchKeysKt.searchKeyPref",
     "SavedViewRepositoryKt.savedViewPref", "SavedViewRepositoryKt.savedViewOrderPref", "SavedViewRepositoryKt.startViewPref",
     "SegmentsKt.segmentActionPref", "SegmentsKt.segmentColorPref", "SeriesChoicesKt.seriesPref", "SeriesChoicesKt.seriesQualityPref", "SeriesChoicesKt.seriesSubtitlesPref", "SeriesChoicesKt.seriesAudioPref", "SeriesChoicesKt.seriesSpeedPref", "SettingsKt.commentsPref", "ContentFilterKt.workLanguagesPref", "ContentLanguageKt.sourceTitlesLanguagePref", "TitlesReloadKt.titlesStaleBeforePref", "TitlesReloadKt.titlesSeenLanguagePref",
-    "SettingsKt.extensionSecretPref", "SettingsKt.extensionSettingPref", "SettingsKt.rateLimitPref", "SourceRelayKt.relayRoutePref", "SyncTypesKt.getOnPref", "TrackerAccountKt.trackerAccountPref", "TrackerPushKt.trackerPushedPref", "TrackingKt.scoreScalePref", "VolumesKt.blockPrefOf", "WebViewSessionKt.webViewCookiesPref", "WebViewSessionKt.webViewUserAgentPref",
+    "SettingsKt.extensionSecretPref", "SettingsKt.extensionSettingPref", "SettingsKt.rateLimitPref", "SourceRelayKt.relayRoutePref", "SyncTypesKt.getOnPref", "TrackerAccountKt.trackerAccountPref", "TrackerAccountKt.trackerClientIdPref", "TrackerPushKt.trackerPushedPref", "TrackingKt.scoreScalePref", "VolumesKt.blockPrefOf", "WebViewSessionKt.webViewCookiesPref", "WebViewSessionKt.webViewUserAgentPref",
 )
 
 internal val AllPrefs: List<Pref<*>> by lazy {
@@ -271,6 +277,7 @@ internal val AllPrefs: List<Pref<*>> by lazy {
         TunnelRotateMinutesPref, TunnelRotateStartPref, TunnelWindscribePortPref,
         AudioLanguagePref, CaptionsLanguagePref, SpeedPref, seriesQualityPref(SeriesKey(SAMPLE_ID, SAMPLE_ID)), seriesSubtitlesPref(SeriesKey(SAMPLE_ID, SAMPLE_ID)), seriesAudioPref(SeriesKey(SAMPLE_ID, SAMPLE_ID)), seriesSpeedPref(SeriesKey(SAMPLE_ID, SAMPLE_ID)), VolumeBoostPref, AudioOnlyPref, MusicAudioOnlyPref, AutoplayPref, SubtitlesLanguagePref, SubtitleScalePref, SubtitleBackgroundAlphaPref, SkipSilencePref, NormalizeVolumePref, KeepAwakePref, PlayerPanelWidthPref, TitlesLanguagePref, KeptLanguagesPref, OtherLanguagesPref, sourceTitlesLanguagePref(SAMPLE_ID), titlesStaleBeforePref(SAMPLE_ID), titlesSeenLanguagePref(SAMPLE_ID), ReadingLanguagesPref, workLanguagesPref(SAMPLE_ID, SAMPLE_ID), MaxContentRatingPref, SfwModePref, SfwStylePref,
         QualityPref, AudioQualityPref, CommentsModePref, CommentOrderPref, MiniPlayerAnchorPref, ReaderPlayerTuckPref, ShortcutsPref,
+        TorrentsOnPref, TorrentsRoutedOnlyPref, TorrentsWifiOnlyPref, TorrentSpacePref, TorrentRatioPref,
         SyncOnPref, SyncReachablePref, SyncNetworkPolicyPref, SyncWifiNetworksPref, SyncWifiVpnPref, DeviceNamePref, IdentityPref, DeviceIdPref, HandoffPref, SyncPausedPref, RefetchPref, RefetchFromPref, SyncOffSincePref, LastSeenPref, PeerDetailsPref, RelayOnPref, relayRoutePref(SAMPLE_ID),
         TelegramKeyPref, TelegramSessionPref, TelegramPicksPref,
     ) +
@@ -282,6 +289,7 @@ internal val AllPrefs: List<Pref<*>> by lazy {
         AutoloadList.entries.map(::autoloadPref) +
         IntegrationSwitch.entries.map { it.pref } +
         TrackerService.entries.map(::trackerAccountPref) +
+        TrackerService.entries.map(::trackerClientIdPref) +
         TrackerService.entries.map(::trackerPushedPref) +
         IntegrationServer.entries.map { it.pref } +
         SegmentCategory.entries.flatMap { listOf(segmentActionPref(it), segmentColorPref(it)) }

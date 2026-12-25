@@ -15,6 +15,7 @@ import kotlin.test.Test
 import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertFalse
 
 class FetchTest {
     private val data = ByteArray(100_000) { (it * 31).toByte() }
@@ -84,6 +85,16 @@ class FetchTest {
         val f = part().also { it.writeBytes(data.copyOfRange(0, 10)) }
         assertEquals(100_000, fetchTo(http, "http://x/a", emptyMap(), f))
         assertContentEquals(data, f.readBytes())
+    }
+
+    @Test fun theStartOfAnotherFileNeverStaysBesideTheNewSize() = runTest {
+        val http = HttpClient(MockEngine { respond(data, HttpStatusCode.OK, len(data.size)) })
+        val f = part().also {
+            it.writeBytes(ByteArray(10) { 7 })
+            total(it).writeText("500")
+        }
+        assertFailsWith<IOException> { fetchTo(http, "http://x/a", emptyMap(), f, onAnswer = { _, _ -> throw IOException("stopped here") }) }
+        assertFalse(f.exists())
     }
 
     @Test fun rangeNotSatisfiableMeansComplete() = runTest {

@@ -47,9 +47,9 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncSockets
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.telegram.Telegram
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.telegram.TelegramHost
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.titles.TitlesReload
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.torrent.TorrentEngine
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.FakeLoopbackRedirects
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.LoopbackRedirects
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.TrackerConfig
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.TrackerLogin
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.TrackingRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.watch.WatchTogether
@@ -97,16 +97,17 @@ class KoinModulesTest {
     fun everyConstructorDependencyIsDeclared() {
         module { includes(sharedLogicModules + uiModule) }.verify(
             // why: the HttpClient's engine is the one AppNetwork.httpClient picks, not a definition of the graph; uiParameterTypes are what the destinations
-            // pass to Koin; a Path is a directory the platform module names (CacheDir, BooksDir); TrackerConfig holds the build's tracker clients,
-            // which each platform module declares, like the sync sockets, the loopback redirects, the network engine, the loopback proxies and,
-            // where the platform has them, the loopback SOCKS5 server, the file server and the Telegram host
+            // pass to Koin; a Path is a directory the platform module names (CacheDir, BooksDir) and the FileSystem is systemFileSystem(); the sync sockets,
+            // the loopback redirects, the network engine, the loopback proxies, the SOCKS5 server, the torrent engine, the file server and the Telegram host are what each platform module declares
             extraTypes = listOf(
+                FileSystem::class,
+                TorrentEngine::class,
+                LoopbackSocks::class,
                 SyncHost::class,
                 SyncSockets::class,
                 LoopbackRedirects::class,
                 NetworkEngine.Factory::class,
                 LoopbackProxies::class,
-                LoopbackSocks::class,
                 FileServer::class,
                 TelegramHost::class,
                 PlayerEngine::class,
@@ -115,7 +116,6 @@ class KoinModulesTest {
                 CoroutineScope::class,
                 HttpClientEngine::class,
                 Path::class,
-                TrackerConfig::class,
             ) + uiParameterTypes,
         )
     }

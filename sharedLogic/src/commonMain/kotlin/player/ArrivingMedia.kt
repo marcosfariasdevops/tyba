@@ -32,3 +32,6 @@ public interface ArrivingMedia : AutoCloseable {
 
     override fun close()
 }
+
+/** Whether the player shows that it waits for [np]: it loads or buffers, or its file still arrives and the engine, which says nothing until then, has not opened it. */
+public fun waitsForMedia(np: NowPlaying, es: EngineState): Boolean = np.loading || es.buffering || (np.arriving != null && !es.started && !es.prepared)

@@ -28,7 +28,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.distractions.distractionsNow
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.CALL_TIMEOUT_MILLIS
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.CallOutcome
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ContentGatekeeper
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ContentVisibility
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ExtensionRuntime
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.Pacers
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.SourceCalls
@@ -151,9 +150,8 @@ internal class RefreshWrites(private val refresh: Refresh, private val roundAt: 
     /** Hands [items] to the platform; a failure to post never fails the refresh. */
     private suspend fun announce(all: List<FeedItem>) {
         if (all.isEmpty()) return
-        // why: an upload the gate would blur or hide must not show its title on the lock screen; hidden ones never, blurred ones while SFW mode is on
         val gate = refresh.gatekeeper.contentGateNow()
-        val items = all.filter { gate.visibility(it).let { v -> v == ContentVisibility.SHOW || (!gate.sfwMode && v != ContentVisibility.HIDE) } }
+        val items = all.filter(gate::mayName)
         if (items.isEmpty()) return
         val works = uploadWorks(items)
         runCatchingContained {

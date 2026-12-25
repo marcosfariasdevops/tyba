@@ -8,6 +8,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.DownloadKind
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.DownloadStatus
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.DownloadAction
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.FORBIDDEN_ERROR
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.NOBODY_ERROR
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.SeriesDownloads
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.UNAVAILABLE_ERROR
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.chapterRanges
@@ -49,6 +50,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.downloads_series_failed
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.downloads_series_left
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.downloads_status_failed
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.downloads_unavailable
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.torrents_nobody
+import io.gitlab.marcosfariasdev.tyba.sharedui.resources.torrents_off
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.common_failed
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.downloads_section_archive
@@ -191,7 +194,7 @@ internal fun seriesMeta(s: SeriesDownloads, state: RowState, labelled: Boolean):
         s.failed > 0 && !(labelled && state == RowState.MISSING) -> stringResource(RowState.MISSING.label)
         else -> null
     }
-    return RowMeta(problem, listOf(waiting(state, labelled), section?.let { sectionName(Terms.of(s.type).section, it) }, seriesCount(s), bytes(s.bytes).takeIf { s.bytes > 0 }))
+    return RowMeta(problem, listOf(waiting(s.rows.firstOrNull { it.error == TORRENTS_OFF } ?: s.rows.first(), state, labelled), section?.let { sectionName(Terms.of(s.type).section, it) }, seriesCount(s), bytes(s.bytes).takeIf { s.bytes > 0 }))
 }
 
 /**
@@ -202,7 +205,7 @@ internal fun seriesMeta(s: SeriesDownloads, state: RowState, labelled: Boolean):
 internal fun itemMeta(e: DownloadEntry, who: String?, labelled: Boolean): RowMeta {
     val state = rowState(listOf(e))
     val problem = when {
-        state == RowState.FAILED -> if (labelled && e.error != UNAVAILABLE_ERROR && e.error != FORBIDDEN_ERROR && !e.error.isNullOrBlank()) e.error else downloadStatus(e)
+        state == RowState.FAILED -> if (labelled && e.error != UNAVAILABLE_ERROR && e.error != FORBIDDEN_ERROR && e.error != NOBODY_ERROR && !e.error.isNullOrBlank()) e.error else downloadStatus(e)
         state == RowState.MISSING && !labelled -> stringResource(state.label)
         else -> null
     }
@@ -212,7 +215,7 @@ internal fun itemMeta(e: DownloadEntry, who: String?, labelled: Boolean): RowMet
         else -> e.height?.let { "${it}p" }
     }
     val facts = listOf(
-        waiting(state, labelled),
+        waiting(e, state, labelled),
         kind,
         if (state == RowState.DOWNLOADING || state == RowState.PAUSED) {
             arrivedText(e)
@@ -229,14 +232,18 @@ internal fun itemMeta(e: DownloadEntry, who: String?, labelled: Boolean): RowMet
 }
 
 @Composable
-private fun waiting(state: RowState, labelled: Boolean): String? = if (!labelled && (state == RowState.QUEUED || state == RowState.PAUSED)) stringResource(state.label) else null
+private fun waiting(e: DownloadEntry, state: RowState, labelled: Boolean): String? = when {
+    state == RowState.QUEUED && e.error == TORRENTS_OFF -> stringResource(Res.string.torrents_off)
+    !labelled && (state == RowState.QUEUED || state == RowState.PAUSED) -> stringResource(state.label)
+    else -> null
+}
 
 /** A download's state in words, the same on a video card and on a chapter row. */
 @Composable
 internal fun downloadStatus(e: DownloadEntry): String {
     val count = e.pageCount ?: e.pagesDone
     return when (e.status) {
-        DownloadStatus.QUEUED -> stringResource(Res.string.downloads_queued)
+        DownloadStatus.QUEUED -> stringResource(if (e.error == TORRENTS_OFF) Res.string.torrents_off else Res.string.downloads_queued)
 
         DownloadStatus.RUNNING -> arrivedText(e)
 
@@ -246,6 +253,7 @@ internal fun downloadStatus(e: DownloadEntry): String {
             when (e.error) {
                 UNAVAILABLE_ERROR -> stringResource(Res.string.downloads_unavailable)
                 FORBIDDEN_ERROR -> stringResource(Res.string.downloads_forbidden)
+                NOBODY_ERROR -> stringResource(Res.string.torrents_nobody)
                 else -> stringResource(CoreRes.string.common_failed, e.error.orEmpty())
             }
 

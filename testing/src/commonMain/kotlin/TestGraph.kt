@@ -74,9 +74,13 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.telegram.TelegramHost
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.telegram.telegramModule
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.titles.TitlesReload
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.titles.titlesModule
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.torrent.FakeTorrentEngine
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.torrent.TorrentEngine
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.torrent.torrentModule
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.LoopbackRedirects
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.SocketLoopbackRedirects
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.TrackerLogin
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.TrackerSignIns
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.trackersModule
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.TrackingRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.watch.WatchTogether
@@ -173,6 +177,7 @@ public class TestGraph(public val koin: Koin) {
     public val artwork: ArtworkRepository by lazy { koin.get() }
     public val branding: BrandingCache by lazy { koin.get() }
     public val trackerLogin: TrackerLogin by lazy { koin.get() }
+    public val trackerSignIns: TrackerSignIns by lazy { koin.get() }
     public val deviceSync: SyncService by lazy { koin.get() }
     public val thisDevice: ThisDevice by lazy { koin.get() }
     public val watchTogether: WatchTogether by lazy { koin.get() }
@@ -197,7 +202,7 @@ public fun TestGraph(
     chatConnector: ChatConnector? = null,
     pacers: Pacers = Pacers(),
     relayPeers: RelayPeers? = null,
-    cacheDir: Path = FileSystem.SYSTEM_TEMPORARY_DIRECTORY / "tyba-cache",
+    cacheDir: Path = FileSystem.SYSTEM_TEMPORARY_DIRECTORY / "tyba-cache-${Random.nextLong().toULong()}",
     booksDir: Path = FileSystem.SYSTEM_TEMPORARY_DIRECTORY / "tyba-books",
     syncHost: SyncHost = SyncHost(),
     tunnel: Tunnel? = null,
@@ -211,6 +216,7 @@ public fun TestGraph(
     loopbackProxies: LoopbackProxies? = null,
     telegramHost: TelegramHost? = null,
     loopbackSocks: LoopbackSocks? = null,
+    torrentEngine: TorrentEngine? = FakeTorrentEngine(),
     fileServer: FileServer = FakeFileServer(),
     builtInSources: List<BuiltInSources> = emptyList(),
 ): TestGraph {
@@ -225,6 +231,7 @@ public fun TestGraph(
                 syncModule,
                 watchModule,
                 networkModule,
+                torrentModule,
                 trackersModule,
                 integrationsModule,
                 titlesModule,
@@ -255,8 +262,9 @@ public fun TestGraph(
                     single<LoopbackProxies> { loopbackProxies ?: if (networkEngine === OkHttpNetworkEngine) SocketLoopbackProxies(get()) else FakeLoopbackProxies() }
                     telegramHost?.let { t -> single<TelegramHost> { t } }
                     loopbackSocks?.let { s -> single<LoopbackSocks> { s } }
-                    single<FileServer> { fileServer }
                     tunnel?.let { t -> single<Tunnel> { t } }
+                    torrentEngine?.let { e -> single<TorrentEngine> { e } }
+                    single<FileServer> { fileServer }
                     relayPeers?.let { r -> single<RelayPeers> { r } }
                     // why: named by their place, since the tests' providers share one type and a second definition of it would replace the first
                     builtInSources.forEachIndexed { i, b -> single<BuiltInSources>(named("built-in-$i")) { b } }
@@ -286,6 +294,7 @@ public fun testGraph(
     loopbackProxies: LoopbackProxies? = null,
     telegramHost: TelegramHost? = null,
     loopbackSocks: LoopbackSocks? = null,
+    torrentEngine: TorrentEngine? = FakeTorrentEngine(),
     fileServer: FileServer = FakeFileServer(),
     builtInSources: List<BuiltInSources> = emptyList(),
 ): TestGraph = TestGraph(
@@ -306,6 +315,7 @@ public fun testGraph(
     loopbackProxies = loopbackProxies,
     telegramHost = telegramHost,
     loopbackSocks = loopbackSocks,
+    torrentEngine = torrentEngine,
     fileServer = fileServer,
     builtInSources = builtInSources,
 )

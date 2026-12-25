@@ -6,6 +6,7 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.FeedItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefScope
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.torrent.TORRENT_SOURCE
 import kotlinx.serialization.json.Json
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -204,5 +205,22 @@ class ContentFilterTest {
         val gate = ContentGate(max = ContentRating.SAFE)
         assertEquals(HiddenBy.AGE_LIMIT, gate.emptiedBy(listOf(1, 2), source = { "s" }, rating = { ContentRating.EROTICA }))
         assertEquals(null, gate.emptiedBy(listOf(1, 2), source = { "s" }, rating = { ContentRating.SAFE }))
+    }
+
+    @Test fun aTorrentNobodyRatedCountsAsMixed() {
+        val gate = contentGateOf(ContentRating.SAFE, false, SfwStyle.BLUR, emptyList())
+        assertEquals(ContentRating.SUGGESTIVE, gate.effective(TORRENT_SOURCE, null))
+        assertEquals(ContentVisibility.HIDE, gate.visibility(TORRENT_SOURCE, null))
+        assertEquals(ContentVisibility.SHOW, gate.copy(max = ContentRating.SUGGESTIVE).visibility(TORRENT_SOURCE, null))
+    }
+
+    @Test fun aNotificationNamesOnlyWhatTheGateShows() {
+        val erotica = row("a", "1", ContentRating.EROTICA)
+        assertTrue(ContentGate().mayName(erotica))
+        assertFalse(ContentGate(max = ContentRating.SUGGESTIVE).mayName(erotica))
+        for (style in SfwStyle.entries) {
+            assertFalse(ContentGate(sfwMode = true, style = style).mayName(erotica), "$style")
+            assertTrue(ContentGate(sfwMode = true, style = style).mayName(row("a", "2", ContentRating.SAFE)))
+        }
     }
 }

@@ -10,6 +10,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefScope
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.boolPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.enumPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.stringPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.torrent.TORRENT_SOURCE
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
@@ -145,6 +146,9 @@ public data class ContentGate(
 
     public fun visibility(row: ItemRow): ContentVisibility = visibility(row.source, row.contentRating, row.creatorId)
 
+    /** Whether a notification may name [row]: not when the gate blurs or hides it, since a lock screen shows it to anyone. */
+    public fun mayName(row: ItemRow): Boolean = visibility(row) == ContentVisibility.SHOW
+
     /** [rows] without the ones to hide, in order; blurred ones stay for the UI to blur. */
     public fun <T : ItemRow> visible(rows: List<T>): List<T> = rows.filter { visibility(it) != ContentVisibility.HIDE }
 
@@ -165,7 +169,8 @@ public fun contentGateOf(max: ContentRating, sfwMode: Boolean, style: SfwStyle, 
     sfwMode,
     style,
     adultSources = sources.filter { it.audience == Audience.ADULT }.mapTo(HashSet()) { it.key },
-    mixedSources = sources.filter { it.audience == Audience.MIXED }.mapTo(HashSet()) { it.key },
+    // why: nobody rates what is in a torrent
+    mixedSources = sources.filter { it.audience == Audience.MIXED }.mapTo(hashSetOf(TORRENT_SOURCE)) { it.key },
     builtInSources = sources.filter { it.sourceId != null && isBuiltInSource(it.extensionId) }.mapTo(HashSet()) { it.key },
 )
 

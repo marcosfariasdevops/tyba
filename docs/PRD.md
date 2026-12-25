@@ -40,6 +40,7 @@ A content aggregator for **video, live, podcasts, audiobooks, comics and books**
 
 ### Library
 - Podcasts via native RSS and OPML. RSS is an open standard, not a source.
+- Torrents the user brings as a magnet link or a `.torrent` file, watched while they download or kept, in a Torrents section of Library. Off by default, on Android and desktop; the app ships no index or search ([ADR 0028](adr/0028-torrents-opt-in.md), [docs/torrents.md](torrents.md)).
 - Telegram channels the user picks from their own account, read-only: browsed, followed in the Feed, played while they download, and kept offline. Off by default, with the user's own Telegram API key ([ADR 0029](adr/0029-telegram-channels-built-in.md), [docs/telegram.md](telegram.md)).
 - One merged, chronological Subscriptions feed with filters by media family (videos, series, comics, music, podcasts, books, audiobooks) and by source, plus per-source browse tabs. The Feed's bar has Recent and Inbox, the media chips where they fit, search and one View and filters action, which opens an adaptive panel with the saved view, the layout and the other filters: a modal bottom sheet below the expanded width class, and a side pane in place of Highlights or Also new from expanded. Its edits are staged (Apply, Reset, Cancel). It holds offered types (none on a type feed), sources, groups, categories, upload frequencies and Hide finished with its help text; each value is a chip, one Show only or Hide switch says what a tap does to it, and its long press, right click or accessibility custom action opens the channels dialog. Refresh all is in the bar's overflow menu ([docs/ui.md](ui.md)). The Feed's own search filters it locally, and hands the same query to Browse search across the sources. The Music feed sorts the same recent items into new releases, new tracks and their artists, with no remote profiling.
 - User-created groups: all channels, or an optional rule (terms or a regex over the channel's name, description, tags or item categories; new subscriptions that match join on their own) plus channels added by hand, minus channels banned; a rule can leave out the channels of other groups ([docs/library.md](library.md)); optionally narrowed by type and source. OPML export writes a rule group's current channels as a plain folder. A channel can be in several groups; the editor shows which. Subscriptions offers groups and categories in its filter editor, beside media and source.
@@ -81,7 +82,7 @@ Out of scope: casting.
 
 ### Downloads and archive-as-you-go
 [ADR 0010](adr/0010-downloads-and-archive.md).
-- A built-in downloader works from streams the extensions resolve and muxes DASH (ffmpeg on desktop, Media3 muxer on Android).
+- A built-in downloader works from streams the extensions resolve and muxes DASH (ffmpeg on desktop, its libraries on iOS, Media3 muxer on Android).
 - Optional: use the user's own yt-dlp on desktop.
 - A comic chapter downloads as a folder of its pages ([ADR 0010](adr/0010-downloads-and-archive.md)). While a chapter is read, the next ones can download ahead as archived items, and read chapters can be deleted once another chapter of the work opens ([ADR 0010](adr/0010-downloads-and-archive.md)).
 - A book entry downloads as its EPUB file, or as its chapter's HTML and images, as a manual download that is never archived ([docs/reader.md](reader.md)).
@@ -89,7 +90,7 @@ Out of scope: casting.
 - Archive-as-you-go is off by default: it saves what the user watched (after 30 s, at the watched quality, under a size cap and ordered rules by source, type and length), and manual downloads are never evicted ([docs/downloads.md](downloads.md)).
 
 ### Privacy
-- An app lock, off by default, hides the whole UI at every start and after a timeout away; it never stops playback or downloads, and an item opened from outside waits for the unlock. Android unlocks with the device credential, the desktop with an app PIN or password and a one-time recovery code. It gates the UI only: data on disk is not encrypted. ([ADR 0012](adr/0012-app-lock-gates-ui.md))
+- An app lock, off by default, hides the whole UI at every start and after a timeout away; it never stops playback or downloads, and an item opened from outside waits for the unlock. Android and iOS unlock with the device credential, the desktop with an app PIN or password and a one-time recovery code. It gates the UI only: data on disk is not encrypted. ([ADR 0012](adr/0012-app-lock-gates-ui.md))
 - A proxy (HTTP or SOCKS5) and DNS-over-HTTPS (Cloudflare, Google, Quad9 or a custom URL) cover every request: feeds, extensions, images, playback and downloads. Both fail closed, and they apply without a restart. A custom resolver set by a backup or another device waits for confirmation. ([ADR 0009](adr/0009-one-app-network.md))
 - An optional built-in WireGuard tunnel carries the app's own traffic, switches server when a source refuses, fails closed and stays on the device. Servers come from imported config files or from one Mullvad or Windscribe account, filtered by country or city, and can change for each video, on a timer or at start. ([ADR 0009](adr/0009-one-app-network.md))
 

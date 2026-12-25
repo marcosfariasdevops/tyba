@@ -1,6 +1,8 @@
 <resources>
     <string name="app_name" translatable="false">Tyba</string>
     <string name="download_channel">Downloads</string>
+    <string name="sharing_notification">Sharing torrents</string>
+    <string name="sharing_notification_stop">Stop sharing</string>
     <string name="download_notification_one">Downloading %1$s</string>
     <string name="uploads_channel">New uploads</string>
     <string name="scan_hint">Point the camera at the pairing QR code</string>
@@ -16,6 +18,9 @@
     <string name="watch_session_title">Watch together</string>
     <string name="watch_session_text">A watch session is open</string>
     <string name="watch_session_leave">Leave</string>
+    <string name="sign_in_channel">Tracker sign-in</string>
+    <string name="sign_in_title">Waiting for your sign-in</string>
+    <string name="sign_in_text">Finish it in the browser, then come back to Tyba</string>
     <plurals name="download_notification_title">
         <item quantity="one">Downloading %1$d item</item>
         <item quantity="other">Downloading %1$d items</item>

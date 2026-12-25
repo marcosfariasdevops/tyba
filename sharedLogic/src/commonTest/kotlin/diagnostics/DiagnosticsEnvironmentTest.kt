@@ -9,10 +9,10 @@ import kotlin.test.assertEquals
 class DiagnosticsEnvironmentTest {
     private val dir = tempDirectory("diagnostics-env")
 
-    // why: a test class that ran before this one may have left a fact, as the mpv engine's does
-    @BeforeTest fun startEmpty() = Diagnostics.resetForTest()
-
-    @AfterTest fun resetSingleton() = Diagnostics.resetForTest()
+    // why: a player test that ran before this one leaves its facts in the singleton
+    @BeforeTest
+    @AfterTest
+    fun resetSingleton() = Diagnostics.resetForTest()
 
     @Test fun setupOrderIsKeptAndFactsAreSortedAfterIt() {
         Diagnostics.open(dir) { linkedMapOf("z" to "setup-z", "a" to "setup-a", "shared" to "setup") }

@@ -41,4 +41,6 @@
     <string name="detail_fact_items">项目</string>
     <string name="detail_fact_schedule">更新频率</string>
     <string name="detail_fact_updated">更新</string>
+    <string name="detail_fact_size">大小</string>
+    <string name="detail_fact_added">添加时间</string>
 </resources>

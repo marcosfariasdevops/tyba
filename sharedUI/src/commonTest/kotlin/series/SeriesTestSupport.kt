@@ -42,6 +42,8 @@ internal fun testSeriesViewModel(
     graph.inbox,
     history,
     graph.channels,
+    graph.get(),
+    graph.get(),
     graph.scope,
     route,
     handle,

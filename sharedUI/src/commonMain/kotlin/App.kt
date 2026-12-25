@@ -91,6 +91,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.AppShortcut
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.startup.AppStartup
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.HandoffEvent
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.telegram.Telegram
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.torrent.TORRENT_SOURCE
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.watch.ActiveWatch
 import io.gitlab.marcosfariasdev.tyba.sharedui.book.BookReaderScreen
 import io.gitlab.marcosfariasdev.tyba.sharedui.browse.BrowseHomePage
@@ -121,7 +122,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.GroupsRoute
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.JointMediaRoute
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.KeyRecording
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LibraryRoute
-import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalBackgroundChecks
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalBranding
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalCompactWindow
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalContentGate
@@ -165,6 +165,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.TagRoute
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.TelegramAccountRoute
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.TelegramChannelsRoute
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.TitleLanguagesUseCase
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.TrackerKeyRoute
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.TunnelInfoRoute
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.TybaTheme
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.WatchControls
@@ -220,6 +221,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.resources.nav_library
 import io.gitlab.marcosfariasdev.tyba.sharedui.series.SeriesScreen
 import io.gitlab.marcosfariasdev.tyba.sharedui.settings.CrashPrompt
 import io.gitlab.marcosfariasdev.tyba.sharedui.settings.SettingsScreen
+import io.gitlab.marcosfariasdev.tyba.sharedui.settings.TrackerKeyScreen
 import io.gitlab.marcosfariasdev.tyba.sharedui.settings.TunnelInfoScreen
 import io.gitlab.marcosfariasdev.tyba.sharedui.shell.NavIcon
 import io.gitlab.marcosfariasdev.tyba.sharedui.shell.NavMotion
@@ -238,6 +240,11 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.subscriptions.SubscriptionsScreen
 import io.gitlab.marcosfariasdev.tyba.sharedui.tag.TagScreen
 import io.gitlab.marcosfariasdev.tyba.sharedui.telegram.TelegramChannelsScreen
 import io.gitlab.marcosfariasdev.tyba.sharedui.telegram.TelegramScreen
+import io.gitlab.marcosfariasdev.tyba.sharedui.torrents.AddTorrentDialog
+import io.gitlab.marcosfariasdev.tyba.sharedui.torrents.TorrentRequest
+import io.gitlab.marcosfariasdev.tyba.sharedui.torrents.TorrentsViewModel
+import io.gitlab.marcosfariasdev.tyba.sharedui.updates.LocalSystemChecks
+import io.gitlab.marcosfariasdev.tyba.sharedui.updates.SystemChecks
 import io.gitlab.marcosfariasdev.tyba.sharedui.watch.WatchNavigation
 import io.gitlab.marcosfariasdev.tyba.sharedui.watch.WatchNotices
 import io.gitlab.marcosfariasdev.tyba.sharedui.watch.WatchTogetherUi
@@ -294,7 +301,7 @@ private val Destination.label: StringResource get() = when (this) {
 @Composable
 // why: pairLink is the inbox the platform code pushes a scanned or opened link into; App collects it and clears it once shown
 @Suppress("MutableParams")
-fun App(modifier: Modifier = Modifier, desktop: DesktopUi? = null, lock: AppLock? = null, osAuth: OsAuth? = null, pairLink: MutableStateFlow<PairRequest?>? = null, qrScanner: QrScanner? = null, backgroundReach: BackgroundReach? = null, watchLink: MutableStateFlow<String?>? = null, watchEnd: MutableStateFlow<ActiveWatch.Hosting?>? = null, backgroundChecks: Boolean = true) {
+fun App(modifier: Modifier = Modifier, desktop: DesktopUi? = null, lock: AppLock? = null, osAuth: OsAuth? = null, pairLink: MutableStateFlow<PairRequest?>? = null, qrScanner: QrScanner? = null, backgroundReach: BackgroundReach? = null, watchLink: MutableStateFlow<String?>? = null, watchEnd: MutableStateFlow<ActiveWatch.Hosting?>? = null, systemChecks: SystemChecks? = null, torrentRequest: MutableStateFlow<TorrentRequest?>? = null) {
     // why: ADR 0002, the entry points start Koin and App is the destination that takes the graph from it; the screens below get it as parameters
     val player = koinInject<PlayerUi>()
     val startup = koinInject<AppStartup>()
@@ -313,7 +320,7 @@ fun App(modifier: Modifier = Modifier, desktop: DesktopUi? = null, lock: AppLock
     val hasBookCopy: suspend (String) -> Boolean = remember(books, io) { { id -> withContext(io) { books.hasCopy(id) } } }
     val language by shell.language.collectAsStateWithLifecycle()
     val manifests by shell.manifests.collectAsStateWithLifecycle()
-    CompositionLocalProvider(LocalQrScanner provides qrScanner, LocalBackgroundReach provides backgroundReach, LocalBackgroundChecks provides backgroundChecks) {
+    CompositionLocalProvider(LocalQrScanner provides qrScanner, LocalBackgroundReach provides backgroundReach, LocalSystemChecks provides systemChecks) {
         AppLanguage(language, manifests) {
             DataSaverImageLoader(network, cacheDir, background, player.downloads, appNetwork, extensions, telegram)
             val shellState by shell.uiState.collectAsStateWithLifecycle()
@@ -457,6 +464,17 @@ fun App(modifier: Modifier = Modifier, desktop: DesktopUi? = null, lock: AppLock
                     val pairing by pairingUi.uiState.collectAsStateWithLifecycle()
                     PairDialog(pairing, pairingUi.events, request) { pairLink.value = null }
                 }
+                // why: docs/torrents.md, a link or a file from another app only fills in the dialog, after the unlock; adding it is the user's own tap
+                val sentTorrent = torrentRequest?.collectAsStateWithLifecycle()?.value
+                val searchedLink = search.field.torrentLink
+                val openedTorrent = sentTorrent ?: remember(searchedLink) { searchedLink?.let(TorrentRequest::Link) }
+                if (openedTorrent != null) {
+                    val torrents: TorrentsViewModel = koinViewModel()
+                    val torrentsState by torrents.uiState.collectAsStateWithLifecycle()
+                    AddTorrentDialog(torrentsState, torrents.events, openedTorrent, onAdded = { id, title -> navigator.openSeries(SeriesRoute(TORRENT_SOURCE, id, title)) }) {
+                        if (sentTorrent == null) search.field.torrentLink = null else torrentRequest.compareAndSet(sentTorrent, null)
+                    }
+                }
                 // why: its exporter reports through Notices, which the content below provides only further down
                 CompositionLocalProvider(LocalNotices provides notices) { CrashPrompt() }
 
@@ -570,6 +588,7 @@ fun App(modifier: Modifier = Modifier, desktop: DesktopUi? = null, lock: AppLock
                         entry<TunnelInfoRoute> { TunnelInfoScreen(onBack = back) }
                         entry<TelegramAccountRoute> { TelegramScreen(onBack = back, onChooseChannels = navigator::openTelegramChannels) }
                         entry<TelegramChannelsRoute> { TelegramChannelsScreen(onBack = back) }
+                        entry<TrackerKeyRoute> { route -> TrackerKeyScreen(route.service, onBack = back) }
                         entry<SettingsRoute> { Tab(tabs, SettingsRoute) { SettingsScreen(navigator.settingsSection, { navigator.settingsSection = it }, onBack = null, slots = rememberSettingsSlots(lockUi) { watchUi.setEnteringLink(true) }) } }
                     }
                     // why: the entries' saved state lives with them here, outside the frame the rail and the bar swap
