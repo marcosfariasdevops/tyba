@@ -26,6 +26,7 @@ import kotlin.random.Random
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
@@ -105,8 +106,15 @@ class TelegramWorksTest {
         server.media = listOf(chapter(4, "Salt on the Stairs Vol. 2 Ch. 3.cbz"), chapter(3, "Salt on the Stairs Vol. 1 Ch. 2.cbz"), chapter(2, "Salt on the Stairs Vol. 1 Ch. 1.cbz"), chapter(1, "The Lamp Keeper.cbz"))
         val id = "$PIER:comic:salt-on-the-stairs"
         val series = series(id)
-        assertEquals(ContentType.COMIC to 3, series.type to series.sections.single().entryCount)
-        assertEquals(listOf(1 to 1.0, 1 to 2.0, 2 to 3.0), section(series.sections.single().id, id).map { it.entry?.section to it.entry?.number })
+        assertEquals(ContentType.COMIC, series.type)
+        assertEquals(listOf(1 to 2, 2 to 1), series.sections.map { it.number to it.entryCount })
+        assertEquals(listOf(1.0, 2.0), section("1", id).map { it.entry?.number })
+    }
+
+    @Test fun chaptersOfOneNumberInTwoVolumesAndAWholeVolumeAreEntriesOfTheirOwn() = signedIn {
+        fun file(message: Long, name: String) = TelegramMedia(PIER, message, TelegramMediaKind.DOCUMENT, fileName = name)
+        server.media = listOf(file(4, "Salt on the Stairs v2 001 (2024).cbz"), file(3, "Salt on the Stairs v1 001 (2023).cbz"), file(2, "Salt on the Stairs v1.cbz"), file(1, "Salt on the Stairs Chapter 1.cbz"))
+        assertEquals(listOf(1 to 1, 2 to 1, null to 1, null to 1), series("$PIER:comic:salt-on-the-stairs").sections.map { it.number to it.entryCount })
     }
 
     @Test fun continueGoesOnWithTheNextEpisode() = signedIn {
@@ -141,6 +149,23 @@ class TelegramWorksTest {
         assertEquals(2, again.series(TAPES).sections.single().entryCount, "as far as the person had it read")
         source.read(PIER.toString(), further = true)
         assertTrue(works().complete)
+    }
+
+    @Test fun aReadingThatWasCutShortGoesOnToWhereItWasGoing() = signedIn {
+        server.media = (1L..2_500L).map { if (it == 700L) tapes(it, 1, 1) else video(it, "Clip.mp4") } + tapes(2_600, 1, 2)
+        source.read(PIER.toString())
+        source.read(PIER.toString(), further = true)
+        val deepest = assertNotNull(telegram.picks.first().single().readTo)
+        for (further in listOf(false, true)) {
+            val again = TelegramWorks(telegram, graph.ioDispatcher) { now }
+            server.listsLeft = 5
+            assertFailsWith<TelegramException> { again.read(PIER.toString()) }
+            assertTrue(assertNotNull(again.works(PIER.toString()).first()).readBackToMillis != null, "what came before the failure stays")
+            server.listsLeft = null
+            again.read(PIER.toString(), further)
+            assertEquals(2, again.series(TAPES).sections.single().entryCount)
+            assertTrue(assertNotNull(telegram.picks.first().single().readTo) <= deepest)
+        }
     }
 
     @Test fun whatIsNewJoinsAndWhatWasDeletedGoes() = signedIn {
