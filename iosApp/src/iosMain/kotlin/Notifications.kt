@@ -35,10 +35,14 @@ import platform.UserNotifications.UNUserNotificationCenterDelegateProtocol
 import platform.darwin.NSObject
 import platform.darwin.dispatch_async
 import platform.darwin.dispatch_get_main_queue
+import kotlin.time.Duration.Companion.minutes
+import kotlin.time.TimeMark
+import kotlin.time.TimeSource
 
 private const val SOURCE = "source"
 private const val ITEM = "item"
 private const val UPLOADS = "uploads"
+private val QUIET = 5.minutes
 
 private data class ItemId(val source: String, val itemId: String)
 
@@ -89,12 +93,21 @@ internal fun CoroutineScope.askToNotify(koin: Koin, onAnswer: () -> Unit) {
 /** Says that [entry] is there. iOS shows it only where the person allowed notifications. */
 internal suspend fun notifyDownloaded(entry: DownloadEntry) = post("downloaded ${entry.source}/${entry.itemId}", downloadDoneTitle(), entry.title, ItemId(entry.source, entry.itemId))
 
+private var sounded: TimeMark? = null
+
+/** Whether new uploads may make a sound now: a round finds them bit by bit, and only its first ones do. */
+private fun maySound(): Boolean {
+    if (sounded?.let { it.elapsedNow() < QUIET } == true) return false
+    sounded = TimeSource.Monotonic.markNow()
+    return true
+}
+
 /** The notifications of [works], as on Android; iOS puts them in one group. */
 internal suspend fun notifyUploads(works: List<UploadWork>) {
     works.take(NEW_UPLOADS_SHOWN).forEachIndexed { i, work ->
         val item = work.firstUnseen
         val id = work.key?.let { "${it.source}/${it.seriesId}" } ?: "${item.source}/${item.itemId}"
-        post(id, newUploadsTitle(work), newUploadsText(work), ItemId(item.source, item.itemId), UPLOADS, sounds = i == 0)
+        post(id, newUploadsTitle(work), newUploadsText(work), ItemId(item.source, item.itemId), UPLOADS, sounds = i == 0 && maySound())
     }
     if (works.size > NEW_UPLOADS_SHOWN) post(UPLOADS, newUploadsSummary(works.size), null, null, UPLOADS, sounds = false)
 }

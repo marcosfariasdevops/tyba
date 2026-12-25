@@ -64,6 +64,7 @@ private const val REFRESH = "io.gitlab.marcosfariasdev.tyba.refresh"
 private const val MILLIS = 1_000
 private const val NETWORK_WAIT_MILLIS = 2_000L
 private const val ENDING_MILLIS = 2_000L
+private const val CLOSING_MILLIS = 1_000L
 private const val SECONDS_PER_MINUTE = 60.0
 
 /** What the downloads hand to iOS now. */
@@ -201,6 +202,12 @@ private fun refreshIn(task: BGTask) {
     val koin = KoinPlatform.getKoin()
     val feed = koin.get<FeedRepository>()
     val scope = MainScope()
+    var ended = false
+    fun end(whole: Boolean) {
+        if (!ended) task.setTaskCompletedWithSuccess(whole)
+        ended = true
+        scope.cancel()
+    }
     val round = scope.launch {
         var whole = false
         try {
@@ -217,8 +224,7 @@ private fun refreshIn(task: BGTask) {
             whole = true
         } finally {
             // why: iOS may suspend the app from here on, so sync has said its goodbye by now
-            task.setTaskCompletedWithSuccess(whole)
-            scope.cancel()
+            end(whole)
         }
     }
     task.expirationHandler = {
@@ -227,6 +233,9 @@ private fun refreshIn(task: BGTask) {
         scope.launch {
             delay(ENDING_MILLIS)
             round.cancel()
+            // why: closing sync waits for a dial under way, up to seconds for a device that is off, and iOS ends an app that never completes its task
+            delay(CLOSING_MILLIS)
+            end(whole = false)
         }
     }
 }
