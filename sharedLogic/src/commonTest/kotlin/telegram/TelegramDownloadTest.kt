@@ -11,9 +11,12 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.FORBIDDEN_ERROR
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.fileBase
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.files.systemFileSystem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.fileUriPath
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.ArrivingFile
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.FakeFileServer
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.ResolvedMedia
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.reader.ComicRejected
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.zipOf
 import io.gitlab.marcosfariasdev.tyba.testing.FakeDownloadHost
 import io.gitlab.marcosfariasdev.tyba.testing.TestThreads
 import io.gitlab.marcosfariasdev.tyba.testing.testGraph
@@ -33,6 +36,7 @@ import kotlin.random.Random
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
@@ -144,6 +148,61 @@ class TelegramDownloadTest {
         assertEquals(emptyList(), disk.list(folder / "downloads"))
         assertEquals(3, graph.seriesRepository.chapterPages(TELEGRAM_SOURCE, "$CLIPS:3").images.size)
         assertFalse(graph.seriesRepository.mayKeepPages(TELEGRAM_SOURCE, "$CLIPS:3"))
+    }
+
+    /** A message whose file is a comic of [bytes]. */
+    private fun comic(bytes: ByteArray, canBeSaved: Boolean = true) {
+        server.media = listOf(TelegramMedia(CLIPS, 6, TelegramMediaKind.DOCUMENT, fileName = "Tide 6.cbz", files = listOf(TelegramMediaFile(TELEGRAM_SENT_FILE, bytes.size.toLong())), canBeSaved = canBeSaved))
+        server.files = mapOf(Triple(CLIPS, 6L, TELEGRAM_SENT_FILE) to FakeTelegramFile(bytes.size.toLong()).also { it.content = bytes })
+    }
+
+    private suspend fun readPages(): List<String> = graph.seriesRepository.openChapter(TELEGRAM_SOURCE, "$CLIPS:6").use { open ->
+        open.pages.images.map { page -> disk.read(fileUriPath(page.url).toPath()) { readUtf8() } }
+    }
+
+    @Test fun aComicFileOfAnyChannelIsReadAndLeavesNothing() = signedIn {
+        comic(zipOf("10.jpg" to "ten", "2.jpg" to "two"))
+        val told = mutableListOf<Long>()
+        val opened = graph.seriesRepository.openChapter(TELEGRAM_SOURCE, "$CLIPS:6") { done, _ -> told += done }
+        assertEquals(server.media.single().files.single().size, told.last())
+        val chapter = checkNotNull(fileUriPath(opened.pages.images.first().url).toPath().parent)
+        assertEquals(2, disk.list(chapter).size)
+        opened.close()
+        assertFalse(disk.exists(chapter))
+        assertEquals(listOf("two", "ten"), readPages())
+    }
+
+    @Test fun aDownloadedComicFileIsAChapterThatReadsWithNoAccountAndKeepsItsPlace() = signedIn {
+        comic(zipOf("10.jpg" to "ten", "2.jpg" to "two", "3.jpg" to "three"))
+        val chapter = item(6, ContentType.COMIC)
+        downloads.download(chapter)
+        assertTrue(downloads.runNext())
+        val done = row(6)
+        assertEquals(Triple(DownloadStatus.DONE, 3, 3), Triple(done.status, done.pagesDone, done.pageCount))
+        assertEquals(1, disk.list(folder / "downloads").size)
+        graph.history.recordPageProgress(chapter, 1, 3)
+        telegram.signOut()
+        assertEquals(listOf("two", "three", "ten"), readPages())
+        assertEquals(1, graph.history.resumePage(chapter))
+    }
+
+    @Test fun aComicFileThatIsRefusedFailsAtOnceAndLeavesNothing() = signedIn {
+        comic("no zip at all".encodeToByteArray())
+        downloads.download(item(6, ContentType.COMIC))
+        downloads.runNext()
+        assertEquals(DownloadStatus.FAILED, row(6).status)
+        assertTrue(assertNotNull(row(6).error).startsWith("not a readable comic"))
+        assertEquals(emptyList(), disk.list(folder / "downloads"))
+        assertFailsWith<ComicRejected> { readPages() }
+    }
+
+    @Test fun aComicFileOfAChannelThatForbidsSavingIsReadButNotSaved() = signedIn {
+        comic(zipOf("1.jpg" to "one"), canBeSaved = false)
+        downloads.download(item(6, ContentType.COMIC))
+        downloads.runNext()
+        assertEquals(FORBIDDEN_ERROR, row(6).error)
+        assertEquals(listOf("one"), readPages())
+        assertFalse(graph.seriesRepository.mayKeepPages(TELEGRAM_SOURCE, "$CLIPS:6"))
     }
 
     @Test fun aPauseGoesOnFromTheLastByte() = signedIn {

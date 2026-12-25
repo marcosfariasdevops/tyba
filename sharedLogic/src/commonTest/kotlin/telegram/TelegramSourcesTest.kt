@@ -10,6 +10,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.BuiltInSourceRegistr
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.MaxContentRatingPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.SourceErrorKind
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.files.systemFileSystem
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.unreadFormatOf
 import io.gitlab.marcosfariasdev.tyba.testing.testGraph
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
@@ -93,6 +94,14 @@ class TelegramSourcesTest {
             listOf(ContentType.VIDEO, ContentType.MUSIC, ContentType.VIDEO, ContentType.MUSIC, ContentType.AUDIOBOOK, ContentType.BOOK, ContentType.COMIC, null, null, ContentType.VIDEO),
             items.map { item -> item.type.takeIf { item.unavailable == null } },
         )
+    }
+
+    @Test fun aComicOrAPageFormatTheAppDoesNotReadSaysWhich() = signedIn {
+        server.media = listOf(file(9, "log.CBR"), file(8, "log.cb7"), file(7, "log", "application/pdf"), file(6, "log.rar"), file(5, "log", "application/vnd.comicbook+zip"))
+        val items = uploads()
+        assertEquals(listOf("CBR", "CB7", "PDF", null, null), items.map { item -> item.unavailable?.let(::unreadFormatOf) })
+        assertEquals("", items[3].unavailable)
+        assertEquals(ContentType.COMIC to null, items[4].let { it.type to it.unavailable })
     }
 
     @Test fun whatThePersonSaidTheChannelHoldsDecidesUnclearFiles() = signedIn(harbor.copy(content = TelegramContent.COMICS)) {

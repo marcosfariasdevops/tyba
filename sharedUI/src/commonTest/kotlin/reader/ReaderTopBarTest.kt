@@ -6,10 +6,12 @@ import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.getBoundsInRoot
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.waitUntilExactlyOneExists
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.EntryRef
 import io.gitlab.marcosfariasdev.tyba.extensionapi.PageImage
@@ -19,6 +21,9 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.HttpFetcher
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.HttpResponse
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.parseUnsignedExtension
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.reader.ComicRejected
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.reader.ComicRejection
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.reader.OpenedChapter
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.series.SeriesInfo
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.series.SeriesRepository
 import io.gitlab.marcosfariasdev.tyba.sharedui.PlayerTestHost
@@ -70,9 +75,9 @@ private class NoHeader(real: SeriesRepository) : SeriesRepository by real {
     var pagesGiven = false
         private set
 
-    override suspend fun chapterPages(source: String, itemId: String, forDownload: Boolean): Pages {
+    override suspend fun openChapter(source: String, itemId: String, onProgress: (done: Long, total: Long) -> Unit): OpenedChapter {
         pagesGiven = true
-        return Pages(listOf(PageImage("file:///absent.png")))
+        return OpenedChapter(Pages(listOf(PageImage("file:///absent.png"))))
     }
 
     override suspend fun info(source: String, seriesId: String): SeriesInfo = awaitCancellation()
@@ -141,9 +146,7 @@ class ReaderTopBarTest : UiTest() {
         answer.complete(Unit)
     }
 
-    @Test fun aChapterWhoseWorkIsStillUnknownHasItsBar() = runComposeUiTest(400, 800) {
-        val graph = testGraph()
-        val series = NoHeader(graph.seriesRepository)
+    private fun ComposeUiTest.openChapter(graph: TestGraph, series: SeriesRepository, chapter: PlayItem) {
         setContent {
             PlayerTestHost(graph) { player ->
                 ui = player
@@ -154,8 +157,32 @@ class ReaderTopBarTest : UiTest() {
         }
         runOnIdle {
             ui.readingStartPage = 0
-            ui.reading = PlayItem(SRC, "c1", ContentType.COMIC, "Chapter 1", "https://bar.test/c1", entry = EntryRef("w", "Work", "v1", 1, 1.0))
+            ui.reading = chapter
         }
+    }
+
+    private val chapter = PlayItem(SRC, "c1", ContentType.COMIC, "Chapter 1", "https://bar.test/c1", entry = EntryRef("w", "Work", "v1", 1, 1.0))
+
+    @Test fun aChapterThatComesWholeSaysHowMuchIsHereAndWhyItIsRefused() = runComposeUiTest(400, 800) {
+        val graph = testGraph()
+        val file = object : SeriesRepository by graph.seriesRepository {
+            override suspend fun openChapter(source: String, itemId: String, onProgress: (done: Long, total: Long) -> Unit): OpenedChapter {
+                onProgress(42, 100)
+                answer.await()
+                throw ComicRejected(ComicRejection.EMPTY, "no pages")
+            }
+        }
+        openChapter(graph, file, chapter.copy(entry = null))
+        waitUntilExactlyOneExists(hasText("Getting the chapter, 42%"), 10_000)
+        answer.complete(Unit)
+        waitUntilExactlyOneExists(hasText("This file has no pages"), 10_000)
+        onNodeWithText("Retry").assertDoesNotExist()
+    }
+
+    @Test fun aChapterWhoseWorkIsStillUnknownHasItsBar() = runComposeUiTest(400, 800) {
+        val graph = testGraph()
+        val series = NoHeader(graph.seriesRepository)
+        openChapter(graph, series, chapter)
         waitFor { series.pagesGiven }
         waitForIdle()
         assertFalse(shows("reader-bottom-bar"), "no page is drawn before the work is known")
