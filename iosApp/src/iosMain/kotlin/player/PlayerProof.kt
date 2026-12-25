@@ -53,7 +53,7 @@ internal fun proofScreen(platform: IosPlayerPlatform, url: String): UIViewContro
 
 /**
  * Plays the sound at [url], turns Skip silence and Normalize volume on once it runs, and prints every second what [proofScreen] does and also
- * whether and how long after its load it ended, its length, and the filters libmpv took. Only a debug build has a way here.
+ * whether and how long after its load it ended, its length, and the filters libmpv was given. Only a debug build has a way here.
  */
 internal fun filtersProofScreen(platform: IosPlayerPlatform, url: String): UIViewController {
     check(Platform.isDebugBinary) { "only a debug build plays an address it is given" }

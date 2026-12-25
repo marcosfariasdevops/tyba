@@ -20,6 +20,8 @@ if command -v sha256sum >/dev/null; then sha() { sha256sum "$@"; }; else sha() {
 # why: the stamp is this script's own hash, so a new pin fetches again
 version=$(sha "$0" | cut -d' ' -f1)
 if [ "$(cat "$out/version" 2>/dev/null || true)" = "$version" ]; then exit 0; fi
+# why: a build that stops midway leaves files of two versions
+rm -f "$out/version"
 mkdir -p "$out/include"
 
 fetch() { # <sha256> <url> <file>
@@ -102,7 +104,7 @@ SOURCES
 xcrun nm -arch arm64 "$library" > "$out/filters/symbols"
 awk '/:$/ { inside = /allfilters\.o\)?:$/; next } inside' "$out/filters/symbols" > "$out/filters/allfilters"
 # why: an object that defined more would still be linked for the rest, beside ours
-defined=$(awk 'NF == 3 && $2 ~ /[A-Z]/ { print $3 }' "$out/filters/allfilters" | sort | tr '\n' ' ')
+defined=$(awk 'NF == 3 && $2 ~ /[A-Z]/ { print $3 }' "$out/filters/allfilters" | LC_ALL=C sort | tr '\n' ' ')
 [ "$defined" = "_av_filter_iterate _avfilter_get_by_name " ] || fail "the library's allfilters.o defines $defined"
 listed=$(awk 'NF == 2 && $2 ~ /^_ff_/ { sub("_", "", $2); print "    &" $2 "," }' "$out/filters/allfilters")
 [ -n "$listed" ] || fail "the library's allfilters.o lists no filter"
