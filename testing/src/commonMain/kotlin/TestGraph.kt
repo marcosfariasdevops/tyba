@@ -77,6 +77,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.torrent.torrentModule
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.LoopbackRedirects
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.SocketLoopbackRedirects
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.TrackerLogin
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.TrackerSignIns
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.trackersModule
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.TrackingRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.watch.WatchTogether
@@ -173,6 +174,7 @@ public class TestGraph(public val koin: Koin) {
     public val artwork: ArtworkRepository by lazy { koin.get() }
     public val branding: BrandingCache by lazy { koin.get() }
     public val trackerLogin: TrackerLogin by lazy { koin.get() }
+    public val trackerSignIns: TrackerSignIns by lazy { koin.get() }
     public val deviceSync: SyncService by lazy { koin.get() }
     public val thisDevice: ThisDevice by lazy { koin.get() }
     public val watchTogether: WatchTogether by lazy { koin.get() }

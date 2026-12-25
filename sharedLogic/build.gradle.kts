@@ -1,5 +1,3 @@
-import java.util.Properties
-
 plugins {
     id("tyba.kmp.library")
     id("tyba.kover")
@@ -129,23 +127,6 @@ androidHostTestOnJvmVariants(
 )
 // why: the kotest property tests and the other commonTest classes run on JUnit 5 in both test tasks
 androidHostTestOnJUnitPlatform()
-
-val localProperties = providers.fileContents(layout.settingsDirectory.file("local.properties")).asText.orElse("")
-
-val generateTrackerClientIds = tasks.register<GenerateTrackerClientIds>("generateTrackerClientIds") {
-    outputDir.set(layout.buildDirectory.dir("generated/trackerClientIds/kotlin"))
-    for (key in listOf("anilist.clientId.desktop", "anilist.clientId.android", "mal.clientId.desktop", "mal.clientId.android")) {
-        ids.put(
-            key,
-            providers.gradleProperty(key)
-                .orElse(providers.environmentVariable(key.replace(".clientId.", "_client_id_").uppercase()))
-                .orElse(localProperties.map { text -> Properties().apply { load(text.reader()) }.getProperty(key, "") })
-                .orElse(""),
-        )
-    }
-}
-
-kotlin.sourceSets.named("commonMain") { kotlin.srcDir(generateTrackerClientIds) }
 
 tasks.named<Test>("jvmTest") {
     useJUnitPlatform()

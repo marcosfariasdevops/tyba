@@ -4,12 +4,15 @@ import io.gitlab.marcosfariasdev.tyba.testing.TestThreads
 import kotlinx.coroutines.async
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
+import okio.IOException
 import java.net.HttpURLConnection
 import java.net.InetAddress
+import java.net.ServerSocket
 import java.net.URI
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
@@ -51,6 +54,12 @@ class LoopbackRedirectTest {
         assertTrue(page.contains("location.hash"))
         get(server.port, "/token?access_token=t&expires_in=5")
         assertEquals("http://localhost:${server.port}/callback#access_token=t&expires_in=5", url.await())
+    }
+
+    @Test fun aPortAnotherProgramHoldsOnIpv6IsRefused() {
+        // why: a machine with no IPv6 has nobody to hold it
+        val other = runCatching { ServerSocket(0, 1, InetAddress.getByName("::1")) }.getOrNull() ?: return
+        other.use { assertFailsWith<IOException> { SocketLoopbackRedirects(threads.dispatcher).open(it.localPort) } }
     }
 
     @Test fun aTimeoutReturnsNullAndFreesThePort() = runBlocking {

@@ -65,7 +65,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.torrent.TorrentCovers
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.torrent.TorrentDownloads
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.torrent.TorrentEngine
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.torrent.Torrents
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.TrackerConfig
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.tracking.TrackingRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.views.SavedViewRepository
 import io.gitlab.marcosfariasdev.tyba.sharedui.book.BookReaderViewModel
@@ -190,7 +189,7 @@ internal fun testBookReaderViewModel(graph: TestGraph, item: PlayItem, series: S
 )
 
 /** Settings' ViewModel over [graph], as Koin builds it at the destination (docs/ui.md); a test hands its pages [SettingsViewModel.model]. */
-internal fun testSettingsViewModel(graph: TestGraph, levels: Levels = VideoDim(), trackers: TrackerConfig = TrackerConfig(emptyMap(), loopback = false)): SettingsViewModel = SettingsViewModel(
+internal fun testSettingsViewModel(graph: TestGraph, levels: Levels = VideoDim()): SettingsViewModel = SettingsViewModel(
     prefs = graph.prefs,
     feed = graph.feed,
     streams = graph.streams,
@@ -203,12 +202,11 @@ internal fun testSettingsViewModel(graph: TestGraph, levels: Levels = VideoDim()
     extensions = graph.extensions,
     history = graph.history,
     tunnel = graph.tunnelControl,
-    trackerLogin = graph.trackerLogin,
     device = graph.device,
     networkPreferences = graph.networkPreferences,
     tunnelProviders = TunnelProviders(graph.prefs, graph.http, graph.clock, graph.network.outsideTunnelHttp),
     lockSecrets = graph.lockSecrets,
-    trackers = trackers,
+    trackerSignIns = graph.trackerSignIns,
     downloads = fixtureOf(graph).downloads,
     books = graph.localBooks,
     platform = TestPlatform(fixtureOf(graph).engine, levels),
@@ -219,7 +217,7 @@ internal fun testSettingsViewModel(graph: TestGraph, levels: Levels = VideoDim()
 )
 
 /** The pages' [SettingsModel] over [graph]. */
-internal fun testSettingsModel(graph: TestGraph, levels: Levels = VideoDim(), trackers: TrackerConfig = TrackerConfig(emptyMap(), loopback = false)): SettingsModel = testSettingsViewModel(graph, levels, trackers).model
+internal fun testSettingsModel(graph: TestGraph, levels: Levels = VideoDim()): SettingsModel = testSettingsViewModel(graph, levels).model
 
 /** The comic reader's ViewModel over [graph] for [chapter] opened on [startPage], as Koin builds it for the reader (docs/ui.md). */
 internal fun testReaderViewModel(graph: TestGraph, chapter: PlayItem, startPage: Int? = null, series: SeriesRepository = graph.seriesRepository): ReaderViewModel = ReaderViewModel(
@@ -302,11 +300,11 @@ internal fun testAppModule(graph: TestGraph, player: PlayerUi, defaultDispatcher
     single<BackupRepository> { graph.backup }
     single { graph.gatekeeper }
     single { graph.tunnelControl }
-    single { graph.trackerLogin }
     single { graph.get<Torrents>() }
     single { graph.get<AddedTorrents>() }
     single { graph.get<TorrentDownloads>() }
     single { graph.get<TorrentCovers>() }
+    single { graph.trackerSignIns }
     single { graph.device }
     single<() -> Long>(Clock) { graph.clock }
     single<GroupRepository> { graph.groups }
@@ -346,7 +344,6 @@ internal fun testAppModule(graph: TestGraph, player: PlayerUi, defaultDispatcher
     single { graph.startup }
     single { graph.linkResolver }
     single { graph.titles }
-    single { TrackerConfig(emptyMap(), loopback = false) }
 }
 
 /** [App] on an isolated Koin graph of [graph] and [player], so tests never share the global one; each of [pairLinks] arrives as a link the platform opened. */

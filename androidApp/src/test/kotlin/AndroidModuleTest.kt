@@ -22,11 +22,10 @@ class AndroidModuleTest {
     fun thePlatformModuleCompletesTheSharedOnes() {
         module { includes(listOf(androidModule) + sharedLogicModules + uiModule) }.verify(
             // why: the plain values the definitions supply themselves, not from the graph: the HttpClient's engine (AppNetwork.httpClient
-            // picks it) and TrackerConfig's clients (from the build's ids) and loopback (the literal false), and Torrents' file system. AndroidPlayerPlatform's
-            // and AndroidStart's constructors are internal, which verify() does not check;
+            // picks it) and Torrents' file system. AndroidPlayerPlatform's and AndroidStart's constructors are internal, which verify() does not check;
             // DownloadManager, PlayerController and PlayerUi take only graph types, the interface definitions have no constructor, and parameters with defaults are skipped.
             // uiParameterTypes are what the shared destinations pass to Koin.
-            extraTypes = listOf(HttpClientEngine::class, Map::class, Boolean::class, FileSystem::class) + uiParameterTypes,
+            extraTypes = listOf(HttpClientEngine::class, FileSystem::class) + uiParameterTypes,
         )
     }
 

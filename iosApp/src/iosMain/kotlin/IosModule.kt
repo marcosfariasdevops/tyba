@@ -21,7 +21,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncHost
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncSockets
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.IosLoopbackRedirects
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.LoopbackRedirects
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.TrackerConfig
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.PlayerPlatform
 import kotlinx.coroutines.CoroutineScope
 import okio.Path
@@ -54,13 +53,11 @@ internal fun iosModule(scope: CoroutineScope, network: NetworkEngine.Factory, ap
     single<Path>(BooksDir) { dataDir() / "books" }
     single<SyncHost> { iosSyncHost(appVersion) }
     single<SyncSockets> { IosSyncSockets() }
-    single<LoopbackRedirects> { IosLoopbackRedirects() }
+    single<LoopbackRedirects> { IosLoopbackRedirects(::showSignIn) }
     single<NetworkEngine.Factory> { network }
     single<LoopbackProxies> { IosLoopbackProxies() }
     single<Tunnel> { IosTunnel }
     single { IosPlayerPlatform(scope, get(), get()) } bind PlayerPlatform::class
     single<PlayerEngine> { get<IosPlayerPlatform>().engine }
     single<DownloadHost> { IosDownloadHost(dataDir(), get()) }
-    // why: a tracker sign-in needs a client of its own for an iOS redirect, and none is registered
-    single { TrackerConfig(emptyMap(), loopback = false) }
 }

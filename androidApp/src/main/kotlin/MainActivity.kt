@@ -32,7 +32,6 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.awake
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefStore
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncHost
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncReachablePref
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.TrackerLogin
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.updates.NewUploadsPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.watch.ActiveWatch
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.watch.WatchTogether
@@ -151,11 +150,6 @@ class MainActivity : FragmentActivity() {
             val watch = get<WatchTogether>()
             WatchSessionService.creatorForEndRequest(intent.identifier, watch)?.let { watchEnd.value = it }
             intent.identifier = null
-            return
-        }
-        intent?.data?.takeIf { it.scheme == "tyba" && (it.host == "anilist-auth" || it.host == "mal-auth") }?.let { uri ->
-            lifecycleScope.launch { get<TrackerLogin>().complete(uri.toString()) }
-            intent.data = null
             return
         }
         intent?.data?.takeIf { it.scheme == "tyba" && it.host == "pair" }?.let { uri ->

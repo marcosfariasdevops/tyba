@@ -17,6 +17,9 @@
     <string name="watch_session_title">Assistir juntos</string>
     <string name="watch_session_text">Uma sessão está aberta</string>
     <string name="watch_session_leave">Sair</string>
+    <string name="sign_in_channel">Login nos rastreadores</string>
+    <string name="sign_in_title">Aguardando o seu login</string>
+    <string name="sign_in_text">Conclua no navegador e volte ao Tyba</string>
     <plurals name="download_notification_title">
         <item quantity="one">Baixando %1$d item</item>
         <item quantity="many">Baixando %1$d de itens</item>

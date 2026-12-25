@@ -29,6 +29,10 @@ private struct ComposeScreen: UIViewControllerRepresentable {
         if let flag = arguments.firstIndex(of: "-proof-sync"), flag + 2 < arguments.count {
             return MainViewControllerKt.SyncProofViewController(silent: arguments[flag + 1], java: arguments[flag + 2])
         }
+        // why: and for what protects the user's data and accounts: -proof-accounts
+        if arguments.contains("-proof-accounts") {
+            return MainViewControllerKt.AccountsProofViewController()
+        }
         #endif
         return MainViewControllerKt.MainViewController()
     }

@@ -63,15 +63,6 @@
                 <category android:name="android.intent.category.BROWSABLE" />
                 <data android:scheme="tyba" android:host="watch" />
             </intent-filter>
-            <!-- why: ADR 0005, AniList and MyAnimeList send the browser back to tyba://anilist-auth and tyba://mal-auth after the sign-in -->
-            <intent-filter>
-                <action android:name="android.intent.action.VIEW" />
-                <category android:name="android.intent.category.DEFAULT" />
-                <category android:name="android.intent.category.BROWSABLE" />
-                <data android:scheme="tyba" />
-                <data android:host="anilist-auth" />
-                <data android:host="mal-auth" />
-            </intent-filter>
             <!-- why: docs/torrents.md, a magnet link or a .torrent file from another app fills in Add torrent; nothing is added until the user says so -->
             <intent-filter>
                 <action android:name="android.intent.action.VIEW" />
@@ -126,6 +117,11 @@
             android:exported="false"
             android:foregroundServiceType="connectedDevice" />
         <receiver android:name=".download.StopSharingReceiver" android:exported="false" />
+        <!-- why: ADR 0005, a tracker sends the browser back to this app's loopback socket, which has to answer from the background -->
+        <service
+            android:name=".trackers.SignInService"
+            android:exported="false"
+            android:foregroundServiceType="shortService" />
         <receiver android:name=".reach.BootReceiver" android:exported="true">
             <intent-filter>
                 <action android:name="android.intent.action.BOOT_COMPLETED" />
