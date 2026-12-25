@@ -1,6 +1,7 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.channels
 
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.launch
@@ -54,14 +55,17 @@ class ChannelAdsTest {
         assertSame(asked.last(), ads.ad.value)
     }
 
-    @Test fun anAdThatWasSeenStaysWhereItIs() = runTest {
+    @Test fun anAdThatWasSeenIsAskedForAgainToo() = runTest {
         val ads = ads()
         show(ads)
         ads.onSeen(asked.single())
         now += AD_FRESH_MILLIS
         ads.arrive()
         runCurrent()
-        assertEquals(1, asked.size)
+        assertEquals(2, asked.size)
+        ads.onSeen(asked.last())
+        runCurrent()
+        assertEquals(listOf("seen"), asked.last().told)
     }
 
     @Test fun itsServiceHearsOnceThatItWasSeen() = runTest {
@@ -94,6 +98,18 @@ class ChannelAdsTest {
         assertEquals(AdReport.Done, ads.report(ad, ask.options.single()))
         runCurrent()
         assertNull(ads.ad.value)
+        now += AD_FRESH_MILLIS
+        ads.arrive()
+        runCurrent()
+        assertSame<Ad?>(asked.last(), ads.ad.value, "the next one is another")
+    }
+
+    @Test fun aReportThatIsNeverAnsweredFails() = runTest {
+        val ads = ads()
+        val silent = object : Ad by FakeAd() {
+            override suspend fun report(option: AdReportOption?): AdReport = awaitCancellation()
+        }
+        assertNull(ads.report(silent, null))
     }
 
     @Test fun aSourceWithoutAdsHasNone() = runTest {

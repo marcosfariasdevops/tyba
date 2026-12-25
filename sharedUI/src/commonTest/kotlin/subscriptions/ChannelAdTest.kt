@@ -12,6 +12,7 @@ import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasScrollToNodeAction
+import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -20,6 +21,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.pressKey
 import androidx.compose.ui.test.waitUntilAtLeastOneExists
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentRating
@@ -54,6 +56,7 @@ import kotlinx.coroutines.flow.flowOf
 import okio.IOException
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertNull
 
 private const val SOURCE = "@own"
 private const val FIRST_MESSAGE = "This is the first message of the channel"
@@ -214,5 +217,18 @@ class ChannelAdTest : UiTest() {
         waitForIdle()
         onNodeWithText("Shown by Telegram").assertExists()
         assertEquals(listOf("seen"), ad.told)
+    }
+
+    @Test fun aSearchHasNoneNorHasTheViewerOpenedFromIt() = runComposeUiTest(420, 1400) {
+        val ad = FakeAd()
+        open(ad, posts = 2)
+        onNodeWithTag("ad").assertExists()
+        onNodeWithContentDescription("Search this channel").performClick()
+        onNode(hasSetTextAction()).performTextInput("Picture 1")
+        waitForIdle()
+        onNodeWithTag("ad").assertDoesNotExist()
+        onNodeWithContentDescription("Picture 1", substring = true).performClick()
+        waitUntilAtLeastOneExists(hasTestTag("media-viewer"), 10_000)
+        assertNull(player.viewing?.ads)
     }
 }
