@@ -377,7 +377,7 @@ internal class DownloadBridge(client: OkHttpClient, private val headersFor: (Str
         if (!whole) return null
         val isGzip = response.header("Content-Encoding").equals("gzip", ignoreCase = true)
         fun text(source: BufferedSource) = if (isGzip) SafeSource(GzipSource(source)).buffer() else source
-        return if (isManifest(text(body.peek())) { if (isGzip) arrivals.failed(response.request.url.toString(), "sent damaged gzip") }) readManifest(text(body)) else null
+        return if (isManifest(text(body.peek())) { if (isGzip) arrivals.failed(response.request.url.toString(), "sent broken or damaged gzip") }) readManifest(text(body)) else null
     }
 
     private fun isManifest(source: BufferedSource, damaged: () -> Unit): Boolean = try {

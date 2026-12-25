@@ -29,6 +29,9 @@ private class Track(
     /** Whether FFmpeg asked for more of it once it had chosen its streams. */
     var isSaved = false
 
+    /** Whether a segment of it came since a track last turned out to end early. */
+    var wentOn = false
+
     /** What it lacks for sure. */
     var loss: IOException? = null
 
@@ -75,7 +78,7 @@ public class Arrivals(private val resolve: (base: String, reference: String) -> 
     private val givenUp = mutableSetOf<String>()
     private val redirects = mutableMapOf<String, String>()
     private val listed = mutableMapOf<String, Listed>()
-    private val dash = mutableMapOf<String, DashSegments>()
+    private val dash = mutableMapOf<Triple<String, Int?, Boolean>, DashSegments>()
     private val tracks = mutableMapOf<String, Track>()
     private var counted = false
     private var saving = false
@@ -101,8 +104,9 @@ public class Arrivals(private val resolve: (base: String, reference: String) -> 
     /** What the file lacks, to call when FFmpeg has ended well. */
     public fun finish(): IOException? = lock.withLock {
         val short = tracks.values.filter { it.end != null && (it.isSaved || it.isRead) }
-        // why: with no track that goes on to the end, the media itself may be cut off
-        val isWhole = tracks.values.any { it.end == null && (it.isSaved || (it.size != null && it.isRead)) }
+        // why: with no track that goes on to the end, the media itself may be cut off. A short download may be over before FFmpeg says that it
+        // chose, and a track of a segment or two, such as subtitles, is at its end from the start
+        val isWhole = tracks.values.any { it.end == null && (it.size == null || it.size > MAX_SEGMENTS_PAST_THE_END) && (it.isSaved || (it.size != null && it.isRead && it.wentOn)) }
         if (firstLoss == null && !isWhole) firstLoss = short.firstOrNull()?.end
         firstLoss
     }
@@ -119,7 +123,7 @@ public class Arrivals(private val resolve: (base: String, reference: String) -> 
             // why: FFmpeg reads the manifest again to save, and its addresses may have changed since. A playlist that goes on has no end to ask for
             saving && url in variants && "#EXT-X-ENDLIST" in manifest -> list(url, manifest)
 
-            saving && "<MPD" in manifest -> dashSegments(manifest).forEach { dash[it.template] = it }
+            saving && "<MPD" in manifest -> dashSegments(manifest).forEach { dash[Triple(it.template, it.size, it.counted)] = it }
         }
     }
 
@@ -140,6 +144,7 @@ public class Arrivals(private val resolve: (base: String, reference: String) -> 
             redirects[redirect] = redirects[url] ?: url
         } else if (saving) {
             val (track, address) = find(url) ?: return@withLock
+            track.wentOn = true
             if (!track.came(address)) track.loss = track.loss ?: loss(url, "left out a segment")
             judge(track)
         }
@@ -155,9 +160,16 @@ public class Arrivals(private val resolve: (base: String, reference: String) -> 
         val (track, address) = (if (saving) find(url) else null) ?: return lose(url, why)
         when {
             track.isPastTheEnd(address) -> Unit
+
             status == null || !track.counted -> track.loss = track.loss ?: loss(url, why)
+
             track.lacks(address) <= MAX_SEGMENTS_PAST_THE_END -> Unit
-            tracksEndApart && status in NOT_THERE -> track.end = track.end ?: loss(url, why)
+
+            tracksEndApart && status in NOT_THERE -> if (track.end == null) {
+                track.end = loss(url, why)
+                tracks.values.forEach { it.wentOn = false }
+            }
+
             else -> track.loss = track.loss ?: loss(url, why)
         }
         judge(track)
