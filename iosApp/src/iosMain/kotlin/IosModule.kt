@@ -53,7 +53,7 @@ internal fun iosModule(scope: CoroutineScope, network: NetworkEngine.Factory, ap
     single<Path>(BooksDir) { dataDir() / "books" }
     single<SyncHost> { iosSyncHost(appVersion) }
     single<SyncSockets> { IosSyncSockets() }
-    single<LoopbackRedirects> { IosLoopbackRedirects(::showSignIn) }
+    single<LoopbackRedirects> { IosLoopbackRedirects { page, onClosed -> showSignIn(page, onClosed = onClosed) } }
     single<NetworkEngine.Factory> { network }
     single<LoopbackProxies> { IosLoopbackProxies() }
     single { iosTunnel(appWireGuard, get()) } bind Tunnel::class
