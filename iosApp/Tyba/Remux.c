@@ -27,9 +27,11 @@ typedef struct {
     unsigned stops;
     /// How FFmpeg opens an address by itself.
     int (*open)(AVFormatContext *format, AVIOContext **io, const char *url, int flags, AVDictionary **options);
+    /// How FFmpeg closes it.
+    int (*close)(AVFormatContext *format, AVIOContext *io);
     /// How many addresses of the manifest were answered with an error since the copy began.
     int missing;
-    /// Why the proxy could not be asked for one, which nothing on its side can tell.
+    /// Why the proxy could not be asked for one, or what broke off its answer, which nothing on its side can tell.
     int cut;
 } Work;
 
@@ -66,8 +68,8 @@ static int stops(void *context) {
     Work *work = context;
     if (!work->cut && may_go_on(work)) return 0;
     // why: FFmpeg 9 reads an empty packet of a DASH manifest over and over for as long as this says stop; let through once in a while, it
-    // comes back to the copy, which ends there
-    return ++work->stops % 64 != 0;
+    // comes back to the copy, which ends there. The number is a prime, or it could be the same question of every round that gets through
+    return ++work->stops % 61 != 0;
 }
 
 /// Whether `result` is an answer of a server, passed on by the proxy.
@@ -84,11 +86,20 @@ static bool is_answer(int result) {
 static int open_part(AVFormatContext *format, AVIOContext **io, const char *url, int flags, AVDictionary **options) {
     Work *work = format->opaque;
     int result = work->open(format, io, url, flags, options);
-    if (result < 0 && result != AVERROR_EXIT && work->output && work->output->pb) {
-        if (is_answer(result)) work->missing++;
-        else if (!work->cut) work->cut = result == AVERROR_EOF ? AVERROR(EIO) : result;
+    if (result >= 0 || result == AVERROR_EXIT) return result;
+    if (!is_answer(result)) {
+        if (!work->cut) work->cut = result == AVERROR_EOF ? AVERROR(EIO) : result;
+    } else if (work->output && work->output->pb) {
+        work->missing++;
     }
     return result;
+}
+
+/// Closes such an address. FFmpeg takes a connection that breaks off for the end of the part, so the reason is kept here.
+static int close_part(AVFormatContext *format, AVIOContext *io) {
+    Work *work = format->opaque;
+    if (io && io->error < 0 && io->error != AVERROR_EXIT && !work->cut) work->cut = io->error;
+    return work->close(format, io);
 }
 
 typedef struct {
@@ -115,11 +126,15 @@ static int open_input(Input *input, const char *url, const Option *wanted, size_
         work->open = input->format->io_open;
         input->format->opaque = work;
         input->format->io_open = open_part;
+        work->close = input->format->io_close2;
+        input->format->io_close2 = close_part;
         // why: a failure frees the context and leaves null
         result = avformat_open_input(&input->format, url, NULL, &options);
     }
     av_dict_free(&options);
-    return result < 0 ? result : avformat_find_stream_info(input->format, NULL);
+    if (result >= 0) result = avformat_find_stream_info(input->format, NULL);
+    // why: told to stop because of it, FFmpeg gives another reason, or none
+    return work->cut ? work->cut : result;
 }
 
 static int open_file(Input *input, const char *path, Work *work) {
