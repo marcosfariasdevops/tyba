@@ -4,6 +4,7 @@ package io.gitlab.marcosfariasdev.tyba.ios
 
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.DownloadEntry
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.DownloadManager
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.HandOver
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.OffScreenDownloads
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.OffScreenTime
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.PlayerController
@@ -33,9 +34,9 @@ import platform.darwin.dispatch_get_main_queue
 private const val PROCESSING = "io.gitlab.marcosfariasdev.tyba.processing"
 private const val MILLIS = 1_000
 
-/** True while the app leaves the screen or is off it and nothing keeps it running, so its own requests soon stop. */
-// why: true before the app is off the screen, since iOS puts off a background transfer that an app asks for from there
-internal val away = MutableStateFlow(false)
+/** What the downloads hand to iOS now. */
+// why: it begins before the app is off the screen, since iOS puts off a background transfer that an app asks for from there
+internal val handOver = MutableStateFlow(HandOver.NOTHING)
 
 /** True in the time that [PROCESSING] gives. */
 private val atWork = MutableStateFlow(false)
@@ -76,7 +77,15 @@ internal fun CoroutineScope.keepDownloading(koin: Koin, needed: Flow<Boolean>) {
     val leaving = MutableStateFlow(UIApplication.sharedApplication.applicationState != UIApplicationState.UIApplicationStateActive)
     onEvery(UIApplicationWillResignActiveNotification) { leaving.value = true }
     onEvery(UIApplicationDidBecomeActiveNotification) { leaving.value = false }
-    launch { combine(leaving, koin.get<PlayerController>().engine.state, atWork) { left, player, working -> left && !player.playing && !working }.collect { away.value = it } }
+    launch {
+        combine(leaving, koin.get<PlayerController>().engine.state, atWork, offScreen.ending) { left, player, working, ending ->
+            when {
+                ending -> HandOver.ALL
+                left && !player.playing && !working -> HandOver.BEGUN
+                else -> HandOver.NOTHING
+            }
+        }.collect { handOver.value = it }
+    }
     launch { offScreen.run(needed, ::askForWork) }
 }
 

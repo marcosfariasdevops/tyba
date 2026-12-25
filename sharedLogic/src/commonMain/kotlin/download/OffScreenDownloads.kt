@@ -7,6 +7,8 @@ import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -16,7 +18,10 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.withContext
 
 /** What is left of the time off the screen when the downloads stop, for a clean end. */
-private const val STOP_MILLIS = 7_000L
+private const val STOP_MILLIS = 8_000L
+
+/** How long the downloads have to hand over to the system what it may go on with. */
+private const val HAND_OVER_MILLIS = 1_000L
 private const val LOOK_EVERY_MILLIS = 1_000L
 
 /** The part of the download queue that a platform which suspends the app needs. */
@@ -51,6 +56,11 @@ public class OffScreenDownloads(private val queue: DownloadQueue, private val ti
     /** True while nothing here keeps the app from being suspended. */
     private val settled = MutableStateFlow(true)
 
+    private val _ending = MutableStateFlow(false)
+
+    /** True shortly before the queue stops, and for as long as it is stopped. */
+    public val ending: StateFlow<Boolean> = _ending.asStateFlow()
+
     /** The system let the app run for a moment, off the screen. */
     public fun woken(): Unit = wakes.update { it + 1 }
 
@@ -72,6 +82,7 @@ public class OffScreenDownloads(private val queue: DownloadQueue, private val ti
         combine(needed.distinctUntilChanged(), working, wakes, ::Now).collectLatest { now ->
             if (now.needed || now.working) {
                 worked = now.working
+                _ending.value = false
                 queue.goOn()
                 settled.value = now.needed
                 return@collectLatest
@@ -83,9 +94,12 @@ public class OffScreenDownloads(private val queue: DownloadQueue, private val ti
             val sleep = time.stayAwake()
             try {
                 if (!stopNow) {
+                    _ending.value = false
                     queue.goOn()
                     while (queue.pending().first() && time.leftMillis() > STOP_MILLIS) delay(LOOK_EVERY_MILLIS)
                 }
+                _ending.value = true
+                if (queue.pending().first()) delay(HAND_OVER_MILLIS)
                 // why: an app that comes back while this runs goes on from the end of it, not from half of it
                 withContext(NonCancellable) { queue.hold() }
                 if (queue.pending().first()) onHeld()

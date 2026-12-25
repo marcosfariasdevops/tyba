@@ -31,6 +31,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.shell.appVersion
 import io.gitlab.marcosfariasdev.tyba.sharedui.uiModule
 import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.async
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -55,6 +56,7 @@ import platform.Network.nw_path_uses_interface_type
 import platform.UIKit.UIApplication
 import platform.UIKit.UIApplicationDidBecomeActiveNotification
 import platform.UIKit.UIApplicationDidEnterBackgroundNotification
+import platform.UIKit.UIApplicationState
 import platform.UIKit.UIApplicationWillEnterForegroundNotification
 import platform.UIKit.UIBackgroundTaskInvalid
 import platform.UIKit.UIDevice
@@ -71,12 +73,8 @@ private var network: NetworkEngine.Factory = DarwinNetworkEngine
 private val started = lazy(::start)
 private val lock: AppLock by started
 
-private var startedOffScreen = false
-
 /** Starts what the app does beside its screen, when iOS starts it for its downloads alone. */
 internal fun startOffScreen() {
-    if (started.isInitialized()) return
-    startedOffScreen = true
     started.value
 }
 
@@ -155,7 +153,9 @@ private fun start(): AppLock {
     val cover = SnapshotCover(scope)
     val player = koin.get<IosPlayerPlatform>()
     PlaybackSession(controller, player, scope).start(koin.get(), koin.get())
-    syncHost.onScreen.value = !startedOffScreen
+    // why: iOS may start the app, and even ask for its screen, for its downloads alone
+    syncHost.onScreen.value = UIApplication.sharedApplication.applicationState != UIApplicationState.UIApplicationStateBackground
+    if (!syncHost.onScreen.value) player.away()
     onEvery(UIApplicationDidEnterBackgroundNotification) {
         player.away()
         appLock.away()
@@ -169,11 +169,14 @@ private fun start(): AppLock {
         syncHost.onScreen.value = true
     }
     // why: a start off the screen may be followed by the first screen with no return from the background
-    onEvery(UIApplicationDidBecomeActiveNotification) { syncHost.onScreen.value = true }
+    onEvery(UIApplicationDidBecomeActiveNotification) {
+        if (!syncHost.onScreen.value) player.back()
+        syncHost.onScreen.value = true
+    }
     val needed = combine(syncHost.onScreen, controller.engine.state) { onScreen, state -> onScreen || state.playing }
     scope.launch { OffScreenSync(syncHost, koin.get(), koin.get()).run(needed) { stayAwake("sync") } }
-    scope.keepDownloading(koin.get(), needed)
-    scope.launch { koin.get<DownloadManager>().downloads().finished().collect { if (!syncHost.onScreen.value) notifyDownloaded(it) } }
+    scope.keepDownloading(koin, needed)
+    scope.launch { syncHost.onScreen.collectLatest { shown -> if (!shown) koin.get<DownloadManager>().downloads().finished().collect { notifyDownloaded(it) } } }
     return appLock
 }
 

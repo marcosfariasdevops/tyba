@@ -9,6 +9,7 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.selects.select
+import okio.IOException
 import okio.Path
 import okio.buffer
 import okio.use
@@ -24,13 +25,26 @@ private val HEADERS_ANY_SITE_MAY_SEE = setOf("user-agent", "referer", "origin", 
 /** A file at [url] whose first bytes are in [part]; [headers] are all it needs. [unmeteredOnly] keeps it off mobile data. */
 public data class RestOfFile(val url: String, val headers: Map<String, String>, val part: Path, val unmeteredOnly: Boolean)
 
+/** Which of its requests the app hands to the system. */
+// why: iOS puts off what an app asks for while it is off the screen, so what begins there stays with the app for as long as it may run
+public enum class HandOver {
+    /** The app is on the screen, or runs for long enough. */
+    NOTHING,
+
+    /** The app leaves the screen: what had begun before. */
+    BEGUN,
+
+    /** The app stops at any moment. */
+    ALL,
+}
+
 /**
  * Downloads that a process of the system's makes, which go on while the app is suspended (iOS). They connect directly and follow redirects by
  * themselves, so they get only what may take that way: never a file that goes through a relay, a proxy, a tunnel or the app's own DNS.
  */
 public interface SystemDownloads {
-    /** True while the app is off the screen, where its own requests soon stop, and the app's route is direct. */
-    public val wanted: StateFlow<Boolean>
+    /** What the app should hand over now: nothing while its route is not direct. */
+    public val wanted: StateFlow<HandOver>
 
     /** True while the system fetches a file of the download that [base] names. */
     public fun isFetching(base: String): Boolean
@@ -43,14 +57,23 @@ public interface SystemDownloads {
 
     /** Stops what the system fetches into [part]. */
     public suspend fun stop(part: Path)
+
+    /** Stops what the system fetches for the download that [base] names. */
+    public suspend fun stopAll(base: String)
 }
 
-/** Fetches whole files with [http], and hands them to [system] while the app is off the screen. [direct]: no relay is in between. */
-internal class FileFetch(private val http: HttpClient, private val system: SystemDownloads? = null, private val direct: Boolean = true, private val unmeteredOnly: Boolean = false) {
+/** Fetches whole files with [http], and hands them to [system] while the app is off the screen. [relayed]: [http] goes through a relay. [isDirect]: the route now has none. */
+internal class FileFetch(
+    private val http: HttpClient,
+    private val system: SystemDownloads? = null,
+    private val relayed: Boolean = false,
+    private val unmeteredOnly: Boolean = false,
+    private val isDirect: suspend () -> Boolean = { true },
+) {
     /** [fetchTo], which goes on in the system's own process while the app is off the screen, when the file may. */
     suspend fun to(part: Path, url: String, headers: Map<String, String>, onProgress: (done: Long, total: Long?) -> Unit): Long {
         val system = system ?: return fetchTo(http, url, headers, part, onProgress = onProgress)
-        if (!direct) {
+        if (relayed) {
             system.stop(part)
             return fetchTo(http, url, headers, part, onProgress = onProgress)
         }
@@ -58,18 +81,24 @@ internal class FileFetch(private val http: HttpClient, private val system: Syste
         while (true) {
             val (length, rest) = untilWanted(system, part, url, headers, onProgress)
             if (length != null) return length
+            // why: the route may have changed since the download began, and [http] does not follow it
+            if (!isDirect()) throw IOException("The route changed")
             if (rest != null && system.fetch(rest, onProgress)) return part.size()
+            if (!isDirect()) throw IOException("The route changed")
         }
     }
 
     /** The length of the file once it is whole; or what the system has to fetch, when it is [SystemDownloads.wanted] first. */
     private suspend fun untilWanted(system: SystemDownloads, part: Path, url: String, headers: Map<String, String>, onProgress: (Long, Long?) -> Unit): Pair<Long?, RestOfFile?> = coroutineScope {
         val rest = CompletableDeferred<RestOfFile>()
+        val atStart = system.wanted.value
         val own = async {
             fetchTo(http, url, headers, part, onAnswer = { address, total -> if (total != null) restOf(address, headers, part)?.let(rest::complete) }, onProgress = onProgress)
         }
         val leave = async {
-            rest.await().also { system.wanted.first { it } }
+            rest.await().also {
+                if (atStart == HandOver.NOTHING || system.wanted.first { it != atStart || it == HandOver.ALL } == HandOver.NOTHING) system.wanted.first { it != HandOver.NOTHING }
+            }
         }
         select {
             own.onAwait { length ->
@@ -107,7 +136,7 @@ internal fun putRest(part: Path, fetched: Path, answer: RestAnswer): Boolean {
     return when (answer.status) {
         PARTIAL_CONTENT -> {
             val (from, size) = answer.contentRange?.trim()?.let(CONTENT_RANGE::matchEntire)?.destructured ?: return false
-            if (from.toLong() != answer.from || size.toLong() != total || part.size() != answer.from || fetched.size() != total - answer.from) return false
+            if (from.toLongOrNull() != answer.from || size.toLongOrNull() != total || part.size() != answer.from || fetched.size() != total - answer.from) return false
             fetched.openSource().use { source -> part.openSink(append = true).buffer().use { it.writeAll(source) } }
             true
         }
