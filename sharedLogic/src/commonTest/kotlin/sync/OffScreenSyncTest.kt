@@ -21,6 +21,8 @@ import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import kotlin.time.Duration.Companion.seconds
+import kotlin.time.TimeSource
 
 private const val GRACE_MILLIS = 200L
 
@@ -173,6 +175,27 @@ class OffScreenSyncTest {
         delay(300)
         assertNotNull(phone.port.value)
         assertTrue(phone.library.syncHost.deviceSyncAllowed.value)
+    }
+
+    // why: iOS starts the app for the work alone, so the grace runs beside it
+    @Test fun workLongerThanTheGraceKeepsSyncUp() = phone { phone ->
+        phone.needed.value = false
+        withTimeout(10_000) { phone.awake.first { it } }
+        phone.sync.during {
+            withTimeout(10_000) { phone.port.first { it != null } }
+            withTimeout(10_000) { phone.awake.first { !it } }
+            delay(300)
+            assertNotNull(phone.port.value)
+        }
+        assertNull(phone.port.value)
+    }
+
+    @Test fun nothingWaitsForAClosingThatNobodyElseDoes() = phone { phone ->
+        withTimeout(10_000) { phone.port.first { it != null } }
+        phone.leaves()
+        var done = TimeSource.Monotonic.markNow()
+        phone.sync.during { done = TimeSource.Monotonic.markNow() }
+        assertTrue(done.elapsedNow() < 2.seconds, "closing took ${done.elapsedNow()}")
     }
 
     @Test fun nothingStartsWhereSyncIsOff() = phone(syncOn = false) { phone ->

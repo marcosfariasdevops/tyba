@@ -52,6 +52,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.testGraph
 import io.gitlab.marcosfariasdev.tyba.sharedui.testShell
 import io.gitlab.marcosfariasdev.tyba.sharedui.updates.LocalSystemChecks
 import io.gitlab.marcosfariasdev.tyba.sharedui.updates.SystemChecks
+import io.gitlab.marcosfariasdev.tyba.sharedui.updates.SystemRefresh
 import io.gitlab.marcosfariasdev.tyba.testing.TestGraph
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -88,7 +89,7 @@ class BackgroundRefreshSettingsTest : UiTest() {
     private class Ios : SystemChecks {
         var opened = 0
         override val notificationsAllowed = MutableStateFlow(true)
-        override val refreshAllowed = MutableStateFlow(true)
+        override val refresh = MutableStateFlow(SystemRefresh.ALLOWED)
         override fun openSettings() {
             opened++
         }
@@ -200,20 +201,24 @@ class BackgroundRefreshSettingsTest : UiTest() {
         assertEquals(1, ios.opened)
         runOnIdle {
             ios.notificationsAllowed.value = true
-            ios.refreshAllowed.value = false
+            ios.refresh.value = SystemRefresh.OFF
         }
         waitForIdle()
         onNodeWithText(s(Res.string.refresh_ios_decides)).assertDoesNotExist()
         onNodeWithText(s(Res.string.refresh_ios_off)).assertExists()
         onNodeWithTag("system-checks-open", useUnmergedTree = true).performScrollTo().performClick()
         assertEquals(2, ios.opened)
+        runOnIdle { ios.refresh.value = SystemRefresh.UNAVAILABLE }
+        waitForIdle()
+        onNodeWithText(s(Res.string.refresh_ios_off)).assertExists()
+        onNodeWithTag("system-checks-open", useUnmergedTree = true).assertDoesNotExist()
     }
 
     @Test
     fun iosHasNothingToSayAboutWhatIsOff() = runComposeUiTest {
         val ios = Ios().apply {
             notificationsAllowed.value = false
-            refreshAllowed.value = false
+            refresh.value = SystemRefresh.OFF
         }
         show(graphWith(NewUploadsPref to false, BackgroundRefreshPref to false), checks = ios)
         listOf(Res.string.notify_ios_blocked, Res.string.refresh_ios_decides, Res.string.refresh_ios_off).forEach { onNodeWithText(s(it)).assertDoesNotExist() }
