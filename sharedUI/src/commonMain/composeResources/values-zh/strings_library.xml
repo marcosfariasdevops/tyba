@@ -1,0 +1,23 @@
+<resources>
+    <string name="library_part_songs">歌曲</string>
+    <string name="library_part_albums">专辑</string>
+    <string name="library_part_artists">艺人</string>
+    <string name="library_part_channels">频道</string>
+    <string name="library_part_downloaded">已下载</string>
+    <string name="library_part_recent">最近播放</string>
+    <string name="library_part_empty">这里还没有内容</string>
+    <string name="library_sort_creator">创作者</string>
+    <string name="library_play_named">播放%1$s</string>
+    <string name="library_no_music">还没有音乐</string>
+    <string name="library_no_music_body">你喜欢的歌曲、保存的专辑和关注的艺人都会在这里。</string>
+    <string name="library_find_music">查找音乐</string>
+    <string name="library_no_videos">还没有视频</string>
+    <string name="library_no_videos_body">你喜欢、保存或下载的视频和关注的频道都会在这里。</string>
+    <string name="library_find_videos">查找视频</string>
+    <plurals name="library_songs">
+        <item quantity="other">%1$d 首歌曲</item>
+    </plurals>
+    <plurals name="library_videos">
+        <item quantity="other">%1$d 个视频</item>
+    </plurals>
+</resources>

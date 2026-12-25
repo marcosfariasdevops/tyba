@@ -24,14 +24,14 @@
 </div>
 
 <p align="center">
-  <img src="docs/screenshots/feed-desktop.png" alt="桌面端的时间线订阅流" width="100%" />
+  <img src="https://marcosfariasdevops.github.io/tyba/captures/feed-zh.png" alt="桌面端的时间线订阅流" width="100%" />
 </p>
 <p align="center">
-  <img src="docs/screenshots/queue-desktop.png" alt="播放队列" height="220" />
-  <img src="docs/screenshots/playlists-desktop.png" alt="播放列表" height="220" />
-  <img src="docs/screenshots/feed-phone.png" alt="手机上的订阅流" height="220" />
+  <img src="https://marcosfariasdevops.github.io/tyba/captures/work-zh.png" alt="桌面端的漫画，含卷与章节" height="220" />
+  <img src="https://marcosfariasdevops.github.io/tyba/captures/feed-phone-zh.png" alt="手机上的订阅流" height="220" />
+  <img src="https://marcosfariasdevops.github.io/tyba/captures/phone-zh.png" alt="手机上的剧集，含各季" height="220" />
 </p>
-<p align="center"><sub>截图来自演示资料库，频道名称与缩略图均为占位内容。</sub></p>
+<p align="center"><sub>最新版本的界面。其中的作品均属公有领域，封面为本项目绘制。</sub></p>
 
 <a id="install"></a>
 
@@ -62,7 +62,7 @@
 
 从 [GitHub Releases](https://github.com/marcosfariasdevops/tyba/releases) 下载 `tyba-<版本>-ios.ipa`，在电脑上安装。该文件未签名，请使用能以你自己的 Apple 账户签名的工具，例如 [iloader](https://github.com/nab138/iloader)。Tyba 不在 App Store 上架。使用免费 Apple 账户时，签名有效期为 7 天，重新安装即可续期。
 
-部分功能在 iOS 上尚不可用，例如设备同步和 WireGuard 隧道：详见[平台](docs/platforms.md)。
+部分功能在 iOS 上尚不可用，例如 WireGuard 隧道和登录追踪服务：详见[平台](docs/platforms.md)。
 
 ### 桌面端
 

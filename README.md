@@ -24,14 +24,14 @@
 </div>
 
 <p align="center">
-  <img src="docs/screenshots/feed-desktop.png" alt="The chronological feed on desktop" width="100%" />
+  <img src="https://marcosfariasdevops.github.io/tyba/captures/feed-en.png" alt="The chronological feed on desktop" width="100%" />
 </p>
 <p align="center">
-  <img src="docs/screenshots/queue-desktop.png" alt="The playback queue" height="220" />
-  <img src="docs/screenshots/playlists-desktop.png" alt="Playlists" height="220" />
-  <img src="docs/screenshots/feed-phone.png" alt="The feed on a phone" height="220" />
+  <img src="https://marcosfariasdevops.github.io/tyba/captures/work-en.png" alt="A comic with its volumes and chapters on desktop" height="220" />
+  <img src="https://marcosfariasdevops.github.io/tyba/captures/feed-phone-en.png" alt="The feed on a phone" height="220" />
+  <img src="https://marcosfariasdevops.github.io/tyba/captures/phone-en.png" alt="A series with its seasons on a phone" height="220" />
 </p>
-<p align="center"><sub>Screenshots from the seeded demo library; channel names and thumbnails are placeholders.</sub></p>
+<p align="center"><sub>Screens of the latest version. Every work in them is in the public domain; the covers were drawn for this project.</sub></p>
 
 ## Install
 
@@ -60,7 +60,7 @@ You can also install directly from [GitHub Releases](https://github.com/marcosfa
 
 Download `tyba-<version>-ios.ipa` from [GitHub Releases](https://github.com/marcosfariasdevops/tyba/releases) and install it from a computer. The file is unsigned, so use a tool that signs it with your own Apple account, such as [iloader](https://github.com/nab138/iloader). Tyba is not on the App Store. With a free Apple account the signature lasts 7 days, and installing again renews it.
 
-Some features are not on iOS yet, such as device sync and the WireGuard tunnel: [Platforms](docs/platforms.md) lists them.
+Some features are not on iOS yet, such as the WireGuard tunnel and signing in to trackers: [Platforms](docs/platforms.md) lists them.
 
 ### Desktop
 

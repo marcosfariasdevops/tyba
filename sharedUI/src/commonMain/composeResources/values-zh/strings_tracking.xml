@@ -1,5 +1,5 @@
 <resources>
-    <string name="tracking_library_heading">媒体库</string>
+    <string name="library_lists">列表</string>
     <string name="tracking_planned">计划中</string>
     <string name="tracking_completed">已完成</string>
     <string name="tracking_paused">搁置</string>
@@ -72,7 +72,7 @@
         <item quantity="other">它将从 %1$d 部作品上移除。作品仍保留在列表中。</item>
     </plurals>
     <string name="tracking_tag_delete_body_uncounted">它将从所有带有此标签的作品上移除。作品仍保留在列表中。</string>
-    <string name="tracking_collection">收藏</string>
+    <string name="library_media">媒体</string>
     <string name="tracking_search">搜索%1$s</string>
     <string name="tracking_no_match">没有匹配的作品</string>
     <string name="tracking_continue">继续</string>
@@ -86,5 +86,23 @@
     </plurals>
     <plurals name="tracking_card_heard">
         <item quantity="other">已听 %1$d 集</item>
+    </plurals>
+    <plurals name="tracking_count_works">
+        <item quantity="other">%1$d 部作品</item>
+    </plurals>
+    <plurals name="tracking_count_series">
+        <item quantity="other">%1$d 部剧集</item>
+    </plurals>
+    <plurals name="tracking_count_comics">
+        <item quantity="other">%1$d 部漫画</item>
+    </plurals>
+    <plurals name="tracking_count_podcasts">
+        <item quantity="other">%1$d 个播客</item>
+    </plurals>
+    <plurals name="tracking_count_books">
+        <item quantity="other">%1$d 本书</item>
+    </plurals>
+    <plurals name="tracking_count_audiobooks">
+        <item quantity="other">%1$d 部有声书</item>
     </plurals>
 </resources>

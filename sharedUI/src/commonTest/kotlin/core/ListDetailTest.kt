@@ -24,6 +24,7 @@ import androidx.navigationevent.DirectNavigationEventInput
 import androidx.navigationevent.compose.LocalNavigationEventDispatcherOwner
 import io.gitlab.marcosfariasdev.tyba.sharedui.UiTest
 import io.gitlab.marcosfariasdev.tyba.sharedui.runComposeUiTest
+import io.gitlab.marcosfariasdev.tyba.sharedui.windowInfo
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
@@ -101,6 +102,42 @@ class ListDetailTest : UiTest() {
         setContent { Host(start = "a") }
         waitUntilAtLeastOneExists(detail)
         waitUntilDoesNotExist(list)
+    }
+
+    // why: a menu or a file being picked in the list must outlive a window that turns or folds
+    @Test fun aResizeAcrossTheBreakpointKeepsWhatTheListHolds() = runComposeUiTest(1200, 800) {
+        var wide by mutableStateOf(true)
+        var twoPane: Boolean? = null
+        val made = mutableListOf<Any>()
+        setContent {
+            MaterialTheme {
+                ListDetail<String>(
+                    selected = null,
+                    onSelect = {},
+                    tag = "t",
+                    listWidth = 300.dp,
+                    anchors = emptyList(),
+                    info = if (wide) windowInfo(1200, 800) else windowInfo(400, 800),
+                    cardGap = 8.dp,
+                    listOnChrome = true,
+                    list = { pane ->
+                        twoPane = pane.twoPane
+                        val held = remember { Any() }
+                        if (made.lastOrNull() !== held) made += held
+                        Text("list")
+                    },
+                    detail = { _, _ -> },
+                )
+            }
+        }
+        for (next in listOf(false, true)) {
+            waitUntil { twoPane == !next }
+            runOnIdle { wide = next }
+            // why: Robolectric's paused main looper composes the resize only in waitForIdle, as for the back below
+            waitForIdle()
+            waitUntil { twoPane == next }
+        }
+        assertEquals(1, made.size)
     }
 
     @Test fun twoPanesShowBothAndLeaveBackAlone() = runComposeUiTest(1200, 800) {

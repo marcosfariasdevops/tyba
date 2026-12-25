@@ -31,11 +31,10 @@
     <string name="player_brightness">亮度</string>
     <string name="player_mute">静音</string>
     <string name="player_unmute">取消静音</string>
-    <string name="player_settings">设置</string>
     <string name="player_queue_show">显示面板</string>
     <string name="player_queue_hide">隐藏面板</string>
     <string name="player_views">%1$s 次观看</string>
-    <string name="player_subtitles_translate">自动翻译</string>
+    <string name="player_subtitles_translate">翻译字幕</string>
     <string name="player_subtitles_translated">%1$s（自动翻译）</string>
     <string name="player_audio_original">%1$s（原声）</string>
     <string name="player_seek_back">−%1$d 秒</string>
@@ -107,4 +106,17 @@
     <string name="player_speed_slower">减慢</string>
     <string name="player_speed_faster">加快</string>
     <string name="player_speed_reset">重置为 1×</string>
+    <string name="player_options">选项</string>
+    <string name="player_tracks">音频和字幕</string>
+    <string name="player_tracks_yours">你的语言</string>
+    <string name="player_tracks_other">其他语言</string>
+    <string name="player_tracks_edit">编辑语言</string>
+    <string name="player_audio">音频</string>
+    <string name="player_audio_is_original">原声</string>
+    <string name="player_group_picture">画面</string>
+    <string name="player_group_sound">声音</string>
+    <string name="player_group_playback">播放</string>
+    <string name="player_subtitle_sample">字幕显示效果</string>
+    <string name="player_subtitle_delay_less">字幕提前</string>
+    <string name="player_subtitle_delay_more">字幕延后</string>
 </resources>

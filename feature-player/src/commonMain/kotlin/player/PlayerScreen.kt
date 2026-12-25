@@ -45,7 +45,6 @@ import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PhotoCamera
 import androidx.compose.material.icons.filled.PictureInPictureAlt
 import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material.icons.filled.Subtitles
 import androidx.compose.material3.BottomSheetDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -106,6 +105,7 @@ import androidx.compose.ui.input.pointer.PointerType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.contentDescription
@@ -128,8 +128,10 @@ import io.gitlab.marcosfariasdev.tyba.featureplayer.resources.player_ask_skip
 import io.gitlab.marcosfariasdev.tyba.featureplayer.resources.player_aspect_crop
 import io.gitlab.marcosfariasdev.tyba.featureplayer.resources.player_aspect_fit
 import io.gitlab.marcosfariasdev.tyba.featureplayer.resources.player_aspect_ratio
-import io.gitlab.marcosfariasdev.tyba.featureplayer.resources.player_aspect_stretch
 import io.gitlab.marcosfariasdev.tyba.featureplayer.resources.player_brightness
+import io.gitlab.marcosfariasdev.tyba.featureplayer.resources.player_group_picture
+import io.gitlab.marcosfariasdev.tyba.featureplayer.resources.player_group_playback
+import io.gitlab.marcosfariasdev.tyba.featureplayer.resources.player_group_sound
 import io.gitlab.marcosfariasdev.tyba.featureplayer.resources.player_next_failed
 import io.gitlab.marcosfariasdev.tyba.featureplayer.resources.player_pip
 import io.gitlab.marcosfariasdev.tyba.featureplayer.resources.player_previous_failed
@@ -142,7 +144,6 @@ import io.gitlab.marcosfariasdev.tyba.featureplayer.resources.player_seek_forwar
 import io.gitlab.marcosfariasdev.tyba.featureplayer.resources.player_skipped
 import io.gitlab.marcosfariasdev.tyba.featureplayer.resources.player_sleep_timer
 import io.gitlab.marcosfariasdev.tyba.featureplayer.resources.player_stats
-import io.gitlab.marcosfariasdev.tyba.featureplayer.resources.player_subtitle_style
 import io.gitlab.marcosfariasdev.tyba.featureplayer.resources.player_subtitles_translated
 import io.gitlab.marcosfariasdev.tyba.featureplayer.resources.player_theater
 import io.gitlab.marcosfariasdev.tyba.featureplayer.resources.player_volume
@@ -156,9 +157,12 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.diagnoseSourceError
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.keptLanguagesFor
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.CommentsMode
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.ControlState
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.EngineState
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.NowPlaying
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.OptionId
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.OptionRow
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.PlayerCommand
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.PlayerController
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.SeekPreview
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.SubtitleAppearance
@@ -171,7 +175,9 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.BookmarkNoteDialog
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalGridMargin
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalKeymap
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalNotices
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalShell
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.PlayerUi
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.SettingsSection
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SidePaneAnchors
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SidePaneScaffold
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Sizes
@@ -188,6 +194,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.mediaCorrection
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.paneSizeClass
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.reduceMotion
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberBranded
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberThumbnailCandidates
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.segmentLabel
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.sourceImageModel
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.sourceLabel
@@ -265,8 +272,8 @@ fun PlayerScreen(player: PlayerUi, onCollapse: () -> Unit, modifier: Modifier = 
     // why: hide the supporting pane synchronously on the frame a two-pane window shrinks to one pane so SupportingPaneScaffold never mounts and disposes a transient levitated Popup before navigateBack runs
     val collapsingToSinglePane = lastMultiPane && !multiPane
     val sheetOpen = !multiPane && panelOpen && !panelHidden && !collapsingToSinglePane
-    if (!panelHidden && s.drawerTab != null) {
-        SideEffect { s.closeDrawer() }
+    if (!panelHidden && s.drawerTab?.isList == true) {
+        SideEffect { s.closeList() }
     }
     LaunchedEffect(multiPane) {
         if (collapsingToSinglePane && panelOpen) {
@@ -364,7 +371,7 @@ fun PlayerScreen(player: PlayerUi, onCollapse: () -> Unit, modifier: Modifier = 
             focus.requestFocus()
         }
     }
-    DisposableEffect(playing, s.menu, s.drawerTab, s.controlsFocused) {
+    DisposableEffect(playing, s.translating, s.drawerTab, s.controlsFocused) {
         s.syncAutoHide(playing)
         onDispose {}
     }
@@ -373,6 +380,9 @@ fun PlayerScreen(player: PlayerUi, onCollapse: () -> Unit, modifier: Modifier = 
     }
     LaunchedEffect(s) { s.snacks.collect { scope.launch { snackbar.show(it) } } }
 
+    var focusInPanel by remember { mutableStateOf(false) }
+    // why: the control that had the focus goes with its panel, and without one the player's keys would reach nothing
+    SideEffect(s.drawerTab) { if (s.drawerTab == null && focusInPanel) focus.requestFocus() }
     val keys = modifier
         .onFocusChanged { focusInPage = it.hasFocus }
         .focusRequester(focus)
@@ -394,7 +404,7 @@ fun PlayerScreen(player: PlayerUi, onCollapse: () -> Unit, modifier: Modifier = 
                 false
             }
         }
-        .playerShortcuts(LocalKeymap.current, s::perform)
+        .playerShortcuts(LocalKeymap.current, inPanel = { focusInPanel }, s::perform)
 
     if (inPip) {
         platform.VideoSurface(modifier.fillMaxSize().mediaCorrection())
@@ -520,14 +530,14 @@ fun PlayerScreen(player: PlayerUi, onCollapse: () -> Unit, modifier: Modifier = 
                                                 wide = multiPane,
                                                 fullscreen = fullscreen,
                                                 failed = n.error != null,
-                                                menu = s.menu,
-                                                setMenu = { s.menu = it },
+                                                translating = s.translating,
+                                                onTranslating = { s.translating = it },
                                                 theater = s.theater,
                                                 panelOpen = panelOpen && !commentsOpen,
                                                 drawerTab = s.drawerTab,
                                                 lastDrawerTab = s.lastDrawerTab,
-                                                showRemainingTime = s.showRemainingTime,
-                                                onToggleRemainingTime = s::toggleRemainingTime,
+                                                timeSwapped = s.timeSwapped,
+                                                onSwapTime = s::swapTime,
                                                 onCollapse = s::collapse,
                                                 onLock = s::lockControls,
                                                 showLock = s.touch,
@@ -544,7 +554,7 @@ fun PlayerScreen(player: PlayerUi, onCollapse: () -> Unit, modifier: Modifier = 
                                                 onChapterSeek = {
                                                     // why: only switch tabs when the drawer or panel is already open; never pop it open during scrubbing
                                                     if (panelHidden) {
-                                                        if (s.drawerTab != null) s.openDrawer(PlayerDrawerTab.CHAPTERS)
+                                                        if (s.drawerTab?.isList == true) s.openDrawer(PlayerDrawerTab.CHAPTERS)
                                                     } else if (panelOpen && !commentsOpen) {
                                                         s.showTab(PanelTab.CHAPTERS)
                                                     }
@@ -554,12 +564,14 @@ fun PlayerScreen(player: PlayerUi, onCollapse: () -> Unit, modifier: Modifier = 
                                                 onShoot = s::shoot,
                                                 onStats = s::toggleStats,
                                                 onFocusWithin = { s.controlsFocused = it },
+                                                onFocusInPanel = { focusInPanel = it },
+                                                shortWindow = window.compactHeight,
                                                 controller = controller,
                                                 queue = queue,
                                                 segmentColors = state.segmentColors,
                                                 subtitleAppearance = settings.subtitles,
                                                 onCommentsMode = viewModel::setCommentsMode,
-                                                centerPlay = s.touch,
+                                                touch = s.touch,
                                                 onChapters = {
                                                     if (panelHidden) {
                                                         s.openDrawer(PlayerDrawerTab.CHAPTERS)
@@ -790,19 +802,19 @@ private suspend fun SnackbarHostState.show(s: PlayerSnack) {
 private fun Controls(
     player: PlayerUi,
     n: NowPlaying,
-    es: io.gitlab.marcosfariasdev.tyba.sharedlogic.player.EngineState,
+    es: EngineState,
     comments: CommentsUi,
     wide: Boolean,
     fullscreen: Boolean,
     failed: Boolean,
-    menu: Menu?,
-    setMenu: (Menu?) -> Unit,
+    translating: Boolean,
+    onTranslating: (Boolean) -> Unit,
     theater: Boolean,
     panelOpen: Boolean,
     drawerTab: PlayerDrawerTab?,
     lastDrawerTab: PlayerDrawerTab,
-    showRemainingTime: Boolean,
-    onToggleRemainingTime: () -> Unit,
+    timeSwapped: Boolean,
+    onSwapTime: () -> Unit,
     onCollapse: () -> Unit,
     onLock: () -> Unit,
     showLock: Boolean,
@@ -817,12 +829,15 @@ private fun Controls(
     onShoot: () -> Unit,
     onStats: () -> Unit,
     onFocusWithin: (Boolean) -> Unit,
+    onFocusInPanel: (Boolean) -> Unit,
+    /** The window, not the video, is as low as a phone on its side. */
+    shortWindow: Boolean,
     controller: PlayerController,
     queue: PlayerQueue,
     segmentColors: Map<SegmentCategory, Long>,
     subtitleAppearance: SubtitleAppearance,
     onCommentsMode: (CommentsMode) -> Unit,
-    centerPlay: Boolean,
+    touch: Boolean,
     onChapters: () -> Unit,
     onOpenDrawer: (PlayerDrawerTab) -> Unit,
     onToggleDrawer: (PlayerDrawerTab) -> Unit,
@@ -834,230 +849,160 @@ private fun Controls(
     val preview = remember(frames, n.item) { frames?.let { SeekPreview(it) } }
     LaunchedEffect(preview) { preview?.run() }
     val abLoop by controller.abLoop.collectAsStateWithLifecycle()
-    val subtitleDelayRange = player.platform.engine.subtitleDelayRange
     val timedBelow = rememberTimedBelow(comments)
     val sleep by controller.sleepTimer.state.collectAsStateWithLifecycle()
-    val options = controller.options.collectAsStateWithLifecycle().value.orEmpty()
     val audiobook = n.item.type == ContentType.AUDIOBOOK
     val sleepLabel = sleepTimerLabel(sleep, audiobook)
     val sleepDescription = stringResource(PlayerRes.string.player_sleep_timer)
-    val translations = c.translations
-    val qualityLabel = c.qualityHeight?.let { "${it}p" } ?: stringResource(CoreRes.string.pickers_auto)
-    val overlayDrawerAvailable = fullscreen || theater
+    // why: the chapters and the queue have the side panel outside fullscreen and theater
+    val lists = fullscreen || theater
+    val seek = { ms: Long ->
+        if (chapterAt(ms, chapters) != chapterAt(es.positionMillis, chapters)) onChapterSeek()
+        controller.seekTo(ms)
+    }
+    val nav = LocalShell.current.nav
     CompositionLocalWhite {
         BoxWithConstraints(Modifier.fillMaxSize().semantics { isTraversalGroup = true }.onFocusChanged { onFocusWithin(it.hasFocus) }) {
-            // why: docs/ui.md, the bar's own width class: compact moves captions and options to the top bar and drops volume
-            val barClass = paneSizeClass(maxWidth)
-            val narrow = !barClass.atLeastMedium
-            val roomy = barClass.atLeastExpanded
-            // why: docs/player.md & 0160, the bar keeps what a viewer reaches for while watching; every other setting is in Options or the overlay panel
-            val displayExtras = listOfNotNull(
-                if (!n.audioOnly) {
-                    OptRow.Sub(
-                        Icons.Default.AspectRatio,
-                        stringResource(PlayerRes.string.player_aspect_ratio),
-                        scaleModeLabel(c.videoScaleMode),
-                        VideoScaleMode.entries.map { mode ->
-                            OptRow.Choice(scaleModeLabel(mode), c.videoScaleMode == mode) {
-                                controller.setVideoScaleMode(mode)
-                            }
-                        },
-                    )
-                } else {
-                    null
-                },
-                if (wide && !fullscreen) {
-                    OptRow.Toggle(Icons.Default.Crop169, stringResource(PlayerRes.string.player_theater), theater) { onTheater() }
-                } else {
-                    null
-                },
+            // why: docs/player.md, the video's own width class: a compact one is a phone's upright video, with its controls over the picture
+            val videoClass = paneSizeClass(maxWidth)
+            val narrow = !videoClass.atLeastMedium
+            val roomy = videoClass.atLeastExpanded
+            val sideways = !narrow && touch && shortWindow
+            val inset = if (fullscreen && !sideways) HUD_INSET_FULLSCREEN else HUD_INSET
+            val density = LocalDensity.current
+            var barHeight by remember { mutableStateOf(HUD_BAR) }
+            val optionGroups = videoOptions(
+                n, es, c, controller, comments, onCommentsMode,
+                // why: these have no button in a phone's controls
+                speed = narrow, onPip = onPip.takeIf { (narrow || sideways) && !n.audioOnly },
+                theater = theater, onTheater = onTheater.takeIf { wide && !fullscreen },
+                onBookmark = onBookmark, onShoot = onShoot, onStats = onStats, sleepLabel = sleepLabel,
             )
-            val insertAfterQuality = options.any { it.id == OptionId.QUALITY }
-            val insertBeforeId = if (insertAfterQuality) null else options.firstOrNull { it.id == OptionId.SPEED || it.id == OptionId.AUDIO_ONLY }?.id
-            val insertedInLoop = insertAfterQuality || insertBeforeId != null
-            val watchStart = LocalPlayerActions.current.together().start(n.item, position = { controller.engine.state.value.positionMillis })
-            val watchLabel = stringResource(CoreRes.string.watch_together)
-            val optionRows = buildList {
-                options.forEach { row ->
-                    if (row.id == insertBeforeId) addAll(displayExtras)
-                    if (row.id == OptionId.AUDIO_ONLY) add(OptRow.Divider)
-                    if (row.id == OptionId.SLEEP_TIMER && comments.available) add(commentsOption(comments.mode, onCommentsMode))
-                    when (row) {
-                        is OptionRow.Menu -> {
-                            add(
-                                when (row.id) {
-                                    OptionId.SPEED -> speedOption(row, c, es, controller)
-                                    OptionId.QUALITY -> choicesOption(row, audiobook, controller, qualityLabel)
-                                    OptionId.SLEEP_TIMER -> choicesOption(row, audiobook, controller, sleepLabel)
-                                    else -> choicesOption(row, audiobook, controller)
-                                },
-                            )
-                            if (insertAfterQuality && row.id == OptionId.QUALITY) addAll(displayExtras)
-                        }
-
-                        is OptionRow.Toggle -> add(toggleOption(row, controller))
-                    }
-                    if (row.id == OptionId.SLEEP_TIMER) {
-                        add(volumeBoostOption(c, controller))
-                        if (!c.live) add(abLoopOption(abLoop, es, controller))
-                        if (c.subtitlesMenu) {
-                            add(
-                                OptRow.CustomSub(
-                                    Icons.Default.Subtitles,
-                                    stringResource(PlayerRes.string.player_subtitle_style),
-                                    formatDelaySeconds(es.subtitleDelayMillis),
-                                ) {
-                                    SubtitleTuningSection(
-                                        appearance = subtitleAppearance,
-                                        delayMillis = es.subtitleDelayMillis,
-                                        delayRange = subtitleDelayRange,
-                                        onScale = controller::setSubtitleScale,
-                                        onBgAlpha = controller::setSubtitleBackgroundAlpha,
-                                        onDelay = controller::setSubtitleDelay,
-                                    )
-                                },
-                            )
-                        }
-                    }
-                }
-                if (!insertedInLoop) addAll(displayExtras)
-                add(OptRow.Divider)
-                // why: a phone's bar has no room for the picture-in-picture button
-                if (narrow && !n.audioOnly) add(OptRow.Act(Icons.Default.PictureInPictureAlt, stringResource(PlayerRes.string.player_pip), onPip))
-                if (!c.live) add(OptRow.Act(Icons.Default.Flag, stringResource(PlayerRes.string.bookmarks_add), onBookmark))
-                if (!n.audioOnly) add(OptRow.Act(Icons.Default.PhotoCamera, stringResource(PlayerRes.string.player_screenshot), onShoot))
-                add(OptRow.Act(Icons.Default.Info, stringResource(PlayerRes.string.player_stats), onStats))
-                watchStart?.takeUnless { c.live }?.let { add(OptRow.Act(Icons.Default.Group, watchLabel, it)) }
-            }
-            HudScrims(narrow, bottom = !failed, Modifier.matchParentSize())
+            val panels = HudPanels(
+                tracks = TrackLists(
+                    c,
+                    es.selectedSubtitle,
+                    // why: before a pick the source's original audio plays, so it is the one shown as chosen
+                    audio = n.audioLanguage ?: c.audio.firstOrNull { it.original }?.id,
+                    onSubtitle = controller::selectSubtitle,
+                    onAudio = { controller.perform(PlayerCommand.SetAudio(it)) },
+                    onTranslate = { onTranslating(true) }.takeIf { c.translations.isNotEmpty() },
+                    onLanguages = {
+                        onCloseDrawer()
+                        if (fullscreen) onFullscreen()
+                        nav.openSettings(SettingsSection.TITLES)
+                        // why: a channel's viewer is over every page, so Settings would open behind it
+                        player.viewing = null
+                        player.expanded = false
+                    },
+                ),
+                subtitles = SubtitleStyle(subtitleAppearance, es.subtitleDelayMillis, player.platform.engine.subtitleDelayRange, controller::setSubtitleScale, controller::setSubtitleBackgroundAlpha, controller::setSubtitleDelay),
+                speed = es.speed,
+                onSpeed = controller::setSpeed,
+                options = optionGroups,
+                chapters = if (lists && chapters.isNotEmpty()) ({ m -> ChapterList(chapters, rememberThumbnailCandidates(n.item), n.item.source, n.item.type, es.positionMillis, es.durationMillis, onSeek = seek, m) }) else null,
+                queue = { m -> QueuePanel(queue, LocalPlayerActions.current.menu, m, playing = n.item) },
+            )
+            val pickers = @Composable { HudPickers(c, es.selectedSubtitle, drawerTab, apart = narrow, onToggleDrawer) }
+            val listOpen = if (lists) drawerTab?.isList == true else panelOpen
+            val togglePanel = { if (lists) onToggleDrawer(lastDrawerTab.takeIf { it != PlayerDrawerTab.CHAPTERS || chapters.isNotEmpty() } ?: PlayerDrawerTab.QUEUE) else onPanel() }
+            val scales = VideoScaleMode.entries.associateWith { scaleModeLabel(it) }
             HudTopChrome(
-                n = n,
-                fullscreen = fullscreen,
-                narrow = narrow,
-                failed = failed,
-                showLock = showLock,
-                onCollapse = onCollapse,
-                onLock = onLock,
-                pickers = {
-                    HudPickers(
-                        c = c,
-                        es = es,
-                        translations = translations,
-                        overlayDrawerAvailable = overlayDrawerAvailable,
-                        menu = menu,
-                        setMenu = setMenu,
-                        optionRows = optionRows,
-                        sheetOptions = centerPlay || narrow,
-                        controller = controller,
-                        onToggleDrawer = onToggleDrawer,
-                    )
-                },
+                n, c.videoScaleMode, fullscreen, narrow, sideways, actions = !sideways && maxWidth >= TITLE_AND_ACTIONS, failed, showLock,
+                panelOpen = listOpen,
+                on = HudTopActions(onCollapse, onLock, onCycleScale = { onFeedback(scales.getValue(controller.cycleVideoScaleMode())) }, onPip, togglePanel),
+                pickers = pickers,
                 modifier = Modifier.align(Alignment.TopStart),
             )
-            // why: on touch or compact widths the bottom bar drops transport buttons, so play/prev/next and +/-10s sit centered over the video
-            if ((centerPlay || narrow) && !failed && !n.loading && !es.buffering && drawerTab == null) {
-                HudCenterTransport(es.playing, c.live, narrow, controller, Modifier.matchParentSize())
-            }
-            if (overlayDrawerAvailable && !failed) {
-                HudOverlayPanel(
-                    drawerTab = drawerTab,
-                    maxWidth = maxWidth,
-                    maxHeight = maxHeight,
-                    n = n,
-                    es = es,
-                    c = c,
-                    chapters = chapters,
-                    translations = translations,
-                    optionRows = optionRows,
-                    subtitleAppearance = subtitleAppearance,
-                    subtitleDelayRange = subtitleDelayRange,
-                    queue = queue,
-                    onSelectTab = onOpenDrawer,
-                    onClose = onCloseDrawer,
-                    onOpenTranslate = { setMenu(Menu.Translate) },
-                    onSelectSubtitle = controller::selectSubtitle,
-                    onSubtitleScale = controller::setSubtitleScale,
-                    onSubtitleBgAlpha = controller::setSubtitleBackgroundAlpha,
-                    onSubtitleDelay = controller::setSubtitleDelay,
-                    onSeek = { ms ->
-                        if (chapterAt(ms, chapters) != chapterAt(es.positionMillis, chapters)) onChapterSeek()
-                        controller.seekTo(ms)
-                    },
-                )
+            // why: a phone's bar has no room for the transport, so it stands over the picture, where the thumbs are
+            val busy = n.loading || es.buffering
+            if ((narrow || sideways) && !failed && !busy && drawerTab == null) {
+                if (narrow) HudCenterTransport(es.playing, c.live, controller, Modifier.matchParentSize()) else HudJoinedTransport(es.playing, !c.live, hudGround(), controller, Modifier.align(Alignment.Center).testTag("player-hud-center-transport"))
             }
             if (!failed) {
-                val panelIndicatorOpen = if (overlayDrawerAvailable) drawerTab != null else panelOpen
-                val handlePanel = {
-                    if (overlayDrawerAvailable) {
-                        val available = availableDrawerTabs(c.subtitlesMenu, chapters.isNotEmpty())
-                        onToggleDrawer(resolveDrawerTab(lastDrawerTab, available))
-                    } else {
-                        onPanel()
-                    }
+                val marks = HudMarks(chapters, segmentColors, bookmarks, timedBelow, preview, abLoop)
+                val timer = HudTimer(sleep, sleepLabel, sleepDescription)
+                val actions = HudBarActions(onSwapTime, onChapterSeek, onChapters, togglePanel, onFullscreen)
+                if (narrow) {
+                    HudUprightBar(n, es, c, marks, timer, timeSwapped, fullscreen, listOpen, controller, actions, Modifier.align(Alignment.BottomCenter))
+                } else {
+                    HudBar(n, es, c, marks, timer, timeSwapped, sideways, transport = !sideways || busy, roomy, touch, fullscreen, controller, actions, pickers, Modifier.align(Alignment.BottomCenter).onSizeChanged { barHeight = with(density) { it.height.toDp() } - inset * 2 })
                 }
-                val fitText = stringResource(PlayerRes.string.player_aspect_fit)
-                val cropText = stringResource(PlayerRes.string.player_aspect_crop)
-                val stretchText = stringResource(PlayerRes.string.player_aspect_stretch)
-                HudBottomBar(
-                    n = n,
-                    es = es,
-                    c = c,
-                    chapters = chapters,
-                    segmentColors = segmentColors,
-                    bookmarks = bookmarks,
-                    timedBelow = timedBelow,
-                    preview = preview,
-                    abLoop = abLoop,
-                    narrow = narrow,
-                    roomy = roomy,
-                    touch = centerPlay,
-                    showRemainingTime = showRemainingTime,
-                    onToggleRemainingTime = onToggleRemainingTime,
-                    sleep = sleep,
-                    sleepLabel = sleepLabel,
-                    sleepDescription = sleepDescription,
-                    fullscreen = fullscreen,
-                    panelOpen = panelIndicatorOpen,
-                    controller = controller,
-                    onChapterSeek = onChapterSeek,
-                    onChapters = onChapters,
-                    onCycleScale = {
-                        val next = controller.cycleVideoScaleMode()
-                        onFeedback(
-                            when (next) {
-                                VideoScaleMode.FIT -> fitText
-                                VideoScaleMode.CROP -> cropText
-                                VideoScaleMode.STRETCH -> stretchText
-                            },
-                        )
-                    },
-                    onClearAbLoop = controller::clearAbLoop,
-                    onPanel = handlePanel,
-                    onPip = onPip,
-                    onFullscreen = onFullscreen,
-                    pickers = {
-                        if (!narrow) {
-                            HudPickers(
-                                c = c,
-                                es = es,
-                                translations = translations,
-                                overlayDrawerAvailable = overlayDrawerAvailable,
-                                menu = menu,
-                                setMenu = setMenu,
-                                optionRows = optionRows,
-                                sheetOptions = centerPlay || narrow,
-                                controller = controller,
-                                onToggleDrawer = onToggleDrawer,
-                            )
-                        }
-                    },
-                    modifier = Modifier.align(Alignment.BottomStart),
-                )
             }
-            TranslateMenu(menu == Menu.Translate, { setMenu(null) }, translations, n.subtitleTranslation, controller::translateSubtitles)
+            HudPanel(drawerTab, panels, sheet = narrow, maxWidth, maxHeight, inset, barHeight, onOpenDrawer, onCloseDrawer, Modifier.onFocusChanged { onFocusInPanel(it.hasFocus) })
+            TranslateMenu(translating, { onTranslating(false) }, c.translations, n.subtitleTranslation, controller::translateSubtitles)
         }
     }
 }
+
+/** The least width where the top row holds the title, the item's actions and the window's tools. */
+private val TITLE_AND_ACTIONS = 760.dp
+
+/** The video's options by what they change (docs/player.md). A null action has no row here: another control has it, or the window cannot do it. */
+@Composable
+private fun videoOptions(
+    n: NowPlaying,
+    es: EngineState,
+    c: ControlState,
+    controller: PlayerController,
+    comments: CommentsUi,
+    onCommentsMode: (CommentsMode) -> Unit,
+    speed: Boolean,
+    onPip: (() -> Unit)?,
+    theater: Boolean,
+    onTheater: (() -> Unit)?,
+    onBookmark: () -> Unit,
+    onShoot: () -> Unit,
+    onStats: () -> Unit,
+    sleepLabel: String,
+): PlayerOptionGroups {
+    val abLoop by controller.abLoop.collectAsStateWithLifecycle()
+    val rows = controller.options.collectAsStateWithLifecycle().value.orEmpty().associateBy { it.id }
+    val audiobook = n.item.type == ContentType.AUDIOBOOK
+    val menu = @Composable { id: OptionId, value: String -> (rows[id] as? OptionRow.Menu)?.let { choicesOption(it, audiobook, controller, value) } }
+    val switch = @Composable { id: OptionId -> (rows[id] as? OptionRow.Toggle)?.let { toggleOption(it, controller) } }
+    val tile = @Composable { id: OptionId -> switch(id)?.let { OptionTile(it.icon, it.label, it.on, it.flip) } }
+    val watch = LocalPlayerActions.current.together().start(n.item, position = { controller.engine.state.value.positionMillis }).takeUnless { c.live }
+    return PlayerOptionGroups(
+        tiles = listOfNotNull(
+            if (c.live) null else OptionTile(Icons.Default.Flag, stringResource(PlayerRes.string.bookmarks_add), run = onBookmark),
+            if (n.audioOnly) null else OptionTile(Icons.Default.PhotoCamera, stringResource(PlayerRes.string.player_screenshot), run = onShoot),
+            tile(OptionId.AUDIO_ONLY),
+            tile(OptionId.LOOP),
+        ),
+        groups = listOf(
+            OptionGroup(
+                stringResource(PlayerRes.string.player_group_picture),
+                listOfNotNull(
+                    menu(OptionId.QUALITY, c.qualityHeight?.let { "${it}p" } ?: stringResource(CoreRes.string.pickers_auto)),
+                    if (n.audioOnly) null else scaleOption(c, controller),
+                    if (comments.available) commentsOption(comments.mode, onCommentsMode) else null,
+                    onTheater?.let { OptRow.Toggle(Icons.Default.Crop169, stringResource(PlayerRes.string.player_theater), theater, it) },
+                    onPip?.let { OptRow.Act(Icons.Default.PictureInPictureAlt, stringResource(PlayerRes.string.player_pip), it) },
+                ),
+            ),
+            OptionGroup(stringResource(PlayerRes.string.player_group_sound), listOfNotNull(volumeBoostOption(c, controller), switch(OptionId.NORMALIZE_VOLUME), switch(OptionId.SKIP_SILENCE))),
+            OptionGroup(
+                stringResource(PlayerRes.string.player_group_playback),
+                listOfNotNull(
+                    if (speed) (rows[OptionId.SPEED] as? OptionRow.Menu)?.let { speedOption(it, c, es, controller) } else null,
+                    menu(OptionId.SLEEP_TIMER, sleepLabel),
+                    if (c.live) null else abLoopOption(abLoop, es, controller),
+                    OptRow.Act(Icons.Default.Info, stringResource(PlayerRes.string.player_stats), onStats),
+                    watch?.let { OptRow.Act(Icons.Default.Group, stringResource(CoreRes.string.watch_together), it) },
+                ),
+            ),
+        ),
+    )
+}
+
+@Composable
+private fun scaleOption(c: ControlState, controller: PlayerController): OptRow.Sub = OptRow.Sub(
+    Icons.Default.AspectRatio,
+    stringResource(PlayerRes.string.player_aspect_ratio),
+    scaleModeLabel(c.videoScaleMode),
+    VideoScaleMode.entries.map { mode -> OptRow.Choice(scaleModeLabel(mode), c.videoScaleMode == mode) { controller.setVideoScaleMode(mode) } },
+)
 
 @Composable
 private fun PlayPauseBadge(playing: Boolean) {

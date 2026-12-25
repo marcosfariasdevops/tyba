@@ -581,7 +581,7 @@ class Setting private constructor(
     val help: StringResource?,
     /** The one [Pref] this row edits; null for an action, a navigation row or a row of several prefs. */
     val pref: Pref<*>?,
-    /** Shown on Android only, so the desktop's search leaves it out. */
+    /** Shown on Android only, so the search of the desktop and of iOS leaves it out. */
     val androidOnly: Boolean,
     private val desktopRow: Boolean,
     val words: StringResource?,
@@ -600,8 +600,8 @@ class Setting private constructor(
     /** Shown on the desktop only (the row, or its whole section), so Android's search leaves it out. */
     val desktopOnly: Boolean get() = desktopRow || section.desktopOnly
 
-    /** Whether the platform ([desktop] or Android) draws this row, and so whether its search lists it. */
-    fun shownOn(desktop: Boolean): Boolean = if (desktop) !androidOnly else !desktopOnly
+    /** Whether the platform ([desktop], [ios] or Android) draws this row, and so whether its search lists it. */
+    fun shownOn(desktop: Boolean, ios: Boolean = isIos): Boolean = if (desktop) !androidOnly else !desktopOnly && !(ios && androidOnly)
 
     val id: String = "${section.name}/${title.key}"
 

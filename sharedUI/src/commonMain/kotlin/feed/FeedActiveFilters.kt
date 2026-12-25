@@ -11,12 +11,13 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.categoryLabelOrSourceName
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.sourceLabel
 import io.gitlab.marcosfariasdev.tyba.sharedui.filter.AppliedFilter
 import io.gitlab.marcosfariasdev.tyba.sharedui.filter.AppliedFilters
+import io.gitlab.marcosfariasdev.tyba.sharedui.filter.SavedViewsPicker
 import io.gitlab.marcosfariasdev.tyba.sharedui.filter.label
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.Res
 import io.gitlab.marcosfariasdev.tyba.sharedui.resources.feed_hide_watched
 import org.jetbrains.compose.resources.stringResource
 
-/** The Feed's active filters as removable chips (docs/ui.md): nothing with none, else one chip per choice and a Clear filters button. */
+/** The Feed's active filters as removable chips (docs/ui.md): the saved [view] the Feed shows, which the bar does not name, then one chip per choice and a Clear filters button; nothing with none. */
 @Composable
 internal fun FeedActiveFilters(
     applied: List<AppliedChoice>,
@@ -26,7 +27,8 @@ internal fun FeedActiveFilters(
     onRemove: (AppliedChoice) -> Unit,
     onClear: () -> Unit,
     modifier: Modifier = Modifier,
-) = AppliedFilters(appliedFilters(applied, installed, groups, subscriptions), "feed", onRemove, onClear, modifier)
+    view: SavedViewsPicker? = null,
+) = AppliedFilters(appliedFilters(applied, installed, groups, subscriptions), "feed", onRemove, onClear, modifier, view)
 
 /** What the chips of [applied] say, in their order, an exclusion saying that it is one. */
 @Composable

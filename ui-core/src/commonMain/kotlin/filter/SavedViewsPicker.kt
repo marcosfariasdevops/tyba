@@ -132,10 +132,10 @@ fun rememberSavedViewsPicker(views: SavedViewsUi, events: SavedViewsEvents, tag:
 
 /**
  * The first chip of a quick row (docs/ui.md): the name of the view the list shows, selected while that is not the default, and the menu of the saved views. A name
- * the chip has no room for ends in an ellipsis; the tooltip and a screen reader have it whole, with whether the list has moved on from the view.
+ * the chip has no room for ends in an ellipsis; the tooltip and a screen reader have it whole, with whether the list has moved on from the view. [onBeforeSave] runs before a view is saved, for a chip beside edits the list does not show yet.
  */
 @Composable
-fun SavedViewsChip(picker: SavedViewsPicker, modifier: Modifier = Modifier) {
+fun SavedViewsChip(picker: SavedViewsPicker, modifier: Modifier = Modifier, onBeforeSave: () -> Unit = {}) {
     val active = picker.views.active
     var open by remember { mutableStateOf(false) }
     val name = active?.name ?: stringResource(CoreRes.string.views_default)
@@ -157,13 +157,13 @@ fun SavedViewsChip(picker: SavedViewsPicker, modifier: Modifier = Modifier) {
                 trailingIcon = { Icon(Icons.Default.ArrowDropDown, null, Modifier.size(FilterChipDefaults.IconSize)) },
             )
         }
-        SavedViewsMenu(picker, open) { open = false }
+        SavedViewsMenu(picker, open, onBeforeSave) { open = false }
     }
 }
 
 /** Default, the views of [picker] and what saves and manages them. */
 @Composable
-private fun SavedViewsMenu(picker: SavedViewsPicker, open: Boolean, onClose: () -> Unit) {
+private fun SavedViewsMenu(picker: SavedViewsPicker, open: Boolean, onBeforeSave: () -> Unit, onClose: () -> Unit) {
     val views = picker.views
     val active = views.active
     fun act(action: () -> Unit) {
@@ -177,9 +177,19 @@ private fun SavedViewsMenu(picker: SavedViewsPicker, open: Boolean, onClose: () 
         }
         HorizontalDivider()
         if (active != null && active.readable && views.changed) {
-            OverflowItem(stringResource(CoreRes.string.views_save_changes, active.name), Icons.Default.Save, enabled = views.canSave) { act { picker.events.saveChanges(active.id) } }
+            OverflowItem(stringResource(CoreRes.string.views_save_changes, active.name), Icons.Default.Save, enabled = views.canSave) {
+                act {
+                    onBeforeSave()
+                    picker.events.saveChanges(active.id)
+                }
+            }
         }
-        OverflowItem(stringResource(CoreRes.string.views_save_as), Icons.Default.Add, enabled = views.canSave) { act { picker.show(ViewsDialog.SAVE) } }
+        OverflowItem(stringResource(CoreRes.string.views_save_as), Icons.Default.Add, enabled = views.canSave) {
+            act {
+                onBeforeSave()
+                picker.show(ViewsDialog.SAVE)
+            }
+        }
         if (views.entries.isNotEmpty()) OverflowItem(stringResource(CoreRes.string.views_manage), Icons.Outlined.Edit) { act { picker.show(ViewsDialog.MANAGE) } }
     }
 }

@@ -5,6 +5,7 @@ import androidx.sqlite.driver.bundled.BundledSQLiteDriver
 import app.cash.turbine.test
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Detail
+import io.gitlab.marcosfariasdev.tyba.extensionapi.EntryRef
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Item
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ItemKind
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Stream
@@ -24,6 +25,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.EngineState
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.FakeEngine
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.PlaybackStats
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.PlayerController
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.SeriesKey
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.seriesAudioPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.tempDirectory
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.tempFile
 import io.gitlab.marcosfariasdev.tyba.testing.FakeDownloadHost
@@ -141,6 +144,19 @@ class ManagerTest {
         assertTrue(r.path!!.endsWith(".mkv"))
         assertEquals(1, t.host.muxed.size)
         assertTrue(t.files().none { it.endsWith(".part") })
+    }
+
+    @Test fun anEpisodeIsDownloadedWithTheAudioOfItsSeries() = runTest {
+        val t = Env()
+        t.streams = Streams(listOf(Stream("https://m/v", StreamKind.VIDEO_ONLY, "video/mp4", 1080)) + listOf("en", "pt").map { Stream("https://m/$it", StreamKind.AUDIO_ONLY, "audio/mp4", language = it) })
+        t.lib.prefs.set(seriesAudioPref(SeriesKey("ext", "sr")), "pt")
+        t.m.download(item("1").copy(entry = EntryRef("sr", "Show", "s1", 1, 1.0)))
+        t.m.runNext()
+        assertEquals(setOf("https://m/v", "https://m/pt"), t.requests.map { it.first }.toSet())
+        t.requests.clear()
+        t.m.download(item("2"))
+        t.m.runNext()
+        assertEquals(setOf("https://m/v", "https://m/en"), t.requests.map { it.first }.toSet())
     }
 
     @Test fun manifestOnly() = runTest {

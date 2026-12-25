@@ -214,15 +214,21 @@ internal fun MusicArtistCard(artist: MusicArtist, onClick: () -> Unit) {
     val blurred = remember(artist, gate) {
         artist.items.isNotEmpty() && artist.items.all { gate.visibility(it) == ContentVisibility.BLUR }
     }
-    val name = if (blurred) artist.name.masked() else artist.name
+    ArtistCard(artist.name, artist.avatar, artist.source, blurred, Modifier.testTag("music-artist/${artist.creatorId}"), onClick)
+}
+
+/** Who makes something, as a round avatar with the [name] under it, one button named by it. [blurred] by the content gate, it says neither. */
+@Composable
+internal fun ArtistCard(name: String, avatar: String?, source: String, blurred: Boolean, modifier: Modifier = Modifier, onClick: () -> Unit) {
+    val shown = if (blurred) name.masked() else name
     Column(
         Modifier.width(ARTIST_WIDTH).clip(MaterialTheme.shapes.medium).clickable(role = Role.Button, onClick = onClick).padding(Spacing.xs)
-            .semantics(mergeDescendants = true) { contentDescription = name }.testTag("music-artist/${artist.creatorId}"),
+            .semantics(mergeDescendants = true) { contentDescription = shown }.then(modifier),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Box(Modifier.size(ARTIST_AVATAR).sfwBlur(blurred).testTag("music-artist-avatar")) { Avatar(name, artist.avatar, ARTIST_AVATAR, source = artist.source) }
+        Box(Modifier.size(ARTIST_AVATAR).sfwBlur(blurred).testTag("music-artist-avatar")) { Avatar(shown, avatar, ARTIST_AVATAR, source = source) }
         Text(
-            name,
+            shown,
             Modifier.padding(top = Spacing.xs).sfwBlur(blurred),
             style = MaterialTheme.typography.bodySmall,
             maxLines = 1,

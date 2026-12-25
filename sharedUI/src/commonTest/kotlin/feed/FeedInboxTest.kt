@@ -33,8 +33,10 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.pressKey
 import androidx.compose.ui.test.requestFocus
+import androidx.compose.ui.test.swipeDown
 import androidx.compose.ui.test.waitUntilAtLeastOneExists
 import androidx.compose.ui.unit.dp
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
@@ -206,8 +208,12 @@ class FeedInboxTest : UiTest() {
         openInbox(lib, group("alpha"))
         onNodeWithTag(more("publisher/rss/alpha")).performClick()
         waitUntilAtLeastOneExists(hasTestTag("feed-inbox-seen-rss/a49"))
-        onNodeWithTag("feed-inbox-list").performScrollToNode(hasTestTag("feed-inbox-seen-rss/a40"))
+        onNodeWithTag("feed-inbox-list").performScrollToNode(hasTestTag("feed-inbox-seen-rss/a43"))
         waitForIdle()
+        // why: the bar left with the scroll, and a little of it back brings its buttons
+        onNodeWithTag("feed-inbox-list").performTouchInput { swipeDown(centerY, centerY + 150f) }
+        waitForIdle()
+        onNodeWithTag("feed-inbox-seen-rss/a40").assertExists()
 
         onNodeWithTag("feed-mode-recent").performClick()
         gone("feed-inbox-seen-rss/a40")
@@ -271,6 +277,7 @@ class FeedInboxTest : UiTest() {
         val lib = library(item("a1", "alpha"), item("a2", "alpha", at = now - HOUR), item("b1", "beta"))
         openInbox(lib, group("alpha"))
 
+        onNodeWithTag("bar-search").performClick()
         onAllNodes(hasSetTextAction()).onLast().performTextInput("title A2")
 
         gone(group("beta"))
@@ -441,6 +448,7 @@ class FeedInboxTest : UiTest() {
         openInbox(lib, group("beta"))
         waitUntil { isAbove(group("alpha"), group("beta")) }
 
+        onNodeWithTag("bar-search").performClick()
         onAllNodes(hasSetTextAction()).onLast().performTextInput("match")
 
         gone("feed-inbox-seen-rss/a1")
