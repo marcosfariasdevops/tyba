@@ -79,12 +79,12 @@ internal class FileFetch(
         }
         if (system.join(part, onProgress)) return part.size()
         while (true) {
+            // why: the route may have changed while the system fetched, and [http] does not follow it
+            if (!isDirect()) throw IOException("The route changed")
             val (length, rest) = untilWanted(system, part, url, headers, onProgress)
             if (length != null) return length
-            // why: the route may have changed since the download began, and [http] does not follow it
             if (!isDirect()) throw IOException("The route changed")
             if (rest != null && system.fetch(rest, onProgress)) return part.size()
-            if (!isDirect()) throw IOException("The route changed")
         }
     }
 
@@ -97,7 +97,7 @@ internal class FileFetch(
         }
         val leave = async {
             rest.await().also {
-                if (atStart == HandOver.NOTHING || system.wanted.first { it != atStart || it == HandOver.ALL } == HandOver.NOTHING) system.wanted.first { it != HandOver.NOTHING }
+                if (atStart == HandOver.NOTHING || system.wanted.first { it != HandOver.BEGUN } == HandOver.NOTHING) system.wanted.first { it != HandOver.NOTHING }
             }
         }
         select {
