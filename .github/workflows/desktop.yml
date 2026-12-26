@@ -168,7 +168,7 @@ jobs:
           # Isolated Projects refuses (docs/build-performance.md, What cannot comply); only the Windows package turns it off
           isolated=
           [ "$RUNNER_OS" = Windows ] && isolated=-Dorg.gradle.isolated-projects=false
-          ./gradlew --console=plain --profile $isolated -PappVersion="$version" :desktopApp:packageReleaseDistributionForCurrentOS
+          ./gradlew --console=plain $isolated -PappVersion="$version" :desktopApp:packageReleaseDistributionForCurrentOS
           mkdir -p dist
           cp desktopApp/build/compose/binaries/main-release/"$FORMAT"/*."$FORMAT" "dist/tyba-$version-$TARGET.$FORMAT"
       - name: appimage
@@ -187,9 +187,7 @@ jobs:
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: desktop-${{ matrix.target }}
-          path: |
-            dist/
-            build/reports/profile/
+          path: dist/
           if-no-files-found: error
           retention-days: 3
 
