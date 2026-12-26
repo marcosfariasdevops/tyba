@@ -6,13 +6,14 @@ import androidx.sqlite.SQLiteDriver
 import androidx.sqlite.SQLiteStatement
 import androidx.sqlite.driver.bundled.BundledSQLiteDriver
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TybaDatabase
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 
 /** A SQLite driver that counts how many times the statements starting with [counted] ran in each savepoint. */
 internal class SavepointCounter(private val counted: String, private val real: SQLiteDriver = BundledSQLiteDriver()) : SQLiteDriver by real {
     private val perSavepoint = mutableListOf(0)
 
-    fun database(): TybaDatabase = Room.inMemoryDatabaseBuilder<TybaDatabase>().setDriver(this).setQueryCoroutineContext(Dispatchers.Unconfined).build()
+    fun database(queryDispatcher: CoroutineDispatcher = Dispatchers.Unconfined): TybaDatabase = Room.inMemoryDatabaseBuilder<TybaDatabase>().setDriver(this).setQueryCoroutineContext(queryDispatcher).build()
 
     /** The counts of the savepoints [block] opened. */
     suspend fun count(block: suspend () -> Unit): List<Int> {
