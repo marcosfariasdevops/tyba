@@ -91,7 +91,8 @@ private const val RECENT_DATED = RECENT_IDS + FEED_PICKS + " AND " + DATED
 private const val DATED_FIRST = " ORDER BY f.publishedAtMillis DESC, f.source, f.itemId LIMIT :limit)"
 
 // why: the discovered rows are found by their missing date and then sorted, or read back from the last one seen: the first way reads every old one of them,
-// the second every dated row seen since, so the fewer of the two are read. The counts read the indexes alone and stop at 5,000; a limit of 0 skips a way
+// the second every dated row seen since. The way with fewer rows to read is taken, or the second once 5,000 rows lack a usable date, where the counts,
+// which read the indexes alone, stop. A limit of 0 skips the other way
 private const val FEW_UNDATED = "(SELECT COUNT(*) FROM (SELECT 1 FROM feed_items f WHERE $UNDATED LIMIT 5001)) <= " +
     "(SELECT COUNT(*) FROM (SELECT 1 FROM feed_items f WHERE f.firstSeenAtMillis >= :recentSinceMillis LIMIT 5000))"
 private const val RECENT_FEW = RECENT_IDS + FEED_PICKS + " AND +f.firstSeenAtMillis >= :recentSinceMillis AND " + UNDATED + " AND " + DISCOVERED
