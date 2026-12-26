@@ -2,6 +2,10 @@ package io.gitlab.marcosfariasdev.tyba.sharedlogic.sync
 
 import androidx.room.PooledConnection
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Tables
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonPrimitive
+import kotlinx.serialization.json.long
 
 private class NamedKind(val table: String, val rowsOfKind: (alias: String) -> String)
 
@@ -12,13 +16,30 @@ private val namedKinds = listOf(
     NamedKind("playlist_folders") { "1" },
 )
 
+private val kindOf = namedKinds.associateBy { it.table }
+
+private fun sameName(a: String, b: String) = "trim($a.name) = trim($b.name) COLLATE NOCASE"
+
+/** The id of the row that [ch] deletes when its table is one that merges by name; null for any other change. */
+internal fun mergeableDeletion(ch: Change): Long? = if (ch.deleted && ch.table in kindOf) runCatching { Json.parseToJsonElement(ch.pk).jsonArray.single().jsonPrimitive.long }.getOrNull() else null
+
+/** Whether [mergeSameNamed] would move the children of the row [id] of [table] to another row and delete it. */
+internal suspend fun mergesAway(c: PooledConnection, table: String, id: Long): Boolean {
+    val kind = kindOf[table] ?: return false
+    val t = quoted(table)
+    return c.usePrepared("SELECT 1 FROM $t R JOIN $t K ON K.id < R.id AND ${sameName("K", "R")} WHERE R.id = ?1 AND ${kind.rowsOfKind("R")} AND ${kind.rowsOfKind("K")}") { st ->
+        st.bindLong(1, id)
+        st.step()
+    }
+}
+
 // why: the smallest id survives, so every device that sees both rows picks the same one; the caller has the triggers on, so the merge travels (ADR 0007)
 internal suspend fun mergeSameNamed(c: PooledConnection): Int {
     var merged = 0
     for (kind in namedKinds) {
         val t = quoted(kind.table)
         val pairs = c.usePrepared(
-            "SELECT R.id, (SELECT MIN(K.id) FROM $t K WHERE ${kind.rowsOfKind("K")} AND trim(K.name) = trim(R.name) COLLATE NOCASE) FROM $t R WHERE ${kind.rowsOfKind("R")}",
+            "SELECT R.id, (SELECT MIN(K.id) FROM $t K WHERE ${kind.rowsOfKind("K")} AND ${sameName("K", "R")}) FROM $t R WHERE ${kind.rowsOfKind("R")}",
         ) { st -> buildList { while (st.step()) add(st.getLong(0) to st.getLong(1)) } }.filter { (id, keep) -> keep < id }
         for ((drop, keep) in pairs) {
             if (kind.table == "playlists") appendMissingEntries(c, drop, keep)
