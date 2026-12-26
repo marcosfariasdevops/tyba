@@ -25,7 +25,10 @@ with open(os.path.join(TMP, "shipped.log"), "wb") as f:
         print("as shipped, after", s, "s: running", p.poll() is None)
     subprocess.run(["taskkill", "/F", "/T", "/PID", str(p.pid)] if WIN else ["kill", str(p.pid)])
     p.wait()
-print("AS SHIPPED", open(os.path.join(TMP, "shipped.log"), encoding="utf-8", errors="replace").read()[:6000])
+shipped = [l[:300] for l in open(os.path.join(TMP, "shipped.log"), encoding="utf-8", errors="replace").read().splitlines() if "NativeTrace" not in l]
+print("AS SHIPPED", "\n".join(l for l in shipped if l.strip())[:7000])
+if WIN:
+    sys.exit()
 
 copy = os.path.join(TMP, "Tyba" if WIN else "Tyba.app")
 shutil.copytree(root, copy, symlinks=True)
@@ -38,7 +41,13 @@ if WIN:
 code, took, marks, log = run(app, shot=os.path.join(TMP, "shots", "stacks.png"), env={"TRIAL_STACKS": "1"})
 print("STACKS exit", code, marks)
 print(log[:60000])
-if WIN and marks and "window" in summary(marks):
-    on = "-XX:AOTCache=$APPDIR\\tyba.aot"
-    if train(app, TMP):
-        compare(app, {"none": [], "cache": [on]}, 5)
+
+on = "-XX:AOTCache=$APPDIR/tyba.aot"
+# why: the name of a runner may resolve slowly, which a Mac at home need not share
+host = sh("hostname").stdout.decode().strip()
+t = time.time(); r = sh("python3", "-c", "import socket; print(socket.gethostbyname(socket.gethostname()))"); print("own name", host, r.stdout.decode()[-200:], "%.1f s" % (time.time() - t))
+sh("sudo", "sh", "-c", f"echo '127.0.0.1 {host}' >> /etc/hosts")
+options(app)
+print("with the own name in /etc/hosts:", run(app)[2])
+if train(app, TMP):
+    compare(app, {"none": [], "cache": [on]}, 5)
