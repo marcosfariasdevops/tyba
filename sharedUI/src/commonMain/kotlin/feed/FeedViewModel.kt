@@ -113,10 +113,12 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.mapNotNull
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.stateIn
@@ -325,7 +327,7 @@ internal class FeedViewModel(
     layout: LayoutDensityUseCase,
     installedSources: InstalledSourcesUseCase,
     artwork: WorkArtUseCase,
-    views: SavedViewRepository,
+    private val views: SavedViewRepository,
     private val clock: () -> Long,
     private val handle: SavedStateHandle,
 ) : ViewModel() {
@@ -340,9 +342,11 @@ internal class FeedViewModel(
 
     private val startView = views.startView(ViewSurface.FEED)
 
+    private val opening = !handle.contains(OPENED)
+
     init {
         // why: before the states below read the handle, so the first frame is the view's; the mark keeps a restored Feed as the user left it
-        if (!handle.contains(OPENED)) {
+        if (opening) {
             handle[OPENED] = true
             val kind = startKind(prefs.prefState(FeedKindPref).value, prefs.prefState(FeedStartPref).value, null)
             viewEvents.stored.value.firstOrNull { it.id == startView.value }?.let { writeView(it.id, it.query, kind) }
@@ -678,6 +682,22 @@ internal class FeedViewModel(
 
     /** What the item menu does on a feed item (docs/ui.md). */
     val menu: ItemMenuEvents = itemActions.menuEvents()
+
+    init {
+        // why: at a cold start the Feed can be made before the settings' rows are in memory, and it then knew of no pinned view above
+        if (opening && activeView.value == null) viewModelScope.launch { openLate() }
+    }
+
+    /** Opens the pinned view once the settings are read, unless the user has picked something by then. */
+    private suspend fun openLate() {
+        val id = views.openingView(ViewSurface.FEED)?.id ?: return
+        val view = viewEvents.stored.mapNotNull { list -> list.firstOrNull { it.id == id } }.first()
+        val kind = startKind(prefs.prefValue(FeedKindPref), prefs.prefValue(FeedStartPref), null)
+        if (untouched()) show(view, kind)
+    }
+
+    private fun untouched(): Boolean = activeView.value == null && picked.value == null && highlight.value == null && channel.value == null && hideFinished.value == null &&
+        draftState.value == null && mode.value == FeedMode.RECENT && query.isEmpty() && selection.value == FeedFilter()
 
     /** Reads the Feed again while it is on screen; [pause] stops its query when it is not. */
     fun resume() {
@@ -1064,12 +1084,16 @@ internal class FeedViewModel(
 
     /** Shows the view [id] in place of every pick, the search and the tab, or, for null, the Feed's default in this tab. No preference is written. */
     private fun openView(id: String?) {
-        val view = id?.let { wanted -> viewEvents.stored.value.firstOrNull { it.id == wanted } ?: return }
+        show(id?.let { wanted -> viewEvents.stored.value.firstOrNull { it.id == wanted } ?: return }, feedKinds.value.kind)
+    }
+
+    /** Shows [view] over the feed [kind], or the Feed's default for null. */
+    private fun show(view: SavedView?, kind: FeedKind) {
         setHighlight(null)
         openShelf(null)
         updateDraft(null)
-        if (view == null) writeView(null, ViewQuery(mode = mode.value.name), FeedKind.AUTOMATIC) else writeView(view.id, FeedPlace(mixed.value ?: offered.value).applied(view).query, feedKinds.value.kind)
-        activeView.value = id
+        if (view == null) writeView(null, ViewQuery(mode = mode.value.name), FeedKind.AUTOMATIC) else writeView(view.id, FeedPlace(mixed.value ?: offered.value).applied(view).query, kind)
+        activeView.value = view?.id
         picked.value = pickedKind()
         val next = readMode()
         query = readQuery(next)
