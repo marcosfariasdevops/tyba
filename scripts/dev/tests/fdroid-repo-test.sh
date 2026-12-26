@@ -19,7 +19,8 @@ echo jar > repo/entry.jar
 INNER
 chmod +x "$FAKE_GH/bin/fdroid"
 # why: the published index, which the script reads for the dates, is not there in a test
-printf '#!/bin/sh\necho 404\n' > "$FAKE_GH/bin/curl"
+printf '#!/bin/sh\ncat "$FAKE_GH/status"\n' > "$FAKE_GH/bin/curl"
+echo 404 > "$FAKE_GH/status"
 chmod +x "$FAKE_GH/bin/curl"
 
 # apks <version> <abi>...: the assets of a release
@@ -60,6 +61,10 @@ expect "gives the app's metadata" grep -q 'io.gitlab.marcosfariasdev.tyba' "$FAK
 expect "refuses a key that is not the page's" ! run secret123 "$(printf '%064d' 0)"
 expect "says why" grep -q fingerprint "$tmp/log"
 expect "refuses without the secrets" ! run "" "$fingerprint"
+# why: only "not published yet" may start the dates over
+echo 500 > "$FAKE_GH/status"
+expect "stops when the published index cannot be read" ! run secret123 "$fingerprint"
+echo 404 > "$FAKE_GH/status"
 
 # why: until the repository has a key of its own it signs with the APK's, a keystore of another type whose alias this script does not know
 keytool -genkeypair -keystore "$tmp/key.jks" -storetype JKS -storepass secret123 -keypass secret123 -alias release -keyalg RSA \
