@@ -4,15 +4,21 @@ import androidx.room.execSQL
 import androidx.room.useWriterConnection
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Bookmark
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.FollowState
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Group
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.HistoryEntry
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.InboxAckOrigin
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.InboxEvent
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.MediaLink
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.MediaLinkMember
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.PartProgress
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Playlist
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.PlaylistEntry
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.PlaylistFolder
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.QueueEntry
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Setting
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Subscription
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.SubscriptionKind
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.WatchSession
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.testDatabase
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.gunzipText
@@ -370,8 +376,8 @@ class BackupStreamTest {
         for (rows in listOf(long, "$long,${historyRows(3)}", "${historyRows(3)},$long")) {
             assertEquals("Backup is too large", assertFailsWith<BackupRejected> { openBackup(file(""""history":[$rows]"""), maxHeldBytes = held) }.message)
         }
-        val states = (0 until 200).joinToString(",") { """{"source":"rss","creatorId":"c$it"}""" }
-        assertFailsWith<BackupRejected>("a table that is read whole has the limit for all of it") { openBackup(file(""""followStates":[$states]"""), maxHeldBytes = held) }
+        val extensions = (0 until 200).joinToString(",") { """{"id":"e$it","repoUrl":"https://r","name":"E","version":"1"}""" }
+        assertFailsWith<BackupRejected>("a table that is read whole has the limit for all of it") { openBackup(file(""""extensions":[$extensions]"""), maxHeldBytes = held) }
         // why: an empty text is 3 bytes of JSON and some 30 of memory, so a limit on the JSON alone would let such a file fill the heap
         val empty = List(150) { "\"\"" }.joinToString(",")
         val dense = file(""""groups":[{"name":"g","position":0,"excludes":[$empty]}]""")
@@ -391,7 +397,18 @@ class BackupStreamTest {
         assertEquals(listOf("queue"), openBackup(file(""""queue":${rows { usualFields("v$it") }}"""), maxHeldBytes = held).tables.map { it.name })
         val subs = rows { """"source":"youtube","creatorId":"UCaaaaaaaaaaa$it","name":"Channel $it","url":"https://www.youtube.com/channel/UCaaaaaaaaaaa$it","avatar":"https://yt3.ggpht.com/${"a".repeat(60)}","addedAtMillis":1700000000000,"lastRefreshMillis":null,"category":"Music"""" }
         assertEquals(listOf("subscriptions"), openBackup(file(""""subscriptions":$subs"""), maxHeldBytes = held).tables.map { it.name })
+        // why: an extension's store may hold 8 Mi characters, 1 Mi in one value
+        val value = "x".repeat(1024 * 1024)
+        val stores = (0 until 3 * 8).joinToString(",") { """{"extensionId":"e${it / 8}","key":"k$it","value":"$value"}""" }
+        val secrets = encryptBackup(file(""""secrets":{"extensionStore":[$stores]}"""), PASSWORD, fast)
+        assertEquals(listOf("secrets"), openBackup(secrets, PASSWORD, maxHeldBytes = held).tables.map { it.name })
     }
+
+    // why: a table held whole has a limit of its own on a small heap, so only what a person types or picks may stay one
+    @Test fun onlyTablesThatStaySmallAreHeldWhole() = assertEquals(
+        listOf("trust", "extensions", "settings", "personalization", "network"),
+        BackupTables.all.filterIsInstance<WholeTable<*>>().map { it.name },
+    )
 
     // why: a device that writes a file it cannot restore gives its user a backup in name only
     @Test fun whatAnExportWritesTheSameDeviceReads() = runTest {
@@ -451,13 +468,18 @@ class BackupStreamTest {
         }
     }
 
-    private val long = listOf("subscriptions", "history", "inboxEvents", "bookmarks", "playlists", "queue")
+    private val long = listOf("subscriptions", "followStates", "mediaLinks", "groups", "folders", "history", "inboxEvents", "bookmarks", "playlists", "queue")
 
     private suspend fun TestGraph.seedLongTables(rows: Int) {
         val playlist = db.playlists().insert(Playlist(name = "Long", createdAtMillis = 1))
         db.playlists().insertEntries((0 until rows).map { PlaylistEntry(playlist, "rss", "i$it", ContentType.VIDEO, "T", "u", position = it, addedAtMillis = 1) })
         db.subscriptions().insertIgnore((0 until rows).map { Subscription("rss", "c$it", "C") })
+        db.followStates().insertIgnore((0 until rows).map { FollowState("rss", "c$it") })
         for (i in 0 until rows) {
+            db.groups().insert(Group(name = "g$i", position = i))
+            db.playlists().insertFolder(PlaylistFolder(name = "f$i".padEnd(60), createdAtMillis = 1))
+            val link = db.mediaLinks().insert(MediaLink(name = "l$i", createdAtMillis = 1))
+            db.mediaLinks().addMembers(List(2) { MediaLinkMember(link, "rss", SubscriptionKind.CHANNEL, "c$i-$it", "C", position = it) })
             db.history().upsert(entry("h$i", 1))
             db.queue().insert(QueueEntry(0, i, "rss", "q$i", ContentType.VIDEO, "T", "u"))
         }
@@ -469,6 +491,10 @@ class BackupStreamTest {
 
     private suspend fun TestGraph.rowsOf(table: String) = when (table) {
         "subscriptions" -> db.subscriptions().list().size
+        "followStates" -> db.followStates().list().size
+        "mediaLinks" -> db.mediaLinks().list().size
+        "groups" -> db.groups().list().size
+        "folders" -> db.playlists().listFolders().size
         "history" -> db.history().list().size
         "inboxEvents" -> db.inbox().list().size
         "bookmarks" -> db.bookmarks().list().size
