@@ -176,7 +176,7 @@ class RefreshLimitsTest {
     private fun sub(id: String, at: Long? = null) = Subscription("s", id, id, lastRefreshMillis = at)
 
     @Test fun onlyMissesInARowAreEnough() {
-        val hearing = SourceHearing(null, emptyList())
+        val hearing = SourceHearing(null, emptySet())
         for (call in 1..2) hearing.missed(sub("h$call"), call)
         hearing.answered(sub("ok"))
         for (call in 4..5) hearing.missed(sub("h$call"), call)
@@ -192,7 +192,7 @@ class RefreshLimitsTest {
     }
 
     @Test fun oneMissIsEnoughWhereTheSilenceIsKnown() {
-        fun enoughAfterOne(before: Silent?, hanging: List<Int> = emptyList(), answer: Boolean = false, feeds: Boolean = false): Boolean {
+        fun enoughAfterOne(before: Silent?, hanging: Set<Int> = emptySet(), answer: Boolean = false, feeds: Boolean = false): Boolean {
             val hearing = SourceHearing(before, hanging, feeds)
             if (answer) hearing.answered(sub("ok"))
             hearing.missed(sub("h"), 1)
@@ -201,92 +201,136 @@ class RefreshLimitsTest {
         assertTrue(enoughAfterOne(Silent.SOURCE))
         assertFalse(enoughAfterOne(Silent.SOURCE, answer = true), "a source that answers again gets its calls back")
         assertFalse(enoughAfterOne(Silent.UNSURE), "one slow answer after a lost connection costs no round")
-        assertTrue(enoughAfterOne(null, listOf("h".hashCode())))
-        assertFalse(enoughAfterOne(null, listOf("h".hashCode()), feeds = true), "feeds run side by side")
+        assertTrue(enoughAfterOne(null, setOf("h".hashCode())))
+        assertFalse(enoughAfterOne(null, setOf("h".hashCode()), feeds = true), "feeds run side by side")
     }
 
-    @Test fun channelsThatHangGoLastInTurnAndASilentSourceIsAskedInTurn() {
-        val subs = listOf(sub("a", 5), sub("b", 9), sub("c", 7), sub("d"))
-        fun order(before: Silent?, vararg hanging: String) = SourceHearing(before, hanging.map { it.hashCode() }).order(subs).joinToString("") { it.creatorId }
-        assertEquals("abcd", order(null))
-        assertEquals("bdca", order(null, "c", "a"))
-        assertEquals("dacb", order(Silent.UNSURE))
-        assertEquals("dcab", order(Silent.SOURCE, "a", "b"))
+    @Test fun theLongestUnaskedGoFirstAndThoseThatHangLastButAfterASilentRound() {
+        val subs = listOf(sub("a", 5), sub("b", 9), sub("c", 7), sub("d"), sub("e", 99))
+        fun order(before: Silent?, vararg hanging: String) =
+            SourceHearing(before, hanging.mapTo(HashSet()) { it.hashCode() }).order(subs, now = 10).joinToString("") { it.creatorId }
+        assertEquals("deacb", order(null))
+        assertEquals("debac", order(null, "c", "a"))
+        assertEquals("deacb", order(Silent.UNSURE), "e was asked by a clock that ran ahead")
+        assertEquals("deacb", order(Silent.SOURCE, "d", "b"), "those that hang get their turn too")
     }
 
-    @Test fun onlyChannelsThatMissWhileOthersAnswerHang() {
-        fun after(hanging: List<String>, missed: List<String>, answered: List<String>): List<Int> = SourceHearing(null, hanging.map { it.hashCode() }).run {
+    @Test fun aChannelHangsFromAMissUntilItAnswers() {
+        fun after(missed: List<String>, answered: List<String>): Set<Int> = SourceHearing(null, codes("a", "b")).run {
             missed.forEach { missed(sub(it), 1) }
             answered.forEach { answered(sub(it)) }
             hanging()
         }
-        fun codes(vararg ids: String) = ids.map { it.hashCode() }
-        assertEquals(codes("a", "b"), after(listOf("a", "b"), listOf("x"), emptyList()), "with no answer at all it says nothing of x")
-        assertEquals(codes("x", "b", "a"), after(listOf("a", "b"), listOf("a", "x"), listOf("y")), "a new one first, one asked in vain last")
-        assertEquals(codes("b"), after(listOf("a", "b"), emptyList(), listOf("a")))
+        assertEquals(codes("a", "b", "x"), after(listOf("x"), emptyList()))
+        assertEquals(codes("a", "b", "x"), after(listOf("a", "x"), listOf("y")))
+        assertEquals(codes("b"), after(emptyList(), listOf("a")))
     }
+
+    private fun codes(vararg ids: String): Set<Int> = ids.mapTo(HashSet()) { it.hashCode() }
 
     private enum class Answer { OK, ERROR, NONE }
 
-    /** Rounds of one source as a round runs them, over [channels] of which each gives what [answer] says; the clock is the number of the round. */
-    private class Rounds(private val channels: Int) {
-        private var subs = List(channels) { Subscription("s", "c$it", "c$it") }
-        private var silent: Silent? = null
-        private var hanging = emptyList<Int>()
-        private var round = 0L
+    /** What one source has stored between two rounds, by the number of each channel; [ages]: the higher, the later it was asked. */
+    private data class Past(val silent: Silent?, val hanging: Set<Int>, val ages: List<Int>)
 
-        /** Runs one round and returns the channels it refreshed. */
-        fun run(blamed: Boolean, answer: (Int) -> Answer): Set<Int> {
-            round++
-            val hearing = SourceHearing(silent, hanging)
-            val refreshed = HashSet<Int>()
-            val asked = HashSet<String>()
-            for ((call, sub) in hearing.order(subs).withIndex()) {
-                asked += sub.creatorId
-                val i = sub.creatorId.drop(1).toInt()
-                when (answer(i)) {
-                    Answer.OK -> hearing.answered(sub).also { refreshed += i }
-                    Answer.ERROR -> hearing.refused()
-                    Answer.NONE -> hearing.missed(sub, call)
-                }
-                if (hearing.enough) break
+    private val channels = List(30) { sub("c$it") }
+    private val numbers = channels.withIndex().associate { (i, sub) -> sub.code to i }
+
+    /**
+     * Runs one round of a source as a round of the app does, with what each channel answers in [answers], null for one that is not due; returns the state after it and who was
+     * asked. The channels of one round get ages in the order they were asked, or all the same with [sameTime].
+     */
+    private fun round(past: Past, answers: List<Answer?>, blamed: Boolean, sameTime: Boolean): Pair<Past, List<Int>> {
+        val hearing = SourceHearing(past.silent, past.hanging.mapTo(HashSet()) { channels[it].code })
+        val asked = ArrayList<Int>()
+        val due = past.ages.indices.filter { answers[it] != null }.map { channels[it].copy(lastRefreshMillis = past.ages[it].toLong()) }
+        for (sub in hearing.order(due, now = Long.MAX_VALUE)) {
+            val i = numbers.getValue(sub.code)
+            asked += i
+            when (checkNotNull(answers[i])) {
+                Answer.OK -> hearing.answered(sub)
+                Answer.ERROR -> hearing.refused()
+                Answer.NONE -> hearing.missed(sub, 1)
             }
-            silent = hearing.silent(blamed && hearing.enough)
-            hanging = hearing.hanging()
-            subs = subs.map { if (it.creatorId in asked) it.copy(lastRefreshMillis = round) else it }
-            return refreshed
+            if (hearing.enough) break
+        }
+        val ages = past.ages.mapIndexed { i, age -> asked.indexOf(i).let { at -> if (at < 0) age else 100 + if (sameTime) 0 else at } }
+        val ranks = ages.distinct().sorted()
+        return Past(hearing.silent(blamed && hearing.enough), hearing.hanging().mapTo(HashSet()) { numbers.getValue(it) }, ages.map { ranks.indexOf(it) }) to asked
+    }
+
+    private fun <T> choices(of: List<T>, n: Int): List<List<T>> = if (n == 0) listOf(emptyList()) else choices(of, n - 1).flatMap { head -> of.map { head + it } }
+
+    /** The most rounds in a row in which channel [healthy] of [n], which always answers, can go unasked, from any past and with each of the others giving any of [others] in each round. */
+    private fun mostRoundsUnasked(n: Int, healthy: Int, sameTime: Boolean, others: List<Answer?>): Int {
+        val answers = choices(others, n - 1).map { it.take(healthy) + Answer.OK + it.drop(healthy) }
+        val rounds = HashMap<Past, Int>()
+        fun most(past: Past): Int {
+            rounds[past]?.let { known ->
+                check(known >= 0) { "channel $healthy of $n is never asked from $past on" }
+                return known
+            }
+            rounds[past] = -1
+            return answers.flatMap { listOf(round(past, it, blamed = false, sameTime), round(past, it, blamed = true, sameTime)) }.distinct()
+                .maxOf { (next, asked) -> if (healthy in asked) 0 else 1 + most(next) }
+                .also { rounds[past] = it }
+        }
+        val ages = choices((0 until n).toList(), n).filter { it.toSet().size == if (sameTime) it.max() + 1 else n }
+        return choices(listOf(false, true), n).maxOf { hang ->
+            val hanging = (0 until n).filterTo(HashSet()) { hang[it] }
+            ages.maxOf { age -> listOf(null, Silent.UNSURE, Silent.SOURCE).maxOf { most(Past(it, hanging, age)) } }
+        }
+    }
+
+    @Test fun aChannelThatAnswersIsAskedWithinAsManyRoundsAsItsSourceHasChannels() {
+        for (n in 1..4) {
+            // why: every pattern there is; with channels that are not due four take several seconds
+            val others = if (n < 4) Answer.entries + null else Answer.entries
+            for (sameTime in listOf(false, true)) assertEquals(n - 1, (0 until n).maxOf { mostRoundsUnasked(n, it, sameTime, others) }, "of $n channels")
         }
     }
 
     @Test fun aSourceThatAnswersRefreshesEveryHealthyChannelWithinABoundedNumberOfRounds() {
         repeat(3_000) { seed ->
             val random = Random(seed)
-            val channels = random.nextInt(1, 25)
-            val hanging = (0 until channels).filter { random.nextInt(4) == 0 }.toSet()
-            val healthy = (0 until channels).toSet() - hanging
-            val rounds = Rounds(channels)
-            // why: any past: rounds that answer, that hang here and there, that fail, and a source or a connection that is gone
-            repeat(random.nextInt(30)) {
-                val kind = random.nextInt(5)
-                rounds.run(blamed = random.nextBoolean()) {
-                    when {
-                        kind == 0 || it in hanging || (kind == 1 && random.nextInt(3) == 0) -> Answer.NONE
-                        kind == 2 -> Answer.ERROR
-                        kind == 3 -> Answer.entries.random(random)
-                        else -> Answer.OK
+            val n = random.nextInt(1, channels.size)
+            var past = Past(null, emptySet(), List(n) { 0 })
+            fun someThatHang() = (0 until n).filterTo(HashSet()) { random.nextInt(4) == 0 }
+            // why: any past, with other channels that hang than later: rounds that answer, that fail, and a source or a connection that is gone
+            repeat(random.nextInt(8)) {
+                val hanging = someThatHang()
+                repeat(random.nextInt(5)) {
+                    val kind = random.nextInt(4)
+                    val answers = List(n) {
+                        when {
+                            kind == 0 || it in hanging -> Answer.NONE
+                            kind == 1 -> Answer.ERROR
+                            kind == 2 -> Answer.entries.random(random)
+                            else -> Answer.OK
+                        }
                     }
+                    past = round(past, answers, random.nextBoolean(), random.nextBoolean()).first
                 }
             }
-            val refreshed = HashSet<Int>()
-            var n = 0
-            while (!refreshed.containsAll(healthy)) {
-                refreshed += rounds.run(blamed = true) { if (it in hanging) Answer.NONE else Answer.OK }
-                n++
-                assertTrue(n <= 2 * hanging.size + 1, "seed $seed: ${healthy - refreshed} not refreshed after $n rounds with ${hanging.size} that hang")
+            val hanging = someThatHang()
+            val answers = List(n) { if (it in hanging) Answer.NONE else Answer.OK }
+            val waiting = (0 until n).toMutableSet().apply { removeAll(hanging) }
+            val healthy = waiting.toSet()
+            var rounds = 0
+            while (waiting.isNotEmpty()) {
+                val (next, asked) = round(past, answers, blamed = true, sameTime = false)
+                past = next
+                waiting -= asked.toSet()
+                rounds++
+                assertTrue(rounds <= hanging.size + 1, "seed $seed: $waiting not asked after $rounds rounds with ${hanging.size} that hang")
             }
-            repeat(hanging.size) { rounds.run(blamed = true) { if (it in hanging) Answer.NONE else Answer.OK } }
-            // why: once each that hangs was found out, none costs a healthy channel a round
-            repeat(3) { assertEquals(healthy, rounds.run(blamed = true) { if (it in hanging) Answer.NONE else Answer.OK }, "seed $seed") }
+            repeat(2) { past = round(past, answers, blamed = true, sameTime = false).first }
+            // why: from then on none that hangs costs a healthy channel a round
+            repeat(3) {
+                val (next, asked) = round(past, answers, blamed = true, sameTime = false)
+                past = next
+                assertTrue(asked.containsAll(healthy), "seed $seed")
+            }
         }
     }
 }
