@@ -75,6 +75,7 @@ class DownloadsViewModelTest : UiTest() {
         sectionDensity(graph),
         sectionContentGate(graph),
         sectionItemActions(graph),
+        graph.get(),
         UnconfinedTestDispatcher(),
     ).also { made += it }
 

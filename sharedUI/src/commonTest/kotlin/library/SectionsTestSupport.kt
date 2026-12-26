@@ -100,6 +100,7 @@ internal fun sectionDownloadsViewModel(
     sectionDensity(graph),
     sectionContentGate(graph),
     sectionItemActions(graph),
+    graph.get(),
     default,
 )
 

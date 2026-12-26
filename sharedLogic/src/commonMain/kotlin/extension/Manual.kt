@@ -1,6 +1,7 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.extension
 
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Manifest
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.hasHeaderCrcOverEmptyExtra
 import okio.Buffer
 import okio.GzipSource
 import okio.IOException
@@ -51,6 +52,7 @@ private fun readArchive(bytes: ByteArray): UnsignedExtension {
 }
 
 internal fun inflateExtension(bytes: ByteArray): ByteArray {
+    if (hasHeaderCrcOverEmptyExtra(bytes)) throw ExtensionRejected("corrupt archive: a header checksum over an empty extra field")
     val out = Buffer()
     GzipSource(Buffer().write(bytes)).buffer().use { input ->
         while (true) {

@@ -6,6 +6,8 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentRating
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Setting
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.MaxContentRatingPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.SfwModePref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.torrent.AddedTorrents
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.torrent.torrentLink
 import io.gitlab.marcosfariasdev.tyba.sharedui.UiTest
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LibrarySection
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.SfwToggle
@@ -24,6 +26,7 @@ import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
@@ -51,6 +54,14 @@ class LibraryViewModelTest : UiTest() {
         assertEquals(LibrarySection.WORKS, s.start)
         assertFalse(s.onSection)
         assertNull(s.tag)
+    }
+
+    @Test fun torrentsThatTheLimitHidesAreNotCounted() = runTest {
+        graph.get<AddedTorrents>().add(assertNotNull(torrentLink("magnet:?xt=urn:btih:${"a".repeat(40)}")))
+        val counts = libraryViewModel().counts
+        assertEquals(1, counts.first { it.torrents != 0 }.torrents)
+        graph.prefs.set(MaxContentRatingPref, ContentRating.SAFE)
+        assertEquals(0, counts.first { it.torrents != 1 }.torrents)
     }
 
     @Test fun aStartSectionOfTheUsersOwnOpensInPlaceOfTheTiles() = runTest {

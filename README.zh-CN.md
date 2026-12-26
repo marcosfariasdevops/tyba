@@ -58,9 +58,13 @@
 
 你也可以直接从 [GitHub Releases](https://github.com/marcosfariasdevops/tyba/releases) 下载通用版 `tyba-<版本>-android.apk`，或体积更小的设备对应 ABI 版本（`arm64-v8a`、`armeabi-v7a`、`x86_64` 或 `x86`）。
 
+F-Droid 客户端也可以从 Tyba 自己的软件源安装并更新它：添加 `https://marcosfariasdevops.github.io/tyba/fdroid/repo`，或使用[项目主页](https://marcosfariasdevops.github.io/tyba/zh-cn/#android)上的按钮。
+
 ### iPhone 与 iPad（iOS 17+）
 
 从 [GitHub Releases](https://github.com/marcosfariasdevops/tyba/releases) 下载 `tyba-<版本>-ios.ipa`，在电脑上安装。该文件未签名，请使用能以你自己的 Apple 账户签名的工具，例如 [iloader](https://github.com/nab138/iloader)。Tyba 不在 App Store 上架。使用免费 Apple 账户时，签名有效期为 7 天，重新安装即可续期。
+
+[AltStore Classic](https://altstore.io) 和 [SideStore](https://sidestore.io) 也可以安装并更新它：添加软件源 `https://marcosfariasdevops.github.io/tyba/altstore.json`，或使用[项目主页](https://marcosfariasdevops.github.io/tyba/zh-cn/#ios)上的按钮。
 
 部分功能在 iOS 上尚不可用：详见[平台](docs/platforms.md)。
 

@@ -34,6 +34,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.StoredThumbnail
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Subscription
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TextVariant
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TextVariantKind
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TorrentRow
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TrackerRecord
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TybaDatabase
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.builtinPlaylistId
@@ -782,6 +783,22 @@ class MigrationTest {
             assertEquals(emptyList(), rowsAt(file, "SELECT name FROM sqlite_master WHERE tbl_name = 'updates'"))
             assertEquals(listOf(listOf<String?>("inbox_events")), rowsAt(file, "SELECT tbl FROM sync_log"))
         } finally {
+            file.deleteQuietly()
+        }
+    }
+
+    @Test fun v57To58AddsTheTorrentsAndKeepsTheHistory() = runBlocking<Unit> {
+        val file = fileAt(57) { execSQL("INSERT INTO history (source, itemId, type, title, url, positionMillis, lastWatchedAtMillis, finished) VALUES ('rss', 'i', 'VIDEO', 't', 'u', 7, 9, 0)") }
+        val db = Room.databaseBuilder<TybaDatabase>(file.toString()).tyba()
+        try {
+            assertEquals(listOf("i" to 7L), db.history().list().map { it.itemId to it.positionMillis })
+            assertEquals(0, db.torrents().count().first())
+            db.torrents().add(TorrentRow("aa", "magnet:?xt=urn:btih:aa", byteArrayOf(1), "Harbor Lights", null, 5))
+            db.torrents().setFiles("aa", "[]")
+            val row = assertNotNull(db.torrents().get("aa"))
+            assertEquals(listOf("magnet:?xt=urn:btih:aa", "Harbor Lights", "[]", null), listOf(row.magnet, row.name, row.files, row.frame))
+        } finally {
+            db.close()
             file.deleteQuietly()
         }
     }

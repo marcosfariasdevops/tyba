@@ -27,6 +27,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.ItemActions
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.toPlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefStore
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.torrent.TORRENT_SOURCE
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.torrent.Torrents
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.torrent.TorrentsOnPref
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ContentGateUseCase
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.InstalledSources
@@ -91,10 +92,7 @@ internal data class DownloadsUiState(
     val selected: SeriesDownloads? get() = series.firstOrNull { it.key == selectedKey }
 }
 
-/** The error of a queued row whose torrent waits for the person to turn torrents on; only shown, never stored. */
-internal const val TORRENTS_OFF: String = "torrents off"
-
-private fun sayingTorrentsAreOff(rows: List<DownloadEntry>, on: Boolean) = if (on) rows else rows.map { if (it.source == TORRENT_SOURCE && it.status == DownloadStatus.QUEUED) it.copy(error = TORRENTS_OFF) else it }
+private fun sayingWhy(rows: List<DownloadEntry>, hold: TorrentHold?) = if (hold == null) rows else rows.map { if (it.source == TORRENT_SOURCE && it.status == DownloadStatus.QUEUED) it.copy(error = hold.error) else it }
 
 /**
  * The Downloads section's state over [downloads] (docs/ui.md): the rows and the series made of them, the search, the filters and the order, the series that
@@ -110,6 +108,7 @@ internal class DownloadsViewModel(
     layout: LayoutDensityUseCase,
     gate: ContentGateUseCase,
     actions: ItemActions,
+    torrents: Torrents,
     /** [DefaultDispatcher][io.gitlab.marcosfariasdev.tyba.sharedlogic.core.DefaultDispatcher], for narrowing and sorting the rows in memory. */
     defaultDispatcher: CoroutineDispatcher,
 ) : ViewModel() {
@@ -136,7 +135,7 @@ internal class DownloadsViewModel(
 
     private val dialogs = combine(deleting, reading, deletingAll) { one, read, all -> Dialogs(one, read.toSet(), all) }
     private val view = combine(filters.state, queryFlow, sort, selected, dialogs) { f, q, s, key, d -> View(f, q, sortOf(s), key, d) }
-    private val loaded = combine(downloads.downloads(), prefs.pref(TorrentsOnPref), ::sayingTorrentsAreOff).map { rows -> Loaded(rows, seriesDownloads(rows), FacetRows(rows, DownloadEntry::facets)) }
+    private val loaded = combine(downloads.downloads(), combine(prefs.pref(TorrentsOnPref), torrents.access) { on, access -> torrentHold(torrents.available, on, access) }, ::sayingWhy).map { rows -> Loaded(rows, seriesDownloads(rows), FacetRows(rows, DownloadEntry::facets)) }
         .flowOn(defaultDispatcher).shareIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_AFTER_MILLIS), replay = 1)
 
     // why: a running download writes its progress many times a second, and a step is under what the card's tenth of a gigabyte shows, so the volume is asked again

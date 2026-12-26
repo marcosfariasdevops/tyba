@@ -22,6 +22,17 @@ internal data class Tick(
     val skip: SkipDecision = SkipDecision.None,
 )
 
+/** Captions without a language: the ones called [label], and the [place] among those of that name, since two files of an item can share one. */
+internal data class UnnamedCaptions(val label: String?, val place: Int) {
+    fun among(tracks: List<Track>): Track? = tracks.called(label).let { it.getOrNull(place) ?: it.firstOrNull() }
+
+    companion object {
+        fun of(track: Track, tracks: List<Track>): UnnamedCaptions = UnnamedCaptions(track.label, tracks.called(track.label).indexOfFirst { it.id == track.id }.coerceAtLeast(0))
+
+        private fun List<Track>.called(label: String?) = filter { it.language.isNullOrEmpty() && it.label == label }
+    }
+}
+
 /**
  * One item's time in the player, from its load until the next item or close: what it showed, recorded and measured. A reload (quality,
  * audio, audio only, translated captions) stays in the same session; a new item makes a new one. [startedAtMillis] is when it began, for
@@ -40,8 +51,8 @@ internal class PlaybackSession(val item: PlayItem, val startedAtMillis: Long) {
     /** The captions language to pick from the tracks ("" = off). */
     var subtitleLanguage: String = ""
 
-    /** The label of the captions picked that have no language, which a reload finds them by; null when they have one or are off. */
-    var subtitleLabel: String? = null
+    /** The captions picked that have no language, for a reload to find; null when they have one or are off. */
+    var unnamedCaptions: UnnamedCaptions? = null
 
     /** The machine-translated track, already made readable by the engine; a reload reuses it. */
     var translation: Subtitle? = null

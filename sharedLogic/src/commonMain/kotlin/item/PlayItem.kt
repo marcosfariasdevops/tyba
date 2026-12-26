@@ -13,6 +13,21 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.DownloadKind
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.FeedItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.QueueEntry
 
+/**
+ * Whether a [PlayItem] was made from a stored row ([toPlayItem]), which keeps only its extension's id. It is no part of which item it is, so
+ * every origin equals every other.
+ */
+public class ItemOrigin private constructor(public val storedRow: Boolean) {
+    override fun equals(other: Any?): Boolean = other is ItemOrigin
+
+    override fun hashCode(): Int = 0
+
+    public companion object {
+        public val SOURCE: ItemOrigin = ItemOrigin(false)
+        public val ROW: ItemOrigin = ItemOrigin(true)
+    }
+}
+
 /** What the player, history and queue pass around: enough to resolve streams and to draw a row. */
 public data class PlayItem(
     override val source: String,
@@ -43,6 +58,8 @@ public data class PlayItem(
     override val thumbnailVariants: List<ThumbnailVariant> = emptyList(),
     /** The item's age rating (docs/library.md); stored on every row made from it. */
     override val contentRating: ContentRating? = null,
+    /** Where the item was made from, which the content gate reads; in memory only. */
+    val origin: ItemOrigin = ItemOrigin.SOURCE,
 ) : ItemRow {
     override val itemKind: ItemKind get() = kind
 }

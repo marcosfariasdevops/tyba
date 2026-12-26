@@ -23,17 +23,20 @@ public class ContentGatekeeper internal constructor(
     private val feedReads: Lazy<FeedReads>,
     private val builtIns: BuiltInSourceRegistry,
 ) {
-    /** The age limit, SFW mode and its style now, with the keys of the adult and mixed sources, installed and built in, and the id a stored row of a built-in source has ([byIdAlone]) (docs/library.md). */
+    /** The age limit, SFW mode and its style now, with the keys of the adult and mixed sources, installed and built in, and of the ids alone that stored rows keep ([byIdAlone]) (docs/library.md). */
     public fun contentGate(): Flow<ContentGate> = combine(
         prefs.pref(MaxContentRatingPref),
         prefs.pref(SfwModePref),
         prefs.pref(SfwStylePref),
         db.extensions().observeInstalled().map { exts -> exts.flatMap { it.browseSources() } }.distinctUntilChanged(),
         builtIns.rated.distinctUntilChanged(),
-    ) { max, sfw, style, installed, builtIn -> contentGateOf(max, sfw, style, installed + builtIn + builtIn.byIdAlone()) }.distinctUntilChanged()
+    ) { max, sfw, style, installed, builtIn -> contentGateOf(max, sfw, style, installed + builtIn + builtIn.byIdAlone(), stored = installed.byIdAlone()) }.distinctUntilChanged()
 
     /** [rows] without the rows the gate hides; blurred rows stay for the UI to blur. */
     internal fun <T : ItemRow> gated(rows: Flow<List<T>>): Flow<List<T>> = combine(rows, contentGate()) { list, gate -> gate.visible(list) }
+
+    /** As [gated], for the stored rows a page fetched from its source shows ([ContentGate.livePage]). */
+    internal fun <T : ItemRow> gatedOnPage(rows: Flow<List<T>>): Flow<List<T>> = combine(rows, contentGate()) { list, gate -> gate.livePage().visible(list) }
 
     /** The gate as it is now, for work that cannot observe (a notification about to be posted). */
     internal suspend fun contentGateNow(): ContentGate = contentGate().first()
@@ -45,7 +48,7 @@ public class ContentGatekeeper internal constructor(
 
             // why: the Inbox is read grouped, and a group part has one source and rating, so its events need no read of their own
             StoredList.Inbox -> return combine(db.pendingParts(prefs), contentGate()) { parts, gate ->
-                gate.emptiedBy(parts, { it.source }, { it.contentRating }, { it.creatorId })
+                gate.emptiedBy(parts, { it.source }, { it.contentRating }, { it.creatorId }, { true })
             }.distinctUntilChanged()
 
             StoredList.Queue -> db.queue().observe()
@@ -56,7 +59,8 @@ public class ContentGatekeeper internal constructor(
 
             is StoredList.Playlist -> db.playlists().observeEntries(list.id)
 
-            is StoredList.ChannelItems -> db.feed().observeByCreator(list.source, list.creatorId)
+            // why: the channel page lists these
+            is StoredList.ChannelItems -> return combine(db.feed().observeByCreator(list.source, list.creatorId), contentGate()) { r, gate -> gate.livePage().emptiedBy(r) }.distinctUntilChanged()
 
             is StoredList.Feed -> feedReads.value.beforeGate(list.filter, list.limit, list.text)
         }

@@ -11,6 +11,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.UNAVAILABLE_ERROR
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.decodeSubtitles
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.downloadManager
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.fakeHost
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.fileBase
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.files.systemFileSystem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.NetworkSettings
@@ -151,6 +152,17 @@ class TorrentDownloadsTest {
         watching.close()
         assertFalse(files.exists(data))
         assertFalse(engine.isRunning)
+    }
+
+    // why: an app that is closed while the subtitles arrive leaves them by names that no row knows
+    @Test fun cancellingDeletesTheSubtitlesOfADownloadThatNeverEnded() = test {
+        val running = half()
+        running.cancelAndJoin()
+        val base = fileBase(assertNotNull(row()))
+        listOf("part", "sub.part", "0.pt.srt", "1.srt").forEach { files.write(folder / "a" / "$base.$it") { writeUtf8("x") } }
+        listOf("$base.jpg", "$base.nfo", "$base.pt.srt", "other.srt").forEach { files.write(folder / "a" / it) { writeUtf8("x") } }
+        manager.cancel(TORRENT_SOURCE, item().itemId)
+        assertEquals(listOf("jpg", "nfo", "other.srt", "pt.srt"), written().sorted())
     }
 
     @Test fun deletingADownloadEndsItsSharingAlone() = test {

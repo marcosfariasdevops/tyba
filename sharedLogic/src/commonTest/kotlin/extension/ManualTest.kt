@@ -22,6 +22,7 @@ import kotlinx.coroutines.withTimeout
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.encodeToString
 import okio.Buffer
+import kotlin.io.encoding.Base64
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -74,6 +75,11 @@ class ManualTest {
 
     @Test fun negativeTarSizeIsRejected() {
         assertFailsWith<ExtensionRejected> { readExtensionArchive(gzip(tarWithSize("-2000"))) }
+    }
+
+    // why: the nightly fuzz input of #1552, a gzip header whose checksum covers an empty extra field and ends there
+    @Test fun aGzipHeaderThatEndsAtAnEmptyExtraFieldIsRejected() {
+        assertFailsWith<ExtensionRejected> { readExtensionArchive(Base64.decode("H4usL0OJEQAAEQAA")) }
     }
 
     @Test fun bundleComesFromTheManifestsFolder() {

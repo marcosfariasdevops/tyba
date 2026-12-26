@@ -36,6 +36,15 @@ private val VIDEO = setOf("mkv", "mp4", "m4v", "avi", "mov", "webm", "ts", "m2ts
 private val AUDIO = setOf("mp3", "flac", "m4a", "m4b", "aac", "ogg", "oga", "opus", "wav", "wma", "ape", "aiff", "alac")
 private val SUBTITLES = setOf("srt", "vtt", "ass", "ssa")
 
+/** The name of the [index]th subtitle of a download that is named after [base]; [isKeptSubtitle] knows it again. */
+internal fun TorrentSubtitle.keptName(base: String, index: Int): String = listOfNotNull(base, index, language, file.extension()).joinToString(".")
+
+/** The name a subtitle has while it arrives. */
+internal fun arrivingSubtitleName(base: String): String = "$base.sub.part"
+
+/** Whether a file called [name] is a subtitle that the download named after [base] wrote, and not one the person put there. */
+internal fun isKeptSubtitle(name: String, base: String): Boolean = name == arrivingSubtitleName(base) || (name.startsWith("$base.") && KEPT.matches(name.drop(base.length + 1)))
+
 private val SAMPLE = Regex("""(?i)(^|[^a-z])sample([^a-z]|$)""")
 private val SEASON_AND_NUMBER = listOf(Regex("""(?i)\bs(\d{1,2})[ ]?e(\d{1,3})(?:-?e\d{1,3})?\b"""), Regex("""(?i)\b(\d{1,2})x(\d{2,3})\b"""))
 private val NUMBER = listOf(Regex("""(?i)\b(?:episode|epis[oó]dio|ep|e)[ ]?(\d{1,3})\b"""), Regex("""(?:^| )- (\d{1,3})(?:v\d)?(?= |$)"""), Regex("""^(\d{1,3})(?= - | |$)"""))
@@ -51,6 +60,7 @@ private val PACKING = Regex(
 private val YEAR = Regex("""^(.+)[ (]+((?:19|20)\d{2})\)?(?= |$).*$""")
 private val NUMBERS_AND_TEXT = Regex("""[0-9]+|[^0-9]+""")
 private val LANGUAGE = Regex("""[a-z]{2,3}(?:-[A-Za-z]{2,4})?""")
+private val KEPT = Regex("""\d{1,2}\.(?:${LANGUAGE.pattern}\.)?(?:${SUBTITLES.joinToString("|")})""")
 
 // why: characters nobody sees, among them those that turn the reading direction and disguise a name
 private fun Char.isHidden() = isISOControl() || category == CharCategory.FORMAT || category == CharCategory.LINE_SEPARATOR || category == CharCategory.PARAGRAPH_SEPARATOR || category == CharCategory.PRIVATE_USE

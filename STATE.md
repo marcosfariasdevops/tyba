@@ -6,7 +6,7 @@ Everything the [PRD](docs/PRD.md) puts in v1 works on Android and the Linux desk
 
 ## Not yet
 
-- Updates: no in-app check of new releases on Android; no Flathub or F-Droid listing; the Windows and macOS packages are not signed ([ADR 0001](docs/adr/0001-stack-and-platforms.md)).
+- Updates: no in-app check of new releases on Android; no Flathub or official F-Droid listing; the Windows and macOS packages are not signed ([ADR 0001](docs/adr/0001-stack-and-platforms.md)).
 - Casting.
 - Signing in to a source.
 - Trakt for tracking lists (AniList and MyAnimeList are in, [ADR 0005](docs/adr/0005-opt-in-integrations.md)).

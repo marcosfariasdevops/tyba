@@ -379,6 +379,83 @@ class ManagerTest {
         assertEquals(1, t.row("1").attempts)
     }
 
+    @Test fun aBlockedRowLeavesTheOthersOfItsSourceGoing() = runTest {
+        val t = Env(peers = FakePeers(emptyList()), resolve = { if (it.itemId == "1") throw IOException("not available in your country") else Detail(Item("x", ContentType.VIDEO, "T", "u")) to Streams(listOf(prog("https://m/v.mp4"))) })
+        t.lib.prefs.set(SyncOnPref, true)
+        t.m.download(item("1"))
+        t.now++
+        t.m.download(item("2"))
+        t.m.holdRelayed()
+        assertTrue(t.m.runNext())
+        assertTrue(t.m.pending().first())
+        assertTrue(t.m.runNext())
+        assertEquals(DownloadStatus.DONE, t.row("2").status)
+        assertEquals(DownloadStatus.QUEUED to 0, t.row("1").let { it.status to it.attempts })
+        assertFalse(t.m.pending().first())
+        // why: a second closing of device sync is no reason to try it again
+        t.m.holdRelayed()
+        assertFalse(t.m.runNext())
+    }
+
+    @Test fun onReturnARowGoesOnOnlyOnceItsOwnDeviceRelays() = runTest {
+        val peers = FakePeers(emptyList())
+        val t = Env(peers = peers)
+        t.lib.prefs.set(relayRoutePref("ext"), RelayRoute.Through("desktop"))
+        t.lib.prefs.set(relayRoutePref("other"), RelayRoute.Through("laptop"))
+        t.m.holdRelayed()
+        t.m.download(item("1"))
+        t.now++
+        t.m.download(item("2").copy(source = "other"))
+        t.m.goOnWhereRelayed()
+        assertFalse(t.m.runNext())
+        peers.relaying = listOf("laptop")
+        t.m.goOnWhereRelayed()
+        assertTrue(t.m.runNext())
+        // why: the fake device carries no traffic, so what says that it was tried is the attempt
+        assertEquals(1, t.dao.get("other", "2")?.attempts)
+        assertFalse(t.m.runNext())
+        assertEquals(DownloadStatus.QUEUED to 0, t.row("1").let { it.status to it.attempts })
+        peers.relaying = listOf("laptop", "desktop")
+        t.m.goOnWhereRelayed()
+        assertTrue(t.m.runNext())
+    }
+
+    @Test fun aDeviceThatRelaysAfterTheReturnStartsTheRowsThatWaitedForIt() = runTest {
+        val peers = FakePeers(emptyList())
+        val reached = CompletableDeferred<Unit>()
+        val scope = threads.scope()
+        val t = Env(scope = scope, peers = peers, resolve = {
+            reached.complete(Unit)
+            awaitCancellation()
+        })
+        t.lib.prefs.set(relayRoutePref("ext"), RelayRoute.Through("peer-1"))
+        t.m.start(relayed = false)
+        t.m.download(item("1"))
+        t.m.goOnWhereRelayed()
+        assertFalse(t.m.pending().first())
+        peers.relaying = listOf("peer-1")
+        t.m.goOnWhereRelayed()
+        threads.run { withTimeout(10_000) { reached.await() } }
+        scope.cancel()
+    }
+
+    // why: a device of its own is there, so a row that is blocked again would else start over at once, with no end
+    @Test fun aRowBlockedWithItsDeviceThereLosesAnAttempt() = runTest {
+        val peers = FakePeers(emptyList())
+        val t = Env(peers = peers, resolve = { throw IOException("HTTP 403") })
+        t.lib.prefs.set(SyncOnPref, true)
+        t.m.download(item("1"))
+        t.m.holdRelayed()
+        t.m.goOnWhereRelayed()
+        assertTrue(t.m.runNext())
+        assertEquals(0, t.row("1").attempts)
+        assertFalse(t.m.runNext())
+        peers.relaying = listOf("peer-1")
+        t.m.goOnWhereRelayed()
+        assertTrue(t.m.runNext())
+        assertEquals(1, t.row("1").attempts)
+    }
+
     @Test fun aBlockedRowThatNoDeviceCanHelpFailsAndTheNextOneRuns() = runTest {
         suspend fun check(what: String, source: String = "ext", setUp: suspend (Env) -> Unit) {
             val t = Env(peers = FakePeers(emptyList()), resolve = { if (it.itemId == "1") throw IOException("HTTP 403") else Detail(Item("x", ContentType.VIDEO, "T", "u")) to Streams(listOf(prog("https://m/v.mp4"))) })
