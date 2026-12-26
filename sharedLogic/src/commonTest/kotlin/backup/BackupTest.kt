@@ -41,8 +41,11 @@ import io.gitlab.marcosfariasdev.tyba.testing.TestGraph
 import io.gitlab.marcosfariasdev.tyba.testing.testGraph
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
+import kotlinx.serialization.builtins.MapSerializer
+import kotlinx.serialization.builtins.serializer
 import okio.Buffer
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -275,41 +278,47 @@ class BackupTest {
         assertEquals("Renamed", dst.db.subscriptions().get(a.source, a.creatorId)?.name)
     }
 
-    @Test fun encodeRefusesWhatRestoreWouldRefuse() = runTest {
-        val lib = testGraph()
-        fill(lib)
-        val backup = lib.backup.previewRestore(lib.backup.export()).backup.backup
-        assertFailsWith<BackupRejected> { encodeBackup(backup, maxBytes = 10) }
-    }
-
-    @Test fun aBackupOverTheOldCapEncodes() {
-        val backup = Backup(BACKUP_VERSION, 0, setOf(BackupSection.SETTINGS), mapOf("settings" to kotlinx.serialization.json.JsonPrimitive("a".repeat(65 * 1024 * 1024))))
-        assertTrue(independentGunzipSize(encodeBackup(backup)) > 64L * 1024 * 1024)
-    }
-
-    @Test fun decodeRefusesAboveItsCap() {
+    @Test fun anExportRefusesWhatARestoreWouldRefuse() = runTest {
         assertEquals(512 * 1024 * 1024, MAX_BACKUP_BYTES)
-        val backup = Backup(BACKUP_VERSION, 0, setOf(BackupSection.SETTINGS), mapOf("settings" to kotlinx.serialization.json.JsonPrimitive("a".repeat(2 * 1024 * 1024))))
-        assertFailsWith<BackupRejected> { decode(encodeBackup(backup), maxBytes = 1 shl 20) }
+        val settings = BackupTables.all.filter { it.name == "settings" }
+        suspend fun written(maxBytes: Int) = writeBackup(0, setOf(BackupSection.SETTINGS), settings, maxBytes) { _, out ->
+            out.whole(MapSerializer(String.serializer(), String.serializer()), mapOf("k" to "a".repeat(20_000)))
+        }
+        assertFailsWith<BackupRejected> { written(maxBytes = 20_000) }
+        assertEquals(BACKUP_VERSION, releasedDecode(written(maxBytes = 21_000)).version)
     }
 
-    @Test fun decodeStreamsAndFailsAtTheBadTokenNotTheCap() {
+    @Test fun aBackupOverTheOldCapIsWritten() = runTest {
+        val text = "a".repeat(1024 * 1024)
+        val bytes = writeBackup(0, setOf(BackupSection.SETTINGS), BackupTables.all.filter { it.name == "settings" }) { _, out ->
+            out.rows(String.serializer(), flow { repeat(65) { emit(listOf(text)) } })
+        }
+        assertTrue(independentGunzipSize(bytes) > 64L * 1024 * 1024)
+    }
+
+    @Test fun decodeRefusesAboveItsCap() = runTest {
+        val bytes = gzipOf("""{"version":5,"createdAtMillis":0,"sections":["SETTINGS"],"tables":{"settings":{"k":"${"a".repeat(2 * 1024 * 1024)}"}}}""")
+        assertFailsWith<BackupRejected> { openBackup(bytes, maxBytes = 1 shl 20) }
+        assertEquals(listOf("settings"), openBackup(bytes).tables.map { it.name })
+    }
+
+    @Test fun decodeStreamsAndFailsAtTheBadTokenNotTheCap() = runTest {
         val payload = Buffer().writeUtf8("""{"version": """ + BACKUP_VERSION + ", ]")
         val spaces = ByteArray(1 shl 20) { ' '.code.toByte() }
         repeat(8) { _ -> payload.write(spaces) }
-        val e = assertFailsWith<BackupRejected> { decode(gzipBytes(payload.readByteArray()), maxBytes = 1 shl 20) }
+        val e = assertFailsWith<BackupRejected> { openBackup(gzipBytes(payload.readByteArray()), maxBytes = 1 shl 20) }
         assertTrue(e.message!!.startsWith("Unreadable backup"), e.message)
     }
 
-    @Test fun decodeRefusesAHeaderCrcOverAnEmptyExtraField() {
+    @Test fun decodeRefusesAHeaderCrcOverAnEmptyExtraField() = runTest {
         // ID1 ID2 CM, FLG = FHCRC | FEXTRA, MTIME, XFL, OS, then XLEN 0 and nothing else: the nightly fuzz finding of #1222
         val header = byteArrayOf(0x1f, 0x8b.toByte(), 0x08, 0x06, 0, 0, 0, 0, 0, 0xff.toByte(), 0, 0)
-        val e = assertFailsWith<BackupRejected> { decode(header) }
+        val e = assertFailsWith<BackupRejected> { openBackup(header) }
         assertEquals("Not a gzip backup file", e.message)
     }
 
-    @Test fun decodeRefusesDeepNesting() {
-        assertFailsWith<BackupRejected> { decode(gzipBytes(ByteArray(100_000) { '['.code.toByte() })) }
+    @Test fun decodeRefusesDeepNesting() = runTest {
+        assertFailsWith<BackupRejected> { openBackup(gzipBytes(ByteArray(100_000) { '['.code.toByte() })) }
     }
 
     @Test fun rejectsBadInput() = runTest {

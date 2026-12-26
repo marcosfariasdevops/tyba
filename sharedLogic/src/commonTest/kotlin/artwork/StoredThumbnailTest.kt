@@ -1,5 +1,6 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.artwork
 
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.ItemKey
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.testDatabase
 import io.gitlab.marcosfariasdev.tyba.testing.TestGraph
 import kotlinx.coroutines.flow.first
@@ -7,6 +8,7 @@ import kotlinx.coroutines.runBlocking
 import kotlin.test.Test
 import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
+import kotlin.test.assertNotEquals
 import kotlin.test.assertNull
 
 /** docs/library.md: stored variants preserve previously saved losing images, and pins round-trip on the device. */
@@ -37,7 +39,13 @@ class StoredThumbnailTest {
         assertEquals("a", l.artwork.pinnedThumbnailRow("s", "v").first()?.variantId)
         assertContentEquals(bytes, l.artwork.pinnedThumbnail("s", "v").first())
 
+        val pin = l.artwork.pinnedThumbnails().first().getValue(ItemKey("s", "v"))
+        assertContentEquals(bytes, pin.read())
+        l.artwork.setPinnedThumbnail("s", "v", "b", byteArrayOf(6, 5, 4))
+        assertNotEquals(pin, l.artwork.pinnedThumbnails().first().getValue(ItemKey("s", "v")))
+
         l.artwork.clearPinnedThumbnail("s", "v")
+        assertNull(pin.read())
         assertNull(l.artwork.pinnedThumbnailRow("s", "v").first())
         assertNull(l.artwork.pinnedThumbnail("s", "v").first())
     }

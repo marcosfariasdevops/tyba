@@ -118,6 +118,14 @@ internal fun helperProcessCommand(
     "io.gitlab.marcosfariasdev.tyba.desktop.webview.DesktopWebViewHelperKt",
 )
 
+/**
+ * Removes the JVM options the Linux launcher (`packaging/flatpak/tyba.sh`) hands the app through the environment: with them the helper would
+ * write over the app's AOT training data, and a cache it cannot read makes the JVM print warnings to stdout, where the replies go.
+ */
+internal fun dropLauncherOptions(environment: MutableMap<String, String>) {
+    environment.remove("JAVA_TOOL_OPTIONS")
+}
+
 internal fun defaultJavaBinary(): String {
     val home = System.getProperty("java.home").orEmpty()
     val exe = if (DesktopOs.current() == DesktopOs.WINDOWS) "java.exe" else "java"

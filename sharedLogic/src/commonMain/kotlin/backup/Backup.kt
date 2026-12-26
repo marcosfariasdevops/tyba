@@ -5,8 +5,6 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.EntryRef
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ItemKind
 import io.gitlab.marcosfariasdev.tyba.extensionapi.SizedImage
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.hasHeaderCrcOverEmptyExtra
-import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.maxMemoryBytes
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Bookmark
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.BuiltinPlaylist
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Converters
@@ -55,28 +53,8 @@ import kotlinx.datetime.format
 import kotlinx.datetime.format.char
 import kotlinx.datetime.toInstant
 import kotlinx.datetime.toLocalDateTime
-import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
-import kotlinx.serialization.SerializationException
-import kotlinx.serialization.json.Json
-import kotlinx.serialization.json.JsonElement
-import kotlinx.serialization.json.JsonPrimitive
-import kotlinx.serialization.json.decodeFromJsonElement
-import kotlinx.serialization.json.encodeToJsonElement
-import kotlinx.serialization.json.intOrNull
-import kotlinx.serialization.json.jsonObject
-import kotlinx.serialization.json.okio.decodeFromBufferedSource
-import kotlinx.serialization.json.okio.encodeToBufferedSink
-import okio.Buffer
-import okio.ForwardingSource
-import okio.GzipSink
-import okio.GzipSource
-import okio.IOException
-import okio.Sink
-import okio.Source
-import okio.buffer
-import okio.use
 import kotlin.time.Instant
 
 /** ... 4: sections (ADR 0008), and Secrets in an encrypted file (ADR 0008). 5: one entry per Backup table (ADR 0008); older files are not read. */
@@ -125,8 +103,6 @@ public interface AutoBackupFolder {
     public suspend fun delete(name: String)
 }
 
-internal const val MAX_BACKUP_BYTES = 512 * 1024 * 1024
-
 public open class BackupRejected(message: String, cause: Throwable? = null) : Exception(message, cause)
 
 /** An encrypted backup that the password does not open: a wrong password, or a damaged file (ADR 0008). */
@@ -172,7 +148,7 @@ public class WrongBackupPassword(cause: Throwable? = null) : BackupRejected("Wro
     val banned: List<BKey> = emptyList(),
     // why: names, since ids are new on restore and user group names are unique (docs/library.md)
     val excludes: List<String> = emptyList(),
-    /** The ticked media links (ADR 0006), indexes into [Backup.mediaLinks]. */
+    /** The ticked media links (ADR 0006), indexes into the file's mediaLinks table. */
     val mediaLinks: List<Int> = emptyList(),
 )
 
@@ -381,7 +357,7 @@ internal fun BSeriesGrouping.toEntity() = SeriesGrouping(source, seriesId, block
     val remoteCreatorName: String? = null,
     val remoteCreatorAvatar: String? = null,
     val rules: SmartRules? = null,
-    /** Indexes into [Backup.folders]. */
+    /** Indexes into the file's folders table. */
     val folders: List<Int> = emptyList(),
     val excluded: List<BItemKey> = emptyList(),
 )
@@ -469,24 +445,6 @@ internal fun BSeriesGrouping.toEntity() = SeriesGrouping(source, seriesId, block
 
 @Serializable internal data class BStored(val extensionId: String, val key: String, val value: String)
 
-/** A backup file: the [sections] it holds and, by table name, each table it carries (ADR 0008). A table absent from [tables] is left alone by a restore. */
-@Serializable internal data class Backup(val version: Int, val createdAtMillis: Long, val sections: Set<BackupSection>, val tables: Map<String, JsonElement> = emptyMap())
-
-/** A table of the file with its decoded value. */
-internal class Present<W>(val table: BackupTable<W>, val value: W) {
-    suspend fun restore(lib: BackupStores, replace: Boolean, run: RestoreRun) = table.restore(lib, value, replace, run)
-    suspend fun afterCommit(lib: BackupStores, replace: Boolean, run: RestoreRun) = table.afterCommit(lib, value, replace, run)
-}
-
-/** A read [backup] with every table the reader knows decoded, in [BackupTables.all] order. */
-internal class DecodedBackup(val backup: Backup, val tables: List<Present<*>>) {
-    val createdAtMillis: Long get() = backup.createdAtMillis
-    val sections: Set<BackupSection> get() = backup.sections
-
-    /** The repos the file carries, empty when it has no trust table. */
-    val repos: List<BRepo> get() = tables.firstNotNullOfOrNull { (it.value as? BTrust)?.repos }.orEmpty()
-}
-
 internal fun Subscription.toWire() = BSub(source = source, creatorId = creatorId, name = name, url = url, avatar = avatar, addedAtMillis = addedAtMillis, alwaysArchiveSinceMillis = alwaysArchiveSinceMillis, category = category, notify = notify != NotifyMode.NEVER, notifyMode = notify.name, kind = kind.name, uploadGapMillis = uploadGapMillis, family = family, description = description, tags = tags, showInInbox = showInInbox)
 
 /** [local] is the same subscription on this device: what the backup lacks, or never carries (the last refresh), is kept from it. */
@@ -573,8 +531,9 @@ internal fun BDownload.toEntity(status: DownloadStatus) = DownloadEntry(
     pagesDone = pagesDone, pageCount = pageCount, detailJson = detailJson, subtitlesJson = subtitlesJson, createdAtMillis = createdAtMillis, completedAtMillis = completedAtMillis, entry = entry, thumbnails = thumbnails, contentRating = contentRating, itemKind = itemKind,
 )
 
-internal fun Playlist.toWire(entries: List<PlaylistEntry>, folders: List<Int> = emptyList(), excluded: List<SmartExclusion> = emptyList()) = BPlaylist(
-    name = name, builtin = builtin, createdAtMillis = createdAtMillis, items = entries.map { it.toWire() },
+/** The playlist without its items, which a backup reads a page at a time. */
+internal fun Playlist.toWire(folders: List<Int> = emptyList(), excluded: List<SmartExclusion> = emptyList()) = BPlaylist(
+    name = name, builtin = builtin, createdAtMillis = createdAtMillis,
     remoteSource = remoteSource, remoteId = remoteId, syncedAtMillis = syncedAtMillis,
     remoteCreatorId = remoteCreatorId, remoteCreatorName = remoteCreatorName, remoteCreatorAvatar = remoteCreatorAvatar,
     rules = rules, folders = folders, excluded = excluded.map { BItemKey(it.source, it.itemId) },
@@ -625,99 +584,6 @@ internal fun mediaLinksToWire(links: List<MediaLink>, members: List<MediaLinkMem
         )
     }
 }
-
-private val json = Json {
-    ignoreUnknownKeys = true
-    encodeDefaults = true
-}
-
-internal suspend fun <W> BackupTable<W>.exported(lib: BackupStores, run: ExportRun): JsonElement = json.encodeToJsonElement(serializer, export(lib, run))
-
-@OptIn(ExperimentalSerializationApi::class)
-internal fun encodeBackup(backup: Backup, maxBytes: Int = MAX_BACKUP_BYTES): ByteArray {
-    val out = Buffer()
-    LimitedSink(GzipSink(out), maxBytes).buffer().use { json.encodeToBufferedSink(Backup.serializer(), backup, it) }
-    return out.readByteArray()
-}
-
-// why: the JSON streams into gzip, so a big library never sits in memory as one string; the cap still refuses what a restore would
-private class LimitedSink(private val delegate: Sink, private val maxBytes: Int) : Sink by delegate {
-    private var written = 0L
-
-    override fun write(source: Buffer, byteCount: Long) {
-        written += byteCount
-        if (written > maxBytes) throw BackupRejected("Backup is too large")
-        delegate.write(source, byteCount)
-    }
-}
-
-// why: an Android heap of 256-512 MB cannot hold a 512 MB backup plus its tree, so the decode cap follows the heap
-internal val backupDecodeCap: Int = minOf(MAX_BACKUP_BYTES.toLong(), maxMemoryBytes() / 4).toInt()
-
-// why: the inflated JSON is counted as it streams, so a bomb is refused at the cap without ever being held whole
-private class CappedSource(delegate: Source, private val maxBytes: Int) : ForwardingSource(delegate) {
-    private var total = 0L
-
-    override fun read(sink: Buffer, byteCount: Long): Long {
-        val n = super.read(sink, byteCount)
-        if (n > 0) {
-            total += n
-            if (total > maxBytes) throw BackupRejected("Backup is too large")
-        }
-        return n
-    }
-}
-
-/** Reads a backup file; an encrypted one needs its [password]. Secrets are dropped from a file that is not encrypted (ADR 0008). */
-@OptIn(ExperimentalSerializationApi::class)
-internal fun decode(bytes: ByteArray, password: String? = null, maxBytes: Int = backupDecodeCap): DecodedBackup {
-    val encrypted = isEncryptedBackup(bytes)
-    if (encrypted && password == null) throw BackupRejected("This backup is encrypted; enter its password")
-    val gzip = if (encrypted) decryptBackup(bytes, checkNotNull(password)) else bytes
-    if (hasHeaderCrcOverEmptyExtra(gzip)) throw BackupRejected("Not a gzip backup file")
-    val root = try {
-        CappedSource(GzipSource(Buffer().write(gzip)), maxBytes).buffer().use { input ->
-            json.decodeFromBufferedSource<JsonElement>(input).jsonObject
-        }
-    } catch (e: BackupRejected) {
-        throw e
-    } catch (e: IOException) {
-        throw BackupRejected("Not a gzip backup file", e)
-    } catch (e: SerializationException) {
-        throw BackupRejected("Unreadable backup: ${e.message}", e)
-    } catch (e: IllegalArgumentException) {
-        throw BackupRejected("Unreadable backup: ${e.message}", e)
-    }
-    val version = (root["version"] as? JsonPrimitive)?.intOrNull
-    if (version != BACKUP_VERSION) throw BackupRejected("Unsupported backup version $version")
-    val read = try {
-        json.decodeFromJsonElement<Backup>(root)
-    } catch (e: SerializationException) {
-        throw BackupRejected("Unreadable backup: ${e.message}", e)
-    } catch (e: IllegalArgumentException) {
-        throw BackupRejected("Unreadable backup: ${e.message}", e)
-    }
-    // why: a backup is untrusted input, and one anyone can write must not set a lock secret or hand a proxy login to an address
-    val backup = if (encrypted) {
-        read
-    } else {
-        read.copy(
-            sections = read.sections - BackupSection.SECRETS,
-            tables = read.tables.filterKeys { name -> BackupTables.all.firstOrNull { it.name == name }?.section != BackupSection.SECRETS },
-        )
-    }
-    // why: every known table is decoded now, so a bad file is refused before anything is written
-    val present = try {
-        BackupTables.all.mapNotNull { t -> backup.tables[t.name]?.let { t.presentFrom(it) } }
-    } catch (e: SerializationException) {
-        throw BackupRejected("Unreadable backup: ${e.message}", e)
-    } catch (e: IllegalArgumentException) {
-        throw BackupRejected("Unreadable backup: ${e.message}", e)
-    }
-    return DecodedBackup(backup, present)
-}
-
-private fun <W> BackupTable<W>.presentFrom(element: JsonElement): Present<W> = Present(this, json.decodeFromJsonElement(serializer, element))
 
 private val fileStamp = LocalDateTime.Format {
     year()

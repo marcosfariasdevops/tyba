@@ -23,15 +23,18 @@ import java.security.SecureRandom
 /** The file next to the database that holds the DPAPI-protected vault key. */
 internal const val DPAPI_KEY_FILE = "vault.key"
 
-/** App-specific entropy: another program running as the same user cannot unprotect the blob without knowing it. */
+/** Ties the blob to this use, so one protected for something else does not open as the vault key. It is public, so it keeps out no other program of the same user. */
 internal val DPAPI_ENTROPY: ByteArray = "io.gitlab.marcosfariasdev.tyba.vault.v1".encodeToByteArray()
 
 /** Windows DPAPI, current-user scope. */
 internal interface Dpapi {
-    /** [plain] protected under [entropy]; throws [SecretVaultException] when DPAPI cannot be called. */
+    /** [plain] protected under [entropy]; throws [SecretVaultException] when DPAPI fails. */
     fun protect(plain: ByteArray, entropy: ByteArray): ByteArray
 
-    /** What [protect] protected, or null when [blob] does not open (another user or profile, a reset profile, damaged bytes). */
+    /**
+     * What [protect] protected, or null when DPAPI says that [blob] does not open (another user or profile, a reset profile, damaged bytes).
+     * Throws [SecretVaultException] on any other failure, after which it may open later.
+     */
     fun unprotect(blob: ByteArray, entropy: ByteArray): ByteArray?
 }
 
@@ -44,7 +47,7 @@ private const val ASIDE_INFIX = ".lost-"
  * An open tries `vault.key` first, then the set-aside `vault.key.lost-<millis>` blobs newest first. A blob that does not open
  * (the data copied to another user or profile) is "key lost": the old `vault.key` is moved aside as `vault.key.lost-<millis>`,
  * the newest 3 are kept and older ones deleted, and a new key is made on the next use. So a key moved aside opens again if the data
- * goes back to its user (ADR 0023). A blob that cannot be read or written, or DPAPI failing to run, throws [SecretVaultException]:
+ * goes back to its user (ADR 0023). A blob that cannot be read or written, or any other DPAPI failure, throws [SecretVaultException]:
  * the vault is unavailable and secret writes are refused. The Credential Manager (`CredWrite`) was the alternative; DPAPI has no size limit and no roaming.
  */
 internal fun dpapiVault(
@@ -158,6 +161,14 @@ internal interface Kernel32 : Library {
 
 private const val CRYPTPROTECT_UI_FORBIDDEN = 0x1
 
+private const val ERROR_INVALID_DATA = 13
+private const val ERROR_INVALID_PARAMETER = 87
+private const val NTE_BAD_KEY_STATE = 0x8009000B.toInt()
+
+// why: "key lost" replaces the key, so only the answers about the blob itself count: damaged bytes or other entropy, bytes that are no blob, and
+// the master key of another user or profile. Anything else, such as a user profile that is not loaded (ERROR_FILE_NOT_FOUND), may pass
+private val DOES_NOT_OPEN = setOf(ERROR_INVALID_DATA, ERROR_INVALID_PARAMETER, NTE_BAD_KEY_STATE)
+
 /** CryptProtectData and CryptUnprotectData over JNA. Flags 0 is current-user scope; UI is forbidden, so a failure never opens a prompt. */
 internal class WindowsDpapi(
     loadCrypt32: () -> Crypt32 = { Native.load("Crypt32", Crypt32::class.java) },
@@ -189,14 +200,20 @@ internal class WindowsDpapi(
 
     override fun unprotect(blob: ByteArray, entropy: ByteArray): ByteArray? {
         val out = DataBlob()
+        var error = 0
         return try {
             val ok = try {
-                crypt32.CryptUnprotectData(DataBlob(blob), null, DataBlob(entropy), null, null, CRYPTPROTECT_UI_FORBIDDEN, out)
+                crypt32.CryptUnprotectData(DataBlob(blob), null, DataBlob(entropy), null, null, CRYPTPROTECT_UI_FORBIDDEN, out).also {
+                    if (!it) error = lastError()
+                }
             } catch (e: UnsatisfiedLinkError) {
                 throw SecretVaultException("DPAPI is not available", e)
             }
-            // why: a blob that does not open (other user or profile, damaged) returns false; that is "key lost", not "no store"
-            if (ok) take(out, wipe = true) else null
+            when {
+                ok -> take(out, wipe = true)
+                error in DOES_NOT_OPEN -> null
+                else -> throw SecretVaultException("CryptUnprotectData failed (error $error)")
+            }
         } finally {
             free(out)
         }

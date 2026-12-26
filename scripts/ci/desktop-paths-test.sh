@@ -58,7 +58,7 @@ expect no docs/testing.md desktopApp/AGENTS.md sharedLogic/AGENTS.md build-logic
     feature-subscriptions/src/commonMain/kotlin/subscriptions/SubscriptionsScreen.kt \
     sharedLogic/src/commonMain/kotlin/Player.kt extension-api/src/commonMain/kotlin/Extension.kt \
     build-logic/convention/src/test/kotlin/JmodsTest.kt packaging/flatpak/io.gitlab.marcosfariasdev.tyba.yml
-expect yes desktopApp/build.gradle.kts desktopApp/proguard-rules.pro packaging/macos/tyba.icns packaging/windows/tyba.ico \
+expect yes scripts/package/WebViewSmoke.java desktopApp/build.gradle.kts desktopApp/proguard-rules.pro packaging/macos/tyba.icns packaging/windows/tyba.ico \
     build-logic/convention/src/main/kotlin/Conventions.kt gradle/libs.versions.toml gradle/wrapper/gradle-wrapper.properties \
     build.gradle.kts settings.gradle.kts gradle.properties scripts/ci/jdk.sh scripts/release/version.sh .github/workflows/desktop.yml \
     scripts/package/VerifyJars.java scripts/package/appimage.sh scripts/package/appimage-smoke.sh scripts/package/libmpv.sh \

@@ -69,6 +69,17 @@ class SavedViewsTest {
         assertNull(views.startView(ViewSurface.FEED).first { it == null })
     }
 
+    @Test fun theOpeningViewIsReadFromTheStoreAndIsNullOnceItIsGone() = runTest {
+        val views = views(testGraph(clock = { 5L }))
+        assertNull(views.openingView(ViewSurface.FEED))
+        val id = views.create(ViewSurface.FEED, "Morning", QUERY)
+        views.setStartView(ViewSurface.FEED, id)
+        assertEquals(SavedView(id, "Morning", QUERY, 5), views.openingView(ViewSurface.FEED))
+        assertNull(views.openingView(ViewSurface.COLLECTION))
+        views.setStartView(ViewSurface.FEED, "gone")
+        assertNull(views.openingView(ViewSurface.FEED))
+    }
+
     @Test fun aChangeToAViewThatIsGoneBringsNothingBack() = runTest {
         val graph = testGraph()
         views(graph).rename(ViewSurface.FEED, "gone", "Name")

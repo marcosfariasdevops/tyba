@@ -82,11 +82,12 @@ public class TorrentPlayback internal constructor(
 
     /**
      * Opens [itemId], an entry of [entries]; [link] brings its torrent when it is not on this device ([AddedTorrents.bring]). Throws
-     * [TorrentsOffException] while torrents are off and [TorrentSpaceException] for a file that does not fit.
+     * [TorrentsUnavailableException] without an engine, [TorrentsOffException] while torrents are off and [TorrentSpaceException] for a file that does not fit.
      */
     public suspend fun open(itemId: String, link: String? = null): ResolvedMedia {
         // why: before anything is added or asked for
-        if (!torrents.available || !prefs.prefValue(TorrentsOnPref)) throw TorrentsOffException()
+        if (!torrents.available) throw TorrentsUnavailableException()
+        if (!prefs.prefValue(TorrentsOnPref)) throw TorrentsOffException()
         val id = itemId.substringBefore('/')
         val path = itemId.substringAfter('/')
         val torrent = try {

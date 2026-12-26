@@ -67,6 +67,18 @@ class SearchChannelsTest : UiTest() {
     }
 
     @Test
+    fun theStripStandsBeforeTheFirstGroupThatNamesAChannel() {
+        val plain = SourcedItem("p", Item("p1", ContentType.COMIC, "t", "u"))
+        val groups = listOf("p" to listOf(plain), "s" to listOf(video("a"), video("b")))
+        val items = groups.flatMap { it.second }
+        fun place(subs: List<Subscription>, query: String) = stripPlace(searchChannels(items, subs, query, listOf("p", "s")).first(), groups, subs, query)
+        assertEquals(1, place(emptyList(), "cat"))
+        assertEquals(1, place(listOf(sub("a", "Dogs")), "cat"))
+        assertEquals(0, place(listOf(sub("x", "Cat Videos")), "cat"))
+        assertEquals(0, place(listOf(sub("b", "Cat b")), "cat"))
+    }
+
+    @Test
     fun stripShowsCountAndOpens() = runComposeUiTest {
         var all = 0
         val stack = NavState()

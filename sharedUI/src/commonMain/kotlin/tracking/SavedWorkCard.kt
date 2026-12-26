@@ -56,6 +56,7 @@ import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import coil3.compose.LocalPlatformContext
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.artwork.KeptImage
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.HistoryEntry
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TrackStatus
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TrackedWork
@@ -74,6 +75,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.SkeletonLines
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Spacing
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ThumbnailSkeleton
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.atLeastMedium
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.keptImageModel
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.masked
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.mediaCorrection
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.sfwBlur
@@ -192,10 +194,10 @@ private fun progressWords(work: TrackedWork, progress: WorkProgress): String = w
 
 /** The work's poster in the shape every series has unless told another ([aspect]), or the user's own cover ([custom]); [blurred] by the content gate, it says only that it is adult. */
 @Composable
-internal fun WorkPoster(w: TrackedWork, custom: ByteArray?, blurred: Boolean, modifier: Modifier, shape: Shape = MaterialTheme.shapes.medium, aspect: CardShape = CardShape.PORTRAIT, overlay: @Composable BoxScope.() -> Unit = {}) {
+internal fun WorkPoster(w: TrackedWork, custom: KeptImage?, blurred: Boolean, modifier: Modifier, shape: Shape = MaterialTheme.shapes.medium, aspect: CardShape = CardShape.PORTRAIT, overlay: @Composable BoxScope.() -> Unit = {}) {
     val context = LocalPlatformContext.current
     Box(modifier.aspectRatio(aspect.aspect).clip(shape).background(MaterialTheme.colorScheme.surfaceContainerHighest)) {
-        (custom ?: w.poster?.let { sourceImageModel(context, it, w.source) })?.let { AsyncImage(it, null, Modifier.fillMaxSize().mediaCorrection().sfwBlur(blurred, 24.dp), contentScale = ContentScale.Crop) }
+        (custom?.let { keptImageModel(context, it) } ?: w.poster?.let { sourceImageModel(context, it, w.source) })?.let { AsyncImage(it, null, Modifier.fillMaxSize().mediaCorrection().sfwBlur(blurred, 24.dp), contentScale = ContentScale.Crop) }
         if (blurred) {
             Box(Modifier.matchParentSize().background(sfwScrim()))
             BadgeBox(Modifier.align(Alignment.Center)) { Text(SFW_BADGE, style = MaterialTheme.typography.labelLarge, color = OnScrim) }
@@ -209,7 +211,7 @@ internal fun WorkPoster(w: TrackedWork, custom: ByteArray?, blurred: Boolean, mo
  * the menu, also on a right click, moves it to another list. [last] is the entry opened last. Its cover is a poster, as those of the grid are, unless [shape] says otherwise.
  */
 @Composable
-internal fun TrackedCard(w: TrackedWork, last: HistoryEntry?, scale: ScoreScale, custom: ByteArray?, blurred: Boolean, shape: CardShape = CardShape.PORTRAIT, onStatus: (TrackStatus) -> Unit) {
+internal fun TrackedCard(w: TrackedWork, last: HistoryEntry?, scale: ScoreScale, custom: KeptImage?, blurred: Boolean, shape: CardShape = CardShape.PORTRAIT, onStatus: (TrackStatus) -> Unit) {
     val nav = LocalShell.current.nav
     var menu by remember { mutableStateOf(false) }
     val more = stringResource(CoreRes.string.common_more_options)

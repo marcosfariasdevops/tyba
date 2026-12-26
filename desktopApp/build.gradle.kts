@@ -1,5 +1,6 @@
 import kotlinx.kover.gradle.plugin.dsl.KoverProjectExtension
 import org.jetbrains.compose.desktop.application.dsl.TargetFormat
+import org.jetbrains.compose.desktop.application.tasks.AbstractJLinkTask
 import java.util.Locale
 
 plugins {
@@ -160,6 +161,9 @@ tasks.matching { it.name == "proguardReleaseJars" }.configureEach {
     inputs.file(verifier).withPropertyName("verifier").withPathSensitivity(PathSensitivity.NONE)
     doLast(VerifyJars(shrunk, provider { verifier }, ownClasses))
 }
+
+// why: #1624, an extension's WebView runs in a process of its own, which the app starts with the java of its runtime
+tasks.withType<AbstractJLinkTask>().configureEach { doLast(BundleJava(javaHome, destinationDir)) }
 
 // why: jpackage packages only for the OS it runs on (packageDistributionForCurrentOS), so the host decides which launcher and native files
 // the package gets; the names follow Compose's app resources folders (windows-x64, macos-arm64, ...)

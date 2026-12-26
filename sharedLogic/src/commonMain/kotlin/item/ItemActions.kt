@@ -289,7 +289,7 @@ public class ItemActions(
         val canHide = if (context is ItemContext.Menu && context.channel && creatorId != null) channels.canHide(item.source, creatorId) else flowOf(false)
         return combine(
             playlists.builtinsContaining(item),
-            downloads.rows().map { rows -> rows.firstOrNull { it.source == item.source && it.itemId == item.itemId } }.distinctUntilChanged(),
+            downloads.row(item.source, item.itemId),
             queue.queue().map { rows -> rows.upNext().any { it.source == item.source && it.itemId == item.itemId } }.distinctUntilChanged(),
             history.status(item.source, item.itemId).map { it.watched }.distinctUntilChanged(),
             canHide,

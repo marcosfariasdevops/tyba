@@ -120,6 +120,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.medialink.MemberContinue
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.medialink.MemberState
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.medialink.MemberView
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.medialink.RecentItem
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.series.canFollow
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefStore
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.AppBar
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.Avatar
@@ -627,7 +628,7 @@ private fun LazyGridScope.memberItem(m: MemberState, sources: InstalledSources, 
                 val open = if (v.key.kind == SubscriptionKind.CHANNEL) CoreRes.string.channel_open else CoreRes.string.series_open
                 DetailActionRow(
                     DetailActions(
-                        follow = DetailFollow(v.followed, { follow -> if (follow) events.onFollow(v.key) else onUnfollow() }),
+                        follow = DetailFollow(v.followed, { follow -> if (follow) events.onFollow(v.key) else onUnfollow() }).takeIf { v.followed || canFollow(v.key.source) },
                         secondary = listOf(DetailAction(stringResource(open), Icons.AutoMirrored.Filled.ArrowForward, onClick = onOpen)),
                     ),
                     Modifier.widthIn(max = Sizes.textMax),
@@ -804,7 +805,7 @@ private fun EditMembersDialog(sources: InstalledSources, link: MediaLinkView, st
                                 MemberIcons(listOf(m.key to m.member.type), sources, 14.dp)
                                 val status = when {
                                     m.key.isReference -> stringResource(CoreRes.string.media_link_reference)
-                                    !m.followed -> stringResource(SubscriptionsRes.string.media_link_not_followed)
+                                    !m.followed && canFollow(m.key.source) -> stringResource(SubscriptionsRes.string.media_link_not_followed)
                                     else -> null
                                 }
                                 status?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1) }
@@ -813,7 +814,7 @@ private fun EditMembersDialog(sources: InstalledSources, link: MediaLinkView, st
                         if (!m.key.isReference) {
                             if (m.followed) {
                                 TextButton({ events.onUnfollow(m.key) }) { Text(stringResource(SubscriptionsRes.string.media_link_unfollow)) }
-                            } else {
+                            } else if (canFollow(m.key.source)) {
                                 TextButton({ events.onFollow(m.key) }) { Text(stringResource(SubscriptionsRes.string.media_link_follow)) }
                             }
                         }

@@ -1,9 +1,10 @@
 #!/bin/sh
 # Checks a built AppImage on a machine with no libmpv or FFmpeg of its own: the libmpv inside plays a file, ffmpeg and
-# ffprobe make and read one and know the formats sources use, and the app opens its window.
-# Usage: sh scripts/package/appimage-smoke.sh <file> [<screenshot.png>]   (needs xvfb-run, python3, openssl, xwininfo; import for the screenshot)
+# ffprobe make and read one and know the formats sources use, the app opens its window, and an extension's WebView opens a page.
+# Usage: sh scripts/package/appimage-smoke.sh <file> [<screenshot.png>]   (needs xvfb-run, python3, openssl, xwininfo, java 25, WebKitGTK 6.0; import for the screenshot)
 set -eu
 file=$(readlink -f "$1")
+webview=$(dirname "$(readlink -f "$0")")/WebViewSmoke.java
 shot=${2:-}
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
@@ -88,3 +89,6 @@ if grep -E 'VerifyError|NoClassDefFoundError|NoSuchMethodError|libmpv did not st
 fi
 test -f "$XDG_DATA_HOME/tyba/tyba.db"
 echo "the app opened its window and made its library"
+
+# why: WebKit's own sandbox needs user namespaces, which Ubuntu's AppArmor refuses on a CI machine; the page here is the check's own
+WEBKIT_DISABLE_SANDBOX_THIS_IS_DANGEROUS=1 xvfb-run -a java "$webview" "$tmp/squashfs-root/tyba" page
