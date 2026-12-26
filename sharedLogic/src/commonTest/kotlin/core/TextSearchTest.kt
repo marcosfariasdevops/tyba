@@ -1,5 +1,6 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.core
 
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.time.decomposeNfd
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -19,6 +20,14 @@ class TextSearchTest {
         assertTrue(TextSearch("AÇÃO").matches("acao"))
         assertTrue(TextSearch("žižek").matches("Zizek"))
         assertTrue(TextSearch("nguoi viet").matches("Người Việt"))
+    }
+
+    @Test fun everyAccentedLatinLetterFoldsToItsBaseLetter() {
+        for (c in ('À'..'ž') + ('Ạ'..'ỹ')) {
+            val base = decomposeNfd(c.toString()).first().lowercaseChar()
+            if (base in 'a'..'z') assertEquals(base.toString(), foldText(c.toString()), "$c")
+        }
+        assertEquals("smorgas rozprava tyr", foldText("Smörgås Rozpráva Týr"))
     }
 
     // why: SQLite refuses a GLOB pattern of more than 50,000 bytes
