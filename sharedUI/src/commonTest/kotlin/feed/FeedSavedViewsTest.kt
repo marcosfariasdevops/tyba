@@ -433,7 +433,7 @@ class FeedSavedViewsTest : UiTest() {
 
     /** A Feed made in the frame the app starts in, with its pinned view stored but the settings' rows not read until [settings] open. */
     private suspend fun TestScope.startedBefore(settings: HeldDispatcher): FeedViewModel {
-        graph = testFixture { db, clock -> coreTestGraph(db = db, clock = clock, dispatcher = settings, defaultDispatcher = Dispatchers.Unconfined) }.graph
+        graph = testFixture { db, clock -> coreTestGraph(db = db, clock = clock, dispatcher = settings, defaultDispatcher = UnconfinedTestDispatcher(testScheduler)) }.graph
         seed()
         stored.setStartView(ViewSurface.FEED, stored.create(ViewSurface.FEED, "Comics", comics))
         return viewModel().also { assertNull(stored.startView(ViewSurface.FEED).value, "the settings are read already") }
