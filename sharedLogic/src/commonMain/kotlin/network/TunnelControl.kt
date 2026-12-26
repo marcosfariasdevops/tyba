@@ -88,7 +88,8 @@ public class TunnelControl internal constructor(
 
     /** Starts the chosen server again, for a platform that took the running tunnel's sockets; does nothing while the tunnel is off. */
     public fun restart() {
-        restarts.update { it + 1 }
+        // why: counted while off, it could reach the run after the settings did and start the tunnel a second time (#1947)
+        if (_route.value != null) restarts.update { it + 1 }
     }
 
     /**
