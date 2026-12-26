@@ -1,0 +1,55 @@
+name: start-trial
+# Temporary, for #2026: starts the released and the fixed Windows package; removed before review
+on:
+  push:
+    branches: [fix/2026-windows-start]
+permissions:
+  contents: read
+concurrency:
+  group: start-trial
+  cancel-in-progress: true
+jobs:
+  trial:
+    runs-on: windows-2025
+    timeout-minutes: 50
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - run: git config --global core.autocrlf false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: released
+        run: |
+          curl -fsSL --retry 3 -o "$RUNNER_TEMP/old.msi" https://github.com/marcosfariasdevops/tyba/releases/download/v0.19.0/tyba-0.19.0-windows-x64.msi
+          (sleep 25; powershell -NoProfile -Command 'Get-Process Tyba | ForEach-Object { "TITLE [" + $_.MainWindowTitle + "] pid " + $_.Id }') &
+          s=$(date +%s)
+          if sh scripts/package/msi-smoke.sh "$RUNNER_TEMP/old.msi"; then echo "RESULT released: starts"; else echo "RESULT released: does not start"; fi
+          echo "RESULT released took $(($(date +%s) - s)) s"
+      - uses: ./.github/actions/gradle
+        with:
+          cache: 'false'
+          android-sdk: 'false'
+      - name: package
+        run: |
+          ./gradlew --console=plain -Dorg.gradle.isolated-projects=false -PappVersion=0.19.1 :desktopApp:packageReleaseDistributionForCurrentOS
+          mkdir -p dist
+          cp desktopApp/build/compose/binaries/main-release/msi/*.msi dist/
+      - name: fixed
+        run: |
+          for i in 1 2 3; do
+            s=$(date +%s)
+            if sh scripts/package/msi-smoke.sh dist/*.msi; then echo "RESULT fixed $i: starts"; else echo "RESULT fixed $i: does not start"; fi
+            echo "RESULT fixed $i took $(($(date +%s) - s)) s"
+          done
+      - name: playback
+        run: |
+          app="$PROGRAMFILES/Tyba/app"
+          mkdir -p "$RUNNER_TEMP/p"
+          "$JAVA_HOME/bin/javac" -d "$(cygpath -w "$RUNNER_TEMP/p")" -cp "$(cygpath -w "$app")\\*" .github/start-trial/Probe.java
+          "$JAVA_HOME/bin/jar" cf "$(cygpath -w "$app/probe.jar")" -C "$(cygpath -w "$RUNNER_TEMP/p")" .
+          sed -i -e 's/^app.mainclass=.*/app.mainclass=Probe/' -e 's/^\[JavaOptions\]/app.classpath=$APPDIR\\probe.jar\n[JavaOptions]/' "$app/Tyba.cfg"
+          cat "$app/Tyba.cfg"
+          timeout 90 "$PROGRAMFILES/Tyba/Tyba.exe" 2>&1 | cut -c1-300
