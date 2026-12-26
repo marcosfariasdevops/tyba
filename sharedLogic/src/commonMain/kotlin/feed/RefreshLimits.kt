@@ -122,7 +122,7 @@ internal class FeedFetches(dispatcher: CoroutineDispatcher, private val before: 
         }
     }
 
-    /** The feed of [sub] has [bytes]; 0 when that is not known. */
+    /** The feed of [sub] had [bytes]; 0 when none came, which says nothing of its size. */
     fun read(sub: Subscription, bytes: Int) {
         if (bytes > 0) read[sub.code] = bytes >= LARGE_FEED
     }
@@ -162,9 +162,9 @@ internal val Subscription.code: Int get() = creatorId.hashCode()
  * Which of one source's channels answer in a round, after what the rounds before heard: whether the source was silent ([before]) and which channels
  * did not answer when last asked ([known], those that hang). It says in which order to ask and when to stop, since a call with no answer takes a whole timeout.
  *
- * No channel is left out for good, whatever the others do. The longest unasked goes first, and to be asked moves a channel behind the others,
- * answered or not. Only those that hang wait for the others, and not after a silent round: a round that stops before it gets to them was silent, or
- * found more that hang.
+ * No channel is left out for good, whatever the others do. To be asked moves a channel behind the others by age, answered or not, so a round that
+ * asks by age gets the longest unasked closer to the front. Any other round asks all that are not known to hang, or stops since it found more that
+ * hang, and those then wait behind the ones that do not.
  */
 internal class SourceHearing(private val before: Silent?, private val known: Set<Int>, private val feeds: Boolean = false) {
     private val lock = newLock()
@@ -182,11 +182,14 @@ internal class SourceHearing(private val before: Silent?, private val known: Set
 
     fun hangs(sub: Subscription): Boolean = sub.code in known
 
-    /** [subs] in the order to ask them: the longest unasked first, and unless the last round was silent those that hang after the others. */
+    /**
+     * [subs] in the order to ask them: as given, which is the most watched first with Smart updates, then those that hang, the longest unasked of them
+     * first. After a silent round all of them, the longest unasked first.
+     */
     fun order(subs: List<Subscription>, now: Long): List<Subscription> {
         // why: a time ahead of this device's clock would keep a channel at the back until the clock gets there
         val byAge = subs.sortedBy { sub -> sub.lastRefreshMillis?.takeIf { it <= now } ?: 0 }
-        return if (before == null) byAge.sortedBy(::hangs) else byAge
+        return if (before == null) subs.filterNot(::hangs) + byAge.filter(::hangs) else byAge
     }
 
     fun answered(sub: Subscription): Unit = lock.withLock {

@@ -93,7 +93,7 @@ public fun parseFeed(feedUrl: String, xml: String, now: Long): ParsedFeed {
     return ParsedFeed(title, link, image, items)
 }
 
-/** What a round got from a feed of [bytes]: the [items] to write, none when it did not change, and what goes [alongside] them in the same transaction. */
+/** What a round got from a feed: the [bytes] of its body, 0 when the server sent none, the [items] to write, none when it did not change, and what goes [alongside] them in the same transaction. */
 internal class FetchedFeed(val bytes: Int, val items: List<FeedItem>, val alongside: (suspend () -> Unit)?)
 
 /** Fetches RSS and Atom feeds for a round and for a new follow. */
@@ -121,7 +121,7 @@ internal class RssFeeds(
         val known = collects?.let { checks.of(feedUrl, it) }
         val answer = ask(feedUrl, known?.validators?.takeIf { it.last(clock()) })
         val now = clock()
-        if (known != null && answer == null) return FetchedFeed(known.bytes, emptyList(), checks.unchanged(feedUrl, known, known.validators, now))
+        if (known != null && answer == null) return FetchedFeed(0, emptyList(), checks.unchanged(feedUrl, known, known.validators, now))
         checkNotNull(answer)
         val hash = answer.body.toByteString().sha256().hex()
         if (known?.body == hash) {
@@ -138,7 +138,6 @@ internal class RssFeeds(
             rowsAtMillis = now,
             undated = parsed.items.any { it.publishedAtMillis == null },
             answer.validators,
-            bytes = answer.body.size,
         )
         return FetchedFeed(answer.body.size, parsed.items) { checks.wrote(feedUrl, check, now) }
     }
