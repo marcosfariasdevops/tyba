@@ -1,6 +1,6 @@
 #!/bin/sh
 # Builds Tyba's F-Droid repository into <out> from the APKs of the newest release that has all of them, with fdroidserver, which signs
-# the index with the repository's own key (docs/site.md). .github/workflows/site.yml publishes <out> as fdroid/repo.
+# the index (docs/site.md). .github/workflows/site.yml publishes <out> as fdroid/repo.
 # Usage: sh scripts/release/fdroid-repo.sh <out>
 # gh takes the token from GH_TOKEN. FDROID_KEYSTORE_B64 and FDROID_KEYSTORE_PASS are the keystore with the one key that signs the
 # index (the APK's, or the one scripts/release/fdroid-key.sh made), and FDROID_FINGERPRINT the one the page's button carries.
@@ -18,7 +18,9 @@ work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 printf '%s' "$FDROID_KEYSTORE_B64" | base64 -d > "$work/key.p12"
 # why: an app that added the repository trusts that one key, so an index signed with another would break it for everyone
-alias=$(keytool -list -keystore "$work/key.p12" -storepass:env FDROID_KEYSTORE_PASS | sed -n 's/,.*PrivateKeyEntry.*//p' | head -n 1)
+# why: keytool prints its errors to standard output, so they are shown rather than lost in the pipe
+entries=$(keytool -list -keystore "$work/key.p12" -storepass:env FDROID_KEYSTORE_PASS) || { echo "$entries" >&2; exit 1; }
+alias=$(echo "$entries" | sed -n 's/,.*PrivateKeyEntry.*//p' | head -n 1)
 # why: in a file first, since a pipe would hide a failing keytool and hash its error message
 keytool -exportcert -keystore "$work/key.p12" -storepass:env FDROID_KEYSTORE_PASS -alias "$alias" -file "$work/cert" > /dev/null
 found=$(sha256sum < "$work/cert" | cut -d' ' -f1 | tr a-f A-F)
