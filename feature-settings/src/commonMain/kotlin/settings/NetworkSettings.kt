@@ -211,13 +211,7 @@ private fun NetworkRows(model: SettingsModel) {
     val proxyUser = rememberPref(model.prefs, ProxyUserPref).value
     val proxyPassword = rememberPref(model.prefs, ProxyPasswordPref).value
     val proxy = proxyAddress?.copy(user = proxyUser, password = proxyPassword)
-    val unreadable = rememberSecretState(model.prefs).unreadable
-    val proxySignInLost = ProxyUserPref.key in unreadable || ProxyPasswordPref.key in unreadable
-    val proxyWarning: (@Composable () -> Unit)? = if (proxySignInLost) {
-        { SavedSignInWarning() }
-    } else {
-        null
-    }
+    val proxyWarning = savedSignInWarning(rememberSecretState(model.prefs), ProxyUserPref.key, ProxyPasswordPref.key)
     val doh = rememberPref(model.prefs, DohPref).value
     val networkPrefs = model.networkPreferences
     val dohUrl = rememberPref(model.prefs, DohUrlPref).value
@@ -277,13 +271,7 @@ private fun NetworkRows(model: SettingsModel) {
 fun WireGuardRows(model: SettingsModel) {
     val scope = rememberCoroutineScope()
     val proxySet = rememberPref(model.prefs, ProxyPref).value != null
-    val unreadable = rememberSecretState(model.prefs).unreadable
-    val tunnelSignInLost = TunnelServersPref.key in unreadable || TunnelProviderPref.key in unreadable
-    val tunnelWarning: (@Composable () -> Unit)? = if (tunnelSignInLost) {
-        { SavedSignInWarning() }
-    } else {
-        null
-    }
+    val tunnelWarning = savedSignInWarning(rememberSecretState(model.prefs), TunnelServersPref.key, TunnelProviderPref.key)
     val servers = rememberPref(model.prefs, TunnelServersPref).value
     val current = rememberPref(model.prefs, TunnelCurrentPref).value
     val on = rememberPref(model.prefs, TunnelOnPref).value

@@ -151,6 +151,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.entryLabel
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.openWeb
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.pageFileName
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.paneSizeClass
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.preload
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.rememberPref
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.titleRes
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
@@ -500,7 +501,7 @@ private fun Pages(
     LaunchedEffect(next, page >= count - PRELOAD_AHEAD, imagesBlocked) {
         if (next == null || imagesBlocked || page < count - PRELOAD_AHEAD) return@LaunchedEffect
         val upcoming = events.pagesOf(next) ?: return@LaunchedEffect
-        upcoming.images.take(2).forEach { loader.enqueue(pageRequest(context, it, upcoming.headers, source = next.source)) }
+        upcoming.images.take(2).forEach { loader.preload(pageRequest(context, it, upcoming.headers, source = next.source)) }
     }
     val nextNow by rememberUpdatedState(next)
     val watchNow by rememberUpdatedState(watch)
@@ -638,7 +639,7 @@ private fun Pages(
             LaunchedEffect(list, column, shown, drawing, colPx, imagesBlocked) {
                 if (imagesBlocked) return@LaunchedEffect
                 snapshotFlow { list.layoutInfo.visibleItemsInfo.lastOrNull { it.index >= LEAD }?.index?.minus(LEAD) ?: 0 }.collect { last ->
-                    columnPreloads(context, pages, column, last, shown, drawing, colPx, chapter.source).forEach { loader.enqueue(it) }
+                    columnPreloads(context, pages, column, last, shown, drawing, colPx, chapter.source).forEach { loader.preload(it) }
                 }
             }
             VerticalReader(pages, column, shown, drawing, gap, list, zoom, colPx, loader, onTap, onSize, onMenu, canOpen, chapter.source, { ColumnEdge(start) }) { ColumnEdge(end) }
@@ -699,7 +700,7 @@ private fun Pages(
                 if (imagesBlocked) return@LaunchedEffect
                 // why: the pager's measured page, not the outer constraints, is the size the drawn request resolves to; nothing is preloaded before it is measured
                 snapshotFlow { (pager.settledPage - LEAD) to pager.pageViewport() }.collect { (settled, viewport) ->
-                    if (viewport.width > 0) pagedPreloads(context, pages, layout, preloadScreens(layout, settled), shown, drawing, rtl, fit, viewport, chapter.source).forEach { loader.enqueue(it) }
+                    if (viewport.width > 0) pagedPreloads(context, pages, layout, preloadScreens(layout, settled), shown, drawing, rtl, fit, viewport, chapter.source).forEach { loader.preload(it) }
                 }
             }
             slider = layout.screenOf(page)

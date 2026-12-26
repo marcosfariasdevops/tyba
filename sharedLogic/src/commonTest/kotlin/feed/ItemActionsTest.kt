@@ -231,6 +231,24 @@ class ItemActionsTest {
         assertEquals(listOf(Download(DownloadOffer.AVAILABLE, audioOnly = true)), itemActions(item(), audio, ItemState()).filterIsInstance<Download>())
     }
 
+    @Test fun theOfferedDownloadFollowsTheRowOfItsOwnItem() = runTest {
+        val lib = testGraph()
+        val dao = lib.db.downloads()
+        dao.upsert(row(DownloadStatus.DONE).copy(source = "other"))
+        dao.upsert(row(DownloadStatus.DONE).copy(itemId = "other"))
+        actions(lib).offered(item(), player()).test {
+            assertEquals(listOf(Download(DownloadOffer.AVAILABLE)), awaitItem().filterIsInstance<Download>())
+            dao.upsert(row(DownloadStatus.RUNNING))
+            assertEquals(listOf(Download(DownloadOffer.QUEUED)), awaitItem().filterIsInstance<Download>())
+            // why: its progress does not change what is offered, so the failure is what comes next
+            dao.setProgress("s", "i", 1, 2)
+            dao.failIfRunning("s", "i", 1, "e")
+            assertEquals(listOf(Download(DownloadOffer.RETRY)), awaitItem().filterIsInstance<Download>())
+            dao.delete("s", "i")
+            assertEquals(listOf(Download(DownloadOffer.AVAILABLE)), awaitItem().filterIsInstance<Download>())
+        }
+    }
+
     @Test fun performDownloadsAndReports() = runTest {
         val lib = testGraph()
         val a = actions(lib)

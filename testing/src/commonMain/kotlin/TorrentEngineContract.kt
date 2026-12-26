@@ -194,6 +194,16 @@ public abstract class TorrentEngineContract {
         }
     }
 
+    // why: an engine still tidies up after a download when the torrent goes, and what fails there would end the app
+    @Test fun aTorrentCanGoRightAfterItsDownload(): TestResult = test {
+        val engine = started()
+        repeat(50) {
+            val torrent = engine.open(file)
+            torrent.download(torrent.files().last(), folder / "out")
+            torrent.remove(keepData = true)
+        }
+    }
+
     @Test fun aDroppedFileIsGoneAndTheOthersGoOn(): TestResult = test {
         val engine = started()
         val torrent = engine.open(file)
@@ -209,6 +219,23 @@ public abstract class TorrentEngineContract {
         for (file in listOf(two, one)) {
             torrent.download(file, folder / "out")
             assertContentEquals(contents.getValue(file.path), systemFileSystem().read(folder / "out") { readByteArray() })
+        }
+    }
+
+    // why: the last bytes of a file and the first of the next can be in one piece, and what stays must not need them from others again
+    @Test fun aDroppedFileTakesNothingFromItsNeighbour(): TestResult = test {
+        for (kept in 0..1) {
+            val engine = started()
+            val torrent = engine.open(file)
+            val files = torrent.files().take(2)
+            for (file in files) torrent.download(file, folder / "out")
+            torrent.drop(setOf(files[1 - kept].path))
+            engine.changeRoute(TorrentRoute.Blocked)
+            torrent.download(files[kept], folder / "out")
+            assertContentEquals(contents.getValue(files[kept].path), systemFileSystem().read(folder / "out") { readByteArray() })
+            assertFalse(systemFileSystem().exists(folder / "data" / id / files[1 - kept].path))
+            torrent.remove()
+            engine.stop()
         }
     }
 

@@ -210,6 +210,23 @@ class CopiesTest {
         lib.copies.rematchAfterSync(setOf("media_link_members"))
     }
 
+    @Test fun theFirstSyncedBatchOfARunRebuildsTheGroupsWhateverItTouched() = runTest {
+        val lib = testGraph()
+        lib.db.subscriptions().insertIgnore(listOf(yt, pt))
+        lib.mediaLinkRepository.newMediaLink(yt.asMember(), pt.asMember())
+        lib.feedWrites.store(listOf(video(yt, "ya"), video(pt, "pa", at = t0 + day)))
+        // why: as a run left them that ended after it stored a page of feed rows and before the batch was over
+        lib.db.matches().deleteAll()
+        lib.copies.rematchAfterSync(setOf("history"))
+        assertEquals(setOf("ya", "pa"), lib.db.matches().list().map { it.itemId }.toSet())
+
+        lib.db.matches().deleteAll()
+        lib.copies.rematchAfterSync(setOf("history"))
+        assertTrue(lib.db.matches().list().isEmpty())
+        lib.copies.rematchAfterSync(setOf("history", "feed_items"))
+        assertEquals(2, lib.db.matches().list().size)
+    }
+
     @Test fun theMediaLinkPageIndexUsesOnlyItsOwnLink() = runTest {
         val lib = testGraph()
         lib.db.subscriptions().insertIgnore(listOf(yt, pt, od))

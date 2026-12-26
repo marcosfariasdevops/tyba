@@ -29,6 +29,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ExtensionRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.LinkResolver
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.RoomExtensionRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.SourceCalls
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.FeedChecks
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.FeedHighlights
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.FeedReads
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feed.FeedRepository
@@ -212,7 +213,8 @@ public val repositoryModule: Module get() = module {
             mediaLinks = inject(),
         )
     }
-    single { RssFeeds(get(), get(), get(Clock)) }
+    single { FeedChecks(get(), get()) }
+    single { RssFeeds(get(), get(), get(), get(), get(Clock)) }
     single { FeedWrites(get(), get(), get(), get(), get(Clock)) }
     single { FeedReads(get(), get(), get(), get(), get(DefaultDispatcher)) }
     single<ChannelRepository> { RoomChannelRepository(get(), get(), get(), get(), get(), get(), get(Clock)) }

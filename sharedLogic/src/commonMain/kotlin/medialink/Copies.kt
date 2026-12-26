@@ -28,6 +28,7 @@ import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.onEach
+import kotlin.concurrent.atomics.AtomicBoolean
 
 /** One media link member with its items, for [copyGroups]; [type] is the member's content type, null to take each item's own. */
 public data class MemberItems(val key: MemberKey, val type: ContentType?, val items: List<FeedItem>)
@@ -94,15 +95,20 @@ internal class Copies(
 ) {
     private suspend fun sourceOrderNow(): List<String> = sourceOrder(prefs.prefValue(SourceOrderPref), db.extensions().idsByInstall())
 
-    /** Device sync applied a batch that touched [tables]: rebuilds the match groups when it touched their inputs (docs/library.md). */
+    // why: a run that ended between two pages of a batch stored rows and left the groups as they were, and what still comes may hold no input of them, or no row at all
+    private val rebuiltAfterSync = AtomicBoolean(false)
+
+    /** Device sync applied a batch that touched [tables]: rebuilds the match groups when it touched their inputs, or is the first of this run (docs/library.md). */
     suspend fun rematchAfterSync(tables: Set<String>) {
-        if (tables.none { it in MATCH_INPUTS }) return
+        if (rebuiltAfterSync.load() && tables.none { it in MATCH_INPUTS }) return
         runCatchingContained {
             rematchAll()
         }.onFailure { e ->
             CrashReports.error("matches", e)
             // why: stale groups only show a copy twice until the next feed write rebuilds them; the rows come from a peer through sync (a content type from a newer app that Room's reader throws for), and a failure here that left would end the session before its cursor moves, so that peer's changes would never arrive
         }
+        // why: after a failure too, or groups that cannot be built would be tried, and reported, at every change a peer sends
+        rebuiltAfterSync.store(true)
     }
 
     /** Rebuilds the groups of every media link from scratch; a change to links, the source order or a sync batch calls it. */

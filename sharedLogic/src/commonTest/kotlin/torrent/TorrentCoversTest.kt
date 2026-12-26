@@ -40,7 +40,7 @@ class TorrentCoversTest {
 
     private suspend fun TestGraph.keep(state: EngineState = far) = covers.keep(id, playing, MutableStateFlow(state)) { frame }
 
-    private suspend fun TestGraph.cover() = artwork.customCover(TORRENT_SOURCE, id).first()
+    private suspend fun TestGraph.cover() = artwork.customCover(TORRENT_SOURCE, id).first()?.read()
 
     private fun test(block: suspend TestGraph.() -> Unit): Unit = runBlocking {
         withTimeout(30.seconds) { testGraph().run { get<AddedTorrents>().add(link).let { block() } } }

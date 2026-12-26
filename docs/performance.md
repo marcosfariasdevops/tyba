@@ -56,8 +56,13 @@ First composition of the App (cold JVM): 1.2–2.0 s. Memory after scrolling bot
 - Drawing dominates a scroll: Skia's native drawing takes about half of the UI thread's samples on the warm Feed, so cutting composition work alone buys little.
 - Never put a blur modifier on a list item: it re-runs on every frame for every item on screen (about a third of the scroll's CPU time and 150 MB of resident memory on the Feed's music and podcast cards). Blur an image once, in the image request (`BackdropBlur` in `ui-core/src/commonMain/kotlin/core/BackdropBlur.kt`), so the memory cache keeps the blurred copy.
 - Preload with the request and the size the screen draws with (`PagePreload.kt`): a bare request decodes at the original size (38–41 MB of image cache for nine Fixture Comic pages) and, for slices and cropped or split pages, under a key the drawn request never hits.
+- Keep the bytes of images that are large or many (covers, thumbnails of a list) out of a flow, a state and a list row: each collector gets a copy of its own, and a ViewModel on a back stack keeps its last state after it stops collecting. Hold what names the image and read the bytes in the image request, with a memory cache key that changes with the image (`KeptImages.kt` in `ui-core/src/commonMain/kotlin/core/`); a request without one decodes the image again on every draw.
 - The reader's crop-border scan reads sampled pixels one at a time (about 1.2 ms per 1000x1500 page, 0.6 ms per 800x12000 strip, on Coil's thread); batching is not worth it.
 - Opening the player cold spends its first frames on class loading and the first composition of the player screen; no app function stands out.
+
+## Rules for database writes
+
+- A list write that can take thousands of rows goes to its DAO in chunks of `SAVEPOINT_ROWS` (100), inside one `immediateTransaction`, as `FeedWrites` and `PlaylistRepository` do. Restoring a backup (`BackupTables.kt`) still writes each table in one call. A DAO opens a savepoint for each call, and SQLite's cost per row grows with the savepoint: with 15,000 stored feed rows, a round that rewrites them all took 2.4 s in one call per batch and 1.3 s in chunks, and with device sync on, whose triggers add writes to each row, 10.9 s and 1.1 s (JVM, 2026-12-26). A larger page cache does not help, and the bundled SQLite is built to keep that journal in memory, so no pragma changes it.
 
 ## Memory diagnostics
 

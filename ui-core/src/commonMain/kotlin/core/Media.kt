@@ -148,6 +148,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.columnsFor
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.feedColumns
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.maxColumnsFor
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.pref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.artwork.KeptImage
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.ListEnd
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.PagedList
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.BuiltinPlaylist
@@ -316,7 +317,7 @@ fun Thumbnail(
     membersOnly: Boolean = false,
     series: Boolean = false,
     aspect: Float = 16f / 9f,
-    pinned: ByteArray? = null,
+    pinned: KeptImage? = null,
     blurred: Boolean = false,
     itemSource: String? = null,
 ) = Thumbnail(listOfNotNull(url), type, modifier, durationSeconds, watched, downloaded, shape, badge, source, membersOnly, series, aspect, pinned = pinned, blurred = blurred, itemSource = itemSource)
@@ -338,7 +339,7 @@ fun Thumbnail(
     aspect: Float = 16f / 9f,
     itemSource: String? = null,
     decorative: Boolean = false,
-    pinned: ByteArray? = null,
+    pinned: KeptImage? = null,
     /** SFW mode's blur (docs/ui.md): the artwork blurred under a scrim and an 18+ badge. */
     blurred: Boolean = false,
     /** The media family on a square cover without a [badge]; a list of one type (the Music feed) leaves it off. */
@@ -379,7 +380,7 @@ fun Thumbnail(
             val artAlpha = if (watched) 0.4f else 1f
             // why: a pinned variant is the user's own choice, so it wins over the source's image and never waits on a fetch
             if (pinned != null) {
-                AsyncImage(pinned, null, Modifier.fillMaxSize().mediaCorrection(), contentScale = ContentScale.Crop, alpha = artAlpha)
+                AsyncImage(keptImageModel(context, pinned), null, Modifier.fillMaxSize().mediaCorrection(), contentScale = ContentScale.Crop, alpha = artAlpha)
             }
             val squareArt = type.squareArt
             // why: a square frame holds square art whole, so a podcast cover fills it; only a wider frame puts it beside a waveform

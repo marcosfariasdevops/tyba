@@ -7,6 +7,7 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.Capability
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.CreatorRef
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Manifest
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.SavepointCounter
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.InstalledExtension
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Repo
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.StoredValue
@@ -68,9 +69,9 @@ class SyncedPlaylistsTest {
 
     private var now = 1_000_000L
 
-    private suspend fun graph(): TestGraph {
+    private suspend fun graph(db: TybaDatabase = Room.inMemoryDatabaseBuilder<TybaDatabase>().setDriver(BundledSQLiteDriver()).build()): TestGraph {
         val l = TestGraph(
-            Room.inMemoryDatabaseBuilder<TybaDatabase>().setDriver(BundledSQLiteDriver()).build(),
+            db,
             HttpClient(MockEngine { respond("", HttpStatusCode.NotFound) }),
             HttpFetcher { HttpResponse(it.url, 404, emptyMap(), "") },
             CoroutineScope(UnconfinedTestDispatcher()),
@@ -116,6 +117,26 @@ class SyncedPlaylistsTest {
         val local = lib.playlistRepository.clonePlaylist(id, "Local")
         lib.playlistRepository.renamePlaylist(local, "Mine now")
         assertEquals("Mine now", lib.db.playlists().get(local)!!.name)
+    }
+
+    @Test fun aLargePlaylistSyncsAndCopiesInSmallSavepoints() = runTest {
+        val counter = SavepointCounter("INSERT OR IGNORE INTO `playlist_items`")
+        val lib = graph(counter.database())
+        val ids = (0 until 1000).map { "v$it" }
+        lib.setRemote(ids.joinToString(","))
+        val (source, ref) = lib.playlistRepository.resolvePlaylistLink("https://e/playlist?list=PL1")!!
+        var id = 0L
+        var copy = 0L
+
+        // why: SQLite's cost per row grows with the rows written in one savepoint (SAVEPOINT_ROWS)
+        val synced = counter.count { id = lib.playlistRepository.addSyncedPlaylist(source, ref) }
+        val copied = counter.count { copy = lib.playlistRepository.clonePlaylist(id, "Copy") }
+
+        for (inserted in listOf(synced, copied)) {
+            assertEquals(1000, inserted.sum())
+            assertTrue(inserted.max() <= 200, "entries inserted per savepoint: $inserted")
+        }
+        for (playlist in listOf(id, copy)) assertEquals(ids.withIndex().map { (i, v) -> v to i }, lib.db.playlists().entries(playlist).map { it.itemId to it.position })
     }
 
     private val chan = CreatorRef("UC1", "Chan", "https://a")

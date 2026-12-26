@@ -5,6 +5,7 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.book.LocalBookRepository
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.ContentVisibility
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.MaxContentRatingPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.SfwModePref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.sfwModeOffered
@@ -12,6 +13,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefStore
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.telegram.Telegram
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.telegram.TelegramState
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.torrent.AddedTorrents
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.torrent.TORRENT_SOURCE
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.torrent.Torrents
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ContentGateUseCase
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LibrarySection
@@ -81,8 +83,11 @@ internal class LibraryViewModel(
         ),
     )
 
+    // why: a count of what the section does not show would say that it is there
+    private val torrents = combine(added.count, gate.gate()) { count, gate -> if (gate.visibility(TORRENT_SOURCE, null) == ContentVisibility.HIDE) 0 else count }
+
     /** What the list counts besides the saved works. */
-    val counts: StateFlow<LibraryCounts> = combine(media.counts(), added.all, telegram.state, telegram.picks) { kept, torrents, state, picks -> LibraryCounts(kept, torrents.size.takeIf { engine.available }, picks.size.takeIf { state != TelegramState.Unavailable }) }
+    val counts: StateFlow<LibraryCounts> = combine(media.counts(), torrents, telegram.state, telegram.picks) { kept, torrents, state, picks -> LibraryCounts(kept, torrents.takeIf { engine.available }, picks.size.takeIf { state != TelegramState.Unavailable }) }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_AFTER_MILLIS), LibraryCounts(torrents = 0.takeIf { engine.available }))
 
     /** Shows [section]'s page. */

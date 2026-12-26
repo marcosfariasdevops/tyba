@@ -27,6 +27,16 @@ public interface SubscriptionDao {
     @Query("SELECT * FROM subscriptions WHERE source = :source AND creatorId = :creatorId")
     public suspend fun get(source: String, creatorId: String): Subscription?
 
+    @Query("SELECT source, creatorId FROM subscriptions")
+    public suspend fun keys(): List<SubKey>
+
+    /** The rows whose rowid is in [first]..[last], in that order, for a reader that takes the table a page at a time. */
+    @Query("SELECT * FROM subscriptions WHERE rowid BETWEEN :first AND :last ORDER BY rowid")
+    public suspend fun page(first: Long, last: Long): List<Subscription>
+
+    @Query("SELECT * FROM subscriptions WHERE source = :source AND creatorId IN (:creatorIds)")
+    public suspend fun among(source: String, creatorIds: List<String>): List<Subscription>
+
     @Insert(onConflict = OnConflictStrategy.IGNORE)
     public suspend fun insertIgnore(subs: List<Subscription>): List<Long>
 

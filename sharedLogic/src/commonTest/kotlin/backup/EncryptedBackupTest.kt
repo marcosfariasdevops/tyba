@@ -77,9 +77,9 @@ class EncryptedBackupTest {
         src.withSecrets()
         assertFailsWith<IllegalArgumentException> { src.backup.export(all) }
         assertFailsWith<IllegalArgumentException> { src.backup.export(DEFAULT_BACKUP_SECTIONS, "short") }
-        val preview = testGraph().backup.previewRestore((src.backup as RoomBackupRepository).export(DEFAULT_BACKUP_SECTIONS, pw, fast), pw)
-        assertFalse(BackupSection.SECRETS in preview.sections)
-        assertTrue(preview.backup.tables.none { it.table.name == "secrets" })
+        val bytes = (src.backup as RoomBackupRepository).export(DEFAULT_BACKUP_SECTIONS, pw, fast)
+        assertFalse(BackupSection.SECRETS in testGraph().backup.previewRestore(bytes, pw).sections)
+        assertFalse("secrets" in releasedDecode(bytes, pw).tables)
     }
 
     @Test fun secretsTravelInAnEncryptedBackup() = runTest {
@@ -97,10 +97,7 @@ class EncryptedBackupTest {
     }
 
     /** The Secrets section of a backup of [this], for the lock settings it carries. */
-    private suspend fun TestGraph.lockInBackup(): Map<String, String> {
-        val preview = testGraph().backup.previewRestore((backup as RoomBackupRepository).export(all, pw, fast), pw)
-        return (preview.backup.tables.single { it.table.name == "secrets" }.value as BSecrets).lock
-    }
+    private suspend fun TestGraph.lockInBackup(): Map<String, String> = releasedDecode((backup as RoomBackupRepository).export(all, pw, fast), pw).secrets().lock
 
     // why: a PIN set on an iPhone by a version that asked for one is still stored there, and is not the person's lock any more
     @Test fun aDeviceWhereTheSystemChecksTheOwnerExportsNoPin() = runTest {

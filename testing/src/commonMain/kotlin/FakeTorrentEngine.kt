@@ -35,7 +35,7 @@ public class FakeTorrentEngine(private val contents: List<FakeTorrentContent> = 
     /** What [freeBytes] answers. */
     public var free: Long? = null
 
-    /** The next call of [start], [changeRoute] or [open] throws it. */
+    /** The next call of [start], [changeRoute], [open] or [details] throws it. */
     public var failure: IOException? = null
 
     private fun failOnce() {
@@ -66,6 +66,7 @@ public class FakeTorrentEngine(private val contents: List<FakeTorrentContent> = 
     }
 
     override suspend fun details(file: TorrentSource.File): TorrentDetails {
+        failOnce()
         val content = contents.firstOrNull { file in it.sources } ?: throw IOException("Not a torrent")
         return TorrentDetails(content.id, content.files.keys.first().substringBefore('/'), content.list(), "magnet:?xt=urn:btih:${content.id}")
     }

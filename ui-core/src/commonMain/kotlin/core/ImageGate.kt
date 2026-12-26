@@ -127,11 +127,15 @@ fun DataSaverImageLoader(network: NetworkPolicy, cacheDir: Path, scope: Coroutin
                     add(OnlyAllowedImages { downloads.locations().map { it.path.toPath() } + cacheDir })
                     add(ExtensionSessionHeaders { id, url, existing -> extensions.webViewSessionHeaders(id, listOf(url), existing) })
                     add(CacheOnlyWhileBlocked(blocked))
+                    add(DrawnPagesFirst())
                     add(TelegramPictures(telegram::picture))
                     add(
-                        NetworkFetcher.Factory(networkClient = {
-                            SessionSafeNetworkClient(appNetwork.httpClient()) { id, url, existing -> extensions.webViewSessionHeaders(id, listOf(url), existing) }
-                        }),
+                        NetworkFetcher.Factory(
+                            networkClient = {
+                                SessionSafeNetworkClient(appNetwork.httpClient()) { id, url, existing -> extensions.webViewSessionHeaders(id, listOf(url), existing) }
+                            },
+                            concurrentRequestStrategy = { SharedDownloads() },
+                        ),
                     )
                     addPlatformDecoders(scope)
                 }

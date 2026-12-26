@@ -29,8 +29,9 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefStore
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.read
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.titles.TitlesReload
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.async
-import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.channels.ReceiveChannel
+import kotlinx.coroutines.channels.toList
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.StateFlow
@@ -39,6 +40,7 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.launch
 
 /**
  * Browse and search (docs/ui.md): the sources' own pages (search results, feed sections, search suggestions) as Browse and the
@@ -104,6 +106,16 @@ public interface BrowseRepository {
     public fun searchKeyOverrides(): Flow<Map<String, String>>
 }
 
+/** Asks each target (source key to cursor) for the query, tells each answer as it comes and returns after the last. */
+internal typealias SearchFetch = suspend (query: String, targets: List<Pair<String, String?>>, answer: (SourceResult) -> Unit) -> Unit
+
+/**
+ * Makes a search tell its results as they come. [shown] is what is on screen, which keeps its places: the page is only ever added to, in the order the sources come
+ * in, and an id two sources list keeps the copy that came first. [tell] gets what there is so far, cached results first, each time sources answer, with the keys
+ * of the sources that answered or failed this round. Nothing is told while there is no result, and failures come along with the results.
+ */
+internal class SearchParts(val shown: MergedSearch, val tell: (page: SearchPage, answered: Set<String>) -> Unit)
+
 /** [BrowseRepository] over the source calls and their page cache, the channels' distractions and autoload, the source order, the titles reload and the extension settings. */
 public class RoomBrowseRepository(
     private val settings: SettingsDao,
@@ -132,16 +144,18 @@ public class RoomBrowseRepository(
 
     override suspend fun sectionPage(source: String, section: String, cursor: String?, sourceId: String?): Page<Item> = sourceCalls.callSource(source, sourceId) { it.feed(cursor, section.ifEmpty { null }) }
 
-    // shortcut: results are not streamed, so one slow source holds the page until its call timeout
+    // shortcut: one slow source holds the page until its call timeout; a screen searches through searchScoped, which tells what came in
     override suspend fun searchAll(query: String, sources: List<String>, cursors: Map<String, String>?): SearchPage {
         val targets = if (cursors == null) sources.map { it to null } else sources.filter { it in cursors }.map { it to cursors[it] }
-        val results = fetchSearch(query, targets)
-        val items = mergeSearch(results.map { r -> r.key to r.items.map { SourcedItem(r.source, it, r.sourceId) } })
+        val answers = coroutineScope { answers(::fetchSearch, query, targets).toList() }.associateBy { it.key }
+        val results = targets.mapNotNull { answers[it.first] }
+        val merge = SearchMerge(MergedSearch(), ::idSpaceOf).apply { add(results.map { r -> r.key to r.sourced() }) }.merged
         return SearchPage(
-            items,
+            merge.items,
             results.mapNotNull { r -> r.cursor?.let { r.key to it } }.toMap(),
             results.mapNotNull { r -> r.error?.let { r.key to it } }.toMap(),
             results.mapNotNull { r -> r.errorCause?.let { r.key to it } }.toMap(),
+            merge.groups,
         )
     }
 
@@ -173,7 +187,7 @@ public class RoomBrowseRepository(
         extensionSettingsChanged(),
     )
 
-    override fun searchSession(scope: CoroutineScope): SearchSession = SearchSession(scope, SearchCache(clock), { c, q, s, m -> searchScoped(c, q, s, m) }, channels.distractions(), channels.autoload(AutoloadList.SEARCH), channels::sourceBusy, ::recordSearch)
+    override fun searchSession(scope: CoroutineScope): SearchSession = SearchSession(scope, SearchCache(clock), { c, q, s, m, parts -> searchScopedWith(::fetchSearch, c, q, s, m, parts) }, channels.distractions(), channels.autoload(AutoloadList.SEARCH), channels::sourceBusy, ::recordSearch)
 
     override suspend fun suggestions(source: String, query: String): List<String> {
         val (ext, sid) = parseSourceKey(source)
@@ -200,69 +214,64 @@ public class RoomBrowseRepository(
         rows.filter { it.key.startsWith(SEARCH_KEY_PREFIX) }.associate { it.key.removePrefix(SEARCH_KEY_PREFIX) to it.value }
     }
 
-    /** One parallel search call per target (source key to cursor); a failure is caught per source. */
-    private suspend fun fetchSearch(query: String, targets: List<Pair<String, String?>>): List<SourceResult> = coroutineScope {
-        targets.map { (s, c) ->
-            async {
+    /** One parallel search call per target (source key to cursor), each told to [answer] as it ends; a failure is caught per source. */
+    private suspend fun fetchSearch(query: String, targets: List<Pair<String, String?>>, answer: (SourceResult) -> Unit): Unit = coroutineScope {
+        for ((s, c) in targets) {
+            launch {
                 val (ext, sid) = parseSourceKey(s)
-                runCatchingExceptions {
-                    val page = search(ext, query, c, sid)
-                    SourceResult(s, ext, sid, page.items, page.nextCursor, null)
-                }.getOrElse { e ->
-                    SourceResult(s, ext, sid, emptyList(), null, e.errorText(), e)
-                }
+                answer(
+                    runCatchingExceptions {
+                        val page = search(ext, query, c, sid)
+                        SourceResult(s, ext, sid, page.items, page.nextCursor, null)
+                    }.getOrElse { e ->
+                        SourceResult(s, ext, sid, emptyList(), null, e.errorText(), e)
+                    },
+                )
             }
-        }.awaitAll()
+        }
     }
 
-    /**
-     * Interleaves the lists (source key to items) in the given order and de-duplicates by (id space, id).
-     * With [shown], the merge only adds to it: [shown] keeps its order and the items it lacks follow.
-     */
-    private suspend fun mergeSearch(lists: List<Pair<String, List<SourcedItem>>>, shown: List<SourcedItem> = emptyList()): List<SourcedItem> {
-        val spaces = lists.map { parseSourceKey(it.first).first }.distinct().associateWith { extensionDao.installed(it)?.manifestOrNull()?.idSpace ?: it }
-        val id = { i: SourcedItem -> (spaces[i.source] ?: i.source) to i.item.id }
-        val merged = dedupe(interleave(lists.map { it.second }), id)
-        if (shown.isEmpty()) return merged
-        val known = shown.mapTo(HashSet(), id)
-        return shown + merged.filter { id(it) !in known }
+    private suspend fun idSpaceOf(source: String): String = extensionDao.installed(source)?.manifestOrNull()?.idSpace ?: source
+
+    /** The answers of [fetch] as they come, until it returns. */
+    private fun CoroutineScope.answers(fetch: SearchFetch, query: String, targets: List<Pair<String, String?>>): ReceiveChannel<SourceResult> {
+        val answers = Channel<SourceResult>(Channel.UNLIMITED)
+        launch {
+            fetch(query, targets) { answers.trySend(it) }
+            answers.close()
+        }
+        return answers
     }
 
-    /** [searchScoped] with [fetch] in place of the sources, so a test can stand in for them. */
+    /** [searchScoped] with [fetch] in place of the sources, so a test can stand in for them; with [parts] it tells its results as they come. */
     internal suspend fun searchScopedWith(
-        fetch: suspend (query: String, targets: List<Pair<String, String?>>) -> List<SourceResult>,
+        fetch: SearchFetch,
         cache: SearchCache,
         query: String,
         sources: List<String>,
         more: Boolean,
-    ): SearchPage {
-        val results = if (more) {
-            fetch(query, sources.mapNotNull { s -> cache.entry(query, s)?.nextCursor?.let { s to it } })
-        } else {
-            val stale = sources.filter { !cache.isFresh(query, it) }
-            stale.forEach { cache.remove(query, it) }
-            fetch(query, stale.map { it to null })
+        parts: SearchParts? = null,
+    ): SearchPage = coroutineScope {
+        val round = SearchRound(cache, query, sources, more, parts?.shown, ::idSpaceOf)
+        val tell = { round.page().let { if (it.items.isNotEmpty()) parts?.tell(it, round.answered) } }
+        if (parts != null && !more && round.targets.isNotEmpty()) {
+            round.listHeld()
+            tell()
         }
-        for (r in results) {
-            if (r.error != null) continue
-            val items = r.items.map { SourcedItem(r.source, it, r.sourceId) }
-            val e = cache.entry(query, r.key)
-            if (more && e != null) {
-                e.items += items
-                e.nextCursor = r.cursor
-            } else {
-                cache.put(query, r.key, items, r.cursor)
-            }
+        val answers = answers(fetch, query, round.targets)
+        // why: with many sources these reads are the longest part of listing an answer, and nothing has answered yet
+        round.prepare()
+        for (first in answers) {
+            // why: answers that wait together are one step for the screen
+            val batch = generateSequence(first) { answers.tryReceive().getOrNull() }.toList()
+            batch.forEach(round::store)
+            if (parts == null) continue
+            round.list(batch)
+            tell()
         }
-        val held = sources.mapNotNull { s -> cache.entry(query, s)?.let { s to it } }
-        val items = mergeSearch(held.map { (s, e) -> s to e.items }, if (more) cache.merged(query, sources) else emptyList())
-        cache.putMerged(query, sources, items)
-        return SearchPage(
-            items,
-            held.mapNotNull { (s, e) -> e.nextCursor?.let { s to it } }.toMap(),
-            results.mapNotNull { r -> r.error?.let { r.key to it } }.toMap(),
-            results.mapNotNull { r -> r.errorCause?.let { r.key to it } }.toMap(),
-        )
+        // why: not only what this round listed, as one that it replaced may have stored an answer it did not get to tell
+        round.listHeld()
+        round.page()
     }
 
     /** Emits an extension id whenever any of its extension settings, secrets, or user grants change after the initial state. */

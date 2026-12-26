@@ -4,6 +4,8 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.EntryRef
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TybaDatabase
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.testDatabase
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.history.HistoryKeepPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.history.Retention
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.toPlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.SeriesKey
@@ -123,6 +125,35 @@ class TorrentHistoryTest {
             here.history.clear("yt")
             assertEquals(2f, here.prefs.prefValue(torrent))
             clear()
+            assertNull(here.prefs.prefValue(torrent))
+            assertEquals(2f, here.prefs.prefValue(other))
+        }
+    }
+
+    @Test fun whatWasPickedGoesWithTheLastEntryOfATorrent() = test {
+        val here = device()
+        here.get<AddedTorrents>().add(file)
+        val (first, second) = here.episodes()
+        val torrent = seriesSpeedPref(SeriesKey(TORRENT_SOURCE, id))
+        val other = seriesSpeedPref(SeriesKey(TORRENT_SOURCE, "b".repeat(40)))
+        listOf<suspend (PlayItem) -> Unit>(
+            { here.history.remove(it.source, it.itemId) },
+            { here.history.markUnwatched(it.source, it.itemId) },
+            { episode ->
+                val row = assertNotNull(here.db.history().get(episode.source, episode.itemId))
+                here.db.history().upsert(row.copy(lastWatchedAtMillis = 0))
+                here.prefs.set(HistoryKeepPref, Retention.entries.first { it.days == 30 })
+                here.history.prune(31 * 24 * 60 * 60 * 1000L)
+            },
+        ).forEach { forget ->
+            here.prefs.set(torrent, 2f)
+            // Picked before anything of it was logged
+            here.prefs.set(other, 2f)
+            listOf(first, second).forEach { here.history.recordProgress(it, 600_000, 2_400_000, live = false) }
+            listOf(first, second).forEach { here.db.history().upsert(assertNotNull(here.db.history().get(it.source, it.itemId)).copy(lastWatchedAtMillis = 30 * 24 * 60 * 60 * 1000L)) }
+            forget(first)
+            assertEquals(2f, here.prefs.prefValue(torrent))
+            forget(second)
             assertNull(here.prefs.prefValue(torrent))
             assertEquals(2f, here.prefs.prefValue(other))
         }

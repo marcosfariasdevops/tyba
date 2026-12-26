@@ -2,6 +2,7 @@ package io.gitlab.marcosfariasdev.tyba.sharedui.browse
 
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -10,6 +11,7 @@ import androidx.compose.foundation.lazy.grid.LazyGridScope
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -52,6 +54,7 @@ internal class LoadedResults(val rows: List<SourcedItem>, val loaded: Int, val n
 /**
  * A search's results [loaded] so far under their [filters] (docs/ui.md), as [content] draws them in the width it is given. A source takes no filter and no order,
  * so nothing here is sent to one: the filters offer what the loaded results hold and narrow those alone. [keys] order the sources, called by [names].
+ * While the results are still [growing] the filters' row keeps its place, though there is nothing to choose between yet.
  */
 @Composable
 internal fun FilteredResults(
@@ -60,6 +63,7 @@ internal fun FilteredResults(
     names: Map<String, String>,
     filters: FacetFilters,
     width: Dp,
+    growing: Boolean = false,
     content: @Composable (LoadedResults, Dp) -> Unit,
 ) {
     val picked by filters.state.collectAsStateWithLifecycle(filters.now)
@@ -68,6 +72,8 @@ internal fun FilteredResults(
     val name: @Composable (FacetValue) -> String = { if (it.kind == FacetKind.SOURCE) names[it.id] ?: it.id else facetName(it, emptyList()) }
     FacetFilteredList(filters, state, width, "results", name = name) { mainWidth ->
         Column(Modifier.fillMaxSize()) {
+            // why: the second source to answer brings the filters, which would push down what the first one shows
+            if (growing && state.offers.isEmpty()) Spacer(Modifier.minimumInteractiveComponentSize())
             FacetFilterBar(filters, state, "results", name = name)
             content(LoadedResults(facets.narrowed(state.picks), loaded.size, state.picks.activeCount > 0), mainWidth)
         }

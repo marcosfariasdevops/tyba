@@ -82,13 +82,17 @@ class FeedQueryPlanTest {
         assertFalse(plan.any { "USE TEMP B-TREE" in it }, plan.toString())
     }
 
-    @Test fun theRecentPageUsesThePublishedAndFirstSeenIndexes() = runTest {
-        val db = testGraph().db
-        val recent = noFilter + mapOf("recentSinceMillis" to "0", "recentNowMillis" to "1000000")
-        val plan = db.plan(bind(RECENT_WHERE + RECENT_FIRST, recent))
-        assertTrue(plan.any { "USING" in it && "INDEX" in it }, plan.toString())
-        assertTrue(plan.any { "index_feed_items_firstSeenAtMillis" in it }, plan.toString())
-        assertTrue(plan.any { "index_feed_items_publishedAtMillis" in it }, plan.toString())
+    // why: sorting the window took 140 ms with 200,000 rows (#1995); the dated rows and, when there are many, the undated ones come in the order of their index,
+    // where only rows of one time are sorted, and the two full sorts left are of a few undated rows and of the pages put together. The parameters stay
+    // unbound, as Room prepares the query: with literals SQLite drops the picks that are off and can choose other indexes
+    @Test fun theRecentPageReadsItsRowsInTheOrderOfTheirIndexes() = runTest {
+        val plan = testGraph().db.plan(RECENT_WHERE + RECENT_FIRST)
+        assertEquals(2, plan.count { "USE TEMP B-TREE FOR LAST 2 TERMS OF ORDER BY" in it }, plan.toString())
+        assertEquals(2, plan.count { "USE TEMP B-TREE FOR ORDER BY" in it }, plan.toString())
+        assertEquals(1, plan.count { "SEARCH f USING INDEX index_feed_items_publishedAtMillis (publishedAtMillis>? AND publishedAtMillis<?)" in it }, plan.toString())
+        assertEquals(1, plan.count { "SEARCH f USING INDEX index_feed_items_publishedAtMillis (publishedAtMillis=?)" in it }, plan.toString())
+        assertEquals(1, plan.count { "SEARCH f USING INDEX index_feed_items_firstSeenAtMillis (firstSeenAtMillis>?)" in it }, plan.toString())
+        assertFalse(plan.any { "SCAN f USING" in it }, plan.toString())
     }
 
     @Test fun anInboxEntryFindsItsCopiesAndFollowsByIndex() = runTest {

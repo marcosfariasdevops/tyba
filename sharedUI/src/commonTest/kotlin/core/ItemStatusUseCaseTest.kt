@@ -1,6 +1,7 @@
 package io.gitlab.marcosfariasdev.tyba.sharedui.core
 
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.artwork.KeptImage
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.ItemStatus
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedui.testGraph
@@ -9,11 +10,11 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
+import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNotEquals
 import kotlin.test.assertNull
-import kotlin.test.assertTrue
 
 /** ItemStatusUseCase (docs/ui.md) over the in-memory repositories of testGraph(): one lookup for a whole list of items. */
 class ItemStatusUseCaseTest {
@@ -36,7 +37,7 @@ class ItemStatusUseCaseTest {
         graph.artwork.setPinnedThumbnail(a.source, a.itemId, null, image)
         graph.queueRepository.enqueue(a)
         val ui = useCase(graph).statuses().first { s -> s.of(a).let { it.status.watched && it.queued && it.pinnedThumbnail != null } }.of(a)
-        assertTrue(ui.pinnedThumbnail.contentEquals(image))
+        assertContentEquals(image, ui.pinnedThumbnail?.read())
         // why: another item of the same source shares none of it
         assertEquals(MediaItemUi(item("b")), useCase(graph).statuses().first().of(item("b")))
     }
@@ -51,9 +52,8 @@ class ItemStatusUseCaseTest {
     }
 
     @Test fun twoStatesAreEqualOnlyWithTheSamePinnedImage() {
-        val image = byteArrayOf(1)
-        assertEquals(MediaItemUi(item("a"), pinnedThumbnail = image), MediaItemUi(item("a"), pinnedThumbnail = image))
-        // why: the image is compared by identity, so an equal copy is a new state (one emission hands every item the same array)
-        assertNotEquals(MediaItemUi(item("a"), pinnedThumbnail = image), MediaItemUi(item("a"), pinnedThumbnail = image.copyOf()))
+        fun pinned(key: String) = MediaItemUi(item("a"), pinnedThumbnail = KeptImage(key) { null })
+        assertEquals(pinned("first"), pinned("first"))
+        assertNotEquals(pinned("first"), pinned("second"))
     }
 }
