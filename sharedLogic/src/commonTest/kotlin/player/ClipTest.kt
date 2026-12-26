@@ -1,16 +1,22 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.player
 
+import androidx.room.immediateTransaction
+import androidx.room.useWriterConnection
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.RSS_SOURCE
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
 import io.gitlab.marcosfariasdev.tyba.testing.TestGraph
 import io.gitlab.marcosfariasdev.tyba.testing.TestThreads
 import io.gitlab.marcosfariasdev.tyba.testing.testGraph
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.withTimeout
 import kotlinx.coroutines.withTimeoutOrNull
@@ -70,6 +76,53 @@ class ClipTest {
         gone()
         assertNull(kept("a"))
         assertNull(kept("b"))
+    }
+
+    @Test fun aSecondCloseWhileTheFirstOneSavesKeepsTheWatchTime() = runTest {
+        var now = 1_000_000L
+        val graph = testGraph(clock = { now })
+        // why: the app's player runs on one thread, the main one
+        val main = TestThreads(threads = 1)
+        val scope = CoroutineScope(main.dispatcher + Job())
+        try {
+            threads.run {
+                val engine = FakeEngine()
+                val controller = main.run { PlayerController(graph, engine, scope) }
+                val player = Fixture(graph, engine, controller)
+                main.run { player.clip("film", LONG) }
+                main.run {
+                    repeat(28) {
+                        controller.onState(engine.state.value)
+                        now += 1_000
+                    }
+                }
+                val release = CompletableDeferred<Unit>()
+                coroutineScope {
+                    // why: with the database held, the first close stays in its save until the second one ends it
+                    val held = CompletableDeferred<Unit>()
+                    launch {
+                        graph.db.useWriterConnection { tx ->
+                            tx.immediateTransaction {
+                                held.complete(Unit)
+                                release.await()
+                            }
+                        }
+                    }
+                    held.await()
+                    main.run { controller.closeClip() }
+                    delay(200)
+                    main.run { controller.closeClip() }
+                    delay(200)
+                    release.complete(Unit)
+                }
+                player.gone()
+                assertEquals(27_000, graph.db.watchSessions().list().single().watchedMillis)
+                assertEquals(LONG / 2, player.kept("film")?.positionMillis)
+            }
+        } finally {
+            scope.cancel()
+            main.close()
+        }
     }
 
     @Test fun aLongOneKeepsItsPlace() = player {

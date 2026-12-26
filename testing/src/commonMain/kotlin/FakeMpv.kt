@@ -28,6 +28,10 @@ public class FakeMpv : MpvPort {
 
     override fun command(line: String) {
         commands += line
+        // why: mpv refuses this while it has no file, and the new track comes after the ones it has
+        if (!line.startsWith(ADD_SUBTITLE) || props["path"] == null) return
+        val at = props["track-list/count"]?.toInt() ?: 0
+        track(at, "${at + 1}", "sub", "external-filename" to line.removePrefix(ADD_SUBTITLE).substringBeforeLast(' ').removeSurrounding("\""))
     }
 
     override fun load(path: String) {
@@ -63,3 +67,5 @@ public class FakeMpv : MpvPort {
         props["track-list/count"] = "${at + 1}"
     }
 }
+
+private const val ADD_SUBTITLE = "sub-add "

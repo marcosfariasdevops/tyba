@@ -153,6 +153,12 @@ private class PendingResponses {
     fun take(key: String): String = lock.withLock { checkNotNull(bodies.remove(key)) { "no response $key" } }
 }
 
+// why: quickjs-kt 1.0.18 counts its open engines without a lock and drops the references they all use when it counts none, so engines
+// that opened or closed at the same moment could take them from one still running, whose call then failed; upstream stopped counting by 1.1.4
+private val engines = newLock()
+
+private fun QuickJs.shut() = engines.withLock { close() }
+
 public const val CALL_TIMEOUT_MILLIS: Long = 30_000
 
 /** Outer call budget of an extension that declares `webview`: a paced wait plus one capped WebView load. */
@@ -429,11 +435,11 @@ public class QuickJsRuntime internal constructor(
     private suspend fun replaceContext() {
         val old = js
         js = fresh()
-        old.close()
+        old.shut()
     }
 
     override fun close() {
-        js.close()
+        js.shut()
     }
 }
 
@@ -608,7 +614,7 @@ public interface ExtensionRuntime : AutoCloseable {
             sourceRelay: SourceRelay?,
             hostFailures: HostFailures,
         ): QuickJs {
-            val js = QuickJs.create(dispatcher)
+            val js = engines.withLock { QuickJs.create(dispatcher) }
             val responses = PendingResponses()
             var loaded = false
             try {
@@ -699,7 +705,7 @@ public interface ExtensionRuntime : AutoCloseable {
                 return js
             } finally {
                 // why: a script that fails to load, or a load that is cancelled, leaves no engine open
-                if (!loaded) js.close()
+                if (!loaded) js.shut()
             }
         }
     }

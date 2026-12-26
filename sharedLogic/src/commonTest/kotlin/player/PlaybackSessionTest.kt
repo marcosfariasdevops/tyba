@@ -40,6 +40,18 @@ class PlaybackSessionTest {
         assertTrue(s.at(st(false, started = false, subs = subs), 300).pickCaptions)
     }
 
+    @Test fun aTrackThatComesLateIsPickedFromOnlyWhileNoCaptionsShow() {
+        val inside = Track("1", "English", "en")
+        val late = Track("2", "Transcript", "und")
+        val s = session()
+        assertTrue(s.at(st(true, subs = listOf(inside)), 0).pickCaptions)
+        assertTrue(s.at(st(true, subs = listOf(inside, late)), 100).pickCaptions)
+        assertFalse(s.at(st(true, subs = listOf(inside, late)), 200).pickCaptions)
+        s.loaded()
+        assertTrue(s.at(st(true, subs = listOf(inside)), 300).pickCaptions)
+        assertFalse(s.at(st(true, subs = listOf(inside, late)).copy(selectedSubtitle = "1"), 400).pickCaptions)
+    }
+
     @Test fun nothingIsRecordedOrSkippedUntilTheVideoStarts() {
         val s = session()
         val t = s.at(st(true, pos = 12_000, started = false), 6_000)
