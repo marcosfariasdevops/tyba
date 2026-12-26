@@ -139,7 +139,7 @@ internal class RssFeeds(
             undated = parsed.items.any { it.publishedAtMillis == null },
             answer.validators,
         )
-        return FetchedFeed(parsed.items) { checks.wrote(feedUrl, check, now) }
+        return FetchedFeed(parsed.items) { checks.wrote(feedUrl, parsed.items, check, now) }
     }
 
     /** Drops what is remembered of [feedUrl], for one no longer followed. */

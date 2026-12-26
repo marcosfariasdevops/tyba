@@ -137,9 +137,6 @@ public data class PublishedAt(val source: String, val creatorId: String, val pub
 /** A follow (source and creator id) with at least one feed row on this device. */
 public data class FeedSubscription(val source: String, val creatorId: String)
 
-/** One stored feed row's discovery time, kept when an upsert rewrites the row. */
-public data class FeedFirstSeen(val source: String, val itemId: String, val firstSeenAtMillis: Long)
-
 /** One feed row that is an entry of a series, without its display fields. */
 public data class FeedEntry(val source: String, val itemId: String, @ColumnInfo(name = "episode") val entry: EntryRef?)
 
@@ -462,6 +459,14 @@ public interface FeedDao {
     @Query("UPDATE feed_items SET fetchedAtMillis = :now WHERE source = :source AND creatorId = :creatorId AND fetchedAtMillis = :was")
     public suspend fun setFetchedAt(source: String, creatorId: String, was: Long, now: Long)
 
+    /** The items of one subscription that were last fetched exactly at [at]. */
+    @Query("SELECT itemId FROM feed_items WHERE source = :source AND creatorId = :creatorId AND fetchedAtMillis = :at")
+    public suspend fun idsFetchedAt(source: String, creatorId: String, at: Long): List<String>
+
+    /** Counts the items [ids] as last fetched at [at]. */
+    @Query("UPDATE feed_items SET fetchedAtMillis = :at WHERE source = :source AND itemId IN (:ids)")
+    public suspend fun setFetchedAt(source: String, ids: List<String>, at: Long)
+
     @Query("SELECT * FROM feed_items WHERE source = :source AND itemId = :itemId")
     public suspend fun get(source: String, itemId: String): FeedItem?
 
@@ -473,8 +478,8 @@ public interface FeedDao {
     @Query("SELECT source, itemId, episode FROM feed_items WHERE source = :source AND creatorId = :creatorId AND json_extract(episode, '$.number') = :number")
     public suspend fun entriesOfNumber(source: String, creatorId: String, number: Double): List<FeedEntry>
 
-    @Query("SELECT source, itemId, firstSeenAtMillis FROM feed_items WHERE source = :source AND itemId IN (:ids)")
-    public suspend fun firstSeenIn(source: String, ids: List<String>): List<FeedFirstSeen>
+    @Query("SELECT * FROM feed_items WHERE source = :source AND itemId IN (:ids)")
+    public suspend fun rowsIn(source: String, ids: List<String>): List<FeedItem>
 
     @Query("SELECT itemId FROM feed_items WHERE source = :source AND itemId IN (:ids)")
     public suspend fun known(source: String, ids: List<String>): List<String>

@@ -3,6 +3,7 @@ package io.gitlab.marcosfariasdev.tyba.sharedlogic.feed
 import androidx.room.immediateTransaction
 import androidx.room.useWriterConnection
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.SAVEPOINT_ROWS
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.isFresh
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.FeedItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.ItemKey
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Playlist
@@ -61,16 +62,33 @@ internal class FeedWrites(
     }
 
     private suspend fun upsert(items: List<FeedItem>, at: Long, snapshot: InboxStoreSnapshot) {
-        for (chunk in items.chunked(SAVEPOINT_ROWS)) {
-            db.feed().upsertAll(
-                chunk.map { item ->
-                    when (val stored = snapshot.storedFirstSeen[ItemKey(item.source, item.itemId)]) {
-                        null -> item.copy(firstSeenAtMillis = inbox.firstSeenAt(item, at, snapshot))
-                        else -> item.copy(firstSeenAtMillis = stored)
-                    }
-                },
+        val kept = keptStamps(items, snapshot)
+        // why: an item listed twice is stored as its last copy, so only that one tells whether the row changes
+        val rows = items.associateBy { ItemKey(it.source, it.itemId) }.mapNotNull { (key, item) ->
+            val stored = snapshot.stored[key]
+            val row = item.copy(
+                fetchedAtMillis = kept[SubKey(item.source, item.creatorId)] ?: item.fetchedAtMillis,
+                firstSeenAtMillis = stored?.firstSeenAtMillis ?: inbox.firstSeenAt(item, at, snapshot),
             )
+            row.takeIf { it != stored }
         }
+        for (chunk in rows.chunked(SAVEPOINT_ROWS)) db.feed().upsertAll(chunk)
+    }
+
+    /**
+     * The fetch time each channel in [items] keeps: the newest one its stored rows carry, until that is [ROWS_AGE_MILLIS] old. Every row written
+     * for the channel gets it, new ones too, so a row that did not change is not written and an edited one does not pass another of the same publish time.
+     */
+    private fun keptStamps(items: List<FeedItem>, snapshot: InboxStoreSnapshot): Map<SubKey, Long> {
+        val now = clock()
+        val kept = HashMap<SubKey, Long>()
+        for ((channel, listed) in items.groupBy { SubKey(it.source, it.creatorId) }) {
+            // why: the lists order items without a publish time by when they were fetched, so such a channel is stamped every time
+            if (listed.any { it.publishedAtMillis == null }) continue
+            val newest = listed.mapNotNull { snapshot.stored[ItemKey(it.source, it.itemId)]?.fetchedAtMillis }.maxOrNull() ?: continue
+            if (isFresh(newest, now, ROWS_AGE_MILLIS)) kept[channel] = newest
+        }
+        return kept
     }
 
     /**

@@ -1,7 +1,9 @@
 package io.gitlab.marcosfariasdev.tyba.sharedlogic.feed
 
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.SAVEPOINT_ROWS
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.isFresh
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.FeedDao
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.FeedItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.RSS_SOURCE
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TextVariant
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TextVariantDao
@@ -22,8 +24,10 @@ internal const val FEED_PARSER_VERSION: Int = 1
 // why: a server that wrongly says "not modified" hides new episodes, and a validator is an id it can know this device by, so neither lasts longer
 private const val VALIDATORS_LAST_MILLIS = DAY_MILLIS
 
-// why: the prune looks 90 days back, so once a day is as good as every round, and a round over unchanged feeds writes no rows
-private const val ROWS_AGE_MILLIS = DAY_MILLIS
+/** How old the fetch time of rows that are still listed gets before they are stamped again. */
+// why: a stamp rewrites the row here and sends it to every synced device, and smart updates check most channels once a day or less, so a day
+// would save them nothing; an app from before this prunes a peer's rows 90 days after their stamp, which a week leaves far off
+internal const val ROWS_AGE_MILLIS: Long = 7 * DAY_MILLIS
 
 private const val MAX_VALIDATOR_CHARS = 512
 
@@ -58,7 +62,7 @@ internal data class FeedValidators(val from: String, val etag: String?, val last
 
 /**
  * What the last full pass over an RSS feed read and wrote: the body with hash [body], read by [parser] and collected by the smart playlists of
- * [collects] ([smartCollection]), gave [rows] rows, all stamped [rowsAtMillis].
+ * [collects] ([smartCollection]), gave [rows] rows, all stamped [rowsAtMillis] ([FeedChecks.wrote] sets the time they kept).
  */
 @Serializable
 internal data class FeedCheck(
@@ -91,10 +95,16 @@ internal class FeedChecks(private val db: TybaDatabase, private val prefs: PrefS
         }
     }
 
-    /** Remembers a full pass; call in the transaction that writes its rows, after they are offered to the smart playlists. */
-    suspend fun wrote(feedUrl: String, check: FeedCheck, now: Long) {
-        // why: read here and not when the round began, since the write collects by the rules and hidden words of now
-        remember(feedUrl, check.copy(collects = smartCollection(db, prefs)), now)
+    /** Remembers a full pass that read [items]; call in the transaction that writes its rows, after they are offered to the smart playlists. */
+    suspend fun wrote(feedUrl: String, items: List<FeedItem>, check: FeedCheck, now: Long) {
+        val ids = items.mapTo(HashSet()) { it.itemId }
+        // why: the rows may keep the time of an earlier pass (FeedWrites), all of them the same one
+        val at = ids.firstOrNull()?.let { feed.get(RSS_SOURCE, it) }?.fetchedAtMillis ?: now
+        // why: a row that just left the feed has that time too, and would be counted and stamped on with the others instead of ageing out
+        val left = feed.idsFetchedAt(RSS_SOURCE, feedUrl, at) - ids
+        for (chunk in left.chunked(SAVEPOINT_ROWS)) feed.setFetchedAt(RSS_SOURCE, chunk, at - 1)
+        // why: the collection is read here and not when the round began, since the write collects by the rules and hidden words of now
+        remember(feedUrl, check.copy(rowsAtMillis = at, collects = smartCollection(db, prefs)), now)
     }
 
     private suspend fun remember(feedUrl: String, check: FeedCheck, now: Long) {
@@ -104,7 +114,7 @@ internal class FeedChecks(private val db: TybaDatabase, private val prefs: PrefS
     suspend fun forget(feedUrl: String) = variants.delete(RSS_SOURCE, TextVariantKind.SERIES, feedUrl, CHECK_LANGUAGE)
 
     /**
-     * What an unchanged feed still writes, null for nothing: its rows count as fetched [now] when that is a day old or orders undated ones, and
+     * What an unchanged feed still writes, null for nothing: its rows count as fetched [now] when that is [ROWS_AGE_MILLIS] old or orders undated ones, and
      * [validators] are kept when they are new or the old ones ran out.
      */
     fun unchanged(feedUrl: String, known: FeedCheck, validators: FeedValidators?, now: Long): (suspend () -> Unit)? {
