@@ -35,6 +35,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.SourceErrorKind
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.diagnoseSourceError
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.errorText
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.isBuiltInSource
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.isNoAnswer
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.lacksSetUp
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.groups.GroupRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.inbox.InboxRepository
@@ -55,6 +56,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.updates.NotifyForPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.updates.notifies
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.updates.uploadWorks
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
@@ -72,9 +74,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
-import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withLock
-import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
 import kotlin.concurrent.Volatile
 
@@ -190,6 +190,8 @@ internal class Refresh(
     val scope: CoroutineScope,
     /** [Clock][io.gitlab.marcosfariasdev.tyba.sharedlogic.core.Clock]. */
     val clock: () -> Long,
+    /** [DefaultDispatcher][io.gitlab.marcosfariasdev.tyba.sharedlogic.core.DefaultDispatcher], for reading the RSS feeds. */
+    val defaultDispatcher: CoroutineDispatcher,
     // why: lazy, since the feed repository and the media links (over the subscriptions, over the feed) are built over this refresh
     feed: Lazy<FeedRepository>,
     mediaLinks: Lazy<MediaLinkRepository>,
@@ -299,8 +301,12 @@ internal class Refresh(
                     val all = db.subscriptions().list()
                     retainFailures(all.filter { it.lastError != null }.mapTo(HashSet()) { it.key })
                     val plan = planRound(all, channelSignals(), clock(), mode, prefs.prefValue(SmartUpdatesPref))
-                    val heavy = plan.due.map { it.source }.distinct().filter { networkPolicy.isHeavyLoad(it) }.toSet()
-                    Round(this@Refresh, state, plan, all, heavy, onProgress, ::retryAt).also { round = it }.run()
+                    val sources = plan.due.map { it.source }.distinct()
+                    val heavy = sources.filter { networkPolicy.isHeavyLoad(it) }.toSet()
+                    val stats = sources.associateWith { prefs.prefValue(sourceStatsPref(it)) }
+                    val hearings = stats.mapValues { (source, s) -> SourceHearing(s.silent, s.hanging, feeds = source == RSS_SOURCE) }
+                    val asked = plan.copy(due = plan.due.groupBy { it.source }.flatMap { (source, subs) -> hearings.getValue(source).order(subs, clock()) })
+                    Round(this@Refresh, state, asked, hearings, stats[RSS_SOURCE]?.large, all, heavy, onProgress, ::retryAt).also { round = it }.run()
                 }
             } catch (e: CancellationException) {
                 // why: only our own stop is swallowed; a cancelled caller still cancels the round without its finish, as before
@@ -414,17 +420,29 @@ private class Uploads(private val refresh: Refresh) {
 // why: thrown out of forEachOfSource's callback to stop the rest of that source once its rate limit says wait
 private class SourceLimited : Exception()
 
+// why: as SourceLimited, once the source has not answered several calls in a row
+private class SourceSilent : Exception()
+
 private class SourceTally {
     var total = 0
     var attempted = 0
     var failed = 0
     var retryAt: Long? = null
+
+    /** Channels the round left out because nothing answered. */
+    var left = 0
+
+    /** Whether that was the source's fault. */
+    var blamed = false
 }
 
 private class Round(
     private val refresh: Refresh,
     private val updates: MutableStateFlow<UpdatesState>,
     private val plan: RoundPlan,
+    /** Who of each source due answers; [plan] has the channels in their order. */
+    private val hearings: Map<String, SourceHearing>,
+    largeFeeds: Set<Int>?,
     private val all: List<Subscription>,
     private val heavy: Set<String>,
     private val onProgress: (RefreshProgress) -> Unit,
@@ -437,21 +455,20 @@ private class Round(
     private var done = 0
     private val writes = RefreshWrites(refresh)
     private val uploads = Uploads(refresh)
+    private val echo = RoundEcho()
+    private val feeds = FeedFetches(refresh.defaultDispatcher, largeFeeds)
     private val tallies = plan.due.groupBy { it.source }.mapValues { (_, subs) -> SourceTally().also { it.total = subs.size } }
 
-    // why: the callback runs outside the lock, with the counts captured inside it
-    private suspend fun advance(sub: Subscription, n: Int, ok: Boolean?) {
-        val (d, state) = lock.withLock {
-            done += n
-            val t = tallies.getValue(sub.source)
-            if (ok != null) {
-                t.attempted += n
-                if (!ok) t.failed += n
-            }
-            done to heavyProgress()
+    // why: told inside the lock, since fetches end on several threads and an older count told after a newer one would step back
+    private suspend fun advance(sub: Subscription, n: Int, ok: Boolean?) = lock.withLock {
+        done += n
+        val t = tallies.getValue(sub.source)
+        if (ok != null) {
+            t.attempted += n
+            if (!ok) t.failed += n
         }
-        val p = RefreshProgress(d, plan.due.size)
-        updates.value = UpdatesState(true, p, state)
+        val p = RefreshProgress(done, plan.due.size)
+        updates.value = UpdatesState(true, p, heavyProgress())
         onProgress(p)
     }
 
@@ -471,25 +488,61 @@ private class Round(
         advance(sub, 1, false)
     }
 
+    /** Takes down that [call], for [sub], was answered. */
+    private fun heard(sub: Subscription, call: Int) {
+        echo.answered(call)
+        hearings.getValue(sub.source).answered(sub)
+    }
+
+    /** Takes down what the failure of [call], for [sub], says of who answers. */
+    private fun notHeard(sub: Subscription, call: Int, error: Throwable?) {
+        val hearing = hearings.getValue(sub.source)
+        if (error?.isNoAnswer() != true) return hearing.refused()
+        hearing.missed(sub, call)
+        // why: a channel known to hang says nothing of the connection
+        if (!hearing.hangs(sub)) echo.silent(sub.source, call)
+    }
+
+    /** The round goes on without [subs], one source's channels, which keep what they have stored and so are due again. */
+    private suspend fun leave(subs: List<Subscription>) {
+        val source = subs.firstOrNull()?.source ?: return
+        lock.withLock { tallies.getValue(source).left += subs.size }
+        advance(subs.first(), subs.size, null)
+    }
+
+    /** As [leave], for a source that is itself silent: its channels say so. */
+    private suspend fun giveUp(source: String, subs: List<Subscription>) {
+        lock.withLock {
+            tallies.getValue(source).blamed = true
+            subs.forEach { failed[it.key] = SOURCE_SILENT }
+        }
+        subs.map { it.creatorId }.chunked(500).forEach { refresh.db.subscriptions().setErrors(source, it, SOURCE_SILENT) }
+        subs.forEach { refresh.rememberFailure(it.key, SOURCE_SILENT, null) }
+        leave(subs)
+    }
+
     suspend fun run(): RefreshResult {
         onProgress(RefreshProgress(0, plan.due.size))
         updates.value = UpdatesState(true, RefreshProgress(0, plan.due.size), heavyProgress())
-        val gate = Semaphore(4)
         coroutineScope {
             val (rss, ext) = plan.due.partition { it.source == RSS_SOURCE }
             val collects = if (rss.isEmpty()) "" else smartCollection(refresh.db, refresh.prefs)
             val jobs = rss.map { sub ->
                 async {
-                    gate.withPermit {
+                    feeds.run(sub) {
+                        if (hearings.getValue(sub.source).enough) return@run leave(listOf(sub))
+                        val call = echo.ask()
                         runCatchingContained {
                             val fetched = refresh.rssFeeds.refresh(sub.creatorId, collects)
+                            feeds.read(sub, fetched.bytes)
                             ok(sub, fetched.items, fetched.alongside)
                         }.onFailure { e ->
                             // why: as forEachOfSource does for the other sources of the round: an Error is logged and fails this subscription, and a VM failure leaves after that
                             if (e !is Exception) CrashReports.error("refresh", e)
+                            notHeard(sub, call, e)
                             fail(sub, e.errorText(), e)
                             if (e.isFatal()) throw e
-                        }
+                        }.onSuccess { heard(sub, call) }
                     }
                 }
             } + ext.groupBy { it.source }.map { (source, group) -> async { refreshSource(source, group) } }
@@ -507,13 +560,19 @@ private class Round(
     private suspend fun refreshSource(source: String, group: List<Subscription>) {
         var fetched = emptyList<FeedItem>()
         var left = group.size
+        val hearing = hearings.getValue(source)
+        var call = 0
         try {
             refresh.sourceCalls.forEachOfSource(source, group, onOutcome = { sub, outcome ->
                 left--
                 when (outcome) {
-                    CallOutcome.Ok -> ok(sub, fetched)
+                    CallOutcome.Ok -> {
+                        heard(sub, call)
+                        ok(sub, fetched)
+                    }
 
                     is CallOutcome.Failed -> {
+                        notHeard(sub, call, outcome.cause)
                         val now = refresh.clock()
                         val blocked = refresh.pacers.blockedFor(source)
                         val retryAt = listOfNotNull(outcome.cause.pausedUntil(now), (now + blocked).takeIf { blocked > CALL_TIMEOUT_MILLIS }).maxOrNull()
@@ -526,6 +585,11 @@ private class Round(
                         }
                         // why: a device without the account has nothing to store or to count: the Feed says what is missing as it is now
                         if (lacksSetUp(outcome.cause)) advance(sub, 1, null) else fail(sub, outcome.error, outcome.cause)
+                        if (hearing.enough) {
+                            val rest = group.takeLast(left)
+                            if (!hearing.hangs(sub) && echo.onlySilent(source, hearing.silentFrom)) giveUp(source, rest) else leave(rest)
+                            throw SourceSilent()
+                        }
                     }
 
                     CallOutcome.NotInstalled -> {
@@ -535,9 +599,14 @@ private class Round(
                     }
                 }
                 fetched = emptyList()
-            }) { rt, sub -> fetched = uploads.of(rt, sub) }
+            }) { rt, sub ->
+                call = echo.ask()
+                fetched = uploads.of(rt, sub)
+            }
         } catch (ignored: SourceLimited) {
             // why: the rest of the source keeps its state and is due again in the retry round
+        } catch (ignored: SourceSilent) {
+            // why: the rest of the source is due again in the next round
         }
     }
 
@@ -546,12 +615,13 @@ private class Round(
         val now = refresh.clock()
         val skippedByCadence = plan.skippedByCadence.groupingBy { it.source }.eachCount()
         val subsOf = all.groupingBy { it.source }.eachCount()
+        val followed = all.mapTo(HashSet()) { it.code }
         for (source in all.map { it.source }.distinct()) {
             // why: a source a stop left unchecked keeps its stats; one that was limited keeps its retry
             val t = tallies[source]?.takeIf { complete || it.attempted > 0 || it.retryAt != null }
             val count = refresh.pacers.drain(source)
             val before = refresh.prefs.prefValue(sourceStatsPref(source))
-            val checkedAll = complete && t != null && t.retryAt == null && t.total == subsOf.getValue(source)
+            val checkedAll = complete && t != null && t.retryAt == null && t.left == 0 && t.total == subsOf.getValue(source)
             refresh.prefs.set(
                 sourceStatsPref(source),
                 before.withCalls(count, now).copy(
@@ -565,6 +635,9 @@ private class Round(
                     failures = t?.failed ?: before.failures,
                     skippedByCadence = skippedByCadence[source] ?: 0,
                     retryAtMillis = t?.retryAt,
+                    silent = if (t == null) before.silent else hearings.getValue(source).silent(t.blamed),
+                    hanging = if (t == null) before.hanging else hearings.getValue(source).hanging() intersect followed,
+                    large = if (source == RSS_SOURCE && t != null) feeds.large intersect followed else before.large,
                 ),
             )
             t?.retryAt?.let { retryAt(source, it) }

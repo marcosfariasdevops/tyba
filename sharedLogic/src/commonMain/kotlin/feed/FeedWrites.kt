@@ -17,10 +17,19 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.inbox.InboxRecorder
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.inbox.InboxStoreSnapshot
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.toPlaylistEntry
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.medialink.Copies
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.DEVICE_PREFIX
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.Pref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefScope
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefStore
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.boolPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.composeStoredFeedTexts
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.time.composeNfc
 
 // why: the item ids go into the query twice, so a chunk stays well under SQLite's bound-parameter limit
 private const val KNOWN_CHUNK: Int = 400
+
+/** Whether [FeedWrites.composeStoredOnce] ran on this device. */
+internal val FeedTextsComposedPref: Pref<Boolean> = boolPref("${DEVICE_PREFIX}feed.textsComposed", PrefScope.DEVICE, false)
 
 // why: one write path for the feed and the upload gaps it keeps, shared by the refresh and the channel, series, subscription and playlist repositories
 internal class FeedWrites(
@@ -32,22 +41,23 @@ internal class FeedWrites(
     private val clock: () -> Long,
 ) {
     /**
-     * The one write path for fetched feed items. In a single transaction it has five effects, in order:
-     * 1. upserts [items] into the feed, stamping new rows with [at] (or a synced baseline's time);
+     * The one write path for [fetched] feed items, their texts composed first ([composed]). In a single transaction it has five effects, in order:
+     * 1. upserts them into the feed, stamping new rows with [at] (or a synced baseline's time);
      * 2. appends the matching ones to every smart playlist ([collectSmart], docs/library.md);
-     * 3. stores the upload gap of every channel in [items] ([storeUploadGaps]);
-     * 4. rebuilds the match groups of the media links in [items] ([Copies.rematchFor], docs/library.md);
+     * 3. stores the upload gap of every channel in [fetched] ([storeUploadGaps]);
+     * 4. rebuilds the match groups of the media links in [fetched] ([Copies.rematchFor], docs/library.md);
      * 5. records the Inbox events and completes the baseline of each follow in [checked] ([InboxRecorder]).
      * [alongside] runs last in the same transaction.
-     * Nothing is written when [items] is empty, [checked] is empty and there is no [alongside].
+     * Nothing is written when [fetched] is empty, [checked] is empty and there is no [alongside].
      */
     suspend fun store(
-        items: List<FeedItem>,
+        fetched: List<FeedItem>,
         at: Long = clock(),
         checked: Set<SubKey> = emptySet(),
         alongside: (suspend () -> Unit)? = null,
     ) {
-        if (items.isEmpty() && checked.isEmpty() && alongside == null) return
+        if (fetched.isEmpty() && checked.isEmpty() && alongside == null) return
+        val items = fetched.map { it.composed() }
         db.useWriterConnection { tx ->
             tx.immediateTransaction {
                 val snapshot = inbox.snapshot(items, checked)
@@ -89,6 +99,13 @@ internal class FeedWrites(
             if (isFresh(newest, now, ROWS_AGE_MILLIS)) kept[channel] = newest
         }
         return kept
+    }
+
+    /** Once per device: gives the rows stored before [store] composed their texts the same form. */
+    suspend fun composeStoredOnce() {
+        if (prefs.prefValue(FeedTextsComposedPref)) return
+        composeStoredFeedTexts(db)
+        prefs.set(FeedTextsComposedPref, true)
     }
 
     /**
@@ -146,3 +163,10 @@ internal class FeedWrites(
         }
     }
 }
+
+// why: SQL matches a search one stored char at a time, so an accented letter must be one char (docs/library.md)
+private fun FeedItem.composed(): FeedItem = copy(
+    creatorName = composeNfc(creatorName),
+    title = composeNfc(title),
+    entry = entry?.let { it.copy(seriesTitle = composeNfc(it.seriesTitle)) },
+)

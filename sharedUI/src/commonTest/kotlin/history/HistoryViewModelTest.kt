@@ -2,6 +2,7 @@ package io.gitlab.marcosfariasdev.tyba.sharedui.history
 
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.appearance.FeedDensity
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.HistoryEntry
@@ -20,12 +21,15 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.library.sectionHistoryViewModel
 import io.gitlab.marcosfariasdev.tyba.sharedui.testGraph
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import kotlin.test.AfterTest
@@ -98,6 +102,26 @@ class HistoryViewModelTest : UiTest() {
         assertEquals(listOf("Dune"), vm.uiState.first { it.entries?.size == 1 }.entries?.map { it.title })
         vm.filters.pickMedia(FeedKind.COMICS)
         assertTrue(vm.uiState.first { it.entries?.isEmpty() == true }.held)
+    }
+
+    @Test fun theFiltersNarrowTheEntriesOnTheDefaultDispatcher() = runTest {
+        val repo = FakeHistoryRepository(listOf(row("a", "Gardening basics", 1), row("b", "Dune", 2).copy(type = ContentType.BOOK)))
+        // why: work handed to this dispatcher waits for runCurrent, while Main runs at once
+        val vm = sectionHistoryViewModel(graph, history = repo, paused = { paused }, default = StandardTestDispatcher(testScheduler)).also { made += it }
+        backgroundScope.launch { vm.uiState.collect {} }
+        try {
+            assertNull(vm.uiState.value.entries)
+            runCurrent()
+            assertEquals(2, vm.uiState.value.entries?.size)
+            vm.filters.pickMedia(FeedKind.BOOKS)
+            assertEquals(2, vm.uiState.value.entries?.size)
+            runCurrent()
+            assertEquals(listOf("Dune"), vm.uiState.value.entries?.map { it.title })
+        } finally {
+            // why: reset joins the ViewModel's work, which ends only once this dispatcher has run its cancellation
+            vm.viewModelScope.cancel()
+            runCurrent()
+        }
     }
 
     @Test fun aDeviceChipFiltersAndFallsBackToAllOnceItsDeviceGoes() = runTest {

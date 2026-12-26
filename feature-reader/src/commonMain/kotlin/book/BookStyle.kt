@@ -100,7 +100,10 @@ data class BookStyle(
     val paragraphGap: Dp,
     val maxColumn: Dp = 680.dp,
     val indentStep: Dp = 24.dp,
-)
+) {
+    /** Space above and below a page's text: twice the side [margin], so text never runs to the top or bottom edge. */
+    val verticalMargin: Dp get() = margin * 2
+}
 
 /**
  * This style with automatic hyphenation on the body text in the book's [language], when [enabled] and the body is justified (a ragged edge

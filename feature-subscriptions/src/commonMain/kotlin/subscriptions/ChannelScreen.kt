@@ -174,6 +174,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.errorSummary
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.hoverTone
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.label
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.lastCardShapePref
+import io.gitlab.marcosfariasdev.tyba.sharedui.core.loadFailed
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.loadingSkeletons
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.majorityCardShape
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.masked
@@ -877,26 +878,6 @@ internal fun LazyGridScope.noneFound(search: ChannelSearch) = item(key = "none-f
         onAction = search.clear,
         actionIcon = Icons.Default.Clear,
     )
-}
-
-/** What went wrong with a page whose tab still has rows to show, with the way to ask for it again. */
-internal fun LazyGridScope.loadFailed(key: String, layout: GridLayout, error: String, onRetry: () -> Unit) = item(key = key, span = { GridItemSpan(maxLineSpan) }, contentType = "error") {
-    Row(
-        Modifier.fillMaxWidth().padding(horizontal = layout.inset, vertical = Spacing.sm).testTag("channel-error"),
-        horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Column(Modifier.weight(1f)) {
-            Text(
-                stringResource(CoreRes.string.channel_failed, errorSummary(error)),
-                Modifier.semantics { liveRegion = LiveRegionMode.Polite },
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.error,
-            )
-            ErrorDetailsButton(error, "channel-error")
-        }
-        TextButton(onRetry) { Text(stringResource(CoreRes.string.error_try_again)) }
-    }
 }
 
 /** The end of the rows a search found while the tab has more to load: only the user asks for them, as a search that finds little would ask for page after page. */
