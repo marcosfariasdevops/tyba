@@ -1,0 +1,33 @@
+name: start-trial
+# Temporary, for #2027: measures what the macOS app waits for before its window; removed before review
+on:
+  push:
+    branches: [perf/2027-macos-start]
+permissions:
+  contents: read
+concurrency:
+  group: start-trial-macos
+  cancel-in-progress: true
+jobs:
+  trial:
+    name: trial-${{ matrix.target }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { target: macos-arm64, runner: macos-15 }
+          - { target: macos-x64, runner: macos-15-intel }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: '25'
+      - name: measure
+        run: |
+          curl -fsSL --retry 3 -o "$RUNNER_TEMP/tyba.dmg" "https://github.com/marcosfariasdevops/tyba/releases/download/v0.19.0/tyba-0.19.0-${{ matrix.target }}.dmg"
+          python3 .github/start-trial/measure.py "$RUNNER_TEMP/tyba.dmg"
