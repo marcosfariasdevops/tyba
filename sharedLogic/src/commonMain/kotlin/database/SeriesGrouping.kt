@@ -23,6 +23,13 @@ public interface SeriesGroupingDao {
     @Query("SELECT * FROM series_grouping WHERE source = :source AND seriesId = :seriesId")
     public fun observe(source: String, seriesId: String): Flow<SeriesGrouping?>
 
+    /** The rows whose rowid is in [first]..[last], in that order, for a reader that takes the table a page at a time. */
+    @Query("SELECT * FROM series_grouping WHERE rowid BETWEEN :first AND :last ORDER BY rowid")
+    public suspend fun page(first: Long, last: Long): List<SeriesGrouping>
+
+    @Query("SELECT * FROM series_grouping WHERE source = :source AND seriesId IN (:seriesIds)")
+    public suspend fun among(source: String, seriesIds: List<String>): List<SeriesGrouping>
+
     @Query("SELECT * FROM series_grouping")
     public suspend fun listAll(): List<SeriesGrouping>
 

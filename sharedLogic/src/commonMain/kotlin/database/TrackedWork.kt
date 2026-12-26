@@ -48,6 +48,13 @@ public interface TrackedDao {
     @Query("SELECT * FROM tracked ORDER BY updatedAtMillis DESC")
     public fun observe(): Flow<List<TrackedWork>>
 
+    /** The rows whose rowid is in [first]..[last], in that order, for a reader that takes the table a page at a time. */
+    @Query("SELECT * FROM tracked WHERE rowid BETWEEN :first AND :last ORDER BY rowid")
+    public suspend fun page(first: Long, last: Long): List<TrackedWork>
+
+    @Query("SELECT * FROM tracked WHERE source = :source AND seriesId IN (:seriesIds)")
+    public suspend fun among(source: String, seriesIds: List<String>): List<TrackedWork>
+
     @Query("SELECT * FROM tracked")
     public suspend fun list(): List<TrackedWork>
 
