@@ -241,7 +241,8 @@ internal class SyncSession(
                 }
 
                 is Message.Changes -> {
-                    batchReceived += m.changes.size
+                    // why: a parent sent ahead of its rows comes again in its own turn, and only that one is in the sender's count
+                    batchReceived += if (m.fullTable != null) m.changes.size else m.changes.count { it.seq <= m.upTo }
                     onIncoming(batchReceived, m.remaining)
                     // why: a table this device does not take is never applied, whatever the peer sent
                     val fresh = m.changes.filter { it.table in selection.tables }
@@ -252,13 +253,13 @@ internal class SyncSession(
                         taken.mapTo(touched) { it.table }
                         val r = store.apply(taken, last = !m.more)
                         r.held.zip(store.parentsOf(r.held)) { ch, parents ->
-                            // why: a parent of a type this device does not take never comes, so its rows are dropped here and not on the last page
-                            if (parents.isEmpty() || parents.any { it.table in selection.tables }) waiting.hold(ch, parents)
+                            // why: a parent of a type this device does not take never comes, so its rows are not kept in memory for the last page
+                            if (parents.isEmpty() || parents.any { it.table in selection.tables }) waiting.hold(ch, parents) else waiting.drop(ch)
                         }
                         batchTaken = true
                         batchClockAhead = batchClockAhead || r.clockAheadSeq != null
                         onCount(0, r.applied)
-                        // why: a change the clock check rejected or a held one is never asked for again once the cursor passes it, so the cursor stops just before it
+                        // why: a change the clock check rejected or a held or dropped one is never asked for again once the cursor passes it, so the cursor stops just before it
                         r.clockAheadSeq?.let { cursor = minOf(cursor, it - 1) }
                     }
                     waiting.lowestSeq()?.let { cursor = minOf(cursor, it - 1) }

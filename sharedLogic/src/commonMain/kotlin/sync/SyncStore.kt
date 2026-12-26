@@ -37,7 +37,7 @@ public data class Change(
     val device: String,
     val deleted: Boolean,
     val row: String? = null,
-    /** The sender's log position of this change; the receiver keeps the highest as its cursor. */
+    /** The sender's log position of this change. A parent sent ahead of its rows has one past its page's `upTo`, which is what the receiver keeps as its cursor. */
     val seq: Long = 0,
 )
 
@@ -148,11 +148,12 @@ public class SyncStore(private val db: TybaDatabase, private val clock: () -> Lo
 
     /**
      * The parents the rows of [page] point at whose own entry [after] returns only past [page]. Those in [seen] are left out, and every
-     * parent looked up is added to it.
+     * parent looked up is added to it. A group, playlist or folder is never among them: stored with only some of its children, a merge by name
+     * in the middle of the pull would delete it and lose the others.
      */
     internal suspend fun parentsLoggedLater(page: List<Change>, peer: String, tables: Set<String>, seen: MutableSet<RowKey>): List<Change> {
         val upTo = page.last().seq
-        return parentsOf(page).flatten().filter { it.table in tables && seen.add(it) }
+        return parentsOf(page).flatten().filter { it.table in tables && !mergesByName(it.table) && seen.add(it) }
             .mapNotNull { dao.entry(it.table, it.pk) }
             .filter { it.seq > upTo && !it.deleted && it.ts > 0 && it.device != peer }
             .map { it.toChange() }

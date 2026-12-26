@@ -10,8 +10,19 @@ internal class HeldRows {
     private val rows = LinkedHashMap<RowKey, Held>()
     private val byParent = HashMap<RowKey, MutableSet<RowKey>>()
 
-    /** The lowest log position among the waiting changes, only of [table] when given; null when none waits. */
-    fun lowestSeq(table: String? = null): Long? = rows.values.filter { table == null || it.change.table == table }.minOfOrNull { it.change.seq }
+    // why: the user may turn the parent's type on before the pull ends, and the next session then has to get these rows again
+    private val dropped = HashMap<String, Long>()
+
+    /** The lowest log position among the waiting and the dropped changes, only of [table] when given; null when there are none. */
+    fun lowestSeq(table: String? = null): Long? = listOfNotNull(
+        rows.values.filter { table == null || it.change.table == table }.minOfOrNull { it.change.seq },
+        dropped.filterKeys { table == null || it == table }.values.minOrNull(),
+    ).minOrNull()
+
+    /** Forgets [change] but for its place in the log, until [releaseAll]. */
+    fun drop(change: Change) {
+        dropped[change.table] = minOf(dropped[change.table] ?: change.seq, change.seq)
+    }
 
     fun hold(change: Change, parents: List<RowKey>) {
         val key = RowKey(change.table, change.pk)
@@ -25,8 +36,11 @@ internal class HeldRows {
         listOfNotNull(take(key)) + byParent[key].orEmpty().toList().mapNotNull(::take)
     }
 
-    /** Takes every waiting change out. */
-    fun releaseAll(): List<Change> = rows.keys.toList().mapNotNull(::take)
+    /** Takes every waiting change out, for the last page. */
+    fun releaseAll(): List<Change> {
+        dropped.clear()
+        return rows.keys.toList().mapNotNull(::take)
+    }
 
     private fun take(key: RowKey): Change? {
         val held = rows.remove(key) ?: return null

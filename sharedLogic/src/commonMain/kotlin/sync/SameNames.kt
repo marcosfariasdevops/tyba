@@ -12,6 +12,9 @@ private val namedKinds = listOf(
     NamedKind("playlist_folders") { "1" },
 )
 
+/** Whether same-named rows of [table] are merged ([mergeSameNamed]). */
+internal fun mergesByName(table: String): Boolean = namedKinds.any { it.table == table }
+
 // why: the smallest id survives, so every device that sees both rows picks the same one; the caller has the triggers on, so the merge travels (ADR 0007)
 internal suspend fun mergeSameNamed(c: PooledConnection): Int {
     var merged = 0
