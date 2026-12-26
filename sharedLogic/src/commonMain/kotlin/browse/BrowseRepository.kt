@@ -68,11 +68,8 @@ public interface BrowseRepository {
      * source's cached items merged (interleaved in [sources] order, de-duplicated like searchAll), their cursors, and this round's failures.
      * [more] true: fetches the next page of each source in [sources] whose entry has a cursor, appends it to that entry (its time stays), and returns
      * the last merge with the new items after it, so the results already on screen keep their places.
-     *
-     * [onPart] gets what there is so far, cached results first, each time sources answer; the page returned is then in the order the sources came in, only ever
-     * added to, and an id two sources list keeps the copy that came first. Nothing is told while no result has come in, and failures come along with the results.
      */
-    public suspend fun searchScoped(cache: SearchCache, query: String, sources: List<String>, more: Boolean = false, onPart: ((SearchPage) -> Unit)? = null): SearchPage
+    public suspend fun searchScoped(cache: SearchCache, query: String, sources: List<String>, more: Boolean = false): SearchPage
 
     /** A [BrowseCatalog] over the library's sources in [SourceOrderPref]'s order, caching sections and first pages as Explore did (docs/network.md) and keeping the pins ([shelfPins]). */
     public fun catalog(scope: CoroutineScope): BrowseCatalog
@@ -111,6 +108,13 @@ public interface BrowseRepository {
 
 /** Asks each target (source key to cursor) for the query, tells each answer as it comes and returns after the last. */
 internal typealias SearchFetch = suspend (query: String, targets: List<Pair<String, String?>>, answer: (SourceResult) -> Unit) -> Unit
+
+/**
+ * Makes a search tell its results as they come. [shown] is what is on screen, which keeps its places: the page is only ever added to, in the order the sources come
+ * in, and an id two sources list keeps the copy that came first. [tell] gets what there is so far, cached results first, each time sources answer, with the keys
+ * of the sources that answered or failed this round. Nothing is told while there is no result, and failures come along with the results.
+ */
+internal class SearchParts(val shown: MergedSearch, val tell: (page: SearchPage, answered: Set<String>) -> Unit)
 
 /** [BrowseRepository] over the source calls and their page cache, the channels' distractions and autoload, the source order, the titles reload and the extension settings. */
 public class RoomBrowseRepository(
@@ -155,7 +159,7 @@ public class RoomBrowseRepository(
         )
     }
 
-    override suspend fun searchScoped(cache: SearchCache, query: String, sources: List<String>, more: Boolean, onPart: ((SearchPage) -> Unit)?): SearchPage = searchScopedWith(::fetchSearch, cache, query, sources, more, onPart)
+    override suspend fun searchScoped(cache: SearchCache, query: String, sources: List<String>, more: Boolean): SearchPage = searchScopedWith(::fetchSearch, cache, query, sources, more)
 
     override fun catalog(scope: CoroutineScope): BrowseCatalog = BrowseCatalog(
         scope,
@@ -183,7 +187,7 @@ public class RoomBrowseRepository(
         extensionSettingsChanged(),
     )
 
-    override fun searchSession(scope: CoroutineScope): SearchSession = SearchSession(scope, SearchCache(clock), ::searchScoped, channels.distractions(), channels.autoload(AutoloadList.SEARCH), channels::sourceBusy, ::recordSearch)
+    override fun searchSession(scope: CoroutineScope): SearchSession = SearchSession(scope, SearchCache(clock), { c, q, s, m, parts -> searchScopedWith(::fetchSearch, c, q, s, m, parts) }, channels.distractions(), channels.autoload(AutoloadList.SEARCH), channels::sourceBusy, ::recordSearch)
 
     override suspend fun suggestions(source: String, query: String): List<String> {
         val (ext, sid) = parseSourceKey(source)
@@ -239,18 +243,18 @@ public class RoomBrowseRepository(
         return answers
     }
 
-    /** [searchScoped] with [fetch] in place of the sources, so a test can stand in for them. */
+    /** [searchScoped] with [fetch] in place of the sources, so a test can stand in for them; with [parts] it tells its results as they come. */
     internal suspend fun searchScopedWith(
         fetch: SearchFetch,
         cache: SearchCache,
         query: String,
         sources: List<String>,
         more: Boolean,
-        onPart: ((SearchPage) -> Unit)? = null,
+        parts: SearchParts? = null,
     ): SearchPage = coroutineScope {
-        val round = SearchRound(cache, query, sources, more, streamed = onPart != null, ::idSpaceOf)
-        val tell = { round.page().let { if (it.items.isNotEmpty()) onPart?.invoke(it) } }
-        if (onPart != null && !more && round.targets.isNotEmpty()) {
+        val round = SearchRound(cache, query, sources, more, parts?.shown, ::idSpaceOf)
+        val tell = { round.page().let { if (it.items.isNotEmpty()) parts?.tell(it, round.answered) } }
+        if (parts != null && !more && round.targets.isNotEmpty()) {
             round.listHeld()
             tell()
         }
@@ -261,11 +265,11 @@ public class RoomBrowseRepository(
             // why: answers that wait together are one step for the screen
             val batch = generateSequence(first) { answers.tryReceive().getOrNull() }.toList()
             batch.forEach(round::store)
-            if (onPart == null) continue
+            if (parts == null) continue
             round.list(batch)
             tell()
         }
-        // why: not only what this round listed, as one that it replaced may have stored more since
+        // why: not only what this round listed, as one that it replaced may have stored an answer it did not get to tell
         round.listHeld()
         round.page()
     }

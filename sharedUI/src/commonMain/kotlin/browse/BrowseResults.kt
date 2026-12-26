@@ -139,7 +139,7 @@ internal fun SearchResults(
     val waiting = view == BrowseView.LOADING || (st.arriving && channels.isEmpty() && (gateHid != null || list.isNullOrEmpty()))
     val rowsShown = !waiting && view == BrowseView.RESULTS && !channelsOnly && (gateHid == null || channels.isNotEmpty())
     val notices = remember { NoticeHeight() }
-    Box(Modifier.aboveRows(session.grid, notices, rowsShown)) {
+    Box(Modifier.aboveRows(session.grid, notices, st.failed, rowsShown)) {
         if (st.failed.isNotEmpty()) {
             val issues = st.failed.map { (s, msg) ->
                 BrowseIssue(s, env.names[s] ?: s, env.icons[s], msg, looksLikeSetupError(msg), st.failedCauses[s])
@@ -200,13 +200,14 @@ internal fun SearchResults(
 
             else -> {
                 val shown = list.withoutHiddenSourced()
-                FilteredResults(shown, keys, env.names, filters, env.width, growing = st.arriving && keys.size > 1) { results, mainWidth ->
+                val growing = st.arriving && keys.size > 1
+                FilteredResults(shown, keys, env.names, filters, env.width, growing) { results, mainWidth ->
                     val mainLayout = gridLayout(density, mainWidth)
                     val groups = groupBySource(results.rows, (st.groups + keys).distinct())
                     val tellSeries = results.rows.tellSeries()
                     // why: a source's own page starts without these filters, so while one is on every row it leaves is here and not behind "See all"
                     // why: a group that showed every row would shrink as the next source answers, so sources still out count as one more
-                    val sources = groups.size + if (st.arriving) 1 else 0
+                    val sources = groups.size + if (growing) 1 else 0
                     val perSource = if (results.narrowed) Int.MAX_VALUE else rowsPerSource(sources)
                     val strip = if (channels.isEmpty() || results.narrowed) null else stripPlace(channels.first(), groups, env.subs, st.searched)
                     MediaGrid(mainLayout, session.grid) {
@@ -273,24 +274,29 @@ internal fun SearchResults(
     }
 }
 
-/** How tall the notices over the results are, and whether the results were shown then. */
+/** How tall the notices over the results are, the failures they tell and whether the results were shown then. */
 private class NoticeHeight {
     var height = 0
     var overRows = false
+    var failed = emptyMap<String, String>()
 }
 
 /**
- * Notices over the rows of [grid]: one that comes up while the rows are on screen covers the first of them instead of pushing all down, as the grid scrolls
- * by what it takes. A slow source fails when the results of the others are already being read, and a card must not move from under a finger.
+ * Notices of [failed] over the rows of [grid]: when they come or go while the rows are on screen, the grid scrolls by as much, so they cover the first rows
+ * instead of moving all. A slow source fails when the results of the others are already being read, and a card must not move from under a finger. A card of
+ * notices that the person opens or closes moves the rows as anything that opens does.
  */
-private fun Modifier.aboveRows(grid: LazyGridState, notices: NoticeHeight, rowsShown: Boolean): Modifier = layout { measurable, constraints ->
+private fun Modifier.aboveRows(grid: LazyGridState, notices: NoticeHeight, failed: Map<String, String>, rowsShown: Boolean): Modifier = layout { measurable, constraints ->
     val placeable = measurable.measure(constraints)
-    val grew = placeable.height - notices.height
+    val change = placeable.height - notices.height
     // why: reading the scroll here must not measure the notices again as the list scrolls
     Snapshot.withoutReadObservation {
-        if (grew > 0 && notices.overRows && !grid.isScrollInProgress) grid.requestScrollToItem(grid.firstVisibleItemIndex, grid.firstVisibleItemScrollOffset + grew)
+        if (change != 0 && failed != notices.failed && notices.overRows && rowsShown && !grid.isScrollInProgress) {
+            grid.requestScrollToItem(grid.firstVisibleItemIndex, grid.firstVisibleItemScrollOffset + change)
+        }
     }
     notices.height = placeable.height
     notices.overRows = rowsShown
+    notices.failed = failed
     layout(placeable.width, placeable.height) { placeable.place(0, 0) }
 }

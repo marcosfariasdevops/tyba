@@ -12,6 +12,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.diagnoseSourceError
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.errorText
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.SourcedItem
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -61,7 +62,7 @@ public val BrowseView.searching: Boolean get() = this != BrowseView.EXPLORE && t
 public class SearchSession internal constructor(
     private val scope: CoroutineScope,
     private val cache: SearchCache,
-    private val run: suspend (cache: SearchCache, query: String, sources: List<String>, more: Boolean, onPart: (SearchPage) -> Unit) -> SearchPage,
+    private val run: suspend (cache: SearchCache, query: String, sources: List<String>, more: Boolean, parts: SearchParts) -> SearchPage,
     distractions: Flow<Distractions> = flowOf(Distractions()),
     autoload: Flow<Boolean> = flowOf(true),
     sourceBusy: (String) -> Boolean = { false },
@@ -115,6 +116,7 @@ public class SearchSession internal constructor(
     /** The scope the shown results were fetched for. */
     private var ranScope: Set<String> = emptySet()
     private var generation = 0
+    private var round: Job? = null
 
     init {
         scope.launch {
@@ -156,7 +158,7 @@ public class SearchSession internal constructor(
                 )
             }
         }
-        // why: a round still running asks for the old scope, so a changed one replaces it; what its sources answered is in the cache
+        // why: a round still running asks the old scope, so a changed one replaces it; what its sources answered is in the cache
         if ((now - had).isEmpty() && !st.loading) return
         val stale = sources.count { !cache.isFresh(st.searched, it) }
         edit { it.copy(loading = it.loading || stale > 0, arriving = stale > 0, error = null, errorCause = null) }
@@ -185,6 +187,7 @@ public class SearchSession internal constructor(
     /** Drops a running search and the results; the scope stays. */
     public fun clear() {
         generation++
+        round?.cancel()
         pending = null
         flow.value = SearchState()
         publish()
@@ -201,14 +204,27 @@ public class SearchSession internal constructor(
 
     /** [asked]: how many sources this round queried; the error shows only when all of them failed and nothing is left to show. */
     private fun fetch(query: String, sources: List<String>, more: Boolean, asked: Int, gen: Int) {
-        // why: what is on screen keeps its places, also when the scope just changed; a new search has only the cache's
-        flow.value.let { st -> st.results?.let { cache.putMerged(query, sources, MergedSearch(it, st.groups)) } }
-        scope.launch {
+        // why: the calls of a replaced round would run beside the same calls of this one, for answers nobody sees
+        round?.cancel()
+        val shown = flow.value.let { st -> st.results?.let { MergedSearch(it, st.groups) } } ?: cache.listed(query, sources)
+        val parts = SearchParts(shown) { part, answered ->
+            // why: a notice of the last round stays until its source answers, as one that goes and comes back would move the list
+            if (gen == generation) {
+                edit {
+                    it.copy(
+                        results = part.items,
+                        cursors = part.cursors,
+                        groups = part.groups,
+                        failed = it.failed.filterKeys { k -> k !in answered } + part.failed,
+                        failedCauses = it.failedCauses.filterKeys { k -> k !in answered } + part.failedCauses,
+                    )
+                }
+            }
+        }
+        round = scope.launch {
             try {
                 runCatchingExceptions {
-                    val page = run(cache, query, sources, more) { part ->
-                        if (gen == generation) edit { it.copy(results = part.items, cursors = part.cursors, failed = part.failed, failedCauses = part.failedCauses, groups = part.groups) }
-                    }
+                    val page = run(cache, query, sources, more, parts)
                     if (gen == generation) {
                         edit {
                             if (page.items.isEmpty() && asked > 0 && page.failed.size >= asked) {

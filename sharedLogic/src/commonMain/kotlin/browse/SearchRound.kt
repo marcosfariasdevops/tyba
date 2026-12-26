@@ -4,17 +4,15 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.parseSourceKey
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.SourcedItem
 
 /** Results as they are listed, and the [SearchPage.groups] they came in. */
-internal class MergedSearch(val items: List<SourcedItem> = emptyList(), val groups: List<String> = emptyList()) {
-    /** Without the sources that [keep] refuses. */
-    fun only(keep: (String) -> Boolean): MergedSearch = MergedSearch(items.filter { keep(it.key) }, groups.filter(keep))
-}
+internal class MergedSearch(val items: List<SourcedItem> = emptyList(), val groups: List<String> = emptyList())
 
 /** A merge that only adds to what is [shown], which keeps its order, so nothing on screen moves. [idSpace] gives a source's id space and is asked once for each. */
 internal class SearchMerge(private val shown: MergedSearch, private val idSpace: suspend (String) -> String) {
     private val items = ArrayList(shown.items)
     private val groups = LinkedHashSet(shown.groups)
     private val spaces = HashMap<String, String>()
-    private var known: HashSet<Pair<String, String>>? = null
+    private val known = HashSet<Pair<String, String>>()
+    private var shownKnown = false
 
     val merged: MergedSearch get() = MergedSearch(items.toList(), groups.toList())
 
@@ -22,11 +20,12 @@ internal class SearchMerge(private val shown: MergedSearch, private val idSpace:
     suspend fun add(lists: List<Pair<String, List<SourcedItem>>>) {
         val id = { i: SourcedItem -> (spaces[i.source] ?: i.source) to i.item.id }
         prepare(lists.map { it.first })
-        val here = known ?: run {
+        if (!shownKnown) {
             read(shown.items.map { it.source })
-            shown.items.mapTo(HashSet(), id).also { known = it }
+            shown.items.mapTo(known, id)
+            shownKnown = true
         }
-        val added = dedupe(interleave(lists.map { it.second }), id).filter { here.add(id(it)) }
+        val added = dedupe(interleave(lists.map { it.second }), id).filter { known.add(id(it)) }
         items += added
         val from = added.mapTo(HashSet()) { it.key }
         lists.forEach { (key, _) -> if (key in from) groups += key }
@@ -40,14 +39,14 @@ internal class SearchMerge(private val shown: MergedSearch, private val idSpace:
 
 /**
  * One round of a search over [sources] through [cache]: the first page of each source that is not fresh there, or with [more] the next page of each with a cursor.
- * With [streamed] the results already listed keep their places in the first round too. Used from one coroutine, as the cache is.
+ * What is [shown] keeps its places, also the results of a source that is asked again; null is what the cache listed last with [more], else nothing. Used from one coroutine, as the cache is.
  */
 internal class SearchRound(
     private val cache: SearchCache,
     private val query: String,
     private val sources: List<String>,
     private val more: Boolean,
-    streamed: Boolean,
+    shown: MergedSearch?,
     idSpace: suspend (String) -> String,
 ) {
     /** The sources to ask, each with the cursor to ask from. */
@@ -58,12 +57,14 @@ internal class SearchRound(
     }
     private val rank = targets.withIndex().associate { (i, t) -> t.first to i }
     private val failures = HashMap<String, SourceResult>()
-    private val merge: SearchMerge
+    private val merge = SearchMerge(shown ?: if (more) cache.merged(query, sources) else MergedSearch(), idSpace)
+
+    /** The sources that answered or failed so far. */
+    val answered: Set<String> get() = done.toSet()
+    private val done = HashSet<String>()
 
     init {
         if (!more) targets.forEach { (s, _) -> cache.remove(query, s) }
-        val shown = if (more || streamed) cache.merged(query, sources) else MergedSearch()
-        merge = SearchMerge(if (more) shown else shown.only { it !in rank }, idSpace)
     }
 
     private fun held() = sources.mapNotNull { s -> cache.entry(query, s)?.let { s to it } }
@@ -79,6 +80,7 @@ internal class SearchRound(
 
     /** Keeps an answer in the cache, or its failure for this round's pages. */
     fun store(answer: SourceResult) {
+        done += answer.key
         if (answer.error != null) {
             failures[answer.key] = answer
             return
