@@ -257,6 +257,26 @@ class SyncStoreTest {
         assertNull(b.store.logged("feed_items", child.pk))
     }
 
+    @Test fun aPagesParentsLoggedLaterLeaveOutWhatThePeerIsNotSent() = runBlocking<Unit> {
+        val a = device("a")
+        val ids = listOf("later", "earlier", "gone", "peers", "distrusted")
+        a.library.db.subscriptions().upsert(sub("earlier"))
+        (ids - "earlier").forEach { a.library.db.subscriptions().upsert(sub(it, "old")) }
+        a.library.db.feed().upsertAll(ids.map { FeedItem("yt", "v-$it", it, it, ContentType.VIDEO, "V", "u", fetchedAtMillis = 5) })
+        val page = a.store.after(0, "b", tables = setOf("feed_items"))
+        (ids - "earlier").forEach { a.library.db.subscriptions().upsert(sub(it, "new")) }
+        a.library.db.useWriterConnection {
+            it.execSQL("UPDATE sync_log SET deleted = 1 WHERE tbl = 'subscriptions' AND pk = '[\"yt\",\"gone\"]'")
+            it.execSQL("UPDATE sync_log SET device = 'b' WHERE tbl = 'subscriptions' AND pk = '[\"yt\",\"peers\"]'")
+            it.execSQL("UPDATE sync_log SET ts = 0 WHERE tbl = 'subscriptions' AND pk = '[\"yt\",\"distrusted\"]'")
+        }
+        assertEquals(emptyList(), a.store.parentsLoggedLater(page, "b", setOf("feed_items"), mutableSetOf()))
+        val seen = mutableSetOf<RowKey>()
+        val both = setOf("feed_items", "subscriptions")
+        assertEquals(listOf("""["yt","later"]"""), a.store.parentsLoggedLater(page, "b", both, seen).map { it.pk })
+        assertEquals(emptyList(), a.store.parentsLoggedLater(page, "b", both, seen))
+    }
+
     @Test fun aHeldChildIsAppliedOnceItsParentArrivesWithTheNextPage() = runBlocking<Unit> {
         val a = device("a")
         val b = device("b")

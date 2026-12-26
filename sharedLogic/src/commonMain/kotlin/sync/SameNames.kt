@@ -18,6 +18,9 @@ private val namedKinds = listOf(
 
 private val kindOf = namedKinds.associateBy { it.table }
 
+/** Whether same-named rows of [table] are merged ([mergeSameNamed]). */
+internal fun mergesByName(table: String): Boolean = table in kindOf
+
 private fun sameName(a: String, b: String) = "trim($a.name) = trim($b.name) COLLATE NOCASE"
 
 /** The id of the row that [ch] deletes when its table is one that merges by name; null for any other change. */

@@ -3,6 +3,7 @@ package io.gitlab.marcosfariasdev.tyba.sharedlogic.sync
 import androidx.room.execSQL
 import androidx.room.useWriterConnection
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.SavepointCounter
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.copies
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.ExternalIdOrigin
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.FeedItem
@@ -22,7 +23,9 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Subscription
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.SubscriptionKind
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.SyncPeer
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Tables
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TybaDatabase
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.key
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.testDatabase
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.feedWrites
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.groups.GroupRule
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.groups.RuleField
@@ -63,8 +66,9 @@ private class Side(
     val idleFlushEveryMillis: Long = IDLE_FLUSH_EVERY_MILLIS,
     // why: SQLite stamps changes with the real time and the store rejects a change a day ahead of its clock, so the test clock starts at the real time, once, and only moves by hand
     val now: AtomicLong = AtomicLong(System.currentTimeMillis()),
+    db: TybaDatabase = testDatabase(),
 ) {
-    val library: TestGraph = testGraph(clock = { now.get() })
+    val library: TestGraph = testGraph(db = db, clock = { now.get() })
     val store = SyncStore(library.db, clock = { now.get() })
     val clockAhead = java.util.concurrent.CopyOnWriteArrayList<Boolean>()
     val playback = MutableStateFlow<RemotePlayback?>(null)
@@ -157,6 +161,27 @@ private fun Pipe.seenFromB(match: (Message) -> Boolean): CompletableDeferred<Uni
     }
     return seen
 }
+
+private const val FEED_ROWS = 8 * SMALL_PAGE
+
+/** [side] follows a channel, gets [FEED_ROWS] feed rows of it and then renames it, so the log has the subscription behind all of its rows. */
+private suspend fun followThenRename(side: Side) {
+    side.library.db.subscriptions().upsert(Subscription("yt", "c", "Old"))
+    side.library.db.feed().upsertAll(List(FEED_ROWS) { FeedItem("yt", "v$it", "c", "C", ContentType.VIDEO, "V$it", "u$it", fetchedAtMillis = 5) })
+    side.library.db.subscriptions().upsert(Subscription("yt", "c", "New"))
+    val log = side.store.after(0, side.peer, limit = 1_000).map { it.table }
+    assertTrue(log.indexOf("subscriptions") > log.lastIndexOf("feed_items"))
+}
+
+/** What a version that did not send parents ahead of their rows sends for its whole log. */
+private suspend fun Side.pagesOfAnOlderVersion(): List<Message.Changes> {
+    val pages = store.after(0, peer, limit = 1_000).chunked(SMALL_PAGE)
+    return pages.mapIndexed { i, page -> Message.Changes(page, more = i < pages.lastIndex, upTo = page.last().seq) }
+}
+
+private suspend fun Side.feedRows() = library.db.feed().list().map { it.itemId }.toSet()
+
+private val ALL_ROWS = List(FEED_ROWS) { "v$it" }.toSet()
 
 class SyncSessionTest {
     @Test fun bothSidesTellTheirPace() = runTest {
@@ -550,31 +575,239 @@ class SyncSessionTest {
         again.cut()
     }
 
-    @Test fun aChildBeforeItsParentWaitsForTheNextPage() = runTest {
+    @Test fun aParentLoggedBehindItsRowsArrivesAheadOfThem() = runTest {
+        val written = SavepointCounter("INSERT INTO \"feed_items\"")
+        val (a, b) = pair(b = Side("b", peer = "a", db = written.database()))
+        followThenRename(a)
+        val writes = written.count {
+            val pipe = Pipe()
+            connect(a, b, pipe)
+            b.awaitCaughtUp()
+            val pages = pipe.fromA.pages()
+            // why: once, and not again with each page of its rows
+            assertEquals(listOf("subscriptions"), pages.first().changes.map { it.table }.filter { it != "feed_items" })
+            assertEquals(2, pages.sumOf { p -> p.changes.count { it.table == "subscriptions" } })
+            pipe.cut()
+        }
+        assertEquals(FEED_ROWS, writes.sum())
+        assertEquals(ALL_ROWS, b.feedRows())
+        assertEquals("New", b.library.db.subscriptions().list().single().name)
+        assertEquals(a.store.lastSeq(), b.cursor())
+    }
+
+    @Test fun aConnectionDroppedBeforeTheParentsOwnTurnKeepsTheRowsStoredByThen() = runTest {
+        val written = SavepointCounter("INSERT INTO \"feed_items\"")
+        val (a, b) = pair(b = Side("b", peer = "a", db = written.database()))
+        followThenRename(a)
+        val writes = written.count {
+            val cutting = Pipe()
+            cutting.cutAtPage(4)
+            val (endA, endB) = connect(a, b, cutting)
+            assertNull(withTimeout(5_000) { endA.await() })
+            assertNull(withTimeout(5_000) { endB.await() })
+            val third = cutting.fromA.pages()[2]
+            assertEquals(3 * SMALL_PAGE, b.feedRows().size)
+            assertEquals(third.upTo, b.cursor())
+
+            val again = Pipe()
+            connect(a, b, again)
+            b.awaitCaughtUp()
+            assertEquals(listOf(third.upTo), again.fromB.filterIsInstance<Message.Pull>().map { it.after })
+            again.cut()
+        }
+        assertEquals(FEED_ROWS, writes.sum())
+        assertEquals(ALL_ROWS, b.feedRows())
+        assertEquals(a.store.lastSeq(), b.cursor())
+    }
+
+    @Test fun aReceiverOfAnOlderVersionTakesTheParentAheadOfItsRows() = runTest {
         val (a, b) = pair()
-        val playlist = a.library.playlistRepository.createPlaylist("Mix")
-        repeat(5) { a.library.playlistRepository.addToPlaylist(playlist, PlayItem("yt", "v$it", ContentType.VIDEO, "V$it", "u$it")) }
-        a.library.playlistRepository.renamePlaylist(playlist, "Mix 2")
-        val all = a.store.after(0, "b", limit = 1_000)
-        // why: the rename moves the playlist's log entry behind its entries, so the entries come first and the playlist on page 2
-        assertEquals(List(SMALL_PAGE) { "playlist_items" }, all.take(SMALL_PAGE).map { it.table })
-        assertTrue(all.indexOfFirst { it.table == "playlists" } >= SMALL_PAGE)
+        followThenRename(a)
+        val pipe = Pipe()
+        connect(a, b, pipe)
+        b.awaitCaughtUp()
+        pipe.cut()
 
-        val cutting = Pipe()
-        cutting.cutAtPage(2)
-        val (endA, endB) = connect(a, b, cutting)
-        assertNull(withTimeout(5_000) { endA.await() })
-        assertNull(withTimeout(5_000) { endB.await() })
-        assertEquals(emptyList(), b.library.db.playlists().list().map { it.name })
-        assertTrue(b.cursor() < all.first().seq)
+        val old = Side("b", peer = "a")
+        old.store.start("b")
+        var carried = emptyList<Change>()
+        for (page in pipe.fromA.pages()) {
+            // why: what versions before this one do with a page: every held row again, and the cursor before the first of them
+            carried = old.store.apply(carried + page.changes, last = !page.more).held
+            assertEquals(emptyList(), carried)
+        }
+        assertEquals(ALL_ROWS, old.feedRows())
+        assertEquals("New", old.library.db.subscriptions().list().single().name)
+    }
 
+    @Test fun rowsWaitingForAParentAnOlderVersionSendsLastAreWrittenTwice() = runTest {
+        val written = SavepointCounter("INSERT INTO \"feed_items\"")
+        val (a, b) = pair(b = Side("b", peer = "a", db = written.database()))
+        followThenRename(a)
+        val pages = a.pagesOfAnOlderVersion()
+        val writes = written.count {
+            val dropped = Pipe()
+            val end = with(b) { run(dropped.b) }
+            pages.dropLast(1).forEach { dropped.a.send(it) }
+            dropped.cut()
+            assertNull(withTimeout(5_000) { end.await() })
+        }
+        assertEquals(pages.dropLast(1).sumOf { p -> p.changes.count { it.table == "feed_items" } }, writes.sum())
+        assertEquals(emptySet(), b.feedRows())
+        // why: the waiting rows are only in memory, so the next session has to get them again
+        assertTrue(b.cursor() < pages.first().changes.first { it.table == "feed_items" }.seq)
+
+        val again = written.count {
+            val pipe = Pipe()
+            with(b) { run(pipe.b) }
+            pages.forEach { pipe.a.send(it) }
+            b.awaitCaughtUp()
+            pipe.cut()
+        }
+        assertTrue(again.sum() <= 2 * FEED_ROWS, again.toString())
+        assertEquals(ALL_ROWS, b.feedRows())
+        assertEquals(pages.last().upTo, b.cursor())
+    }
+
+    @Test fun aWaitingRowIsWrittenWithThePageThatBringsItsParent() = runTest {
+        val (a, b) = pair()
+        followThenRename(a)
+        val pages = a.pagesOfAnOlderVersion()
+        val pipe = Pipe()
+        with(b) { run(pipe.b) }
+        // why: every page says more, so only the parent's arrival can let the rows in
+        pages.forEach { pipe.a.send(it.copy(more = true)) }
+        withTimeout(5_000) { b.library.db.sync().observePeers().first { peers -> peers.any { it.deviceId == "a" && it.cursor == pages.last().upTo } } }
+        assertEquals(ALL_ROWS, b.feedRows())
+        pipe.cut()
+    }
+
+    @Test fun aParentDeletedBeforeItArrivedTakesItsWaitingRowsAlong() = runTest {
+        val (a, b) = pair()
+        followThenRename(a)
+        val rows = a.pagesOfAnOlderVersion().dropLast(1).map { it.copy(more = true) }
+        a.library.db.subscriptions().delete("yt", "c")
+        val deletions = a.store.after(0, "b", limit = 1_000)
+        assertTrue(deletions.any { it.table == "subscriptions" && it.deleted })
+        val pipe = Pipe()
+        with(b) { run(pipe.b) }
+        rows.forEach { pipe.a.send(it) }
+        pipe.a.send(Message.Changes(deletions, more = false, upTo = deletions.last().seq))
+        b.awaitCaughtUp()
+        assertEquals(emptySet(), b.feedRows())
+        assertEquals(emptyList(), b.subscriptions())
+        assertEquals(a.store.lastSeq(), b.cursor())
+        pipe.cut()
+    }
+
+    @Test fun rowsWhoseParentTypeIsOffAreWrittenOnceAndComeAgainWhenItIsTurnedOnInTheMiddle() = runTest {
+        val written = SavepointCounter("INSERT INTO \"feed_items\"")
+        val (a, b) = pair(b = Side("b", peer = "a", db = written.database()))
+        b.selection = without(SyncType.SUBSCRIPTIONS)
+        followThenRename(a)
+        val whole = written.count {
+            val cutting = Pipe()
+            cutting.cutAtPage(4)
+            val (endA, endB) = connect(a, b, cutting)
+            assertNull(withTimeout(5_000) { endA.await() })
+            assertNull(withTimeout(5_000) { endB.await() })
+        }
+        assertEquals(3 * SMALL_PAGE, whole.sum())
+        assertTrue(b.cursor() < a.store.after(0, "b", limit = 1_000).first { it.table == "feed_items" }.seq)
+
+        val subscriptions = SyncType.SUBSCRIPTIONS.tables.toSet()
+        b.selection = Selection.ALL.copy(refetch = subscriptions, refetchTypes = setOf(SyncType.SUBSCRIPTIONS))
         val again = Pipe()
         connect(a, b, again)
         b.awaitCaughtUp()
-        val mix = b.library.db.playlists().list().single { it.name == "Mix 2" }
-        assertEquals(List(5) { "v$it" }.sorted(), b.library.db.playlists().entries(mix.id).map { it.itemId }.sorted())
-        assertEquals(a.store.lastSeq(), b.cursor())
         again.cut()
+        assertEquals(ALL_ROWS, b.feedRows())
+        assertEquals(a.store.lastSeq(), b.cursor())
+    }
+
+    @Test fun aReceiverWithoutTheParentTypeEndsWithNoRowsAndThePeerKeepsItsOwn() = runTest {
+        val written = SavepointCounter("INSERT INTO \"feed_items\"")
+        val (a, b) = pair(b = Side("b", peer = "a", db = written.database()))
+        b.selection = without(SyncType.SUBSCRIPTIONS)
+        followThenRename(a)
+        val writes = written.count {
+            val pipe = Pipe()
+            connect(a, b, pipe)
+            b.awaitCaughtUp()
+            pipe.cut()
+        }
+        assertEquals(FEED_ROWS, writes.sum())
+        assertEquals(emptySet(), b.feedRows())
+        assertEquals(ALL_ROWS, a.feedRows())
+        assertTrue(b.cursor() >= a.store.after(0, "b", limit = 1_000).last { it.table == "feed_items" }.seq)
+    }
+
+    /** Runs [action] on the sending side once its first page has gone out. */
+    private fun Pipe.afterFirstPageFromA(action: suspend () -> Unit): MessageChannel = object : MessageChannel by a {
+        var done = false
+        override suspend fun send(m: Message) {
+            a.send(m)
+            if (m is Message.Changes && !done) {
+                done = true
+                action()
+            }
+        }
+    }
+
+    @Test fun aParentEditedAfterItWentAheadArrivesEdited() = runTest {
+        val (a, b) = pair()
+        followThenRename(a)
+        val pipe = Pipe()
+        with(a) { run(pipe.afterFirstPageFromA { library.db.subscriptions().upsert(Subscription("yt", "c", "Newest")) }) }
+        with(b) { run(pipe.b) }
+        b.awaitCaughtUp()
+        withTimeout(5_000) { b.library.db.subscriptions().observe().first { subs -> subs.singleOrNull()?.name == "Newest" } }
+        assertEquals("subscriptions", pipe.fromA.pages().first().changes.first().table)
+        assertEquals(ALL_ROWS, b.feedRows())
+        pipe.cut()
+    }
+
+    @Test fun aParentDeletedAfterItWentAheadTakesItsRowsAlong() = runTest {
+        val (a, b) = pair()
+        followThenRename(a)
+        val pipe = Pipe()
+        with(a) { run(pipe.afterFirstPageFromA { library.db.subscriptions().delete("yt", "c") }) }
+        with(b) { run(pipe.b) }
+        b.awaitCaughtUp()
+        withTimeout(5_000) { b.library.db.feed().observeCount().first { it == 0 } }
+        withTimeout(5_000) { b.library.db.subscriptions().observe().first { it.isEmpty() } }
+        pipe.cut()
+        assertEquals(emptySet(), a.feedRows())
+    }
+
+    @Test fun theProgressCountsAParentSentAheadOnce() = runTest {
+        val (a, b) = pair()
+        followThenRename(a)
+        val counts = java.util.concurrent.CopyOnWriteArrayList<Pair<Long, Long>>()
+        val pipe = Pipe()
+        with(a) { run(pipe.a) }
+        val receiver = async {
+            SyncSession(b.store, b.library.db.sync(), b.library.clock, b.playback, pageSize = SMALL_PAGE)
+                .run(pipe.b, "a", Selection.ALL, onCaughtUp = { b.caughtUp.trySend(Unit) }, onIncoming = { received, remaining -> counts += received to remaining })
+        }
+        b.awaitCaughtUp()
+        pipe.cut()
+        receiver.await()
+        val total = a.store.after(0, "b", limit = 1_000).size.toLong()
+        assertEquals(setOf(total), counts.map { it.first + it.second }.toSet())
+    }
+
+    private fun entry(playlist: Long, id: String, position: Int) = PlaylistEntry(playlist, "yt", id, ContentType.VIDEO, id, "u", position = position, addedAtMillis = 1)
+
+    private suspend fun Side.itemIds() = library.db.playlists().listEntries().map { it.itemId }.toSet()
+
+    /** Both made a playlist "Mix"; [a]'s has the greater id, so it is the one a merge deletes, and it is logged behind its items. */
+    private suspend fun renamedMixOnBoth(a: Side, b: Side) {
+        b.library.db.playlists().insert(Playlist(id = 1, name = "Mix"))
+        b.library.db.playlists().insertEntry(entry(1, "b0", 0))
+        a.library.db.playlists().insert(Playlist(id = 2, name = "Old"))
+        repeat(8) { a.library.db.playlists().insertEntry(entry(2, "a$it", it)) }
+        a.library.db.playlists().rename(2, "Mix")
     }
 
     /** Connects the two until neither has anything new for the other. */
@@ -583,6 +816,46 @@ class SyncSessionTest {
         connect(a, b, pipe)
         a.awaitCaughtUp()
         b.awaitCaughtUp()
+        pipe.cut()
+    }
+
+    @Test fun aRenamedPlaylistIsNotMergedWithOnlySomeOfItsItemsAfterARestart() = runTest {
+        val (a, b) = pair()
+        renamedMixOnBoth(a, b)
+        dropAtPage(2, a, b)
+        b.store.start("b")
+        settle(a, b)
+        val all = List(8) { "a$it" }.toSet() + "b0"
+        assertEquals(all, a.itemIds())
+        assertEquals(all, b.itemIds())
+    }
+
+    @Test fun aRenamedPlaylistIsNotMergedWithOnlySomeOfItsItemsByAnotherPeersBatch() = runTest {
+        val (a, b) = pair()
+        renamedMixOnBoth(a, b)
+        dropAtPage(2, a, b)
+        b.store.apply(listOf(Change("history", """["yt","none"]""", 5, "c", deleted = true, seq = 1)))
+        settle(a, b)
+        val all = List(8) { "a$it" }.toSet() + "b0"
+        assertEquals(all, a.itemIds())
+        assertEquals(all, b.itemIds())
+    }
+
+    @Test fun aGroupLoggedBehindItsChannelsArrivesWithAllOfThem() = runTest {
+        val (a, b) = pair()
+        a.add(ids(8))
+        a.library.db.groups().insert(Group(id = 2, name = "Old", position = 0))
+        a.library.db.groups().addMembers(ids(8).map { GroupMember(2, "yt", it) })
+        // why: each channel has two parents, the group and its subscription, and both are now logged behind it
+        a.library.db.groups().update(listOf(Group(id = 2, name = "Music", position = 1)))
+        ids(8).forEach { a.library.db.subscriptions().upsert(Subscription("yt", it, "new $it")) }
+        val pipe = Pipe()
+        connect(a, b, pipe)
+        b.awaitCaughtUp()
+        assertTrue(pipe.fromA.pages().first().changes.none { it.table == "user_groups" })
+        assertEquals("Music", b.library.db.groups().list().single().name)
+        assertEquals(ids(8), b.library.db.groups().membersOf(2).map { it.creatorId }.sorted())
+        assertEquals(a.store.lastSeq(), b.cursor())
         pipe.cut()
     }
 
@@ -595,8 +868,6 @@ class SyncSessionTest {
         assertNull(withTimeout(5_000) { endA.await() })
         assertNull(withTimeout(5_000) { endB.await() })
     }
-
-    private fun entry(playlist: Long, id: String, position: Int) = PlaylistEntry(playlist, "yt", id, ContentType.VIDEO, id, "u", position = position, addedAtMillis = 1)
 
     private suspend fun Side.items() = library.db.playlists().listEntries().map { it.playlistId to it.itemId }.toSet()
 
