@@ -233,7 +233,7 @@ class BrowseHomeTest : UiTest() {
             graph.db.extensions().upsertInstalled(InstalledExtension(id, "https://repo.test/index.json", id, "1.0.0", manifest, "", ""))
         }
         val session = testBrowseViewModel(graph)
-        setContent { TestHost(graph, shell = shell) { BrowseScreen(session) {} } }
+        setContent { TestHost(graph, shell = shell) { BrowseScreen(session, onView = {}) {} } }
         waitUntil(timeoutMillis = 5_000) { onAllNodesWithText(hint, useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty() }
     }
 

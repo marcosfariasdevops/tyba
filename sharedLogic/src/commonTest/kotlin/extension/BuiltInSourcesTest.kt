@@ -193,7 +193,7 @@ class BuiltInSourcesTest {
 
     @Test fun aStoredRowCountsByTheMostAdultSourceOfItsProvider() = runBlocking<Unit> {
         val source = fake(items = listOf(video("unrated"), video("rated", rating = ContentRating.SAFE)))
-        source.sources.value = listOf(source.listed("other"), source.listed("one", Audience.ADULT))
+        source.sources.value = listOf(source.listed("one"), source.listed("other", Audience.ADULT))
         val l = testGraph(builtInSources = listOf(source))
         suspend fun shown() = l.channels.localItems(FAKE, "one").first().map { it.itemId }.toSet()
         l.prefs.set(MaxContentRatingPref, ContentRating.EROTICA)

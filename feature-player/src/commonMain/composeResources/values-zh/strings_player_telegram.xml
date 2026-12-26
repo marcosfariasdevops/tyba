@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="player_error_telegram_account">Telegram 未连接</string>
+    <string name="player_error_telegram_account_hint">请在“设置 › 集成与追踪服务 › Telegram”中连接你的账号，然后重试。</string>
+    <string name="player_error_telegram_pause">Telegram 要求暂停</string>
+    <string name="player_error_telegram_pause_hint">你的账号请求过多，请几分钟后再试。</string>
+</resources>

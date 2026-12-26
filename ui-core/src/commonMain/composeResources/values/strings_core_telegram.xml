@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="telegram_section_newest">Newest</string>
+    <string name="telegram_section_videos">Videos</string>
+    <string name="telegram_section_audio">Audio</string>
+    <string name="telegram_section_files">Files</string>
+</resources>

@@ -2,9 +2,25 @@ package io.gitlab.marcosfariasdev.tyba.sharedlogic.extension
 
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.ProxyAuthException
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.TunnelDownException
+import kotlin.time.Duration
 
 /** What the user can do about a source failure, including its wrapped causes. */
-public enum class SourceErrorKind { VERIFY, SIGN_IN, ALLOWLIST, RATE_LIMIT, TUNNEL_DOWN, PROXY_AUTH, WEBVIEW_UNAVAILABLE, OTHER }
+public enum class SourceErrorKind { VERIFY, SIGN_IN, ALLOWLIST, RATE_LIMIT, TUNNEL_DOWN, PROXY_AUTH, WEBVIEW_UNAVAILABLE, ACCOUNT, NOT_CHOSEN, OTHER }
+
+/** A failure of a [BuiltInSources] that says by itself what the person or the app can do about it. */
+public interface BuiltInFailure {
+    /** [SourceErrorKind.isSetUp] kinds are a set-up this device lacks, not something that went wrong. */
+    public val kind: SourceErrorKind get() = SourceErrorKind.OTHER
+
+    /** How long the source asks to be left alone; null when it does not. */
+    public val pause: Duration? get() = null
+}
+
+/** Whether this is something this device has yet to set up, which another of the person's devices may have: it is never stored, since what is stored syncs. */
+public val SourceErrorKind.isSetUp: Boolean get() = this == SourceErrorKind.ACCOUNT || this == SourceErrorKind.NOT_CHOSEN
+
+/** Whether [error] says that this device lacks a set-up, and not that something went wrong. */
+internal fun lacksSetUp(error: Throwable?): Boolean = (error as? BuiltInFailure)?.kind?.isSetUp == true
 
 private fun rejectedKind(message: String?): SourceErrorKind {
     val text = message.orEmpty().lowercase()
@@ -30,6 +46,7 @@ public fun diagnoseSourceError(error: Throwable): SourceErrorKind {
     repeat(16) {
         val t = current ?: return SourceErrorKind.OTHER
         when (t) {
+            is BuiltInFailure -> return t.kind
             is ExtensionChallengeException -> return if (t.kind == ChallengeKind.VERIFY) SourceErrorKind.VERIFY else SourceErrorKind.SIGN_IN
             is TunnelDownException -> return SourceErrorKind.TUNNEL_DOWN
             is ProxyAuthException -> return SourceErrorKind.PROXY_AUTH

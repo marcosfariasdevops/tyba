@@ -379,7 +379,7 @@ class MpvEngine internal constructor(
                     trace(
                         "track ${t.type} id=${t.id} h=${t.height} w=${prop("track-list/$i/demux-w")} bps=${t.bitsPerSecond} " +
                             "codec=${prop("track-list/$i/codec")} lang=${t.lang}" +
-                            // why: a file served by the app can be from a torrent, whose names stay out of logs (ADR 0028)
+                            // why: a file served by the app can be from a Telegram channel or a torrent, whose names stay out of logs (docs/telegram.md, ADR 0028)
                             if (src.servedBy == null) " title=${t.title}" else "",
                     )
                 }

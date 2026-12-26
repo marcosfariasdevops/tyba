@@ -212,7 +212,7 @@ internal fun hudGround(): Color = MaterialTheme.colorScheme.surfaceContainer.let
 
 // why: a Surface would clip the seek bar's frames, moment cards and comment heat, which draw above the bar
 @Composable
-private fun Modifier.floats(shape: Shape): Modifier = background(hudGround(), shape).pointerHoverIcon(PointerIcon.Default).pointerInput(Unit) { detectTapGestures {} }
+internal fun Modifier.floats(shape: Shape): Modifier = background(hudGround(), shape).pointerHoverIcon(PointerIcon.Default).pointerInput(Unit) { detectTapGestures {} }
 
 /** The line under the title: an entry's work and section, else the creator. */
 @Composable

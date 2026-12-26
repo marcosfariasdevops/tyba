@@ -11,3 +11,6 @@ expect fun bitmapOf(width: Int, height: Int, argb: IntArray): Bitmap
 
 /** Reads the ARGB pixel at x, y of [bitmap]; slow per pixel, so the border scan samples. */
 expect fun bitmapPixels(bitmap: Bitmap): (x: Int, y: Int) -> Int
+
+/** [bitmap] as PNG bytes, for saving, sharing and copying a picture. */
+expect fun encodePng(bitmap: Bitmap): ByteArray

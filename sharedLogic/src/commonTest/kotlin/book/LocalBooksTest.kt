@@ -6,6 +6,7 @@ import io.gitlab.marcosfariasdev.tyba.extensionapi.Series
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TrackStatus
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.children
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.isFile
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.mkdirs
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.writeText
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.sha256
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.groups.sourceName
@@ -131,6 +132,16 @@ class LocalBooksTest {
         assertTrue(lib.localBooks.hasCopy(kept))
         assertFalse(lib.localBooks.hasCopy(orphan))
         assertTrue(unrelated.isFile())
+    }
+
+    @Test fun pruneDeletesTheReadingCopiesOfAnEarlierRun() = runBlocking {
+        for ((startedAt, stays) in listOf(Long.MAX_VALUE to false, 0L to true)) {
+            val lib = testGraph(clock = { startedAt })
+            lib.booksDir.mkdirs()
+            val copy = (lib.booksDir / "reading-1.part").also { it.writeText("x") }
+            lib.localBooks.prune()
+            assertEquals(stays, copy.isFile())
+        }
     }
 
     @Test fun localSourceHasItsOwnName() {

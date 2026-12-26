@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="viewer_position">%1$d of %2$d</string>
+    <string name="viewer_previous">Previous</string>
+    <string name="viewer_next">Next</string>
+    <string name="viewer_slideshow">Start slideshow</string>
+    <string name="viewer_slideshow_stop">Stop slideshow</string>
+    <string name="viewer_save">Save picture</string>
+    <string name="viewer_share">Share picture</string>
+    <string name="viewer_copy">Copy picture</string>
+    <string name="viewer_saved">Saved to %1$s</string>
+    <string name="viewer_copied">Picture copied</string>
+    <string name="viewer_save_failed">The picture could not be kept</string>
+    <string name="viewer_download">Download video</string>
+    <string name="viewer_open_player">Open in player</string>
+    <string name="viewer_mute">Mute</string>
+    <string name="viewer_unmute">Unmute</string>
+    <string name="viewer_controls">Show or hide the controls</string>
+    <string name="viewer_failed">This did not load. It may have been deleted.</string>
+    <string name="viewer_end">You have seen it all</string>
+    <string name="viewer_end_first">This was the first message of the channel.</string>
+    <string name="viewer_end_older">There is nothing older here.</string>
+    <string name="viewer_end_newer">There is nothing newer here.</string>
+    <string name="viewer_back_channel">Back to the channel</string>
+    <string name="viewer_back_list">Back to the list</string>
+    <string name="viewer_zoom_in">Zoom in</string>
+    <string name="viewer_zoom_out">Zoom out</string>
+</resources>

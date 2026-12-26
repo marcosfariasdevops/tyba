@@ -104,9 +104,9 @@ class AppLockTest {
     @Test fun followsTheSettings() = runTest {
         val lib = testGraph()
         lib.prefs.set(AppLockPref, true)
-        val android = AppLock.following(lib.prefs, lib.clock, backgroundScope, needsSecret = false)
+        val android = AppLock.following(lib.prefs, lib.clock, backgroundScope, LockCheck.SYSTEM)
         assertEquals(LockState.LOCKED, android.state.settled { it != LockState.CHECKING })
-        val desktop = AppLock.following(lib.prefs, lib.clock, backgroundScope, needsSecret = true)
+        val desktop = AppLock.following(lib.prefs, lib.clock, backgroundScope, LockCheck.SECRET)
         assertEquals(LockState.OPEN, desktop.state.settled { it != LockState.CHECKING })
         LockSecrets(lib).setSecret(SecretKind.PIN, "1234", iterations = 1)
         assertEquals(true, desktop.enabled.settled { it })

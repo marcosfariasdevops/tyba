@@ -8,6 +8,8 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.TunnelProviderPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.TunnelServersPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.SAMPLE_ID
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.IdentityPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.telegram.TelegramKeyPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.telegram.TelegramSessionPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.TrackerService
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.trackers.trackerAccountPref
 import kotlin.test.Test
@@ -30,6 +32,10 @@ class SecretGroupTest {
         listOf(extensionSecretPref(SAMPLE_ID, "password"), webViewCookiesPref(SAMPLE_ID)).forEach {
             assertEquals(SecretGroup.EXTENSIONS, secretGroup(it.key), it.key)
         }
+    }
+
+    @Test fun theTelegramKeyAndSessionMapToTelegram() {
+        listOf(TelegramKeyPref, TelegramSessionPref).forEach { assertEquals(SecretGroup.TELEGRAM, secretGroup(it.key), it.key) }
     }
 
     @Test fun otherAndUnknownKeysMapToOther() {

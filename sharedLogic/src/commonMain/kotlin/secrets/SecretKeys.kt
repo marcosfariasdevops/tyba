@@ -9,11 +9,13 @@ private val SECRET_KEYS = setOf(
     "device.net.proxy.user",
     "device.net.proxy.password",
     "device.sync.identity",
+    "device.telegram.key",
+    "device.telegram.session",
 )
 private val WEBVIEW_COOKIES = Regex("device\\.ext\\.[a-z0-9][a-z0-9.-]{0,63}\\.webview\\.cookies")
 private val TRACKER_ACCOUNT = Regex("device\\.trackers\\.[a-z0-9-]+\\.account")
 
-/** Whether the setting [key] holds a secret: the tunnel's configs and provider account, the proxy login, tracker accounts, extension secrets and WebView cookies, and the sync identity. */
+/** Whether the setting [key] holds a secret: the tunnel's configs and provider account, the proxy login, tracker accounts, extension secrets and WebView cookies, the sync identity, and the Telegram key and session. */
 public fun isSecretKey(key: String): Boolean = key in SECRET_KEYS || TRACKER_ACCOUNT.matches(key) || isExtensionSecretKey(key) || WEBVIEW_COOKIES.matches(key)
 
 /** Where a saved sign-in is entered again when its sealed value no longer opens. */
@@ -21,6 +23,7 @@ public enum class SecretGroup {
     NETWORK,
     TRACKERS,
     EXTENSIONS,
+    TELEGRAM,
     OTHER,
 }
 
@@ -29,5 +32,6 @@ public fun secretGroup(key: String): SecretGroup = when {
     key.startsWith("device.net.") -> SecretGroup.NETWORK
     key.startsWith("device.trackers.") -> SecretGroup.TRACKERS
     key.startsWith("device.ext.") -> SecretGroup.EXTENSIONS
+    key.startsWith("device.telegram.") -> SecretGroup.TELEGRAM
     else -> SecretGroup.OTHER
 }

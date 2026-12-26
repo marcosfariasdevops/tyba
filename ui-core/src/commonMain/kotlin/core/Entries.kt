@@ -19,6 +19,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.channelLabel
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.channelTargets
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.measure
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.progress
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.unreadFormatOf
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.CoreRes
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.book_row_percent
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.entries_count_chapter
@@ -56,6 +57,7 @@ import io.gitlab.marcosfariasdev.tyba.uicore.resources.series_empty_issue
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.series_empty_track
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.series_likes
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.series_unavailable
+import io.gitlab.marcosfariasdev.tyba.uicore.resources.series_unavailable_format
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.series_unavailable_reason
 import io.gitlab.marcosfariasdev.tyba.uicore.resources.series_views
 import org.jetbrains.compose.resources.StringResource
@@ -232,14 +234,22 @@ fun entryStats(stats: ItemStats?): String? {
     ).joinToString(" · ").ifEmpty { null }
 }
 
+/** What the app says of an item its source lists and cannot open, for the [reason] it holds, and what that is about. */
+fun unavailableWords(reason: String): Pair<StringResource, String> {
+    val format = unreadFormatOf(reason)
+    return when {
+        format != null -> CoreRes.string.series_unavailable_format to format
+        reason.isBlank() -> CoreRes.string.series_unavailable to ""
+        else -> CoreRes.string.series_unavailable_reason to reason
+    }
+}
+
 /**
  * The line under an entry's title: why the source cannot open it, then the counts it shows (API 1.29.0). Null when it has neither.
  * The item stays listed; the app tells the reason when a tap is refused.
  */
 @Composable
 fun entryStatus(item: PlayItem): String? = listOfNotNull(
-    item.unavailable?.let { reason ->
-        if (reason.isBlank()) stringResource(CoreRes.string.series_unavailable) else stringResource(CoreRes.string.series_unavailable_reason, reason)
-    },
+    item.unavailable?.let { unavailableWords(it).let { (words, about) -> stringResource(words, about) } },
     entryStats(item.stats),
 ).joinToString(" · ").ifEmpty { null }

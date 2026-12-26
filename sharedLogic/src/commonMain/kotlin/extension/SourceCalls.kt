@@ -4,11 +4,15 @@ import androidx.room.immediateTransaction
 import androidx.room.useWriterConnection
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Audience
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Capability
+import io.gitlab.marcosfariasdev.tyba.extensionapi.CreatorRef
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Detail
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Item
 import io.gitlab.marcosfariasdev.tyba.extensionapi.LocalizedText
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Series
 import io.gitlab.marcosfariasdev.tyba.extensionapi.Streams
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.channels.AdSource
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.channels.MediaSource
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.channels.WorkSource
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.CacheEntry
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.CacheWindow
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.Cached
@@ -28,10 +32,13 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TextVariantDao
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TextVariantKind
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TybaDatabase
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.locale.deviceLanguageTag
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.ResolvedMedia
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefStore
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SourceRelay
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.titles.TitlesReload
 import kotlinx.coroutines.flow.Flow
+import okio.ByteString
+import okio.IOException
 
 /**
  * Calls to a source's runtime (docs/extensions.md), the page cache in front of them (docs/network.md) and the source's refresh stats.
@@ -53,6 +60,33 @@ public class SourceCalls internal constructor(
     /** The runtime of [source], one of its sources with [sourceId]; null when there is no such extension or built-in source. */
     @PublishedApi
     internal suspend fun open(source: String, sourceId: String?): ExtensionRuntime? = if (isBuiltInSource(source)) builtIns.open(source, sourceId) else extensions.openRuntime(source, sourceId)
+
+    /** Why [open] found no [source]: what the app's own source lacks, else [notInstalled]. */
+    @PublishedApi
+    internal suspend fun absence(source: String): Throwable = lacks(source, null) ?: notInstalled(source)
+
+    /** See [BuiltInSources.lacks]; nothing for an extension. */
+    internal val lacks: Flow<(source: String, creatorId: String?) -> IOException?> get() = builtIns.lacks
+
+    internal suspend fun lacks(source: String, creatorId: String?): IOException? = if (isBuiltInSource(source)) builtIns.lacks(source, creatorId) else null
+
+    /** See [BuiltInSources.keepsPages]; an extension's always do. */
+    internal fun keepsPages(source: String): Boolean = builtIns.keepsPages(source)
+
+    /** See [BuiltInSources.picture]; null for an extension. */
+    internal suspend fun picture(source: String, url: String): ByteString? = if (isBuiltInSource(source)) builtIns.picture(source, url) else null
+
+    /** See [BuiltInSourceRegistry.mediaCreators]. */
+    internal val mediaCreators: Flow<Map<String, List<CreatorRef>>> get() = builtIns.mediaCreators
+
+    /** See [BuiltInSources.media]; null for an extension. */
+    internal fun media(source: String): MediaSource? = if (isBuiltInSource(source)) builtIns.media(source) else null
+
+    /** See [BuiltInSources.works]; null for an extension. */
+    internal fun works(source: String): WorkSource? = if (isBuiltInSource(source)) builtIns.works(source) else null
+
+    /** See [BuiltInSources.ads]; null for an extension. */
+    internal fun ads(source: String): AdSource? = if (isBuiltInSource(source)) builtIns.ads(source) else null
 
     /**
      * [rt], opened for [source] (under [sourceId]), with the host's text picking (ADR 0026): raw results are seeded into the variant cache and
@@ -90,14 +124,14 @@ public class SourceCalls internal constructor(
     }
 
     /**
-     * Runs [block] on [source]'s runtime, opened for this call and closed after (also on failure or cancellation). Not there: throws [notInstalled].
+     * Runs [block] on [source]'s runtime, opened for this call and closed after (also on failure or cancellation). Not there: throws its [absence].
      * A failure that looks like a block runs [block] once more through a paired device ([SourceRelay.reroute]).
      */
     public suspend inline fun <T> callSource(source: String, sourceId: String? = null, block: (ExtensionRuntime) -> T): T {
         val watch = relay.watch(source)
         while (true) {
             runCatchingExceptions {
-                (open(source, sourceId) ?: throw notInstalled(source)).use { rt -> block(prepare(rt, source, sourceId)) }.also { relay.succeeded(watch) }
+                (open(source, sourceId) ?: throw absence(source)).use { rt -> block(prepare(rt, source, sourceId)) }.also { relay.succeeded(watch) }
             }.fold(
                 onSuccess = { return it },
                 // why: the failure is reported, never fatal here; a cancellation is not caught
@@ -129,7 +163,7 @@ public class SourceCalls internal constructor(
 
     /**
      * Opens [source] once and runs [each] for every item in order; one item's failure does not stop the rest.
-     * Not installed: every item is [CallOutcome.NotInstalled]. Opening throws: every item is [CallOutcome.Failed] with that text and cause.
+     * Not installed: every item is [CallOutcome.NotInstalled], or [CallOutcome.Failed] when a built-in source says what this device lacks. Opening throws: every item is [CallOutcome.Failed] with that text and cause.
      * [onOutcome] runs after each item. CancellationException always propagates, and so does a fatal Error ([isFatal]), after its item's outcome; the runtime is closed at the end.
      */
     public suspend fun <K> forEachOfSource(
@@ -148,7 +182,8 @@ public class SourceCalls internal constructor(
             return
         }
         if (opened == null) {
-            for (k in items) onOutcome(k, CallOutcome.NotInstalled)
+            val outcome = lacks(source, null)?.let { CallOutcome.Failed(it.errorText(), it) } ?: CallOutcome.NotInstalled
+            for (k in items) onOutcome(k, outcome)
             return
         }
         opened.use {
@@ -184,8 +219,9 @@ public class SourceCalls internal constructor(
         return Cached(value, isFresh(row.fetchedAtMillis, clock(), windowMillis(entry.window)) && !titles.stale(entry.source, row.fetchedAtMillis))
     }
 
-    /** Stores [value] for [entry], stamped with [clock]. */
+    /** Stores [value] for [entry], stamped with [clock], unless its source keeps none ([BuiltInSources.keepsPages]). */
     internal suspend fun <T> write(entry: CacheEntry<T>, value: T) {
+        if (!keepsPages(entry.source)) return
         cache.put(ChannelCacheEntry(entry.source, entry.owner, entry.key, lenientJson.encodeToString(entry.serializer, value), clock()))
     }
 
@@ -254,6 +290,12 @@ public class SourceCalls internal constructor(
 
     /** [headers] plus the missing allowlisted WebView session headers for [source]'s requests to [urls]; explicit values win. */
     internal suspend fun webViewHeaders(source: String?, headers: Map<String, String>, urls: Collection<String>): Map<String, String> = extensions.mergeWebViewSessionHeaders(source, headers, urls)
+
+    /** See [BuiltInSources.play]; null for an extension's item. */
+    internal suspend fun play(source: String, itemId: String): ResolvedMedia? = if (isBuiltInSource(source)) builtIns.play(source, itemId) else null
+
+    /** See [BuiltInSources.file]; null for an extension's item. */
+    internal suspend fun file(source: String, itemId: String, height: Int? = null, audioOnly: Boolean = false): SourceFile? = if (isBuiltInSource(source)) builtIns.file(source, itemId, height, audioOnly) else null
 
     /** [streams] with the missing allowlisted WebView session player headers for [source]'s stream and subtitle URLs. */
     internal suspend fun streamsWithWebViewHeaders(source: String?, streams: Streams): Streams = extensions.streamsWithWebViewSessionHeaders(source, streams)

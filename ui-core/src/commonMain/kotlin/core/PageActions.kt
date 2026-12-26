@@ -25,9 +25,11 @@ interface PageActions {
 private val UNSAFE_IN_NAMES = Regex("""[\\/:*?"<>|\p{Cntrl}]""")
 
 /** A file name for page [page] (1-based) of [chapter] of [work]: "Work - Chapter - p. 7.png", without characters a file system refuses. */
-fun pageFileName(work: String, chapter: String, page: Int): String {
-    val stem = listOf(work, chapter).filter { it.isNotBlank() }.joinToString(" - ") { UNSAFE_IN_NAMES.replace(it, "_").trim() }
-    return (if (stem.isBlank()) "page" else stem).take(MAX_STEM).trimEnd() + " - p. $page.png"
-}
+fun pageFileName(work: String, chapter: String, page: Int): String = fileStem(work, chapter).ifBlank { "page" } + " - p. $page.png"
+
+/** A file name for the picture [id] that [creator] published: "Creator - 42.png", without characters a file system refuses. */
+fun pictureFileName(creator: String, id: String): String = fileStem(creator, id).ifBlank { "picture" } + ".png"
+
+private fun fileStem(vararg names: String) = names.filter { it.isNotBlank() }.joinToString(" - ") { UNSAFE_IN_NAMES.replace(it, "_").trim() }.take(MAX_STEM).trimEnd()
 
 private const val MAX_STEM = 120

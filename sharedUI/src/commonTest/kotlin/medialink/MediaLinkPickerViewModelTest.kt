@@ -45,7 +45,7 @@ class MediaLinkPickerViewModelTest {
         graph.mediaLinkRepository,
         graph.subscriptions,
         graph.browse,
-        InstalledSourcesUseCase(graph.extensions, graph.prefs),
+        InstalledSourcesUseCase(graph.extensions, graph.prefs, graph.get()),
         SearchKeysUseCase(graph.prefs, graph.browse),
     ).also { made += it }
 

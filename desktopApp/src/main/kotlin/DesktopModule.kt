@@ -14,8 +14,10 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.desktopCacheDir
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.desktopDataDir
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.desktopDatabaseModule
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.desktopSyncHost
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.desktopTelegramHost
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.desktopTunnel
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.DownloadHost
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.lock.LockCheck
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.AppNetwork
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.LoopbackProxies
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.network.LoopbackSocks
@@ -31,6 +33,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.secrets.SecretVault
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.JsseSyncSockets
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncHost
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.sync.SyncSockets
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.telegram.TelegramHost
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.torrent.JlibtorrentEngine
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.torrent.TorrentDir
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.torrent.TorrentEngine
@@ -62,7 +65,10 @@ internal fun desktopModule(scope: CoroutineScope, appVersion: suspend () -> Stri
     single { TorrentFolder.take(desktopCacheDir()) }
     single<Path>(TorrentDir) { get<TorrentFolder>().dir.toOkioPath() }
     single<Path>(BooksDir) { File(desktopDataDir(), "books").toOkioPath() }
+    // why: no OS prompt yet behind OsAuth on the desktop, so the lock needs the app's own PIN or password (ADR 0012)
+    single<LockCheck> { LockCheck.SECRET }
     single<SyncHost> { desktopSyncHost(appVersion) }
+    single<TelegramHost> { desktopTelegramHost(desktopDataDir(), appVersion) }
     single<SyncSockets> { JsseSyncSockets() }
     single<LoopbackRedirects> { SocketLoopbackRedirects(get(IoDispatcher)) }
     single<NetworkEngine.Factory> { OkHttpNetworkEngine }
