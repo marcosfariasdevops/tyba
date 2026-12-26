@@ -29,6 +29,9 @@ public const val SUGGEST_MIN_MATCHES: Int = 3
 // why: a whole-word prefix this short ("tv", "the") says nothing about two channels being one
 private const val PREFIX_MIN_LENGTH = 4
 
+// why: a prefix of [PREFIX_MIN_LENGTH] characters has at least this many that are not spaces
+private const val START_LENGTH = 3
+
 /** [s] for comparing: lower case, diacritics dropped, punctuation and symbols turned into spaces, whitespace collapsed. */
 public fun normalizeText(s: String): String {
     val decomposed = decomposeNfd(s.lowercase())
@@ -75,36 +78,75 @@ private fun editDistance(a: String, b: String): Int {
 }
 
 /** Whether two channel names are the same name: equal without spaces, one a whole-word prefix of the other, or [NAME_SIMILARITY] alike. */
-public fun similarNames(a: String, b: String): Boolean = similarNormalizedNames(normalizeText(a), normalizeText(b))
-
-private fun similarNormalizedNames(x: String, y: String, compactX: String = x.replace(" ", ""), compactY: String = y.replace(" ", "")): Boolean {
-    if (x.isEmpty() || y.isEmpty()) return false
-    if (compactX == compactY) return true
-    val (short, long) = if (x.length <= y.length) x to y else y to x
-    if (short.length >= PREFIX_MIN_LENGTH && long.startsWith("$short ")) return true
-    // why: the distance is at least the length difference, so a pair that cannot reach the threshold skips the full comparison
-    if (1.0 - (long.length - short.length).toDouble() / long.length < NAME_SIMILARITY) return false
-    return similarity(x, y) >= NAME_SIMILARITY
-}
+public fun similarNames(a: String, b: String): Boolean = FoldedName(a).same(FoldedName(b))
 
 /** Whether two titles are the same title once normalized: equal, or [TITLE_SIMILARITY] alike with the same numbers in them. An empty title matches nothing. */
-public fun similarTitles(a: String, b: String): Boolean = similarNormalizedTitles(normalizeText(a), normalizeText(b))
+public fun similarTitles(a: String, b: String): Boolean = FoldedTitle(a).same(FoldedTitle(b))
 
 private val NUMBER = Regex("\\d+")
 
-private fun similarNormalizedTitles(x: String, y: String): Boolean {
-    if (x.isEmpty() || y.isEmpty()) return false
-    if (x == y) return true
-    // why: "Episode 10" and "Episode 11" differ by one character but are two videos
-    if (NUMBER.findAll(x).map { it.value }.toList() != NUMBER.findAll(y).map { it.value }.toList()) return false
-    val longer = maxOf(x.length, y.length)
-    if (1.0 - (longer - minOf(x.length, y.length)).toDouble() / longer < TITLE_SIMILARITY) return false
-    return similarity(x, y) >= TITLE_SIMILARITY
+/** A name or title normalized once, with what tells cheaply that it cannot be like another. */
+private abstract class Folded(raw: String) {
+    val text = normalizeText(raw)
+
+    // why: a bit per character found once or more, and one per character found twice or more; two characters may share a bit, which only makes the refusal rarer
+    private val once: Long
+    private val twice: Long
+
+    init {
+        var seen = 0L
+        var again = 0L
+        for (c in text) {
+            val bit = 1L shl (c.code and (Long.SIZE_BITS - 1))
+            again = again or (seen and bit)
+            seen = seen or bit
+        }
+        once = seen
+        twice = again
+    }
+
+    /** False when the lengths or the characters alone put [other] under [least] alike; true says nothing yet. */
+    protected fun canReach(other: Folded, least: Double): Boolean {
+        val longer = maxOf(text.length, other.text.length)
+        // why: one edit adds, drops or replaces one character, so the distance is at least the length difference and at least the characters one has over the other
+        val edits = maxOf(longer - minOf(text.length, other.text.length), over(other), other.over(this))
+        return 1.0 - edits.toDouble() / longer >= least
+    }
+
+    /** At least how many characters this has over [other]. */
+    private fun over(other: Folded): Int = (once and other.once.inv()).countOneBits() + (twice and other.twice.inv()).countOneBits()
+}
+
+private class FoldedName(raw: String) : Folded(raw) {
+    private val compact = text.replace(" ", "")
+
+    // why: equal names and a whole-word prefix share their first characters, spaces aside, so names that start otherwise need neither check
+    private val start = compact.take(START_LENGTH).fold(0L) { packed, c -> (packed shl Char.SIZE_BITS) or c.code.toLong() }
+
+    fun same(other: FoldedName): Boolean {
+        if (text.isEmpty() || other.text.isEmpty()) return false
+        if (start == other.start && (compact == other.compact || startsWords(other) || other.startsWords(this))) return true
+        return canReach(other, NAME_SIMILARITY) && similarity(text, other.text) >= NAME_SIMILARITY
+    }
+
+    /** Whether [other] is this name with more words after it. */
+    private fun startsWords(other: FoldedName): Boolean = text.length in PREFIX_MIN_LENGTH until other.text.length && other.text[text.length] == ' ' && other.text.startsWith(text)
+}
+
+private class FoldedTitle(raw: String) : Folded(raw) {
+    private val numbers by lazy(LazyThreadSafetyMode.NONE) { NUMBER.findAll(text).map { it.value }.toList() }
+
+    fun same(other: FoldedTitle): Boolean {
+        if (text.isEmpty() || other.text.isEmpty()) return false
+        if (text == other.text) return true
+        // why: "Episode 10" and "Episode 11" differ by one character but are two videos
+        return canReach(other, TITLE_SIMILARITY) && numbers == other.numbers && similarity(text, other.text) >= TITLE_SIMILARITY
+    }
 }
 
 /** An item with its title normalized once, for comparing it with many. */
 private class Norm(val item: FeedItem) {
-    val title = normalizeText(item.title)
+    val title = FoldedTitle(item.title)
     val duration = item.durationSeconds
     val published = item.publishedAtMillis
 }
@@ -115,7 +157,7 @@ private fun Norm.matches(o: Norm): Boolean {
     val p1 = published ?: return false
     val p2 = o.published ?: return false
     return item.source != o.item.source && kotlin.math.abs(d1 - d2) <= MATCH_DURATION_SECONDS &&
-        kotlin.math.abs(p1 - p2) <= MATCH_PUBLISHED_MILLIS && similarNormalizedTitles(title, o.title)
+        kotlin.math.abs(p1 - p2) <= MATCH_PUBLISHED_MILLIS && title.same(o.title)
 }
 
 /**
@@ -241,14 +283,14 @@ private fun settled(a: Subscription, b: Subscription, links: MediaLinks, dismiss
 public fun nameCandidates(subscriptions: List<Subscription>, links: MediaLinks, dismissed: Set<String>): List<Pair<Subscription, Subscription>> {
     // why: a channel is never paired with a series; series pairs are [seriesCandidates]
     val channels = subscriptions.filter { it.kind == SubscriptionKind.CHANNEL }
-    val names = channels.map { normalizeText(it.name) }
-    val compact = names.map { it.replace(" ", "") }
+    val names = channels.map { FoldedName(it.name) }
     val out = ArrayList<Pair<Subscription, Subscription>>()
     for (i in channels.indices) {
         for (j in i + 1 until channels.size) {
             val a = channels[i]
             val b = channels[j]
-            if (a.source == b.source || !similarNormalizedNames(names[i], names[j], compact[i], compact[j])) continue
+            // why: with thousands of follows there are millions of pairs, and nearly all of them end at this cheap refusal
+            if (!names[i].same(names[j]) || a.source == b.source) continue
             if (settled(a, b, links, dismissed)) continue
             out += a to b
         }
@@ -273,13 +315,13 @@ public fun suggestion(pair: Pair<Subscription, Subscription>, itemsA: List<FeedI
  */
 public fun seriesCandidates(subscriptions: List<Subscription>, links: MediaLinks, dismissed: Set<String>): List<Pair<Subscription, Subscription>> {
     val series = subscriptions.filter { it.kind == SubscriptionKind.SERIES }
-    val titles = series.map { normalizeText(it.name) }
+    val titles = series.map { FoldedTitle(it.name) }
     val out = ArrayList<Pair<Subscription, Subscription>>()
     for (i in series.indices) {
         for (j in i + 1 until series.size) {
             val a = series[i]
             val b = series[j]
-            if (!similarNormalizedTitles(titles[i], titles[j]) || settled(a, b, links, dismissed)) continue
+            if (!titles[i].same(titles[j]) || settled(a, b, links, dismissed)) continue
             out += a to b
         }
     }

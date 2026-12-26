@@ -44,6 +44,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.filter.FacetFilterState
 import io.gitlab.marcosfariasdev.tyba.sharedui.filter.FacetFilters
 import io.gitlab.marcosfariasdev.tyba.sharedui.filter.FacetRows
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -60,13 +61,13 @@ import kotlinx.coroutines.launch
 /**
  * What Subscriptions draws (docs/ui.md). [subscriptions] and [links] are null until loaded, so the first frame is not "no subscriptions"; [rows] is
  * what [filter] and the search leave of them in the order [sort], and [narrowed] whether either of them is on; [news] is what waits in the Inbox of each follow, null
- * until read, and [twins] the lowercase names that more than one follow has; [groupsFor] (with [groupsLink] for a media link row), [linkFor], [suggesting] and [unsubFor] are the open dialogs.
+ * until read, [suggestions] the pairs worth linking, null until they are compared, and [twins] the lowercase names that more than one follow has; [groupsFor] (with [groupsLink] for a media link row), [linkFor], [suggesting] and [unsubFor] are the open dialogs.
  */
 @Immutable
 data class SubscriptionsUiState(
     val subscriptions: List<Subscription>? = null,
     val links: MediaLinks? = null,
-    val suggestions: List<LinkSuggestion> = emptyList(),
+    val suggestions: List<LinkSuggestion>? = null,
     val grouped: GroupedSubscriptions? = null,
     val memberships: Map<SubKey, List<Group>> = emptyMap(),
     val categoriesOf: Map<SubKey, Set<String>> = emptyMap(),
@@ -134,8 +135,8 @@ class SubscriptionsViewModel(
 
     private val categoriesOf = choices.map { it.categoryMode }.distinctUntilChanged().flatMapLatest { mode: CategoryMode -> groups.subscriptionCategories(mode) }
 
-    private val data = combine(subscriptions.all(), mediaLinks.mediaLinks(), mediaLinks.linkSuggestions(), groups.grouped(), groups.bySubscription()) { subs, links, suggestions, grouped, memberships ->
-        Data(subs, links, suggestions, grouped, memberships)
+    private val data = combine(subscriptions.all(), mediaLinks.mediaLinks(), groups.grouped(), groups.bySubscription()) { subs, links, grouped, memberships ->
+        Data(subs, links, grouped, memberships)
     }
 
     private val listed = combine(data, categoriesOf, choices, feed.familiesByFollow()) { d, cats, c, families ->
@@ -148,10 +149,10 @@ class SubscriptionsViewModel(
     }
 
     // why: null until the Inbox is read, so a long one never holds the list back; its counts change through a refresh round, so they come after the facets
-    private val news = MutableStateFlow<Map<SubKey, FollowNews>?>(null).let { held ->
-        // why: coming back to the page starts with what it showed last, not with cards that say nothing
-        inbox.pendingByFollow().onEach { held.value = it }.map<_, Map<SubKey, FollowNews>?> { it }.onStart { emit(held.value) }
-    }
+    private val news = inbox.pendingByFollow().late()
+
+    // why: comparing thousands of names takes longer than the list, which never waits for it
+    private val suggestions = mediaLinks.linkSuggestions().late()
 
     private val ordered = combine(narrowed, news, sort) { n, waiting, by ->
         val order = SubscriptionSort.entries.firstOrNull { it.name == by } ?: SubscriptionSort.NAME
@@ -173,11 +174,11 @@ class SubscriptionsViewModel(
         Shown(d, sources, running, uploads, notifyFor)
     }
 
-    val uiState: StateFlow<SubscriptionsUiState> = combine(ordered, dialogs, asked, shown) { o, dlg, ask, shown ->
+    val uiState: StateFlow<SubscriptionsUiState> = combine(ordered, suggestions, dialogs, asked, shown) { o, suggested, dlg, ask, shown ->
         val n = o.narrowed
         val d = n.listed.data
         SubscriptionsUiState(
-            d.subscriptions, d.links, d.suggestions, d.grouped, d.memberships, n.listed.categoriesOf, n.listed.choices, o.rows, o.sort, o.news, n.listed.twins, n.filter, n.narrowed,
+            d.subscriptions, d.links, suggested, d.grouped, d.memberships, n.listed.categoriesOf, n.listed.choices, o.rows, o.sort, o.news, n.listed.twins, n.filter, n.narrowed,
             dlg.groupsFor, dlg.groupsLink, dlg.linkFor, dlg.suggesting, ask.unsubFor?.let { u -> d.subscriptions.firstOrNull { it.key == decode(u) } },
             inspectOf(ask.inspecting, n.listed.choices), ask.categories, shown.density, shown.sources, shown.refreshing, shown.newUploads, shown.notifyFor,
         )
@@ -272,7 +273,14 @@ class SubscriptionsViewModel(
         viewModelScope.launch { subscriptions.setAlwaysArchive(sub.key, sub.alwaysArchiveSinceMillis == null) }
     }
 
-    private class Data(val subscriptions: List<Subscription>, val links: MediaLinks, val suggestions: List<LinkSuggestion>, val grouped: GroupedSubscriptions, val memberships: Map<SubKey, List<Group>>)
+    /** This flow with null until it answers. */
+    private fun <T : Any> Flow<T>.late(): Flow<T?> {
+        // why: coming back to the page starts with what it showed last, not with cards that say nothing or a list without its first entry
+        val held = MutableStateFlow<T?>(null)
+        return onEach { held.value = it }.map<T, T?> { it }.onStart { emit(held.value) }
+    }
+
+    private class Data(val subscriptions: List<Subscription>, val links: MediaLinks, val grouped: GroupedSubscriptions, val memberships: Map<SubKey, List<Group>>)
 
     private fun inspectOf(key: String?, choices: ScopeChoices): ChipInspect? = when {
         key == null -> null

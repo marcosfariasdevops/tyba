@@ -1,6 +1,8 @@
 package io.gitlab.marcosfariasdev.tyba.sharedui.subscriptions
 
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -37,6 +39,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -120,6 +124,38 @@ fun SubscriptionsScreen(onManageGroups: () -> Unit, onBack: () -> Unit, modifier
     SubscriptionsContent(state, viewModel.query, viewModel.filters, events, onManageGroups, onBack, modifier)
 }
 
+/** Where the grid of follows stands when its rows, their order or the suggested links above them change. */
+private class ListPlace {
+    /** The person pressed the list, so nothing may move under the finger any more. */
+    var held = false
+    private var sort: SubscriptionSort? = null
+    private var suggested = false
+
+    /** Keeps the start of the list in view through a change; [suggests] is whether the suggested links have their entry above the first follow. */
+    fun keep(grid: LazyGridState, order: SubscriptionSort, suggests: Boolean) {
+        val top = grid.firstVisibleItemScrollOffset == 0 && grid.firstVisibleItemIndex == 0
+        val below = grid.firstVisibleItemScrollOffset == 0 && suggested && grid.firstVisibleItemIndex == 1
+        // why: the suggested links come after the list, and pushing it down would put another follow under a finger about to press; they wait above the first one
+        val waits = suggests && ((top && !suggested && held) || below)
+        // why: the grid follows the entry at its top by key, so a new order would carry the page off with it; one left further down stays where it is
+        if (sort != null && sort != order) {
+            grid.requestScrollToItem(0)
+        } else if (top || below) {
+            grid.requestScrollToItem(if (waits) 1 else 0)
+        }
+        sort = order
+        suggested = suggests
+    }
+}
+
+/** Calls [onPress] for each press in this, without taking it. */
+private fun Modifier.onPressed(onPress: () -> Unit): Modifier = pointerInput(Unit) {
+    awaitEachGesture {
+        awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+        onPress()
+    }
+}
+
 /** What Subscriptions asks of its ViewModel; each is one of [SubscriptionsViewModel]'s functions. */
 class SubscriptionsEvents(
     val onQuery: (String) -> Unit,
@@ -159,7 +195,7 @@ private fun SubscriptionsContent(
     val extensions = state.sources.installed.orEmpty()
     val grouped = state.grouped
     val shell = LocalShell.current
-    val suggestions = state.suggestions
+    val suggested = state.suggestions.orEmpty().size
     val d = state.density
     val gridState = rememberLazyGridState()
 
@@ -176,14 +212,8 @@ private fun SubscriptionsContent(
         }
     }
 
-    // why: the grid follows the entry at its top by key, so a new order would carry the page off with it; one left further down stays where it is
-    var ordered by remember { mutableStateOf<SubscriptionSort?>(null) }
-    SideEffect(rows, state.sort) {
-        if (loaded == null) return@SideEffect
-        val top = gridState.firstVisibleItemIndex == 0 && gridState.firstVisibleItemScrollOffset == 0
-        if (top || (ordered != null && ordered != state.sort)) gridState.requestScrollToItem(0)
-        ordered = state.sort
-    }
+    val place = remember { ListPlace() }
+    SideEffect(rows, state.sort, suggested > 0) { if (loaded != null) place.keep(gridState, state.sort, suggested > 0) }
 
     BoxWithConstraints(modifier.fillMaxSize()) {
         val width = maxWidth
@@ -218,9 +248,9 @@ private fun SubscriptionsContent(
                                 filters.clear()
                             })
 
-                            else -> Box(Modifier.fillMaxSize()) {
+                            else -> Box(Modifier.fillMaxSize().onPressed { place.held = true }) {
                                 FollowGrid(d, mainWidth, gridState) {
-                                    if (suggestions.isNotEmpty()) item(key = "suggested", span = { GridItemSpan(maxLineSpan) }, contentType = "suggested") { SuggestedLinksEntry(suggestions.size) { events.onSuggestions(true) } }
+                                    if (suggested > 0) item(key = "suggested", span = { GridItemSpan(maxLineSpan) }, contentType = "suggested") { SuggestedLinksEntry(suggested) { events.onSuggestions(true) } }
                                     items(rows, key = { it.key }, contentType = { "follow" }) { row -> SubscriptionEntry(row, state, events) }
                                 }
                                 ListScrollbar(gridState, Modifier.align(Alignment.CenterEnd).fillMaxHeight())
@@ -233,7 +263,7 @@ private fun SubscriptionsContent(
     }
 
     state.linkFor?.let { key -> subs.firstOrNull { it.key == key }?.let { sub -> AddToMediaLinkScreen(sub.asMember()) { events.onPickLink(null) } } }
-    if (state.suggesting) SuggestedLinksDialog(suggestions, state.sources, events.onDismissSuggestion) { events.onSuggestions(false) }
+    if (state.suggesting) state.suggestions?.let { SuggestedLinksDialog(it, state.sources, events.onDismissSuggestion) { events.onSuggestions(false) } }
 
     state.groupsFor?.let { keys ->
         val model = grouped
