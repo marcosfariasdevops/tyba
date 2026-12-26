@@ -6,6 +6,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.lifecycle.SavedStateHandle
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.ItemActions
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.medialink.LinkSuggestion
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.medialink.MediaLinkRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.subscriptions.SubscriptionRepository
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ChannelRoute
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.ContentGateUseCase
@@ -17,6 +19,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.LinkTrustUseCase
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.TitlesChangesUseCase
 import io.gitlab.marcosfariasdev.tyba.sharedui.testPlayerUi
 import io.gitlab.marcosfariasdev.tyba.testing.TestGraph
+import kotlinx.coroutines.flow.Flow
 
 /** The shared use cases of core (docs/ui.md) over [graph]'s repositories, as `coreUiModule` builds them for a destination's ViewModel. */
 internal class TestCore(graph: TestGraph) {
@@ -31,10 +34,20 @@ internal class TestCore(graph: TestGraph) {
     val titles = TitlesChangesUseCase(graph.titles)
 }
 
-/** The Subscriptions ViewModel over [graph], as Koin builds it at the destination (docs/ui.md), with [handle] as its saved state; [subscriptions] stands in for the stored ones. */
-internal fun testSubscriptionsViewModel(graph: TestGraph, handle: SavedStateHandle = SavedStateHandle(), subscriptions: SubscriptionRepository = graph.subscriptions): SubscriptionsViewModel {
+/** The Subscriptions ViewModel over [graph], as Koin builds it at the destination (docs/ui.md), with [handle] as its saved state; [subscriptions] and [mediaLinks] stand in for the stored ones. */
+internal fun testSubscriptionsViewModel(
+    graph: TestGraph,
+    handle: SavedStateHandle = SavedStateHandle(),
+    subscriptions: SubscriptionRepository = graph.subscriptions,
+    mediaLinks: MediaLinkRepository = graph.mediaLinkRepository,
+): SubscriptionsViewModel {
     val core = TestCore(graph)
-    return SubscriptionsViewModel(subscriptions, graph.groups, graph.mediaLinkRepository, graph.feed, graph.inbox, graph.titles, graph.prefs, core.density, core.sources, handle)
+    return SubscriptionsViewModel(subscriptions, graph.groups, mediaLinks, graph.feed, graph.inbox, graph.titles, graph.prefs, core.density, core.sources, handle)
+}
+
+/** [graph]'s media links with [found] as the suggested ones, so a test says when they arrive. */
+internal fun suggesting(graph: TestGraph, found: Flow<List<LinkSuggestion>>): MediaLinkRepository = object : MediaLinkRepository by graph.mediaLinkRepository {
+    override fun linkSuggestions() = found
 }
 
 /** The Groups ViewModel over [graph], as Koin builds it at the destination (docs/ui.md), with [handle] as its saved state. */

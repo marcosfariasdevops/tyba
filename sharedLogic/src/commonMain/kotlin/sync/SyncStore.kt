@@ -434,6 +434,7 @@ public class SyncStore(private val db: TybaDatabase, private val clock: () -> Lo
                             st.bindText(1, ch.row ?: "{}")
                             st.step()
                         }
+                        if (ch.table == FEED_ITEMS) composeFeedTexts(cols, pk)
                     }.isSuccess
                     val stored = if (wrote) currentRow(this, ch.table, cols, pk) else null
                     if (stored == null) {

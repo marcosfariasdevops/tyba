@@ -50,6 +50,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.CommentsMode
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.NowPlaying
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.player.SurfaceOff
 import io.gitlab.marcosfariasdev.tyba.sharedui.TestHost
+import io.gitlab.marcosfariasdev.tyba.sharedui.UiTest
 import io.gitlab.marcosfariasdev.tyba.sharedui.channels
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.LocalNotices
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.NavState
@@ -74,7 +75,7 @@ import kotlin.test.assertTrue
 
 /** The video page under the video (docs/player.md): the title, where the item is from, the actions, the About and the comments. */
 @OptIn(ExperimentalTestApi::class)
-class PlayerDetailsTest {
+class PlayerDetailsTest : UiTest() {
     private val item = PlayItem("s", "v", ContentType.VIDEO, "A video", "u")
     private val playing = NowPlaying(item, loading = false, detail = Detail(Item("v", ContentType.VIDEO, "A video", "u"), description = "The description text"))
     private val comment = Comment("a", "first comment", CreatorRef("UC1", "@alice"))

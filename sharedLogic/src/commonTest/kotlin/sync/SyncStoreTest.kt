@@ -3,6 +3,7 @@ package io.gitlab.marcosfariasdev.tyba.sharedlogic.sync
 import androidx.room.execSQL
 import androidx.room.useWriterConnection
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
+import io.gitlab.marcosfariasdev.tyba.extensionapi.EntryRef
 import io.gitlab.marcosfariasdev.tyba.extensionapi.SizedImage
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.BookHighlightColor
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.BuiltinPlaylist
@@ -34,6 +35,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.history.Retention
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.item.PlayItem
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.PrefScope
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.settings.boolPref
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.time.decomposeNfd
 import io.gitlab.marcosfariasdev.tyba.testing.TestGraph
 import io.gitlab.marcosfariasdev.tyba.testing.testGraph
 import kotlinx.coroutines.delay
@@ -125,6 +127,21 @@ private suspend fun Device.entries(playlistId: Long) = library.db.playlists().en
 private fun Change.without(vararg keys: String) = copy(row = row?.let { JsonObject(Json.parseToJsonElement(it).jsonObject - keys.toSet()).toString() })
 
 class SyncStoreTest {
+    // why: a peer whose app does not compose its feed texts sends them as its sources wrote them
+    @Test fun aPeersFeedTextsAreStoredComposed() = runBlocking {
+        val (a, b) = device("a") to device("b")
+        a.library.db.subscriptions().upsert(sub("c"))
+        val entry = EntryRef("s", decomposeNfd("Época"), number = 12.0)
+        a.library.db.feed().upsertAll(listOf(FeedItem("yt", "v", "c", decomposeNfd("Vovó"), ContentType.VIDEO, decomposeNfd("Ação"), "u", entry = entry)))
+
+        assertEquals(0, pull(b, a).rejected)
+
+        val stored = assertNotNull(b.library.db.feed().get("yt", "v"))
+        assertEquals("Ação" to "Vovó", stored.title to stored.creatorName)
+        assertEquals(entry.copy(seriesTitle = "Época"), stored.entry)
+        assertEquals(emptyList(), b.store.after(0, "a"), "the composed row is not a change of this device")
+    }
+
     @Test fun aFullPullReadsTheSamePagesWhicheverIndexItUses() = runBlocking<Unit> {
         val d = Device("a")
         d.store.start("a")

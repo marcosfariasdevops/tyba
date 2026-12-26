@@ -39,10 +39,15 @@ public fun ImagePrefs.underHeavyLoad(): ImagePrefs = copy(quality = quality + (I
 @Serializable
 public data class HourCount(val hour: Long, val calls: Int, val refusals: Int)
 
+/** What did not answer when a round asked a source and heard nothing: the [SOURCE], or either it or the device's own connection ([UNSURE]). */
+@Serializable
+public enum class Silent { UNSURE, SOURCE }
+
 /**
  * What the device knows about refreshing one source: calls by hour (last 24 h), whether it is under heavy load,
- * the last round (failures, channels skipped by upload cadence), the last round that checked every subscription, and
- * when a source limit lets it retry.
+ * the last round (failures, channels skipped by upload cadence), the last round that checked every subscription, when a source limit lets it
+ * retry, whether it was [silent] in the last round, and by the hash code of their id its channels that did not answer when last asked
+ * ([hanging]) and its RSS feeds that were [large] when last read (null: no round has noted that yet).
  */
 @Serializable
 public data class SourceStats(
@@ -53,6 +58,9 @@ public data class SourceStats(
     val failures: Int = 0,
     val skippedByCadence: Int = 0,
     val retryAtMillis: Long? = null,
+    val silent: Silent? = null,
+    val hanging: Set<Int> = emptySet(),
+    val large: Set<Int>? = null,
 )
 
 /** [count] added to the hour of [now]; hours older than 24 h dropped. */
