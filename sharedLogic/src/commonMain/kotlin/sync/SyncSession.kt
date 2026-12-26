@@ -133,7 +133,7 @@ internal class SyncSession(
     private val idle: Flow<Boolean> = flowOf(false),
     private val idlePingEveryMillis: Long = IDLE_PING_EVERY_MILLIS,
     private val idleFlushEveryMillis: Long = IDLE_FLUSH_EVERY_MILLIS,
-    /** Runs after a batch of the peer's changes is applied, or after the pages of it that arrived when the session ends half way, with the tables they touched. */
+    /** Runs after a batch of the peer's changes is applied, or after the pages of it that arrived when the session ends half way, with the tables they touched; none for an empty batch, which a session starts with when nothing is new. */
     private val onApplied: suspend (Set<String>) -> Unit = {},
 ) {
     /**
@@ -196,7 +196,7 @@ internal class SyncSession(
                 // why: the idle state's own collector is a child too, and the scope waits for it
                 coroutineContext.cancelChildren()
                 // why: the pages that arrived are stored whatever ended the session, a stopped sync included, and the rest may never come
-                withContext(NonCancellable) { batchApplied(touched) }
+                if (touched.isNotEmpty()) withContext(NonCancellable) { batchApplied(touched) }
             }
         }
     } catch (_: IOException) {
@@ -258,7 +258,8 @@ internal class SyncSession(
                         val lowest = listOfNotNull(r.clockAheadSeq, r.held.minOfOrNull { it.seq }).minOrNull()
                         if (lowest != null) cursor = minOf(cursor, lowest - 1)
                     }
-                    // why: before the cursor moves, so an app that dies in between gets the last page, and this run, again
+                    // why: before the cursor moves, so an app that dies in between gets the last page, and this run, again; and after an empty batch too,
+                    // which is all that is left to come when the app died after the last row was stored
                     if (!m.more) batchApplied(touched)
                     peers.advanceCursor(peerId, cursor, clock())
                     m.fullTable?.let { table ->
@@ -291,7 +292,6 @@ internal class SyncSession(
     }
 
     private suspend fun batchApplied(touched: MutableSet<String>) {
-        if (touched.isEmpty()) return
         onApplied(touched.toSet())
         // why: after the call, so one that a stopped sync cancelled runs again when the session ends
         touched.clear()

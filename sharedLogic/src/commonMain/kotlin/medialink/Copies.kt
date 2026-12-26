@@ -95,7 +95,7 @@ internal class Copies(
 ) {
     private suspend fun sourceOrderNow(): List<String> = sourceOrder(prefs.prefValue(SourceOrderPref), db.extensions().idsByInstall())
 
-    // why: a run that ended between two pages of a batch stored rows and left the groups as they were, and the pages that still come may hold no input of them
+    // why: a run that ended between two pages of a batch stored rows and left the groups as they were, and what still comes may hold no input of them, or no row at all
     private val rebuiltAfterSync = AtomicBoolean(false)
 
     /** Device sync applied a batch that touched [tables]: rebuilds the match groups when it touched their inputs, or is the first of this run (docs/library.md). */
