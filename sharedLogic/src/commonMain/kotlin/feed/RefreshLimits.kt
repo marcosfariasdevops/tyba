@@ -162,9 +162,8 @@ internal val Subscription.code: Int get() = creatorId.hashCode()
  * Which of one source's channels answer in a round, after what the rounds before heard: whether the source was silent ([before]) and which channels
  * did not answer when last asked ([known], those that hang). It says in which order to ask and when to stop, since a call with no answer takes a whole timeout.
  *
- * No channel is left out for good, whatever the others do. To be asked moves a channel behind the others by age, answered or not, so a round that
- * asks by age gets the longest unasked closer to the front. Any other round asks all that are not known to hang, or stops since it found more that
- * hang, and those then wait behind the ones that do not.
+ * Giving up leaves no channel out for good, whatever the others do: a round asks all that are not known to hang, or stops since it found more that
+ * hang, and those then wait behind the ones that do not. To be asked moves one that hangs behind the others that hang.
  */
 internal class SourceHearing(private val before: Silent?, private val known: Set<Int>, private val feeds: Boolean = false) {
     private val lock = newLock()
@@ -184,12 +183,12 @@ internal class SourceHearing(private val before: Silent?, private val known: Set
 
     /**
      * [subs] in the order to ask them: as given, which is the most watched first with Smart updates, then those that hang, the longest unasked of them
-     * first. After a silent round all of them, the longest unasked first.
+     * first.
      */
     fun order(subs: List<Subscription>, now: Long): List<Subscription> {
         // why: a time ahead of this device's clock would keep a channel at the back until the clock gets there
         val byAge = subs.sortedBy { sub -> sub.lastRefreshMillis?.takeIf { it <= now } ?: 0 }
-        return if (before == null) subs.filterNot(::hangs) + byAge.filter(::hangs) else byAge
+        return subs.filterNot(::hangs) + byAge.filter(::hangs)
     }
 
     fun answered(sub: Subscription): Unit = lock.withLock {
@@ -207,7 +206,7 @@ internal class SourceHearing(private val before: Silent?, private val known: Set
         most = when {
             feeds -> SILENT_FEEDS
 
-            // why: after a silent round those that hang are asked among the others, so one of them must not end the round for those behind it
+            // why: after a silent round a channel may be known to hang only since the connection was gone, so one of them does not end the round
             if (before == null) hangs(sub) else before == Silent.SOURCE && answered.isEmpty() -> 1
 
             else -> SILENT_CALLS
