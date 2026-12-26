@@ -5,6 +5,8 @@ import androidx.room.useWriterConnection
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.concurrent.concurrentMap
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.DeviceState
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.NetworkPolicy
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.Silent
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.SourceSilence
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.WriteBatch
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.heavyLoad
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.heavyNow
@@ -35,6 +37,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.SourceErrorKind
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.diagnoseSourceError
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.errorText
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.isBuiltInSource
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.isNoAnswer
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.extension.lacksSetUp
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.groups.GroupRepository
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.inbox.InboxRepository
@@ -55,6 +58,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.updates.NotifyForPref
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.updates.notifies
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.updates.uploadWorks
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
@@ -72,9 +76,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
-import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withLock
-import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
 import kotlin.concurrent.Volatile
 
@@ -186,6 +188,8 @@ internal class Refresh(
     val scope: CoroutineScope,
     /** [Clock][io.gitlab.marcosfariasdev.tyba.sharedlogic.core.Clock]. */
     val clock: () -> Long,
+    /** [DefaultDispatcher][io.gitlab.marcosfariasdev.tyba.sharedlogic.core.DefaultDispatcher], for reading the RSS feeds. */
+    val defaultDispatcher: CoroutineDispatcher,
     // why: lazy, since the feed repository and the media links (over the subscriptions, over the feed) are built over this refresh
     feed: Lazy<FeedRepository>,
     mediaLinks: Lazy<MediaLinkRepository>,
@@ -295,8 +299,10 @@ internal class Refresh(
                     val all = db.subscriptions().list()
                     retainFailures(all.filter { it.lastError != null }.mapTo(HashSet()) { it.key })
                     val plan = planRound(all, channelSignals(), clock(), mode, prefs.prefValue(SmartUpdatesPref))
-                    val heavy = plan.due.map { it.source }.distinct().filter { networkPolicy.isHeavyLoad(it) }.toSet()
-                    Round(this@Refresh, state, plan, all, heavy, onProgress, ::retryAt).also { round = it }.run()
+                    val sources = plan.due.map { it.source }.distinct()
+                    val heavy = sources.filter { networkPolicy.isHeavyLoad(it) }.toSet()
+                    val silences = sources.associateWith { prefs.prefValue(sourceStatsPref(it)).silence }
+                    Round(this@Refresh, state, plan.copy(due = plan.due.unansweredLast(silences)), silences, all, heavy, onProgress, ::retryAt).also { round = it }.run()
                 }
             } catch (e: CancellationException) {
                 // why: only our own stop is swallowed; a cancelled caller still cancels the round without its finish, as before
@@ -404,17 +410,31 @@ private class Uploads(private val refresh: Refresh) {
 // why: thrown out of forEachOfSource's callback to stop the rest of that source once its rate limit says wait
 private class SourceLimited : Exception()
 
+// why: as SourceLimited, once the source has not answered several calls in a row
+private class SourceSilent : Exception()
+
 private class SourceTally {
     var total = 0
     var attempted = 0
     var failed = 0
     var retryAt: Long? = null
+
+    /** When the round first heard no answer. */
+    var silentAt: Long? = null
+
+    /** Channels the round left out because nothing answered. */
+    var left = 0
+
+    /** What was silent, once [silentAt] is set. */
+    var silent: Silent = Silent.UNSURE
 }
 
 private class Round(
     private val refresh: Refresh,
     private val updates: MutableStateFlow<UpdatesState>,
     private val plan: RoundPlan,
+    /** What of each source due did not answer in the rounds before; [plan] has those channels last. */
+    private val silences: Map<String, SourceSilence?>,
     private val all: List<Subscription>,
     private val heavy: Set<String>,
     private val onProgress: (RefreshProgress) -> Unit,
@@ -427,6 +447,8 @@ private class Round(
     private var done = 0
     private val writes = RefreshWrites(refresh)
     private val uploads = Uploads(refresh)
+    private val echo = RoundEcho()
+    private val feeds = FeedFetches(refresh.defaultDispatcher)
     private val tallies = plan.due.groupBy { it.source }.mapValues { (_, subs) -> SourceTally().also { it.total = subs.size } }
 
     // why: the callback runs outside the lock, with the counts captured inside it
@@ -451,6 +473,7 @@ private class Round(
         writes.add(sub, items, null)
         refresh.rememberFailure(sub.key, null, null)
         lock.withLock { refreshed++ }
+        if (sub.source == RSS_SOURCE) feeds.heard(sub.creatorId, items.size)
         advance(sub, 1, true)
     }
 
@@ -461,23 +484,49 @@ private class Round(
         advance(sub, 1, false)
     }
 
+    /** Takes down that [source] did not answer [call], before the failure is stored with a time of its own. */
+    private suspend fun silence(source: String, call: Int) {
+        echo.silent(source, call)
+        lock.withLock { tallies.getValue(source).let { it.silentAt = it.silentAt ?: refresh.clock() } }
+    }
+
+    /** The round goes on without [subs], one source's channels, which keep what they have stored and so are due again. */
+    private suspend fun leave(subs: List<Subscription>) {
+        val source = subs.firstOrNull()?.source ?: return
+        lock.withLock { tallies.getValue(source).left += subs.size }
+        advance(subs.first(), subs.size, null)
+    }
+
+    /** As [leave], for a source that is itself silent: its channels say so. */
+    private suspend fun giveUp(source: String, subs: List<Subscription>) {
+        lock.withLock {
+            tallies.getValue(source).silent = Silent.SOURCE
+            subs.forEach { failed[it.key] = SOURCE_SILENT }
+        }
+        subs.map { it.creatorId }.chunked(500).forEach { refresh.db.subscriptions().setErrors(source, it, SOURCE_SILENT) }
+        subs.forEach { refresh.rememberFailure(it.key, SOURCE_SILENT, null) }
+        leave(subs)
+    }
+
     suspend fun run(): RefreshResult {
         onProgress(RefreshProgress(0, plan.due.size))
         updates.value = UpdatesState(true, RefreshProgress(0, plan.due.size), heavyProgress())
-        val gate = Semaphore(4)
         coroutineScope {
             val (rss, ext) = plan.due.partition { it.source == RSS_SOURCE }
             val jobs = rss.map { sub ->
                 async {
-                    gate.withPermit {
+                    feeds.run(sub.creatorId) {
+                        if (feeds.allSilent) return@run leave(listOf(sub))
+                        val call = echo.ask()
                         runCatchingContained {
                             ok(sub, uploads.rss(sub))
                         }.onFailure { e ->
                             // why: as forEachOfSource does for the other sources of the round: an Error is logged and fails this subscription, and a VM failure leaves after that
                             if (e !is Exception) CrashReports.error("refresh", e)
+                            if (feeds.failed(e)) silence(sub.source, call)
                             fail(sub, e.errorText(), e)
                             if (e.isFatal()) throw e
-                        }
+                        }.onSuccess { echo.answered(call) }
                     }
                 }
             } + ext.groupBy { it.source }.map { (source, group) -> async { refreshSource(source, group) } }
@@ -495,11 +544,27 @@ private class Round(
     private suspend fun refreshSource(source: String, group: List<Subscription>) {
         var fetched = emptyList<FeedItem>()
         var left = group.size
+        val silence = silences[source]
+        val hearing = SourceHearing(silence?.silent)
+        var call = 0
         try {
             refresh.sourceCalls.forEachOfSource(source, group, onOutcome = { sub, outcome ->
                 left--
+                val noAnswer = (outcome as? CallOutcome.Failed)?.cause?.isNoAnswer() == true
+                val again = sub.unanswered(silence)
+                val enough = if (noAnswer) {
+                    silence(source, call)
+                    hearing.missed(call, again)
+                } else {
+                    hearing.heard()
+                    false
+                }
+                lock.withLock { tallies.getValue(source).silent = hearing.silent }
                 when (outcome) {
-                    CallOutcome.Ok -> ok(sub, fetched)
+                    CallOutcome.Ok -> {
+                        echo.answered(call)
+                        ok(sub, fetched)
+                    }
 
                     is CallOutcome.Failed -> {
                         val now = refresh.clock()
@@ -514,6 +579,11 @@ private class Round(
                         }
                         // why: a device without the account has nothing to store or to count: the Feed says what is missing as it is now
                         if (lacksSetUp(outcome.cause)) advance(sub, 1, null) else fail(sub, outcome.error, outcome.cause)
+                        if (enough) {
+                            val rest = group.takeLast(left)
+                            if (!hearing.channelsOnly(again) && echo.onlySilent(source, hearing.silentFrom)) giveUp(source, rest) else leave(rest)
+                            throw SourceSilent()
+                        }
                     }
 
                     CallOutcome.NotInstalled -> {
@@ -523,9 +593,14 @@ private class Round(
                     }
                 }
                 fetched = emptyList()
-            }) { rt, sub -> fetched = uploads.of(rt, sub) }
+            }) { rt, sub ->
+                call = echo.ask()
+                fetched = uploads.of(rt, sub)
+            }
         } catch (ignored: SourceLimited) {
             // why: the rest of the source keeps its state and is due again in the retry round
+        } catch (ignored: SourceSilent) {
+            // why: the rest of the source is due again in the next round
         }
     }
 
@@ -539,7 +614,7 @@ private class Round(
             val t = tallies[source]?.takeIf { complete || it.attempted > 0 || it.retryAt != null }
             val count = refresh.pacers.drain(source)
             val before = refresh.prefs.prefValue(sourceStatsPref(source))
-            val checkedAll = complete && t != null && t.retryAt == null && t.total == subsOf.getValue(source)
+            val checkedAll = complete && t != null && t.retryAt == null && t.left == 0 && t.total == subsOf.getValue(source)
             refresh.prefs.set(
                 sourceStatsPref(source),
                 before.withCalls(count, now).copy(
@@ -553,6 +628,12 @@ private class Round(
                     failures = t?.failed ?: before.failures,
                     skippedByCadence = skippedByCadence[source] ?: 0,
                     retryAtMillis = t?.retryAt,
+                    // why: only a round that asked every channel due and heard them all says that none is silent any more
+                    silence = if (t != null && t.silentAt == null && t.attempted == t.total) {
+                        null
+                    } else {
+                        t?.silentAt?.let { SourceSilence(before.silence?.sinceMillis ?: it, t.silent) } ?: before.silence
+                    },
                 ),
             )
             t?.retryAt?.let { retryAt(source, it) }

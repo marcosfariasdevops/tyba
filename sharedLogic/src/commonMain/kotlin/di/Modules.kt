@@ -207,6 +207,7 @@ public val repositoryModule: Module get() = module {
             refreshState = get(),
             scope = get(BackgroundScope),
             clock = get(Clock),
+            defaultDispatcher = get(DefaultDispatcher),
             feed = inject(),
             mediaLinks = inject(),
         )
