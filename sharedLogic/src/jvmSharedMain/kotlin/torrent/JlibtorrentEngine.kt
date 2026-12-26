@@ -306,6 +306,9 @@ public class JlibtorrentEngine(
             }
         }
 
+        // why: without being told to ask again, the library's wrapper gives the same answer for half a second
+        private fun statusNow() = handle.status(true)
+
         private fun lookForFullDisk(now: com.frostwire.jlibtorrent.TorrentStatus) {
             // why: a disk whose room cannot be read is not known to be full
             val lost = now.totalFailedBytes() > damaged && runCatching { usableBytes(folder.toFile()) }.getOrDefault(Long.MAX_VALUE) < NO_ROOM_BYTES
@@ -359,7 +362,7 @@ public class JlibtorrentEngine(
         suspend fun renew(paused: Boolean = false, dropped: List<Place> = emptyList()) {
             if (!isThere) return
             // why: what was lost since the last look would be forgotten with the old torrent, and the people refused for it stay refused in the new one
-            lookForFullDisk(handle.status())
+            lookForFullDisk(statusNow())
             recover()
             val state = session.stateOf(handle)
             // why: a disk that filled just now is not known to be full yet, and the state would keep the torrent from writing
@@ -402,6 +405,8 @@ public class JlibtorrentEngine(
                 val places = info.numbers().filter { info.path(it) in paths }.map { info.place(it) }
                 val here = places.filter { it.file.exists() }
                 val edges = info.edges(here)
+                // why: an error since the last look has paused the torrent, which is not the same as one that was at rest
+                lookForFullDisk(statusNow())
                 recover()
                 val resting = handle.flags().and_(TorrentFlags.PAUSED).non_zero()
                 // why: libtorrent never forgets a piece it has, so the torrent is added again without them
