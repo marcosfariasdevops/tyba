@@ -95,8 +95,9 @@ class RecentPageOrderTest {
                 Subscription(it.source, it.creatorId, "Channel", category = categoryNames.random(this), uploadGapMillis = listOf(null, DAY_MILLIS, 7 * DAY_MILLIS).random(this), kind = if (i == 0) SubscriptionKind.SERIES else SubscriptionKind.CHANNEL)
             },
         )
-        // why: the last follow has no state and the one before no complete baseline, so their undated rows never count
-        db.followStates().upsertAll(follows.dropLast(1).mapIndexed { i, it -> FollowState(it.source, it.creatorId, baselineComplete = i != follows.size - 2, baselineAtMillis = BASELINE) })
+        // why: the last follow has no state and the one before no complete baseline, so their undated rows never count; a baseline from before the window
+        // leaves its start alone to keep an old undated row out
+        db.followStates().upsertAll(follows.dropLast(1).mapIndexed { i, it -> FollowState(it.source, it.creatorId, baselineComplete = i != follows.size - 2, baselineAtMillis = if (i % 2 == 0) BASELINE else SINCE - 5 * DAY_MILLIS) })
         val items = List(size) { item(it, undated) }
         db.feed().upsertAll(items)
         val link = db.mediaLinks().insert(MediaLink(name = "Link"))
@@ -189,5 +190,21 @@ class RecentPageOrderTest {
     @Test fun thousandsOfUndatedRowsAreListedTheSameWay() = runTest {
         val longest = Random(5).compare(size = 8_000, undated = 80, filters = 25)
         assertTrue(longest > 1_000, "most filters must list many rows: $longest")
+    }
+
+    // why: the page cuts between rows of one time, so a branch that broke the tie another way would list the wrong one; an old undated row more makes the
+    // undated rows outnumber the ones seen in the window, which is when they are read the other way
+    @Test fun aPageThatEndsInATieKeepsTheFirstSourceHoweverUndatedRowsAreRead() = runTest {
+        for (old in 0..1) {
+            val lib = testGraph(now = NOW)
+            fun undated(source: String, id: String, seen: Long) = FeedItem(source, id, "c1", "Channel", ContentType.VIDEO, id, "https://x/$id", fetchedAtMillis = seen, firstSeenAtMillis = seen)
+            lib.db.subscriptions().insertIgnore(listOf("a", "b").map { Subscription(it, "c1", "Channel") })
+            lib.db.followStates().upsertAll(listOf("a", "b").map { FollowState(it, "c1", baselineComplete = true, baselineAtMillis = SINCE - 5 * DAY_MILLIS) })
+            lib.db.feed().upsertAll(listOf(undated("b", "a", NOW - DAY_MILLIS), undated("a", "z", NOW - DAY_MILLIS)) + List(old) { undated("a", "old$it", SINCE - 1) })
+            val filter = FeedFilter(recentSinceMillis = SINCE, recentNowMillis = NOW)
+
+            assertEquals(listOf("z"), lib.feed.items(filter, 1).first().map { it.itemId })
+            assertEquals(listOf("z", "a"), lib.feed.items(filter, 5).first().map { it.itemId })
+        }
     }
 }
