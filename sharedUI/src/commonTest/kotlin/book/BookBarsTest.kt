@@ -35,6 +35,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.UiTest
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.PlayerUi
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.WatchControls
 import io.gitlab.marcosfariasdev.tyba.sharedui.runComposeUiTest
+import io.gitlab.marcosfariasdev.tyba.sharedui.setAndShow
 import io.gitlab.marcosfariasdev.tyba.sharedui.testGraph
 import io.gitlab.marcosfariasdev.tyba.sharedui.waitFor
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -53,7 +54,7 @@ class BookBarsTest : UiTest() {
         val graph = testGraph()
         val text = "<p>" + "the tide came in before the bell ".repeat(300) + "</p>"
         systemFileSystem().write(graph.localBooks.file("bars")) { write(testEpub(title = "The Harbor Almanac", chapters = listOf("a.xhtml" to "<h1>Slate</h1>$text", "b.xhtml" to "<h1>Nets</h1>$text"))) }
-        runBlocking { graph.prefs.set(TapZonesSeenPref, true) }
+        runBlocking { graph.prefs.setAndShow(TapZonesSeenPref, true) }
         setContent {
             PlayerTestHost(graph, desktop = true) { player ->
                 ui = player

@@ -66,6 +66,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedui.core.PlayerUi
 import io.gitlab.marcosfariasdev.tyba.sharedui.core.WatchControls
 import io.gitlab.marcosfariasdev.tyba.sharedui.reader.assertBarLeavesThePage
 import io.gitlab.marcosfariasdev.tyba.sharedui.runComposeUiTest
+import io.gitlab.marcosfariasdev.tyba.sharedui.setAndShow
 import io.gitlab.marcosfariasdev.tyba.sharedui.signManifestBundle
 import io.gitlab.marcosfariasdev.tyba.sharedui.testAppModule
 import io.gitlab.marcosfariasdev.tyba.sharedui.testGraph
@@ -123,7 +124,7 @@ class BookReaderTest : UiTest() {
     /** The reader as the App hosts it, with the pages measured at once and a system back event wired to its Back handler. */
     private fun ComposeUiTest.mount(graph: TestGraph, zonesSeen: Boolean = true, series: SeriesRepository = graph.seriesRepository) {
         // why: the overlay of the tap zones covers the first book a device opens; the tests that are not about it have it seen
-        runBlocking { graph.prefs.set(TapZonesSeenPref, zonesSeen) }
+        runBlocking { graph.prefs.setAndShow(TapZonesSeenPref, zonesSeen) }
         setContent {
             PlayerTestHost(graph) { player ->
                 ui = player
