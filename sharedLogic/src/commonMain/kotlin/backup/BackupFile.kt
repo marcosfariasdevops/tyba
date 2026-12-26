@@ -124,25 +124,30 @@ internal class TableWriter(private val out: BufferedSink, private val maxHeldByt
         var first = true
         out.writeUtf8("[")
         table.collect { (row, items) ->
-            out.writeUtf8(if (first) "{" else ",{")
-            first = false
-            val fields = piece(shape.row, row)
-            val members = JsonMembers(fields)
-            var name = members.next()
-            while (name != null) {
-                out.writeName(name)
-                if (name == shape.field) {
-                    fields.skipValue()
-                    rows(shape.item, items)
-                } else {
-                    out.writeAll(JsonValue(fields))
-                }
-                name = members.next()
-                if (name != null) out.writeUtf8(",")
-            }
-            out.writeUtf8("}")
+            if (first) first = false else out.writeUtf8(",")
+            itemRow(shape, row, items)
         }
         out.writeUtf8("]")
+    }
+
+    /** One [row] with its [items] in place of the empty list its own field holds. */
+    suspend fun <W, I> itemRow(shape: ItemRows<W, I>, row: W, items: Flow<List<I>>) {
+        val fields = piece(shape.row, row)
+        val members = JsonMembers(fields)
+        out.writeUtf8("{")
+        var name = members.next()
+        while (name != null) {
+            out.writeName(name)
+            if (name == shape.field) {
+                fields.skipValue()
+                rows(shape.item, items)
+            } else {
+                out.writeAll(JsonValue(fields))
+            }
+            name = members.next()
+            if (name != null) out.writeUtf8(",")
+        }
+        out.writeUtf8("}")
     }
 
     @OptIn(ExperimentalSerializationApi::class)
@@ -182,16 +187,21 @@ internal class TableReader(private val input: BufferedSource, private val maxHel
      * The rows of an array whose items come a few at a time: [items] gets each chunk with the index of its row, or they are passed over when it is
      * null, and then [row] the row without them. The fields of a row are in any order, so its items can come before what the row is.
      */
-    @OptIn(ExperimentalSerializationApi::class)
     suspend fun <W, I> itemRows(shape: ItemRows<W, I>, items: (suspend (Int, List<I>) -> Unit)?, row: suspend (Int, W) -> Unit) {
         val table = JsonList(input, '[', ']')
         var index = 0
         while (table.next()) {
             caller.ensureActive()
             val at = index++
-            val fields = fields(shape.field) { if (items == null) input.skipValue() else rows(shape.item).collect { items(at, it) } }
-            row(at, json.decodeFromBufferedSource(shape.row, JsonValue(fields, maxHeldBytes).buffer()))
+            row(at, itemRow(shape, items?.let { f -> { chunk -> f(at, chunk) } }))
         }
+    }
+
+    /** One row whose items come a few at a time to [items], or are passed over when it is null. */
+    @OptIn(ExperimentalSerializationApi::class)
+    suspend fun <W, I> itemRow(shape: ItemRows<W, I>, items: (suspend (List<I>) -> Unit)?): W {
+        val fields = fields(shape.field) { if (items == null) input.skipValue() else rows(shape.item).collect { items(it) } }
+        return json.decodeFromBufferedSource(shape.row, JsonValue(fields, maxHeldBytes).buffer())
     }
 
     /** The object [input] is at without its field [apart], whose value [read] reads. */

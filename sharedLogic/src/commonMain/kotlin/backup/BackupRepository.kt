@@ -195,12 +195,13 @@ internal class RoomBackupRepository(
         val pick = sections intersect b.sections
         val replace = mode == RestoreMode.REPLACE
         val run = RestoreRun(b.createdAtMillis, trusted)
+        val todo = b.tables.filter { it.section in pick }
         // why: the file is decoded again inside the transaction, as its rows are written; the preview has already read all of it, so only this device can fail now, and then nothing stays
         withContext(defaultDispatcher) {
             val caller = currentCoroutineContext()
             db.useWriterConnection { tx ->
                 tx.immediateTransaction {
-                    b.read(b.tables.filter { it.section in pick }.flatMap { it.readings }, caller) { reading, input -> reading.restore(tables, input, replace, run) }
+                    b.read(todo.flatMap { it.readings }, caller) { reading, input -> reading.restore(tables, input, replace, run) }
                     // why: Room would commit what a cancelled caller no longer waits for
                     caller.ensureActive()
                 }
@@ -208,6 +209,9 @@ internal class RoomBackupRepository(
         }
         playlists.ensureBuiltins()
         for (step in run.afterCommit) step()
+        withContext(defaultDispatcher) {
+            b.read(todo.flatMap { it.lastReadings }, currentCoroutineContext()) { reading, input -> reading.restore(tables, input, replace, run) }
+        }
         return RestoreResult(run.droppedGrants, run.extensions, run.skippedSecrets)
     }
 

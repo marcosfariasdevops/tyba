@@ -20,6 +20,7 @@ import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Setting
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.SmartExclusion
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.SubKey
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.Subscription
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.SubscriptionKind
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.TybaDatabase
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.key
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.downloadPathExists
@@ -154,7 +155,7 @@ internal class RestoreRun(val createdAtMillis: Long, val trusted: Set<String>) {
 /** The playlist [id] of this device that a restore fills; [matched] when it was there before, so the items are added after its own. */
 internal class PlaylistTarget(val id: Long, val matched: Boolean)
 
-/** One reading of [table] in a restore, inside its one write transaction. */
+/** One reading of [table] in a restore. */
 internal class TableReading(val table: String, val restore: suspend (BackupStores, TableReader, Boolean, RestoreRun) -> Unit)
 
 /**
@@ -174,8 +175,11 @@ internal sealed class BackupTable(
     /** Decodes all of the table, so one that does not decode refuses the file; its value where the table is read whole, else null. */
     abstract suspend fun check(input: TableReader): Any?
 
-    /** How a restore reads the table: once, unless a part of each row has to be known before the rest is read. */
+    /** How a restore reads the table inside its one write transaction: once, unless a part of each row has to be known before the rest is read. */
     abstract val readings: List<TableReading>
+
+    /** What a restore reads of the table after its transaction and [RestoreRun.afterCommit], when the extensions are installed again. */
+    open val lastReadings: List<TableReading> get() = emptyList()
 }
 
 /** A [BackupTable] held whole in memory, for one that stays small or whose rows need each other. [afterCommit] runs after the restore's transaction. */
@@ -250,6 +254,34 @@ internal class ItemsTable<W, I>(
             input.itemRows(shape, items = null) { _, row -> lib.restoreRow(row, run) }
         },
         TableReading(name) { lib, input, _, run -> input.itemRows(shape, items = { row, chunk -> lib.restoreItems(row, chunk, run) }) { _, _ -> } },
+    )
+}
+
+/** A [BackupTable] that is one value with any number of items ([shape]), which a restore writes with [restoreItems] once the extensions are installed again. */
+internal class LateItemsTable<W, I>(
+    name: String,
+    section: BackupSection,
+    private val shape: ItemRows<W, I>,
+    roomTables: Set<String>,
+    rule: MergeRule,
+    private val export: suspend BackupStores.() -> Pair<W, Flow<List<I>>>,
+    restoreItems: suspend BackupStores.(Flow<List<I>>, Boolean) -> Unit,
+    restore: suspend BackupStores.(W, RestoreRun) -> Unit,
+) : BackupTable(name, section, roomTables, rule, replaceKeepsLocal = false) {
+    override suspend fun export(lib: BackupStores, run: ExportRun, out: TableWriter) {
+        val (value, items) = lib.export()
+        out.itemRow(shape, value, items)
+    }
+
+    override suspend fun check(input: TableReader): Any? {
+        input.itemRow(shape) { }
+        return null
+    }
+
+    override val readings: List<TableReading> = listOf(TableReading(name) { lib, input, _, run -> lib.restore(input.itemRow(shape, items = null), run) })
+
+    override val lastReadings: List<TableReading> = listOf(
+        TableReading(name) { lib, input, replace, _ -> lib.restoreItems(flow { input.itemRow(shape) { emit(it) } }, replace) },
     )
 }
 
@@ -436,50 +468,67 @@ private fun subscriptions() = RowsTable(
     run.present = if (replace) backupKeys else backupKeys + localKeys
 }
 
+private typealias MediaLinkMemberKey = Triple<String, SubscriptionKind, String>
+
 /** A merge matches a media link to a local one by name, ignoring case, and a shared member; a replace never matches. */
-private fun mediaLinks() = WholeTable(
+private fun mediaLinks() = RowsTable(
     "mediaLinks",
     BackupSection.TITLES,
-    ListSerializer(BMediaLink.serializer()),
+    BMediaLink.serializer(),
     setOf("media_links", "media_link_members"),
     MergeRule.MATCH,
     export = { run ->
         val links = db.mediaLinks().list()
         run.mediaLinkIndex = links.withIndex().associate { (i, l) -> l.id to i }
-        mediaLinksToWire(links, db.mediaLinks().listMembers())
+        val members = db.mediaLinks().listMembers().groupBy { it.linkId }
+        links.chunked(BACKUP_CHUNK_ROWS).asFlow().map { chunk -> mediaLinksToWire(chunk, chunk.flatMap { members[it.id].orEmpty() }) }
     },
-) { value, replace, run ->
+) { rows, replace, run ->
     if (replace) db.mediaLinks().deleteAll()
-    val localMembers = if (replace) emptyMap() else db.mediaLinks().listMembers().groupBy({ it.linkId }, { Triple(it.source, it.kind, it.refId) })
-    val byName = if (replace) emptyMap() else db.mediaLinks().list().groupBy { it.name.lowercase() }
-    run.mediaLinkIds = value.map { l ->
-        // why: members need no subscription (ADR 0006), but a link keeps each member once and needs two of them
-        val members = l.members.distinctBy { Triple(it.source, it.kind, it.refId) }
-        val wanted = members.map { Triple(it.source, it.kind, it.refId) }.toSet()
-        val match = byName[l.name.lowercase()].orEmpty().firstOrNull { c -> localMembers[c.id].orEmpty().any { it in wanted } }?.id
-        if (match != null) {
-            val have = db.mediaLinks().members(match)
-            val keys = have.map { Triple(it.source, it.kind, it.refId) }.toSet()
-            val start = (have.maxOfOrNull { it.position } ?: -1) + 1
-            db.mediaLinks().addMembers(members.filter { Triple(it.source, it.kind, it.refId) !in keys }.mapIndexed { i, m -> MediaLinkMember(match, m.source, m.kind, m.refId, m.name, m.avatar, m.url, m.type, start + i) })
-            return@map match
+    val localMembers = if (replace) emptyMap() else db.mediaLinks().listMembers().groupBy({ it.linkId }, { MediaLinkMemberKey(it.source, it.kind, it.refId) })
+    val byName = if (replace) emptyMap() else db.mediaLinks().list().groupBy({ it.name.lowercase() }, { it.id })
+    val ids = mutableListOf<Long?>()
+    run.mediaLinkIds = ids
+    rows.collect { chunk ->
+        for (l in chunk) {
+            // why: members need no subscription (ADR 0006), but a link keeps each member once and needs two of them
+            val members = l.members.distinctBy { it.key }
+            val wanted = members.map { it.key }.toSet()
+            val match = byName[l.name.lowercase()].orEmpty().firstOrNull { id -> localMembers[id].orEmpty().any { it in wanted } }
+            ids += if (match != null) match.also { addMediaLinkMembers(it, members) } else insertMediaLink(l, members)
         }
-        if (members.size < 2) return@map null
-        val id = db.mediaLinks().insert(
-            MediaLink(name = l.name, avatarSource = l.avatar?.source, avatarKind = l.avatar?.kind, avatarRefId = l.avatar?.refId, createdAtMillis = l.createdAtMillis, preferredSource = l.preferredSource),
-        )
-        db.mediaLinks().addMembers(members.mapIndexed { i, m -> MediaLinkMember(id, m.source, m.kind, m.refId, m.name, m.avatar, m.url, m.type, i) })
-        id
     }
+}
+
+private val BMember.key get() = MediaLinkMemberKey(source, kind, refId)
+
+private fun BMember.toEntity(link: Long, position: Int) = MediaLinkMember(link, source, kind, refId, name, avatar, url, type, position)
+
+/** Adds the [members] that the media link [id] lacks after its own. */
+private suspend fun BackupStores.addMediaLinkMembers(id: Long, members: List<BMember>) {
+    val have = db.mediaLinks().members(id)
+    val keys = have.map { MediaLinkMemberKey(it.source, it.kind, it.refId) }.toSet()
+    val start = (have.maxOfOrNull { it.position } ?: -1) + 1
+    db.mediaLinks().addMembers(members.filter { it.key !in keys }.mapIndexed { i, m -> m.toEntity(id, start + i) })
+}
+
+/** The id of the new media link [l]; null with fewer than two [members], when none is made. */
+private suspend fun BackupStores.insertMediaLink(l: BMediaLink, members: List<BMember>): Long? {
+    if (members.size < 2) return null
+    val id = db.mediaLinks().insert(
+        MediaLink(name = l.name, avatarSource = l.avatar?.source, avatarKind = l.avatar?.kind, avatarRefId = l.avatar?.refId, createdAtMillis = l.createdAtMillis, preferredSource = l.preferredSource),
+    )
+    db.mediaLinks().addMembers(members.mapIndexed { i, m -> m.toEntity(id, i) })
+    return id
 }
 
 private fun groupMatchKey(autoCategory: String?, name: String) = autoCategory?.let { "category:$it" } ?: "name:${name.lowercase()}"
 
 /** Groups, their members and bans (only for subscriptions the restore has), left-out groups and media links. A merge matches by auto category, else name. */
-private fun groups() = WholeTable(
+private fun groups() = RowsTable(
     "groups",
     BackupSection.TITLES,
-    ListSerializer(BGroup.serializer()),
+    BGroup.serializer(),
     setOf("user_groups", "group_members", "group_bans", "group_exclusions", "group_media_links"),
     MergeRule.MATCH,
     export = { run ->
@@ -489,55 +538,59 @@ private fun groups() = WholeTable(
         val groupNames = groups.associate { it.id to it.name }
         val excludes = db.groups().listExclusions().groupBy({ it.groupId }, { groupNames.getValue(it.excludedGroupId) })
         val groupLinks = db.groups().listMediaLinks().groupBy({ it.groupId }, { run.mediaLinkIndex.getValue(it.linkId) })
-        groups.map { it.toWire(members[it.id].orEmpty(), bans[it.id].orEmpty(), excludes[it.id].orEmpty(), groupLinks[it.id].orEmpty().sorted()) }
+        groups.chunked(BACKUP_CHUNK_ROWS).asFlow().map { chunk -> chunk.map { it.toWire(members[it.id].orEmpty(), bans[it.id].orEmpty(), excludes[it.id].orEmpty(), groupLinks[it.id].orEmpty().sorted()) } }
     },
-) { value, replace, run ->
+) { rows, replace, run ->
     if (replace) db.groups().deleteAll()
-    val present = run.present ?: db.subscriptions().list().map { it.key }.toSet()
+    val present = run.present ?: db.subscriptions().keys().toSet()
     val linkIds = run.mediaLinkIds
     val local = if (replace) emptyList() else db.groups().list()
     val byKey = local.associateBy({ groupMatchKey(it.autoCategory, it.name) }, { it.id }).toMutableMap()
     // why: new groups go after the local ones in the backup's own order, so a merge into an empty library keeps the positions
     val base = if (replace) 0 else db.groups().nextPosition()
-    val restored = mutableListOf<Pair<Long, BGroup>>()
-    for (g in value) {
-        val key = groupMatchKey(g.autoCategory, g.name)
-        val id = byKey[key] ?: db.groups().insert(g.toEntity().let { it.copy(position = base + it.position) }).also { byKey[key] = it }
-        restored += id to g
-        db.groups().addMembers(g.members.filter { SubKey(it.source, it.creatorId) in present }.map { GroupMember(groupId = id, source = it.source, creatorId = it.creatorId) })
-        db.groups().addBans(g.banned.filter { SubKey(it.source, it.creatorId) in present }.map { GroupBan(groupId = id, source = it.source, creatorId = it.creatorId) })
-    }
-    val byName = byKey.filterKeys { it.startsWith("name:") }.mapKeys { it.key.removePrefix("name:") }
-    for ((id, g) in restored) {
-        db.groups().addExclusions(g.excludes.mapNotNull { byName[it.lowercase()] }.filter { it != id }.distinct().map { GroupExclusion(id, it) })
-        if (g.allChannels || g.autoCategory != null) continue
-        db.groups().addMediaLinks(g.mediaLinks.mapNotNull { linkIds.getOrNull(it) }.distinct().map { GroupMediaLink(id, it) })
-    }
-}
-
-private fun followStates() = WholeTable(
-    "followStates",
-    BackupSection.TITLES,
-    ListSerializer(BFollowState.serializer()),
-    setOf("follow_states"),
-    MergeRule.UNION,
-    export = { db.followStates().list().map { it.toWire() } },
-) { value, replace, _ ->
-    val local = db.followStates().list().associateBy { it.source to it.creatorId }
-    val withFeed = db.feed().subscriptionsWithFeed().mapTo(HashSet()) { it.source to it.creatorId }
-    val rows = value.map { it.toEntity() }.distinctBy { it.source to it.creatorId }.map { restored ->
-        val key = restored.source to restored.creatorId
-        val have = local[key]
-        val generation = maxOf(restored.generation, have?.generation ?: Int.MIN_VALUE)
-        if (have != null && have.generation == generation && have.baselineComplete && key in withFeed) {
-            have
-        } else {
-            // why: a backup has no feed rows, so a completed baseline in it could not tell the restored catalogue from new discoveries
-            restored.copy(generation = generation, baselineComplete = false, baselineAtMillis = null)
+    val excludes = mutableListOf<Pair<Long, List<String>>>()
+    rows.collect { chunk ->
+        for (g in chunk) {
+            val key = groupMatchKey(g.autoCategory, g.name)
+            val id = byKey[key] ?: db.groups().insert(g.toEntity().let { it.copy(position = base + it.position) }).also { byKey[key] = it }
+            if (g.excludes.isNotEmpty()) excludes += id to g.excludes
+            db.groups().addMembers(g.members.filter { SubKey(it.source, it.creatorId) in present }.map { GroupMember(groupId = id, source = it.source, creatorId = it.creatorId) })
+            db.groups().addBans(g.banned.filter { SubKey(it.source, it.creatorId) in present }.map { GroupBan(groupId = id, source = it.source, creatorId = it.creatorId) })
+            if (g.allChannels || g.autoCategory != null) continue
+            db.groups().addMediaLinks(g.mediaLinks.mapNotNull { linkIds.getOrNull(it) }.distinct().map { GroupMediaLink(id, it) })
         }
     }
+    // why: a group can leave out one that comes after it, so all of them are here first
+    val byName = byKey.filterKeys { it.startsWith("name:") }.mapKeys { it.key.removePrefix("name:") }
+    for ((id, names) in excludes) db.groups().addExclusions(names.mapNotNull { byName[it.lowercase()] }.filter { it != id }.distinct().map { GroupExclusion(id, it) })
+}
+
+private fun followStates() = RowsTable(
+    "followStates",
+    BackupSection.TITLES,
+    BFollowState.serializer(),
+    setOf("follow_states"),
+    MergeRule.UNION,
+    export = { pages("follow_states") { first, last -> db.followStates().page(first, last) }.map { rows -> rows.map { it.toWire() } } },
+) { rows, replace, _ ->
+    val local = db.followStates().list().associateBy { SubKey(it.source, it.creatorId) }
+    val withFeed = db.feed().subscriptionsWithFeed().mapTo(HashSet()) { SubKey(it.source, it.creatorId) }
     if (replace) db.followStates().deleteAll()
-    rows.chunked(BACKUP_CHUNK_ROWS).forEach { db.followStates().upsertAll(it) }
+    val seen = mutableSetOf<SubKey>()
+    rows.collect { chunk ->
+        val restored = chunk.map { it.toEntity() }.filter { seen.add(SubKey(it.source, it.creatorId)) }.map { state ->
+            val key = SubKey(state.source, state.creatorId)
+            val have = local[key]
+            val generation = maxOf(state.generation, have?.generation ?: Int.MIN_VALUE)
+            if (have != null && have.generation == generation && have.baselineComplete && key in withFeed) {
+                have
+            } else {
+                // why: a backup has no feed rows, so a completed baseline in it could not tell the restored catalogue from new discoveries
+                state.copy(generation = generation, baselineComplete = false, baselineAtMillis = null)
+            }
+        }
+        db.followStates().upsertAll(restored)
+    }
 }
 
 private fun inboxEvents() = RowsTable(
@@ -568,21 +621,25 @@ private fun InboxEvent.replaces(local: InboxEvent): Boolean {
     return at < localAt
 }
 
-private fun folders() = WholeTable(
+private fun folders() = RowsTable(
     "folders",
     BackupSection.PLAYLISTS,
-    ListSerializer(BFolder.serializer()),
+    BFolder.serializer(),
     setOf("playlist_folders"),
     MergeRule.MATCH,
     export = { run ->
         val folders = db.playlists().listFolders()
         run.folderIndex = folders.withIndex().associate { (i, f) -> f.id to i }
-        folders.map { BFolder(it.name, it.createdAtMillis) }
+        folders.chunked(BACKUP_CHUNK_ROWS).asFlow().map { chunk -> chunk.map { BFolder(it.name, it.createdAtMillis) } }
     },
-) { value, replace, run ->
+) { rows, replace, run ->
     if (replace) db.playlists().deleteAllFolders()
     val folderByName = if (replace) mutableMapOf() else db.playlists().listFolders().associateBy({ it.name.lowercase() }, { it.id }).toMutableMap()
-    run.folderIds = value.map { f -> folderByName.getOrPut(f.name.lowercase()) { db.playlists().insertFolder(PlaylistFolder(name = f.name, createdAtMillis = f.createdAtMillis)) } }
+    val ids = mutableListOf<Long>()
+    run.folderIds = ids
+    rows.collect { chunk ->
+        for (f in chunk) ids += folderByName.getOrPut(f.name.lowercase()) { db.playlists().insertFolder(PlaylistFolder(name = f.name, createdAtMillis = f.createdAtMillis)) }
+    }
 }
 
 /** Built-in, then source playlist, then (for the user's own) name, ignoring case. */
@@ -718,27 +775,27 @@ private suspend fun BackupStores.exportedSettings(section: BackupSection): Map<S
  * only goes onto the proxy address it was made for, and the Telegram key only where no account is connected; the lock comes back as fits
  * this device (ADR 0012), its secret with no failed tries. Stored values of installed extensions follow once the extensions are installed again (ADR 0008): on a merge only the keys this device lacks.
  */
-private fun secrets() = WholeTable(
+private fun secrets() = LateItemsTable(
     "secrets",
     BackupSection.SECRETS,
-    BSecrets.serializer(),
+    ItemRows(BSecrets.serializer(), "extensionStore", BStored.serializer()),
     setOf("settings", "extension_store"),
     MergeRule.BACKUP_WINS,
-    afterCommit = { value, replace, _ -> restoreStore(db, value.extensionStore, replace) },
+    restoreItems = { values, replace -> restoreStore(db, values, replace) },
     export = {
         // why: opened, since the file is sealed with its own password and goes to a device whose store has another key (ADR 0023)
         val settings = prefs.secrets.list()
-        val signed = db.extensions().list().filter { !it.isLocal }.map { it.id }.toSet()
-        BSecrets(
+        val signed = db.extensions().list().filter { !it.isLocal }.map { it.id }
+        val secrets = BSecrets(
             proxy = settings.firstOrNull { it.key == PROXY_KEY }?.value,
             proxyLogin = settings.filter { it.key in PROXY_LOGIN_KEYS }.associate { it.key to it.value },
             lock = settings.filter { it.key in lockCheck.backedUpKeys }.associate { it.key to it.value },
             telegramKey = settings.firstOrNull { it.key == TelegramKeyPref.key }?.value,
             extensionSecrets = settings.filter { isExtensionSecretKey(it.key) }.associate { it.key to it.value },
-            extensionStore = db.extensions().listStore().filter { it.extensionId in signed }.map { BStored(it.extensionId, it.key, it.value) },
         )
+        secrets to signed.asFlow().map { id -> db.extensions().storeOf(id).map { BStored(it.extensionId, it.key, it.value) } }
     },
-) { s, _, run ->
+) { s, run ->
     if (s.proxy != null && db.settings().get(PROXY_KEY) == s.proxy) {
         for ((k, v) in s.proxyLogin) if (k in PROXY_LOGIN_KEYS) prefs.secrets.putRestored(k, v, run)
     }
