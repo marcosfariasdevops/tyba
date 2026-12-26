@@ -8,7 +8,7 @@ A milestone lands as many small pull requests, often in parallel. Each paid the 
 ## Decision
 - Every milestone has an integration branch its work goes through, `milestone/<number>-<slug>`, made from `dev` when its work starts (`scripts/dev/milestone.sh start`). A ruleset on `milestone/*` requires a pull request and the `check` job and blocks deletion and force-push.
 - An issue in a milestone branches from that branch and its pull request goes into it: `start.sh` makes a missing branch and `pr.sh` stops without one. `finish.sh` follows the pull request's base.
-- A pull request into `milestone/*` runs a light gate: `checks`, static analysis, Android lint, the `ios` job (#1689) and a compile job (the affected modules' Kotlin, and their JVM tests, #1450). It skips Android tests, goldens, coverage and the desktop packages. The mode depends only on the pull request's base branch.
+- A pull request into `milestone/*` runs a light gate: `checks`, static analysis, Android lint, the `ios` job (#1689) and two compile jobs, JVM and Android (the affected modules' Kotlin, and their JVM tests, #1450). It skips Android tests, goldens, coverage and the desktop packages. The mode depends only on the pull request's base branch.
 - The branch reaches `dev` through one pull request (`milestone.sh finish`), which runs the full gate (a merge does not cancel it, #1546). It stays a draft and merges only once every issue of the milestone is closed (`finish.sh` refuses it until then), so `dev` never holds part of one; `dev` merges into the branch through another (`milestone.sh sync`).
 - A milestone closes once its last issue is closed and its branch has merged into `dev`.
 - The jobs and the scripts are described in [docs/testing.md](../testing.md) and the [tyba-flow skill](../../.agents/skills/tyba-flow/SKILL.md).
@@ -21,4 +21,4 @@ A milestone lands as many small pull requests, often in parallel. Each paid the 
 ## Consequences
 - Android test and golden failures surface at the milestone's pull request into `dev`, possibly far from the commit that caused them. So `milestone.sh finish` runs per wave of merged work, though the merge waits for the end, and agents compile locally (compile tasks only, through `tyba-gradle`) before pushing to a branch into a milestone.
 - Issues merged into a milestone branch are closed by `finish.sh`, since GitHub closes issues only on merges into the default branch.
-- The compile job is never run on a push, so it starts from the `tests` job's build cache on `dev`.
+- The compile jobs never run on a push, so they start from the `tests` job's build cache on `dev`.
