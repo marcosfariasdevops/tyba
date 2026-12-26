@@ -24,6 +24,7 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.async
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
@@ -32,6 +33,7 @@ import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.withTimeout
 import java.io.IOException
+import java.util.concurrent.atomic.AtomicInteger
 import java.util.concurrent.atomic.AtomicLong
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -59,12 +61,27 @@ private class Side(
     val caughtUp = Channel<Unit>(Channel.UNLIMITED)
     val fullPages = java.util.concurrent.CopyOnWriteArrayList<Pair<String, Long>>()
     val remote = Channel<RemotePlayback?>(Channel.UNLIMITED)
+
+    /** The tables told to each run of the work after a batch, and how often this side was caught up by then. */
+    val applied = java.util.concurrent.CopyOnWriteArrayList<Pair<Set<String>, Int>>()
+    private val catchUps = AtomicInteger()
     var selection = Selection.ALL
 
     fun CoroutineScope.run(channel: MessageChannel): Deferred<String?> = async {
         while (caughtUp.tryReceive().isSuccess) continue
-        SyncSession(store, library.db.sync(), library.clock, playback, pageSize = SMALL_PAGE, pingEveryMillis = pingEveryMillis, idle = idle, idleFlushEveryMillis = idleFlushEveryMillis)
-            .run(channel, peer, selection, onCaughtUp = { caughtUp.trySend(Unit) }, onRemote = { remote.trySend(it) }, onClockAhead = { clockAhead += it }, onFullPage = { table, seq -> fullPages += table to seq })
+        SyncSession(store, library.db.sync(), library.clock, playback, pageSize = SMALL_PAGE, pingEveryMillis = pingEveryMillis, idle = idle, idleFlushEveryMillis = idleFlushEveryMillis, onApplied = { applied += it to catchUps.get() })
+            .run(
+                channel,
+                peer,
+                selection,
+                onCaughtUp = {
+                    catchUps.incrementAndGet()
+                    caughtUp.trySend(Unit)
+                },
+                onRemote = { remote.trySend(it) },
+                onClockAhead = { clockAhead += it },
+                onFullPage = { table, seq -> fullPages += table to seq },
+            )
     }
 
     suspend fun awaitCaughtUp() = withTimeout(5_000) { caughtUp.receive() }
@@ -413,6 +430,50 @@ class SyncSessionTest {
         stash.toList().forEach { pipe.a.send(it) }
         b.awaitCaughtUp()
         assertEquals(ids(10).sorted(), b.subscriptions())
+        pipe.cut()
+    }
+
+    @Test fun thePagesOfABatchShareOneRunOfTheWorkAfterIt() = runTest {
+        val (a, b) = pair()
+        a.add(ids(10))
+        a.watch("h")
+        val pipe = Pipe()
+        connect(a, b, pipe)
+        b.awaitCaughtUp()
+        assertTrue(pipe.fromA.pages().size > 3)
+        val (tables, catchUps) = b.applied.single()
+        assertTrue(tables.containsAll(setOf("subscriptions", "history")), tables.toString())
+        assertEquals(0, catchUps)
+
+        a.add("live")
+        b.awaitCaughtUp()
+        assertEquals(setOf("subscriptions"), b.applied.last().first)
+        assertEquals(2, b.applied.size)
+        pipe.cut()
+    }
+
+    @Test fun aBatchCutShortStillGetsTheWorkAfterIt() = runTest {
+        val (a, b) = pair()
+        a.add(ids(10))
+        val cutting = Pipe()
+        cutting.cutAtPage(3)
+        val (endA, endB) = connect(a, b, cutting)
+        assertNull(withTimeout(5_000) { endA.await() })
+        assertNull(withTimeout(5_000) { endB.await() })
+        assertEquals(listOf(setOf("subscriptions") to 0), b.applied.toList())
+    }
+
+    @Test fun aSyncStoppedInTheMiddleOfABatchStillGetsTheWorkAfterIt() = runTest {
+        val (a, b) = pair()
+        a.add(ids(10))
+        val pipe = Pipe()
+        var pages = 0
+        pipe.relayFromA = { m -> if (m is Message.Changes && ++pages > 2) emptyList() else listOf(m) }
+        val (_, endB) = connect(a, b, pipe)
+        withTimeout(5_000) { b.library.db.subscriptions().observe().first { it.size == 2 * SMALL_PAGE } }
+        assertEquals(emptyList(), b.applied.toList())
+        endB.cancelAndJoin()
+        assertEquals(listOf(setOf("subscriptions") to 0), b.applied.toList())
         pipe.cut()
     }
 
