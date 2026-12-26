@@ -69,6 +69,7 @@ import androidx.compose.ui.unit.roundToIntRect
 import androidx.compose.ui.unit.toSize
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ContentType
 import io.gitlab.marcosfariasdev.tyba.extensionapi.ItemKind
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.artwork.KeptImage
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.DownloadEntry
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.DownloadStatus
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.download.DownloadAction
@@ -411,7 +412,7 @@ private fun Modifier.track(places: RowPlaces): Modifier = pointerInput(places) {
 
 /** A row's cover as tall as every other: a portrait one whole, anything else cut to a square. */
 @Composable
-private fun RowCover(candidates: List<String>, type: ContentType, shape: CardShape, source: String, blurred: Boolean, pinned: ByteArray? = null) = Thumbnail(
+private fun RowCover(candidates: List<String>, type: ContentType, shape: CardShape, source: String, blurred: Boolean, pinned: KeptImage? = null) = Thumbnail(
     candidates,
     type,
     Modifier.height(COVER),

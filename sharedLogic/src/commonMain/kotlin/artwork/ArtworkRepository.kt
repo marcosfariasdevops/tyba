@@ -3,12 +3,14 @@ package io.gitlab.marcosfariasdev.tyba.sharedlogic.artwork
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.core.Clock
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.CustomCover
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.CustomCoverDao
+import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.ImageStamp
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.ItemKey
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.PinnedThumbnail
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.PinnedThumbnailDao
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.StoredThumbnail
 import io.gitlab.marcosfariasdev.tyba.sharedlogic.database.StoredThumbnailDao
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 
 /**
@@ -17,10 +19,10 @@ import kotlinx.coroutines.flow.map
  */
 public interface ArtworkRepository {
     /** The image the user chose for work [refId] on [source], or the frame of its video that a torrent got, or null to show the source's own. */
-    public fun customCover(source: String, refId: String): Flow<ByteArray?>
+    public fun customCover(source: String, refId: String): Flow<KeptImage?>
 
     /** Every custom cover, by source and work id, for lists that show many works. */
-    public fun customCovers(): Flow<Map<Pair<String, String>, ByteArray>>
+    public fun customCovers(): Flow<Map<Pair<String, String>, KeptImage>>
 
     /** Makes [image] the cover of work [refId] on [source]; throws [CoverRejected] for a file that is no image or is too large. */
     public suspend fun setCustomCover(source: String, refId: String, image: ByteArray)
@@ -35,7 +37,7 @@ public interface ArtworkRepository {
     public fun pinnedThumbnail(source: String, itemId: String): Flow<ByteArray?>
 
     /** Every pinned image by item, for a ViewModel that draws a whole list of items from one query. */
-    public fun pinnedThumbnails(): Flow<Map<ItemKey, ByteArray>>
+    public fun pinnedThumbnails(): Flow<Map<ItemKey, KeptImage>>
 
     /** Pins [image] (the variant [variantId], or the source's own when null) for item [itemId] on [source]. */
     public suspend fun setPinnedThumbnail(source: String, itemId: String, variantId: String?, image: ByteArray)
@@ -59,14 +61,14 @@ internal class RoomArtworkRepository(
     private val clock: () -> Long,
 ) : ArtworkRepository {
 
-    override fun customCover(source: String, refId: String): Flow<ByteArray?> = covers.observe(source, refId).map { it?.image }
+    override fun customCover(source: String, refId: String): Flow<KeptImage?> = covers.observe(source, refId).map { it?.cover() }.distinctUntilChanged()
 
-    override fun customCovers(): Flow<Map<Pair<String, String>, ByteArray>> = covers.observeAll().map { l -> l.associate { (it.source to it.refId) to it.image } }
+    override fun customCovers(): Flow<Map<Pair<String, String>, KeptImage>> = covers.observeAll().map { l -> l.associate { (it.source to it.id) to it.cover() } }.distinctUntilChanged()
 
     override suspend fun setCustomCover(source: String, refId: String, image: ByteArray) {
         if (image.size > CUSTOM_COVER_MAX_BYTES) throw CoverRejected(CoverRejected.Reason.TOO_LARGE)
         if (!looksLikeImage(image)) throw CoverRejected(CoverRejected.Reason.NOT_AN_IMAGE)
-        covers.upsert(CustomCover(source, refId, image, clock()))
+        covers.upsert(CustomCover(source, refId, image, after(covers.storedAt(source, refId))))
     }
 
     override suspend fun resetCustomCover(source: String, refId: String): Unit = covers.delete(source, refId)
@@ -75,10 +77,10 @@ internal class RoomArtworkRepository(
 
     override fun pinnedThumbnail(source: String, itemId: String): Flow<ByteArray?> = pinnedThumbnailRow(source, itemId).map { it?.image }
 
-    override fun pinnedThumbnails(): Flow<Map<ItemKey, ByteArray>> = pins.observeAll().map { l -> l.associate { ItemKey(it.source, it.itemId) to it.image } }
+    override fun pinnedThumbnails(): Flow<Map<ItemKey, KeptImage>> = pins.observeAll().map { l -> l.associate { ItemKey(it.source, it.id) to it.pin() } }.distinctUntilChanged()
 
     override suspend fun setPinnedThumbnail(source: String, itemId: String, variantId: String?, image: ByteArray) {
-        pins.upsert(PinnedThumbnail(source, itemId, variantId, image, clock()))
+        pins.upsert(PinnedThumbnail(source, itemId, variantId, image, after(pins.storedAt(source, itemId))))
     }
 
     override suspend fun clearPinnedThumbnail(source: String, itemId: String) {
@@ -91,4 +93,14 @@ internal class RoomArtworkRepository(
         val now = clock()
         if (images.isNotEmpty()) stored.upsertAll(images.map { (id, bytes) -> StoredThumbnail(source, itemId, id, bytes, now) })
     }
+
+    private fun ImageStamp.cover() = KeptImage(key("cover")) { covers.image(source, id) }
+
+    private fun ImageStamp.pin() = KeptImage(key("pin")) { pins.image(source, id) }
+
+    // why: a source and an id can hold any text, so the source's length keeps two pairs from reading as one key
+    private fun ImageStamp.key(kind: String) = "$kind:$updatedAtMillis:${source.length}:$source:$id"
+
+    // why: the time tells an image from the one it replaces ([KeptImage.key]), also when the clock was turned back or did not move between them
+    private fun after(last: Long?): Long = maxOf(clock(), (last ?: 0) + 1)
 }
