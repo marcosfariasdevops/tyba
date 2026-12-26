@@ -59,6 +59,10 @@ First composition of the App (cold JVM): 1.2–2.0 s. Memory after scrolling bot
 - The reader's crop-border scan reads sampled pixels one at a time (about 1.2 ms per 1000x1500 page, 0.6 ms per 800x12000 strip, on Coil's thread); batching is not worth it.
 - Opening the player cold spends its first frames on class loading and the first composition of the player screen; no app function stands out.
 
+## Rules for database writes
+
+- A list write that can take thousands of rows goes to its DAO in chunks of `SAVEPOINT_ROWS` (100), inside one `immediateTransaction`, as `FeedWrites` and `PlaylistRepository` do. Restoring a backup (`BackupTables.kt`) still writes each table in one call. A DAO opens a savepoint for each call, and SQLite's cost per row grows with the savepoint: with 15,000 stored feed rows, a round that rewrites them all took 2.4 s in one call per batch and 1.3 s in chunks, and with device sync on, whose triggers add writes to each row, 10.9 s and 1.1 s (JVM, 2026-12-26). A larger page cache does not help, and the bundled SQLite is built to keep that journal in memory, so no pragma changes it.
+
 ## Memory diagnostics
 
 - Settings > About & diagnostics > Diagnostics holds Crash reports and **Memory**. A sample every 10 s, always on, on every platform: `/proc/self/status` where it exists (resident size and its anonymous, file and shared parts, peak, swap, threads), the Java heap, and platform figures (desktop: memory outside the heap and direct buffers, plus process size from the OS on Windows and macOS; Android: PSS by kind and the native heap).
